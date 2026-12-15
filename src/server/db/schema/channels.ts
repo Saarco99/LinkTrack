@@ -13,7 +13,9 @@ import {
 import { timestamps, workspaceIdColumn } from "./columns";
 
 export const channelAccountType = pgEnum("channel_account_type", ["smtp_imap"]);
-export const connectionSecurity = pgEnum("connection_security", ["tls", "starttls"]);
+// `none` is for local test servers such as Mailpit, which speak no TLS. The
+// settings page warns against it for real accounts.
+export const connectionSecurity = pgEnum("connection_security", ["tls", "starttls", "none"]);
 export const channelAccountStatus = pgEnum("channel_account_status", ["active", "paused", "error"]);
 
 export const channelAccount = pgTable(
