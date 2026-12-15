@@ -19,10 +19,15 @@ import { E2E_AUTH_SECRET, E2E_BASE_URL, E2E_DATABASE_URL } from "../config";
  * only in this test-only auth instance, never in the app's auth config. On an
  * empty database the member becomes the owner.
  */
-export async function signInAsNewMember(page: Page): Promise<void> {
+export async function signInAsNewMember(
+  page: Page,
+  options: { ownWorkspace?: boolean } = {},
+): Promise<{ workspaceId: string }> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
+  let member: { userId: string; workspaceId: string };
   try {
-    const userId = await insertMember(pool);
+    member = await insertMember(pool, options.ownWorkspace ?? false);
+    const { userId } = member;
     const auth = betterAuth({
       baseURL: process.env.E2E_EXTERNAL_BASE_URL ?? E2E_BASE_URL,
       secret: E2E_AUTH_SECRET,
@@ -42,16 +47,25 @@ export async function signInAsNewMember(page: Page): Promise<void> {
 
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard$/);
+  return { workspaceId: member.workspaceId };
 }
 
-async function insertMember(pool: Pool): Promise<string> {
+/**
+ * `ownWorkspace` gives the member a workspace of their own, for specs that
+ * need a clean one (such as "no email account yet"). The shared workspace is
+ * always the oldest, so other specs keep using it.
+ */
+async function insertMember(
+  pool: Pool,
+  ownWorkspace: boolean,
+): Promise<{ userId: string; workspaceId: string }> {
   const client = await pool.connect();
   try {
     await client.query("begin");
-    const existing = await client.query<{ id: string }>(
-      "select id from workspace order by created_at limit 1",
-    );
-    let workspaceId = existing.rows[0]?.id;
+    const existing = ownWorkspace
+      ? { rows: [] }
+      : await client.query<{ id: string }>("select id from workspace order by created_at limit 1");
+    let workspaceId: string | undefined = existing.rows[0]?.id;
     let role = "member";
     if (!workspaceId) {
       const created = await client.query<{ id: string }>(
@@ -71,7 +85,7 @@ async function insertMember(pool: Pool): Promise<string> {
       [workspaceId, userId, role],
     );
     await client.query("commit");
-    return userId;
+    return { userId, workspaceId };
   } catch (error) {
     await client.query("rollback");
     throw error;

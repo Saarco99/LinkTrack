@@ -11,6 +11,11 @@ import {
   EMAIL_ACCOUNT_PASSWORD_FIELDS,
   emailAccountInputSchema,
 } from "@/server/domain/email-account";
+import {
+  GUIDED_PROVIDERS,
+  guidedAccountInput,
+  type GuidedProvider,
+} from "@/server/domain/email-providers";
 import { getEmailAccount, saveEmailAccount } from "@/server/repositories/channel-accounts";
 import {
   sendTestEmail,
@@ -41,6 +46,63 @@ export async function saveEmailAccountAction(
       values,
       fieldErrors: {},
       formError: result.error === "credentials_unreadable" ? "credentialsUnreadable" : "required",
+    };
+  }
+  refresh();
+  return { status: "saved" };
+}
+
+const GUIDED_FIELDS = ["provider", "fromName", "fromEmail"] as const;
+
+function isGuidedProvider(value: string | undefined): value is GuidedProvider {
+  return (GUIDED_PROVIDERS as readonly string[]).includes(value ?? "");
+}
+
+/**
+ * The guided setup: provider, name, address and one app password. Server
+ * settings come from the provider's preset, then go through the same checks
+ * as the full form, so both paths store exactly the same kind of account.
+ */
+export async function saveGuidedEmailAccountAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, membership } = await requireMember();
+  const { values, input } = readForm(formData, GUIDED_FIELDS);
+  if (!isGuidedProvider(input.provider)) {
+    return { status: "error", values, fieldErrors: { provider: "invalidChoice" } };
+  }
+  const existing = await getEmailAccount(membership.workspaceId);
+  const appPassword = formData.get("appPassword");
+  const fields = guidedAccountInput(input.provider, {
+    fromName: input.fromName,
+    fromEmail: input.fromEmail,
+    appPassword: typeof appPassword === "string" ? appPassword : undefined,
+  });
+  // A stored password is reused only while the address stays the same.
+  const sameAddress = existing?.fromEmail === fields.fromEmail;
+  const stored = existing && sameAddress ? { smtp: true, imap: existing.imap !== null } : null;
+  const parsed = emailAccountInputSchema(stored).safeParse(fields);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const [field, code] of Object.entries(fieldErrorsOf(parsed.error))) {
+      if (field === "fromName" || field === "fromEmail") fieldErrors[field] ??= code;
+      else if (field === "smtpPassword" || field === "imapPassword") {
+        fieldErrors.appPassword ??= code;
+      } else if (field === "smtpUsername" || field === "imapUsername") {
+        fieldErrors.fromEmail ??= code;
+      } else fieldErrors.form ??= code;
+    }
+    const { form, ...rest } = fieldErrors;
+    return { status: "error", values, fieldErrors: rest, formError: form };
+  }
+  const result = await saveEmailAccount(membership.workspaceId, user.id, parsed.data);
+  if (!result.ok) {
+    return {
+      status: "error",
+      values,
+      fieldErrors: result.error === "credentials_unreadable" ? { appPassword: "required" } : {},
+      formError: result.error === "credentials_unreadable" ? undefined : "generic",
     };
   }
   refresh();

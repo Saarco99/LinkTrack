@@ -19,11 +19,32 @@ const caught: string[] = [];
 test.afterAll(() => deleteMessages(caught));
 
 test("an artist connects an email account and sends a test email", async ({ page }) => {
-  await signInAsNewMember(page);
+  await signInAsNewMember(page, { ownWorkspace: true });
   await page.getByRole("link", { name: "Email" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Email account" })).toBeVisible();
   // Nothing to check before an account is saved.
   await expect(page.getByRole("button", { name: "Test connection" })).toHaveCount(0);
+
+  // The simple setup: the provider follows the address, and Outlook is explained.
+  const address = page.getByLabel("Your email address");
+  await address.fill("nova@hotmail.com");
+  await expect(
+    page.getByText(/Outlook and Hotmail addresses can't be connected yet/),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect email" })).toBeDisabled();
+  await address.fill("nova@gmail.com");
+  await expect(page.getByRole("radio", { name: "Gmail" })).toBeChecked();
+  await expect(page.getByRole("link", { name: "Open Google's app password page" })).toHaveAttribute(
+    "href",
+    "https://myaccount.google.com/apppasswords",
+  );
+  // Error state: no app password, so nothing is saved.
+  await page.getByRole("button", { name: "Connect email" }).click();
+  await expect(page.getByText("This field is required.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Test connection" })).toHaveCount(0);
+
+  // Mailpit is no provider: the full settings are behind the advanced link.
+  await page.getByRole("link", { name: "Use other email settings (advanced)" }).click();
 
   // Error state: the server refuses a URL as host and keeps what was typed.
   await page.getByLabel("From name").fill("Nova Lights");

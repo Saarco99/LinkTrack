@@ -21,16 +21,11 @@ interface Library {
  * The mail account screen is not part of this flow, so the account is written
  * directly. The wizard never reads its credentials, and this spec sends nothing.
  */
-async function seedLibrary(): Promise<Library> {
+async function seedLibrary(workspaceId: string): Promise<Library> {
   const suffix = randomBytes(4).toString("hex");
   const trackTitle = `Harbour Lights ${suffix}`;
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   try {
-    const workspace = await pool.query<{ id: string }>(
-      "select id from workspace order by created_at limit 1",
-    );
-    const workspaceId = workspace.rows[0]?.id;
-    if (!workspaceId) throw new Error("no e2e workspace");
     await pool.query(
       `insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')
        on conflict do nothing`,
@@ -83,9 +78,9 @@ async function createCampaign(page: Page, { suffix, trackTitle }: Library) {
 }
 
 test("an artist builds a campaign and approves every message", async ({ page }) => {
-  // Signing in first creates the workspace on an empty database.
-  await signInAsNewMember(page);
-  const library = await seedLibrary();
+  // A workspace of its own: the seeded mail account must not leak into other specs.
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const library = await seedLibrary(workspaceId);
   const { suffix, trackTitle } = library;
   await createCampaign(page, library);
 

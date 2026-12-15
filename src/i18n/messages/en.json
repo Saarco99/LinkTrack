@@ -598,7 +598,7 @@
   },
   "emailAccount": {
     "title": "Email account",
-    "description": "LinkTrack sends your promos from your own mailbox, one message at a time. Your passwords are stored encrypted and never shown again.",
+    "description": "LinkTrack sends your promos from your own email address, one at a time, like you would. Your password is stored encrypted and never shown again.",
     "form": {
       "senderHeading": "Sender",
       "fromNameHint": "Recipients see this name next to your address.",
@@ -687,6 +687,50 @@
     "testEmail": {
       "subject": "LinkTrack test email",
       "body": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through {host} as {fromName} ({fromEmail}), the same way your promos will be.\n\nThere is nothing else to do. You can delete this message."
+    },
+    "guided": {
+      "fromName": "Your name",
+      "fromNameHint": "People see this next to your address, so use your artist name.",
+      "fromEmail": "Your email address",
+      "provider": "Your email is with",
+      "pickProvider": "Pick your email provider.",
+      "providers": {
+        "gmail": "Gmail",
+        "icloud": "iCloud Mail",
+        "yahoo": "Yahoo Mail"
+      },
+      "outlookNotYet": "Outlook and Hotmail addresses can't be connected yet: Microsoft only allows it through “Sign in with Microsoft”, which is coming soon. Use a Gmail, iCloud or Yahoo address for now.",
+      "appPasswordHeading": "Create an app password",
+      "appPasswordWhy": "An app password lets LinkTrack send email for you without knowing your real password. You can delete it at any time to disconnect.",
+      "steps": {
+        "gmail": {
+          "step1": "Make sure 2-Step Verification is on for your Google Account.",
+          "step2": "Open Google's app password page, type LinkTrack as the name and click Create.",
+          "step3": "Copy the 16-letter password Google shows and paste it below."
+        },
+        "icloud": {
+          "step1": "Make sure two-factor authentication is on for your Apple Account (it is for most accounts).",
+          "step2": "Sign in to your Apple Account, open Sign-In and Security, then App-Specific Passwords, and create one called LinkTrack.",
+          "step3": "Copy the password Apple shows and paste it below."
+        },
+        "yahoo": {
+          "step1": "Open Yahoo's account security page.",
+          "step2": "Choose Generate app password, type LinkTrack and click Generate.",
+          "step3": "Copy the password Yahoo shows and paste it below."
+        }
+      },
+      "openPage": {
+        "gmail": "Open Google's app password page",
+        "icloud": "Open your Apple Account",
+        "yahoo": "Open Yahoo account security"
+      },
+      "appPassword": "App password",
+      "appPasswordSaved": "Saved. Leave blank to keep it.",
+      "connect": "Connect email",
+      "connecting": "Connecting…",
+      "saved": "Connected. Send yourself a test email below to make sure it works.",
+      "advanced": "Use other email settings (advanced)",
+      "backToGuided": "Back to simple setup"
     }
   }
 }
