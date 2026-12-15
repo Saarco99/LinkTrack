@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { user, workspace, workspaceMember, type WorkspaceRole } from "@/server/db/schema";
 import { defaultWorkspaceName } from "@/server/domain/signup";
@@ -26,6 +26,14 @@ export interface Membership {
   workspaceId: string;
   workspaceName: string;
   role: WorkspaceRole;
+}
+
+export async function isWorkspaceMember(workspaceId: string, userId: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ userId: workspaceMember.userId })
+    .from(workspaceMember)
+    .where(and(eq(workspaceMember.workspaceId, workspaceId), eq(workspaceMember.userId, userId)));
+  return row !== undefined;
 }
 
 /**

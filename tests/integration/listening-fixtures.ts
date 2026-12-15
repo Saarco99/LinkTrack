@@ -1,0 +1,213 @@
+import { randomUUID } from "node:crypto";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { testUtils } from "better-auth/plugins";
+import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
+import { encrypt } from "@/server/crypto/encryption";
+import { generateListenToken } from "@/server/crypto/tokens";
+import { db } from "@/server/db/client";
+import * as schema from "@/server/db/schema";
+import {
+  artistProfile,
+  campaign,
+  campaignRecipient,
+  contact,
+  listenLink,
+  track,
+  trackAsset,
+  user,
+  workspaceMember,
+} from "@/server/db/schema";
+import { createWorkspace } from "./fixtures";
+import { integrationEnv } from "./config";
+
+// Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const DROPBOX_STREAM_URL =
+  "https://www.dropbox.com/scl/fi/abc123/night-drive.mp3?rlkey=stream-secret-rlkey&raw=1";
+export const DROPBOX_DOWNLOAD_URL =
+  "https://www.dropbox.com/scl/fi/def456/Night%20Drive%20(Extended).wav?rlkey=download-secret-rlkey&raw=1";
+export const SOUNDCLOUD_SECRET_URL = "https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42";
+
+export type LinkState = "open" | "expired" | "revoked" | "not_issued";
+
+export interface ListenFixtureOptions {
+  workspaceId?: string;
+  state?: LinkState;
+  stream?:
+    | { kind: "dropbox"; url?: string }
+    | { kind: "soundcloud_secret" | "soundcloud_public"; url: string; soundcloudTrackId: string }
+    | null;
+  downloadUrl?: string | null;
+  allowDownload?: boolean;
+  durationSeconds?: number | null;
+  artworkUrl?: string | null;
+  contactName?: string;
+  linkExpiryDays?: number;
+}
+
+export interface ListenFixture {
+  workspaceId: string;
+  trackId: string;
+  campaignId: string;
+  linkId: string;
+  /** The plaintext token, known only to the test (the database keeps its hash). */
+  token: string;
+}
+
+function one<T>(rows: T[]): T {
+  const [row] = rows;
+  if (!row) throw new Error("insert returned no row");
+  return row;
+}
+
+/** A campaign recipient with a listening link, inserted the way the send job will leave it. */
+export async function createListenFixture(
+  options: ListenFixtureOptions = {},
+): Promise<ListenFixture> {
+  const database = db();
+  const workspaceId = options.workspaceId ?? (await createWorkspace("Listening fixture"));
+  await database
+    .insert(artistProfile)
+    .values({ workspaceId, displayName: "Nova Lights", bio: "Melodic techno from nowhere." })
+    .onConflictDoNothing();
+  const trackId = one(
+    await database
+      .insert(track)
+      .values({
+        workspaceId,
+        title: "Night Drive",
+        version: "Extended Mix",
+        bpm: 124,
+        musicalKey: "8A",
+        durationSeconds: options.durationSeconds === undefined ? 300 : options.durationSeconds,
+        highlightSeconds: 135,
+        artworkUrl: options.artworkUrl ?? null,
+      })
+      .returning({ id: track.id }),
+  ).id;
+
+  const stream = options.stream === undefined ? { kind: "dropbox" as const } : options.stream;
+  if (stream) {
+    const url = stream.url ?? DROPBOX_STREAM_URL;
+    await database.insert(trackAsset).values({
+      workspaceId,
+      trackId,
+      kind: stream.kind,
+      purpose: "stream",
+      urlEncrypted: encrypt("asset-url", url),
+      urlDisplay: "redacted",
+      soundcloudTrackId: "soundcloudTrackId" in stream ? stream.soundcloudTrackId : null,
+      isPrimary: true,
+    });
+  }
+  if (options.downloadUrl !== null) {
+    await database.insert(trackAsset).values({
+      workspaceId,
+      trackId,
+      kind: "dropbox",
+      purpose: "download",
+      urlEncrypted: encrypt("asset-url", options.downloadUrl ?? DROPBOX_DOWNLOAD_URL),
+      urlDisplay: "redacted",
+    });
+  }
+
+  const email = `avery-${randomUUID()}@example.com`;
+  const contactId = one(
+    await database
+      .insert(contact)
+      .values({
+        workspaceId,
+        name: options.contactName ?? "Avery Quinn",
+        email,
+        emailNormalized: email,
+      })
+      .returning({ id: contact.id }),
+  ).id;
+  const campaignId = one(
+    await database
+      .insert(campaign)
+      .values({
+        workspaceId,
+        trackId,
+        name: "Night Drive promo",
+        linkExpiryDays: options.linkExpiryDays ?? 30,
+      })
+      .returning({ id: campaign.id }),
+  ).id;
+  const recipientId = one(
+    await database
+      .insert(campaignRecipient)
+      .values({
+        workspaceId,
+        campaignId,
+        contactId,
+        channel: "email",
+        displayNameSnapshot: "Avery Quinn",
+      })
+      .returning({ id: campaignRecipient.id }),
+  ).id;
+
+  const { token, hash } = generateListenToken();
+  const state = options.state ?? "open";
+  const now = Date.now();
+  const linkId = one(
+    await database
+      .insert(listenLink)
+      .values({
+        workspaceId,
+        campaignRecipientId: recipientId,
+        allowDownload: options.allowDownload ?? false,
+        ...(state === "not_issued"
+          ? {}
+          : {
+              tokenHash: hash,
+              tokenIssuedAt: new Date(now - DAY_MS),
+              expiresAt: new Date(state === "expired" ? now - 1000 : now + 29 * DAY_MS),
+              revokedAt: state === "revoked" ? new Date(now - 1000) : null,
+            }),
+      })
+      .returning({ id: listenLink.id }),
+  ).id;
+  return { workspaceId, trackId, campaignId, linkId, token };
+}
+
+/**
+ * Request headers of a signed-in workspace member. Better Auth's test-utils
+ * plugin signs the cookie; it lives only in this test instance.
+ */
+export async function memberHeaders(workspaceId: string): Promise<Headers> {
+  const userId = one(
+    await db()
+      .insert(user)
+      .values({ name: "Nova Lights", email: `artist-${randomUUID()}@example.com` })
+      .returning({ id: user.id }),
+  ).id;
+  await db().insert(workspaceMember).values({ workspaceId, userId, role: "owner" });
+  const auth = betterAuth({
+    baseURL: integrationEnv.APP_URL,
+    secret: integrationEnv.AUTH_SECRET,
+    database: drizzleAdapter(db(), { provider: "pg", schema }),
+    advanced: { cookiePrefix: AUTH_COOKIE_PREFIX, database: { generateId: "uuid" } },
+    telemetry: { enabled: false },
+    plugins: [testUtils()],
+  });
+  const { test } = await auth.$context;
+  const cookies = await test.getCookies({ userId });
+  return new Headers({
+    ...BROWSER_HEADERS,
+    cookie: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; "),
+  });
+}
+
+export const BROWSER_HEADERS = {
+  "user-agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+  "x-forwarded-for": "203.0.113.9",
+} as const;
+
+export function browserHeaders(extra: Record<string, string> = {}): Headers {
+  return new Headers({ ...BROWSER_HEADERS, ...extra });
+}
