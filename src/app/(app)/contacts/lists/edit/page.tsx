@@ -55,7 +55,7 @@ async function EditList({ searchParams }: Pick<PageProps<"/contacts/lists/edit">
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{list}</h1>
+        <h1 className="font-pixel text-4xl">{list}</h1>
         <form action={deleteListAction.bind(null, list)}>
           <Button type="submit" variant="outline">
             {t("delete")}

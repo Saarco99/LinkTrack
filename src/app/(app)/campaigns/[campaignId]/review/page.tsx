@@ -102,7 +102,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 pixel-box border p-4">
         <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
         {/* Only the messages shown on this page are approved, never drafts
             added in another tab since it was loaded. */}
@@ -155,10 +155,7 @@ async function MessageCard({
   const isDraft = recipient.state === "draft";
 
   return (
-    <article
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-lg border border-border p-4"
-    >
+    <article aria-labelledby={headingId} className="flex flex-col gap-3 pixel-box border p-4">
       <header className="flex flex-wrap items-center gap-3">
         <h2 id={headingId} className="font-medium">
           {recipient.name || t("erased")}

@@ -78,7 +78,7 @@ async function TrackDetail({
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">
+          <h1 className="font-pixel text-4xl">
             {track.title}
             {track.version ? (
               <span className="text-muted-foreground"> · {track.version}</span>
@@ -114,7 +114,7 @@ async function TrackDetail({
 
       <section aria-labelledby="audio-heading" className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="audio-heading" className="text-lg font-medium">
+          <h2 id="audio-heading" className="font-pixel text-xl">
             {t("audio.heading")}
           </h2>
           <p className="text-sm text-muted-foreground">{t("audio.description")}</p>
@@ -141,7 +141,7 @@ async function TrackDetail({
       </section>
 
       <section aria-labelledby="send-heading" className="flex flex-col gap-3">
-        <h2 id="send-heading" className="text-lg font-medium">
+        <h2 id="send-heading" className="font-pixel text-xl">
           {t("send.heading")}
         </h2>
         {presets.length === 0 ? (
@@ -176,7 +176,7 @@ async function TrackDetail({
 
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="assets-heading" className="text-lg font-medium">
+          <h2 id="assets-heading" className="font-pixel text-xl">
             {t("assets.heading")}
           </h2>
           <p className="text-sm text-muted-foreground">{t("assets.description")}</p>
@@ -190,7 +190,7 @@ async function TrackDetail({
       </section>
 
       <section aria-labelledby="details-heading" className="flex flex-col gap-4">
-        <h2 id="details-heading" className="text-lg font-medium">
+        <h2 id="details-heading" className="font-pixel text-xl">
           {t("form.detailsHeading")}
         </h2>
         <TrackForm
@@ -207,7 +207,7 @@ async function AssetList({ assets }: { assets: TrackAssetView[] }) {
   const t = await getTranslations("tracks.assets");
   if (assets.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
   return (
-    <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+    <ul className="flex flex-col divide-y divide-border pixel-box border">
       {assets.map((asset) => (
         <li key={asset.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <span className="min-w-0 flex-1 truncate font-mono text-sm" dir="ltr">

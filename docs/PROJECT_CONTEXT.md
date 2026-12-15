@@ -238,6 +238,8 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 
 6. **Listening page infrastructure (2026-12-15).** Bundle Caddy in Docker Compose as the reverse proxy, so `X-Forwarded-For` is trustworthy for rate limits (follow-up). Fetching artwork on the server is accepted. The SoundCloud player's IP disclosure stays, covered by the privacy notice; uploaded audio plays first. The real Dropbox file test can wait.
 
+7. **Visual style (2026-12-15).** Retro pixel look, dark first: orange primary, neon purple second colour, neon green for good news. Geist Pixel only for display text (titles, buttons, labels, numbers), Geist Sans for reading and typing. The first logo (four bars on an orange tile) stays.
+
 ### 10.2 Still open
 
 1. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch.

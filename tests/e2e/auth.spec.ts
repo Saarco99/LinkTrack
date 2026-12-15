@@ -43,9 +43,12 @@ test("the first visitor signs up and owns the workspace", async ({ page }) => {
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText(`Signed in as ${artist.name}`)).toBeVisible();
-  await expect(page.getByText(`Workspace: ${artist.name} (owner)`)).toBeVisible();
-  await expect(page.getByText("Two-factor authentication is off.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Hi, ${artist.name}` })).toBeVisible();
+  // The setup checklist starts the new artist off, two-factor sign-in included.
+  await expect(page.getByRole("heading", { name: "Get set up" })).toBeVisible();
+  await expect(
+    page.getByText("Protect your account with two-factor sign-in (to do)"),
+  ).toBeVisible();
 });
 
 test("sign-up is closed once the instance has an owner", async ({ page }) => {
@@ -71,7 +74,7 @@ test("the artist turns on two-factor authentication", async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
 
-  await page.getByRole("link", { name: "Security" }).click();
+  await page.getByRole("link", { name: "Security", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Two-factor authentication: Off" })).toBeVisible();
   await page.getByLabel("Confirm your password").fill(artist.password);
   await page.getByRole("button", { name: "Set up two-factor authentication" }).click();
@@ -103,7 +106,7 @@ test("sign-in asks for an authenticator code and rejects a wrong one", async ({ 
   await page.getByLabel("Authentication code").fill(freshCode());
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText("Two-factor authentication is on.")).toBeVisible();
+  await expect(page.getByText("Protect your account with two-factor sign-in (done)")).toBeVisible();
 });
 
 test("a backup code signs in once", async ({ page }) => {

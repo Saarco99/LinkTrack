@@ -1,43 +1,24 @@
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { Suspense } from "react";
+import { AppNav } from "@/components/app-nav";
+import { requireMember } from "@/server/auth/session";
 
-export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const t = await getTranslations("nav");
+async function NavForMember() {
+  const { user } = await requireMember();
+  return <AppNav userName={user.name} />;
+}
+
+export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="border-b border-border">
-        <div className="mx-auto flex w-full max-w-5xl items-center gap-6 px-6 py-3">
-          <Link href="/dashboard" className="font-semibold">
-            LinkTrack
-          </Link>
-          <nav aria-label={t("label")} className="flex flex-1 items-center gap-4 text-sm">
-            <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
-              {t("dashboard")}
-            </Link>
-            <Link href="/campaigns" className="text-muted-foreground hover:text-foreground">
-              {t("campaigns")}
-            </Link>
-            <Link href="/tracks" className="text-muted-foreground hover:text-foreground">
-              {t("tracks")}
-            </Link>
-            <Link href="/contacts" className="text-muted-foreground hover:text-foreground">
-              {t("contacts")}
-            </Link>
-            <Link href="/settings/profile" className="text-muted-foreground hover:text-foreground">
-              {t("profile")}
-            </Link>
-            <Link href="/settings/email" className="text-muted-foreground hover:text-foreground">
-              {t("email")}
-            </Link>
-            <Link href="/settings/security" className="text-muted-foreground hover:text-foreground">
-              {t("security")}
-            </Link>
-          </nav>
-          <SignOutButton>{t("signOut")}</SignOutButton>
-        </div>
-      </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
+    <div className="flex flex-1 flex-col md:flex-row">
+      {/* The placeholder reads no URL: the static shell is prerendered without one. */}
+      <Suspense
+        fallback={
+          <div className="hidden w-60 shrink-0 border-e border-sidebar-border bg-sidebar md:block" />
+        }
+      >
+        <NavForMember />
+      </Suspense>
+      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 py-8 md:px-10 md:py-10">
         {children}
       </main>
     </div>

@@ -70,7 +70,7 @@ export function NewTrackForm() {
     <div className="flex flex-col gap-8">
       <section
         aria-labelledby={`${inputId}-heading`}
-        className="flex flex-col gap-3 rounded-lg border border-border p-4"
+        className="flex flex-col gap-3 pixel-box border p-4"
       >
         <div className="flex flex-col gap-1">
           <h2 id={`${inputId}-heading`} className="font-medium">

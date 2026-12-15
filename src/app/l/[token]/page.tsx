@@ -61,7 +61,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
           {content.artistName ? (
             <p className="text-sm text-muted-foreground">{content.artistName}</p>
           ) : null}
-          <h1 className="text-3xl font-semibold text-balance">
+          <h1 className="font-pixel text-4xl text-balance">
             {content.title}
             {content.version ? (
               <span className="text-muted-foreground"> · {content.version}</span>
@@ -82,8 +82,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         </Alert>
       ) : null}
 
-      <section aria-labelledby="player-heading" className="flex flex-col gap-4">
-        <h2 id="player-heading" className="text-lg font-medium">
+      <section
+        aria-labelledby="player-heading"
+        className="flex flex-col gap-4 pixel-box border bg-card p-5"
+      >
+        <h2 id="player-heading" className="font-pixel text-xl">
           {t("player.heading")}
         </h2>
         <ListeningPlayer
@@ -113,9 +116,12 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         ) : null}
       </section>
 
-      <section aria-labelledby="feedback-heading" className="flex flex-col gap-4">
+      <section
+        aria-labelledby="feedback-heading"
+        className="flex flex-col gap-4 pixel-box border bg-card p-5"
+      >
         <div className="flex flex-col gap-1">
-          <h2 id="feedback-heading" className="text-lg font-medium">
+          <h2 id="feedback-heading" className="font-pixel text-xl">
             {t("feedback.heading")}
           </h2>
           <p className="text-sm text-muted-foreground">{t("feedback.description")}</p>

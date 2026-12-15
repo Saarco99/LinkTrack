@@ -79,7 +79,7 @@ function Choice({
       />
       <Label
         htmlFor={id}
-        className="min-w-11 cursor-pointer justify-center rounded-lg border border-border px-3 py-2 text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+        className="min-w-11 cursor-pointer justify-center pixel-box border px-3 py-2 text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
       >
         {label}
       </Label>

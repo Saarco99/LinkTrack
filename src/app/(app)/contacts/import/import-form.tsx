@@ -122,7 +122,7 @@ function PreviewView({
   return (
     <section aria-labelledby="preview-heading" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="preview-heading" className="text-lg font-medium">
+        <h2 id="preview-heading" className="font-pixel text-xl">
           {t("import.previewHeading")}
         </h2>
         <p className="font-mono text-sm text-muted-foreground" dir="ltr">
@@ -249,18 +249,18 @@ function RowTable({
   const t = useTranslations("contacts.import");
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div className="overflow-x-auto pixel-box border">
         <table className="w-full text-sm">
           <caption className="px-4 py-2 text-start font-medium">{caption}</caption>
           <thead className="bg-muted/40 text-muted-foreground">
             <tr>
-              <th scope="col" className="px-4 py-2 text-start font-medium">
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
                 {t("row")}
               </th>
-              <th scope="col" className="px-4 py-2 text-start font-medium">
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
                 {t("contact")}
               </th>
-              <th scope="col" className="px-4 py-2 text-start font-medium">
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
                 {detailHeader}
               </th>
             </tr>

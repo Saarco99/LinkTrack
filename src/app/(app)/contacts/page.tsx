@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/pixel/empty-state";
 import Form from "next/form";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -28,7 +29,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{t("contacts.title")}</h1>
+        <h1 className="font-pixel text-4xl">{t("contacts.title")}</h1>
         <div className="flex gap-2">
           <Link href="/contacts/lists" className={buttonVariants({ variant: "outline" })}>
             {t("contacts.listsButton")}
@@ -81,7 +82,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
         </Alert>
       ) : null}
       {showArchived ? (
-        <h2 id="archived-heading" className="text-lg font-medium">
+        <h2 id="archived-heading" className="font-pixel text-xl">
           {t("archivedHeading")}
         </h2>
       ) : null}
@@ -94,9 +95,9 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
         filtered={filtered}
       />
       {contacts.length === 0 ? (
-        <p className="text-muted-foreground">
+        <EmptyState>
           {filtered ? t("emptyFiltered") : showArchived ? t("emptyArchived") : t("empty")}
-        </p>
+        </EmptyState>
       ) : (
         <ContactTable contacts={contacts} />
       )}
@@ -184,23 +185,23 @@ async function Filters({
 async function ContactTable({ contacts }: { contacts: ContactSummary[] }) {
   const [t, format] = await Promise.all([getTranslations("contacts"), getFormatter()]);
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto pixel-box border">
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-muted-foreground">
           <tr>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.name")}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.role")}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.channels")}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.tags")}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.lastContacted")}
             </th>
           </tr>

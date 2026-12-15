@@ -49,7 +49,7 @@ export function CandidatePicker({
           {t("addSelected", { count: chosen })}
         </Button>
       </div>
-      <ul className="divide-y divide-border rounded-lg border border-border">
+      <ul className="divide-y divide-border pixel-box border">
         {candidates.map((candidate) => {
           const id = `candidate-${candidate.contactId}`;
           const blocked = candidate.block !== null;

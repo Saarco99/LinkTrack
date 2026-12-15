@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   poweredByHeader: false,
+  // The dev badge sat on top of the sidebar logo.
+  devIndicators: { position: "bottom-right" },
   // ImapFlow requires pino, which Next.js always keeps external. pnpm does not
   // hoist pino, so ImapFlow is loaded by Node too, where its own require of
   // pino resolves.

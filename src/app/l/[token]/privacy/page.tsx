@@ -45,7 +45,7 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/l/[token]/privacy">, "
         ← {t("back")}
       </a>
       <article className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        <h1 className="font-pixel text-4xl">{t("title")}</h1>
         {notice ? (
           <p className="whitespace-pre-line">{notice}</p>
         ) : (

@@ -20,7 +20,7 @@ test.afterAll(() => deleteMessages(caught));
 
 test("an artist connects an email account and sends a test email", async ({ page }) => {
   await signInAsNewMember(page, { ownWorkspace: true });
-  await page.getByRole("link", { name: "Email" }).click();
+  await page.getByRole("link", { name: "Email", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Email account" })).toBeVisible();
   // Nothing to check before an account is saved.
   await expect(page.getByRole("button", { name: "Test connection" })).toHaveCount(0);

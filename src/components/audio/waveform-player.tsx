@@ -1,6 +1,5 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   useCallback,
@@ -10,6 +9,8 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import { PixelEqualizer } from "@/components/pixel/equalizer";
+import { PixelIcon } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
 import { barHeights, formatPlayTime } from "@/server/domain/audio";
 
@@ -35,8 +36,10 @@ interface WaveformPlayerProps extends PlaybackEvents {
   className?: string;
 }
 
-const BAR_WIDTH = 2;
+// Pixel cells: each bar is a stack of square cells, matching the pixel type.
+const BAR_WIDTH = 3;
 const BAR_GAP = 1;
+const CELL = BAR_WIDTH + BAR_GAP;
 const SEEK_STEP_MS = 5000;
 
 // One track plays at a time across every player on the page.
@@ -47,8 +50,8 @@ function cssColor(element: Element, name: string, fallback: string): string {
 }
 
 /**
- * SoundCloud-style bars: the top part above a centre line and a fainter
- * reflection below, coloured up to the play position and the hover position.
+ * Pixel bars: square cells above a centre line and a fainter reflection
+ * below, coloured up to the play position and the hover position.
  */
 function draw(
   canvas: HTMLCanvasElement,
@@ -74,19 +77,26 @@ function draw(
   const hovered = cssColor(canvas, "--waveform-hover", "#fdba74");
   const step = BAR_WIDTH + BAR_GAP;
   const bars = barHeights(peaks, Math.floor((width + BAR_GAP) / step));
-  const top = height * 0.7;
-  const bottom = height - top - 1;
+  // Whole cells only, so every bar lines up on the same pixel grid.
+  const topCells = Math.floor((height * 0.7) / CELL);
+  const bottomCells = Math.floor((height - topCells * CELL - 1) / CELL);
+  const top = topCells * CELL;
 
   bars.forEach((bar, index) => {
     const x = index * step;
     const at = (x + BAR_WIDTH / 2) / width;
     context.fillStyle =
       at <= progress ? played : hover !== null && at <= hover ? hovered : unplayed;
-    const up = Math.max(1, bar * top);
+    const up = Math.max(1, Math.round(bar * topCells));
+    const down = Math.round(bar * bottomCells);
     context.globalAlpha = 1;
-    context.fillRect(x, top - up, BAR_WIDTH, up);
-    context.globalAlpha = 0.45;
-    context.fillRect(x, top + 1, BAR_WIDTH, Math.max(1, bar * bottom));
+    for (let cell = 1; cell <= up; cell += 1) {
+      context.fillRect(x, top - cell * CELL + BAR_GAP, BAR_WIDTH, BAR_WIDTH);
+    }
+    context.globalAlpha = 0.35;
+    for (let cell = 0; cell < down; cell += 1) {
+      context.fillRect(x, top + 1 + cell * CELL, BAR_WIDTH, BAR_WIDTH);
+    }
   });
   context.globalAlpha = 1;
 }
@@ -248,17 +258,16 @@ export function WaveformPlayer({
           onClick={toggle}
           aria-label={t(isPlaying ? "pause" : "play", { track: title })}
           className={cn(
-            "grid shrink-0 place-items-center rounded-full bg-waveform-played text-neutral-950 transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+            "grid shrink-0 place-items-center bg-waveform-played shadow-[0_3px_0_0_oklch(0.5_0.15_40)] active:translate-y-[3px] active:shadow-none text-neutral-950 transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
             compact ? "size-9" : "size-12",
           )}
         >
           {isPlaying ? (
-            <Pause aria-hidden className={compact ? "size-4" : "size-5"} fill="currentColor" />
+            <PixelIcon name="pause" className={compact ? "size-4" : "size-5"} />
           ) : (
-            <Play
-              aria-hidden
+            <PixelIcon
+              name="play"
               className={cn(compact ? "size-4" : "size-5", "translate-x-px")}
-              fill="currentColor"
             />
           )}
         </button>
@@ -284,8 +293,11 @@ export function WaveformPlayer({
               className={cn("block w-full", compact ? "h-10" : "h-20")}
             />
           </div>
-          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-            <span>{current}</span>
+          <div className="flex justify-between font-pixel text-xs text-muted-foreground tabular-nums">
+            <span className="flex items-center gap-2">
+              {current}
+              {isPlaying ? <PixelEqualizer /> : null}
+            </span>
             <span>{total}</span>
           </div>
         </div>

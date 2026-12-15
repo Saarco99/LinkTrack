@@ -65,7 +65,7 @@ async function seedLibrary(workspaceId: string): Promise<Library> {
 }
 
 async function createCampaign(page: Page, { suffix, trackTitle }: Library) {
-  await page.getByRole("link", { name: "Campaigns" }).click();
+  await page.getByRole("link", { name: "Campaigns", exact: true }).click();
   await page.getByRole("link", { name: "New campaign" }).click();
   await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
   await page

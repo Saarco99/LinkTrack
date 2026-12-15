@@ -16,7 +16,7 @@ export default async function NewListPage() {
         >
           ← {t("contacts.lists.backToLists")}
         </Link>
-        <h1 className="text-2xl font-semibold">{t("contacts.lists.new")}</h1>
+        <h1 className="font-pixel text-4xl">{t("contacts.lists.new")}</h1>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <NewList />

@@ -10,6 +10,7 @@ export interface TrackSummary {
   version: string | null;
   status: TrackStatus;
   releaseDate: string | null;
+  artworkUrl: string | null;
   assetCount: number;
   archivedAt: Date | null;
 }
@@ -61,6 +62,7 @@ export async function listTracks(
       version: track.version,
       status: track.status,
       releaseDate: track.releaseDate,
+      artworkUrl: track.artworkUrl,
       archivedAt: track.archivedAt,
       assetCount: database.$count(
         trackAsset,

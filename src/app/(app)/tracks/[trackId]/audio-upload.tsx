@@ -1,10 +1,10 @@
 "use client";
 
-import { Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState, useTransition, type DragEvent } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
+import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { audioLimits, computePeaks, type Waveform } from "@/server/domain/audio";
@@ -113,7 +113,7 @@ export function AudioUpload({
   return (
     <div className="flex flex-col gap-4">
       {audio ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+        <div className="flex flex-col gap-3 pixel-box border p-4">
           <WaveformPlayer
             // A new file is a new player, with its own position and length.
             key={audio.id}
@@ -167,12 +167,12 @@ export function AudioUpload({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cn(
-          "flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 text-center transition-colors hover:bg-accent/50 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+          "flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed border-border px-4 text-center transition-colors hover:bg-accent/50 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
           audio ? "sr-only" : "py-10",
           dragging && "border-waveform-played bg-accent/50",
         )}
       >
-        <Upload aria-hidden className="size-6 text-muted-foreground" />
+        <PixelIcon name="upload" className="size-6 text-signal" />
         <span className="font-medium">{audio ? t("replace") : t("drop")}</span>
         <span className="text-sm text-muted-foreground">{t("formats")}</span>
         <input

@@ -18,7 +18,7 @@ export async function LinkUnavailable() {
   return (
     <ListenShell>
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        <h1 className="font-pixel text-4xl">{t("title")}</h1>
         <p className="text-muted-foreground">{t("description")}</p>
       </div>
     </ListenShell>

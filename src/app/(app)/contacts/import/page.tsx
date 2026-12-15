@@ -13,7 +13,7 @@ export default async function ImportContactsPage() {
         <Link href="/contacts" className="text-sm text-muted-foreground hover:text-foreground">
           ← {t("contacts.backToList")}
         </Link>
-        <h1 className="text-2xl font-semibold">{t("contacts.import.title")}</h1>
+        <h1 className="font-pixel text-4xl">{t("contacts.import.title")}</h1>
         <p className="text-muted-foreground">{t("contacts.import.description")}</p>
       </div>
       <section aria-labelledby="columns-heading" className="flex flex-col gap-1 text-sm">

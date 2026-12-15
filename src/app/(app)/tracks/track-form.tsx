@@ -97,7 +97,12 @@ export function TrackForm({
             label: t(`tracks.status.${status}`),
           }))}
         />
-        <FormField {...field("releaseDate")} label={label("releaseDate")} type="date" />
+        <FormField
+          {...field("releaseDate")}
+          label={label("releaseDate")}
+          hint={label("releaseDateHint")}
+          type="date"
+        />
         <FormField {...field("bpm")} label={label("bpm")} inputMode="numeric" maxLength={3} />
         <FormField
           {...field("musicalKey")}

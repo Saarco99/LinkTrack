@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GeistPixelSquare } from "geist/font/pixel/square";
 import { GeistSans } from "geist/font/sans";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -17,7 +18,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang={locale}
       dir={getDirection(locale)}
-      className={cn("dark h-full font-sans antialiased", GeistSans.variable)}
+      className={cn(
+        "dark h-full font-sans antialiased",
+        GeistSans.variable,
+        GeistPixelSquare.variable,
+      )}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>

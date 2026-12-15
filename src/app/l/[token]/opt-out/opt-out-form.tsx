@@ -22,7 +22,7 @@ export function OptOutForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">
+      <h1 className="font-pixel text-4xl">
         {artistName ? t("question", { artist: artistName }) : t("questionUnknownSender")}
       </h1>
       <p>{t("explanation")}</p>
@@ -43,7 +43,7 @@ function Done() {
   useEffect(() => heading.current?.focus(), []);
   return (
     <div className="flex flex-col gap-4">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold outline-none">
+      <h1 ref={heading} tabIndex={-1} className="font-pixel text-3xl outline-none">
         {t("doneTitle")}
       </h1>
       <p>{t("doneDescription")}</p>

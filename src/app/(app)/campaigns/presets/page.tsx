@@ -16,7 +16,7 @@ export default async function PresetsPage({ searchParams }: PageProps<"/campaign
           ← {t("campaigns.backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">{t("campaigns.presets.title")}</h1>
+          <h1 className="font-pixel text-4xl">{t("campaigns.presets.title")}</h1>
           <Link href="/campaigns/presets/new" className={buttonVariants()}>
             {t("campaigns.presets.new")}
           </Link>
@@ -47,7 +47,7 @@ async function Presets({ searchParams }: Pick<PageProps<"/campaigns/presets">, "
       {presets.length === 0 ? (
         <p className="text-muted-foreground">{t("empty")}</p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <ul className="divide-y divide-border pixel-box border">
           {presets.map((preset) => (
             <li key={preset.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Link

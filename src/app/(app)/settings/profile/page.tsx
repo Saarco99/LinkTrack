@@ -9,7 +9,7 @@ export default async function ProfilePage() {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{t("profile.title")}</h1>
+        <h1 className="font-pixel text-4xl">{t("profile.title")}</h1>
         <p className="text-muted-foreground">{t("profile.description")}</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>

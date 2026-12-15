@@ -24,7 +24,7 @@ export function EraseContactForm({
       aria-labelledby="erase-heading"
       className="flex flex-col gap-3 rounded-lg border border-destructive/40 p-4"
     >
-      <h2 id="erase-heading" className="text-lg font-medium">
+      <h2 id="erase-heading" className="font-pixel text-xl">
         {t("heading")}
       </h2>
       <p className="text-sm text-muted-foreground">{t("description")}</p>

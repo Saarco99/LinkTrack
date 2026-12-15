@@ -69,7 +69,7 @@ export function PeoplePicker({ people, label }: { people: Person[]; label: strin
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("nobody")}</p>
       ) : (
-        <ul className="max-h-96 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+        <ul className="max-h-96 divide-y divide-border overflow-y-auto pixel-box border">
           {people.map((person) => {
             // Hidden people stay in the form, so a search never drops a choice.
             const hidden = !shown.includes(person);

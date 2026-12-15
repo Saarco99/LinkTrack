@@ -18,7 +18,7 @@ async function createContact(page: Page, fields: Record<string, string>) {
 
 test("an artist adds, finds and edits contacts", async ({ page }) => {
   await signInAsNewMember(page);
-  await page.getByRole("link", { name: "Contacts" }).click();
+  await page.getByRole("link", { name: "Contacts", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Contacts" })).toBeVisible();
 
   await createContact(page, { Name: "Mara Example" });

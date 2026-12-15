@@ -23,7 +23,7 @@ export function AccountChecks({ ownAddress, verified }: { ownAddress: string; ve
   return (
     <section aria-labelledby="checks-heading" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="checks-heading" className="text-lg font-medium">
+        <h2 id="checks-heading" className="font-pixel text-xl">
           {t("heading")}
         </h2>
         <p className="text-sm text-muted-foreground">

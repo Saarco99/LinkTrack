@@ -60,7 +60,7 @@ async function ContactDetail({ params }: Pick<PageProps<"/contacts/[contactId]">
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">
+          <h1 className="font-pixel text-4xl">
             {contact.name}
             {contact.alias ? (
               <span className="text-muted-foreground"> · {contact.alias}</span>

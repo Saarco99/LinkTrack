@@ -60,7 +60,7 @@ async function RecipientsStep({
 
       <section aria-labelledby="current-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="current-heading" className="text-lg font-medium">
+          <h2 id="current-heading" className="font-pixel text-xl">
             {t("current", { count: recipients.length })}
           </h2>
           {recipients.length > 0 ? (
@@ -77,7 +77,7 @@ async function RecipientsStep({
       </section>
 
       <section aria-labelledby="add-heading" className="flex flex-col gap-4">
-        <h2 id="add-heading" className="text-lg font-medium">
+        <h2 id="add-heading" className="font-pixel text-xl">
           {t("add")}
         </h2>
         <Form
@@ -133,7 +133,7 @@ async function RecipientsStep({
 async function RecipientList({ recipients }: { recipients: CampaignRecipientView[] }) {
   const t = await getTranslations("campaigns");
   return (
-    <ul className="divide-y divide-border rounded-lg border border-border">
+    <ul className="divide-y divide-border pixel-box border">
       {recipients.map((recipient) => (
         <li key={recipient.recipientId} className="flex flex-wrap items-center gap-3 px-4 py-2">
           <span className="font-medium">{recipient.name || t("recipients.erased")}</span>

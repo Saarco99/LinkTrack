@@ -1,37 +1,173 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
+import { getHomeSummary } from "@/server/repositories/home";
 
-export default async function DashboardPage() {
-  const t = await getTranslations();
+export default async function HomePage() {
+  const t = await getTranslations("common");
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+      <Home />
+    </Suspense>
+  );
+}
+
+async function Home() {
+  const { user, membership } = await requireMember();
+  const [summary, t] = await Promise.all([
+    getHomeSummary(membership.workspaceId),
+    getTranslations("dashboard"),
+  ]);
+
+  const steps = [
+    { key: "profile", href: "/settings/profile", done: summary.hasProfile },
+    { key: "email", href: "/settings/email", done: summary.hasEmailAccount },
+    { key: "track", href: "/tracks/new", done: summary.tracks > 0 },
+    { key: "contacts", href: "/contacts", done: summary.contacts > 0 },
+    { key: "security", href: "/settings/security", done: user.twoFactorEnabled },
+  ] as const;
+  const doneCount = steps.filter((step) => step.done).length;
+
+  const stats: {
+    key: string;
+    value: number;
+    href: string;
+    icon: PixelIconName;
+    tone: "primary" | "signal" | "success";
+  }[] = [
+    { key: "tracks", value: summary.tracks, href: "/tracks", icon: "disc", tone: "primary" },
+    { key: "contacts", value: summary.contacts, href: "/contacts", icon: "users", tone: "signal" },
+    {
+      key: "awaiting",
+      value: summary.awaitingApproval,
+      href: "/campaigns",
+      icon: "inbox",
+      tone: "primary",
+    },
+    {
+      key: "listeners",
+      value: summary.listeners,
+      href: "/campaigns",
+      icon: "headphones",
+      tone: "success",
+    },
+  ];
+
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("dashboard.title")}</h1>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
-        <DashboardContent />
-      </Suspense>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-pixel text-4xl">
+            {t("greeting", { name: user.name })}
+            <span aria-hidden className="animate-cursor text-signal">
+              _
+            </span>
+          </h1>
+          <p className="text-muted-foreground">{membership.workspaceName}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/tracks/new" className={buttonVariants({ variant: "secondary" })}>
+            <PixelIcon name="plus" />
+            {t("newTrack")}
+          </Link>
+          <Link href="/campaigns/new" className={buttonVariants()}>
+            <PixelIcon name="send" />
+            {t("sendTrack")}
+          </Link>
+        </div>
+      </div>
+
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(({ key, value, href, icon, tone }) => (
+          <li key={key}>
+            <Link
+              href={href}
+              className="pop-hover flex h-full flex-col gap-3 pixel-box border bg-card p-4 focus-visible:outline-none"
+            >
+              <PixelIcon
+                name={icon}
+                className={cn("size-5", {
+                  "text-primary": tone === "primary",
+                  "text-signal": tone === "signal",
+                  "text-success": tone === "success",
+                })}
+              />
+              <span className="font-pixel text-4xl">{value}</span>
+              <span className="text-sm text-muted-foreground">
+                {t(`stats.${key as "tracks"}`, { count: value })}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {doneCount < steps.length ? (
+        <section
+          aria-labelledby="setup-heading"
+          className="flex flex-col gap-4 pixel-box border bg-card p-5"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="setup-heading" className="font-pixel text-xl">
+              {t("setup.heading")}
+            </h2>
+            <p className="font-pixel text-sm text-signal">
+              {t("setup.progress", { done: doneCount, total: steps.length })}
+            </p>
+          </div>
+          <LedMeter value={doneCount} max={steps.length} />
+          <ol className="flex flex-col divide-y divide-border">
+            {steps.map((step) => (
+              <li key={step.key} className="flex items-center gap-3 py-3">
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-md border",
+                    step.done
+                      ? "border-success bg-success text-neutral-950"
+                      : "border-border text-transparent",
+                  )}
+                >
+                  <PixelIcon name="check" />
+                </span>
+                <span className={cn("flex-1", step.done && "text-muted-foreground line-through")}>
+                  {t(`setup.steps.${step.key}`)}
+                  <span className="sr-only">
+                    {" "}
+                    ({step.done ? t("setup.done") : t("setup.todo")})
+                  </span>
+                </span>
+                {step.done ? null : (
+                  <Link
+                    href={step.href}
+                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {t(`setup.actions.${step.key}`)}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
     </>
   );
 }
 
-async function DashboardContent() {
-  const [{ user, membership }, t] = await Promise.all([
-    requireMember(),
-    getTranslations("dashboard"),
-  ]);
+/** A progress bar of square LED cells, lit from the left. */
+function LedMeter({ value, max }: { value: number; max: number }) {
+  const cells = 40;
+  const lit = Math.round((value / max) * cells);
   return (
-    <section className="flex flex-col gap-4">
-      <p>{t("signedInAs", { name: user.name })}</p>
-      <p className="text-muted-foreground">
-        {t("workspace", { name: membership.workspaceName, role: t(`roles.${membership.role}`) })}
-      </p>
-      <Alert>
-        <AlertDescription>
-          {user.twoFactorEnabled ? t("twoFactorOn") : t("twoFactorOff")}
-        </AlertDescription>
-      </Alert>
-      <p className="text-sm text-muted-foreground">{t("comingSoon")}</p>
-    </section>
+    <div aria-hidden className="grid grid-cols-[repeat(40,minmax(0,1fr))] gap-[3px]">
+      {Array.from({ length: cells }, (_, index) => (
+        <span
+          key={index}
+          className={cn("aspect-square rounded-[1px]", index < lit ? "bg-success" : "bg-secondary")}
+        />
+      ))}
+    </div>
   );
 }

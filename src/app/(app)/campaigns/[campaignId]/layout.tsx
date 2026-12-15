@@ -43,7 +43,7 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{campaign.name}</h1>
+        <h1 className="font-pixel text-4xl">{campaign.name}</h1>
         <Badge variant="outline">{t(`status.${campaign.status}`)}</Badge>
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">

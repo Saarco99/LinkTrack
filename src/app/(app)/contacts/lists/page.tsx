@@ -15,7 +15,7 @@ export default async function ContactListsPage({ searchParams }: PageProps<"/con
           ← {t("contacts.lists.backToContacts")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">{t("contacts.lists.title")}</h1>
+          <h1 className="font-pixel text-4xl">{t("contacts.lists.title")}</h1>
           <Link href="/contacts/lists/new" className={buttonVariants()}>
             {t("contacts.lists.new")}
           </Link>
@@ -46,7 +46,7 @@ async function Lists({ searchParams }: Pick<PageProps<"/contacts/lists">, "searc
       {lists.length === 0 ? (
         <p className="text-muted-foreground">{t("empty")}</p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <ul className="divide-y divide-border pixel-box border">
           {lists.map((list) => (
             <li key={list.name} className="flex items-center justify-between gap-4 px-4 py-3">
               <Link

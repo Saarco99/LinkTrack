@@ -17,7 +17,7 @@ export default async function NewPresetPage() {
         >
           ← {t("campaigns.presets.backToList")}
         </Link>
-        <h1 className="text-2xl font-semibold">{t("campaigns.presets.new")}</h1>
+        <h1 className="font-pixel text-4xl">{t("campaigns.presets.new")}</h1>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <NewPreset />

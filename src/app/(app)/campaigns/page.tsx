@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/pixel/empty-state";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -13,7 +14,7 @@ export default async function CampaignsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{t("campaigns.title")}</h1>
+        <h1 className="font-pixel text-4xl">{t("campaigns.title")}</h1>
         <div className="flex gap-2">
           <Link href="/campaigns/presets" className={buttonVariants({ variant: "outline" })}>
             {t("campaigns.presetsButton")}
@@ -37,23 +38,23 @@ async function CampaignList() {
     getFormatter(),
   ]);
   const campaigns = await listCampaigns(membership.workspaceId);
-  if (campaigns.length === 0) return <p className="text-muted-foreground">{t("empty")}</p>;
+  if (campaigns.length === 0) return <EmptyState>{t("empty")}</EmptyState>;
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto pixel-box border">
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-muted-foreground">
           <tr>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.name")}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.track")}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.messages")}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
+            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
               {t("columns.created")}
             </th>
           </tr>

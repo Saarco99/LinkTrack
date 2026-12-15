@@ -60,27 +60,47 @@
   },
   "nav": {
     "label": "Main",
-    "dashboard": "Dashboard",
+    "dashboard": "Home",
     "campaigns": "Campaigns",
     "tracks": "Tracks",
     "contacts": "Contacts",
     "profile": "Profile",
     "email": "Email",
     "security": "Security",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "settings": "Settings"
   },
   "dashboard": {
-    "title": "Dashboard",
-    "signedInAs": "Signed in as {name}",
-    "workspace": "Workspace: {name} ({role})",
-    "roles": {
-      "owner": "owner",
-      "admin": "admin",
-      "member": "member"
+    "title": "Home",
+    "greeting": "Hi, {name}",
+    "newTrack": "New track",
+    "sendTrack": "Send a track",
+    "stats": {
+      "tracks": "{count, plural, one {track} other {tracks}}",
+      "contacts": "{count, plural, one {contact} other {contacts}}",
+      "awaiting": "{count, plural, one {message waiting for approval} other {messages waiting for approval}}",
+      "listeners": "{count, plural, one {person listened} other {people listened}}"
     },
-    "twoFactorOff": "Two-factor authentication is off. Turn it on in Security settings.",
-    "twoFactorOn": "Two-factor authentication is on.",
-    "comingSoon": "Contacts and campaigns arrive in the next release."
+    "setup": {
+      "heading": "Get set up",
+      "progress": "{done} of {total} done",
+      "done": "done",
+      "todo": "to do",
+      "steps": {
+        "profile": "Add your artist name and bio",
+        "email": "Connect the email you send promos from",
+        "track": "Add your first track",
+        "contacts": "Add the DJs and labels you send to",
+        "security": "Protect your account with two-factor sign-in"
+      },
+      "actions": {
+        "profile": "Edit profile",
+        "email": "Connect email",
+        "track": "Add track",
+        "contacts": "Add contacts",
+        "security": "Turn on"
+      }
+    }
   },
   "security": {
     "title": "Security",
@@ -164,7 +184,8 @@
         "highlightHint": "The best moment to point listeners to, like 2:15.",
         "artworkUrl": "Artwork link",
         "notes": "Notes",
-        "notesHint": "Private. Recipients never see them."
+        "notesHint": "Private. Recipients never see them.",
+        "releaseDateHint": "Leave empty if you don’t know it yet."
       },
       "create": "Create track",
       "creating": "Creating…",
@@ -271,7 +292,8 @@
         "track_not_found": "This track no longer exists.",
         "not_soundcloud": "This is not a SoundCloud link. Paste the link from the track’s page on SoundCloud."
       }
-    }
+    },
+    "releaseUnknown": "Release date not set"
   },
   "profile": {
     "title": "Artist profile",

@@ -48,7 +48,7 @@ async function EditPreset({ params }: Pick<PageProps<"/campaigns/presets/[preset
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{preset.name}</h1>
+        <h1 className="font-pixel text-4xl">{preset.name}</h1>
         <form action={deletePresetAction.bind(null, preset.id)}>
           <Button type="submit" variant="outline">
             {t("delete")}

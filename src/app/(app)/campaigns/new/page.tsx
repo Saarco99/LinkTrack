@@ -15,7 +15,7 @@ export default async function NewCampaignPage() {
         <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
           ← {t("campaigns.backToList")}
         </Link>
-        <h1 className="text-2xl font-semibold">{t("campaigns.new")}</h1>
+        <h1 className="font-pixel text-4xl">{t("campaigns.new")}</h1>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <NewCampaign />

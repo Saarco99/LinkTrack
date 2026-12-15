@@ -8,7 +8,7 @@ export default async function TwoFactorPage() {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1>{t("title")}</h1>
+          <h1 className="font-pixel text-2xl">{t("title")}</h1>
         </CardTitle>
       </CardHeader>
       <CardContent>

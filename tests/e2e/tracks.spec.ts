@@ -11,7 +11,7 @@ const DROPBOX_LINK =
 
 test("an artist adds a track and a private Dropbox link", async ({ page }) => {
   await signInAsNewMember(page, { ownWorkspace: true });
-  await page.getByRole("link", { name: "Tracks" }).click();
+  await page.getByRole("link", { name: "Tracks", exact: true }).click();
   await page.getByRole("link", { name: "New track" }).click();
 
   // Error states: the server refuses a missing title, then a highlight past the
@@ -65,7 +65,7 @@ test("an artist adds a track and a private Dropbox link", async ({ page }) => {
 
 test("an artist saves the profile used in messages", async ({ page }) => {
   await signInAsNewMember(page);
-  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
 
   await page.getByLabel("Artist name").fill("Nova Lights");
   await page.getByLabel("SoundCloud").fill("https://www.instagram.com/nova.lights");
