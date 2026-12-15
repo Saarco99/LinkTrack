@@ -38,3 +38,6 @@ npm-debug.log*
 
 # local Claude Code settings (personal, not shared)
 .claude/settings.local.json
+
+# Worktrees that local coding agents create inside the repository
+.claude/worktrees/

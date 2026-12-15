@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated output
     "dist/**",
+    // Worktrees of local coding agents: full copies of the repository
+    ".claude/**",
     "coverage/**",
     "playwright-report/**",
     "test-results/**",
