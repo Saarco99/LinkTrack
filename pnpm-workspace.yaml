@@ -1,3 +1,7 @@
+# Dependency install scripts run only when allowed here. Deny by default:
+# each "true" is a supply-chain decision and needs a reason in the PR.
 allowBuilds:
-  sharp: false
-  unrs-resolver: false
+  "@parcel/watcher": false # next-intl message extractor, not used
+  "@swc/core": false # next-intl message extractor, not used
+  sharp: false # next/image optimization, not used
+  unrs-resolver: false # eslint import resolver works without its native build
