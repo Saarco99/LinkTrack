@@ -15,7 +15,10 @@ export interface CurrentMember {
  * The proxy's cookie check is only a fast redirect, never a substitute.
  */
 export async function requireMember(): Promise<CurrentMember> {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  // Read request headers before touching auth: during prerendering this is what
+  // defers the rest to request time, so the build never needs runtime env.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) redirect("/sign-in");
 
   const membership = await getActiveMembership(session.user.id);
