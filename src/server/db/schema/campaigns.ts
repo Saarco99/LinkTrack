@@ -1,0 +1,219 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth";
+import { channelAccount } from "./channels";
+import { timestamps, workspaceIdColumn } from "./columns";
+import { contact, deliveryChannel } from "./contacts";
+import { track } from "./library";
+
+export const campaignStatus = pgEnum("campaign_status", [
+  "draft",
+  "active",
+  "completed",
+  "cancelled",
+]);
+
+export const campaign = pgTable(
+  "campaign",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    name: text().notNull(),
+    /** Null for campaigns that only use assisted channels. */
+    channelAccountId: uuid(),
+    subjectTemplate: text(),
+    bodyTemplate: text().notNull().default(""),
+    linkExpiryDays: integer().notNull(),
+    allowDownload: boolean().notNull().default(false),
+    status: campaignStatus().notNull().default("draft"),
+    createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("campaign_workspace_id_id_key").on(table.workspaceId, table.id),
+    // A track or account used by a campaign is archived or paused, not deleted.
+    foreignKey({
+      name: "campaign_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }),
+    foreignKey({
+      name: "campaign_channel_account_fk",
+      columns: [table.workspaceId, table.channelAccountId],
+      foreignColumns: [channelAccount.workspaceId, channelAccount.id],
+    }),
+    index("campaign_workspace_id_archived_at_idx").on(table.workspaceId, table.archivedAt),
+    check("campaign_link_expiry_days_check", sql`${table.linkExpiryDays} between 1 and 365`),
+  ],
+);
+
+export const campaignRecipient = pgTable(
+  "campaign_recipient",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    campaignId: uuid().notNull(),
+    /** Set to null by contact erasure, in the same transaction (ADR-0003 §7). */
+    contactId: uuid(),
+    channel: deliveryChannel().notNull(),
+    /** Keeps the dashboard readable after erasure; cleared with it. */
+    displayNameSnapshot: text(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("campaign_recipient_workspace_id_id_key").on(table.workspaceId, table.id),
+    // One channel per contact per campaign, so nobody gets the same track twice.
+    unique("campaign_recipient_campaign_id_contact_id_key").on(table.campaignId, table.contactId),
+    foreignKey({
+      name: "campaign_recipient_campaign_fk",
+      columns: [table.workspaceId, table.campaignId],
+      foreignColumns: [campaign.workspaceId, campaign.id],
+    }).onDelete("cascade"),
+    // No cascade: erasing a contact must clear the recipient explicitly so
+    // campaign totals never change silently.
+    foreignKey({
+      name: "campaign_recipient_contact_fk",
+      columns: [table.workspaceId, table.contactId],
+      foreignColumns: [contact.workspaceId, contact.id],
+    }),
+    index("campaign_recipient_workspace_id_campaign_id_idx").on(
+      table.workspaceId,
+      table.campaignId,
+    ),
+    index("campaign_recipient_contact_id_idx").on(table.contactId),
+  ],
+);
+
+export const messageKind = pgEnum("message_kind", ["initial"]);
+
+/** See the state machine in ADR-0003 §4. */
+export const messageState = pgEnum("message_state", [
+  "draft",
+  "approved",
+  "queued",
+  "sending",
+  "sent",
+  "failed",
+  "cancelled",
+  "awaiting_manual",
+]);
+export type MessageState = (typeof messageState.enumValues)[number];
+
+export const message = pgTable(
+  "message",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    campaignRecipientId: uuid().notNull(),
+    kind: messageKind().notNull().default("initial"),
+    channelAccountId: uuid(),
+    // Nullable because contact erasure clears them. The body holds the
+    // {{listen_link}} placeholder; the token exists only in the delivered copy.
+    toAddress: text(),
+    subject: text(),
+    body: text(),
+    state: messageState().notNull().default("draft"),
+    approvedAt: timestamp({ withTimezone: true }),
+    approvedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    queuedAt: timestamp({ withTimezone: true }),
+    sentAt: timestamp({ withTimezone: true }),
+    failedAt: timestamp({ withTimezone: true }),
+    attempts: integer().notNull().default(0),
+    errorCode: text(),
+    /** Redacted before it is stored. */
+    errorMessage: text(),
+    smtpMessageId: text(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("message_workspace_id_id_key").on(table.workspaceId, table.id),
+    unique("message_campaign_recipient_id_kind_key").on(table.campaignRecipientId, table.kind),
+    foreignKey({
+      name: "message_campaign_recipient_fk",
+      columns: [table.workspaceId, table.campaignRecipientId],
+      foreignColumns: [campaignRecipient.workspaceId, campaignRecipient.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "message_channel_account_fk",
+      columns: [table.workspaceId, table.channelAccountId],
+      foreignColumns: [channelAccount.workspaceId, channelAccount.id],
+    }),
+    index("message_workspace_id_state_idx").on(table.workspaceId, table.state),
+    // Rolling 24-hour daily cap per account.
+    index("message_channel_account_id_sent_at_idx").on(table.channelAccountId, table.sentAt),
+    // Reply detection matches In-Reply-To and References against this.
+    index("message_smtp_message_id_idx").on(table.smtpMessageId),
+    check("message_attempts_check", sql`${table.attempts} >= 0`),
+  ],
+);
+
+export const transitionActor = pgEnum("transition_actor", ["user", "worker", "system"]);
+
+/** Written in the same transaction as every state change. Feeds the timeline. */
+export const messageTransition = pgTable(
+  "message_transition",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    messageId: uuid().notNull(),
+    /** Null for the transition that creates the message. */
+    fromState: messageState(),
+    toState: messageState().notNull(),
+    actorKind: transitionActor().notNull(),
+    actorUserId: uuid().references(() => user.id, { onDelete: "set null" }),
+    reason: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "message_transition_message_fk",
+      columns: [table.workspaceId, table.messageId],
+      foreignColumns: [message.workspaceId, message.id],
+    }).onDelete("cascade"),
+    index("message_transition_message_id_created_at_idx").on(table.messageId, table.createdAt),
+  ],
+);
+
+export const replySource = pgEnum("reply_source", ["imap", "manual"]);
+
+export const reply = pgTable(
+  "reply",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    messageId: uuid().notNull(),
+    source: replySource().notNull(),
+    receivedAt: timestamp({ withTimezone: true }).notNull(),
+    snippet: text(),
+    /** Message-ID header of the reply; null for replies logged by hand. */
+    replyMessageId: text(),
+    imapUid: bigint({ mode: "number" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // A re-sync never adds the same reply twice.
+    unique("reply_workspace_id_reply_message_id_key").on(table.workspaceId, table.replyMessageId),
+    foreignKey({
+      name: "reply_message_fk",
+      columns: [table.workspaceId, table.messageId],
+      foreignColumns: [message.workspaceId, message.id],
+    }).onDelete("cascade"),
+    index("reply_message_id_received_at_idx").on(table.messageId, table.receivedAt),
+    check("reply_snippet_length_check", sql`char_length(${table.snippet}) <= 280`),
+  ],
+);

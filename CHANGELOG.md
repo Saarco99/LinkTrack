@@ -18,5 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Unit tests (Vitest) and end-to-end tests (Playwright) for sign-up, sign-in and two-factor authentication.
 - CI for formatting, lint, typecheck, tests, build, end-to-end tests, Docker images and dependency audit.
 - Architecture decisions: ADR-0001 (stack and architecture) and ADR-0002 (tracking approach).
+- Phase 1 data model (ADR-0003) and its migration: artist profile, tracks and assets, contacts, opt-outs, mail accounts, campaigns, messages and their state log, listening links, sessions, events, feedback, replies and an audit log. Every table is scoped to a workspace, and the database rejects references across workspaces.
 - Encryption at rest: AES-256-GCM with key ids, HKDF sub-keys and blind indexes.
 - Listening-token helpers: 128-bit tokens, stored only as a SHA-256 hash, compared in constant time.
+- Database integration tests (`pnpm test:integration`) on their own throwaway database.

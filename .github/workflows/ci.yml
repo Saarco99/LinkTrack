@@ -36,6 +36,34 @@ jobs:
       - run: pnpm build
       - run: pnpm worker:build
 
+  integration:
+    name: Integration (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: linktrack
+          POSTGRES_PASSWORD: linktrack
+          POSTGRES_DB: linktrack
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U linktrack -d linktrack"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:integration
+
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest

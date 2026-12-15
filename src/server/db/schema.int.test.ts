@@ -1,0 +1,216 @@
+import { randomUUID } from "node:crypto";
+import { and, count, eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import {
+  createContact,
+  createFullTree,
+  createTrack,
+  createWorkspace,
+  expectPgError,
+} from "@tests/integration/fixtures";
+import { db } from "./client";
+import { PG_CHECK_VIOLATION, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from "./errors";
+import { campaign, campaignRecipient, contact, listenEvent, trackAsset, workspace } from "./schema";
+
+/** Tables that are not owned by one workspace. */
+const GLOBAL_TABLES = new Set([
+  "user",
+  "session",
+  "account",
+  "verification",
+  "two_factor",
+  "workspace",
+]);
+
+async function domainTables(): Promise<string[]> {
+  const result = await db().execute<{ table_name: string }>(sql`
+    select table_name from information_schema.tables
+    where table_schema = 'public' and table_type = 'BASE TABLE'
+  `);
+  return result.rows.map((row) => row.table_name).filter((name) => !GLOBAL_TABLES.has(name));
+}
+
+describe("workspace scoping (ADR-0003 §1)", () => {
+  it("gives every domain table a NOT NULL workspace_id", async () => {
+    const tables = await domainTables();
+    const scoped = await db().execute<{ table_name: string }>(sql`
+      select table_name from information_schema.columns
+      where table_schema = 'public' and column_name = 'workspace_id' and is_nullable = 'NO'
+    `);
+    const withColumn = new Set(scoped.rows.map((row) => row.table_name));
+    expect(tables.length).toBeGreaterThanOrEqual(16);
+    expect(tables.filter((name) => !withColumn.has(name))).toEqual([]);
+  });
+
+  it("makes every reference between domain tables carry workspace_id on both sides", async () => {
+    const result = await db().execute<{
+      name: string;
+      target: string;
+      source_columns: string[];
+      target_columns: string[];
+    }>(sql`
+      select c.conname as name, dst.relname as target,
+        array(select a.attname from unnest(c.conkey) with ordinality k(n, i)
+              join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.n
+              order by k.i)::text[] as source_columns,
+        array(select a.attname from unnest(c.confkey) with ordinality k(n, i)
+              join pg_attribute a on a.attrelid = c.confrelid and a.attnum = k.n
+              order by k.i)::text[] as target_columns
+      from pg_constraint c
+      join pg_class src on src.oid = c.conrelid
+      join pg_class dst on dst.oid = c.confrelid
+      join pg_namespace ns on ns.oid = src.relnamespace
+      where c.contype = 'f' and ns.nspname = 'public'
+    `);
+    const betweenDomainTables = result.rows.filter((row) => !GLOBAL_TABLES.has(row.target));
+    expect(betweenDomainTables.length).toBeGreaterThanOrEqual(13);
+    const unscoped = betweenDomainTables.filter(
+      (row) => row.source_columns[0] !== "workspace_id" || row.target_columns[0] !== "workspace_id",
+    );
+    expect(unscoped.map((row) => row.name)).toEqual([]);
+  });
+
+  it("rejects a campaign that points at another workspace's track", async () => {
+    const workspaceA = await createWorkspace("A");
+    const workspaceB = await createWorkspace("B");
+    const trackInA = await createTrack(workspaceA);
+    await expectPgError(
+      db()
+        .insert(campaign)
+        .values({ workspaceId: workspaceB, trackId: trackInA, name: "Leak", linkExpiryDays: 30 }),
+      PG_FOREIGN_KEY_VIOLATION,
+    );
+  });
+
+  it("rejects a recipient that points at another workspace's contact", async () => {
+    const workspaceA = await createWorkspace("A");
+    const workspaceB = await createWorkspace("B");
+    const contactInA = await createContact(workspaceA);
+    const { campaignId } = await createFullTree(workspaceB);
+    await expectPgError(
+      db()
+        .insert(campaignRecipient)
+        .values({ workspaceId: workspaceB, campaignId, contactId: contactInA, channel: "email" }),
+      PG_FOREIGN_KEY_VIOLATION,
+    );
+  });
+});
+
+describe("deletion", () => {
+  it("refuses to delete a contact that a campaign still references", async () => {
+    const workspaceId = await createWorkspace();
+    const { contactId, recipientId } = await createFullTree(workspaceId);
+    await expectPgError(
+      db().delete(contact).where(eq(contact.id, contactId)),
+      PG_FOREIGN_KEY_VIOLATION,
+    );
+
+    // Erasure clears the reference in the same transaction, then deletes.
+    await db().transaction(async (tx) => {
+      await tx
+        .update(campaignRecipient)
+        .set({ contactId: null, displayNameSnapshot: null })
+        .where(eq(campaignRecipient.id, recipientId));
+      await tx.delete(contact).where(eq(contact.id, contactId));
+    });
+    const [recipient] = await db()
+      .select({ contactId: campaignRecipient.contactId })
+      .from(campaignRecipient)
+      .where(eq(campaignRecipient.id, recipientId));
+    expect(recipient).toEqual({ contactId: null });
+  });
+
+  it("removes every row of a deleted workspace and nothing of another", async () => {
+    const doomed = await createWorkspace("Doomed");
+    const kept = await createWorkspace("Kept");
+    await createFullTree(doomed);
+    await createFullTree(kept);
+    const tables = await domainTables();
+
+    const rowsOf = async (workspaceId: string) => {
+      const counts: Record<string, number> = {};
+      for (const table of tables) {
+        const result = await db().execute<{ n: number }>(
+          sql`select count(*)::int as n from ${sql.identifier(table)} where workspace_id = ${workspaceId}`,
+        );
+        counts[table] = result.rows[0]?.n ?? 0;
+      }
+      return counts;
+    };
+
+    const keptBefore = await rowsOf(kept);
+    const doomedBefore = await rowsOf(doomed);
+    expect(Object.keys(doomedBefore).filter((table) => doomedBefore[table] === 0)).toEqual([]);
+    await db().delete(workspace).where(eq(workspace.id, doomed));
+
+    expect(Object.values(await rowsOf(doomed)).reduce((sum, n) => sum + n, 0)).toBe(0);
+    expect(await rowsOf(kept)).toEqual(keptBefore);
+  });
+});
+
+describe("constraints", () => {
+  it("records a listening milestone once per session but every download", async () => {
+    const workspaceId = await createWorkspace();
+    const { sessionId } = await createFullTree(workspaceId);
+    await expectPgError(
+      db()
+        .insert(listenEvent)
+        .values({ workspaceId, listenSessionId: sessionId, type: "page_view" }),
+      PG_UNIQUE_VIOLATION,
+    );
+    await db()
+      .insert(listenEvent)
+      .values([
+        { workspaceId, listenSessionId: sessionId, type: "download" },
+        { workspaceId, listenSessionId: sessionId, type: "download" },
+      ]);
+    const [downloads] = await db()
+      .select({ n: count() })
+      .from(listenEvent)
+      .where(and(eq(listenEvent.listenSessionId, sessionId), eq(listenEvent.type, "download")));
+    expect(downloads?.n).toBe(2);
+  });
+
+  it("allows one primary stream asset per track", async () => {
+    const workspaceId = await createWorkspace();
+    const { trackId } = await createFullTree(workspaceId);
+    const asset = {
+      workspaceId,
+      trackId,
+      kind: "soundcloud_secret" as const,
+      urlEncrypted: "v1.placeholder",
+      urlDisplay: "soundcloud.com/…",
+      isPrimary: true,
+    };
+    await expectPgError(
+      db()
+        .insert(trackAsset)
+        .values({ ...asset, purpose: "stream" }),
+      PG_UNIQUE_VIOLATION,
+    );
+    await db()
+      .insert(trackAsset)
+      .values({ ...asset, purpose: "download" });
+  });
+
+  it("keeps contact emails unique per workspace, not across workspaces", async () => {
+    const workspaceA = await createWorkspace("A");
+    const workspaceB = await createWorkspace("B");
+    const email = `shared-${randomUUID()}@example.com`;
+    await createContact(workspaceA, email);
+    await createContact(workspaceB, email);
+    await expectPgError(createContact(workspaceA, email), PG_UNIQUE_VIOLATION);
+  });
+
+  it("enforces value checks", async () => {
+    const workspaceId = await createWorkspace();
+    await expectPgError(
+      db().insert(contact).values({ workspaceId, name: "No key", email: "x@example.com" }),
+      PG_CHECK_VIOLATION,
+    );
+    await expectPgError(
+      db().update(workspace).set({ defaultLinkExpiryDays: 0 }).where(eq(workspace.id, workspaceId)),
+      PG_CHECK_VIOLATION,
+    );
+  });
+});

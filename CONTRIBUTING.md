@@ -35,6 +35,7 @@ pnpm format       # Prettier
 pnpm lint         # ESLint
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest unit tests
+pnpm test:integration  # Vitest against Postgres (needs the dev Postgres; uses its own database)
 pnpm test:e2e     # Playwright (needs the dev Postgres running; uses its own database)
 ```
 
@@ -54,7 +55,9 @@ The full guide is [`CLAUDE.md`](CLAUDE.md) §3–§6. The short version:
 
 ## Database changes
 
-Edit the schema in `src/server/db/schema/`, then run `pnpm db:generate --name <short_name>` and commit the generated SQL. Never edit a migration that has been merged. Check that `pnpm db:migrate` works on a fresh database.
+Edit the schema in `src/server/db/schema/`, then run `pnpm db:generate --name <short_name>` and commit the generated SQL. Never edit a migration that has been merged. `pnpm test:integration` applies every migration to a fresh database, so it also checks that they run.
+
+The data model is described in [ADR-0003](docs/adr/0003-data-model.md). In short: every table has `workspace_id`, references between tables include it (composite foreign keys), and integration tests (`*.int.test.ts`) check both. Data access goes through repository functions that take `workspaceId` first; each repository gets a test that a row from one workspace is invisible from another.
 
 ## Dependencies
 

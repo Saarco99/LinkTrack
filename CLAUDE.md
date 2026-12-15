@@ -109,6 +109,7 @@ pnpm db:studio                                 # browse the database (drizzle-ki
 pnpm lint                                      # ESLint
 pnpm typecheck                                 # next typegen + tsc --noEmit
 pnpm test                                      # Vitest unit tests
+pnpm test:integration                          # Vitest against Postgres; recreates the linktrack_test database each run
 pnpm test:e2e                                  # Playwright; recreates the linktrack_e2e database each run
 E2E_EXTERNAL_BASE_URL=http://localhost:3000 pnpm test:e2e  # same suite against a running, empty instance
 pnpm format                                    # Prettier write (format:check in CI)
@@ -118,7 +119,7 @@ pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist
 docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
 ```
 
-There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the Phase 1 data model.
+There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.
 
 Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMTP server with a web UI at http://localhost:8025. Mailpit has **no IMAP** (only POP3), so IMAP reply detection needs another test server; see `docs/PROJECT_CONTEXT.md` §3.3. Never send real emails from tests or seeds.
 

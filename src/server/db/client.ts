@@ -18,3 +18,11 @@ export function db(): Database {
   globalForDb.linktrackDb ??= drizzle({ client: getPool(), schema, casing: "snake_case" });
   return globalForDb.linktrackDb;
 }
+
+/** For scripts and tests that must exit cleanly. The next db() call reconnects. */
+export async function closeDb(): Promise<void> {
+  const pool = globalForDb.linktrackPool;
+  globalForDb.linktrackPool = undefined;
+  globalForDb.linktrackDb = undefined;
+  await pool?.end();
+}

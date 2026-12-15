@@ -1,0 +1,183 @@
+import { randomUUID } from "node:crypto";
+import { expect } from "vitest";
+import { blindIndex } from "@/server/crypto/blind-index";
+import { encrypt } from "@/server/crypto/encryption";
+import { db } from "@/server/db/client";
+import { pgErrorCode } from "@/server/db/errors";
+import {
+  artistProfile,
+  auditLog,
+  campaign,
+  campaignRecipient,
+  channelAccount,
+  contact,
+  feedback,
+  listenEvent,
+  listenLink,
+  listenSession,
+  message,
+  messageTransition,
+  reply,
+  suppression,
+  track,
+  trackAsset,
+  user,
+  workspace,
+  workspaceMember,
+} from "@/server/db/schema";
+import { suppressionIndexInput } from "@/server/domain/suppression";
+
+// Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
+
+function one<T>(rows: T[]): T {
+  const [row] = rows;
+  if (!row) throw new Error("insert returned no row");
+  return row;
+}
+
+export async function createWorkspace(name = "Fixture workspace"): Promise<string> {
+  return one(await db().insert(workspace).values({ name }).returning({ id: workspace.id })).id;
+}
+
+export async function createTrack(workspaceId: string, title = "Night Drive"): Promise<string> {
+  return one(await db().insert(track).values({ workspaceId, title }).returning({ id: track.id }))
+    .id;
+}
+
+export async function createContact(
+  workspaceId: string,
+  email = `dj-${randomUUID()}@example.com`,
+): Promise<string> {
+  return one(
+    await db()
+      .insert(contact)
+      .values({ workspaceId, name: "Avery Example", email, emailNormalized: email.toLowerCase() })
+      .returning({ id: contact.id }),
+  ).id;
+}
+
+export async function createChannelAccount(workspaceId: string, credentials: string) {
+  return one(
+    await db()
+      .insert(channelAccount)
+      .values({
+        workspaceId,
+        label: "Studio mail",
+        fromName: "Nova Lights",
+        fromEmail: "nova@example.com",
+        smtpHost: "smtp.example.com",
+        smtpPort: 587,
+        smtpSecurity: "starttls",
+        smtpUsername: "nova@example.com",
+        credentialsEncrypted: credentials,
+      })
+      .returning({ id: channelAccount.id }),
+  ).id;
+}
+
+/** Every domain table gets at least one row for the workspace. */
+export async function createFullTree(workspaceId: string) {
+  const database = db();
+  const ownerId = one(
+    await database
+      .insert(user)
+      .values({ name: "Nova Lights", email: `owner-${randomUUID()}@example.com` })
+      .returning({ id: user.id }),
+  ).id;
+  await database.insert(workspaceMember).values({ workspaceId, userId: ownerId, role: "owner" });
+  await database.insert(artistProfile).values({ workspaceId, displayName: "Nova Lights" });
+  const optedOut = "former-fan@example.com";
+  await database.insert(suppression).values({
+    workspaceId,
+    channel: "email",
+    source: "manual",
+    valueEncrypted: encrypt("suppression", optedOut),
+    valueHmac: blindIndex(
+      "suppression",
+      suppressionIndexInput({ workspaceId, channel: "email", value: optedOut }),
+    ),
+  });
+  const trackId = await createTrack(workspaceId);
+  await database.insert(trackAsset).values({
+    workspaceId,
+    trackId,
+    kind: "dropbox",
+    purpose: "stream",
+    urlEncrypted: encrypt("asset-url", "https://www.dropbox.com/scl/fi/example/track.wav"),
+    urlDisplay: "dropbox.com/…/track.wav",
+    isPrimary: true,
+  });
+  const contactId = await createContact(workspaceId);
+  const channelAccountId = await createChannelAccount(
+    workspaceId,
+    encrypt("credentials", JSON.stringify({ smtpPassword: "fixture-password" })),
+  );
+  const campaignId = one(
+    await database
+      .insert(campaign)
+      .values({ workspaceId, trackId, channelAccountId, name: "Promo", linkExpiryDays: 30 })
+      .returning({ id: campaign.id }),
+  ).id;
+  const recipientId = one(
+    await database
+      .insert(campaignRecipient)
+      .values({
+        workspaceId,
+        campaignId,
+        contactId,
+        channel: "email",
+        displayNameSnapshot: "Avery",
+      })
+      .returning({ id: campaignRecipient.id }),
+  ).id;
+  const messageId = one(
+    await database
+      .insert(message)
+      .values({ workspaceId, campaignRecipientId: recipientId, channelAccountId, body: "Hi" })
+      .returning({ id: message.id }),
+  ).id;
+  await database
+    .insert(messageTransition)
+    .values({ workspaceId, messageId, toState: "draft", actorKind: "system" });
+  await database.insert(reply).values({
+    workspaceId,
+    messageId,
+    source: "manual",
+    receivedAt: new Date(),
+    snippet: "Sounds great",
+  });
+  const linkId = one(
+    await database
+      .insert(listenLink)
+      .values({ workspaceId, campaignRecipientId: recipientId })
+      .returning({ id: listenLink.id }),
+  ).id;
+  const sessionId = randomUUID();
+  await database.insert(listenSession).values({ id: sessionId, workspaceId, listenLinkId: linkId });
+  await database
+    .insert(listenEvent)
+    .values({ workspaceId, listenSessionId: sessionId, type: "page_view" });
+  await database.insert(feedback).values({ workspaceId, listenLinkId: linkId, rating: 5 });
+  await database
+    .insert(auditLog)
+    .values({ workspaceId, actorKind: "system", action: "fixture.created" });
+  return {
+    trackId,
+    contactId,
+    channelAccountId,
+    campaignId,
+    recipientId,
+    messageId,
+    linkId,
+    sessionId,
+  };
+}
+
+export async function expectPgError(promise: Promise<unknown>, code: string) {
+  const error = await promise.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  expect(error, `expected the query to fail with SQLSTATE ${code}`).toBeDefined();
+  expect(pgErrorCode(error)).toBe(code);
+}

@@ -1,0 +1,113 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { timestamps, workspaceIdColumn } from "./columns";
+import { workspace } from "./workspace";
+
+export interface ArtistLinks {
+  soundcloud?: string;
+  instagram?: string;
+  spotify?: string;
+  beatport?: string;
+  bandcamp?: string;
+  website?: string;
+}
+
+/** One per workspace; source of the {{artist}} and {{signature}} merge fields. */
+export const artistProfile = pgTable("artist_profile", {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => workspace.id, { onDelete: "cascade" }),
+  displayName: text().notNull(),
+  bio: text(),
+  links: jsonb().$type<ArtistLinks>().notNull().default({}),
+  signature: text(),
+  ...timestamps,
+});
+
+export const trackStatus = pgEnum("track_status", ["unreleased", "scheduled", "released"]);
+
+export const track = pgTable(
+  "track",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    title: text().notNull(),
+    version: text(),
+    artistDisplay: text(),
+    bpm: integer(),
+    musicalKey: text(),
+    genre: text(),
+    artworkUrl: text(),
+    status: trackStatus().notNull().default("unreleased"),
+    releaseDate: date({ mode: "string" }),
+    /** Caps reported listening time on the listening page when known. */
+    durationSeconds: integer(),
+    /** The "best moment" to point label A&Rs at. */
+    highlightSeconds: integer(),
+    notes: text(),
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("track_workspace_id_id_key").on(table.workspaceId, table.id),
+    index("track_workspace_id_archived_at_idx").on(table.workspaceId, table.archivedAt),
+    check("track_bpm_check", sql`${table.bpm} between 40 and 250`),
+    check("track_duration_seconds_check", sql`${table.durationSeconds} > 0`),
+    check("track_highlight_seconds_check", sql`${table.highlightSeconds} >= 0`),
+  ],
+);
+
+export const trackAssetKind = pgEnum("track_asset_kind", [
+  "soundcloud_secret",
+  "soundcloud_public",
+  "dropbox",
+]);
+export const trackAssetPurpose = pgEnum("track_asset_purpose", ["stream", "download"]);
+export const assetCheckResult = pgEnum("asset_check_result", ["ok", "not_audio", "unreachable"]);
+
+export const trackAsset = pgTable(
+  "track_asset",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    kind: trackAssetKind().notNull(),
+    purpose: trackAssetPurpose().notNull(),
+    /** Secret tokens and Dropbox rlkeys are as sensitive as the audio (ADR-0003 §2). */
+    urlEncrypted: text().notNull(),
+    /** Redacted form for lists, safe to render. */
+    urlDisplay: text().notNull(),
+    /** Resolved through oEmbed when saved, so listening pages never call oEmbed. */
+    soundcloudTrackId: text(),
+    isPrimary: boolean().notNull().default(false),
+    lastCheckedAt: timestamp({ withTimezone: true }),
+    lastCheckResult: assetCheckResult(),
+    ...timestamps,
+  },
+  (table) => [
+    foreignKey({
+      name: "track_asset_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    index("track_asset_track_id_idx").on(table.trackId),
+    uniqueIndex("track_asset_primary_stream_key")
+      .on(table.trackId)
+      .where(sql`${table.isPrimary} and ${table.purpose} = 'stream'`),
+  ],
+);

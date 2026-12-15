@@ -1,0 +1,68 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  check,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { timestamps, workspaceIdColumn } from "./columns";
+
+export const channelAccountType = pgEnum("channel_account_type", ["smtp_imap"]);
+export const connectionSecurity = pgEnum("connection_security", ["tls", "starttls"]);
+export const channelAccountStatus = pgEnum("channel_account_status", ["active", "paused", "error"]);
+
+export const channelAccount = pgTable(
+  "channel_account",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    type: channelAccountType().notNull().default("smtp_imap"),
+    label: text().notNull(),
+    fromName: text().notNull(),
+    fromEmail: text().notNull(),
+    smtpHost: text().notNull(),
+    smtpPort: integer().notNull(),
+    smtpSecurity: connectionSecurity().notNull(),
+    smtpUsername: text().notNull(),
+    // IMAP is optional: without it, reply detection is off and replies are
+    // logged by hand.
+    imapHost: text(),
+    imapPort: integer(),
+    imapSecurity: connectionSecurity(),
+    imapUsername: text(),
+    imapMailbox: text(),
+    /** Encrypted JSON with the SMTP and IMAP passwords. Never sent to the client. */
+    credentialsEncrypted: text().notNull(),
+    dailyCap: integer().notNull().default(50),
+    paceMinSeconds: integer().notNull().default(30),
+    paceMaxSeconds: integer().notNull().default(90),
+    /** With a row lock, serializes sending per account. */
+    nextSendAt: timestamp({ withTimezone: true }),
+    imapUidValidity: bigint({ mode: "number" }),
+    imapLastUid: bigint({ mode: "number" }),
+    imapLastSyncedAt: timestamp({ withTimezone: true }),
+    status: channelAccountStatus().notNull().default("active"),
+    lastError: text(),
+    lastVerifiedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("channel_account_workspace_id_id_key").on(table.workspaceId, table.id),
+    check("channel_account_smtp_port_check", sql`${table.smtpPort} between 1 and 65535`),
+    check("channel_account_imap_port_check", sql`${table.imapPort} between 1 and 65535`),
+    check("channel_account_daily_cap_check", sql`${table.dailyCap} between 1 and 2000`),
+    check(
+      "channel_account_pace_check",
+      sql`${table.paceMinSeconds} >= 0 and ${table.paceMaxSeconds} >= ${table.paceMinSeconds}`,
+    ),
+    check(
+      "channel_account_imap_complete_check",
+      sql`num_nulls(${table.imapHost}, ${table.imapPort}, ${table.imapSecurity}, ${table.imapUsername}) in (0, 4)`,
+    ),
+  ],
+);

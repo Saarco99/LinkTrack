@@ -1,18 +1,49 @@
-import { index, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 export const workspaceRole = pgEnum("workspace_role", ["owner", "admin", "member"]);
 export type WorkspaceRole = (typeof workspaceRole.enumValues)[number];
 
-export const workspace = pgTable("workspace", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull(),
-  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp({ withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+export const workspace = pgTable(
+  "workspace",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    /** IANA zone of the artist, used to display dates. Validated in the app. */
+    timezone: text().notNull().default("UTC"),
+    defaultLinkExpiryDays: integer().notNull().default(30),
+    rawEventRetentionDays: integer().notNull().default(180),
+    privacyNotice: text(),
+    /** Optional postal address added to the email footer when set. */
+    mailingAddress: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check(
+      "workspace_link_expiry_days_check",
+      sql`${table.defaultLinkExpiryDays} between 1 and 365`,
+    ),
+    check(
+      "workspace_raw_event_retention_days_check",
+      sql`${table.rawEventRetentionDays} between 1 and 3650`,
+    ),
+  ],
+);
 
 // Membership instead of user.workspaceId, so label mode (several users, several
 // workspaces) needs no change to the auth tables. See ADR-0001.

@@ -1,0 +1,161 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { campaignRecipient } from "./campaigns";
+import { timestamps, workspaceIdColumn } from "./columns";
+
+export const listenLink = pgTable(
+  "listen_link",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    campaignRecipientId: uuid().notNull(),
+    // Only the SHA-256 of the token is stored, and only once it has been put
+    // in a delivered message (ADR-0003 §5).
+    tokenHash: text(),
+    tokenIssuedAt: timestamp({ withTimezone: true }),
+    expiresAt: timestamp({ withTimezone: true }),
+    revokedAt: timestamp({ withTimezone: true }),
+    allowDownload: boolean().notNull().default(false),
+    // Aggregates, updated with each accepted event. They outlive raw events.
+    firstViewedAt: timestamp({ withTimezone: true }),
+    lastActivityAt: timestamp({ withTimezone: true }),
+    sessions: integer().notNull().default(0),
+    plays: integer().notNull().default(0),
+    maxDepthPercent: smallint().notNull().default(0),
+    listenedMs: bigint({ mode: "number" }).notNull().default(0),
+    completedAt: timestamp({ withTimezone: true }),
+    downloads: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    unique("listen_link_workspace_id_id_key").on(table.workspaceId, table.id),
+    unique("listen_link_campaign_recipient_id_key").on(table.campaignRecipientId),
+    unique("listen_link_token_hash_key").on(table.tokenHash),
+    foreignKey({
+      name: "listen_link_campaign_recipient_fk",
+      columns: [table.workspaceId, table.campaignRecipientId],
+      foreignColumns: [campaignRecipient.workspaceId, campaignRecipient.id],
+    }).onDelete("cascade"),
+    check("listen_link_max_depth_percent_check", sql`${table.maxDepthPercent} between 0 and 100`),
+    check(
+      "listen_link_counters_check",
+      sql`${table.sessions} >= 0 and ${table.plays} >= 0 and ${table.downloads} >= 0 and ${table.listenedMs} >= 0`,
+    ),
+  ],
+);
+
+export const uaClass = pgEnum("ua_class", ["desktop", "mobile", "tablet", "unknown"]);
+
+/** Created on the first valid beacon, never on a plain GET (ADR-0002, ADR-0003 §5). */
+export const listenSession = pgTable(
+  "listen_session",
+  {
+    /** The random part of the signed session id handed to the page. */
+    id: uuid().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    uaClass: uaClass().notNull().default("unknown"),
+    /** HMAC of the IP under a daily key; never reversible, never linkable across days. */
+    ipHash: text(),
+    listenedMs: integer().notNull().default(0),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("listen_session_workspace_id_id_key").on(table.workspaceId, table.id),
+    foreignKey({
+      name: "listen_session_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    index("listen_session_listen_link_id_started_at_idx").on(table.listenLinkId, table.startedAt),
+    // Retention deletes old sessions per workspace; events go with them.
+    index("listen_session_workspace_id_started_at_idx").on(table.workspaceId, table.startedAt),
+    check("listen_session_listened_ms_check", sql`${table.listenedMs} >= 0`),
+  ],
+);
+
+export const listenEventType = pgEnum("listen_event_type", [
+  "page_view",
+  "play_start",
+  "progress_25",
+  "progress_50",
+  "progress_75",
+  "complete",
+  "download",
+  "feedback",
+]);
+
+export const listenEvent = pgTable(
+  "listen_event",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    workspaceId: workspaceIdColumn(),
+    listenSessionId: uuid().notNull(),
+    type: listenEventType().notNull(),
+    positionMs: integer(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "listen_event_listen_session_fk",
+      columns: [table.workspaceId, table.listenSessionId],
+      foreignColumns: [listenSession.workspaceId, listenSession.id],
+    }).onDelete("cascade"),
+    // Milestones count once per session; the database drops repeats.
+    uniqueIndex("listen_event_once_per_session_key")
+      .on(table.listenSessionId, table.type)
+      .where(
+        sql`${table.type} in ('page_view', 'play_start', 'progress_25', 'progress_50', 'progress_75', 'complete')`,
+      ),
+    index("listen_event_listen_session_id_created_at_idx").on(
+      table.listenSessionId,
+      table.createdAt,
+    ),
+    check("listen_event_position_ms_check", sql`${table.positionMs} >= 0`),
+  ],
+);
+
+export const willPlay = pgEnum("will_play", ["yes", "maybe", "no"]);
+
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    rating: smallint(),
+    willPlay: willPlay(),
+    preferredVersion: text(),
+    comment: text(),
+    /** Consent to appear on the artist's public support list. */
+    publicCredit: boolean().notNull().default(false),
+    creditName: text(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("feedback_listen_link_id_key").on(table.listenLinkId),
+    foreignKey({
+      name: "feedback_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    check("feedback_rating_check", sql`${table.rating} between 1 and 5`),
+    check("feedback_comment_length_check", sql`char_length(${table.comment}) <= 2000`),
+  ],
+);

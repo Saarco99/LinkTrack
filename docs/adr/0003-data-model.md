@@ -1,6 +1,6 @@
 # ADR-0003: Data model for the email MVP
 
-- **Status:** Proposed
+- **Status:** Proposed (approved by the maintainer on 2026-12-15; Accepted when merged)
 - **Date:** 2026-12-15
 - **Deciders:** maintainer
 
@@ -31,8 +31,8 @@ Phase 0 already has `user`, `session`, `account`, `verification`, `two_factor` (
 
 ### 2. Secrets and sensitive values
 
-- **Encryption at rest** (`src/server/crypto/`): AES-256-GCM with a random 96-bit IV per value. It is stored as text in the form `v1.<keyId>.<iv>.<ciphertext+tag>` (base64url). Sub-keys are derived from `ENCRYPTION_KEY` with HKDF-SHA256 and a purpose label (`credentials`, `asset-url`, `suppression`), so one leaked derived key does not open the others. The `keyId` makes rotation possible: a `pnpm keys:rotate` command re-encrypts every value under a new key.
-- **Blind index.** Where an encrypted value must be looked up, an HMAC-SHA256 of the normalized value is stored next to it, keyed with an HKDF sub-key. Rotation recomputes it from the decrypted value.
+- **Encryption at rest** (`src/server/crypto/`): AES-256-GCM with a random 96-bit IV per value. It is stored as text in the form `v1.<keyId>.<iv>.<ciphertext+tag>` (base64url), with the version, key id and purpose bound as associated data. Sub-keys are derived from `ENCRYPTION_KEY` with HKDF-SHA256 and a purpose label (`credentials`, `asset-url`, `suppression`), so one leaked derived key does not open the others. The `keyId` is a one-way 8-character fingerprint of the key, derived the same way. It makes rotation possible: with the old key in `ENCRYPTION_KEY_PREVIOUS`, `pnpm keys:rotate` re-encrypts every value under the new key (procedure in SECURITY.md).
+- **Blind index.** Where an encrypted value must be looked up, an HMAC-SHA256 of the normalized value is stored next to it, keyed with an HKDF sub-key and prefixed with the key id. Rotation recomputes it from the decrypted value, and lookups during a rotation try every configured key. For suppression, the HMAC covers the workspace id and channel too, so the same address gives unrelated indexes in two workspaces.
 - **Encrypted columns:** channel account credentials, every track asset URL (Dropbox `rlkey`s and SoundCloud secret tokens are as sensitive as the audio), and suppression entries (§6).
 - **Listening tokens are never stored**, only their SHA-256 hash (§5). A token is 128 random bits, so a plain hash is enough.
 
@@ -64,21 +64,21 @@ erDiagram
 | Table | Key columns | Notes |
 |---|---|---|
 | `artist_profile` | `workspace_id` (PK), `display_name`, `bio`, `links` (jsonb: soundcloud, instagram, spotify, beatport, bandcamp, website), `signature` | One per workspace. Source of the `{{artist}}` and `{{signature}}` merge fields. |
-| `track` | `title`, `version`, `artist_display`, `bpm` (check 40–250), `musical_key`, `genre`, `artwork_url`, `status` (`unreleased`/`scheduled`/`released`), `release_date`, `highlight_seconds`, `notes`, `archived_at` | `highlight_seconds` is the "best moment" timestamp for label pitches (§5 of PROJECT_CONTEXT). |
+| `track` | `title`, `version`, `artist_display`, `bpm` (check 40–250), `musical_key`, `genre`, `artwork_url`, `status` (`unreleased`/`scheduled`/`released`), `release_date`, `duration_seconds`, `highlight_seconds`, `notes`, `archived_at` | `highlight_seconds` is the "best moment" timestamp for label pitches (§5 of PROJECT_CONTEXT). `duration_seconds`, when known, caps reported listening time (§5). |
 | `track_asset` | `track_id`, `kind` (`soundcloud_secret`/`soundcloud_public`/`dropbox`), `purpose` (`stream`/`download`), `url_encrypted`, `url_display` (redacted, for lists), `soundcloud_track_id`, `is_primary`, `last_checked_at`, `last_check_result` (`ok`/`not_audio`/`unreachable`) | Partial unique index: one primary `stream` asset per track. The SoundCloud track id comes from oEmbed when the asset is saved, so the listening page never calls oEmbed. `upload` arrives in Phase 3 as a new enum value. |
-| `contact` | `name`, `alias`, `role` (`dj`/`producer`/`label`/`press`/`other`), `email`, `email_normalized`, `soundcloud_url`, `soundcloud_url_normalized`, `trackstack_inbox_url`, `instagram_handle`, `country` (ISO 3166-1 alpha-2), `timezone`, `genres` (text[]), `tags` (text[], GIN index), `tier` (`A`/`B`/`C`), `preferred_channel`, `label_demo_policy`, `notes`, `do_not_contact`, `last_contacted_at`, `archived_at` | Unique `(workspace_id, email_normalized)` and `(workspace_id, soundcloud_url_normalized)` where not null. These keys drive CSV de-duplication. `do_not_contact` is the artist's own flag. Recipient opt-outs live in `suppression`. |
-| `suppression` | `channel` (`email`/`soundcloud`/`trackstack`/`instagram`), `value_encrypted`, `value_hmac`, `source` (`unsubscribe_link`/`listening_page`/`manual`/`bounce`/`complaint`), `created_at` | Unique `(workspace_id, channel, value_hmac)`. Survives contact deletion (§6). |
-| `channel_account` | `type` (`smtp_imap`), `label`, `from_name`, `from_email`, `smtp_host`, `smtp_port`, `smtp_security` (`tls`/`starttls`), `smtp_username`, `imap_host`, `imap_port`, `imap_security`, `imap_username`, `imap_mailbox`, `credentials_encrypted` (JSON: SMTP and IMAP passwords), `daily_cap` (default from `DEFAULT_DAILY_SEND_CAP`, 50), `pace_min_seconds` (30), `pace_max_seconds` (90), `next_send_at`, `imap_uid_validity`, `imap_last_uid`, `imap_last_synced_at`, `status` (`active`/`paused`/`error`), `last_error`, `last_verified_at` | Credentials never leave the server. `next_send_at` and a row lock serialize sending per account. |
+| `contact` | `name`, `alias`, `role` (`dj`/`producer`/`label`/`press`/`other`), `email`, `email_normalized`, `soundcloud_url`, `soundcloud_url_normalized`, `trackstack_inbox_url`, `instagram_handle`, `country` (ISO 3166-1 alpha-2), `timezone`, `genres` (text[]), `tags` (text[], GIN index), `tier` (`A`/`B`/`C`), `preferred_channel` (a `delivery_channel`), `label_demo_policy`, `notes`, `do_not_contact`, `last_contacted_at`, `archived_at` | Unique `(workspace_id, email_normalized)` and `(workspace_id, soundcloud_url_normalized)` where not null. These keys drive CSV de-duplication. `do_not_contact` is the artist's own flag. Recipient opt-outs live in `suppression`. |
+| `suppression` | `channel` (`suppression_channel`: `email`/`soundcloud`/`trackstack`/`instagram`), `value_encrypted`, `value_hmac`, `source` (`unsubscribe_link`/`listening_page`/`manual`/`bounce`/`complaint`), `created_at` | Unique `(workspace_id, channel, value_hmac)`. Survives contact deletion (§6). |
+| `channel_account` | `type` (`smtp_imap`), `label`, `from_name`, `from_email`, `smtp_host`, `smtp_port`, `smtp_security` (`tls`/`starttls`), `smtp_username`, `imap_host`, `imap_port`, `imap_security`, `imap_username` (all four or none), `imap_mailbox`, `credentials_encrypted` (JSON: SMTP and IMAP passwords), `daily_cap` (default from `DEFAULT_DAILY_SEND_CAP`, 50; check 1–2,000), `pace_min_seconds` (30), `pace_max_seconds` (90), `next_send_at`, `imap_uid_validity`, `imap_last_uid`, `imap_last_synced_at`, `status` (`active`/`paused`/`error`), `last_error`, `last_verified_at` | Credentials never leave the server. `next_send_at` and a row lock serialize sending per account. Without IMAP settings, reply detection is off and replies are logged by hand. |
 | `campaign` | `track_id`, `name`, `channel_account_id`, `subject_template`, `body_template`, `link_expiry_days`, `allow_download` (default false), `status` (`draft`/`active`/`completed`/`cancelled`), `created_by`, `archived_at` | Templates hold the shared text with merge fields. Per-recipient text lives on `message`. |
-| `campaign_recipient` | `campaign_id`, `contact_id` (nullable, `ON DELETE SET NULL`), `channel` (`email`/`soundcloud`/`trackstack`), `display_name_snapshot` | Unique `(campaign_id, contact_id)`: one channel per contact per campaign, so nobody gets the same track twice in one campaign. The snapshot keeps the dashboard readable after erasure (§7) and is cleared with it. |
+| `campaign_recipient` | `campaign_id`, `contact_id` (nullable; the foreign key blocks deleting a referenced contact, and erasure sets it to null in the same transaction), `channel` (`delivery_channel`: `email`/`soundcloud`/`trackstack`), `display_name_snapshot` | Unique `(campaign_id, contact_id)`: one channel per contact per campaign, so nobody gets the same track twice in one campaign. The snapshot keeps the dashboard readable after erasure (§7) and is cleared with it. |
 | `message` | `campaign_recipient_id`, `kind` (`initial`; `follow_up` in Phase 2), `channel_account_id`, `to_address`, `subject`, `body`, `state`, `approved_at`, `approved_by`, `queued_at`, `sent_at`, `failed_at`, `attempts`, `error_code`, `error_message` (redacted), `smtp_message_id` | Unique `(campaign_recipient_id, kind)`. The message id is the idempotency key. `subject`/`body` are the final text, except that the listening link appears as a `{{listen_link}}` placeholder (§5). Index `(channel_account_id, sent_at)` for the rolling 24-hour cap. |
-| `message_transition` | `message_id`, `from_state`, `to_state`, `actor_kind` (`user`/`worker`/`system`), `actor_user_id`, `reason`, `created_at` | Every state change, written in the same transaction as the change. Feeds the contact timeline. |
-| `listen_link` | `campaign_recipient_id` (unique), `token_hash` (unique), `expires_at`, `revoked_at`, `allow_download`, aggregates: `first_viewed_at`, `last_activity_at`, `sessions`, `plays`, `max_depth_percent`, `listened_ms`, `completed_at`, `downloads` | Aggregates are updated in the same transaction as each accepted event, and they survive event retention. |
+| `message_transition` | `message_id`, `from_state` (null when the message is created), `to_state`, `actor_kind` (`transition_actor`: `user`/`worker`/`system`), `actor_user_id`, `reason`, `created_at` | Every state change, written in the same transaction as the change. Feeds the contact timeline. |
+| `listen_link` | `campaign_recipient_id` (unique), `token_hash` (unique; null until a token is issued), `token_issued_at`, `expires_at`, `revoked_at`, `allow_download`, aggregates: `first_viewed_at`, `last_activity_at`, `sessions`, `plays`, `max_depth_percent`, `listened_ms`, `completed_at`, `downloads` | Aggregates are updated in the same transaction as each accepted event, and they survive event retention. |
 | `listen_session` | `listen_link_id`, `started_at`, `ua_class` (`desktop`/`mobile`/`tablet`/`unknown`), `ip_hash`, `listened_ms`, `last_seen_at` | Created on the first valid beacon (§5), never on a plain `GET`. |
-| `listen_event` | `listen_session_id`, `type` (`page_view`, `play_start`, `progress_25`, `progress_50`, `progress_75`, `complete`, `download`, `feedback`), `position_ms`, `created_at` | Partial unique index on `(listen_session_id, type)` for one-per-session types, so the database removes duplicates. Listened time lives on the session, not in events. |
+| `listen_event` | `listen_session_id`, `type` (`page_view`, `play_start`, `progress_25`, `progress_50`, `progress_75`, `complete`, `download`, `feedback`), `position_ms`, `created_at` | Partial unique index on `(listen_session_id, type)` for the one-per-session types (all but `download` and `feedback`), so the database removes duplicates. Listened time lives on the session, not in events. |
 | `feedback` | `listen_link_id` (unique), `rating` (1–5), `will_play` (`yes`/`maybe`/`no`), `preferred_version`, `comment` (≤ 2,000 chars), `public_credit`, `credit_name` | One per recipient, editable. `public_credit` is consent to appear on the support list. |
 | `reply` | `message_id`, `source` (`imap`/`manual`), `received_at`, `snippet` (≤ 280 chars), `reply_message_id`, `imap_uid` | Unique `(workspace_id, reply_message_id)` so a re-sync never adds the same reply twice. |
-| `audit_log` | `actor_kind` (`user`/`system`/`recipient`), `actor_user_id`, `action`, `entity`, `entity_id`, `meta` (jsonb, never secrets or contact data), `created_at` | Settings changes, exports, erasures, opt-outs, key rotation, revocations. |
+| `audit_log` | `actor_kind` (`audit_actor`: `user`/`system`/`recipient`), `actor_user_id`, `action`, `entity`, `entity_id`, `meta` (jsonb, never secrets or contact data), `created_at` | Settings changes, exports, erasures, opt-outs, key rotation, revocations. |
 
 ### 4. Message states
 
@@ -137,16 +137,18 @@ Besides primary keys and the unique constraints above:
 - `(workspace_id, campaign_id)` on `campaign_recipient`;
 - `(workspace_id, state)` on `message`;
 - `(channel_account_id, sent_at)` on `message`;
-- `(listen_link_id, started_at)` on `listen_session`;
+- `smtp_message_id` on `message`, for reply matching;
+- `contact_id` on `campaign_recipient` and `track_id` on `track_asset`, for the foreign keys;
+- `(listen_link_id, started_at)` and `(workspace_id, started_at)` on `listen_session`, the second for retention;
 - `(listen_session_id, created_at)` on `listen_event`;
-- `(message_id, created_at)` on `message_transition` and `reply`;
+- `(message_id, created_at)` on `message_transition` and `(message_id, received_at)` on `reply`;
 - `(workspace_id, created_at)` on `audit_log`.
 
 ## Consequences
 
 - The database itself prevents cross-workspace references, and repository tests check reads. Contributors write queries through repositories only.
 - A database dump without `ENCRYPTION_KEY` reveals no asset URL, mail password, listening token or suppressed address. It does reveal contacts' names and emails, which must stay queryable in plain text.
-- **SoundCloud-hosted audio cannot be revoked per recipient.** The widget src exposes the track's single secret token to every listener. Revoking a LinkTrack link closes the page, but anyone who copied the SoundCloud URL can still listen on SoundCloud. The UI must say so, and only "reset secret link" on SoundCloud closes it for everyone. Per-recipient control comes with first-party audio (Phase 3) or the Dropbox proxy (open question 1).
+- **SoundCloud-hosted audio cannot be revoked per recipient.** The widget src exposes the track's single secret token to every listener. Revoking a LinkTrack link closes the page, but anyone who copied the SoundCloud URL can still listen on SoundCloud. The UI must say so, and only "reset secret link" on SoundCloud closes it for everyone. Per-recipient control comes with first-party audio (Phase 3) or the Dropbox proxy (decision 1 below).
 - Masked previews are a small departure from "exactly as delivered". Everything except the token is exact.
 - The two extra message states (`sending`, `cancelled`) and the "unknown outcome means ask, never resend" rule make sending safe to retry. In rare crashes the artist confirms a message by hand.
 - Erasure keeps campaign numbers honest without keeping personal data.
@@ -159,9 +161,14 @@ Besides primary keys and the unique constraints above:
 - **One row per `PLAY_PROGRESS`.** Hundreds of rows per listen, and no better accuracy than client-side aggregation with server-side plausibility checks.
 - **Tags in their own table.** A `text[]` with a GIN index covers filtering and is far simpler for CSV import. Revisit if tags gain colours or descriptions.
 
-## Open questions for the maintainer
+## Decisions on the open questions (maintainer, 2026-12-15)
 
-1. **Proxy Dropbox audio through LinkTrack?** `/l/{token}/audio` would fetch the Dropbox file server-side, passing `Range` through. The Dropbox link would then never reach the browser, revoking a LinkTrack link really stops playback, and downloads can use short-lived signed URLs (CLAUDE.md §10). The cost is the instance's own bandwidth. Dropbox counts the traffic either way. **Recommended: yes.** It needs the real-file Dropbox spike first.
-2. **Account recovery.** There is no instance-wide mail sender, so password reset by email is impossible. **Recommended:** a `pnpm auth:reset-password <email>` command (and its Docker equivalent) for self-hosters with shell access in Phase 1. Email-based reset comes when an instance mailer exists.
-3. **Defaults.** Link expiry 30 days, raw-event retention 180 days, daily cap 50, pacing 30–90 s. **Recommended: as listed.** All are configurable.
-4. **One channel per contact per campaign.** **Recommended: yes.** A second channel for the same person is a second campaign, so the artist sees it as a separate send.
+1. **Dropbox audio is proxied through LinkTrack.** `/l/{token}/audio` fetches the Dropbox file server-side and passes `Range` through. The Dropbox link never reaches the browser, revoking a LinkTrack link really stops playback, and downloads use short-lived signed URLs (CLAUDE.md §10). The cost is the instance's own bandwidth; Dropbox counts the traffic either way. The real-file Dropbox spike must pass before the proxy is built.
+2. **Account recovery is a command:** `pnpm auth:reset-password <email>`, with a Docker equivalent, for self-hosters with shell access. There is no instance-wide mail sender, so reset by email waits until one exists.
+3. **Defaults:** link expiry 30 days, raw-event retention 180 days, daily cap 50, pacing 30–90 s. All are configurable.
+4. **One channel per contact per campaign.** A second channel for the same person is a second campaign, so the artist sees it as a separate send.
+
+## Refinements made while writing the migration
+
+- **No `ON DELETE SET NULL` on `campaign_recipient.contact_id`.** On a composite foreign key it would null `workspace_id` too. The key now blocks deleting a referenced contact, and erasure clears the reference explicitly in the same transaction, which also keeps erasure a deliberate act.
+- **Added** `track.duration_seconds` (to cap listening time), `listen_link.token_issued_at`, separate enums where the allowed values differ (`delivery_channel` and `suppression_channel`, `transition_actor` and `audit_actor`), IMAP settings that are all present or all absent, and the extra indexes in §8.
