@@ -1,0 +1,15 @@
+# Architecture Decision Records
+
+An ADR records a decision that is hard to reverse: the stack, the data model, the tracking approach, the license. Each one says what we decided, why, and what we gave up.
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-stack-and-architecture.md) | Stack and architecture | Accepted |
+| [0002](0002-tracking-approach.md) | Tracking approach | Accepted |
+
+## Writing a new ADR
+
+1. Copy the structure of an existing ADR: Status, Date, Context, Decision, Consequences, Alternatives considered.
+2. Use the next free number: `NNNN-short-title.md`.
+3. Open it in the same PR as the change it describes, with status **Proposed**. It becomes **Accepted** when the PR is merged.
+4. Never rewrite an accepted ADR. To change a decision, write a new ADR that **supersedes** the old one, and update the old one's status to "Superseded by ADR-NNNN".
