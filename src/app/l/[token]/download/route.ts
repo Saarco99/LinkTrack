@@ -1,0 +1,21 @@
+import type { NextRequest } from "next/server";
+import { unavailableResponse } from "@/server/services/listening-media";
+import { startDownload } from "@/server/services/listening";
+
+/**
+ * Logs the download, then redirects to a short-lived URL for the file
+ * (CLAUDE.md §10). Downloads are off unless the link allows them.
+ */
+export async function GET(request: NextRequest, context: RouteContext<"/l/[token]/download">) {
+  const { token } = await context.params;
+  const started = await startDownload({
+    token,
+    signedSessionId: request.nextUrl.searchParams.get("s"),
+    headers: request.headers,
+  });
+  if (!started.ok) return unavailableResponse();
+  return new Response(null, {
+    status: 303,
+    headers: { Location: started.location, "Cache-Control": "no-store" },
+  });
+}
