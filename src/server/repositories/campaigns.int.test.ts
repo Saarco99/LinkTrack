@@ -1,0 +1,331 @@
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import { db } from "@/server/db/client";
+import { message, messageTransition, track, user } from "@/server/db/schema";
+import { parseContactInput } from "@/server/domain/contacts/contact-input";
+import { saveArtistProfile } from "./artist-profile";
+import {
+  addRecipients,
+  approveMessages,
+  cancelMessage,
+  createCampaign,
+  getCampaign,
+  listCampaignRecipients,
+  listCampaigns,
+  listRecipientCandidates,
+  removeRecipient,
+  renderProblemFor,
+  reopenMessage,
+  resetMessageText,
+  saveCampaignTemplate,
+  saveMessageText,
+} from "./campaigns";
+import { createContact } from "./contacts";
+import { applyMessageTransition } from "./messages";
+
+// Fictional people and example.com addresses only (CLAUDE.md §9).
+
+const TEMPLATE = {
+  subject: "New track for {{first_name}}: {{track}}",
+  body: "Hi {{first_name}},\n\n{{track}} at {{bpm}} BPM.\n{{listen_link}}\n\n{{artist}}",
+};
+
+async function contactIn(workspaceId: string, fields: Record<string, unknown>): Promise<string> {
+  const parsed = parseContactInput(fields);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const saved = await createContact(workspaceId, parsed.contact);
+  if (!saved.ok) throw new Error(saved.error);
+  return saved.id;
+}
+
+async function setup(options: { profile?: boolean } = {}) {
+  const workspaceId = await createWorkspace();
+  const [owner] = await db()
+    .insert(user)
+    .values({ name: "Nova Lights", email: `owner-${randomUUID()}@example.com` })
+    .returning({ id: user.id });
+  if (!owner) throw new Error("no user");
+  if (options.profile ?? true) {
+    await saveArtistProfile(workspaceId, {
+      displayName: "Nova Lights",
+      bio: undefined,
+      signature: undefined,
+      links: {},
+    });
+  }
+  const [trackRow] = await db()
+    .insert(track)
+    .values({ workspaceId, title: "Night Drive", version: "Extended Mix", bpm: 124 })
+    .returning({ id: track.id });
+  if (!trackRow) throw new Error("no track");
+  const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
+  const created = await createCampaign(
+    workspaceId,
+    {
+      name: "Night Drive promo",
+      trackId: trackRow.id,
+      channelAccountId: accountId,
+      linkExpiryDays: 30,
+      allowDownload: false,
+    },
+    owner.id,
+  );
+  if (!created.ok) throw new Error(created.field);
+  return { workspaceId, userId: owner.id, trackId: trackRow.id, accountId, campaignId: created.id };
+}
+
+describe("campaigns", () => {
+  it("creates a draft campaign only from the workspace's own track and account", async () => {
+    const { workspaceId, userId, trackId, accountId, campaignId } = await setup();
+    const other = await createWorkspace();
+    const settings = {
+      name: "Elsewhere",
+      trackId,
+      channelAccountId: accountId,
+      linkExpiryDays: 30,
+      allowDownload: false,
+    };
+    expect(await createCampaign(other, settings, userId)).toEqual({ ok: false, field: "trackId" });
+    expect(
+      await createCampaign(workspaceId, { ...settings, channelAccountId: randomUUID() }, userId),
+    ).toEqual({ ok: false, field: "channelAccountId" });
+
+    expect(await getCampaign(workspaceId, campaignId)).toMatchObject({
+      name: "Night Drive promo",
+      status: "draft",
+      trackTitle: "Night Drive",
+      accountFromEmail: "nova@example.com",
+      subjectTemplate: null,
+    });
+    expect(await getCampaign(other, campaignId)).toBeNull();
+    expect((await listCampaigns(workspaceId)).map((row) => row.id)).toEqual([campaignId]);
+  });
+
+  it("adds only contacts who may receive the track, as drafts", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    const quiet = await contactIn(workspaceId, {
+      name: "Quiet Example",
+      email: "quiet@example.com",
+      doNotContact: true,
+    });
+    const soundcloudOnly = await contactIn(workspaceId, {
+      name: "Theo Example",
+      soundcloudUrl: "theo-example",
+    });
+    const foreign = await contactIn(await createWorkspace(), {
+      name: "Foreign Example",
+      email: "foreign@example.com",
+    });
+
+    expect(
+      await addRecipients(workspaceId, campaignId, [mara, quiet, soundcloudOnly, foreign], userId),
+    ).toEqual({ added: 1, skipped: 3 });
+    expect(await addRecipients(workspaceId, campaignId, [mara], userId)).toEqual({
+      added: 0,
+      skipped: 1,
+    });
+
+    const candidates = await listRecipientCandidates(workspaceId, campaignId, {});
+    expect(
+      Object.fromEntries(candidates.map((candidate) => [candidate.name, candidate.block])),
+    ).toEqual({
+      "Mara Example": "already_added",
+      "Quiet Example": "do_not_contact",
+      "Theo Example": "no_email",
+    });
+
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient).toMatchObject({
+      contactId: mara,
+      name: "Mara Example",
+      toAddress: "mara@example.com",
+      state: "draft",
+      subject: null,
+      body: null,
+    });
+    const transitions = await db()
+      .select({ from: messageTransition.fromState, to: messageTransition.toState })
+      .from(messageTransition)
+      .where(eq(messageTransition.messageId, recipient?.messageId ?? ""));
+    expect(transitions).toEqual([{ from: null, to: "draft" }]);
+  });
+
+  it("renders drafts from the template and keeps personal texts", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    const ines = await contactIn(workspaceId, { name: "Ines Example", email: "ines@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara, ines], userId);
+
+    expect(
+      await saveCampaignTemplate(workspaceId, campaignId, { subject: "Hi {{nope}}", body: "x" }),
+    ).toMatchObject({ ok: false, problem: { error: "invalid_template" } });
+    expect(await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE)).toEqual({
+      ok: true,
+      rendered: 2,
+      personal: 0,
+    });
+    const recipients = await listCampaignRecipients(workspaceId, campaignId);
+    const ines0 = recipients.find((row) => row.name === "Ines Example");
+    const mara0 = recipients.find((row) => row.name === "Mara Example");
+    expect(mara0).toMatchObject({
+      subject: "New track for Mara: Night Drive (Extended Mix)",
+      body: "Hi Mara,\n\nNight Drive (Extended Mix) at 124 BPM.\n{{listen_link}}\n\nNova Lights",
+    });
+
+    expect(
+      await saveMessageText(workspaceId, ines0?.messageId ?? "", {
+        subject: "For you, {{first_name}}",
+        body: "Ines, this one is for your Sunday set: {{listen_link}}",
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      await saveCampaignTemplate(workspaceId, campaignId, { ...TEMPLATE, subject: "{{track}}" }),
+    ).toEqual({ ok: true, rendered: 1, personal: 1 });
+    const after = await listCampaignRecipients(workspaceId, campaignId);
+    expect(after.find((row) => row.name === "Ines Example")?.subject).toBe("For you, Ines");
+    expect(after.find((row) => row.name === "Mara Example")?.subject).toBe(
+      "Night Drive (Extended Mix)",
+    );
+
+    expect(await resetMessageText(workspaceId, ines0?.messageId ?? "")).toBe(true);
+    const reset = await listCampaignRecipients(workspaceId, campaignId);
+    expect(reset.find((row) => row.name === "Ines Example")?.subject).toBe(
+      "Night Drive (Extended Mix)",
+    );
+  });
+
+  it("explains drafts that cannot render, such as a missing artist profile", async () => {
+    const { workspaceId, userId, campaignId } = await setup({ profile: false });
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara], userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient?.body).toBeNull();
+    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toEqual({
+      ok: false,
+      error: "missing_values",
+      fields: ["artist"],
+    });
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
+  });
+
+  it("approves ready drafts explicitly, and cancels, reopens and removes", async () => {
+    const { workspaceId, userId, campaignId, trackId } = await setup();
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    const ines = await contactIn(workspaceId, { name: "Ines Example", email: "ines@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara, ines], userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    const byName = async () =>
+      Object.fromEntries(
+        (await listCampaignRecipients(workspaceId, campaignId)).map((row) => [row.name, row]),
+      );
+    const before = await byName();
+
+    expect(
+      await approveMessages(
+        workspaceId,
+        campaignId,
+        [before["Mara Example"]?.messageId ?? ""],
+        userId,
+      ),
+    ).toEqual({ approved: 1 });
+    const [approved] = await db()
+      .select({ approvedBy: message.approvedBy, approvedAt: message.approvedAt })
+      .from(message)
+      .where(eq(message.id, before["Mara Example"]?.messageId ?? ""));
+    expect(approved?.approvedBy).toBe(userId);
+    expect(approved?.approvedAt).toBeInstanceOf(Date);
+    expect(
+      await db()
+        .select({ actor: messageTransition.actorKind, user: messageTransition.actorUserId })
+        .from(messageTransition)
+        .where(
+          and(
+            eq(messageTransition.messageId, before["Mara Example"]?.messageId ?? ""),
+            eq(messageTransition.toState, "approved"),
+          ),
+        ),
+    ).toEqual([{ actor: "user", user: userId }]);
+
+    // An approved message cannot be edited or removed; the artist cancels it first.
+    expect(
+      await saveMessageText(workspaceId, before["Mara Example"]?.messageId ?? "", TEMPLATE),
+    ).toEqual({ ok: false, error: "not_a_draft" });
+    expect(await removeRecipient(workspaceId, before["Mara Example"]?.recipientId ?? "")).toBe(
+      false,
+    );
+    expect(await cancelMessage(workspaceId, before["Mara Example"]?.messageId ?? "", userId)).toBe(
+      true,
+    );
+    expect(await reopenMessage(workspaceId, before["Mara Example"]?.messageId ?? "", userId)).toBe(
+      true,
+    );
+    expect((await byName())["Mara Example"]?.state).toBe("draft");
+
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 2 });
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
+
+    // Approved messages for this track keep the contact out of another campaign for it.
+    const second = await createCampaign(
+      workspaceId,
+      {
+        name: "Second push",
+        trackId,
+        channelAccountId: (await getCampaign(workspaceId, campaignId))?.channelAccountId ?? "",
+        linkExpiryDays: 30,
+        allowDownload: false,
+      },
+      userId,
+    );
+    if (!second.ok) throw new Error(second.field);
+    const candidates = await listRecipientCandidates(workspaceId, second.id, {});
+    expect(candidates.map((candidate) => candidate.block)).toEqual([
+      "already_received_track",
+      "already_received_track",
+    ]);
+
+    const draft = await contactIn(workspaceId, { name: "Zed Example", email: "zed@example.com" });
+    await addRecipients(workspaceId, campaignId, [draft], userId);
+    const zed = (await byName())["Zed Example"];
+    expect(await removeRecipient(await createWorkspace(), zed?.recipientId ?? "")).toBe(false);
+    expect(await removeRecipient(workspaceId, zed?.recipientId ?? "")).toBe(true);
+    expect((await byName())["Zed Example"]).toBeUndefined();
+  });
+
+  it("applies transitions only through the state machine", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara], userId);
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    const messageId = recipient?.messageId ?? "";
+
+    expect(
+      await applyMessageTransition(db(), {
+        workspaceId,
+        messageId,
+        event: "approve",
+        actor: "worker",
+      }),
+    ).toEqual({ ok: false, reason: "actor_not_allowed" });
+    expect(
+      await applyMessageTransition(db(), {
+        workspaceId,
+        messageId,
+        event: "deliver",
+        actor: "worker",
+      }),
+    ).toEqual({ ok: false, reason: "invalid_from_state" });
+    expect(
+      await applyMessageTransition(db(), {
+        workspaceId: await createWorkspace(),
+        messageId,
+        event: "cancel",
+        actor: "user",
+      }),
+    ).toEqual({ ok: false, reason: "not_found" });
+  });
+});

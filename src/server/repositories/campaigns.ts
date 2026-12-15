@@ -1,0 +1,882 @@
+import "server-only";
+import {
+  and,
+  arrayContains,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { db } from "@/server/db/client";
+import {
+  artistProfile,
+  campaign,
+  campaignRecipient,
+  campaignStatus,
+  channelAccount,
+  channelAccountStatus,
+  contact,
+  message,
+  messageTransition,
+  track,
+  trackAsset,
+} from "@/server/db/schema";
+import {
+  recipientBlock,
+  type CampaignSettings,
+  type CampaignTemplate,
+  type RecipientBlock,
+} from "@/server/domain/campaigns";
+import {
+  renderForStorage,
+  type MergeData,
+  type StorageRenderResult,
+} from "@/server/domain/merge-fields";
+import { creationRecord, type MessageState } from "@/server/domain/message-state";
+import { applyMessageTransition, type Executor } from "./messages";
+
+export type CampaignStatus = (typeof campaignStatus.enumValues)[number];
+
+export interface CampaignSummary {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  trackTitle: string;
+  trackVersion: string | null;
+  createdAt: Date;
+  recipients: number;
+  states: Partial<Record<MessageState, number>>;
+}
+
+export interface CampaignDetails {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  trackId: string;
+  trackTitle: string;
+  trackVersion: string | null;
+  channelAccountId: string | null;
+  accountLabel: string | null;
+  accountFromEmail: string | null;
+  linkExpiryDays: number;
+  allowDownload: boolean;
+  subjectTemplate: string | null;
+  bodyTemplate: string;
+  createdAt: Date;
+}
+
+export interface TrackChoice {
+  id: string;
+  title: string;
+  version: string | null;
+  /** Without a primary stream link the listening page has nothing to play. */
+  hasStream: boolean;
+}
+
+export interface AccountChoice {
+  id: string;
+  label: string;
+  fromEmail: string;
+  status: (typeof channelAccountStatus.enumValues)[number];
+}
+
+export interface CampaignRecipientView {
+  recipientId: string;
+  contactId: string | null;
+  name: string;
+  toAddress: string | null;
+  messageId: string;
+  state: MessageState;
+  subject: string | null;
+  body: string | null;
+  errorCode: string | null;
+  sentAt: Date | null;
+}
+
+export interface RecipientCandidate {
+  contactId: string;
+  name: string;
+  alias: string | null;
+  email: string | null;
+  tags: string[];
+  block: RecipientBlock | null;
+}
+
+/** States in which a message has left, or will leave, without further approval. */
+const COMMITTED_STATES: MessageState[] = [
+  "approved",
+  "queued",
+  "sending",
+  "sent",
+  "awaiting_manual",
+];
+
+export async function listCampaigns(workspaceId: string): Promise<CampaignSummary[]> {
+  const database = db();
+  const campaigns = await database
+    .select({
+      id: campaign.id,
+      name: campaign.name,
+      status: campaign.status,
+      trackTitle: track.title,
+      trackVersion: track.version,
+      createdAt: campaign.createdAt,
+    })
+    .from(campaign)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
+    )
+    .where(and(eq(campaign.workspaceId, workspaceId), isNull(campaign.archivedAt)))
+    .orderBy(desc(campaign.createdAt));
+  if (campaigns.length === 0) return [];
+
+  const counts = await database
+    .select({ campaignId: campaignRecipient.campaignId, state: message.state, total: count() })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        inArray(
+          campaignRecipient.campaignId,
+          campaigns.map((row) => row.id),
+        ),
+      ),
+    )
+    .groupBy(campaignRecipient.campaignId, message.state);
+
+  return campaigns.map((row) => {
+    const states: Partial<Record<MessageState, number>> = {};
+    let recipients = 0;
+    for (const entry of counts) {
+      if (entry.campaignId !== row.id) continue;
+      states[entry.state] = entry.total;
+      recipients += entry.total;
+    }
+    return { ...row, recipients, states };
+  });
+}
+
+export async function getCampaign(
+  workspaceId: string,
+  campaignId: string,
+): Promise<CampaignDetails | null> {
+  const [row] = await db()
+    .select({
+      id: campaign.id,
+      name: campaign.name,
+      status: campaign.status,
+      trackId: campaign.trackId,
+      trackTitle: track.title,
+      trackVersion: track.version,
+      channelAccountId: campaign.channelAccountId,
+      accountLabel: channelAccount.label,
+      accountFromEmail: channelAccount.fromEmail,
+      linkExpiryDays: campaign.linkExpiryDays,
+      allowDownload: campaign.allowDownload,
+      subjectTemplate: campaign.subjectTemplate,
+      bodyTemplate: campaign.bodyTemplate,
+      createdAt: campaign.createdAt,
+    })
+    .from(campaign)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
+    )
+    .leftJoin(
+      channelAccount,
+      and(
+        eq(channelAccount.workspaceId, campaign.workspaceId),
+        eq(channelAccount.id, campaign.channelAccountId),
+      ),
+    )
+    .where(
+      and(
+        eq(campaign.workspaceId, workspaceId),
+        eq(campaign.id, campaignId),
+        isNull(campaign.archivedAt),
+      ),
+    );
+  return row ?? null;
+}
+
+export async function listTrackChoices(workspaceId: string): Promise<TrackChoice[]> {
+  const database = db();
+  return database
+    .select({
+      id: track.id,
+      title: track.title,
+      version: track.version,
+      hasStream: sql<boolean>`${exists(
+        database
+          .select({ one: sql`1` })
+          .from(trackAsset)
+          .where(
+            and(
+              eq(trackAsset.workspaceId, track.workspaceId),
+              eq(trackAsset.trackId, track.id),
+              eq(trackAsset.isPrimary, true),
+            ),
+          ),
+      )}`,
+    })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt)))
+    .orderBy(asc(sql`lower(${track.title})`));
+}
+
+export async function listAccountChoices(workspaceId: string): Promise<AccountChoice[]> {
+  return db()
+    .select({
+      id: channelAccount.id,
+      label: channelAccount.label,
+      fromEmail: channelAccount.fromEmail,
+      status: channelAccount.status,
+    })
+    .from(channelAccount)
+    .where(eq(channelAccount.workspaceId, workspaceId))
+    .orderBy(asc(channelAccount.label));
+}
+
+export type CreateCampaignResult =
+  { ok: true; id: string } | { ok: false; field: "trackId" | "channelAccountId" };
+
+/** Creates a draft campaign. The track and account must belong to the workspace. */
+export async function createCampaign(
+  workspaceId: string,
+  settings: CampaignSettings,
+  createdBy: string,
+): Promise<CreateCampaignResult> {
+  const database = db();
+  const [trackRow] = await database
+    .select({ id: track.id })
+    .from(track)
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        eq(track.id, settings.trackId),
+        isNull(track.archivedAt),
+      ),
+    );
+  if (!trackRow) return { ok: false, field: "trackId" };
+  const [accountRow] = await database
+    .select({ id: channelAccount.id })
+    .from(channelAccount)
+    .where(
+      and(
+        eq(channelAccount.workspaceId, workspaceId),
+        eq(channelAccount.id, settings.channelAccountId),
+      ),
+    );
+  if (!accountRow) return { ok: false, field: "channelAccountId" };
+
+  const [row] = await database
+    .insert(campaign)
+    .values({
+      workspaceId,
+      name: settings.name,
+      trackId: settings.trackId,
+      channelAccountId: settings.channelAccountId,
+      linkExpiryDays: settings.linkExpiryDays,
+      allowDownload: settings.allowDownload,
+      createdBy,
+    })
+    .returning({ id: campaign.id });
+  if (!row) throw new Error("campaign insert returned no row");
+  return { ok: true, id: row.id };
+}
+
+interface RenderContext {
+  artist: MergeData["artist"];
+  track: MergeData["track"];
+}
+
+async function renderContext(
+  executor: Executor,
+  workspaceId: string,
+  trackId: string,
+): Promise<RenderContext> {
+  const [profile] = await executor
+    .select({ displayName: artistProfile.displayName, signature: artistProfile.signature })
+    .from(artistProfile)
+    .where(eq(artistProfile.workspaceId, workspaceId));
+  const [trackRow] = await executor
+    .select({
+      title: track.title,
+      version: track.version,
+      bpm: track.bpm,
+      musicalKey: track.musicalKey,
+      genre: track.genre,
+      highlightSeconds: track.highlightSeconds,
+    })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+  if (!trackRow) throw new Error("campaign track not found");
+  // An empty name makes {{artist}} fail as a missing value, which the review
+  // page explains, instead of rendering a blank.
+  return { artist: profile ?? { displayName: "", signature: null }, track: trackRow };
+}
+
+function render(
+  template: CampaignTemplate | null,
+  recipient: { name: string; alias: string | null },
+  context: RenderContext,
+): StorageRenderResult | null {
+  if (template === null) return null;
+  return renderForStorage(template, { recipient, ...context });
+}
+
+function templateOf(row: { subjectTemplate: string | null; bodyTemplate: string }) {
+  return row.subjectTemplate !== null && row.bodyTemplate !== ""
+    ? { subject: row.subjectTemplate, body: row.bodyTemplate }
+    : null;
+}
+
+/**
+ * A contact as a candidate recipient of one campaign, with what decides
+ * whether they may be added (RecipientBlock).
+ */
+function candidateFields(executor: Executor, campaignId: string, trackId: string) {
+  // Built with the query builder, not raw SQL: a single-table select drops
+  // table names from columns in raw fields, which makes workspace_id ambiguous.
+  const added = executor
+    .select({ one: sql`1` })
+    .from(campaignRecipient)
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, contact.workspaceId),
+        eq(campaignRecipient.campaignId, campaignId),
+        eq(campaignRecipient.contactId, contact.id),
+      ),
+    );
+  const received = executor
+    .select({ one: sql`1` })
+    .from(campaignRecipient)
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .innerJoin(
+      message,
+      and(
+        eq(message.workspaceId, campaignRecipient.workspaceId),
+        eq(message.campaignRecipientId, campaignRecipient.id),
+      ),
+    )
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, contact.workspaceId),
+        eq(campaignRecipient.contactId, contact.id),
+        eq(campaign.trackId, trackId),
+        ne(campaign.id, campaignId),
+        inArray(message.state, COMMITTED_STATES),
+      ),
+    );
+  return {
+    contactId: contact.id,
+    name: contact.name,
+    alias: contact.alias,
+    email: contact.email,
+    tags: contact.tags,
+    doNotContact: contact.doNotContact,
+    alreadyAdded: sql<boolean>`${exists(added)}`,
+    receivedTrack: sql<boolean>`${exists(received)}`,
+  };
+}
+
+async function selectCandidates(
+  executor: Executor,
+  workspaceId: string,
+  target: { campaignId: string; trackId: string },
+  where: (SQL | undefined)[],
+): Promise<RecipientCandidate[]> {
+  const rows = await executor
+    .select(candidateFields(executor, target.campaignId, target.trackId))
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt), ...where))
+    .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
+    .limit(500);
+  return rows.map(({ doNotContact, alreadyAdded, receivedTrack, ...row }) => ({
+    ...row,
+    block: recipientBlock({ email: row.email, doNotContact, alreadyAdded, receivedTrack }),
+  }));
+}
+
+/** The candidates for a campaign: active contacts, with the reason any cannot be added. */
+export async function listRecipientCandidates(
+  workspaceId: string,
+  campaignId: string,
+  filter: { query?: string; tag?: string },
+): Promise<RecipientCandidate[]> {
+  const database = db();
+  const [campaignRow] = await database
+    .select({ trackId: campaign.trackId })
+    .from(campaign)
+    .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+  if (!campaignRow) return [];
+
+  const where: (SQL | undefined)[] = [];
+  const query = filter.query?.trim();
+  if (query) {
+    const pattern = `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+    where.push(
+      or(
+        ilike(contact.name, pattern),
+        ilike(contact.alias, pattern),
+        ilike(contact.email, pattern),
+      ),
+    );
+  }
+  if (filter.tag) where.push(arrayContains(contact.tags, [filter.tag.toLowerCase()]));
+  return selectCandidates(database, workspaceId, { campaignId, ...campaignRow }, where);
+}
+
+/**
+ * Adds contacts as email recipients, each with a draft message rendered from
+ * the shared template when there is one. The rules are checked again here:
+ * ids come from the browser.
+ */
+export async function addRecipients(
+  workspaceId: string,
+  campaignId: string,
+  contactIds: readonly string[],
+  actorUserId: string,
+): Promise<{ added: number; skipped: number }> {
+  const unique = [...new Set(contactIds)];
+  if (unique.length === 0) return { added: 0, skipped: 0 };
+  return db().transaction(async (tx) => {
+    const [campaignRow] = await tx
+      .select({
+        trackId: campaign.trackId,
+        channelAccountId: campaign.channelAccountId,
+        subjectTemplate: campaign.subjectTemplate,
+        bodyTemplate: campaign.bodyTemplate,
+      })
+      .from(campaign)
+      .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
+      .for("update");
+    if (!campaignRow) return { added: 0, skipped: unique.length };
+
+    const candidates = await selectCandidates(
+      tx,
+      workspaceId,
+      { campaignId, trackId: campaignRow.trackId },
+      [inArray(contact.id, unique)],
+    );
+    const context = await renderContext(tx, workspaceId, campaignRow.trackId);
+    const template = templateOf(campaignRow);
+
+    let added = 0;
+    for (const candidate of candidates) {
+      if (candidate.block !== null || candidate.email === null) continue;
+      const [recipient] = await tx
+        .insert(campaignRecipient)
+        .values({
+          workspaceId,
+          campaignId,
+          contactId: candidate.contactId,
+          channel: "email",
+          displayNameSnapshot: candidate.name,
+        })
+        .onConflictDoNothing()
+        .returning({ id: campaignRecipient.id });
+      if (!recipient) continue;
+      const rendered = render(template, candidate, context);
+      const [created] = await tx
+        .insert(message)
+        .values({
+          workspaceId,
+          campaignRecipientId: recipient.id,
+          channelAccountId: campaignRow.channelAccountId,
+          toAddress: candidate.email,
+          subject: rendered?.ok ? rendered.subject : null,
+          body: rendered?.ok ? rendered.body : null,
+        })
+        .returning({ id: message.id });
+      if (!created) throw new Error("message insert returned no row");
+      const record = creationRecord("user");
+      await tx.insert(messageTransition).values({
+        workspaceId,
+        messageId: created.id,
+        fromState: record.fromState,
+        toState: record.toState,
+        actorKind: record.actorKind,
+        actorUserId,
+        reason: record.reason,
+      });
+      added += 1;
+    }
+    return { added, skipped: unique.length - added };
+  });
+}
+
+export async function listCampaignRecipients(
+  workspaceId: string,
+  campaignId: string,
+): Promise<CampaignRecipientView[]> {
+  return db()
+    .select({
+      recipientId: campaignRecipient.id,
+      contactId: campaignRecipient.contactId,
+      name: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
+      toAddress: message.toAddress,
+      messageId: message.id,
+      state: message.state,
+      subject: message.subject,
+      body: message.body,
+      errorCode: message.errorCode,
+      sentAt: message.sentAt,
+    })
+    .from(campaignRecipient)
+    .innerJoin(
+      message,
+      and(
+        eq(message.workspaceId, campaignRecipient.workspaceId),
+        eq(message.campaignRecipientId, campaignRecipient.id),
+      ),
+    )
+    .leftJoin(
+      contact,
+      and(
+        eq(contact.workspaceId, campaignRecipient.workspaceId),
+        eq(contact.id, campaignRecipient.contactId),
+      ),
+    )
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaignRecipient.campaignId, campaignId),
+      ),
+    )
+    .orderBy(asc(sql`lower(coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}))`));
+}
+
+/** Removes a recipient whose message has not been approved, or was cancelled. */
+export async function removeRecipient(workspaceId: string, recipientId: string): Promise<boolean> {
+  const removable = db()
+    .select({ id: message.campaignRecipientId })
+    .from(message)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.campaignRecipientId, recipientId),
+        inArray(message.state, ["draft", "cancelled"]),
+      ),
+    );
+  const rows = await db()
+    .delete(campaignRecipient)
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaignRecipient.id, recipientId),
+        inArray(campaignRecipient.id, removable),
+      ),
+    )
+    .returning({ id: campaignRecipient.id });
+  return rows.length > 0;
+}
+
+/** Why a draft has no text yet; null when it renders. */
+export type RenderProblem = Exclude<StorageRenderResult, { ok: true }>;
+
+/**
+ * Saves the shared template and re-renders every draft that still holds the
+ * old template's text. Drafts the artist personalised are left alone, and so
+ * is everything already approved.
+ */
+export async function saveCampaignTemplate(
+  workspaceId: string,
+  campaignId: string,
+  template: CampaignTemplate,
+): Promise<
+  { ok: true; rendered: number; personal: number } | { ok: false; problem: RenderProblem }
+> {
+  return db().transaction(async (tx) => {
+    const [campaignRow] = await tx
+      .select({
+        trackId: campaign.trackId,
+        subjectTemplate: campaign.subjectTemplate,
+        bodyTemplate: campaign.bodyTemplate,
+      })
+      .from(campaign)
+      .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
+      .for("update");
+    if (!campaignRow) throw new Error("campaign not found");
+    const context = await renderContext(tx, workspaceId, campaignRow.trackId);
+
+    // Problems in the template itself are reported before anything is saved.
+    const sample = renderForStorage(template, {
+      recipient: { name: "Sample Recipient" },
+      ...context,
+    });
+    if (!sample.ok && sample.error === "invalid_template") return { ok: false, problem: sample };
+
+    await tx
+      .update(campaign)
+      .set({
+        subjectTemplate: template.subject,
+        bodyTemplate: template.body,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+
+    const previous = templateOf(campaignRow);
+    const drafts = await tx
+      .select({
+        messageId: message.id,
+        subject: message.subject,
+        body: message.body,
+        name: contact.name,
+        alias: contact.alias,
+      })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(campaignRecipient.campaignId, campaignId),
+          eq(message.state, "draft"),
+        ),
+      )
+      .for("update", { of: message });
+
+    let rendered = 0;
+    let personal = 0;
+    for (const draft of drafts) {
+      const recipient = { name: draft.name, alias: draft.alias };
+      const before = render(previous, recipient, context);
+      const untouched =
+        draft.body === null ||
+        (before?.ok === true && before.subject === draft.subject && before.body === draft.body);
+      if (!untouched) {
+        personal += 1;
+        continue;
+      }
+      const after = renderForStorage(template, { recipient, ...context });
+      await tx
+        .update(message)
+        .set({
+          subject: after.ok ? after.subject : null,
+          body: after.ok ? after.body : null,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(message.workspaceId, workspaceId), eq(message.id, draft.messageId)));
+      rendered += 1;
+    }
+    return { ok: true, rendered, personal };
+  });
+}
+
+async function draftWithContext(executor: Executor, workspaceId: string, messageId: string) {
+  const [row] = await executor
+    .select({
+      campaignId: campaignRecipient.campaignId,
+      trackId: campaign.trackId,
+      subjectTemplate: campaign.subjectTemplate,
+      bodyTemplate: campaign.bodyTemplate,
+      name: contact.name,
+      alias: contact.alias,
+      state: message.state,
+    })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .innerJoin(
+      contact,
+      and(
+        eq(contact.workspaceId, campaignRecipient.workspaceId),
+        eq(contact.id, campaignRecipient.contactId),
+      ),
+    )
+    .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)))
+    .for("update", { of: message });
+  return row ?? null;
+}
+
+export type MessageTextResult =
+  | { ok: true }
+  | { ok: false; error: "not_found" | "not_a_draft" }
+  | { ok: false; error: "render"; problem: RenderProblem };
+
+/**
+ * Saves a personal text for one recipient. It may use merge fields too, and it
+ * is rendered the same way as the shared template.
+ */
+export async function saveMessageText(
+  workspaceId: string,
+  messageId: string,
+  text: CampaignTemplate,
+): Promise<MessageTextResult> {
+  return db().transaction(async (tx) => {
+    const draft = await draftWithContext(tx, workspaceId, messageId);
+    if (!draft) return { ok: false, error: "not_found" };
+    if (draft.state !== "draft") return { ok: false, error: "not_a_draft" };
+    const context = await renderContext(tx, workspaceId, draft.trackId);
+    const result = renderForStorage(text, { recipient: draft, ...context });
+    if (!result.ok) return { ok: false, error: "render", problem: result };
+    await tx
+      .update(message)
+      .set({ subject: result.subject, body: result.body, updatedAt: new Date() })
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
+    return { ok: true };
+  });
+}
+
+/** Puts the shared template's text back on a personalised draft. */
+export async function resetMessageText(workspaceId: string, messageId: string): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    const draft = await draftWithContext(tx, workspaceId, messageId);
+    if (!draft || draft.state !== "draft") return false;
+    const context = await renderContext(tx, workspaceId, draft.trackId);
+    const rendered = render(templateOf(draft), draft, context);
+    await tx
+      .update(message)
+      .set({
+        subject: rendered?.ok ? rendered.subject : null,
+        body: rendered?.ok ? rendered.body : null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
+    return true;
+  });
+}
+
+/** Why a draft would render no text, for the review page; null when it renders. */
+export async function renderProblemFor(
+  workspaceId: string,
+  messageId: string,
+): Promise<RenderProblem | null> {
+  const database = db();
+  const draft = await draftWithContext(database, workspaceId, messageId);
+  if (!draft) return null;
+  const template = templateOf(draft);
+  if (template === null) return null;
+  const result = render(template, draft, await renderContext(database, workspaceId, draft.trackId));
+  return result === null || result.ok ? null : result;
+}
+
+/**
+ * Approves drafts that have their final text: the artist's explicit decision
+ * that this exact message may be delivered (CLAUDE.md §2.1). `messageIds`
+ * null approves every ready draft of the campaign.
+ */
+export async function approveMessages(
+  workspaceId: string,
+  campaignId: string,
+  messageIds: readonly string[] | null,
+  actorUserId: string,
+): Promise<{ approved: number }> {
+  return db().transaction(async (tx) => {
+    const conditions: (SQL | undefined)[] = [
+      eq(message.workspaceId, workspaceId),
+      eq(campaignRecipient.campaignId, campaignId),
+      eq(message.state, "draft"),
+      isNotNull(message.body),
+      isNotNull(message.subject),
+      isNotNull(message.toAddress),
+      isNotNull(campaignRecipient.contactId),
+      ne(message.body, ""),
+    ];
+    if (messageIds !== null) conditions.push(inArray(message.id, [...messageIds]));
+    const ready = await tx
+      .select({ id: message.id })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .where(and(...conditions));
+
+    let approved = 0;
+    for (const { id } of ready) {
+      const result = await applyMessageTransition(tx, {
+        workspaceId,
+        messageId: id,
+        event: "approve",
+        actor: "user",
+        actorUserId,
+      });
+      if (result.ok) approved += 1;
+    }
+    return { approved };
+  });
+}
+
+export async function cancelMessage(
+  workspaceId: string,
+  messageId: string,
+  actorUserId: string,
+): Promise<boolean> {
+  const result = await applyMessageTransition(db(), {
+    workspaceId,
+    messageId,
+    event: "cancel",
+    actor: "user",
+    actorUserId,
+  });
+  return result.ok;
+}
+
+/** Back to draft after a failure or a cancel; it needs a new approval. */
+export async function reopenMessage(
+  workspaceId: string,
+  messageId: string,
+  actorUserId: string,
+): Promise<boolean> {
+  const result = await applyMessageTransition(db(), {
+    workspaceId,
+    messageId,
+    event: "reopen",
+    actor: "user",
+    actorUserId,
+    set: { errorCode: null, errorMessage: null },
+  });
+  return result.ok;
+}

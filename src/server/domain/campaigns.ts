@@ -1,0 +1,76 @@
+import { z } from "zod";
+
+/** Settings fields of the campaign form, in form order. */
+export const CAMPAIGN_FIELDS = [
+  "name",
+  "trackId",
+  "channelAccountId",
+  "linkExpiryDays",
+  "allowDownload",
+] as const;
+
+export const campaignLimits = {
+  name: 120,
+  subject: 200,
+  body: 10_000,
+  linkExpiryDays: { min: 1, max: 365 },
+} as const;
+
+const requiredText = (max: number) =>
+  z
+    .string({ error: "required" })
+    .trim()
+    .min(1, { error: "required" })
+    .max(max, { error: "tooLong" });
+
+/**
+ * Campaign settings. Phase 1 delivers by email only, so the mail account is
+ * required; assisted channels (SoundCloud, Trackstack) arrive in Phase 2.
+ */
+export const campaignSettingsSchema = z.object({
+  name: requiredText(campaignLimits.name),
+  trackId: z.uuid({ error: "invalidChoice" }),
+  channelAccountId: z.uuid({ error: "invalidChoice" }),
+  linkExpiryDays: z.coerce
+    .number({ error: "invalidNumber" })
+    .int({ error: "invalidNumber" })
+    .min(campaignLimits.linkExpiryDays.min, { error: "outOfRange" })
+    .max(campaignLimits.linkExpiryDays.max, { error: "outOfRange" }),
+  // HTML checkboxes send "on" when ticked and nothing otherwise.
+  allowDownload: z
+    .literal("on", { error: "invalidChoice" })
+    .optional()
+    .transform((value) => value === "on"),
+});
+export type CampaignSettings = z.infer<typeof campaignSettingsSchema>;
+
+/** The shared message: a one-line subject and a plain-text body with merge fields. */
+export const campaignTemplateSchema = z.object({
+  subject: requiredText(campaignLimits.subject),
+  body: requiredText(campaignLimits.body),
+});
+export type CampaignTemplate = z.infer<typeof campaignTemplateSchema>;
+
+/**
+ * Why a contact cannot be added to a campaign. Opt-outs are checked by the
+ * suppression service on top of these.
+ */
+export type RecipientBlock =
+  | "no_email"
+  | "do_not_contact"
+  | "already_added"
+  /** PROJECT_CONTEXT §5: never send the same track twice to the same person. */
+  | "already_received_track";
+
+export function recipientBlock(candidate: {
+  email: string | null;
+  doNotContact: boolean;
+  alreadyAdded: boolean;
+  receivedTrack: boolean;
+}): RecipientBlock | null {
+  if (candidate.alreadyAdded) return "already_added";
+  if (candidate.doNotContact) return "do_not_contact";
+  if (candidate.receivedTrack) return "already_received_track";
+  if (candidate.email === null) return "no_email";
+  return null;
+}

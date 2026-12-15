@@ -1,0 +1,113 @@
+import "server-only";
+import { and, eq } from "drizzle-orm";
+import type { Database } from "@/server/db/client";
+import { campaignRecipient, message, messageTransition } from "@/server/db/schema";
+import {
+  transition,
+  type MessageEvent,
+  type MessageState,
+  type TransitionActor,
+  type TransitionRejection,
+} from "@/server/domain/message-state";
+
+/** The database, or a transaction of it. */
+export type Executor = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+export type MessageTransitionResult =
+  | { ok: true; from: MessageState; to: MessageState }
+  | { ok: false; reason: TransitionRejection | "not_found" | "state_changed" };
+
+/** Columns a transition sets on top of the state, so the row explains itself. */
+function stampsFor(to: MessageState, actorUserId: string | null, now: Date) {
+  switch (to) {
+    case "approved":
+      return { approvedAt: now, approvedBy: actorUserId };
+    case "queued":
+    case "awaiting_manual":
+      return { queuedAt: now };
+    case "sent":
+      return { sentAt: now };
+    case "failed":
+      return { failedAt: now };
+    case "draft":
+      // Reopened: the old approval no longer covers the text it will carry.
+      return { approvedAt: null, approvedBy: null, queuedAt: null };
+    default:
+      return {};
+  }
+}
+
+/**
+ * Applies one state change (ADR-0003 §4): the domain rule decides, the update
+ * is a compare-and-set on the state that was read, and the transition is
+ * logged in the same transaction. Callers that need more columns changed
+ * atomically pass them in `set`.
+ */
+export async function applyMessageTransition(
+  executor: Executor,
+  input: {
+    workspaceId: string;
+    messageId: string;
+    event: MessageEvent;
+    actor: TransitionActor;
+    actorUserId?: string | null;
+    /** A detail code for the log, never copy or personal data. */
+    reason?: string;
+    set?: Partial<typeof message.$inferInsert>;
+    now?: Date;
+  },
+): Promise<MessageTransitionResult> {
+  const [current] = await executor
+    .select({ state: message.state, channel: campaignRecipient.channel })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .where(and(eq(message.workspaceId, input.workspaceId), eq(message.id, input.messageId)));
+  if (!current) return { ok: false, reason: "not_found" };
+
+  const decision = transition({
+    from: current.state,
+    event: input.event,
+    channel: current.channel,
+    actor: input.actor,
+    reason: input.reason,
+  });
+  if (!decision.ok) return { ok: false, reason: decision.reason };
+
+  const now = input.now ?? new Date();
+  const actorUserId = input.actorUserId ?? null;
+  const updated = await executor
+    .update(message)
+    .set({
+      ...input.set,
+      ...stampsFor(decision.to, actorUserId, now),
+      state: decision.to,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(message.workspaceId, input.workspaceId),
+        eq(message.id, input.messageId),
+        eq(message.state, current.state),
+      ),
+    )
+    .returning({ id: message.id });
+  if (updated.length === 0) return { ok: false, reason: "state_changed" };
+
+  await executor.insert(messageTransition).values({
+    workspaceId: input.workspaceId,
+    messageId: input.messageId,
+    fromState: decision.record.fromState,
+    toState: decision.record.toState,
+    actorKind: decision.record.actorKind,
+    actorUserId,
+    reason: decision.record.reason,
+    createdAt: now,
+  });
+  return { ok: true, from: current.state, to: decision.to };
+}
