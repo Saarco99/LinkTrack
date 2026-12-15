@@ -112,6 +112,7 @@ pnpm test                                      # Vitest unit tests
 pnpm test:integration                          # Vitest against Postgres; recreates the linktrack_test database each run
 pnpm test:e2e                                  # Playwright; recreates the linktrack_e2e database each run
 E2E_EXTERNAL_BASE_URL=http://localhost:3000 pnpm test:e2e  # same suite against a running, empty instance
+                                               # (feature specs also need E2E_DATABASE_URL and E2E_AUTH_SECRET for that instance)
 pnpm format                                    # Prettier write (format:check in CI)
 pnpm build                                     # Next.js standalone build
 pnpm start                                     # run the standalone build (reads .env)

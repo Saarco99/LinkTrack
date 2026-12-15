@@ -4,7 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 // Picks up DEV_POSTGRES_PORT and friends for local runs. CI sets env directly.
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-const { E2E_BASE_URL, E2E_DATABASE_URL, E2E_PORT } = await import("./tests/e2e/config");
+const { E2E_AUTH_SECRET, E2E_BASE_URL, E2E_DATABASE_URL, E2E_PORT } =
+  await import("./tests/e2e/config");
 
 // Point the suite at an instance that is already running, such as a fresh
 // `docker compose up`. Its database must be empty: the suite signs up the owner.
@@ -39,7 +40,7 @@ export default defineConfig({
           DATABASE_URL: E2E_DATABASE_URL,
           APP_URL: E2E_BASE_URL,
           // Fixed, test-only secrets: this database is thrown away after every run.
-          AUTH_SECRET: "e2e-only-auth-secret-not-for-real-use-000000",
+          AUTH_SECRET: E2E_AUTH_SECRET,
           ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
           ALLOW_SIGNUP: "false",
           LOG_LEVEL: "warn",

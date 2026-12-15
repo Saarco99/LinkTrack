@@ -1,8 +1,15 @@
-// Settings shared by playwright.config.ts and the global setup. The e2e suite
-// owns its own database and wipes it on every run, so it never touches dev data.
+// Settings shared by playwright.config.ts, the global setup and the spec helpers.
+// The e2e suite owns its own database and wipes it on every run, so it never
+// touches dev data.
 const port = process.env.DEV_POSTGRES_PORT ?? "5432";
 
 export const E2E_PORT = 3100;
 export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? `postgres://linktrack:linktrack@localhost:${port}/linktrack_e2e`;
+
+// A fixed, test-only secret: this database is thrown away after every run. The
+// spec helpers sign session cookies with it, so an external instance must pass
+// its own AUTH_SECRET here.
+export const E2E_AUTH_SECRET =
+  process.env.E2E_AUTH_SECRET ?? "e2e-only-auth-secret-not-for-real-use-000000";
