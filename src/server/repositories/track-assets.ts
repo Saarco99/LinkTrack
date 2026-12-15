@@ -1,0 +1,166 @@
+import "server-only";
+import { and, asc, eq } from "drizzle-orm";
+import { encrypt } from "@/server/crypto/encryption";
+import { db, type Database } from "@/server/db/client";
+import { track, trackAsset } from "@/server/db/schema";
+import type { TrackAssetKind, TrackAssetPurpose } from "@/server/domain/track-assets";
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** What the UI may see. The URL itself never leaves the server. */
+export interface TrackAssetView {
+  id: string;
+  kind: TrackAssetKind;
+  purpose: TrackAssetPurpose;
+  display: string;
+  isPrimary: boolean;
+  lastCheckResult: "ok" | "not_audio" | "unreachable" | null;
+}
+
+export interface NewTrackAsset {
+  kind: TrackAssetKind;
+  purpose: TrackAssetPurpose;
+  url: string;
+  display: string;
+  soundcloudTrackId?: string;
+}
+
+/**
+ * Locks the track row, so changes to one track's assets run one at a time and
+ * the "one primary stream" rule never races. Also proves the track belongs to
+ * the workspace.
+ */
+async function lockTrack(tx: Transaction, workspaceId: string, trackId: string) {
+  const [row] = await tx
+    .select({ id: track.id })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
+    .for("update");
+  return row !== undefined;
+}
+
+async function findAsset(tx: Transaction, workspaceId: string, assetId: string) {
+  const [row] = await tx
+    .select({
+      trackId: trackAsset.trackId,
+      purpose: trackAsset.purpose,
+      isPrimary: trackAsset.isPrimary,
+    })
+    .from(trackAsset)
+    .where(and(eq(trackAsset.workspaceId, workspaceId), eq(trackAsset.id, assetId)));
+  return row;
+}
+
+export async function listTrackAssets(
+  workspaceId: string,
+  trackId: string,
+): Promise<TrackAssetView[]> {
+  return db()
+    .select({
+      id: trackAsset.id,
+      kind: trackAsset.kind,
+      purpose: trackAsset.purpose,
+      display: trackAsset.urlDisplay,
+      isPrimary: trackAsset.isPrimary,
+      lastCheckResult: trackAsset.lastCheckResult,
+    })
+    .from(trackAsset)
+    .where(and(eq(trackAsset.workspaceId, workspaceId), eq(trackAsset.trackId, trackId)))
+    .orderBy(asc(trackAsset.createdAt));
+}
+
+/**
+ * Encrypts the URL before it reaches the database. The first stream asset of a
+ * track becomes its primary one. Returns null when the track is not in the
+ * workspace.
+ */
+export async function insertTrackAsset(
+  workspaceId: string,
+  trackId: string,
+  asset: NewTrackAsset,
+): Promise<{ id: string } | null> {
+  return db().transaction(async (tx) => {
+    if (!(await lockTrack(tx, workspaceId, trackId))) return null;
+    const [primary] = await tx
+      .select({ id: trackAsset.id })
+      .from(trackAsset)
+      .where(
+        and(
+          eq(trackAsset.workspaceId, workspaceId),
+          eq(trackAsset.trackId, trackId),
+          eq(trackAsset.purpose, "stream"),
+          eq(trackAsset.isPrimary, true),
+        ),
+      );
+    const [row] = await tx
+      .insert(trackAsset)
+      .values({
+        workspaceId,
+        trackId,
+        kind: asset.kind,
+        purpose: asset.purpose,
+        urlEncrypted: encrypt("asset-url", asset.url),
+        urlDisplay: asset.display,
+        soundcloudTrackId: asset.soundcloudTrackId ?? null,
+        isPrimary: asset.purpose === "stream" && primary === undefined,
+      })
+      .returning({ id: trackAsset.id });
+    return row ?? null;
+  });
+}
+
+/** Removing the primary stream promotes the oldest remaining stream asset. */
+export async function deleteTrackAsset(workspaceId: string, assetId: string): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    const asset = await findAsset(tx, workspaceId, assetId);
+    if (!asset || !(await lockTrack(tx, workspaceId, asset.trackId))) return false;
+    await tx
+      .delete(trackAsset)
+      .where(and(eq(trackAsset.workspaceId, workspaceId), eq(trackAsset.id, assetId)));
+    if (asset.isPrimary) {
+      const [next] = await tx
+        .select({ id: trackAsset.id })
+        .from(trackAsset)
+        .where(
+          and(
+            eq(trackAsset.workspaceId, workspaceId),
+            eq(trackAsset.trackId, asset.trackId),
+            eq(trackAsset.purpose, "stream"),
+          ),
+        )
+        .orderBy(asc(trackAsset.createdAt))
+        .limit(1);
+      if (next)
+        await tx.update(trackAsset).set({ isPrimary: true }).where(eq(trackAsset.id, next.id));
+    }
+    return true;
+  });
+}
+
+/** Only stream assets can be primary. False when not found or not a stream. */
+export async function makePrimaryTrackAsset(
+  workspaceId: string,
+  assetId: string,
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    const asset = await findAsset(tx, workspaceId, assetId);
+    if (!asset || asset.purpose !== "stream") return false;
+    if (!(await lockTrack(tx, workspaceId, asset.trackId))) return false;
+    // Clear first: the unique index on the primary stream is checked per statement.
+    await tx
+      .update(trackAsset)
+      .set({ isPrimary: false })
+      .where(
+        and(
+          eq(trackAsset.workspaceId, workspaceId),
+          eq(trackAsset.trackId, asset.trackId),
+          eq(trackAsset.isPrimary, true),
+        ),
+      );
+    await tx
+      .update(trackAsset)
+      .set({ isPrimary: true })
+      .where(and(eq(trackAsset.workspaceId, workspaceId), eq(trackAsset.id, assetId)));
+    return true;
+  });
+}

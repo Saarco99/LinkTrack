@@ -1,0 +1,137 @@
+import "server-only";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { db } from "@/server/db/client";
+import { track, trackAsset } from "@/server/db/schema";
+import type { TrackInput, TrackStatus } from "@/server/domain/tracks";
+
+export interface TrackSummary {
+  id: string;
+  title: string;
+  version: string | null;
+  status: TrackStatus;
+  releaseDate: string | null;
+  assetCount: number;
+  archivedAt: Date | null;
+}
+
+export interface TrackDetails {
+  id: string;
+  title: string;
+  version: string | null;
+  artistDisplay: string | null;
+  bpm: number | null;
+  musicalKey: string | null;
+  genre: string | null;
+  artworkUrl: string | null;
+  status: TrackStatus;
+  releaseDate: string | null;
+  durationSeconds: number | null;
+  highlightSeconds: number | null;
+  notes: string | null;
+  archivedAt: Date | null;
+}
+
+/** Every column the form owns; blank fields clear the stored value. */
+function columnsFrom(input: TrackInput) {
+  return {
+    title: input.title,
+    version: input.version ?? null,
+    artistDisplay: input.artistDisplay ?? null,
+    bpm: input.bpm ?? null,
+    musicalKey: input.musicalKey ?? null,
+    genre: input.genre ?? null,
+    artworkUrl: input.artworkUrl ?? null,
+    status: input.status,
+    releaseDate: input.releaseDate ?? null,
+    durationSeconds: input.durationSeconds ?? null,
+    highlightSeconds: input.highlightSeconds ?? null,
+    notes: input.notes ?? null,
+  };
+}
+
+export async function listTracks(
+  workspaceId: string,
+  options: { archived: boolean },
+): Promise<TrackSummary[]> {
+  const database = db();
+  return database
+    .select({
+      id: track.id,
+      title: track.title,
+      version: track.version,
+      status: track.status,
+      releaseDate: track.releaseDate,
+      archivedAt: track.archivedAt,
+      assetCount: database.$count(
+        trackAsset,
+        and(eq(trackAsset.workspaceId, workspaceId), eq(trackAsset.trackId, track.id)),
+      ),
+    })
+    .from(track)
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        options.archived ? isNotNull(track.archivedAt) : isNull(track.archivedAt),
+      ),
+    )
+    .orderBy(desc(track.updatedAt));
+}
+
+export async function getTrack(workspaceId: string, trackId: string): Promise<TrackDetails | null> {
+  const [row] = await db()
+    .select({
+      id: track.id,
+      title: track.title,
+      version: track.version,
+      artistDisplay: track.artistDisplay,
+      bpm: track.bpm,
+      musicalKey: track.musicalKey,
+      genre: track.genre,
+      artworkUrl: track.artworkUrl,
+      status: track.status,
+      releaseDate: track.releaseDate,
+      durationSeconds: track.durationSeconds,
+      highlightSeconds: track.highlightSeconds,
+      notes: track.notes,
+      archivedAt: track.archivedAt,
+    })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+  return row ?? null;
+}
+
+export async function createTrack(workspaceId: string, input: TrackInput): Promise<{ id: string }> {
+  const [row] = await db()
+    .insert(track)
+    .values({ workspaceId, ...columnsFrom(input) })
+    .returning({ id: track.id });
+  if (!row) throw new Error("track insert returned no row");
+  return row;
+}
+
+/** False when the track does not exist in this workspace. */
+export async function updateTrack(
+  workspaceId: string,
+  trackId: string,
+  input: TrackInput,
+): Promise<boolean> {
+  const updated = await db()
+    .update(track)
+    .set(columnsFrom(input))
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
+    .returning({ id: track.id });
+  return updated.length > 0;
+}
+
+export async function setTrackArchived(
+  workspaceId: string,
+  trackId: string,
+  archived: boolean,
+): Promise<boolean> {
+  const updated = await db()
+    .update(track)
+    .set({ archivedAt: archived ? new Date() : null })
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
+    .returning({ id: track.id });
+  return updated.length > 0;
+}
