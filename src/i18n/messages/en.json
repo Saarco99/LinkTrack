@@ -804,5 +804,87 @@
       "advanced": "Use other email settings (advanced)",
       "backToGuided": "Back to simple setup"
     }
+  },
+  "listen": {
+    "metaTitle": "Private listening",
+    "unavailable": {
+      "title": "This link is not available",
+      "description": "It may have expired or been switched off. If you expected a track here, reply to the message that brought you here."
+    },
+    "greeting": "Hi {name}, this track was sent to you personally.",
+    "greetingNoName": "Hi, this track was sent to you personally.",
+    "privateNote": "It is unreleased: please do not share this link.",
+    "artistPreview": "You are signed in to this workspace, so this visit is not counted and the feedback form is off.",
+    "artworkAlt": "Artwork for {track}",
+    "details": {
+      "label": "Track details",
+      "bpm": "BPM",
+      "key": "Key",
+      "genre": "Genre"
+    },
+    "artistLinks": {
+      "label": "Links of {artist}",
+      "soundcloud": "SoundCloud",
+      "instagram": "Instagram",
+      "spotify": "Spotify",
+      "beatport": "Beatport",
+      "bandcamp": "Bandcamp",
+      "website": "Website"
+    },
+    "player": {
+      "heading": "Listen",
+      "soundcloudTitle": "SoundCloud player for {track}",
+      "audioLabel": "Audio player for {track}",
+      "noAudio": "The audio is not available right now. Please try again later.",
+      "audioError": "The audio could not be loaded. Please try again later.",
+      "bestMoment": "Jump to the best moment ({time})"
+    },
+    "download": {
+      "button": "Download",
+      "hint": "The artist allows you to download this track."
+    },
+    "feedback": {
+      "heading": "Your feedback",
+      "description": "Only the artist sees what you send here. You can change it later.",
+      "rating": "Rating",
+      "ratingOption": "{value} out of 5",
+      "willPlay": "Will you play it?",
+      "willPlayOptions": {
+        "yes": "Yes",
+        "maybe": "Maybe",
+        "no": "No"
+      },
+      "preferredVersion": "Preferred version",
+      "preferredVersionHint": "Optional, for example Extended Mix or Dub.",
+      "comment": "Comment",
+      "commentHint": "Up to 2,000 characters.",
+      "publicCredit": "Credit me in the artist's support list",
+      "publicCreditHint": "Your name may be shown publicly next to this track. Leave this unticked to stay private.",
+      "creditName": "Name to credit",
+      "creditNameHint": "Needed only when you tick the box above.",
+      "submit": "Send feedback",
+      "update": "Update feedback",
+      "pending": "Sending…",
+      "saved": "Thank you. Your feedback was saved.",
+      "errors": {
+        "emptyFeedback": "Add a rating, an answer or a comment before sending.",
+        "creditNameRequired": "Enter the name to credit, or untick the box.",
+        "unavailable": "This link is no longer available, so your feedback was not saved.",
+        "preview": "Feedback is off while you are signed in to this workspace."
+      }
+    },
+    "notice": {
+      "tracking": "This page records listening activity so the artist can see your feedback.",
+      "privacyLink": "Privacy notice",
+      "optOut": "Do not contact me again"
+    },
+    "privacy": {
+      "title": "Privacy notice",
+      "back": "Back to the track",
+      "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
+      "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened, downloads and the feedback you send. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
+      "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
+      "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
+    }
   }
 }

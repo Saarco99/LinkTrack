@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import { io } from "next/cache";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { LinkUnavailable, ListenShell } from "@/components/listen/listen-layout";
+import { loadPrivacyNotice } from "@/server/services/listening";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("listen.privacy");
+  return { title: t("title"), robots: { index: false, follow: false }, referrer: "no-referrer" };
+}
+
+export default async function PrivacyNoticePage({ params }: PageProps<"/l/[token]/privacy">) {
+  const t = await getTranslations("common");
+  return (
+    <Suspense
+      fallback={
+        <ListenShell>
+          <p className="text-muted-foreground">{t("loading")}</p>
+        </ListenShell>
+      }
+    >
+      <PrivacyNotice params={params} />
+    </Suspense>
+  );
+}
+
+/**
+ * The instance owner's privacy text for this workspace (PROJECT_CONTEXT §7),
+ * or a default one that describes what the listening page records.
+ */
+async function PrivacyNotice({ params }: Pick<PageProps<"/l/[token]/privacy">, "params">) {
+  const { token } = await params;
+  // Whether the link is still open depends on the clock.
+  await io();
+  const notice = await loadPrivacyNotice(token);
+  if (notice === undefined) return <LinkUnavailable />;
+  const t = await getTranslations("listen.privacy");
+  return (
+    <ListenShell>
+      <a
+        href={`/l/${token}`}
+        className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        ← {t("back")}
+      </a>
+      <article className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        {notice ? (
+          <p className="whitespace-pre-line">{notice}</p>
+        ) : (
+          <>
+            <p>{t("defaultIntro")}</p>
+            <p>{t("defaultRecorded")}</p>
+            <p>{t("defaultNoThirdParties")}</p>
+            <p>{t("defaultOptOut")}</p>
+          </>
+        )}
+      </article>
+    </ListenShell>
+  );
+}

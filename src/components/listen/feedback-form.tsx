@@ -1,0 +1,205 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useActionState, type ReactNode } from "react";
+import { FormField, TextareaField } from "@/components/form-field";
+import { FormError } from "@/components/form-error";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { useErrorText } from "@/components/use-error-text";
+import type messages from "@/i18n/messages/en.json";
+import type { FormValues } from "@/lib/form";
+
+type FeedbackErrorKey = keyof (typeof messages)["listen"]["feedback"]["errors"];
+
+export type FeedbackFormState =
+  | { status: "idle" }
+  /** Carries what was saved, so the form shows it again after React resets it. */
+  | { status: "saved"; values: FormValues }
+  | {
+      status: "error";
+      values: FormValues;
+      fieldErrors: Record<string, string>;
+      formError?: string;
+    };
+
+export const idleFeedbackState: FeedbackFormState = { status: "idle" };
+
+const RATINGS = ["1", "2", "3", "4", "5"] as const;
+const WILL_PLAY = ["yes", "maybe", "no"] as const;
+
+function ChoiceGroup({
+  legend,
+  error,
+  errorId,
+  children,
+}: {
+  legend: string;
+  error?: string;
+  errorId: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2" aria-describedby={error ? errorId : undefined}>
+      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      <div className="flex flex-wrap gap-2">{children}</div>
+      {error ? (
+        <p id={errorId} className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function Choice({
+  name,
+  value,
+  label,
+  checked,
+  ariaLabel,
+}: {
+  name: string;
+  value: string;
+  label: string;
+  checked: boolean;
+  ariaLabel?: string;
+}) {
+  const id = `${name}-${value}`;
+  return (
+    <div className="flex items-center">
+      <input
+        id={id}
+        type="radio"
+        name={name}
+        value={value}
+        defaultChecked={checked}
+        aria-label={ariaLabel}
+        className="peer sr-only"
+      />
+      <Label
+        htmlFor={id}
+        className="min-w-11 cursor-pointer justify-center rounded-lg border border-border px-3 py-2 text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+      >
+        {label}
+      </Label>
+    </div>
+  );
+}
+
+export function FeedbackForm({
+  action,
+  sessionId,
+  initial,
+  disabled,
+}: {
+  action: (state: FeedbackFormState, formData: FormData) => Promise<FeedbackFormState>;
+  sessionId: string;
+  /** The feedback already saved for this link, as form values. */
+  initial: FormValues | null;
+  /** The artist is previewing the page. */
+  disabled: boolean;
+}) {
+  const t = useTranslations("listen.feedback");
+  const errorText = useErrorText();
+  const [state, formAction, pending] = useActionState(action, idleFeedbackState);
+
+  const values = state.status === "idle" ? (initial ?? {}) : state.values;
+  const fieldErrors = state.status === "error" ? state.fieldErrors : {};
+  const fieldError = (name: string) => {
+    const code = fieldErrors[name];
+    return code && t.has(`errors.${code as FeedbackErrorKey}`)
+      ? t(`errors.${code as FeedbackErrorKey}`)
+      : errorText(code);
+  };
+  const formErrorCode = state.status === "error" ? state.formError : undefined;
+  const formError = formErrorCode
+    ? t.has(`errors.${formErrorCode as FeedbackErrorKey}`)
+      ? t(`errors.${formErrorCode as FeedbackErrorKey}`)
+      : (errorText(formErrorCode) ?? null)
+    : null;
+  const hasFeedback = initial !== null || state.status === "saved";
+
+  return (
+    <form action={formAction} className="flex flex-col gap-6" noValidate>
+      <input type="hidden" name="sid" value={sessionId} />
+      <fieldset disabled={disabled || pending} className="flex flex-col gap-6">
+        <ChoiceGroup legend={t("rating")} error={fieldError("rating")} errorId="rating-error">
+          {RATINGS.map((value) => (
+            <Choice
+              key={value}
+              name="rating"
+              value={value}
+              label={value}
+              ariaLabel={t("ratingOption", { value })}
+              checked={values.rating === value}
+            />
+          ))}
+        </ChoiceGroup>
+        <ChoiceGroup legend={t("willPlay")} error={fieldError("willPlay")} errorId="willPlay-error">
+          {WILL_PLAY.map((value) => (
+            <Choice
+              key={value}
+              name="willPlay"
+              value={value}
+              label={t(`willPlayOptions.${value}`)}
+              checked={values.willPlay === value}
+            />
+          ))}
+        </ChoiceGroup>
+        <FormField
+          id="preferredVersion"
+          label={t("preferredVersion")}
+          hint={t("preferredVersionHint")}
+          error={fieldError("preferredVersion")}
+          defaultValue={values.preferredVersion ?? ""}
+          maxLength={100}
+          autoComplete="off"
+        />
+        <TextareaField
+          id="comment"
+          label={t("comment")}
+          hint={t("commentHint")}
+          error={fieldError("comment")}
+          defaultValue={values.comment ?? ""}
+          maxLength={2000}
+          rows={5}
+        />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-start gap-2">
+            <input
+              id="publicCredit"
+              name="publicCredit"
+              type="checkbox"
+              defaultChecked={values.publicCredit === "on"}
+              aria-describedby="publicCredit-hint"
+              className="mt-0.5 size-4 accent-primary"
+            />
+            <Label htmlFor="publicCredit">{t("publicCredit")}</Label>
+          </div>
+          <p id="publicCredit-hint" className="text-xs text-muted-foreground">
+            {t("publicCreditHint")}
+          </p>
+        </div>
+        <FormField
+          id="creditName"
+          label={t("creditName")}
+          hint={t("creditNameHint")}
+          error={fieldError("creditName")}
+          defaultValue={values.creditName ?? ""}
+          maxLength={100}
+          autoComplete="name"
+        />
+      </fieldset>
+      <FormError message={formError} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" disabled={disabled || pending}>
+          {pending ? t("pending") : hasFeedback ? t("update") : t("submit")}
+        </Button>
+        <p role="status" className="text-sm text-muted-foreground">
+          {state.status === "saved" ? t("saved") : null}
+        </p>
+      </div>
+    </form>
+  );
+}
