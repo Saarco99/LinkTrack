@@ -14,3 +14,7 @@ export const E2E_DATABASE_URL =
 // its own AUTH_SECRET here.
 export const E2E_AUTH_SECRET =
   process.env.E2E_AUTH_SECRET ?? "e2e-only-auth-secret-not-for-real-use-000000";
+
+// Encrypts stored links in the e2e database; specs that seed assets need it too.
+export const E2E_ENCRYPTION_KEY =
+  process.env.E2E_ENCRYPTION_KEY ?? Buffer.alloc(32, 1).toString("base64");

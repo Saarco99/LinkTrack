@@ -1,0 +1,117 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { encrypt } from "@/server/crypto/encryption";
+import { createKeyring } from "@/server/crypto/keyring";
+import { generateListenToken } from "@/server/crypto/tokens";
+import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY } from "../config";
+
+// Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface SeededLink {
+  token: string;
+  linkId: string;
+}
+
+/**
+ * A recipient with a listening link, written the way the send job leaves it:
+ * only the token's hash is stored. The stream is a Dropbox file the page loads
+ * with preload="none", so the spec never contacts Dropbox.
+ */
+export async function seedListenLink(state: "open" | "revoked" = "open"): Promise<SeededLink> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  const client = await pool.connect();
+  const { token, hash } = generateListenToken();
+  try {
+    await client.query("begin");
+    const one = async (sql: string, values: unknown[]) => {
+      const result = await client.query<{ id: string }>(sql, values);
+      const id = result.rows[0]?.id;
+      if (!id) throw new Error("insert returned no row");
+      return id;
+    };
+    const workspaceId = await one(
+      "insert into workspace (name) values ('Listening e2e') returning id",
+      [],
+    );
+    await client.query(
+      "insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')",
+      [workspaceId],
+    );
+    const trackId = await one(
+      `insert into track (workspace_id, title, version, bpm, duration_seconds, highlight_seconds)
+       values ($1, 'Night Drive', 'Extended Mix', 124, 390, 135) returning id`,
+      [workspaceId],
+    );
+    await client.query(
+      `insert into track_asset (workspace_id, track_id, kind, purpose, url_encrypted, url_display, is_primary)
+       values ($1, $2, 'dropbox', 'stream', $3, 'dropbox.com/…/night-drive.mp3', true)`,
+      [
+        workspaceId,
+        trackId,
+        encrypt(
+          "asset-url",
+          "https://www.dropbox.com/scl/fi/e2e/night-drive.mp3?rlkey=e2e-secret-rlkey&raw=1",
+          createKeyring(E2E_ENCRYPTION_KEY),
+        ),
+      ],
+    );
+    const email = `avery-${randomUUID()}@example.com`;
+    const contactId = await one(
+      `insert into contact (workspace_id, name, email, email_normalized)
+       values ($1, 'Avery Quinn', $2, $2) returning id`,
+      [workspaceId, email],
+    );
+    const campaignId = await one(
+      `insert into campaign (workspace_id, track_id, name, link_expiry_days)
+       values ($1, $2, 'Night Drive promo', 30) returning id`,
+      [workspaceId, trackId],
+    );
+    const recipientId = await one(
+      `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
+       values ($1, $2, $3, 'email') returning id`,
+      [workspaceId, campaignId, contactId],
+    );
+    const now = Date.now();
+    const linkId = await one(
+      `insert into listen_link
+         (workspace_id, campaign_recipient_id, token_hash, token_issued_at, expires_at, revoked_at)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [
+        workspaceId,
+        recipientId,
+        hash,
+        new Date(now),
+        new Date(now + 30 * DAY_MS),
+        state === "revoked" ? new Date(now) : null,
+      ],
+    );
+    await client.query("commit");
+    return { token, linkId };
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+/** The link's aggregates and feedback, as the dashboard will read them. */
+export async function readListenLink(linkId: string) {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    const link = await pool.query<{ sessions: number; first_viewed_at: Date | null }>(
+      "select sessions, first_viewed_at from listen_link where id = $1",
+      [linkId],
+    );
+    const feedback = await pool.query<{ rating: number | null; will_play: string | null }>(
+      "select rating, will_play from feedback where listen_link_id = $1",
+      [linkId],
+    );
+    return { link: link.rows[0], feedback: feedback.rows[0] };
+  } finally {
+    await pool.end();
+  }
+}
