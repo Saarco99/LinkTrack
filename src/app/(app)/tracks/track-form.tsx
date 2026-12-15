@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
+import { useActionState, useState, type Ref } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -44,10 +44,15 @@ export function TrackForm({
   action,
   initial,
   mode,
+  formRef,
+  soundcloudUrl,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: TrackFormValues;
   mode: "create" | "edit";
+  formRef?: Ref<HTMLFormElement>;
+  /** Saved as the track's stream link when the track is created. */
+  soundcloudUrl?: string;
 }) {
   const t = useTranslations();
   const errorText = useErrorText();
@@ -67,7 +72,8 @@ export function TrackForm({
   const label = (key: string) => t(`tracks.form.fields.${key}` as "tracks.form.fields.title");
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={formRef} action={formAction} className="flex flex-col gap-4" noValidate>
+      {soundcloudUrl ? <input type="hidden" name="soundcloudUrl" value={soundcloudUrl} /> : null}
       <FormError message={state.status === "error" ? (errorText(state.formError) ?? null) : null} />
       <FormField {...field("title")} label={label("title")} required maxLength={200} />
       <div className="grid gap-4 md:grid-cols-2">
@@ -112,7 +118,7 @@ export function TrackForm({
           hint={label("highlightHint")}
           inputMode="numeric"
         />
-        <FormField {...field("artworkUrl")} label={label("artworkUrl")} type="url" />
+        <ArtworkField {...field("artworkUrl")} label={label("artworkUrl")} />
       </div>
       <TextareaField
         {...field("notes")}
@@ -132,5 +138,52 @@ export function TrackForm({
         </p>
       </div>
     </form>
+  );
+}
+
+/** The artwork link with a preview of the image it points to. */
+function ArtworkField({
+  id,
+  label,
+  defaultValue,
+  error,
+}: {
+  id: string;
+  label: string;
+  defaultValue: string;
+  error: string | undefined;
+}) {
+  const [url, setUrl] = useState(defaultValue);
+  const [broken, setBroken] = useState(false);
+  const showPreview = /^https:\/\/\S+$/.test(url) && !broken;
+  return (
+    <div className="flex items-end gap-3">
+      <div className="min-w-0 flex-1">
+        <FormField
+          id={id}
+          label={label}
+          type="url"
+          defaultValue={defaultValue}
+          error={error}
+          onChange={(event) => {
+            setUrl(event.currentTarget.value.trim());
+            setBroken(false);
+          }}
+        />
+      </div>
+      {showPreview ? (
+        // A preview of an outside image for the artist only; next/image would
+        // need every artwork host listed in the config.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={url}
+          alt=""
+          width={40}
+          height={40}
+          className="mb-0.5 size-10 shrink-0 rounded object-cover"
+          onError={() => setBroken(true)}
+        />
+      ) : null}
+    </div>
   );
 }

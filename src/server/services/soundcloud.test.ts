@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolveSoundCloudTrackId, trackIdFromOEmbedHtml } from "./soundcloud";
+import {
+  lookupSoundCloudDetails,
+  resolveSoundCloudTrackId,
+  trackIdFromOEmbedHtml,
+} from "./soundcloud";
 
 const SECRET_LINK = "https://soundcloud.com/nova-lights/night-drive/s-AbC123xYz";
 
@@ -64,5 +68,39 @@ describe("resolveSoundCloudTrackId", () => {
         error: "soundcloud_unreachable",
       });
     }
+  });
+});
+
+describe("lookupSoundCloudDetails", () => {
+  it("fills in a track from the oEmbed answer", async () => {
+    const fetchImpl = respond(200, {
+      html: iframe("https://api.soundcloud.com/tracks/123456789"),
+      title: "Nova Lights - Night Drive (Extended Mix) by Example Records",
+      author_name: "Example Records",
+      thumbnail_url: "https://i1.sndcdn.com/artworks-abc-large.jpg",
+      description: null,
+    });
+    expect(await lookupSoundCloudDetails(SECRET_LINK, fetchImpl)).toEqual({
+      ok: true,
+      details: {
+        title: "Night Drive",
+        version: "Extended Mix",
+        artistDisplay: "Nova Lights",
+        artworkUrl: "https://i1.sndcdn.com/artworks-abc-t500x500.jpg",
+        notes: "",
+      },
+    });
+  });
+
+  it("refuses a playlist and passes errors on", async () => {
+    const playlist = respond(200, { html: iframe("https://api.soundcloud.com/playlists/42") });
+    expect(await lookupSoundCloudDetails(SECRET_LINK, playlist)).toEqual({
+      ok: false,
+      error: "soundcloud_not_found",
+    });
+    expect(await lookupSoundCloudDetails(SECRET_LINK, respond(500, {}))).toEqual({
+      ok: false,
+      error: "soundcloud_unreachable",
+    });
   });
 });

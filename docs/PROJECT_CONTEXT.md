@@ -41,6 +41,7 @@ Artists promote unreleased music by sending private links to DJs (for support in
   - **Consequence:** the secret token is visible in the listening page source, and one SoundCloud secret link serves every recipient. Revoking a LinkTrack link cannot stop someone who copied the SoundCloud secret URL. The only SoundCloud-side remedy is "reset secret link", which breaks it for everyone.
   - **The listening page (2026-12-15)** builds this src from the stored track id and secret token with `auto_play=false` and comments, reposts and related tracks hidden. The widget is a SoundCloud page, so SoundCloud sees the recipient's IP address and its own cookies. The default privacy notice says that SoundCloud's player is covered by SoundCloud's policy.
   - ⚠️ **Still to verify with a real private track:** that the widget plays a private (not public) track with its correct `secret_token`, and what oEmbed returns for a private track with a wrong token. Run the spike script with a throwaway secret link.
+- **oEmbed fields (checked 2026-12-15 against a public track):** `title` reads "<track title> by <uploader>", plus `author_name`, `author_url`, `description` and `thumbnail_url` (the 500×500 artwork on `i1.sndcdn.com`). There is no BPM, key, genre, length or release date. The new-track form fills in what oEmbed has and leaves the rest to the artist; the track page HTML has more data, but scraping it is off-limits (CLAUDE.md §2.2).
 - The SoundCloud API's own stats don't break plays down per listener, so per-recipient analytics **must** come from LinkTrack's listening page.
 
 ### 3.2 Trackstack
@@ -234,6 +235,8 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 4. **Audio upload.** Artists upload WAV and MP3 files, played with a waveform player (SoundCloud-style) on the Tracks page and the listening page. Files are stored on the server's own disk first; S3-compatible storage can come later. This replaces item 6's "links only".
    - *Built (2026-12-15):* one uploaded file per track in `track_audio`, stored under `UPLOADS_DIR` with a random key. The browser decodes the file while uploading (Web Audio `decodeAudioData`, which handles WAV and MP3 in every current browser) and saves 800 peak values, so the server needs no audio tools. When a track has an uploaded file, the listening page plays it instead of the SoundCloud or Dropbox link. Not yet: downloads of uploaded files, cleaning up files left behind when a workspace is deleted, and S3-compatible storage for the hosted instance.
 5. **Nicknames, contact lists and presets.** Each contact can have a nickname, usable as `{{nickname}}` in messages. Contacts can be grouped in named lists. Campaign presets (list, message, link settings) let a new track become a fully drafted campaign in one step. Presets only draft: the artist still approves every message (CLAUDE.md §2.1).
+
+6. **Listening page infrastructure (2026-12-15).** Bundle Caddy in Docker Compose as the reverse proxy, so `X-Forwarded-For` is trustworthy for rate limits (follow-up). Fetching artwork on the server is accepted. The SoundCloud player's IP disclosure stays, covered by the privacy notice; uploaded audio plays first. The real Dropbox file test can wait.
 
 ### 10.2 Still open
 

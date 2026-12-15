@@ -247,7 +247,31 @@
       },
       "add": "Add audio"
     },
-    "releases": "Out {date}"
+    "releases": "Out {date}",
+    "import": {
+      "heading": "Start from SoundCloud",
+      "description": "Paste the track’s SoundCloud link, private or public. LinkTrack fills in the title, version, artist, artwork and description, and saves the link to play on listening pages.",
+      "label": "SoundCloud link",
+      "fill": "Fill in details",
+      "looking": "Looking it up…",
+      "filled": "Filled in from SoundCloud: {title}.",
+      "filledHint": "Check the details below, then create the track. BPM, key, genre and length are not shared by SoundCloud.",
+      "linkFailed": "The track was created, but its SoundCloud link could not be saved. Add it again under Audio links.",
+      "errors": {
+        "invalid_url": "That does not look like a link.",
+        "unsupported_link": "Only SoundCloud track links and Dropbox file links are supported.",
+        "soundcloud_short_link": "Short on.soundcloud.com links are not supported. Open the track and copy the full link from the address bar or the Share dialog.",
+        "soundcloud_not_a_track": "This SoundCloud link does not point to a single track.",
+        "dropbox_folder": "This is a Dropbox folder. Share the audio file itself.",
+        "dropbox_missing_rlkey": "This Dropbox link is missing its rlkey part. Copy the whole link again.",
+        "soundcloud_download": "SoundCloud links can only be streamed. Use a Dropbox link for downloads.",
+        "not_an_audio_file": "Streams need an audio file (WAV, MP3, AIFF, FLAC, M4A, AAC, OGG). Archives can be added as downloads.",
+        "soundcloud_not_found": "SoundCloud could not find this track. Check that the link is complete.",
+        "soundcloud_unreachable": "SoundCloud did not answer. Try again in a moment.",
+        "track_not_found": "This track no longer exists.",
+        "not_soundcloud": "This is not a SoundCloud link. Paste the link from the track’s page on SoundCloud."
+      }
+    }
   },
   "profile": {
     "title": "Artist profile",

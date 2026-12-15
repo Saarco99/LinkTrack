@@ -96,6 +96,11 @@ async function TrackDetail({
           <AlertDescription>{t("archivedNotice")}</AlertDescription>
         </Alert>
       ) : null}
+      {query.soundcloud === "failed" ? (
+        <Alert role="status">
+          <AlertDescription>{t("import.linkFailed")}</AlertDescription>
+        </Alert>
+      ) : null}
       {Number.isInteger(drafted) && drafted > 0 ? (
         <Alert role="status">
           <AlertDescription>
