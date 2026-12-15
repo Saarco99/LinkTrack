@@ -1,0 +1,37 @@
+# Local development services. The app itself runs on the host with `pnpm dev`.
+#   docker compose -f docker-compose.dev.yml up -d
+# Ports bind to 127.0.0.1 only, so nothing is exposed to the network. If another
+# Postgres already uses 5432, set DEV_POSTGRES_PORT (for example 5433) in .env.
+name: linktrack-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: linktrack
+      POSTGRES_PASSWORD: linktrack
+      POSTGRES_DB: linktrack
+    ports:
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linktrack -d linktrack"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Fake mail server: catches every message LinkTrack sends in development.
+  # It speaks SMTP and POP3, not IMAP (checked 2026-12-15, v1.35.1).
+  # Web UI at http://localhost:8025. Never send real email from dev or tests.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web UI and API
+
+volumes:
+  postgres-dev:
