@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { REDACTED, createLogger, redact, redactString } from "@/lib/logger";
+
+function capture(level: "debug" | "info" | "warn" | "error" = "debug") {
+  const lines: Record<string, unknown>[] = [];
+  const logger = createLogger({
+    level,
+    write: (line) => lines.push(JSON.parse(line) as Record<string, unknown>),
+    now: () => new Date("2026-12-15T10:00:00.000Z"),
+  });
+  return { logger, lines };
+}
+
+describe("redactString", () => {
+  it("redacts listening-page tokens", () => {
+    expect(redactString("GET /l/Zx8_k-29aQ/download")).toBe(`GET /l/${REDACTED}/download`);
+  });
+
+  it("redacts SoundCloud secret-link tokens", () => {
+    expect(redactString("https://soundcloud.com/artist/track/s-AbC123xyz")).toBe(
+      `https://soundcloud.com/artist/track/s-${REDACTED}`,
+    );
+  });
+
+  it("redacts URL query strings", () => {
+    expect(
+      redactString("fetch https://dl.dropboxusercontent.com/f/a.wav?rlkey=abc&dl=1 failed"),
+    ).toBe(`fetch https://dl.dropboxusercontent.com/f/a.wav?${REDACTED} failed`);
+  });
+
+  it("redacts email addresses and bearer tokens", () => {
+    expect(redactString("sent to dj.name+promo@example.com")).toBe("sent to [email]");
+    expect(redactString("Authorization: Bearer abc.def-123")).toBe(
+      `Authorization: Bearer ${REDACTED}`,
+    );
+  });
+
+  it("leaves ordinary text alone", () => {
+    expect(redactString("job system.health completed in 12ms")).toBe(
+      "job system.health completed in 12ms",
+    );
+  });
+});
+
+describe("redact", () => {
+  it("redacts sensitive keys at any depth", () => {
+    expect(
+      redact({
+        account: { smtpPassword: "hunter2", host: "smtp.example.com" },
+        headers: { cookie: "session=1", Authorization: "Bearer x" },
+        apiKey: "sk-123",
+        tokenHash: "abc",
+      }),
+    ).toEqual({
+      account: { smtpPassword: REDACTED, host: "smtp.example.com" },
+      headers: { cookie: REDACTED, Authorization: REDACTED },
+      apiKey: REDACTED,
+      tokenHash: REDACTED,
+    });
+  });
+
+  it("serializes errors and redacts their messages", () => {
+    const result = redact(new Error("no reply from a@example.com")) as Record<string, unknown>;
+    expect(result.name).toBe("Error");
+    expect(result.message).toBe("no reply from [email]");
+    expect(String(result.stack)).not.toContain("a@example.com");
+  });
+
+  it("handles circular references", () => {
+    const node: Record<string, unknown> = { name: "loop" };
+    node.self = node;
+    expect(redact(node)).toEqual({ name: "loop", self: "[circular]" });
+  });
+});
+
+describe("createLogger", () => {
+  it("writes one JSON line with level, time, message and context", () => {
+    const { logger, lines } = capture();
+    logger.info("job done", { job: "system.health", ms: 12 });
+    expect(lines).toEqual([
+      {
+        time: "2026-12-15T10:00:00.000Z",
+        level: "info",
+        msg: "job done",
+        job: "system.health",
+        ms: 12,
+      },
+    ]);
+  });
+
+  it("drops entries below the configured level", () => {
+    const { logger, lines } = capture("warn");
+    logger.debug("hidden");
+    logger.info("hidden");
+    logger.warn("shown");
+    expect(lines.map((line) => line.msg)).toEqual(["shown"]);
+  });
+
+  it("redacts the message, the context and child bindings", () => {
+    const { logger, lines } = capture();
+    logger
+      .child({ recipient: "label@example.com" })
+      .error("open /l/secretToken123 failed", { password: "x" });
+    expect(lines[0]).toMatchObject({
+      msg: `open /l/${REDACTED} failed`,
+      recipient: "[email]",
+      password: REDACTED,
+    });
+  });
+});

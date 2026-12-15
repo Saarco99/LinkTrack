@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { EnvError, parseEnv } from "@/lib/env";
+
+const valid = {
+  DATABASE_URL: "postgres://linktrack:linktrack@localhost:5432/linktrack",
+  APP_URL: "http://localhost:3000",
+  AUTH_SECRET: "a".repeat(32),
+  ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+};
+
+function issuesOf(source: Record<string, string | undefined>): string[] {
+  try {
+    parseEnv(source);
+  } catch (error) {
+    if (error instanceof EnvError) return error.issues;
+    throw error;
+  }
+  throw new Error("expected parseEnv to throw");
+}
+
+describe("parseEnv", () => {
+  it("accepts the required variables and applies defaults", () => {
+    const env = parseEnv(valid);
+    expect(env.ALLOW_SIGNUP).toBe(false);
+    expect(env.LOG_LEVEL).toBe("info");
+    expect(env.NODE_ENV).toBe("development");
+  });
+
+  it("names every missing required variable", () => {
+    expect(issuesOf({})).toEqual([
+      "DATABASE_URL: is required",
+      "APP_URL: is required",
+      "AUTH_SECRET: is required",
+      "ENCRYPTION_KEY: is required",
+    ]);
+  });
+
+  it("treats empty strings as missing", () => {
+    expect(issuesOf({ ...valid, APP_URL: "" })).toEqual(["APP_URL: is required"]);
+  });
+
+  it("parses ALLOW_SIGNUP as a boolean flag", () => {
+    expect(parseEnv({ ...valid, ALLOW_SIGNUP: "true" }).ALLOW_SIGNUP).toBe(true);
+    expect(issuesOf({ ...valid, ALLOW_SIGNUP: "yes" })[0]).toMatch(/^ALLOW_SIGNUP:/);
+  });
+
+  it("rejects an encryption key that is not 32 bytes", () => {
+    const issues = issuesOf({ ...valid, ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") });
+    expect(issues).toEqual([expect.stringMatching(/^ENCRYPTION_KEY: must decode to exactly 32/)]);
+  });
+
+  it("rejects non-postgres database URLs and short secrets", () => {
+    const issues = issuesOf({
+      ...valid,
+      DATABASE_URL: "mysql://localhost/db",
+      AUTH_SECRET: "short",
+    });
+    expect(issues).toEqual([
+      "DATABASE_URL: must be a postgres:// URL",
+      "AUTH_SECRET: must be at least 32 characters",
+    ]);
+  });
+
+  it("never includes values in error messages", () => {
+    const secret = "do-not-print-this-secret";
+    const error = (() => {
+      try {
+        parseEnv({ ...valid, AUTH_SECRET: secret, DATABASE_URL: `mysql://${secret}` });
+      } catch (caught) {
+        return caught as Error;
+      }
+    })();
+    expect(error?.message).not.toContain(secret);
+  });
+});
