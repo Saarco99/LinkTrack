@@ -29,3 +29,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Message state machine (ADR-0003 §4): every transition is checked by actor and channel, only the artist can approve, and a message stuck in sending fails as `delivery_unknown` instead of being sent twice.
 - Send pacing per mail account: a random gap between messages and a daily cap over a rolling 24 hours.
 - Send windows: the earliest allowed moment in the recipient's time zone, correct across daylight saving changes.
+- Merge fields for messages (`{{first_name}}`, `{{name}}`, `{{artist}}`, `{{track}}`, `{{track_title}}`, `{{track_version}}`, `{{bpm}}`, `{{key}}`, `{{genre}}`, `{{best_moment}}`, `{{signature}}`, `{{listen_link}}`), with template checks for the composer. Saved messages keep `{{listen_link}}` as a placeholder; the real listening link is filled in only at delivery and masked in previews.
