@@ -108,7 +108,8 @@ Artists promote unreleased music by sending private links to DJs (for support in
 
 ```
 Workspace(id, name, settings)
-User(id, workspaceId, email, role, 2fa)
+User(id, email, name, twoFactorEnabled)            # owned by Better Auth (plus session, account, verification, two_factor)
+WorkspaceMember(workspaceId, userId, role[owner|admin|member])   # see §10.1 item 3
 ArtistProfile(workspaceId, displayName, bio, links{soundcloud, instagram, spotify, beatport, website}, signature)
 Track(id, workspaceId, title, version, bpm, key, genre, artworkUrl, status[unreleased|scheduled|released], releaseDate)
 TrackAsset(id, trackId, kind[soundcloud_secret|soundcloud_public|dropbox|upload], url(encrypted for secret), isPrimary)
@@ -166,13 +167,21 @@ LOG_LEVEL=info                # optional
 ```
 Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in env, so artists can connect accounts from the UI.
 
-## 10. Open decisions (the maintainer decides; Claude asks)
+## 10. Decisions (the maintainer decides; Claude asks)
 
-1. **License.** Recommended: **AGPL-3.0**. It keeps hosted forks open, which suits a self-hosted SaaS-style tool. Alternative: **MIT** for the widest adoption (including closed commercial use). Ask before creating `LICENSE`.
-2. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch.
-3. **Hosted version later?** It affects the multi-tenancy depth and billing hooks. The current answer is self-hosted first, with `workspaceId` everywhere.
-4. **Default UI languages** beyond English (Hebrew, which is RTL, is a likely early candidate).
-5. **Audio hosting:** links only (current), or first-party upload in Phase 1 instead of Phase 3.
+### 10.1 Decided (2026-12-15, before Phase 0)
+
+1. **License: AGPL-3.0-only.** Copyright line: "LinkTrack contributors". It keeps hosted forks open, which suits a self-hosted SaaS-style tool.
+2. **Name:** "LinkTrack" / `linktrack` is the working name for packages and images. The name check (below) is still open.
+3. **Hosting:** self-hosted first. Users join workspaces through a `workspace_member` table (user, workspace, role) instead of a `workspaceId` column on the user, so label mode needs no migration of the auth tables. See ADR-0001.
+4. **Sign-up:** the first user to sign up creates the workspace and becomes its owner. After that, sign-up is closed unless `ALLOW_SIGNUP=true`, in which case each new user gets their own workspace. Invites come with label mode (Phase 3).
+5. **UI languages:** English only in Phase 0 and Phase 1. The layout is RTL-ready (logical CSS properties, `dir` derived from the locale). Hebrew is planned for Phase 2.
+6. **Audio hosting:** links only (SoundCloud secret links and Dropbox) in Phase 1. First-party upload stays in Phase 3.
+
+### 10.2 Still open
+
+1. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch.
+2. **Code of Conduct contact.** `CODE_OF_CONDUCT.md` needs a contact method for reports before public launch.
 
 ## 11. Glossary
 
