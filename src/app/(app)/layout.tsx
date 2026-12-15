@@ -18,6 +18,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/tracks" className="text-muted-foreground hover:text-foreground">
               {t("tracks")}
             </Link>
+            <Link href="/contacts" className="text-muted-foreground hover:text-foreground">
+              {t("contacts")}
+            </Link>
             <Link href="/settings/profile" className="text-muted-foreground hover:text-foreground">
               {t("profile")}
             </Link>

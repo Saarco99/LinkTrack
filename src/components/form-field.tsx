@@ -18,11 +18,9 @@ function describedBy({ id, hint, error }: FieldProps): string | undefined {
   return ids.length > 0 ? ids.join(" ") : undefined;
 }
 
-function FieldShell({ id, label, hint, error, children }: FieldProps & { children: ReactNode }) {
+function FieldMessages({ id, hint, error }: Omit<FieldProps, "label">) {
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
+    <>
       {hint ? (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
@@ -33,6 +31,16 @@ function FieldShell({ id, label, hint, error, children }: FieldProps & { childre
           {error}
         </p>
       ) : null}
+    </>
+  );
+}
+
+function FieldShell({ id, label, hint, error, children }: FieldProps & { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      <FieldMessages id={id} hint={hint} error={error} />
     </div>
   );
 }
@@ -103,5 +111,32 @@ export function SelectField({
         ))}
       </NativeSelect>
     </FieldShell>
+  );
+}
+
+/** A native checkbox: it submits "on" when ticked and nothing otherwise. */
+export function CheckboxField({
+  id,
+  label,
+  hint,
+  error,
+  ...inputProps
+}: FieldProps & Omit<ComponentProps<"input">, "type">) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          id={id}
+          name={id}
+          className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
+          aria-describedby={describedBy({ id, label, hint, error })}
+          aria-invalid={error ? true : undefined}
+          {...inputProps}
+        />
+        <Label htmlFor={id}>{label}</Label>
+      </div>
+      <FieldMessages id={id} hint={hint} error={error} />
+    </div>
   );
 }

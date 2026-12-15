@@ -1,0 +1,231 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useActionState } from "react";
+import { FormError } from "@/components/form-error";
+import { CheckboxField, FormField, SelectField, TextareaField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { idleFormState, type FormState } from "@/lib/form";
+import {
+  contactChannels,
+  contactLimits,
+  contactRoles,
+  contactTiers,
+} from "@/server/domain/contacts/contact-input";
+import { useContactErrorText } from "./use-contact-error-text";
+
+export type ContactFormValues = Record<
+  | "name"
+  | "alias"
+  | "role"
+  | "tier"
+  | "email"
+  | "soundcloudUrl"
+  | "trackstackInboxUrl"
+  | "instagramHandle"
+  | "country"
+  | "timezone"
+  | "preferredChannel"
+  | "genres"
+  | "tags"
+  | "labelDemoPolicy"
+  | "notes"
+  | "doNotContact",
+  string
+>;
+
+export const emptyContactValues: ContactFormValues = {
+  name: "",
+  alias: "",
+  role: "other",
+  tier: "",
+  email: "",
+  soundcloudUrl: "",
+  trackstackInboxUrl: "",
+  instagramHandle: "",
+  country: "",
+  timezone: "",
+  preferredChannel: "",
+  genres: "",
+  tags: "",
+  labelDemoPolicy: "",
+  notes: "",
+  doNotContact: "",
+};
+
+export interface ContactFormOptions {
+  countries: { value: string; label: string }[];
+  timezones: { value: string; label: string }[];
+}
+
+export function ContactForm({
+  action,
+  initial,
+  options,
+  mode,
+}: {
+  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  initial: ContactFormValues;
+  options: ContactFormOptions;
+  mode: "create" | "edit";
+}) {
+  const t = useTranslations("contacts");
+  const errorText = useContactErrorText();
+  const [state, formAction, pending] = useActionState(action, idleFormState);
+
+  // React resets a form after its action. Feeding the typed values back as
+  // defaults keeps them when validation fails.
+  const value = (name: keyof ContactFormValues) =>
+    state.status === "error" ? (state.values[name] ?? "") : initial[name];
+  const field = (name: keyof ContactFormValues) => ({
+    id: name,
+    defaultValue: value(name),
+    error: state.status === "error" ? errorText(state.fieldErrors[name]) : undefined,
+  });
+  const label = (key: string) => t(`form.fields.${key}` as "form.fields.name");
+
+  return (
+    <form action={formAction} className="flex flex-col gap-6" noValidate>
+      <FormError message={state.status === "error" ? (errorText(state.formError) ?? null) : null} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <FormField
+          {...field("name")}
+          label={label("name")}
+          required
+          maxLength={contactLimits.name}
+          autoComplete="off"
+        />
+        <FormField
+          {...field("alias")}
+          label={label("alias")}
+          hint={label("aliasHint")}
+          maxLength={contactLimits.alias}
+          autoComplete="off"
+        />
+        <SelectField
+          {...field("role")}
+          label={label("role")}
+          options={contactRoles.map((role) => ({ value: role, label: t(`roles.${role}`) }))}
+        />
+        <SelectField
+          {...field("tier")}
+          label={label("tier")}
+          hint={label("tierHint")}
+          options={[
+            { value: "", label: label("tierNone") },
+            ...contactTiers.map((tier) => ({ value: tier, label: tier })),
+          ]}
+        />
+      </div>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-1 text-lg font-medium">{t("form.channelsHeading")}</legend>
+        <p className="text-sm text-muted-foreground">{t("form.channelsHint")}</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <FormField
+            {...field("email")}
+            label={label("email")}
+            type="email"
+            autoComplete="off"
+            maxLength={320}
+          />
+          <FormField
+            {...field("soundcloudUrl")}
+            label={label("soundcloudUrl")}
+            hint={label("soundcloudUrlHint")}
+            autoComplete="off"
+            maxLength={500}
+          />
+          <FormField
+            {...field("trackstackInboxUrl")}
+            label={label("trackstackInboxUrl")}
+            hint={label("trackstackInboxUrlHint")}
+            autoComplete="off"
+            maxLength={500}
+          />
+          <FormField
+            {...field("instagramHandle")}
+            label={label("instagramHandle")}
+            hint={label("instagramHandleHint")}
+            autoComplete="off"
+            maxLength={500}
+          />
+          <SelectField
+            {...field("preferredChannel")}
+            label={label("preferredChannel")}
+            options={[
+              { value: "", label: label("preferredChannelNone") },
+              ...contactChannels.map((channel) => ({
+                value: channel,
+                label: t(`channels.${channel}`),
+              })),
+            ]}
+          />
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-1 text-lg font-medium">{t("form.detailsHeading")}</legend>
+        <div className="grid gap-4 md:grid-cols-2">
+          <SelectField
+            {...field("country")}
+            label={label("country")}
+            options={[{ value: "", label: label("countryNone") }, ...options.countries]}
+          />
+          <SelectField
+            {...field("timezone")}
+            label={label("timezone")}
+            hint={label("timezoneHint")}
+            options={[{ value: "", label: label("timezoneNone") }, ...options.timezones]}
+          />
+          <FormField
+            {...field("genres")}
+            label={label("genres")}
+            hint={label("listHint")}
+            autoComplete="off"
+          />
+          <FormField
+            {...field("tags")}
+            label={label("tags")}
+            hint={label("listHint")}
+            autoComplete="off"
+          />
+        </div>
+        <TextareaField
+          {...field("labelDemoPolicy")}
+          label={label("labelDemoPolicy")}
+          hint={label("labelDemoPolicyHint")}
+          maxLength={contactLimits.labelDemoPolicy}
+        />
+        <TextareaField
+          {...field("notes")}
+          label={label("notes")}
+          hint={label("notesHint")}
+          maxLength={contactLimits.notes}
+        />
+        <CheckboxField
+          id="doNotContact"
+          label={label("doNotContact")}
+          hint={label("doNotContactHint")}
+          defaultChecked={value("doNotContact") === "on"}
+          error={state.status === "error" ? errorText(state.fieldErrors.doNotContact) : undefined}
+        />
+      </fieldset>
+
+      {state.status === "saved" ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("form.saved")}
+        </p>
+      ) : null}
+      <Button type="submit" disabled={pending} className="self-start">
+        {mode === "create"
+          ? pending
+            ? t("form.creating")
+            : t("form.create")
+          : pending
+            ? t("form.saving")
+            : t("form.save")}
+      </Button>
+    </form>
+  );
+}
