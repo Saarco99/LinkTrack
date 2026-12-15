@@ -20,5 +20,6 @@ export const integrationEnv = {
   APP_URL: "http://localhost:3000",
   AUTH_SECRET: "integration-tests-only-not-a-real-secret",
   ENCRYPTION_KEY: Buffer.alloc(32, 11).toString("base64"),
+  ENCRYPTION_KEY_PREVIOUS: "",
   LOG_LEVEL: "error",
 } as const;

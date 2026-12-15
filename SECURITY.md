@@ -32,13 +32,22 @@ In place today:
 - **Closed sign-up.** Only the first account can sign up unless the owner sets `ALLOW_SIGNUP=true`.
 - **Logs** redact listening tokens, SoundCloud secret-link tokens, URL query strings, credentials in URLs and email addresses.
 - **No third parties.** No analytics or trackers, and no telemetry from LinkTrack. Better Auth telemetry is explicitly disabled.
+- **Encryption at rest.** AES-256-GCM with a key id on every value, sub-keys derived per purpose with HKDF, blind indexes for values that must be matched, and a re-encryption command for key rotation (below). The fields that use it (mail credentials, secret links, opt-outs) are filled once those features ship.
+- **Workspace isolation in the database.** Every table carries `workspace_id`, and references between tables include it, so a row can never point at another workspace's data.
 
 Designed in, arriving with the features that need them (see `docs/adr/`):
 
 - **Listening links** that are random (at least 128 bits), per recipient, revocable and expirable, stored only as a hash, with the same response for invalid, expired and revoked links.
-- **Secrets at rest.** Mail credentials and secret links encrypted with AES-256-GCM using `ENCRYPTION_KEY`, never sent to the browser.
+- **Secrets never sent to the browser.** Mail credentials and secret links are decrypted on the server only.
 
 ## Rotating keys
 
 - **`AUTH_SECRET`.** Changing it signs everyone out, and it makes existing 2FA secrets unreadable, so users must set up 2FA again. Rotate it only after a suspected leak.
-- **`ENCRYPTION_KEY`.** Nothing is encrypted with it yet; the first encrypted fields arrive with mail accounts in the next release. That release will ship a re-encryption command that rotates the key without losing data. Until you have run it, **do not change `ENCRYPTION_KEY`** on an instance with data, and keep a backup of it.
+- **`ENCRYPTION_KEY`.** Never just replace it: data encrypted with a key you no longer have cannot be recovered. Rotate it like this:
+  1. Back up the database and `.env`.
+  2. Generate a new key with `openssl rand -base64 32`.
+  3. In `.env`, set `ENCRYPTION_KEY_PREVIOUS` to the old key and `ENCRYPTION_KEY` to the new one, then restart (`docker compose up -d`). New data now uses the new key, and old data stays readable.
+  4. Re-encrypt everything: `docker compose run --rm migrate node dist/keys-rotate.cjs` (from source: `pnpm keys:rotate`). It prints a summary, writes an audit entry per workspace, and is safe to run again.
+  5. When it reports `"failed":0`, remove `ENCRYPTION_KEY_PREVIOUS` and restart.
+
+  If it reports `unknown_key`, some values were written with a key that is not configured: add that key to `ENCRYPTION_KEY_PREVIOUS` (comma-separated) and run it again. `malformed` or `authentication_failed` means the stored value is damaged; restore it from a backup.

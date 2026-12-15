@@ -17,12 +17,24 @@ const encryptionKey = z
     "must decode to exactly 32 bytes (generate with: openssl rand -base64 32)",
   );
 
+// Old keys kept readable while `pnpm keys:rotate` re-encrypts their data.
+const encryptionKeyList = z
+  .string()
+  .transform((value) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item !== ""),
+  )
+  .pipe(z.array(encryptionKey));
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: "must be a postgres:// URL" }),
   APP_URL: z.url({ protocol: /^https?$/, error: "must be an http(s) URL" }),
   AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
   ENCRYPTION_KEY: encryptionKey,
+  ENCRYPTION_KEY_PREVIOUS: encryptionKeyList.default([]),
   ALLOW_SIGNUP: booleanFlag,
   LOG_LEVEL: logLevelSchema.default("info"),
 });

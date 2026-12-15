@@ -49,6 +49,25 @@ describe("parseEnv", () => {
     expect(issues).toEqual([expect.stringMatching(/^ENCRYPTION_KEY: must decode to exactly 32/)]);
   });
 
+  it("parses previous encryption keys as a comma-separated list", () => {
+    const first = Buffer.alloc(32, 1).toString("base64");
+    const second = Buffer.alloc(32, 2).toString("base64");
+    expect(parseEnv(valid).ENCRYPTION_KEY_PREVIOUS).toEqual([]);
+    expect(
+      parseEnv({ ...valid, ENCRYPTION_KEY_PREVIOUS: ` ${first} , ${second},` })
+        .ENCRYPTION_KEY_PREVIOUS,
+    ).toEqual([first, second]);
+  });
+
+  it("rejects a previous encryption key that is not 32 bytes, without its value", () => {
+    const short = Buffer.alloc(16, 9).toString("base64");
+    const issues = issuesOf({ ...valid, ENCRYPTION_KEY_PREVIOUS: short });
+    expect(issues).toEqual([
+      expect.stringMatching(/^ENCRYPTION_KEY_PREVIOUS\.0: must decode to exactly 32/),
+    ]);
+    expect(issues.join()).not.toContain(short);
+  });
+
   it("rejects non-postgres database URLs and short secrets", () => {
     const issues = issuesOf({
       ...valid,

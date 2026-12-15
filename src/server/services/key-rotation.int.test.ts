@@ -1,0 +1,145 @@
+import { and, eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { createChannelAccount, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import { blindIndex } from "@/server/crypto/blind-index";
+import { decrypt, encrypt, usesCurrentKey } from "@/server/crypto/encryption";
+import { createKeyring, type Keyring } from "@/server/crypto/keyring";
+import { db } from "@/server/db/client";
+import { auditLog, channelAccount, suppression, trackAsset } from "@/server/db/schema";
+import { suppressionIndexInput } from "@/server/domain/suppression";
+import { rotateEncryptionKey } from "./key-rotation";
+
+const oldKey = Buffer.alloc(32, 21).toString("base64");
+const newKey = Buffer.alloc(32, 22).toString("base64");
+const strayKey = Buffer.alloc(32, 23).toString("base64");
+const oldRing = createKeyring(oldKey);
+const rotatingRing = createKeyring(newKey, [oldKey]);
+const newRing = createKeyring(newKey);
+
+const ASSET_URL = "https://www.dropbox.com/scl/fi/example/night-drive.wav?rlkey=fixture&raw=1";
+
+async function insertAsset(workspaceId: string, urlEncrypted: string) {
+  const trackId = await createTrack(workspaceId);
+  const [row] = await db()
+    .insert(trackAsset)
+    .values({
+      workspaceId,
+      trackId,
+      kind: "dropbox",
+      purpose: "stream",
+      urlEncrypted,
+      urlDisplay: "dropbox.com/…/night-drive.wav",
+    })
+    .returning({ id: trackAsset.id, updatedAt: trackAsset.updatedAt });
+  if (!row) throw new Error("asset insert returned no row");
+  return row;
+}
+
+async function insertSuppression(workspaceId: string, value: string, ring: Keyring) {
+  await db()
+    .insert(suppression)
+    .values({
+      workspaceId,
+      channel: "email",
+      source: "unsubscribe_link",
+      valueEncrypted: encrypt("suppression", value, ring),
+      valueHmac: blindIndex(
+        "suppression",
+        suppressionIndexInput({ workspaceId, channel: "email", value }),
+        ring,
+      ),
+    });
+}
+
+describe("rotateEncryptionKey", () => {
+  it("re-encrypts every encrypted column and recomputes blind indexes", async () => {
+    const workspaceId = await createWorkspace();
+    const asset = await insertAsset(workspaceId, encrypt("asset-url", ASSET_URL, oldRing));
+    const accountId = await createChannelAccount(
+      workspaceId,
+      encrypt("credentials", '{"smtpPassword":"fixture"}', oldRing),
+    );
+    await insertSuppression(workspaceId, "former-fan@example.com", oldRing);
+
+    // A small batch size makes the run page through the tables.
+    const report = await rotateEncryptionKey({ ring: rotatingRing, batchSize: 2 });
+    expect(report.keyId).toBe(newRing.current.id);
+    expect(report.byWorkspace.get(workspaceId)).toEqual({ reEncrypted: 3, merged: 0, failed: 0 });
+
+    const [assetRow] = await db()
+      .select({ url: trackAsset.urlEncrypted, updatedAt: trackAsset.updatedAt })
+      .from(trackAsset)
+      .where(eq(trackAsset.id, asset.id));
+    expect(usesCurrentKey(assetRow!.url, newRing)).toBe(true);
+    expect(decrypt("asset-url", assetRow!.url, newRing)).toBe(ASSET_URL);
+    expect(assetRow!.updatedAt).toEqual(asset.updatedAt);
+
+    const [accountRow] = await db()
+      .select({ credentials: channelAccount.credentialsEncrypted })
+      .from(channelAccount)
+      .where(eq(channelAccount.id, accountId));
+    expect(decrypt("credentials", accountRow!.credentials, newRing)).toBe(
+      '{"smtpPassword":"fixture"}',
+    );
+
+    const [suppressionRow] = await db()
+      .select({ value: suppression.valueEncrypted, hmac: suppression.valueHmac })
+      .from(suppression)
+      .where(eq(suppression.workspaceId, workspaceId));
+    expect(decrypt("suppression", suppressionRow!.value, newRing)).toBe("former-fan@example.com");
+    expect(suppressionRow!.hmac).toBe(
+      blindIndex(
+        "suppression",
+        suppressionIndexInput({ workspaceId, channel: "email", value: "former-fan@example.com" }),
+        newRing,
+      ),
+    );
+
+    const audit = await db()
+      .select({ action: auditLog.action, meta: auditLog.meta })
+      .from(auditLog)
+      .where(eq(auditLog.workspaceId, workspaceId));
+    expect(audit).toEqual([
+      {
+        action: "encryption_key.rotated",
+        meta: { keyId: newRing.current.id, reEncrypted: 3, merged: 0, failed: 0 },
+      },
+    ]);
+
+    // Running again finds nothing left to do for this workspace.
+    const again = await rotateEncryptionKey({ ring: rotatingRing });
+    expect(again.byWorkspace.get(workspaceId)).toBeUndefined();
+  });
+
+  it("leaves a value under an unknown key untouched and reports it", async () => {
+    const workspaceId = await createWorkspace();
+    const stray = encrypt("asset-url", ASSET_URL, createKeyring(strayKey));
+    const asset = await insertAsset(workspaceId, stray);
+
+    const report = await rotateEncryptionKey({ ring: rotatingRing });
+    expect(report.byWorkspace.get(workspaceId)).toEqual({ reEncrypted: 0, merged: 0, failed: 1 });
+    expect(report.failures.unknown_key).toBeGreaterThanOrEqual(1);
+
+    const [row] = await db()
+      .select({ url: trackAsset.urlEncrypted })
+      .from(trackAsset)
+      .where(eq(trackAsset.id, asset.id));
+    expect(row!.url).toBe(stray);
+  });
+
+  it("keeps one suppression row when the same opt-out exists under both keys", async () => {
+    const workspaceId = await createWorkspace();
+    await insertSuppression(workspaceId, "twice@example.com", oldRing);
+    await insertSuppression(workspaceId, "twice@example.com", newRing);
+
+    const report = await rotateEncryptionKey({ ring: rotatingRing });
+    expect(report.byWorkspace.get(workspaceId)).toEqual({ reEncrypted: 0, merged: 1, failed: 0 });
+
+    const rows = await db()
+      .select({ value: suppression.valueEncrypted })
+      .from(suppression)
+      .where(and(eq(suppression.workspaceId, workspaceId), eq(suppression.channel, "email")));
+    expect(rows).toHaveLength(1);
+    expect(decrypt("suppression", rows[0]!.value, newRing)).toBe("twice@example.com");
+  });
+});

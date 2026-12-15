@@ -1,0 +1,243 @@
+import { and, asc, eq, gt, or, sql } from "drizzle-orm";
+import { blindIndex } from "@/server/crypto/blind-index";
+import {
+  currentKeyPrefix,
+  decrypt,
+  DecryptionError,
+  encrypt,
+  type DecryptionFailure,
+  type EncryptionPurpose,
+} from "@/server/crypto/encryption";
+import { keyring, type Keyring } from "@/server/crypto/keyring";
+import { db, type Database } from "@/server/db/client";
+import { pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
+import { auditLog, channelAccount, suppression, trackAsset } from "@/server/db/schema";
+import { suppressionIndexInput } from "@/server/domain/suppression";
+
+export interface RotationCounts {
+  reEncrypted: number;
+  /** Suppression rows dropped because the same entry already existed under the new key. */
+  merged: number;
+  failed: number;
+}
+
+export interface RotationReport {
+  keyId: string;
+  total: RotationCounts;
+  failures: Partial<Record<DecryptionFailure, number>>;
+  byWorkspace: Map<string, RotationCounts>;
+}
+
+const FIRST_ID = "00000000-0000-0000-0000-000000000000";
+
+interface Row {
+  id: string;
+  workspaceId: string;
+  value: string;
+}
+
+type Outcome = "reEncrypted" | "merged" | "skipped";
+
+function emptyCounts(): RotationCounts {
+  return { reEncrypted: 0, merged: 0, failed: 0 };
+}
+
+class Tally {
+  readonly total = emptyCounts();
+  readonly failures: Partial<Record<DecryptionFailure, number>> = {};
+  readonly byWorkspace = new Map<string, RotationCounts>();
+
+  add(workspaceId: string, outcome: Exclude<Outcome, "skipped"> | "failed") {
+    let counts = this.byWorkspace.get(workspaceId);
+    if (!counts) {
+      counts = emptyCounts();
+      this.byWorkspace.set(workspaceId, counts);
+    }
+    counts[outcome] += 1;
+    this.total[outcome] += 1;
+  }
+
+  fail(workspaceId: string, reason: DecryptionFailure) {
+    this.add(workspaceId, "failed");
+    this.failures[reason] = (this.failures[reason] ?? 0) + 1;
+  }
+}
+
+/**
+ * Visits every row not yet under the current key once, in id order. Each row is
+ * its own statement, so the command can stop at any point and run again.
+ */
+async function rotateRows<T extends Row>(options: {
+  tally: Tally;
+  batchSize: number;
+  nextBatch: (afterId: string) => Promise<T[]>;
+  rotate: (row: T) => Promise<Outcome>;
+}) {
+  let afterId = FIRST_ID;
+  for (;;) {
+    const rows = await options.nextBatch(afterId);
+    for (const row of rows) {
+      try {
+        const outcome = await options.rotate(row);
+        if (outcome !== "skipped") options.tally.add(row.workspaceId, outcome);
+      } catch (error) {
+        if (!(error instanceof DecryptionError)) throw error;
+        options.tally.fail(row.workspaceId, error.reason);
+      }
+    }
+    const last = rows.at(-1);
+    if (!last || rows.length < options.batchSize) return;
+    afterId = last.id;
+  }
+}
+
+/**
+ * Re-encrypts every encrypted column under the current ENCRYPTION_KEY and
+ * recomputes blind indexes. Values under a key missing from the ring are
+ * counted as failed and left untouched.
+ */
+export async function rotateEncryptionKey(
+  options: { database?: Database; ring?: Keyring; batchSize?: number } = {},
+): Promise<RotationReport> {
+  const database = options.database ?? db();
+  const ring = options.ring ?? keyring();
+  const batchSize = options.batchSize ?? 200;
+  const prefix = currentKeyPrefix(ring);
+  const indexPrefix = `${ring.current.id}.`;
+  const tally = new Tally();
+
+  const reEncrypt = (purpose: EncryptionPurpose, value: string) =>
+    encrypt(purpose, decrypt(purpose, value, ring), ring);
+
+  await rotateRows({
+    tally,
+    batchSize,
+    nextBatch: (afterId) =>
+      database
+        .select({
+          id: trackAsset.id,
+          workspaceId: trackAsset.workspaceId,
+          value: trackAsset.urlEncrypted,
+        })
+        .from(trackAsset)
+        .where(
+          and(
+            gt(trackAsset.id, afterId),
+            sql`not starts_with(${trackAsset.urlEncrypted}, ${prefix})`,
+          ),
+        )
+        .orderBy(asc(trackAsset.id))
+        .limit(batchSize),
+    rotate: async (row) => {
+      const updated = await database
+        .update(trackAsset)
+        // Keeps updated_at: re-encryption is not an edit by the artist.
+        .set({
+          urlEncrypted: reEncrypt("asset-url", row.value),
+          updatedAt: sql`${trackAsset.updatedAt}`,
+        })
+        .where(and(eq(trackAsset.id, row.id), eq(trackAsset.urlEncrypted, row.value)))
+        .returning({ id: trackAsset.id });
+      return updated.length > 0 ? "reEncrypted" : "skipped";
+    },
+  });
+
+  await rotateRows({
+    tally,
+    batchSize,
+    nextBatch: (afterId) =>
+      database
+        .select({
+          id: channelAccount.id,
+          workspaceId: channelAccount.workspaceId,
+          value: channelAccount.credentialsEncrypted,
+        })
+        .from(channelAccount)
+        .where(
+          and(
+            gt(channelAccount.id, afterId),
+            sql`not starts_with(${channelAccount.credentialsEncrypted}, ${prefix})`,
+          ),
+        )
+        .orderBy(asc(channelAccount.id))
+        .limit(batchSize),
+    rotate: async (row) => {
+      const updated = await database
+        .update(channelAccount)
+        .set({
+          credentialsEncrypted: reEncrypt("credentials", row.value),
+          updatedAt: sql`${channelAccount.updatedAt}`,
+        })
+        .where(
+          and(eq(channelAccount.id, row.id), eq(channelAccount.credentialsEncrypted, row.value)),
+        )
+        .returning({ id: channelAccount.id });
+      return updated.length > 0 ? "reEncrypted" : "skipped";
+    },
+  });
+
+  await rotateRows({
+    tally,
+    batchSize,
+    nextBatch: (afterId) =>
+      database
+        .select({
+          id: suppression.id,
+          workspaceId: suppression.workspaceId,
+          value: suppression.valueEncrypted,
+          channel: suppression.channel,
+        })
+        .from(suppression)
+        .where(
+          and(
+            gt(suppression.id, afterId),
+            or(
+              sql`not starts_with(${suppression.valueEncrypted}, ${prefix})`,
+              sql`not starts_with(${suppression.valueHmac}, ${indexPrefix})`,
+            ),
+          ),
+        )
+        .orderBy(asc(suppression.id))
+        .limit(batchSize),
+    rotate: async (row) => {
+      const value = decrypt("suppression", row.value, ring);
+      const sameRow = and(eq(suppression.id, row.id), eq(suppression.valueEncrypted, row.value));
+      try {
+        const updated = await database
+          .update(suppression)
+          .set({
+            valueEncrypted: encrypt("suppression", value, ring),
+            valueHmac: blindIndex(
+              "suppression",
+              suppressionIndexInput({ workspaceId: row.workspaceId, channel: row.channel, value }),
+              ring,
+            ),
+          })
+          .where(sameRow)
+          .returning({ id: suppression.id });
+        return updated.length > 0 ? "reEncrypted" : "skipped";
+      } catch (error) {
+        if (pgErrorCode(error) !== PG_UNIQUE_VIOLATION) throw error;
+        // The same opt-out was recorded again under the new key during the
+        // rotation. One row is enough to honour it.
+        await database.delete(suppression).where(sameRow);
+        return "merged";
+      }
+    },
+  });
+
+  const auditRows = [...tally.byWorkspace].map(([workspaceId, counts]) => ({
+    workspaceId,
+    actorKind: "system" as const,
+    action: "encryption_key.rotated",
+    meta: { keyId: ring.current.id, ...counts },
+  }));
+  if (auditRows.length > 0) await database.insert(auditLog).values(auditRows);
+
+  return {
+    keyId: ring.current.id,
+    total: tally.total,
+    failures: tally.failures,
+    byWorkspace: tally.byWorkspace,
+  };
+}

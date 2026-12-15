@@ -1,9 +1,14 @@
-// Bundles the worker and the migration runner into self-contained files for the
-// Docker image, so it needs neither node_modules nor a TypeScript runtime.
+// Bundles the worker, the migration runner and the admin commands into
+// self-contained files for the Docker image, so it needs neither node_modules
+// nor a TypeScript runtime.
 import { build } from "esbuild";
 
 await build({
-  entryPoints: { worker: "worker/index.ts", migrate: "src/server/db/migrate.ts" },
+  entryPoints: {
+    worker: "worker/index.ts",
+    migrate: "src/server/db/migrate.ts",
+    "keys-rotate": "src/server/cli/keys-rotate.ts",
+  },
   outdir: "dist",
   outExtension: { ".js": ".cjs" },
   bundle: true,

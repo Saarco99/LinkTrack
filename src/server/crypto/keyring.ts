@@ -59,6 +59,7 @@ export function createKeyring(current: string, previous: readonly string[] = [])
 let cached: Keyring | undefined;
 
 export function keyring(): Keyring {
-  cached ??= createKeyring(env().ENCRYPTION_KEY);
+  const { ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS } = env();
+  cached ??= createKeyring(ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS);
   return cached;
 }

@@ -22,6 +22,7 @@
     "test:watch": "vitest --project unit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/server/db/migrate.ts",
+    "keys:rotate": "tsx --env-file-if-exists=.env src/server/cli/keys-rotate.ts",
     "db:studio": "drizzle-kit studio",
     "worker:dev": "tsx watch --env-file-if-exists=.env worker/index.ts",
     "worker:build": "node scripts/build-worker.mjs",

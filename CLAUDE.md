@@ -117,6 +117,8 @@ pnpm build                                     # Next.js standalone build
 pnpm start                                     # run the standalone build (reads .env)
 pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist/worker.cjs)
 docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
+pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
+docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack
 ```
 
 There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.

@@ -73,7 +73,7 @@ Everything lives in the Postgres volume `postgres-data`. Back it up regularly:
 docker compose exec postgres pg_dump -U linktrack linktrack > linktrack-$(date +%F).sql
 ```
 
-Keep `.env` (especially `ENCRYPTION_KEY` and `AUTH_SECRET`) backed up separately and safely.
+Keep `.env` (especially `ENCRYPTION_KEY` and `AUTH_SECRET`) backed up separately and safely. To change `ENCRYPTION_KEY` without losing data, follow the rotation steps in [SECURITY.md](SECURITY.md#rotating-keys).
 
 ### Sending email from your own domain
 

@@ -176,13 +176,14 @@ Self-hosted audio upload (S3/MinIO) with signed URLs · optional per-recipient a
 
 ## 9. Environment variables
 
-In use (Phase 0; the source of truth is `src/lib/env.ts` and `.env.example`):
+In use (the source of truth is `src/lib/env.ts` and `.env.example`):
 
 ```
 DATABASE_URL=                 # required
 APP_URL=                      # required, public base URL (used in listening links)
 AUTH_SECRET=                  # required, ≥ 32 chars
 ENCRYPTION_KEY=               # required, 32-byte base64; encrypts channel credentials and secret links
+ENCRYPTION_KEY_PREVIOUS=      # optional, only while rotating ENCRYPTION_KEY (SECURITY.md)
 ALLOW_SIGNUP=false            # optional; see §10.1 item 4
 LOG_LEVEL=info                # optional
 POSTGRES_PASSWORD=            # docker-compose.yml only (POSTGRES_USER, POSTGRES_DB, WEB_PORT optional)
