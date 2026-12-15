@@ -120,6 +120,8 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(wren).toContainText(`${trackTitle} (Extended Mix) for Wren`);
   await expect(wren).toContainText("Hi Wren,");
   await expect(wren).toContainText("/l/••••••••");
+  await expect(wren).toContainText("Prefer not to receive messages like this? Opt out here:");
+  await expect(wren).toContainText("/l/••••••••/opt-out");
 
   // A personal text for one recipient.
   const juno = page.getByRole("article", { name: `Juno Sample ${suffix}` });

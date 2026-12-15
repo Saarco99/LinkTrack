@@ -99,6 +99,7 @@ describe("campaignTemplateSchema", () => {
 describe("recipientBlock", () => {
   const free = {
     email: "mara@example.com",
+    optedOut: false,
     doNotContact: false,
     alreadyAdded: false,
     receivedTrack: false,
@@ -116,8 +117,7 @@ describe("recipientBlock", () => {
     expect(recipientBlock({ ...free, receivedTrack: true, doNotContact: true })).toBe(
       "do_not_contact",
     );
-    expect(recipientBlock({ ...free, doNotContact: true, alreadyAdded: true })).toBe(
-      "already_added",
-    );
+    expect(recipientBlock({ ...free, doNotContact: true, optedOut: true })).toBe("opted_out");
+    expect(recipientBlock({ ...free, optedOut: true, alreadyAdded: true })).toBe("already_added");
   });
 });

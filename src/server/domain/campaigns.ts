@@ -51,12 +51,11 @@ export const campaignTemplateSchema = z.object({
 });
 export type CampaignTemplate = z.infer<typeof campaignTemplateSchema>;
 
-/**
- * Why a contact cannot be added to a campaign. Opt-outs are checked by the
- * suppression service on top of these.
- */
+/** Why a contact cannot be added to a campaign. */
 export type RecipientBlock =
   | "no_email"
+  /** The contact opted out on some channel; it applies to every channel. */
+  | "opted_out"
   | "do_not_contact"
   | "already_added"
   /** PROJECT_CONTEXT §5: never send the same track twice to the same person. */
@@ -64,11 +63,13 @@ export type RecipientBlock =
 
 export function recipientBlock(candidate: {
   email: string | null;
+  optedOut: boolean;
   doNotContact: boolean;
   alreadyAdded: boolean;
   receivedTrack: boolean;
 }): RecipientBlock | null {
   if (candidate.alreadyAdded) return "already_added";
+  if (candidate.optedOut) return "opted_out";
   if (candidate.doNotContact) return "do_not_contact";
   if (candidate.receivedTrack) return "already_received_track";
   if (candidate.email === null) return "no_email";

@@ -23,6 +23,7 @@ import {
   saveMessageText,
 } from "./campaigns";
 import { createContact } from "./contacts";
+import { recordOptOut } from "@/server/services/suppression";
 import { applyMessageTransition } from "./messages";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
@@ -306,6 +307,29 @@ describe("campaigns", () => {
     expect(await removeRecipient(await createWorkspace(), zed?.recipientId ?? "")).toBe(false);
     expect(await removeRecipient(workspaceId, zed?.recipientId ?? "")).toBe(true);
     expect((await byName())["Zed Example"]).toBeUndefined();
+  });
+
+  it("keeps opted-out contacts out, even after their draft was written", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    const ines = await contactIn(workspaceId, { name: "Ines Example", email: "ines@example.com" });
+    await recordOptOut(workspaceId, ines, { source: "manual", actor: { kind: "user", userId } });
+
+    expect(await addRecipients(workspaceId, campaignId, [mara, ines], userId)).toEqual({
+      added: 1,
+      skipped: 1,
+    });
+    const candidates = await listRecipientCandidates(workspaceId, campaignId, {});
+    expect(candidates.find((candidate) => candidate.contactId === ines)?.block).toBe("opted_out");
+
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    await recordOptOut(workspaceId, mara, {
+      source: "unsubscribe_link",
+      actor: { kind: "recipient" },
+    });
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient?.notContactable).toBe("opted_out");
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
   });
 
   it("applies transitions only through the state machine", async () => {

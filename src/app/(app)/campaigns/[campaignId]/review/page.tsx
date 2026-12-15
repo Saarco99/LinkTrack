@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { env } from "@/lib/env";
 import { requireMember } from "@/server/auth/session";
-import { renderPreview } from "@/server/domain/merge-fields";
+import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
+import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import {
   getCampaign,
   listCampaignRecipients,
@@ -33,10 +34,11 @@ interface ReviewItem {
 }
 
 async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/review">, "params">) {
-  const [{ campaignId }, { membership }, t] = await Promise.all([
+  const [{ campaignId }, { membership }, t, tOptOut] = await Promise.all([
     params,
     requireMember(),
     getTranslations("campaigns.review"),
+    getTranslations("optOut"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const workspaceId = membership.workspaceId;
@@ -47,6 +49,11 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
   if (!campaign) notFound();
 
   const appUrl = env().APP_URL;
+  const footer = {
+    notice: tOptOut("emailFooter"),
+    url: optOutPageUrl(appUrl, LISTEN_LINK_MASK),
+    mailingAddress: campaign.mailingAddress,
+  };
   const items: ReviewItem[] = await Promise.all(
     recipients.map(async (recipient) => {
       if (recipient.body === null) {
@@ -57,10 +64,20 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
         return { recipient, preview: null, problem };
       }
       const preview = renderPreview(recipient.body, appUrl);
-      return { recipient, preview: preview.ok ? preview.body : null, problem: null };
+      return {
+        recipient,
+        // The footer goes on every email at delivery; here it carries the mask too.
+        preview: preview.ok ? appendOptOutFooter(preview.body, footer) : null,
+        problem: null,
+      };
     }),
   );
-  const ready = items.filter((item) => item.recipient.state === "draft" && item.preview !== null);
+  const ready = items.filter(
+    (item) =>
+      item.recipient.state === "draft" &&
+      item.preview !== null &&
+      item.recipient.notContactable === null,
+  );
 
   if (recipients.length === 0) {
     return (
@@ -159,6 +176,11 @@ async function MessageCard({
         ) : null}
       </header>
 
+      {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
+        <p className="text-sm text-destructive">
+          {t(`notContactable.${recipient.notContactable}`)}
+        </p>
+      ) : null}
       {problem ? <ProblemList problem={problem} /> : null}
       {recipient.errorCode ? (
         <p className="text-sm text-destructive">{t("failedWith", { code: recipient.errorCode })}</p>
@@ -175,7 +197,7 @@ async function MessageCard({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        {isDraft && preview !== null ? (
+        {isDraft && preview !== null && recipient.notContactable === null ? (
           <form action={approveMessagesAction.bind(null, campaignId)}>
             <input type="hidden" name="messageId" value={recipient.messageId} />
             <Button

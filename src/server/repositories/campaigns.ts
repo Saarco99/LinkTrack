@@ -29,6 +29,7 @@ import {
   messageTransition,
   track,
   trackAsset,
+  workspace,
 } from "@/server/db/schema";
 import {
   recipientBlock,
@@ -43,6 +44,7 @@ import {
   type ValueField,
 } from "@/server/domain/merge-fields";
 import { creationRecord, type MessageState } from "@/server/domain/message-state";
+import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { applyMessageTransition, type Executor } from "./messages";
 
 export type CampaignStatus = (typeof campaignStatus.enumValues)[number];
@@ -73,6 +75,8 @@ export interface CampaignDetails {
   subjectTemplate: string | null;
   bodyTemplate: string;
   createdAt: Date;
+  /** The workspace's postal address for the opt-out footer, when set. */
+  mailingAddress: string | null;
 }
 
 export interface TrackChoice {
@@ -101,6 +105,8 @@ export interface CampaignRecipientView {
   body: string | null;
   errorCode: string | null;
   sentAt: Date | null;
+  /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
+  notContactable: NotContactableReason | null;
 }
 
 export interface RecipientCandidate {
@@ -194,8 +200,10 @@ export async function getCampaign(
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
       createdAt: campaign.createdAt,
+      mailingAddress: workspace.mailingAddress,
     })
     .from(campaign)
+    .innerJoin(workspace, eq(workspace.id, campaign.workspaceId))
     .innerJoin(
       track,
       and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
@@ -416,9 +424,20 @@ async function selectCandidates(
     .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt), ...where))
     .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
     .limit(500);
+  const notContactable = await findNotContactable(
+    workspaceId,
+    rows.map((row) => row.contactId),
+    { tx: executor },
+  );
   return rows.map(({ doNotContact, alreadyAdded, receivedTrack, ...row }) => ({
     ...row,
-    block: recipientBlock({ email: row.email, doNotContact, alreadyAdded, receivedTrack }),
+    block: recipientBlock({
+      email: row.email,
+      optedOut: notContactable.get(row.contactId) === "opted_out",
+      doNotContact,
+      alreadyAdded,
+      receivedTrack,
+    }),
   }));
 }
 
@@ -534,7 +553,7 @@ export async function listCampaignRecipients(
   workspaceId: string,
   campaignId: string,
 ): Promise<CampaignRecipientView[]> {
-  return db()
+  const rows = await db()
     .select({
       recipientId: campaignRecipient.id,
       contactId: campaignRecipient.contactId,
@@ -569,6 +588,14 @@ export async function listCampaignRecipients(
       ),
     )
     .orderBy(asc(sql`lower(coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}))`));
+  const notContactable = await findNotContactable(
+    workspaceId,
+    rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
+  );
+  return rows.map((row) => ({
+    ...row,
+    notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
+  }));
 }
 
 /** Removes a recipient whose message has not been approved, or was cancelled. */
@@ -833,8 +860,8 @@ export async function approveMessages(
       ne(message.body, ""),
     ];
     if (messageIds !== null) conditions.push(inArray(message.id, [...messageIds]));
-    const ready = await tx
-      .select({ id: message.id })
+    const drafts = await tx
+      .select({ id: message.id, contactId: campaignRecipient.contactId })
       .from(message)
       .innerJoin(
         campaignRecipient,
@@ -844,6 +871,13 @@ export async function approveMessages(
         ),
       )
       .where(and(...conditions));
+    // An opt-out recorded since the draft was written keeps it from approval.
+    const blocked = await findNotContactable(
+      workspaceId,
+      drafts.flatMap((draft) => (draft.contactId ? [draft.contactId] : [])),
+      { tx },
+    );
+    const ready = drafts.filter((draft) => draft.contactId && !blocked.has(draft.contactId));
 
     let approved = 0;
     for (const { id } of ready) {
