@@ -8,11 +8,24 @@ export const PG_CHECK_VIOLATION = "23514";
  * on the error itself or on its cause.
  */
 export function pgErrorCode(error: unknown): string | undefined {
+  const driverError = findDriverError(error);
+  return driverError?.code;
+}
+
+/** The constraint a failed query broke, such as a unique key's name. */
+export function pgConstraintName(error: unknown): string | undefined {
+  const constraint = findDriverError(error)?.constraint;
+  return typeof constraint === "string" ? constraint : undefined;
+}
+
+function findDriverError(error: unknown): { code: string; constraint?: unknown } | undefined {
   for (let current: unknown = error, depth = 0; current && depth < 3; depth++) {
     if (typeof current !== "object") return undefined;
-    const code = (current as { code?: unknown }).code;
-    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
-    current = (current as { cause?: unknown }).cause;
+    const candidate = current as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (typeof candidate.code === "string" && /^[0-9A-Z]{5}$/.test(candidate.code)) {
+      return { code: candidate.code, constraint: candidate.constraint };
+    }
+    current = candidate.cause;
   }
   return undefined;
 }

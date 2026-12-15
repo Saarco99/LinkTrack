@@ -1,0 +1,414 @@
+import "server-only";
+import {
+  and,
+  arrayContains,
+  asc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { db } from "@/server/db/client";
+import { pgConstraintName, pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
+import {
+  auditLog,
+  campaignRecipient,
+  contact,
+  feedback,
+  listenLink,
+  listenSession,
+  message,
+  reply,
+} from "@/server/db/schema";
+import type { ContactInput, ContactRole } from "@/server/domain/contacts/contact-input";
+import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
+
+export interface ContactSummary {
+  id: string;
+  name: string;
+  alias: string | null;
+  role: ContactRole;
+  email: string | null;
+  soundcloudUrl: string | null;
+  trackstackInboxUrl: string | null;
+  tags: string[];
+  tier: "A" | "B" | "C" | null;
+  doNotContact: boolean;
+  lastContactedAt: Date | null;
+}
+
+export interface ContactDetails extends Omit<
+  ContactInput,
+  "emailNormalized" | "soundcloudUrlNormalized"
+> {
+  id: string;
+  lastContactedAt: Date | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface ContactListFilter {
+  archived: boolean;
+  /** Matched anywhere in the name, alias, email, SoundCloud, Trackstack or Instagram fields. */
+  query?: string;
+  tag?: string;
+  role?: ContactRole;
+}
+
+/** A page lists this many at most; a search narrows the rest down. */
+export const CONTACT_LIST_LIMIT = 500;
+
+/** Field whose unique key a save broke: the workspace already has that contact. */
+export type DuplicateField = "email" | "soundcloudUrl";
+
+export type ContactSaveResult =
+  | { ok: true; id: string }
+  | { ok: false; error: "duplicate"; field: DuplicateField }
+  | { ok: false; error: "not_found" };
+
+const DUPLICATE_CONSTRAINTS: Record<string, DuplicateField> = {
+  contact_workspace_id_email_normalized_key: "email",
+  contact_workspace_id_soundcloud_url_normalized_key: "soundcloudUrl",
+};
+
+/** `null` unless the error is a unique violation on a contact's de-duplication key. */
+function duplicateFieldOf(error: unknown): DuplicateField | null {
+  if (pgErrorCode(error) !== PG_UNIQUE_VIOLATION) return null;
+  return DUPLICATE_CONSTRAINTS[pgConstraintName(error) ?? ""] ?? null;
+}
+
+/** Every column the form owns; an update writes them all, so blanks clear values. */
+function columnsFrom(input: ContactInput) {
+  return {
+    name: input.name,
+    alias: input.alias,
+    role: input.role,
+    email: input.email,
+    emailNormalized: input.emailNormalized,
+    soundcloudUrl: input.soundcloudUrl,
+    soundcloudUrlNormalized: input.soundcloudUrlNormalized,
+    trackstackInboxUrl: input.trackstackInboxUrl,
+    instagramHandle: input.instagramHandle,
+    country: input.country,
+    timezone: input.timezone,
+    genres: input.genres,
+    tags: input.tags,
+    tier: input.tier,
+    preferredChannel: input.preferredChannel,
+    labelDemoPolicy: input.labelDemoPolicy,
+    notes: input.notes,
+    doNotContact: input.doNotContact,
+  };
+}
+
+// A search term is text, not a pattern: "%" and "_" must match themselves.
+function containsPattern(query: string): string {
+  return `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+}
+
+export async function listContacts(
+  workspaceId: string,
+  filter: ContactListFilter,
+): Promise<{ contacts: ContactSummary[]; truncated: boolean }> {
+  const conditions: (SQL | undefined)[] = [
+    eq(contact.workspaceId, workspaceId),
+    filter.archived ? isNotNull(contact.archivedAt) : isNull(contact.archivedAt),
+  ];
+  const query = filter.query?.trim();
+  if (query) {
+    const pattern = containsPattern(query);
+    conditions.push(
+      or(
+        ilike(contact.name, pattern),
+        ilike(contact.alias, pattern),
+        ilike(contact.email, pattern),
+        ilike(contact.soundcloudUrl, pattern),
+        ilike(contact.trackstackInboxUrl, pattern),
+        ilike(contact.instagramHandle, pattern),
+      ),
+    );
+  }
+  // Tags are stored lowercase (normalizeLabels), so the filter is too.
+  if (filter.tag) conditions.push(arrayContains(contact.tags, [filter.tag.toLowerCase()]));
+  if (filter.role) conditions.push(eq(contact.role, filter.role));
+
+  const rows = await db()
+    .select({
+      id: contact.id,
+      name: contact.name,
+      alias: contact.alias,
+      role: contact.role,
+      email: contact.email,
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+      tags: contact.tags,
+      tier: contact.tier,
+      doNotContact: contact.doNotContact,
+      lastContactedAt: contact.lastContactedAt,
+    })
+    .from(contact)
+    .where(and(...conditions))
+    .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
+    .limit(CONTACT_LIST_LIMIT + 1);
+
+  return {
+    contacts: rows.slice(0, CONTACT_LIST_LIMIT),
+    truncated: rows.length > CONTACT_LIST_LIMIT,
+  };
+}
+
+/** Tags in use on active contacts, for the list filter. */
+export async function listContactTags(workspaceId: string): Promise<string[]> {
+  const tag = sql<string>`unnest(${contact.tags})`.as("tag");
+  const rows = await db()
+    .selectDistinct({ tag })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt)))
+    .orderBy(asc(sql`tag`));
+  return rows.map((row) => row.tag);
+}
+
+export async function getContact(
+  workspaceId: string,
+  contactId: string,
+): Promise<ContactDetails | null> {
+  const [row] = await db()
+    .select({
+      id: contact.id,
+      name: contact.name,
+      alias: contact.alias,
+      role: contact.role,
+      email: contact.email,
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
+      country: contact.country,
+      timezone: contact.timezone,
+      genres: contact.genres,
+      tags: contact.tags,
+      tier: contact.tier,
+      preferredChannel: contact.preferredChannel,
+      labelDemoPolicy: contact.labelDemoPolicy,
+      notes: contact.notes,
+      doNotContact: contact.doNotContact,
+      lastContactedAt: contact.lastContactedAt,
+      archivedAt: contact.archivedAt,
+      createdAt: contact.createdAt,
+    })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+  return row ?? null;
+}
+
+export async function createContact(
+  workspaceId: string,
+  input: ContactInput,
+): Promise<ContactSaveResult> {
+  try {
+    const [row] = await db()
+      .insert(contact)
+      .values({ workspaceId, ...columnsFrom(input) })
+      .returning({ id: contact.id });
+    if (!row) throw new Error("contact insert returned no row");
+    return { ok: true, id: row.id };
+  } catch (error) {
+    const field = duplicateFieldOf(error);
+    if (field) return { ok: false, error: "duplicate", field };
+    throw error;
+  }
+}
+
+export async function updateContact(
+  workspaceId: string,
+  contactId: string,
+  input: ContactInput,
+): Promise<ContactSaveResult> {
+  try {
+    const [row] = await db()
+      .update(contact)
+      .set({ ...columnsFrom(input), updatedAt: new Date() })
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+      .returning({ id: contact.id });
+    return row ? { ok: true, id: row.id } : { ok: false, error: "not_found" };
+  } catch (error) {
+    const field = duplicateFieldOf(error);
+    if (field) return { ok: false, error: "duplicate", field };
+    throw error;
+  }
+}
+
+export async function setContactArchived(
+  workspaceId: string,
+  contactId: string,
+  archived: boolean,
+): Promise<boolean> {
+  const rows = await db()
+    .update(contact)
+    .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+    .returning({ id: contact.id });
+  return rows.length > 0;
+}
+
+/**
+ * Erases a contact and their personal data (ADR-0003 §7), in one transaction:
+ * campaign recipients are unlinked and lose their name snapshot, messages lose
+ * their address, subject and body, replies lose their snippet, feedback loses
+ * its comment and credit, and listening sessions (with their events) are
+ * deleted. Anonymous counts and message states stay, so campaign totals do
+ * not change. Opt-outs in `suppression` are kept on purpose: keeping the
+ * objection is what lets LinkTrack keep honouring it. The audit entry holds
+ * no contact data.
+ */
+export async function eraseContact(
+  workspaceId: string,
+  contactId: string,
+  actorUserId: string,
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    const [target] = await tx
+      .select({ id: contact.id })
+      .from(contact)
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+      .for("update");
+    if (!target) return false;
+
+    const recipientIds = (
+      await tx
+        .select({ id: campaignRecipient.id })
+        .from(campaignRecipient)
+        .where(
+          and(
+            eq(campaignRecipient.workspaceId, workspaceId),
+            eq(campaignRecipient.contactId, contactId),
+          ),
+        )
+    ).map((row) => row.id);
+
+    if (recipientIds.length > 0) {
+      await tx
+        .update(campaignRecipient)
+        .set({ contactId: null, displayNameSnapshot: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(campaignRecipient.workspaceId, workspaceId),
+            inArray(campaignRecipient.id, recipientIds),
+          ),
+        );
+
+      const messageIds = (
+        await tx
+          .update(message)
+          .set({ toAddress: null, subject: null, body: null, updatedAt: new Date() })
+          .where(
+            and(
+              eq(message.workspaceId, workspaceId),
+              inArray(message.campaignRecipientId, recipientIds),
+            ),
+          )
+          .returning({ id: message.id })
+      ).map((row) => row.id);
+      if (messageIds.length > 0) {
+        await tx
+          .update(reply)
+          .set({ snippet: null })
+          .where(and(eq(reply.workspaceId, workspaceId), inArray(reply.messageId, messageIds)));
+      }
+
+      const linkIds = (
+        await tx
+          .select({ id: listenLink.id })
+          .from(listenLink)
+          .where(
+            and(
+              eq(listenLink.workspaceId, workspaceId),
+              inArray(listenLink.campaignRecipientId, recipientIds),
+            ),
+          )
+      ).map((row) => row.id);
+      if (linkIds.length > 0) {
+        await tx
+          .update(feedback)
+          .set({ comment: null, creditName: null, publicCredit: false, updatedAt: new Date() })
+          .where(
+            and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
+          );
+        // Listening events go with their sessions (ON DELETE CASCADE).
+        await tx
+          .delete(listenSession)
+          .where(
+            and(
+              eq(listenSession.workspaceId, workspaceId),
+              inArray(listenSession.listenLinkId, linkIds),
+            ),
+          );
+      }
+    }
+
+    await tx
+      .delete(contact)
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+    await tx.insert(auditLog).values({
+      workspaceId,
+      actorKind: "user",
+      actorUserId,
+      action: "contact.erased",
+      entity: "contact",
+      entityId: contactId,
+      meta: { campaignRecipients: recipientIds.length },
+    });
+    return true;
+  });
+}
+
+/**
+ * De-duplication keys of every contact in the workspace, archived ones
+ * included: the unique keys cover them too.
+ */
+export async function existingContactKeys(workspaceId: string): Promise<ExistingContactKeys> {
+  const rows = await db()
+    .select({
+      email: contact.emailNormalized,
+      soundcloudUrl: contact.soundcloudUrlNormalized,
+    })
+    .from(contact)
+    .where(eq(contact.workspaceId, workspaceId));
+  const keys = { email: new Set<string>(), soundcloudUrl: new Set<string>() };
+  for (const row of rows) {
+    if (row.email !== null) keys.email.add(row.email);
+    if (row.soundcloudUrl !== null) keys.soundcloudUrl.add(row.soundcloudUrl);
+  }
+  return keys;
+}
+
+// 18 columns a row keeps one batch far below Postgres's 65,535 parameters.
+const INSERT_BATCH_SIZE = 500;
+
+/**
+ * Inserts contacts from an import in one transaction and returns how many
+ * were added. A row whose email or SoundCloud profile arrived in the meantime
+ * is skipped, never merged into the existing contact.
+ */
+export async function insertContacts(
+  workspaceId: string,
+  contacts: readonly ContactInput[],
+): Promise<number> {
+  if (contacts.length === 0) return 0;
+  return db().transaction(async (tx) => {
+    let inserted = 0;
+    for (let start = 0; start < contacts.length; start += INSERT_BATCH_SIZE) {
+      const batch = contacts.slice(start, start + INSERT_BATCH_SIZE);
+      const rows = await tx
+        .insert(contact)
+        .values(batch.map((input) => ({ workspaceId, ...columnsFrom(input) })))
+        .onConflictDoNothing()
+        .returning({ id: contact.id });
+      inserted += rows.length;
+    }
+    return inserted;
+  });
+}

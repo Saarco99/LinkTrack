@@ -9,10 +9,13 @@ import { normalizeSingleLineText } from "./normalize";
 
 /**
  * Upper bounds for one import. Artists send 10–100 promos per track, so 5,000
- * contacts is far beyond a real list, and 2 MiB holds that many rows with long
- * notes. Callers should also check the upload's size before reading it.
+ * contacts is far beyond a real list, and 1 MB holds that many rows. The file
+ * arrives through a Server Action, whose request body Next.js caps at 1 MiB
+ * by default; 1,000,000 bytes leaves room for the multipart overhead, so the
+ * cap stays the same for every other action. Callers should also check the
+ * upload's size before reading it.
  */
-export const contactCsvLimits = { maxBytes: 2 * 1024 * 1024, maxRows: 5_000 } as const;
+export const contactCsvLimits = { maxBytes: 1_000_000, maxRows: 5_000 } as const;
 export type ContactCsvLimits = { maxBytes: number; maxRows: number };
 
 /** First and last name are joined into `name` when the file has no name column. */
