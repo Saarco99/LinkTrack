@@ -18,3 +18,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Unit tests (Vitest) and end-to-end tests (Playwright) for sign-up, sign-in and two-factor authentication.
 - CI for formatting, lint, typecheck, tests, build, end-to-end tests, Docker images and dependency audit.
 - Architecture decisions: ADR-0001 (stack and architecture) and ADR-0002 (tracking approach).
+- Encryption at rest: AES-256-GCM with key ids, HKDF sub-keys and blind indexes.
+- Listening-token helpers: 128-bit tokens, stored only as a SHA-256 hash, compared in constant time.
