@@ -18,7 +18,7 @@ Core loop:
 5. **Deliver.** Email is sent automatically. SoundCloud and Trackstack go through an **assisted queue**: copy, open the profile or inbox, mark as sent.
 6. **Track.** Each recipient gets a **unique listening page**. LinkTrack records opens, plays, listen depth, downloads, feedback and replies, and shows them on the dashboard and in a contact timeline.
 
-Audience: independent artists and small labels who run their own instance. One instance serves one workspace by default; see §4 for the multi-tenancy rule.
+Audience: independent DJs, producers and small labels, most of them not technical. Keep every screen very simple (no jargon such as SMTP on the main path). The maintainer hosts one instance that artists sign up to, one workspace each; self-hosting stays supported. See `docs/PROJECT_CONTEXT.md` §10.1a and §4 below for the multi-tenancy rule.
 
 ## 2. Non-negotiable product rules
 

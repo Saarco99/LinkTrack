@@ -53,6 +53,12 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - Gmail personal sending limit: about **500 recipients per rolling 24 h**. Google Workspace: **2,000/day per user** (500 on trial). Going over returns `550-5.4.5 Daily sending quota exceeded`. **The default LinkTrack cap should be far lower (for example 50/day) and configurable.**
 - Pace sends with random gaps (for example 30–90 s). Never put several recipients in To/CC. Send one message per recipient.
 
+**Guided setup presets (checked 2026-12-15 against each provider's help pages):**
+- Gmail: `smtp.gmail.com:465` (TLS), `imap.gmail.com:993`. Needs 2-Step Verification and an app password from myaccount.google.com/apppasswords (16 letters, shown in groups of four; the spaces are not part of it).
+- iCloud Mail: `smtp.mail.me.com:587` (STARTTLS), `imap.mail.me.com:993`. Username is the full address; needs an app-specific password from the Apple Account page (Sign-In and Security). Source: support.apple.com/102525.
+- Yahoo Mail: `smtp.mail.yahoo.com:465` (TLS), `imap.mail.yahoo.com:993`. Needs an app password ("Generate app password" in Account Security). Source: help.yahoo.com/kb/SLN3697.html.
+- Outlook.com / Hotmail: Microsoft turned off password and app-password sign-in for other apps on 2024-09-16; only OAuth 2.0 works. Microsoft 365 work accounts are also moving to OAuth-only SMTP. So Outlook needs "Sign in with Microsoft".
+
 **Optional: Gmail API adapter.**
 - `gmail.send` is a **sensitive** scope (send only, no reading). Reading replies needs `gmail.readonly` or `gmail.metadata`. Those are **restricted** scopes and need a paid security assessment for public apps.
 - ⚠️ An OAuth app left in **"Testing"** status gets refresh tokens that **expire after 7 days**. Self-hosters must create their own Google Cloud OAuth client and set it to **"In production"** (the unverified-app warning is acceptable for personal use, up to 100 users). They must re-connect after publishing, because tokens issued during Testing still expire.
@@ -215,6 +221,14 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 4. **Sign-up:** the first user to sign up creates the workspace and becomes its owner. After that, sign-up is closed unless `ALLOW_SIGNUP=true`, in which case each new user gets their own workspace. Invites come with label mode (Phase 3).
 5. **UI languages:** English only in Phase 0 and Phase 1. The layout is RTL-ready (logical CSS properties, `dir` derived from the locale). Hebrew is planned for Phase 2.
 6. **Audio hosting:** links only (SoundCloud secret links and Dropbox) in Phase 1. First-party upload stays in Phase 3.
+
+### 10.1a Decided (2026-12-15, during Phase 1; these replace items 3, 4 and 6 above where they differ)
+
+1. **Audience and simplicity.** Users are ordinary DJs and producers, not technical people: no jargon (SMTP, IMAP, ports) on the main path, presets everywhere, advanced settings behind a link. "The app should be very simple."
+2. **Hosting: hosted first.** The maintainer runs one LinkTrack website that artists sign up to; each artist gets their own workspace. Self-hosting stays supported for technical users. This replaces the "first user owns the instance" default for the hosted deployment (follow-up: open sign-up with a workspace per artist).
+3. **Email connection.** Guided setup now: pick Gmail, iCloud Mail or Yahoo Mail and paste one app password; LinkTrack fills in the servers (§3.3). "Sign in with Google / Microsoft" (OAuth) comes later, once the maintainer registers the apps and Google verifies the `gmail.send` scope. Outlook.com needs Microsoft sign-in, because it no longer accepts app passwords.
+4. **Audio upload.** Artists upload WAV and MP3 files, played with a waveform player (SoundCloud-style) on the Tracks page and the listening page. Files are stored on the server's own disk first; S3-compatible storage can come later. This replaces item 6's "links only".
+5. **Nicknames, contact lists and presets.** Each contact can have a nickname, usable as `{{nickname}}` in messages. Contacts can be grouped in named lists. Campaign presets (list, message, link settings) let a new track become a fully drafted campaign in one step. Presets only draft: the artist still approves every message (CLAUDE.md §2.1).
 
 ### 10.2 Still open
 
