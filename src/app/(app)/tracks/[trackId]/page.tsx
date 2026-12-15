@@ -1,0 +1,157 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { z } from "zod";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { requireMember } from "@/server/auth/session";
+import { formatDuration } from "@/server/domain/tracks";
+import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
+import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
+import {
+  addTrackAssetAction,
+  makePrimaryTrackAssetAction,
+  removeTrackAssetAction,
+  setTrackArchivedAction,
+  updateTrackAction,
+} from "../actions";
+import { TrackForm, type TrackFormValues } from "../track-form";
+import { AddAssetForm } from "./add-asset-form";
+
+export default async function TrackPage({ params }: PageProps<"/tracks/[trackId]">) {
+  const t = await getTranslations("common");
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+      <TrackDetail params={params} />
+    </Suspense>
+  );
+}
+
+function formValues(track: TrackDetails): TrackFormValues {
+  return {
+    title: track.title,
+    version: track.version ?? "",
+    artistDisplay: track.artistDisplay ?? "",
+    status: track.status,
+    releaseDate: track.releaseDate ?? "",
+    bpm: track.bpm?.toString() ?? "",
+    musicalKey: track.musicalKey ?? "",
+    genre: track.genre ?? "",
+    durationSeconds: track.durationSeconds === null ? "" : formatDuration(track.durationSeconds),
+    highlightSeconds: track.highlightSeconds === null ? "" : formatDuration(track.highlightSeconds),
+    artworkUrl: track.artworkUrl ?? "",
+    notes: track.notes ?? "",
+  };
+}
+
+async function TrackDetail({ params }: Pick<PageProps<"/tracks/[trackId]">, "params">) {
+  const [{ trackId }, { membership }, t] = await Promise.all([
+    params,
+    requireMember(),
+    getTranslations("tracks"),
+  ]);
+  if (!z.uuid().safeParse(trackId).success) notFound();
+  const [track, assets] = await Promise.all([
+    getTrack(membership.workspaceId, trackId),
+    listTrackAssets(membership.workspaceId, trackId),
+  ]);
+  if (!track) notFound();
+  const archived = track.archivedAt !== null;
+
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href="/tracks" className="text-sm text-muted-foreground hover:text-foreground">
+          ← {t("backToList")}
+        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold">
+            {track.title}
+            {track.version ? (
+              <span className="text-muted-foreground"> · {track.version}</span>
+            ) : null}
+          </h1>
+          <form action={setTrackArchivedAction.bind(null, track.id, !archived)}>
+            <Button type="submit" variant="outline">
+              {archived ? t("unarchive") : t("archive")}
+            </Button>
+          </form>
+        </div>
+      </div>
+      {archived ? (
+        <Alert>
+          <AlertDescription>{t("archivedNotice")}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <section aria-labelledby="assets-heading" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="assets-heading" className="text-lg font-medium">
+            {t("assets.heading")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("assets.description")}</p>
+        </div>
+        <AssetList assets={assets} />
+        <AddAssetForm action={addTrackAssetAction.bind(null, track.id)} />
+        <ul className="flex list-disc flex-col gap-1 ps-5 text-xs text-muted-foreground">
+          <li>{t("assets.soundcloudNote")}</li>
+          <li>{t("assets.dropboxNote")}</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="details-heading" className="flex flex-col gap-4">
+        <h2 id="details-heading" className="text-lg font-medium">
+          {t("form.detailsHeading")}
+        </h2>
+        <TrackForm
+          action={updateTrackAction.bind(null, track.id)}
+          initial={formValues(track)}
+          mode="edit"
+        />
+      </section>
+    </>
+  );
+}
+
+async function AssetList({ assets }: { assets: TrackAssetView[] }) {
+  const t = await getTranslations("tracks.assets");
+  if (assets.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
+  return (
+    <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+      {assets.map((asset) => (
+        <li key={asset.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <span className="min-w-0 flex-1 truncate font-mono text-sm" dir="ltr">
+            {asset.display}
+          </span>
+          <Badge variant="outline">{t(`kind.${asset.kind}`)}</Badge>
+          <Badge variant="secondary">{t(`purpose.${asset.purpose}`)}</Badge>
+          {asset.isPrimary ? <Badge>{t("primary")}</Badge> : null}
+          {asset.purpose === "stream" && !asset.isPrimary ? (
+            <form action={makePrimaryTrackAssetAction.bind(null, asset.id)}>
+              <Button
+                type="submit"
+                variant="ghost"
+                size="sm"
+                aria-label={t("makePrimaryLabel", { link: asset.display })}
+              >
+                {t("makePrimary")}
+              </Button>
+            </form>
+          ) : null}
+          <form action={removeTrackAssetAction.bind(null, asset.id)}>
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              aria-label={t("removeLabel", { link: asset.display })}
+            >
+              {t("remove")}
+            </Button>
+          </form>
+        </li>
+      ))}
+    </ul>
+  );
+}

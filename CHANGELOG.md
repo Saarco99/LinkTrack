@@ -22,3 +22,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Encryption at rest: AES-256-GCM with key ids, HKDF sub-keys and blind indexes, plus `pnpm keys:rotate` to re-encrypt stored secrets under a new `ENCRYPTION_KEY` (`ENCRYPTION_KEY_PREVIOUS` keeps the old key readable meanwhile).
 - Listening-token helpers: 128-bit tokens, stored only as a SHA-256 hash, compared in constant time.
 - Database integration tests (`pnpm test:integration`) on their own throwaway database.
+- Artist profile page: artist name, short bio, signature and links (SoundCloud, Instagram, Spotify, Beatport, Bandcamp, website).
+- Track library: create, edit and archive tracks with version, credit, status, release date, BPM, key, genre, length, highlight point, artwork link and private notes.
+- Private audio links per track: SoundCloud secret links and Dropbox shared links, checked when added, stored encrypted and only ever shown shortened. The first streamable link plays on listening pages; another can take its place.

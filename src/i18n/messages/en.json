@@ -61,6 +61,8 @@
   "nav": {
     "label": "Main",
     "dashboard": "Dashboard",
+    "tracks": "Tracks",
+    "profile": "Profile",
     "security": "Security",
     "signOut": "Sign out"
   },
@@ -75,7 +77,7 @@
     },
     "twoFactorOff": "Two-factor authentication is off. Turn it on in Security settings.",
     "twoFactorOn": "Two-factor authentication is on.",
-    "comingSoon": "Tracks, contacts and campaigns arrive in the next release."
+    "comingSoon": "Contacts and campaigns arrive in the next release."
   },
   "security": {
     "title": "Security",
@@ -105,5 +107,138 @@
     "title": "No workspace",
     "description": "Your account is not a member of any workspace. Ask the instance owner for help.",
     "signOut": "Sign out"
+  },
+  "forms": {
+    "saved": "Saved.",
+    "errors": {
+      "required": "This field is required.",
+      "tooLong": "This is too long.",
+      "invalidNumber": "Enter a whole number.",
+      "outOfRange": "This number is out of range.",
+      "invalidUrl": "Enter a full link that starts with https://.",
+      "wrongHost": "This link points to a different site than the field's name.",
+      "invalidDate": "Enter a valid date.",
+      "invalidDuration": "Use minutes and seconds, like 6:30.",
+      "highlightAfterEnd": "The highlight must be before the end of the track.",
+      "invalidChoice": "Choose one of the options.",
+      "generic": "Something went wrong. Please try again.",
+      "notFound": "This item no longer exists."
+    }
+  },
+  "tracks": {
+    "title": "Tracks",
+    "new": "New track",
+    "empty": "No tracks yet. Add one to start a campaign.",
+    "emptyArchived": "No archived tracks.",
+    "showArchived": "Show archived tracks",
+    "showActive": "Show active tracks",
+    "archivedHeading": "Archived tracks",
+    "columns": {
+      "title": "Title",
+      "status": "Status",
+      "releaseDate": "Release date",
+      "links": "Audio links"
+    },
+    "status": {
+      "unreleased": "Unreleased",
+      "scheduled": "Scheduled",
+      "released": "Released"
+    },
+    "linkCount": "{count, plural, =0 {None} one {# link} other {# links}}",
+    "backToList": "All tracks",
+    "form": {
+      "createTitle": "New track",
+      "detailsHeading": "Details",
+      "fields": {
+        "title": "Title",
+        "version": "Version",
+        "versionHint": "For example: Extended Mix.",
+        "artistDisplay": "Artist credit",
+        "artistDisplayHint": "Leave blank to use your profile name.",
+        "status": "Status",
+        "releaseDate": "Release date",
+        "bpm": "BPM",
+        "musicalKey": "Key",
+        "musicalKeyHint": "For example: 8A or F minor.",
+        "genre": "Genre",
+        "duration": "Length",
+        "durationHint": "Minutes and seconds, like 6:30.",
+        "highlight": "Highlight",
+        "highlightHint": "The best moment to point listeners to, like 2:15.",
+        "artworkUrl": "Artwork link",
+        "notes": "Notes",
+        "notesHint": "Private. Recipients never see them."
+      },
+      "create": "Create track",
+      "creating": "Creating…",
+      "save": "Save changes",
+      "saving": "Saving…"
+    },
+    "archive": "Archive track",
+    "unarchive": "Restore track",
+    "archivedNotice": "This track is archived. It is hidden from your track list and cannot be used in new campaigns.",
+    "assets": {
+      "heading": "Audio links",
+      "description": "Private SoundCloud or Dropbox links. They are stored encrypted and only ever shown shortened.",
+      "empty": "No links yet. Add the link recipients will listen to.",
+      "kind": {
+        "soundcloud_secret": "SoundCloud, secret",
+        "soundcloud_public": "SoundCloud, public",
+        "dropbox": "Dropbox"
+      },
+      "purpose": {
+        "stream": "Stream",
+        "download": "Download"
+      },
+      "primary": "Plays on the listening page",
+      "makePrimary": "Play this one",
+      "remove": "Remove",
+      "removeLabel": "Remove {link}",
+      "makePrimaryLabel": "Play {link} on the listening page",
+      "add": {
+        "heading": "Add a link",
+        "url": "Link",
+        "urlHint": "Paste the link you copied from SoundCloud or Dropbox.",
+        "purpose": "Use for",
+        "submit": "Add link",
+        "pending": "Checking the link…",
+        "added": "Link added."
+      },
+      "soundcloudNote": "SoundCloud secret links cannot be withdrawn for one person. Anyone who copies the link can keep listening on SoundCloud until you reset the secret link there, which breaks it for everyone.",
+      "dropboxNote": "Dropbox limits how much a shared link can be played each day (20 GB on free plans). Past that, Dropbox pauses the link for 24 hours.",
+      "errors": {
+        "invalid_url": "That does not look like a link.",
+        "unsupported_link": "Only SoundCloud track links and Dropbox file links are supported.",
+        "soundcloud_short_link": "Short on.soundcloud.com links are not supported. Open the track and copy the full link from the address bar or the Share dialog.",
+        "soundcloud_not_a_track": "This SoundCloud link does not point to a single track.",
+        "dropbox_folder": "This is a Dropbox folder. Share the audio file itself.",
+        "dropbox_missing_rlkey": "This Dropbox link is missing its rlkey part. Copy the whole link again.",
+        "soundcloud_download": "SoundCloud links can only be streamed. Use a Dropbox link for downloads.",
+        "not_an_audio_file": "Streams need an audio file (WAV, MP3, AIFF, FLAC, M4A, AAC, OGG). Archives can be added as downloads.",
+        "soundcloud_not_found": "SoundCloud could not find this track. Check that the link is complete.",
+        "soundcloud_unreachable": "SoundCloud did not answer. Try again in a moment.",
+        "track_not_found": "This track no longer exists."
+      }
+    }
+  },
+  "profile": {
+    "title": "Artist profile",
+    "description": "Your name, links and signature appear in your messages and on listening pages.",
+    "linksHeading": "Links",
+    "fields": {
+      "displayName": "Artist name",
+      "bio": "Short bio",
+      "bioHint": "Shown on listening pages.",
+      "signature": "Signature",
+      "signatureHint": "Added where your messages use the signature field.",
+      "soundcloud": "SoundCloud",
+      "instagram": "Instagram",
+      "spotify": "Spotify",
+      "beatport": "Beatport",
+      "bandcamp": "Bandcamp",
+      "website": "Website"
+    },
+    "save": "Save profile",
+    "saving": "Saving…"
   }
 }
