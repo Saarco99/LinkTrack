@@ -65,6 +65,7 @@
     "tracks": "Tracks",
     "contacts": "Contacts",
     "profile": "Profile",
+    "email": "Email",
     "security": "Security",
     "signOut": "Sign out"
   },
@@ -594,5 +595,98 @@
     "doneDescription": "Your choice is saved for email, SoundCloud and Trackstack. You can close this page.",
     "error": "Your choice could not be saved. Please try again.",
     "emailFooter": "Prefer not to receive messages like this? Opt out here:"
+  },
+  "emailAccount": {
+    "title": "Email account",
+    "description": "LinkTrack sends your promos from your own mailbox, one message at a time. Your passwords are stored encrypted and never shown again.",
+    "form": {
+      "senderHeading": "Sender",
+      "fromNameHint": "Recipients see this name next to your address.",
+      "smtpHeading": "Outgoing mail (SMTP)",
+      "smtpDescription": "The server your mail app uses to send. Gmail: smtp.gmail.com, port 587 with STARTTLS, and an app password (Gmail refuses your normal password).",
+      "imapHeading": "Replies (IMAP, optional)",
+      "imapDescription": "Lets LinkTrack notice replies to your promos. Gmail: imap.gmail.com, port 993 with TLS. Leave every field blank to log replies by hand instead.",
+      "limitsHeading": "Sending pace",
+      "limitsDescription": "LinkTrack never sends faster than this, so your promos look and arrive like personal email.",
+      "fields": {
+        "fromName": "From name",
+        "fromEmail": "From address",
+        "smtpHost": "SMTP server",
+        "smtpPort": "SMTP port",
+        "smtpSecurity": "SMTP security",
+        "smtpUsername": "SMTP username",
+        "smtpPassword": "SMTP password",
+        "imapHost": "IMAP server",
+        "imapPort": "IMAP port",
+        "imapSecurity": "IMAP security",
+        "imapUsername": "IMAP username",
+        "imapPassword": "IMAP password",
+        "dailyCap": "Emails per 24 hours",
+        "paceMinSeconds": "Shortest gap (seconds)",
+        "paceMaxSeconds": "Longest gap (seconds)"
+      },
+      "security": {
+        "tls": "TLS (usually port 465 or 993)",
+        "starttls": "STARTTLS (usually port 587 or 143)",
+        "none": "None (local test servers only)"
+      },
+      "unencryptedWarning": "Without encryption, your password and every message cross the network in plain text. Use this only for a test server on your own machine, such as Mailpit.",
+      "passwordHint": "Use an app password if your provider offers one.",
+      "passwordSaved": "Saved. Leave blank to keep it.",
+      "dailyCapHint": "Between {min} and {max}. Providers block accounts that send too much.",
+      "paceHint": "Each gap is picked at random between the shortest and the longest ({min} to {max} seconds).",
+      "save": "Save email account",
+      "saving": "Saving…"
+    },
+    "errors": {
+      "invalidEmail": "Enter an email address, like you@example.com.",
+      "invalidHost": "Enter a server name, like smtp.example.com, without https:// or a port.",
+      "invalidText": "This contains characters that cannot be used here.",
+      "paceOrder": "The longest gap must be at least the shortest gap.",
+      "credentialsUnreadable": "The saved passwords can no longer be read, because the encryption key changed. Enter the passwords again."
+    },
+    "checks": {
+      "heading": "Check the account",
+      "description": "These use the saved settings, so save your changes first.",
+      "verified": "The saved settings passed the last test.",
+      "notVerified": "The saved settings have not been tested yet.",
+      "test": "Test connection",
+      "testing": "Testing…",
+      "server": {
+        "smtp": "Outgoing mail (SMTP)",
+        "imap": "Replies (IMAP)"
+      },
+      "imapOff": "Replies (IMAP): not set up. You log replies by hand.",
+      "sendTestEmail": "Send a test email",
+      "sending": "Sending…",
+      "testEmailHint": "Goes to your own address, {address}, the way your promos will go out.",
+      "testEmailSent": "Test email sent to {address}. Check that inbox, and the spam folder if it is not there.",
+      "testEmailFailed": "The test email was not sent. {reason}",
+      "testEmailUnknown": "The connection broke after the test email went out, so it may still arrive. Check your inbox before you send another.",
+      "problems": {
+        "no_account": "Save the email account first.",
+        "credentials_unreadable": "The saved passwords can no longer be read, because the encryption key changed. Enter the passwords again and save.",
+        "too_soon": "A test email just went out. Wait half a minute before you send another."
+      }
+    },
+    "results": {
+      "ok": "Connected and logged in.",
+      "host_not_found": "That server name does not exist. Check the spelling.",
+      "unreachable": "Nothing answered on that server and port. Check both.",
+      "timeout": "The server did not answer in time. Check the port and the security setting.",
+      "tls_error": "The secure connection failed. Check that the security setting matches the port.",
+      "auth_failed": "The server refused the username or password. Many providers need an app password.",
+      "protocol_error": "Something answered, but not the kind of mail server expected. Check the port.",
+      "connection_lost": "The server closed the connection. Try again, or check the security setting.",
+      "sender_refused": "The server refused the From address. Use an address that belongs to this account.",
+      "recipient_refused": "The server refused the recipient's address.",
+      "message_refused": "The server refused the message.",
+      "invalid_message": "The message could not be sent as it was written.",
+      "unexpected": "Something unexpected went wrong. Try again."
+    },
+    "testEmail": {
+      "subject": "LinkTrack test email",
+      "body": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through {host} as {fromName} ({fromEmail}), the same way your promos will be.\n\nThere is nothing else to do. You can delete this message."
+    }
   }
 }

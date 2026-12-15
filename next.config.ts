@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   poweredByHeader: false,
+  // ImapFlow requires pino, which Next.js always keeps external. pnpm does not
+  // hoist pino, so ImapFlow is loaded by Node too, where its own require of
+  // pino resolves.
+  serverExternalPackages: ["imapflow"],
   turbopack: {
     rules: {
       "*.css": {
