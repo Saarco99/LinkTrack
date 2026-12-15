@@ -1,0 +1,159 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
+import { requireMember } from "@/server/auth/session";
+import {
+  CAMPAIGN_FIELDS,
+  campaignSettingsSchema,
+  campaignTemplateSchema,
+} from "@/server/domain/campaigns";
+import {
+  addRecipients,
+  approveMessages,
+  cancelMessage,
+  createCampaign,
+  removeRecipient,
+  reopenMessage,
+  resetMessageText,
+  saveCampaignTemplate,
+  saveMessageText,
+} from "@/server/repositories/campaigns";
+import type { TemplateState } from "./template-state";
+
+// Bound ids come back from the browser, so they are checked like any input.
+// The repositories scope every query to the member's workspace on top of this.
+const idSchema = z.uuid();
+const idListSchema = z.array(z.uuid()).max(1_000);
+const TEMPLATE_FIELDS = ["subject", "body"] as const;
+
+export async function createCampaignAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, membership } = await requireMember();
+  const { values, input } = readForm(formData, CAMPAIGN_FIELDS);
+  const parsed = campaignSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
+  }
+  const created = await createCampaign(membership.workspaceId, parsed.data, user.id);
+  if (!created.ok) {
+    return { status: "error", values, fieldErrors: { [created.field]: "invalidChoice" } };
+  }
+  redirect(`/campaigns/${created.id}/recipients`);
+}
+
+export async function addRecipientsAction(campaignId: string, formData: FormData): Promise<void> {
+  const { user, membership } = await requireMember();
+  const contactIds = idListSchema.safeParse(formData.getAll("contactId"));
+  if (!idSchema.safeParse(campaignId).success || !contactIds.success) return;
+  const { added, skipped } = await addRecipients(
+    membership.workspaceId,
+    campaignId,
+    contactIds.data,
+    user.id,
+  );
+  redirect(`/campaigns/${campaignId}/recipients?added=${added}&skipped=${skipped}`);
+}
+
+export async function removeRecipientAction(recipientId: string): Promise<void> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(recipientId).success) return;
+  await removeRecipient(membership.workspaceId, recipientId);
+  refresh();
+}
+
+export async function saveTemplateAction(
+  campaignId: string,
+  _previous: TemplateState,
+  formData: FormData,
+): Promise<TemplateState> {
+  const { membership } = await requireMember();
+  const { values, input } = readForm(formData, TEMPLATE_FIELDS);
+  if (!idSchema.safeParse(campaignId).success) {
+    return { status: "error", values, fieldErrors: {}, formError: "notFound" };
+  }
+  const parsed = campaignTemplateSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
+  }
+  // Text is saved as typed, so the composer shows exactly what the artist wrote.
+  const saved = await saveCampaignTemplate(membership.workspaceId, campaignId, {
+    subject: values.subject ?? "",
+    body: values.body ?? "",
+  });
+  if (!saved.ok) {
+    if (saved.error === "not_found") {
+      return { status: "error", values, fieldErrors: {}, formError: "notFound" };
+    }
+    return { status: "error", values, fieldErrors: {}, problem: saved.problem };
+  }
+  refresh();
+  const { rendered, personal, unrendered, missing } = saved;
+  return { status: "saved", rendered, personal, unrendered, missing };
+}
+
+export async function saveMessageTextAction(
+  messageId: string,
+  _previous: TemplateState,
+  formData: FormData,
+): Promise<TemplateState> {
+  const { membership } = await requireMember();
+  const { values, input } = readForm(formData, TEMPLATE_FIELDS);
+  if (!idSchema.safeParse(messageId).success) {
+    return { status: "error", values, fieldErrors: {}, formError: "notFound" };
+  }
+  const parsed = campaignTemplateSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
+  }
+  const saved = await saveMessageText(membership.workspaceId, messageId, {
+    subject: values.subject ?? "",
+    body: values.body ?? "",
+  });
+  if (!saved.ok) {
+    if (saved.error === "render") {
+      return { status: "error", values, fieldErrors: {}, problem: saved.problem };
+    }
+    return { status: "error", values, fieldErrors: {}, formError: saved.error };
+  }
+  refresh();
+  return { status: "saved", rendered: 1, personal: 1, unrendered: 0, missing: [] };
+}
+
+export async function resetMessageTextAction(messageId: string): Promise<void> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return;
+  await resetMessageText(membership.workspaceId, messageId);
+  refresh();
+}
+
+/**
+ * Approves the messages listed in the form: the ones the artist was shown on
+ * the review page, never drafts added since in another tab.
+ */
+export async function approveMessagesAction(campaignId: string, formData: FormData): Promise<void> {
+  const { user, membership } = await requireMember();
+  const messageIds = idListSchema.safeParse(formData.getAll("messageId"));
+  if (!idSchema.safeParse(campaignId).success || !messageIds.success) return;
+  if (messageIds.data.length === 0) return;
+  await approveMessages(membership.workspaceId, campaignId, messageIds.data, user.id);
+  refresh();
+}
+
+export async function cancelMessageAction(messageId: string): Promise<void> {
+  const { user, membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return;
+  await cancelMessage(membership.workspaceId, messageId, user.id);
+  refresh();
+}
+
+export async function reopenMessageAction(messageId: string): Promise<void> {
+  const { user, membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return;
+  await reopenMessage(membership.workspaceId, messageId, user.id);
+  refresh();
+}

@@ -1,0 +1,175 @@
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import Form from "next/form";
+import Link from "next/link";
+import { Suspense } from "react";
+import { getTranslations } from "next-intl/server";
+import { FormField, SelectField } from "@/components/form-field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { requireMember } from "@/server/auth/session";
+import {
+  listCampaignRecipients,
+  listRecipientCandidates,
+  type CampaignRecipientView,
+} from "@/server/repositories/campaigns";
+import { listContactTags } from "@/server/repositories/contacts";
+import { addRecipientsAction, removeRecipientAction } from "../../actions";
+import { CandidatePicker } from "./candidate-picker";
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function count(value: string | undefined): number | null {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+async function RecipientsStep({
+  params,
+  searchParams,
+}: Pick<PageProps<"/campaigns/[campaignId]/recipients">, "params" | "searchParams">) {
+  const [{ campaignId }, query, { membership }, t] = await Promise.all([
+    params,
+    searchParams,
+    requireMember(),
+    getTranslations("campaigns.recipients"),
+  ]);
+  if (!z.uuid().safeParse(campaignId).success) notFound();
+  const search = first(query.q)?.trim().slice(0, 200) ?? "";
+  const tag = first(query.tag)?.trim().slice(0, 50) ?? "";
+  const added = count(first(query.added));
+  const skipped = count(first(query.skipped));
+
+  const [recipients, candidates, tags] = await Promise.all([
+    listCampaignRecipients(membership.workspaceId, campaignId),
+    listRecipientCandidates(membership.workspaceId, campaignId, { query: search, tag }),
+    listContactTags(membership.workspaceId),
+  ]);
+  const base = `/campaigns/${campaignId}/recipients`;
+
+  return (
+    <div className="flex flex-col gap-8">
+      {added !== null ? (
+        <Alert role="status">
+          <AlertDescription>{t("addedNotice", { added, skipped: skipped ?? 0 })}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <section aria-labelledby="current-heading" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="current-heading" className="text-lg font-medium">
+            {t("current", { count: recipients.length })}
+          </h2>
+          {recipients.length > 0 ? (
+            <Link href={`/campaigns/${campaignId}/message`} className={buttonVariants()}>
+              {t("next")}
+            </Link>
+          ) : null}
+        </div>
+        {recipients.length === 0 ? (
+          <p className="text-muted-foreground">{t("none")}</p>
+        ) : (
+          <RecipientList recipients={recipients} />
+        )}
+      </section>
+
+      <section aria-labelledby="add-heading" className="flex flex-col gap-4">
+        <h2 id="add-heading" className="text-lg font-medium">
+          {t("add")}
+        </h2>
+        <Form
+          action={base}
+          aria-label={t("filters")}
+          className="grid items-end gap-4 md:grid-cols-[2fr_1fr_auto]"
+        >
+          <FormField
+            id="q"
+            type="search"
+            label={t("search")}
+            defaultValue={search}
+            maxLength={200}
+          />
+          <SelectField
+            id="tag"
+            label={t("tag")}
+            defaultValue={tag}
+            options={[
+              { value: "", label: t("allTags") },
+              ...(tags.includes(tag) || tag === "" ? tags : [tag, ...tags]).map((value) => ({
+                value,
+                label: value,
+              })),
+            ]}
+          />
+          <div className="flex items-center gap-3">
+            <Button type="submit" variant="secondary">
+              {t("apply")}
+            </Button>
+            {search !== "" || tag !== "" ? (
+              <Link href={base} className="text-sm text-muted-foreground hover:text-foreground">
+                {t("clear")}
+              </Link>
+            ) : null}
+          </div>
+        </Form>
+        {candidates.length === 0 ? (
+          <p className="text-muted-foreground">
+            {search !== "" || tag !== "" ? t("noMatches") : t("noContacts")}
+          </p>
+        ) : (
+          <CandidatePicker
+            action={addRecipientsAction.bind(null, campaignId)}
+            candidates={candidates}
+          />
+        )}
+      </section>
+    </div>
+  );
+}
+
+async function RecipientList({ recipients }: { recipients: CampaignRecipientView[] }) {
+  const t = await getTranslations("campaigns");
+  return (
+    <ul className="divide-y divide-border rounded-lg border border-border">
+      {recipients.map((recipient) => (
+        <li key={recipient.recipientId} className="flex flex-wrap items-center gap-3 px-4 py-2">
+          <span className="font-medium">{recipient.name || t("recipients.erased")}</span>
+          <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
+          <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
+            {t(`states.${recipient.state}`)}
+          </Badge>
+          {recipient.state === "draft" || recipient.state === "cancelled" ? (
+            <form
+              action={removeRecipientAction.bind(null, recipient.recipientId)}
+              className="ms-auto"
+            >
+              <Button
+                type="submit"
+                variant="ghost"
+                size="sm"
+                aria-label={t("recipients.removeNamed", { name: recipient.name })}
+              >
+                {t("recipients.remove")}
+              </Button>
+            </form>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default async function RecipientsPage({
+  params,
+  searchParams,
+}: PageProps<"/campaigns/[campaignId]/recipients">) {
+  const t = await getTranslations("common");
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+      <RecipientsStep params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}

@@ -166,6 +166,12 @@ describe("campaigns", () => {
       ok: true,
       rendered: 2,
       personal: 0,
+      unrendered: 0,
+      missing: [],
+    });
+    expect(await saveCampaignTemplate(await createWorkspace(), campaignId, TEMPLATE)).toEqual({
+      ok: false,
+      error: "not_found",
     });
     const recipients = await listCampaignRecipients(workspaceId, campaignId);
     const ines0 = recipients.find((row) => row.name === "Ines Example");
@@ -183,7 +189,7 @@ describe("campaigns", () => {
     ).toEqual({ ok: true });
     expect(
       await saveCampaignTemplate(workspaceId, campaignId, { ...TEMPLATE, subject: "{{track}}" }),
-    ).toEqual({ ok: true, rendered: 1, personal: 1 });
+    ).toEqual({ ok: true, rendered: 1, personal: 1, unrendered: 0, missing: [] });
     const after = await listCampaignRecipients(workspaceId, campaignId);
     expect(after.find((row) => row.name === "Ines Example")?.subject).toBe("For you, Ines");
     expect(after.find((row) => row.name === "Mara Example")?.subject).toBe(
@@ -201,7 +207,13 @@ describe("campaigns", () => {
     const { workspaceId, userId, campaignId } = await setup({ profile: false });
     const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
     await addRecipients(workspaceId, campaignId, [mara], userId);
-    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    expect(await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE)).toEqual({
+      ok: true,
+      rendered: 1,
+      personal: 0,
+      unrendered: 1,
+      missing: ["artist"],
+    });
 
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
     expect(recipient?.body).toBeNull();

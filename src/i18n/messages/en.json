@@ -61,6 +61,7 @@
   "nav": {
     "label": "Main",
     "dashboard": "Dashboard",
+    "campaigns": "Campaigns",
     "tracks": "Tracks",
     "contacts": "Contacts",
     "profile": "Profile",
@@ -416,6 +417,164 @@
       "confirm": "Yes, permanently delete {name}",
       "button": "Delete contact",
       "deleting": "Deleting…"
+    }
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "new": "New campaign",
+    "backToList": "All campaigns",
+    "empty": "No campaigns yet. Create one to send a track to hand-picked contacts.",
+    "noRecipients": "No recipients yet",
+    "columns": {
+      "name": "Campaign",
+      "track": "Track",
+      "messages": "Messages",
+      "created": "Created"
+    },
+    "status": {
+      "draft": "Draft",
+      "active": "Active",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "states": {
+      "draft": "Draft",
+      "approved": "Approved",
+      "queued": "Queued",
+      "sending": "Sending",
+      "sent": "Sent",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "awaiting_manual": "Waiting for you"
+    },
+    "stateCount": "{state}: {count, number}",
+    "settings": {
+      "needsSetup": "Before you create a campaign:",
+      "addTrack": "Add a track",
+      "addAccount": "Connect an email account",
+      "trackWithoutStream": "{track} (no streaming link yet)",
+      "name": "Campaign name",
+      "nameHint": "Only you see this name.",
+      "track": "Track",
+      "account": "Send from",
+      "accountHint": "Emails go out from this account, at its pace and daily limit.",
+      "linkExpiryDays": "Listening links expire after (days)",
+      "linkExpiryHint": "Each recipient gets their own link. You can revoke it at any time.",
+      "allowDownload": "Allow downloads",
+      "allowDownloadHint": "Off by default. Recipients can only stream the track.",
+      "create": "Create campaign"
+    },
+    "header": {
+      "track": "Track:",
+      "from": "From:",
+      "noAccount": "no email account",
+      "links": "Links:",
+      "linkTerms": "expire after {days, plural, one {# day} other {# days}}, downloads {download, select, on {on} other {off}}"
+    },
+    "steps": {
+      "label": "Campaign steps",
+      "item": "{number}. {step}",
+      "recipients": "Recipients",
+      "message": "Message",
+      "review": "Review and approve"
+    },
+    "recipients": {
+      "addedNotice": "{added, plural, =0 {No contacts added} one {# contact added} other {# contacts added}}{skipped, plural, =0 {.} one {, # skipped because they cannot receive this track.} other {, # skipped because they cannot receive this track.}}",
+      "current": "In this campaign ({count, number})",
+      "next": "Next: write the message",
+      "none": "No recipients yet. Pick contacts below.",
+      "add": "Add contacts",
+      "filters": "Filter contacts",
+      "search": "Search",
+      "tag": "Tag",
+      "allTags": "All tags",
+      "apply": "Apply",
+      "clear": "Clear filters",
+      "noMatches": "No contacts match these filters.",
+      "noContacts": "You have no contacts yet. Add or import contacts first.",
+      "erased": "Erased contact",
+      "remove": "Remove",
+      "removeNamed": "Remove {name}",
+      "selectAll": "Select all that can be added ({count, number})",
+      "addSelected": "{count, plural, =0 {Add selected} one {Add # contact} other {Add # contacts}}",
+      "blocks": {
+        "no_email": "No email address",
+        "do_not_contact": "Do not contact",
+        "already_added": "Already in this campaign",
+        "already_received_track": "Already received this track"
+      }
+    },
+    "message": {
+      "defaultSubject": "{track}: new music before release",
+      "defaultBody": "Hi {firstName},\n\nI wanted you to hear {track} before it comes out. Here is your private link:\n{listenLink}\n\nI would love to know what you think.\n\n{artist}",
+      "intro": "Write one message for everyone. Merge fields are filled in for each recipient, and each person gets their own listening link. You can still change any single message on the review step.",
+      "insertField": "Insert a merge field into the {part}",
+      "parts": {
+        "subject": "subject",
+        "body": "body"
+      },
+      "insertNamed": "Insert {field}",
+      "subject": "Subject",
+      "body": "Message",
+      "bodyHint": "Plain text. Recipients see it as a personal email, not a newsletter.",
+      "noListenLink": "This message has no {field}. Recipients will have no way to listen to the track.",
+      "saveAndRender": "Save and write {count, plural, one {# message} other {# messages}}",
+      "save": "Save message",
+      "toReview": "Review messages",
+      "savedNotice": "Saved. {rendered, plural, =0 {No drafts changed} one {# draft updated} other {# drafts updated}}{personal, plural, =0 {.} one {; # personal message kept.} other {; # personal messages kept.}}",
+      "missingForAll": "{fields} has no value yet. Fill it in on the track or in your artist profile, or remove it from the message.",
+      "unrendered": "{count, plural, one {# message could not be written.} other {# messages could not be written.}}"
+    },
+    "fields": {
+      "first_name": "Recipient's first name",
+      "name": "Recipient's full name",
+      "artist": "Your artist name",
+      "track": "Track title and version",
+      "track_title": "Track title",
+      "track_version": "Track version",
+      "bpm": "BPM",
+      "key": "Musical key",
+      "genre": "Genre",
+      "best_moment": "Best moment (time to skip to)",
+      "signature": "Your signature",
+      "listen_link": "The recipient's private listening link"
+    },
+    "problems": {
+      "unknown_field": "{field} is not a merge field.",
+      "single_braces": "Use double braces: {field}.",
+      "body_only_field": "{field} can only go in the message, not the subject.",
+      "listen_url_in_text": "Remove the pasted listening link and use {field} instead.",
+      "empty_field": "A merge field has no name between its braces.",
+      "unclosed_braces": "A merge field is missing its closing braces.",
+      "stray_closing_braces": "There are closing braces without opening braces.",
+      "line_break_in_subject": "The subject must be a single line.",
+      "missing_values": "No value for {fields}.",
+      "unsafe_values": "These values cannot go into an email: {fields}."
+    },
+    "review": {
+      "noRecipients": "This campaign has no recipients yet.",
+      "addRecipients": "Add recipients",
+      "noMessage": "The message is not written yet.",
+      "writeMessage": "Write the message",
+      "intro": "This is every message exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
+      "approveAll": "{count, plural, =0 {Nothing to approve} one {Approve # message} other {Approve all # messages}}",
+      "erased": "Erased contact",
+      "sentAt": "Sent {date}",
+      "failedWith": "Delivery failed ({code}).",
+      "subject": "Subject:",
+      "approve": "Approve",
+      "approveNamed": "Approve the message to {name}",
+      "cancel": "Cancel",
+      "reopen": "Back to draft",
+      "reset": "Use the shared message",
+      "edit": "Edit this message",
+      "savePersonal": "Save this message",
+      "personalSaved": "Saved.",
+      "problemHint": "Fill in the missing value on the contact, the track or your artist profile, or write this message by hand below.",
+      "errors": {
+        "not_a_draft": "This message is no longer a draft. Move it back to draft to change it.",
+        "not_found": "This message no longer exists."
+      }
     }
   }
 }

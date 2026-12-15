@@ -1,0 +1,74 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { requireMember } from "@/server/auth/session";
+import { listAccountChoices, listTrackChoices } from "@/server/repositories/campaigns";
+import { trackLabel } from "../labels";
+import { CampaignSettingsForm } from "./campaign-settings-form";
+
+export default async function NewCampaignPage() {
+  const t = await getTranslations();
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
+          ← {t("campaigns.backToList")}
+        </Link>
+        <h1 className="text-2xl font-semibold">{t("campaigns.new")}</h1>
+      </div>
+      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+        <NewCampaign />
+      </Suspense>
+    </>
+  );
+}
+
+async function NewCampaign() {
+  const [{ membership }, t] = await Promise.all([requireMember(), getTranslations("campaigns")]);
+  const [tracks, accounts] = await Promise.all([
+    listTrackChoices(membership.workspaceId),
+    listAccountChoices(membership.workspaceId),
+  ]);
+
+  if (tracks.length === 0 || accounts.length === 0) {
+    return (
+      <Alert>
+        <AlertDescription className="flex flex-col gap-2">
+          <span>{t("settings.needsSetup")}</span>
+          <ul className="list-disc ps-5">
+            {tracks.length === 0 ? (
+              <li>
+                <Link href="/tracks/new" className="underline">
+                  {t("settings.addTrack")}
+                </Link>
+              </li>
+            ) : null}
+            {accounts.length === 0 ? (
+              <li>
+                <Link href="/settings/email" className="underline">
+                  {t("settings.addAccount")}
+                </Link>
+              </li>
+            ) : null}
+          </ul>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <CampaignSettingsForm
+      tracks={tracks.map((track) => ({
+        value: track.id,
+        label: track.hasStream
+          ? trackLabel(track.title, track.version)
+          : t("settings.trackWithoutStream", { track: trackLabel(track.title, track.version) }),
+      }))}
+      accounts={accounts.map((account) => ({
+        value: account.id,
+        label: `${account.label} <${account.fromEmail}>`,
+      }))}
+    />
+  );
+}

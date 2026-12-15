@@ -40,6 +40,7 @@ import {
   renderForStorage,
   type MergeData,
   type StorageRenderResult,
+  type ValueField,
 } from "@/server/domain/merge-fields";
 import { creationRecord, type MessageState } from "@/server/domain/message-state";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -598,6 +599,11 @@ export async function removeRecipient(workspaceId: string, recipientId: string):
 /** Why a draft has no text yet; null when it renders. */
 export type RenderProblem = Exclude<StorageRenderResult, { ok: true }>;
 
+export type TemplateSaveResult =
+  | { ok: true; rendered: number; personal: number; unrendered: number; missing: ValueField[] }
+  | { ok: false; error: "not_found" }
+  | { ok: false; error: "render"; problem: RenderProblem };
+
 /**
  * Saves the shared template and re-renders every draft that still holds the
  * old template's text. Drafts the artist personalised are left alone, and so
@@ -607,9 +613,7 @@ export async function saveCampaignTemplate(
   workspaceId: string,
   campaignId: string,
   template: CampaignTemplate,
-): Promise<
-  { ok: true; rendered: number; personal: number } | { ok: false; problem: RenderProblem }
-> {
+): Promise<TemplateSaveResult> {
   return db().transaction(async (tx) => {
     const [campaignRow] = await tx
       .select({
@@ -620,7 +624,7 @@ export async function saveCampaignTemplate(
       .from(campaign)
       .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
       .for("update");
-    if (!campaignRow) throw new Error("campaign not found");
+    if (!campaignRow) return { ok: false, error: "not_found" };
     const context = await renderContext(tx, workspaceId, campaignRow.trackId);
 
     // Problems in the template itself are reported before anything is saved.
@@ -628,7 +632,9 @@ export async function saveCampaignTemplate(
       recipient: { name: "Sample Recipient" },
       ...context,
     });
-    if (!sample.ok && sample.error === "invalid_template") return { ok: false, problem: sample };
+    if (!sample.ok && sample.error === "invalid_template") {
+      return { ok: false, error: "render", problem: sample };
+    }
 
     await tx
       .update(campaign)
@@ -674,6 +680,7 @@ export async function saveCampaignTemplate(
 
     let rendered = 0;
     let personal = 0;
+    let unrendered = 0;
     for (const draft of drafts) {
       const recipient = { name: draft.name, alias: draft.alias };
       const before = render(previous, recipient, context);
@@ -685,6 +692,7 @@ export async function saveCampaignTemplate(
         continue;
       }
       const after = renderForStorage(template, { recipient, ...context });
+      if (!after.ok) unrendered += 1;
       await tx
         .update(message)
         .set({
@@ -695,7 +703,10 @@ export async function saveCampaignTemplate(
         .where(and(eq(message.workspaceId, workspaceId), eq(message.id, draft.messageId)));
       rendered += 1;
     }
-    return { ok: true, rendered, personal };
+    // Values missing for everyone (the track, the artist profile) are named so
+    // the artist knows where to fill them in; per-contact ones show on review.
+    const missing = !sample.ok && sample.error === "missing_values" ? sample.fields : [];
+    return { ok: true, rendered, personal, unrendered, missing };
   });
 }
 

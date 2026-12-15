@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
+import { requireMember } from "@/server/auth/session";
+import { getCampaign } from "@/server/repositories/campaigns";
+import { trackLabel } from "../labels";
+import { StepNav } from "./step-nav";
+
+export default async function CampaignLayout({
+  params,
+  children,
+}: LayoutProps<"/campaigns/[campaignId]">) {
+  const t = await getTranslations();
+  const loading = <p className="text-muted-foreground">{t("common.loading")}</p>;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
+          ← {t("campaigns.backToList")}
+        </Link>
+        <Suspense fallback={loading}>
+          <CampaignHeader params={params} />
+        </Suspense>
+      </div>
+      <Suspense fallback={loading}>{children}</Suspense>
+    </>
+  );
+}
+
+async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaignId]">, "params">) {
+  const [{ campaignId }, { membership }, t] = await Promise.all([
+    params,
+    requireMember(),
+    getTranslations("campaigns"),
+  ]);
+  if (!z.uuid().safeParse(campaignId).success) notFound();
+  const campaign = await getCampaign(membership.workspaceId, campaignId);
+  if (!campaign) notFound();
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">{campaign.name}</h1>
+        <Badge variant="outline">{t(`status.${campaign.status}`)}</Badge>
+      </div>
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+        <div className="flex gap-1">
+          <dt>{t("header.track")}</dt>
+          <dd className="text-foreground">
+            {trackLabel(campaign.trackTitle, campaign.trackVersion)}
+          </dd>
+        </div>
+        <div className="flex gap-1">
+          <dt>{t("header.from")}</dt>
+          <dd className="text-foreground">{campaign.accountFromEmail ?? t("header.noAccount")}</dd>
+        </div>
+        <div className="flex gap-1">
+          <dt>{t("header.links")}</dt>
+          <dd className="text-foreground">
+            {t("header.linkTerms", {
+              days: campaign.linkExpiryDays,
+              download: campaign.allowDownload ? "on" : "off",
+            })}
+          </dd>
+        </div>
+      </dl>
+      <StepNav campaignId={campaign.id} />
+    </>
+  );
+}

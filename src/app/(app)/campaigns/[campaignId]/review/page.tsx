@@ -1,0 +1,236 @@
+import { z } from "zod";
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { env } from "@/lib/env";
+import { requireMember } from "@/server/auth/session";
+import { renderPreview } from "@/server/domain/merge-fields";
+import {
+  getCampaign,
+  listCampaignRecipients,
+  renderProblemFor,
+  type CampaignRecipientView,
+  type RenderProblem,
+} from "@/server/repositories/campaigns";
+import {
+  approveMessagesAction,
+  cancelMessageAction,
+  reopenMessageAction,
+  resetMessageTextAction,
+  saveMessageTextAction,
+} from "../../actions";
+import { MessageEditor } from "./message-editor";
+import { ProblemList } from "./problem-list";
+
+interface ReviewItem {
+  recipient: CampaignRecipientView;
+  /** The body exactly as it will be delivered, with the listening token masked. */
+  preview: string | null;
+  problem: RenderProblem | null;
+}
+
+async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/review">, "params">) {
+  const [{ campaignId }, { membership }, t] = await Promise.all([
+    params,
+    requireMember(),
+    getTranslations("campaigns.review"),
+  ]);
+  if (!z.uuid().safeParse(campaignId).success) notFound();
+  const workspaceId = membership.workspaceId;
+  const [campaign, recipients] = await Promise.all([
+    getCampaign(workspaceId, campaignId),
+    listCampaignRecipients(workspaceId, campaignId),
+  ]);
+  if (!campaign) notFound();
+
+  const appUrl = env().APP_URL;
+  const items: ReviewItem[] = await Promise.all(
+    recipients.map(async (recipient) => {
+      if (recipient.body === null) {
+        const problem =
+          recipient.state === "draft"
+            ? await renderProblemFor(workspaceId, recipient.messageId)
+            : null;
+        return { recipient, preview: null, problem };
+      }
+      const preview = renderPreview(recipient.body, appUrl);
+      return { recipient, preview: preview.ok ? preview.body : null, problem: null };
+    }),
+  );
+  const ready = items.filter((item) => item.recipient.state === "draft" && item.preview !== null);
+
+  if (recipients.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        {t("noRecipients")}{" "}
+        <Link href={`/campaigns/${campaignId}/recipients`} className="underline">
+          {t("addRecipients")}
+        </Link>
+      </p>
+    );
+  }
+  if (campaign.subjectTemplate === null) {
+    return (
+      <p className="text-muted-foreground">
+        {t("noMessage")}{" "}
+        <Link href={`/campaigns/${campaignId}/message`} className="underline">
+          {t("writeMessage")}
+        </Link>
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border p-4">
+        <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
+        {/* Only the messages shown on this page are approved, never drafts
+            added in another tab since it was loaded. */}
+        <form action={approveMessagesAction.bind(null, campaignId)}>
+          {ready.map((item) => (
+            <input
+              key={item.recipient.messageId}
+              type="hidden"
+              name="messageId"
+              value={item.recipient.messageId}
+            />
+          ))}
+          <Button type="submit" disabled={ready.length === 0}>
+            {t("approveAll", { count: ready.length })}
+          </Button>
+        </form>
+      </div>
+      <ol className="flex flex-col gap-4">
+        {items.map((item) => (
+          <li key={item.recipient.messageId}>
+            <MessageCard
+              item={item}
+              campaignId={campaignId}
+              template={{ subject: campaign.subjectTemplate ?? "", body: campaign.bodyTemplate }}
+            />
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+async function MessageCard({
+  item,
+  campaignId,
+  template,
+}: {
+  item: ReviewItem;
+  campaignId: string;
+  /** The shared message, as the editor's start for a draft that has no text. */
+  template: { subject: string; body: string };
+}) {
+  const [t, tStates, format] = await Promise.all([
+    getTranslations("campaigns.review"),
+    getTranslations("campaigns.states"),
+    getFormatter(),
+  ]);
+  const { recipient, preview, problem } = item;
+  const headingId = `message-${recipient.messageId}`;
+  const isDraft = recipient.state === "draft";
+
+  return (
+    <article
+      aria-labelledby={headingId}
+      className="flex flex-col gap-3 rounded-lg border border-border p-4"
+    >
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 id={headingId} className="font-medium">
+          {recipient.name || t("erased")}
+        </h2>
+        <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
+        <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
+          {tStates(recipient.state)}
+        </Badge>
+        {recipient.sentAt ? (
+          <span className="text-sm text-muted-foreground">
+            {t("sentAt", {
+              date: format.dateTime(recipient.sentAt, { dateStyle: "medium", timeStyle: "short" }),
+            })}
+          </span>
+        ) : null}
+      </header>
+
+      {problem ? <ProblemList problem={problem} /> : null}
+      {recipient.errorCode ? (
+        <p className="text-sm text-destructive">{t("failedWith", { code: recipient.errorCode })}</p>
+      ) : null}
+
+      {preview !== null ? (
+        <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-3">
+          <p className="text-sm">
+            <span className="text-muted-foreground">{t("subject")} </span>
+            <span className="font-medium">{recipient.subject}</span>
+          </p>
+          <pre className="font-sans text-sm whitespace-pre-wrap">{preview}</pre>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {isDraft && preview !== null ? (
+          <form action={approveMessagesAction.bind(null, campaignId)}>
+            <input type="hidden" name="messageId" value={recipient.messageId} />
+            <Button
+              type="submit"
+              size="sm"
+              aria-label={t("approveNamed", { name: recipient.name })}
+            >
+              {t("approve")}
+            </Button>
+          </form>
+        ) : null}
+        {recipient.state === "approved" || recipient.state === "queued" ? (
+          <form action={cancelMessageAction.bind(null, recipient.messageId)}>
+            <Button type="submit" variant="outline" size="sm">
+              {t("cancel")}
+            </Button>
+          </form>
+        ) : null}
+        {recipient.state === "failed" || recipient.state === "cancelled" ? (
+          <form action={reopenMessageAction.bind(null, recipient.messageId)}>
+            <Button type="submit" variant="outline" size="sm">
+              {t("reopen")}
+            </Button>
+          </form>
+        ) : null}
+        {isDraft ? (
+          <form action={resetMessageTextAction.bind(null, recipient.messageId)}>
+            <Button type="submit" variant="ghost" size="sm">
+              {t("reset")}
+            </Button>
+          </form>
+        ) : null}
+      </div>
+
+      {isDraft ? (
+        <MessageEditor
+          // Remounts with the stored text after a save or a reset elsewhere.
+          key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
+          action={saveMessageTextAction.bind(null, recipient.messageId)}
+          initial={
+            recipient.body === null
+              ? template
+              : { subject: recipient.subject ?? "", body: recipient.body }
+          }
+        />
+      ) : null}
+    </article>
+  );
+}
+
+export default async function ReviewPage({ params }: PageProps<"/campaigns/[campaignId]/review">) {
+  const t = await getTranslations("common");
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+      <ReviewStep params={params} />
+    </Suspense>
+  );
+}
