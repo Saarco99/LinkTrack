@@ -89,7 +89,7 @@ Anyone who can run commands on the server can reset any account this way, so kee
 
 ### Sending email from your own domain
 
-Email sending arrives in the next release. When you send from a custom domain, set up **SPF**, **DKIM** and **DMARC** records with your mail provider, or your promos will land in spam. LinkTrack keeps volumes low and messages personal, and it adds a one-click unsubscribe header to every email.
+Email sending arrives in the next release. When you send from a custom domain, set up **SPF**, **DKIM** and **DMARC** records with your mail provider, or your promos will land in spam. LinkTrack keeps volumes low and messages personal, and it adds a one-click unsubscribe header to every email. Gmail and Yahoo honour that header only when LinkTrack is served over **https** (`APP_URL`) and your DKIM signature covers the `List-Unsubscribe` and `List-Unsubscribe-Post` headers; most providers sign every header.
 
 ## Privacy
 

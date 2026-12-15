@@ -59,9 +59,14 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - Using SMTP through OAuth needs the broad `https://mail.google.com/` scope (restricted). Avoid it.
 - **Conclusion:** SMTP/IMAP with an app password is the simplest and most portable default. Gmail API is an optional extra.
 
-**Deliverability rules (Gmail/Yahoo sender requirements since Feb 2024):**
-- All senders need SPF or DKIM. Bulk senders (about 5,000+/day to Gmail) also need DMARC, **one-click unsubscribe** (`List-Unsubscribe` + `List-Unsubscribe-Post` headers) and a spam rate under 0.3%.
-- LinkTrack is far below the bulk threshold, but **adds `List-Unsubscribe` anyway**. It is cheap and protects the sender's reputation.
+**Deliverability rules (Gmail/Yahoo sender requirements since Feb 2024; re-checked 2026-12-15 against Google's sender guidelines and FAQ, Yahoo's sender best practices and RFC 8058):**
+- **All senders:** SPF or DKIM, valid forward and reverse DNS, RFC 5322 format, and a user-reported spam rate under 0.3% (Gmail's best practice is under 0.1%). Gmail also asks for TLS.
+- **Bulk senders:** Gmail counts "close to 5,000 messages or more to personal Gmail accounts within a 24-hour period", and a sender that reaches it once stays a bulk sender permanently. Yahoo publishes no threshold. Bulk senders also need SPF **and** DKIM, DMARC (`p=none` is enough) aligned with the From domain, and **one-click unsubscribe** on marketing and subscribed messages. Transactional messages are excluded.
+- **One-click means RFC 8058:** `List-Unsubscribe: <https://…>` with one HTTPS URI, plus `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. Gmail says mailto and body links alone do not meet the requirement. Yahoo "highly recommends" the POST method, accepts mailto, and also wants a visible unsubscribe link in the body.
+- **Honouring time:** Yahoo requires unsubscribes within 2 days. Gmail recommends 48 hours, and its FAQ lists "not honored within 48 hours" among the requirement failures.
+- **Enforcement:** Gmail started in February 2024 and has been "ramping up" since November 2025, with temporary and permanent rejections of non-compliant mail.
+- **RFC 8058 details that shape LinkTrack:** the URI SHOULD contain a hard-to-forge part (the listening token), the POST arrives without cookies or other context, the server MUST NOT answer the POST with a redirect, and both headers MUST be covered by a valid DKIM signature, otherwise the receiver should not offer one-click. Mail providers sign DKIM on the artist's behalf; most sign every header, but a self-managed DKIM setup must include these two.
+- **What LinkTrack does:** it is far below the bulk threshold, but adds both headers to every email anyway (`listUnsubscribeHeaders` in `src/server/domain/unsubscribe.ts`). It is cheap and protects the sender's reputation. A plain-text footer links to the confirmation page `/l/{token}/opt-out` and adds the workspace's mailing address when set. Opt-outs are recorded at once, on every channel, and keep working after the listening link expires or is revoked. One-click needs `APP_URL` on https; over plain http (local development) only `List-Unsubscribe` is sent.
 - When sending from a custom domain, the README must explain SPF, DKIM and DMARC records.
 - Personal-looking emails do best: short, plain text or light HTML, one link, **no attachments**, no tracking pixel by default.
 - The listening-link domain affects deliverability. Recommend serving LinkTrack from the artist's own domain, not a shared or free subdomain.
@@ -239,3 +244,6 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 - Restricted scope verification: https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification
 - Gmail sending limits (Workspace): https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace?hl=en
 - Gmail SMTP settings and limits: https://developer.nylas.com/docs/cookbook/email/gmail-smtp-settings/ · https://nodemailer.com/usage/using-gmail
+- Gmail email sender guidelines and FAQ (one-click unsubscribe, bulk threshold, enforcement; read 2026-12-15): https://support.google.com/a/answer/81126 · https://support.google.com/a/answer/14229414
+- Yahoo sender best practices (read 2026-12-15): https://senders.yahooinc.com/best-practices
+- RFC 8058, one-click unsubscribe: https://www.rfc-editor.org/rfc/rfc8058
