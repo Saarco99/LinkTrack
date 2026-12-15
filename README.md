@@ -75,6 +75,18 @@ docker compose exec postgres pg_dump -U linktrack linktrack > linktrack-$(date +
 
 Keep `.env` (especially `ENCRYPTION_KEY` and `AUTH_SECRET`) backed up separately and safely. To change `ENCRYPTION_KEY` without losing data, follow the rotation steps in [SECURITY.md](SECURITY.md#rotating-keys).
 
+### Account recovery
+
+LinkTrack has no instance-wide mail sender, so there is no "forgot password" email. If you lose your password, reset it from the server's shell:
+
+```bash
+docker compose run --rm migrate node dist/auth-reset-password.cjs you@example.com
+```
+
+It prints a new random password once, signs the account out on every device and records the reset in the audit log. Sign in with the new password and keep it in your password manager (there is no screen to change it yet). If you also lost your authenticator app and your backup codes, add `--disable-two-factor`, then turn two-factor authentication on again under **Security**. From a source checkout, run `pnpm auth:reset-password you@example.com` instead.
+
+Anyone who can run commands on the server can reset any account this way, so keep shell and Docker access restricted.
+
 ### Sending email from your own domain
 
 Email sending arrives in the next release. When you send from a custom domain, set up **SPF**, **DKIM** and **DMARC** records with your mail provider, or your promos will land in spam. LinkTrack keeps volumes low and messages personal, and it adds a one-click unsubscribe header to every email.

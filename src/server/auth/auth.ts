@@ -5,6 +5,12 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { env } from "@/lib/env";
 import { AUTH_COOKIE_PREFIX, SIGNUP_CLOSED_CODE } from "@/server/auth/constants";
+import {
+  hashPassword,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  verifyPassword,
+} from "@/server/auth/password";
 import { logger } from "@/lib/logger";
 import { db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
@@ -23,9 +29,12 @@ function createAuth() {
     database: drizzleAdapter(db(), { provider: "pg", schema }),
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 12,
-      maxPasswordLength: 128,
+      minPasswordLength: PASSWORD_MIN_LENGTH,
+      maxPasswordLength: PASSWORD_MAX_LENGTH,
       autoSignIn: true,
+      // Better Auth's defaults, named here so `pnpm auth:reset-password` is
+      // guaranteed to use the same hasher as sign-in.
+      password: { hash: hashPassword, verify: verifyPassword },
     },
     advanced: {
       cookiePrefix: AUTH_COOKIE_PREFIX,

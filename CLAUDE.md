@@ -120,6 +120,8 @@ pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist
 docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack
+pnpm auth:reset-password <email>               # print a new random password for an account, sign it out everywhere (--disable-two-factor also turns 2FA off)
+docker compose run --rm migrate node dist/auth-reset-password.cjs <email>  # same, in the Docker stack
 ```
 
 There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.

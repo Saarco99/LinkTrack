@@ -30,6 +30,7 @@ In place today:
 
 - **Auth.** Passwords of 12 to 128 characters, optional TOTP two-factor authentication with backup codes, rate limits on sign-in, sign-up and code checks, and secure cookies when `APP_URL` uses https. TOTP secrets and backup codes are encrypted by Better Auth with `AUTH_SECRET`.
 - **Closed sign-up.** Only the first account can sign up unless the owner sets `ALLOW_SIGNUP=true`.
+- **Account recovery from the shell only.** There is no password reset by email. `pnpm auth:reset-password <email>` (Docker: `docker compose run --rm migrate node dist/auth-reset-password.cjs <email>`) sets a random 192-bit password, prints it once to the terminal and never logs it, signs out every session, and writes an audit entry in each of the user's workspaces. `--disable-two-factor` also removes the user's TOTP secret and backup codes. Shell or Docker access to the server therefore means control of every account: restrict it accordingly.
 - **Logs** redact listening tokens, SoundCloud secret-link tokens, URL query strings, credentials in URLs and email addresses.
 - **No third parties.** No analytics or trackers, and no telemetry from LinkTrack. Better Auth telemetry is explicitly disabled.
 - **Encryption at rest.** AES-256-GCM with a key id on every value, sub-keys derived per purpose with HKDF, blind indexes for values that must be matched, and a re-encryption command for key rotation (below). The fields that use it (mail credentials, secret links, opt-outs) are filled once those features ship.

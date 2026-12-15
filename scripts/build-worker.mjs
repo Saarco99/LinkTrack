@@ -8,6 +8,7 @@ await build({
     worker: "worker/index.ts",
     migrate: "src/server/db/migrate.ts",
     "keys-rotate": "src/server/cli/keys-rotate.ts",
+    "auth-reset-password": "src/server/cli/auth-reset-password.ts",
   },
   outdir: "dist",
   outExtension: { ".js": ".cjs" },
