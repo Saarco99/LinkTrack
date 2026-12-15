@@ -59,7 +59,7 @@ docker compose logs -f web worker # logs (tokens and emails are redacted)
 docker compose pull && docker compose up -d --build   # update after git pull
 ```
 
-For a public instance, put LinkTrack behind a reverse proxy with HTTPS (for example Caddy or Traefik), and serve it from your own domain. Listening links on your own domain look more trustworthy and help email deliverability.
+For a public instance, put LinkTrack behind a reverse proxy with HTTPS (for example Caddy or Traefik), and serve it from your own domain. Listening links on your own domain look more trustworthy and help email deliverability. The reverse proxy must set `X-Forwarded-For`: the rate limits on listening pages count requests per client address, and they read it from that header.
 
 ### Configuration
 
