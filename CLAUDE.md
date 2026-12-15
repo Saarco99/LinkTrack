@@ -36,8 +36,8 @@ These override any feature request. If a task conflicts with one, stop and expla
 | Concern | Choice | Notes |
 |---|---|---|
 | Language | TypeScript, `strict: true` | No `any` without a comment that explains why |
-| Framework | Next.js (App Router) | Server Components by default; Server Actions for mutations |
-| Package manager | pnpm | Node version in `.nvmrc` (current LTS) |
+| Framework | Next.js (App Router) | Server Components by default; Server Actions for mutations. Next.js 16 differs from older versions: read the docs bundled in `node_modules/next/dist/docs/` before relying on memory |
+| Package manager | pnpm | Node version in `.nvmrc` (current LTS). Node 25+ has no corepack: install pnpm with `npm install -g pnpm` |
 | Database | PostgreSQL 16+ | |
 | ORM / migrations | Drizzle ORM + drizzle-kit | Migrations are committed. Never edit a migration that has been merged |
 | Auth | Better Auth | Email + password, TOTP 2FA |
@@ -96,24 +96,31 @@ Adding a channel means adding an adapter. It never means changing campaign logic
 
 ## 5. Commands
 
-> The repo starts empty. Keep this section accurate as the project grows. If a command changes, update it here in the same commit.
+> Keep this section accurate as the project grows. If a command changes, update it here in the same commit.
 
 ```bash
-pnpm install              # install deps
-pnpm dev                  # web app on http://localhost:3000
-pnpm worker:dev           # background worker (separate terminal)
-pnpm db:generate          # generate a migration from schema changes
-pnpm db:migrate           # apply migrations
-pnpm db:seed              # load demo data (fictional artists and contacts only)
-pnpm lint                 # ESLint
-pnpm typecheck            # tsc --noEmit
-pnpm test                 # Vitest
-pnpm test:e2e             # Playwright
-pnpm format               # Prettier write
-docker compose up -d      # full self-hosted stack
+pnpm install                                   # install deps (pnpm 12, Node 26)
+docker compose -f docker-compose.dev.yml up -d # dev Postgres + Mailpit (set DEV_POSTGRES_PORT if 5432 is taken)
+pnpm dev                                       # web app on http://localhost:3000 (reads .env)
+pnpm worker:dev                                # background worker with reload (separate terminal)
+pnpm db:generate --name <name>                 # generate a SQL migration from schema changes
+pnpm db:migrate                                # apply migrations to DATABASE_URL
+pnpm db:studio                                 # browse the database (drizzle-kit studio)
+pnpm lint                                      # ESLint
+pnpm typecheck                                 # next typegen + tsc --noEmit
+pnpm test                                      # Vitest unit tests
+pnpm test:e2e                                  # Playwright; recreates the linktrack_e2e database each run
+E2E_EXTERNAL_BASE_URL=http://localhost:3000 pnpm test:e2e  # same suite against a running, empty instance
+pnpm format                                    # Prettier write (format:check in CI)
+pnpm build                                     # Next.js standalone build
+pnpm start                                     # run the standalone build (reads .env)
+pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist/worker.cjs)
+docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
 ```
 
-Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMTP/IMAP server. Never send real emails from tests or seeds.
+There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the Phase 1 data model.
+
+Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMTP server with a web UI at http://localhost:8025. Mailpit has **no IMAP** (only POP3), so IMAP reply detection needs another test server; see `docs/PROJECT_CONTEXT.md` §3.3. Never send real emails from tests or seeds.
 
 ## 6. Coding conventions
 

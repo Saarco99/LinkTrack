@@ -60,13 +60,23 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - Personal-looking emails do best: short, plain text or light HTML, one link, **no attachments**, no tracking pixel by default.
 - The listening-link domain affects deliverability. Recommend serving LinkTrack from the artist's own domain, not a shared or free subdomain.
 
+**Local testing (checked 2026-12-15).** Mailpit v1.35.1 provides SMTP, POP3 and a web UI/API, but **no IMAP** (`mailpit --help` lists only `--pop3*` options). It covers sending tests. IMAP reply detection (ImapFlow) needs a test server that speaks IMAP, for example GreenMail (`greenmail/standalone`, SMTP + IMAP + POP3). ⚠️ Evaluate in Phase 1 before writing reply-detection tests.
+
 ### 3.4 Dropbox
 - Shared links (`?dl=0`) open a preview page. For a direct file, use `?raw=1` (inline stream) or `?dl=1` (download).
 - Shared links have **bandwidth limits** per plan. A popular promo can exhaust them, so show a warning in the UI. ⚠️ Check Dropbox's current limits before documenting numbers.
 - Stream through an HTML5 `<audio>` element and measure listen depth with `timeupdate`, `ended` and `play`.
 - Future: self-hosted upload to S3-compatible storage (MinIO for self-hosters) with signed short-lived URLs. This is better for leak control and per-recipient watermarking.
 
-### 3.5 Instagram (future)
+### 3.5 Toolchain facts (checked 2026-12-15)
+- **Node.js 26** is the active LTS. Node 25+ **no longer bundles corepack**: install pnpm with `npm install -g pnpm@<version>` (also in the Dockerfile).
+- **pnpm 12** blocks dependency install scripts unless `pnpm-workspace.yaml#allowBuilds` decides each one, and by default refuses versions published **less than 24 hours ago** (`minimumReleaseAge`). When a fresh version is refused, pin an older one; do not add a `minimumReleaseAgeExclude` entry without a reason.
+- **TypeScript 7** (native compiler) is the latest, but `typescript-eslint` and `eslint-config-next` 16.5 support only `<6.1`. We pin 6.0.x.
+- **Next.js 16.5**: `middleware.ts` is now `proxy.ts`. With Cache Components, reading cookies or headers outside `<Suspense>` fails the build, and `next start` does not support `output: "standalone"` (use `node .next/standalone/server.js`). By default `next dev` writes `AGENTS.md` (`agentRules`, `experimental.agentUpgrade`); both are off in `next.config.ts`.
+- **Next.js telemetry** is on by default for `next dev` and `next build`. `NEXT_TELEMETRY_DISABLED=1` turns it off and is read from `.env` (checked in `next/dist/telemetry/storage.js`). `.env.example`, the Dockerfile and CI set it.
+- **Better Auth 1.7** telemetry is off by default (it turns on only with `telemetry.enabled` or `BETTER_AUTH_TELEMETRY=true`). The auth config sets `telemetry: { enabled: false }` explicitly. TOTP secrets and backup codes are stored encrypted with the auth secret.
+
+### 3.6 Instagram (future)
 - DMs through the official API work only for Business/Creator accounts replying to users who messaged first. Cold outreach is not supported. **Assisted queue only** if this channel is added.
 
 ## 4. Tracking design (and the traps)
@@ -152,18 +162,28 @@ SoundCloud and Trackstack assisted queues (keyboard-driven) · AI draft openers 
 **Phase 3 — Protection and scale**
 Self-hosted audio upload (S3/MinIO) with signed URLs · optional per-recipient audio watermark · Gmail API adapter · multi-user workspaces (label mode) · Instagram assisted channel · advanced analytics (channel and template performance).
 
-## 9. Environment variables (draft)
+## 9. Environment variables
+
+In use (Phase 0; the source of truth is `src/lib/env.ts` and `.env.example`):
 
 ```
 DATABASE_URL=                 # required
 APP_URL=                      # required, public base URL (used in listening links)
-AUTH_SECRET=                  # required
+AUTH_SECRET=                  # required, ≥ 32 chars
 ENCRYPTION_KEY=               # required, 32-byte base64; encrypts channel credentials and secret links
+ALLOW_SIGNUP=false            # optional; see §10.1 item 4
+LOG_LEVEL=info                # optional
+POSTGRES_PASSWORD=            # docker-compose.yml only (POSTGRES_USER, POSTGRES_DB, WEB_PORT optional)
+DEV_POSTGRES_PORT=            # docker-compose.dev.yml only
+```
+
+Planned (added with the feature that reads them):
+
+```
 ANTHROPIC_API_KEY=            # optional; enables AI drafts
 GOOGLE_CLIENT_ID= / GOOGLE_CLIENT_SECRET=   # optional; Gmail API adapter (Phase 3)
 S3_ENDPOINT= / S3_BUCKET= / S3_ACCESS_KEY= / S3_SECRET_KEY=   # optional; uploads (Phase 3)
-DEFAULT_DAILY_SEND_CAP=50     # optional
-LOG_LEVEL=info                # optional
+DEFAULT_DAILY_SEND_CAP=50     # optional (Phase 1)
 ```
 Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in env, so artists can connect accounts from the UI.
 
