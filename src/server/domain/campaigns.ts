@@ -75,3 +75,36 @@ export function recipientBlock(candidate: {
   if (candidate.email === null) return "no_email";
   return null;
 }
+
+/** Fields of the preset form, in form order. */
+export const PRESET_FIELDS = [
+  "name",
+  "listName",
+  "channelAccountId",
+  "subject",
+  "body",
+  "linkExpiryDays",
+  "allowDownload",
+  "autoDraftOnNewTrack",
+] as const;
+
+const checkbox = z
+  .literal("on", { error: "invalidChoice" })
+  .optional()
+  .transform((value) => value === "on");
+
+/**
+ * A campaign preset: everything a campaign needs except the track. Without a
+ * list, the artist picks recipients each time.
+ */
+export const campaignPresetSchema = z.object({
+  name: requiredText(campaignLimits.name),
+  listName: z.string().max(50, { error: "tooLong" }).optional(),
+  channelAccountId: z.uuid({ error: "invalidChoice" }),
+  subject: requiredText(campaignLimits.subject),
+  body: requiredText(campaignLimits.body),
+  linkExpiryDays: campaignSettingsSchema.shape.linkExpiryDays,
+  allowDownload: checkbox,
+  autoDraftOnNewTrack: checkbox,
+});
+export type CampaignPresetInput = z.infer<typeof campaignPresetSchema>;

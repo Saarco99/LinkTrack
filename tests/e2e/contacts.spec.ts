@@ -62,6 +62,8 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(rows.filter({ hasText: "Theo Example" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Clear filters" }).click();
+  // Typing before the cleared page loads would submit the old list filter too.
+  await expect(page).toHaveURL(/\/contacts$/);
   await page.getByLabel("Search by name, email or link").fill("theo");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(rows.filter({ hasText: "Theo Example" })).toBeVisible();

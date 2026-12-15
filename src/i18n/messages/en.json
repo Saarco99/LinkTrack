@@ -222,6 +222,15 @@
         "soundcloud_unreachable": "SoundCloud did not answer. Try again in a moment.",
         "track_not_found": "This track no longer exists."
       }
+    },
+    "send": {
+      "heading": "Send this track",
+      "noPresets": "Save a preset to send a track to the same people in one click.",
+      "createPreset": "Create a preset",
+      "withPreset": "Send to {preset}",
+      "custom": "Or start a campaign from scratch",
+      "drafted": "{count, plural, one {A campaign was drafted from your preset.} other {# campaigns were drafted from your presets.}} Review and approve the messages before anything is sent.",
+      "review": "Go to campaigns"
     }
   },
   "profile": {
@@ -616,6 +625,33 @@
       "notContactable": {
         "opted_out": "Opted out: this message cannot be approved.",
         "do_not_contact": "Marked do not contact: this message cannot be approved."
+      }
+    },
+    "presetsButton": "Presets",
+    "presets": {
+      "title": "Presets",
+      "description": "A preset remembers who you send to and what you write. Use it from any track to get a campaign with every message drafted, ready for you to review and approve.",
+      "new": "New preset",
+      "backToList": "All presets",
+      "empty": "No presets yet. Create one for the people you send most of your tracks to.",
+      "saved": "Preset saved.",
+      "toList": "Sends to “{list}”",
+      "pickEachTime": "Pick people each time",
+      "autoBadge": "Drafts for every new track",
+      "delete": "Delete preset",
+      "needsAccount": "Connect your email first, so the preset knows where to send from.",
+      "connectEmail": "Connect email",
+      "form": {
+        "name": "Preset name",
+        "nameHint": "For example “Techno DJs” or “Labels”.",
+        "list": "Send to",
+        "pickEachTime": "Pick people each time",
+        "account": "Send from",
+        "linkExpiryDays": "Links expire after (days)",
+        "allowDownload": "Allow downloads",
+        "autoDraft": "Draft a campaign automatically for every new track",
+        "autoDraftHint": "When you add a track, LinkTrack writes every message from this preset. Nothing is sent until you review and approve them.",
+        "save": "Save preset"
       }
     }
   },

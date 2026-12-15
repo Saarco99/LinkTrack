@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { draftCampaignsForNewTrack } from "@/server/repositories/campaign-presets";
 import { TRACK_FIELDS, trackInputSchema } from "@/server/domain/tracks";
 import { deleteTrackAsset, makePrimaryTrackAsset } from "@/server/repositories/track-assets";
 import { createTrack, setTrackArchived, updateTrack } from "@/server/repositories/tracks";
@@ -19,12 +20,14 @@ export async function createTrackAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const { membership } = await requireMember();
+  const { user, membership } = await requireMember();
   const { values, input } = readForm(formData, TRACK_FIELDS);
   const parsed = trackInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   const { id } = await createTrack(membership.workspaceId, parsed.data);
-  redirect(`/tracks/${id}`);
+  // The new-track automation drafts campaigns; the artist still approves them.
+  const drafted = await draftCampaignsForNewTrack(membership.workspaceId, id, user.id);
+  redirect(drafted.length > 0 ? `/tracks/${id}?drafted=${drafted.length}` : `/tracks/${id}`);
 }
 
 export async function updateTrackAction(

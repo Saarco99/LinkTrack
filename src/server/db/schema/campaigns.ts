@@ -63,6 +63,39 @@ export const campaign = pgTable(
   ],
 );
 
+/**
+ * A saved recipe for campaigns: who gets it, from which account, and the
+ * message. With `autoDraftOnNewTrack`, every new track gets a campaign drafted
+ * from it; the artist still approves each message (CLAUDE.md §2.1).
+ */
+export const campaignPreset = pgTable(
+  "campaign_preset",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    name: text().notNull(),
+    /** A contact list (stored as a contact tag). Null: recipients are picked by hand. */
+    listName: text(),
+    channelAccountId: uuid(),
+    subjectTemplate: text().notNull(),
+    bodyTemplate: text().notNull(),
+    linkExpiryDays: integer().notNull().default(30),
+    allowDownload: boolean().notNull().default(false),
+    autoDraftOnNewTrack: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (table) => [
+    unique("campaign_preset_workspace_id_id_key").on(table.workspaceId, table.id),
+    foreignKey({
+      name: "campaign_preset_channel_account_fk",
+      columns: [table.workspaceId, table.channelAccountId],
+      foreignColumns: [channelAccount.workspaceId, channelAccount.id],
+    }),
+    index("campaign_preset_workspace_id_idx").on(table.workspaceId),
+    check("campaign_preset_link_expiry_days_check", sql`${table.linkExpiryDays} between 1 and 365`),
+  ],
+);
+
 export const campaignRecipient = pgTable(
   "campaign_recipient",
   {

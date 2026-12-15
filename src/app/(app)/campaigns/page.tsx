@@ -14,9 +14,14 @@ export default async function CampaignsPage() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">{t("campaigns.title")}</h1>
-        <Link href="/campaigns/new" className={buttonVariants()}>
-          {t("campaigns.new")}
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/campaigns/presets" className={buttonVariants({ variant: "outline" })}>
+            {t("campaigns.presetsButton")}
+          </Link>
+          <Link href="/campaigns/new" className={buttonVariants()}>
+            {t("campaigns.new")}
+          </Link>
+        </div>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <CampaignList />

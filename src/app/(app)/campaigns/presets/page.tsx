@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { requireMember } from "@/server/auth/session";
+import { listPresets } from "@/server/repositories/campaign-presets";
+
+export default async function PresetsPage({ searchParams }: PageProps<"/campaigns/presets">) {
+  const t = await getTranslations();
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
+          ← {t("campaigns.backToList")}
+        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold">{t("campaigns.presets.title")}</h1>
+          <Link href="/campaigns/presets/new" className={buttonVariants()}>
+            {t("campaigns.presets.new")}
+          </Link>
+        </div>
+        <p className="max-w-2xl text-muted-foreground">{t("campaigns.presets.description")}</p>
+      </div>
+      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+        <Presets searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Presets({ searchParams }: Pick<PageProps<"/campaigns/presets">, "searchParams">) {
+  const [{ membership }, params, t] = await Promise.all([
+    requireMember(),
+    searchParams,
+    getTranslations("campaigns.presets"),
+  ]);
+  const presets = await listPresets(membership.workspaceId);
+  return (
+    <>
+      {params.saved === "1" ? (
+        <Alert role="status">
+          <AlertDescription>{t("saved")}</AlertDescription>
+        </Alert>
+      ) : null}
+      {presets.length === 0 ? (
+        <p className="text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {presets.map((preset) => (
+            <li key={preset.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <Link
+                href={`/campaigns/presets/${preset.id}`}
+                className="font-medium hover:underline"
+              >
+                {preset.name}
+              </Link>
+              <span className="text-sm text-muted-foreground">
+                {preset.listName ? t("toList", { list: preset.listName }) : t("pickEachTime")}
+              </span>
+              {preset.autoDraftOnNewTrack ? <Badge>{t("autoBadge")}</Badge> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

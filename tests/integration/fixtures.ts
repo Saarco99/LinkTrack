@@ -6,6 +6,7 @@ import { db } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
   artistProfile,
+  campaignPreset,
   auditLog,
   campaign,
   campaignRecipient,
@@ -118,6 +119,14 @@ export async function createFullTree(workspaceId: string) {
       .values({ workspaceId, trackId, channelAccountId, name: "Promo", linkExpiryDays: 30 })
       .returning({ id: campaign.id }),
   ).id;
+  await database.insert(campaignPreset).values({
+    workspaceId,
+    name: "Techno DJs",
+    listName: "techno",
+    channelAccountId,
+    subjectTemplate: "{{track}}",
+    bodyTemplate: "{{listen_link}}",
+  });
   const recipientId = one(
     await database
       .insert(campaignRecipient)

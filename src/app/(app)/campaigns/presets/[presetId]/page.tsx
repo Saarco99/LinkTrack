@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { requireMember } from "@/server/auth/session";
+import { getPreset } from "@/server/repositories/campaign-presets";
+import { deletePresetAction, savePresetAction } from "../actions";
+import { presetFormOptions } from "../load";
+import { PresetForm } from "../preset-form";
+
+export default async function PresetPage({ params }: PageProps<"/campaigns/presets/[presetId]">) {
+  const t = await getTranslations();
+  return (
+    <>
+      <Link
+        href="/campaigns/presets"
+        className="text-sm text-muted-foreground hover:text-foreground"
+      >
+        ← {t("campaigns.presets.backToList")}
+      </Link>
+      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+        <EditPreset params={params} />
+      </Suspense>
+    </>
+  );
+}
+
+async function EditPreset({ params }: Pick<PageProps<"/campaigns/presets/[presetId]">, "params">) {
+  const [{ presetId }, { membership }, t] = await Promise.all([
+    params,
+    requireMember(),
+    getTranslations("campaigns.presets"),
+  ]);
+  if (!z.uuid().safeParse(presetId).success) notFound();
+  const [preset, options] = await Promise.all([
+    getPreset(membership.workspaceId, presetId),
+    presetFormOptions(membership.workspaceId),
+  ]);
+  if (!preset) notFound();
+  // A list that is empty right now still shows, so saving does not drop it.
+  const lists =
+    preset.listName && !options.lists.some((list) => list.value === preset.listName)
+      ? [{ value: preset.listName, label: preset.listName }, ...options.lists]
+      : options.lists;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">{preset.name}</h1>
+        <form action={deletePresetAction.bind(null, preset.id)}>
+          <Button type="submit" variant="outline">
+            {t("delete")}
+          </Button>
+        </form>
+      </div>
+      <PresetForm
+        action={savePresetAction.bind(null, preset.id)}
+        lists={lists}
+        accounts={options.accounts}
+        initial={{
+          name: preset.name,
+          listName: preset.listName ?? "",
+          channelAccountId: preset.channelAccountId ?? "",
+          subject: preset.subjectTemplate,
+          body: preset.bodyTemplate,
+          linkExpiryDays: String(preset.linkExpiryDays),
+          allowDownload: preset.allowDownload ? "on" : "",
+          autoDraftOnNewTrack: preset.autoDraftOnNewTrack ? "on" : "",
+        }}
+      />
+    </>
+  );
+}

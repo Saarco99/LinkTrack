@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { formatDuration } from "@/server/domain/tracks";
+import { listPresets } from "@/server/repositories/campaign-presets";
 import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
 import {
@@ -17,14 +18,15 @@ import {
   setTrackArchivedAction,
   updateTrackAction,
 } from "../actions";
+import { draftFromPresetAction } from "../../campaigns/presets/actions";
 import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
 
-export default async function TrackPage({ params }: PageProps<"/tracks/[trackId]">) {
+export default async function TrackPage({ params, searchParams }: PageProps<"/tracks/[trackId]">) {
   const t = await getTranslations("common");
   return (
     <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
-      <TrackDetail params={params} />
+      <TrackDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -46,17 +48,23 @@ function formValues(track: TrackDetails): TrackFormValues {
   };
 }
 
-async function TrackDetail({ params }: Pick<PageProps<"/tracks/[trackId]">, "params">) {
-  const [{ trackId }, { membership }, t] = await Promise.all([
+async function TrackDetail({
+  params,
+  searchParams,
+}: Pick<PageProps<"/tracks/[trackId]">, "params" | "searchParams">) {
+  const [{ trackId }, query, { membership }, t] = await Promise.all([
     params,
+    searchParams,
     requireMember(),
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets] = await Promise.all([
+  const [track, assets, presets] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     listTrackAssets(membership.workspaceId, trackId),
+    listPresets(membership.workspaceId),
   ]);
+  const drafted = Number(query.drafted);
   if (!track) notFound();
   const archived = track.archivedAt !== null;
 
@@ -85,6 +93,50 @@ async function TrackDetail({ params }: Pick<PageProps<"/tracks/[trackId]">, "par
           <AlertDescription>{t("archivedNotice")}</AlertDescription>
         </Alert>
       ) : null}
+      {Number.isInteger(drafted) && drafted > 0 ? (
+        <Alert role="status">
+          <AlertDescription>
+            {t("send.drafted", { count: drafted })}{" "}
+            <Link href="/campaigns" className="underline">
+              {t("send.review")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <section aria-labelledby="send-heading" className="flex flex-col gap-3">
+        <h2 id="send-heading" className="text-lg font-medium">
+          {t("send.heading")}
+        </h2>
+        {presets.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("send.noPresets")}{" "}
+            <Link href="/campaigns/presets/new" className="underline">
+              {t("send.createPreset")}
+            </Link>
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {presets.map((preset) => (
+              <li key={preset.id}>
+                <form action={draftFromPresetAction}>
+                  <input type="hidden" name="presetId" value={preset.id} />
+                  <input type="hidden" name="trackId" value={track.id} />
+                  <Button type="submit" variant="secondary">
+                    {t("send.withPreset", { preset: preset.name })}
+                  </Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link
+          href="/campaigns/new"
+          className="self-start text-sm text-muted-foreground hover:text-foreground"
+        >
+          {t("send.custom")}
+        </Link>
+      </section>
 
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
