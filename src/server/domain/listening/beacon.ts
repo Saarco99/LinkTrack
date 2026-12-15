@@ -1,0 +1,117 @@
+import { z } from "zod";
+
+/** Events a listening page reports. Each counts once per session. */
+export const LISTEN_MILESTONES = [
+  "page_view",
+  "play_start",
+  "progress_25",
+  "progress_50",
+  "progress_75",
+  "complete",
+] as const;
+export type ListenMilestone = (typeof LISTEN_MILESTONES)[number];
+
+/** A session can never report more listening than a day of wall-clock time. */
+const MAX_LISTENED_MS = 24 * 60 * 60 * 1000;
+/** Network delay and timer jitter between the page's clock and ours. */
+export const WALL_CLOCK_SLACK_MS = 5000;
+/** Replays within one session count up to the track's length plus 10 % (ADR-0003 §5). */
+export const DURATION_CAP_FACTOR = 1.1;
+
+/**
+ * What the page sends: milestones crossed since the last beacon, and the
+ * session's total listened time so far. Aggregated in the browser, because
+ * the SoundCloud widget reports progress every ~19 ms (PROJECT_CONTEXT §3.1).
+ */
+export const beaconSchema = z.strictObject({
+  /** The signed session id the page received when it rendered. */
+  sid: z.string().max(200),
+  /** `document.visibilityState === "visible"` when the beacon left. */
+  visible: z.boolean(),
+  events: z.array(z.enum(LISTEN_MILESTONES)).max(LISTEN_MILESTONES.length * 2),
+  listenedMs: z.number().int().min(0).max(MAX_LISTENED_MS),
+});
+export type Beacon = z.infer<typeof beaconSchema>;
+
+export interface BeaconContext {
+  sessionExists: boolean;
+  /** Milestones the session already has. */
+  recorded: ReadonlySet<ListenMilestone>;
+  sessionListenedMs: number;
+  /** When the page rendered, from the signed session id. */
+  issuedAt: Date;
+  now: Date;
+  trackDurationMs: number | null;
+}
+
+export type BeaconPlan =
+  | { accepted: false }
+  | {
+      accepted: true;
+      createSession: boolean;
+      /** Milestones to insert, minus repeats and impossible ones. */
+      newEvents: ListenMilestone[];
+      /** The session's listened time after this beacon. Only ever goes up. */
+      listenedMs: number;
+      listenedDeltaMs: number;
+    };
+
+const NEEDS_PLAY: ReadonlySet<ListenMilestone> = new Set([
+  "progress_25",
+  "progress_50",
+  "progress_75",
+  "complete",
+]);
+
+/**
+ * Decides what a beacon may record (ADR-0002 §4–§6, ADR-0003 §5):
+ * - a session starts only with a page view from a visible tab;
+ * - milestones count once per session, and progress or completion without a
+ *   play start is an impossible sequence and is dropped;
+ * - listened time only goes up, is refused when it exceeds the wall-clock time
+ *   since the page rendered, and is capped at the track's length plus 10 %.
+ */
+export function planBeacon(
+  beacon: Pick<Beacon, "visible" | "events" | "listenedMs">,
+  context: BeaconContext,
+): BeaconPlan {
+  const requested = new Set(beacon.events);
+  const createSession = !context.sessionExists;
+  if (createSession && !(beacon.visible && requested.has("page_view"))) {
+    return { accepted: false };
+  }
+
+  const played = context.recorded.has("play_start") || requested.has("play_start");
+  const newEvents = LISTEN_MILESTONES.filter(
+    (event) =>
+      requested.has(event) && !context.recorded.has(event) && (played || !NEEDS_PLAY.has(event)),
+  );
+
+  let listenedMs = context.sessionListenedMs;
+  const wallClockMs = context.now.getTime() - context.issuedAt.getTime() + WALL_CLOCK_SLACK_MS;
+  if (played && beacon.listenedMs <= wallClockMs) {
+    const cap =
+      context.trackDurationMs === null
+        ? Number.POSITIVE_INFINITY
+        : Math.floor(context.trackDurationMs * DURATION_CAP_FACTOR);
+    listenedMs = Math.max(listenedMs, Math.min(beacon.listenedMs, cap));
+  }
+
+  return {
+    accepted: true,
+    createSession,
+    newEvents,
+    listenedMs,
+    listenedDeltaMs: listenedMs - context.sessionListenedMs,
+  };
+}
+
+/** Listen depth as the dashboard shows it: the furthest milestone reached. */
+export function depthPercent(events: Iterable<ListenMilestone>): number {
+  const reached = new Set(events);
+  if (reached.has("complete")) return 100;
+  if (reached.has("progress_75")) return 75;
+  if (reached.has("progress_50")) return 50;
+  if (reached.has("progress_25")) return 25;
+  return 0;
+}
