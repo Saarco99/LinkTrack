@@ -25,3 +25,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Artist profile page: artist name, short bio, signature and links (SoundCloud, Instagram, Spotify, Beatport, Bandcamp, website).
 - Track library: create, edit and archive tracks with version, credit, status, release date, BPM, key, genre, length, highlight point, artwork link and private notes.
 - Private audio links per track: SoundCloud secret links and Dropbox shared links, checked when added, stored encrypted and only ever shown shortened. The first streamable link plays on listening pages; another can take its place.
+- Account recovery from the shell: `pnpm auth:reset-password <email>` prints a new random password once, signs the account out everywhere and writes an audit entry. `--disable-two-factor` also turns 2FA off for an owner who lost their authenticator and backup codes.
