@@ -124,7 +124,9 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - **Timing:** recipient's local weekday morning. Avoid weekends and big festival or conference weeks for labels.
 - **Never** mass-CC, send the same track twice to the same person within the cooldown, or keep sending after an opt-out.
 
-## 6. Data model (draft — refine in an ADR before Phase 1)
+## 6. Data model (draft)
+
+The Phase 1 model is specified in [ADR-0003](adr/0003-data-model.md) (proposed 2026-12-15). Where they differ, the ADR wins. This draft stays as the original sketch.
 
 ```
 Workspace(id, name, settings)
