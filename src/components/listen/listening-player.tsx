@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { Button } from "@/components/ui/button";
 import { SOUNDCLOUD_WIDGET_API_URL } from "@/lib/soundcloud-widget";
 import { ListenTracker } from "./listen-tracker";
@@ -10,7 +11,9 @@ import { ListenTracker } from "./listen-tracker";
 const FLUSH_INTERVAL_MS = 10_000;
 
 type Player =
-  { kind: "soundcloud"; src: string } | { kind: "audio"; src: string } | { kind: "none" };
+  | { kind: "soundcloud"; src: string }
+  | { kind: "audio"; src: string; peaks: number[] | null; durationMs: number | null }
+  | { kind: "none" };
 
 interface ProgressEvent {
   currentPosition: number;
@@ -147,20 +150,34 @@ export function ListeningPlayer({
   }
   if (player.kind === "audio") {
     return (
-      <AudioPlayer src={player.src} tracker={tracker} trackName={trackName} highlight={highlight} />
+      <WaveformPlayer
+        src={player.src}
+        title={trackName}
+        peaks={player.peaks}
+        durationMs={player.durationMs}
+        highlightSeconds={highlight?.seconds ?? null}
+        highlightLabel={highlight?.label}
+        onPlay={(positionMs) => tracker.play(positionMs, Date.now())}
+        onProgress={(positionMs, durationMs) =>
+          tracker.progress(positionMs, durationMs, Date.now())
+        }
+        onSeek={(positionMs) => tracker.seek(positionMs, Date.now())}
+        onPause={() => tracker.pause()}
+        onEnded={() => tracker.finish()}
+      />
     );
   }
   return <p className="text-sm text-muted-foreground">{t("noAudio")}</p>;
 }
 
-interface PlayerProps {
+interface SoundCloudPlayerProps {
   src: string;
   tracker: ListenTracker;
   trackName: string;
   highlight: { seconds: number; label: string } | null;
 }
 
-function SoundCloudPlayer({ src, tracker, trackName, highlight }: PlayerProps) {
+function SoundCloudPlayer({ src, tracker, trackName, highlight }: SoundCloudPlayerProps) {
   const t = useTranslations("listen.player");
   const frame = useRef<HTMLIFrameElement>(null);
   const [widget, setWidget] = useState<SoundCloudWidget | null>(null);
@@ -217,72 +234,6 @@ function SoundCloudPlayer({ src, tracker, trackName, highlight }: PlayerProps) {
               widget?.play();
             }}
           >
-            {t("bestMoment", { time: highlight.label })}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function AudioPlayer({ src, tracker, trackName, highlight }: PlayerProps) {
-  const t = useTranslations("listen.player");
-  const audio = useRef<HTMLAudioElement>(null);
-  const [failed, setFailed] = useState(false);
-  const positionMs = (element: HTMLAudioElement) => element.currentTime * 1000;
-  const durationMs = (element: HTMLAudioElement) =>
-    Number.isFinite(element.duration) ? element.duration * 1000 : 0;
-
-  const jumpToHighlight = () => {
-    const element = audio.current;
-    if (!element || !highlight) return;
-    // With preload="none" nothing is loaded yet; seek once the length is known.
-    if (element.readyState >= HTMLMediaElement.HAVE_METADATA) {
-      element.currentTime = highlight.seconds;
-    } else {
-      element.addEventListener(
-        "loadedmetadata",
-        () => {
-          element.currentTime = highlight.seconds;
-        },
-        { once: true },
-      );
-    }
-    element.play().catch(() => setFailed(true));
-  };
-
-  return (
-    <div className="flex flex-col gap-3">
-      <audio
-        ref={audio}
-        src={src}
-        controls
-        // Nothing is fetched (or counted against the audio host's bandwidth)
-        // until the listener presses play.
-        preload="none"
-        aria-label={t("audioLabel", { track: trackName })}
-        className="w-full"
-        onPlay={(event) => tracker.play(positionMs(event.currentTarget), Date.now())}
-        onTimeUpdate={(event) =>
-          tracker.progress(
-            positionMs(event.currentTarget),
-            durationMs(event.currentTarget),
-            Date.now(),
-          )
-        }
-        onSeeked={(event) => tracker.seek(positionMs(event.currentTarget), Date.now())}
-        onPause={() => tracker.pause()}
-        onEnded={() => tracker.finish()}
-        onError={() => setFailed(true)}
-      />
-      {failed ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t("audioError")}
-        </p>
-      ) : null}
-      {highlight ? (
-        <div>
-          <Button type="button" variant="outline" onClick={jumpToHighlight}>
             {t("bestMoment", { time: highlight.label })}
           </Button>
         </div>

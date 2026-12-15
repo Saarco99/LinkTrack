@@ -32,6 +32,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-waveform-played: var(--waveform-played);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -48,6 +49,10 @@
 }
 
 :root {
+  /* Audio player: played part, the rest, and the hover preview. */
+  --waveform-played: oklch(0.66 0.2 41);
+  --waveform-unplayed: oklch(0.8 0 0);
+  --waveform-hover: oklch(0.75 0.12 41);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -83,6 +88,9 @@
 }
 
 .dark {
+  --waveform-played: oklch(0.72 0.19 45);
+  --waveform-unplayed: oklch(0.45 0 0);
+  --waveform-hover: oklch(0.58 0.12 45);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

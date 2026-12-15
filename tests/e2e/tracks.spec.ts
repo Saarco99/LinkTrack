@@ -10,7 +10,7 @@ const DROPBOX_LINK =
   "https://www.dropbox.com/scl/fi/e2e123/night-drive.wav?rlkey=e2e-secret-rlkey&dl=0";
 
 test("an artist adds a track and a private Dropbox link", async ({ page }) => {
-  await signInAsNewMember(page);
+  await signInAsNewMember(page, { ownWorkspace: true });
   await page.getByRole("link", { name: "Tracks" }).click();
   await page.getByRole("link", { name: "New track" }).click();
 
@@ -50,17 +50,17 @@ test("an artist adds a track and a private Dropbox link", async ({ page }) => {
   expect(await page.content()).not.toContain("e2e-secret-rlkey");
 
   await page.getByRole("link", { name: "All tracks" }).click();
-  const row = page.getByRole("row", { name: /Night Drive/ });
-  await expect(row).toContainText("Extended Mix");
-  await expect(row).toContainText("1 link");
+  const card = page.getByRole("listitem").filter({ hasText: "Night Drive" });
+  await expect(card).toContainText("Extended Mix");
+  await expect(card).toContainText("1 link");
 
-  await row.getByRole("link", { name: "Night Drive" }).click();
+  await card.getByRole("link", { name: /Night Drive/ }).click();
   await page.getByRole("button", { name: "Archive track" }).click();
   await expect(page.getByText("This track is archived.")).toBeVisible();
   await page.getByRole("link", { name: "All tracks" }).click();
-  await expect(page.getByRole("row", { name: /Night Drive/ })).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: "Night Drive" })).toHaveCount(0);
   await page.getByRole("link", { name: "Show archived tracks" }).click();
-  await expect(page.getByRole("row", { name: /Night Drive/ })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Night Drive" })).toBeVisible();
 });
 
 test("an artist saves the profile used in messages", async ({ page }) => {

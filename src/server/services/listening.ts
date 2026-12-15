@@ -39,6 +39,7 @@ import {
   type FeedbackView,
   type ListenPageContent,
 } from "@/server/repositories/listen-links";
+import { getTrackAudio } from "@/server/repositories/track-audio";
 import { isWorkspaceMember } from "./workspaces";
 
 const log = logger.child({ component: "listening" });
@@ -106,7 +107,9 @@ export async function isArtistVisitor(headers: Headers, workspaceId: string): Pr
 }
 
 export type ListenPlayer =
-  { kind: "soundcloud"; src: string } | { kind: "audio"; src: string } | { kind: "none" };
+  | { kind: "soundcloud"; src: string }
+  | { kind: "audio"; src: string; peaks: number[] | null; durationMs: number | null }
+  | { kind: "none" };
 
 export interface ListeningPage {
   /** Signed; the page sends it back with every beacon. */
@@ -123,7 +126,9 @@ export interface ListeningPage {
 
 function playerFor(token: string, asset: Awaited<ReturnType<typeof getStreamAsset>>): ListenPlayer {
   if (!asset) return { kind: "none" };
-  if (asset.kind === "dropbox") return { kind: "audio", src: `/l/${token}/audio` };
+  if (asset.kind === "dropbox") {
+    return { kind: "audio", src: `/l/${token}/audio`, peaks: null, durationMs: null };
+  }
   if (!asset.soundcloudTrackId) return { kind: "none" };
   let secretToken: string | null = null;
   if (asset.kind === "soundcloud_secret") {
@@ -156,7 +161,8 @@ export async function loadListeningPage(
     isArtistVisitor(headers, link.workspaceId),
   ]);
   if (!content) return null;
-  const [streamAsset, downloadAsset] = await Promise.all([
+  const [upload, streamAsset, downloadAsset] = await Promise.all([
+    getTrackAudio(link.workspaceId, content.trackId),
     getStreamAsset(link.workspaceId, content.trackId),
     link.allowDownload ? getDownloadAsset(link.workspaceId, content.trackId) : null,
   ]);
@@ -165,7 +171,15 @@ export async function loadListeningPage(
     sessionId: signListenSession(link.id, now),
     firstName: recipient ? deriveFirstName(recipient) : null,
     content: publicContent,
-    player: playerFor(token, streamAsset),
+    // An uploaded file comes first: it plays in LinkTrack's own player, with no third party.
+    player: upload
+      ? {
+          kind: "audio",
+          src: `/l/${token}/audio`,
+          peaks: upload.peaks,
+          durationMs: upload.durationMs,
+        }
+      : playerFor(token, streamAsset),
     downloadAvailable: downloadAsset !== null,
     feedback,
     artistPreview,

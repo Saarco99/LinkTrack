@@ -10,6 +10,7 @@ import { requireMember } from "@/server/auth/session";
 import { formatDuration } from "@/server/domain/tracks";
 import { listPresets } from "@/server/repositories/campaign-presets";
 import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
+import { getTrackAudio } from "@/server/repositories/track-audio";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
 import {
   addTrackAssetAction,
@@ -21,6 +22,7 @@ import {
 import { draftFromPresetAction } from "../../campaigns/presets/actions";
 import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
+import { AudioUpload } from "./audio-upload";
 
 export default async function TrackPage({ params, searchParams }: PageProps<"/tracks/[trackId]">) {
   const t = await getTranslations("common");
@@ -59,10 +61,11 @@ async function TrackDetail({
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets, presets] = await Promise.all([
+  const [track, assets, presets, audio] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     listTrackAssets(membership.workspaceId, trackId),
     listPresets(membership.workspaceId),
+    getTrackAudio(membership.workspaceId, trackId),
   ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
@@ -103,6 +106,34 @@ async function TrackDetail({
           </AlertDescription>
         </Alert>
       ) : null}
+
+      <section aria-labelledby="audio-heading" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="audio-heading" className="text-lg font-medium">
+            {t("audio.heading")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("audio.description")}</p>
+        </div>
+        <AudioUpload
+          trackId={track.id}
+          trackTitle={track.title}
+          audio={
+            audio && {
+              id: audio.id,
+              originalName: audio.originalName,
+              contentType: audio.contentType,
+              sizeBytes: audio.sizeBytes,
+              durationMs: audio.durationMs,
+              peaks: audio.peaks,
+            }
+          }
+          highlight={
+            track.highlightSeconds === null
+              ? null
+              : { seconds: track.highlightSeconds, label: formatDuration(track.highlightSeconds) }
+          }
+        />
+      </section>
 
       <section aria-labelledby="send-heading" className="flex flex-col gap-3">
         <h2 id="send-heading" className="text-lg font-medium">

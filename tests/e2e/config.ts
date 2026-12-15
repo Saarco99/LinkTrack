@@ -1,6 +1,9 @@
 // Settings shared by playwright.config.ts, the global setup and the spec helpers.
 // The e2e suite owns its own database and wipes it on every run, so it never
 // touches dev data.
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 const port = process.env.DEV_POSTGRES_PORT ?? "5432";
 
 // Overridable so two checkouts can run the suite at the same time.
@@ -18,3 +21,6 @@ export const E2E_AUTH_SECRET =
 // Encrypts stored links in the e2e database; specs that seed assets need it too.
 export const E2E_ENCRYPTION_KEY =
   process.env.E2E_ENCRYPTION_KEY ?? Buffer.alloc(32, 1).toString("base64");
+
+// Uploaded audio from the specs, outside the repository's own data folder.
+export const E2E_UPLOADS_DIR = path.join(tmpdir(), `linktrack-e2e-uploads-${E2E_PORT}`);

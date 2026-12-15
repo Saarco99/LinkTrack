@@ -30,7 +30,9 @@ test("a recipient opens their link and sends feedback", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Night Drive");
   await expect(page.getByText("Hi Avery, this track was sent to you personally.")).toBeVisible();
-  await expect(page.getByLabel("Audio player for Night Drive (Extended Mix)")).toBeVisible();
+  await expect(
+    page.getByRole("slider", { name: "Position in Night Drive (Extended Mix)" }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Jump to the best moment (2:15)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Privacy notice" })).toBeVisible();

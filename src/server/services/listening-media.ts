@@ -14,7 +14,9 @@ import {
   getStreamAsset,
   type StoredAsset,
 } from "@/server/repositories/listen-links";
+import { getTrackAudio } from "@/server/repositories/track-audio";
 import { openListenLink } from "./listening";
+import { audioResponse } from "./track-audio";
 
 const log = logger.child({ component: "listening-media" });
 
@@ -148,6 +150,8 @@ export async function streamAudio(
   if (!link) return unavailableResponse();
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
   if (!linkTrack) return unavailableResponse();
+  const upload = await getTrackAudio(link.workspaceId, linkTrack.trackId);
+  if (upload) return audioResponse(upload, input.range);
   return relayAsset(
     await getStreamAsset(link.workspaceId, linkTrack.trackId),
     input,

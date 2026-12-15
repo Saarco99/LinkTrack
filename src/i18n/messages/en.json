@@ -136,12 +136,6 @@
     "showArchived": "Show archived tracks",
     "showActive": "Show active tracks",
     "archivedHeading": "Archived tracks",
-    "columns": {
-      "title": "Title",
-      "status": "Status",
-      "releaseDate": "Release date",
-      "links": "Audio links"
-    },
     "status": {
       "unreleased": "Unreleased",
       "scheduled": "Scheduled",
@@ -231,7 +225,29 @@
       "custom": "Or start a campaign from scratch",
       "drafted": "{count, plural, one {A campaign was drafted from your preset.} other {# campaigns were drafted from your presets.}} Review and approve the messages before anything is sent.",
       "review": "Go to campaigns"
-    }
+    },
+    "audio": {
+      "heading": "Audio",
+      "description": "Upload the track as a WAV or MP3. It plays here and on each recipient’s private listening page, so you can see who listened and for how long.",
+      "drop": "Choose a file or drop it here",
+      "formats": "WAV or MP3, up to 300 MB",
+      "replace": "Replace file",
+      "remove": "Remove",
+      "removeConfirm": "Remove this audio file? Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
+      "fileInfo": "{name} · {size} MB",
+      "uploading": "Upload progress",
+      "progress": "Uploading… {percent}%",
+      "processing": "Almost done…",
+      "errors": {
+        "not_audio": "This file is not a WAV or MP3. Export the track as WAV or MP3 and try again.",
+        "too_large": "This file is larger than 300 MB. Try an MP3, or a shorter WAV.",
+        "empty": "The file is empty. Choose the file again.",
+        "not_found": "This track no longer exists.",
+        "failed": "The upload did not finish. Check your connection and try again."
+      },
+      "add": "Add audio"
+    },
+    "releases": "Out {date}"
   },
   "profile": {
     "title": "Artist profile",
@@ -834,9 +850,7 @@
     "player": {
       "heading": "Listen",
       "soundcloudTitle": "SoundCloud player for {track}",
-      "audioLabel": "Audio player for {track}",
       "noAudio": "The audio is not available right now. Please try again later.",
-      "audioError": "The audio could not be loaded. Please try again later.",
       "bestMoment": "Jump to the best moment ({time})"
     },
     "download": {
@@ -886,5 +900,13 @@
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
     }
+  },
+  "player": {
+    "play": "Play {track}",
+    "pause": "Pause {track}",
+    "position": "Position in {track}",
+    "positionText": "{current} of {total}",
+    "error": "The audio could not be played. Please try again later.",
+    "bestMoment": "Jump to the best moment ({time})"
   }
 }

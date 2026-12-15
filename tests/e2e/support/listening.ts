@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { encrypt } from "@/server/crypto/encryption";
 import { createKeyring } from "@/server/crypto/keyring";
 import { generateListenToken } from "@/server/crypto/tokens";
@@ -57,36 +57,7 @@ export async function seedListenLink(state: "open" | "revoked" = "open"): Promis
         ),
       ],
     );
-    const email = `avery-${randomUUID()}@example.com`;
-    const contactId = await one(
-      `insert into contact (workspace_id, name, email, email_normalized)
-       values ($1, 'Avery Quinn', $2, $2) returning id`,
-      [workspaceId, email],
-    );
-    const campaignId = await one(
-      `insert into campaign (workspace_id, track_id, name, link_expiry_days)
-       values ($1, $2, 'Night Drive promo', 30) returning id`,
-      [workspaceId, trackId],
-    );
-    const recipientId = await one(
-      `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
-       values ($1, $2, $3, 'email') returning id`,
-      [workspaceId, campaignId, contactId],
-    );
-    const now = Date.now();
-    const linkId = await one(
-      `insert into listen_link
-         (workspace_id, campaign_recipient_id, token_hash, token_issued_at, expires_at, revoked_at)
-       values ($1, $2, $3, $4, $5, $6) returning id`,
-      [
-        workspaceId,
-        recipientId,
-        hash,
-        new Date(now),
-        new Date(now + 30 * DAY_MS),
-        state === "revoked" ? new Date(now) : null,
-      ],
-    );
+    const linkId = await insertLink(client, workspaceId, trackId, hash, state);
     await client.query("commit");
     return { token, linkId };
   } catch (error) {
@@ -98,14 +69,79 @@ export async function seedListenLink(state: "open" | "revoked" = "open"): Promis
   }
 }
 
+/** A contact, campaign and listening link for a track that already exists. */
+async function insertLink(
+  client: PoolClient,
+  workspaceId: string,
+  trackId: string,
+  hash: string,
+  state: "open" | "revoked",
+): Promise<string> {
+  const one = async (sql: string, values: unknown[]) => {
+    const result = await client.query<{ id: string }>(sql, values);
+    const id = result.rows[0]?.id;
+    if (!id) throw new Error("insert returned no row");
+    return id;
+  };
+  const email = `avery-${randomUUID()}@example.com`;
+  const contactId = await one(
+    `insert into contact (workspace_id, name, email, email_normalized)
+       values ($1, 'Avery Quinn', $2, $2) returning id`,
+    [workspaceId, email],
+  );
+  const campaignId = await one(
+    `insert into campaign (workspace_id, track_id, name, link_expiry_days)
+       values ($1, $2, 'Night Drive promo', 30) returning id`,
+    [workspaceId, trackId],
+  );
+  const recipientId = await one(
+    `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
+       values ($1, $2, $3, 'email') returning id`,
+    [workspaceId, campaignId, contactId],
+  );
+  const now = Date.now();
+  const linkId = await one(
+    `insert into listen_link
+         (workspace_id, campaign_recipient_id, token_hash, token_issued_at, expires_at, revoked_at)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+    [
+      workspaceId,
+      recipientId,
+      hash,
+      new Date(now),
+      new Date(now + 30 * DAY_MS),
+      state === "revoked" ? new Date(now) : null,
+    ],
+  );
+  return linkId;
+}
+
+/** A listening link for one of a test member's own tracks. */
+export async function seedListenLinkForTrack(
+  workspaceId: string,
+  trackId: string,
+): Promise<SeededLink> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  const client = await pool.connect();
+  const { token, hash } = generateListenToken();
+  try {
+    const linkId = await insertLink(client, workspaceId, trackId, hash, "open");
+    return { token, linkId };
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
 /** The link's aggregates and feedback, as the dashboard will read them. */
 export async function readListenLink(linkId: string) {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   try {
-    const link = await pool.query<{ sessions: number; first_viewed_at: Date | null }>(
-      "select sessions, first_viewed_at from listen_link where id = $1",
-      [linkId],
-    );
+    const link = await pool.query<{
+      sessions: number;
+      plays: number;
+      first_viewed_at: Date | null;
+    }>("select sessions, plays, first_viewed_at from listen_link where id = $1", [linkId]);
     const feedback = await pool.query<{ rating: number | null; will_play: string | null }>(
       "select rating, will_play from feedback where listen_link_id = $1",
       [linkId],

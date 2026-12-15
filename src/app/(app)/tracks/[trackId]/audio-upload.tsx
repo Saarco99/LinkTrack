@@ -1,0 +1,213 @@
+"use client";
+
+import { Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useId, useRef, useState, useTransition, type DragEvent } from "react";
+import { WaveformPlayer } from "@/components/audio/waveform-player";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { audioLimits, computePeaks, type Waveform } from "@/server/domain/audio";
+import type { TrackAudioView } from "@/server/repositories/track-audio";
+import { removeTrackAudioAction, saveWaveformAction } from "../actions";
+
+type UploadError = "not_audio" | "too_large" | "empty" | "not_found" | "failed";
+type Status =
+  { kind: "idle" } | { kind: "uploading"; percent: number } | { kind: "error"; error: UploadError };
+
+const ACCEPT = ".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg";
+
+function looksLikeAudio(file: File): boolean {
+  return (
+    /\.(wav|mp3)$/i.test(file.name) ||
+    ["audio/wav", "audio/x-wav", "audio/mpeg"].includes(file.type)
+  );
+}
+
+/**
+ * Decodes the file in the browser to draw its waveform, so the server needs
+ * no audio tools. Browsers that cannot decode it still get the upload.
+ */
+async function waveformOf(file: File): Promise<Waveform | null> {
+  try {
+    const context = new OfflineAudioContext(1, 1, 44_100);
+    const buffer = await context.decodeAudioData(await file.arrayBuffer());
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) =>
+      buffer.getChannelData(index),
+    );
+    return {
+      peaks: computePeaks(channels, audioLimits.peaks),
+      durationMs: Math.max(1, Math.round(buffer.duration * 1000)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function send(
+  trackId: string,
+  file: File,
+  onProgress: (percent: number) => void,
+): Promise<{ ok: true; id: string } | { ok: false; error: UploadError }> {
+  return new Promise((resolve) => {
+    // XHR rather than fetch: it reports upload progress.
+    const request = new XMLHttpRequest();
+    request.open("PUT", `/api/tracks/${trackId}/audio`);
+    request.setRequestHeader("x-file-name", encodeURIComponent(file.name));
+    request.responseType = "json";
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      const body = (request.response ?? {}) as { id?: string; error?: UploadError };
+      if (request.status === 201 && body.id) resolve({ ok: true, id: body.id });
+      else resolve({ ok: false, error: body.error ?? "failed" });
+    };
+    request.onerror = () => resolve({ ok: false, error: "failed" });
+    request.send(file);
+  });
+}
+
+export function AudioUpload({
+  trackId,
+  trackTitle,
+  audio,
+  highlight,
+}: {
+  trackId: string;
+  trackTitle: string;
+  audio: TrackAudioView | null;
+  highlight: { seconds: number; label: string } | null;
+}) {
+  const t = useTranslations("tracks.audio");
+  const router = useRouter();
+  const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [dragging, setDragging] = useState(false);
+  const [removing, startRemoving] = useTransition();
+
+  const upload = async (file: File) => {
+    if (!looksLikeAudio(file)) return setStatus({ kind: "error", error: "not_audio" });
+    if (file.size > audioLimits.maxBytes) return setStatus({ kind: "error", error: "too_large" });
+    setStatus({ kind: "uploading", percent: 0 });
+    const [result, waveform] = await Promise.all([
+      send(trackId, file, (percent) => setStatus({ kind: "uploading", percent })),
+      waveformOf(file),
+    ]);
+    if (!result.ok) return setStatus({ kind: "error", error: result.error });
+    if (waveform) await saveWaveformAction(trackId, result.id, waveform);
+    setStatus({ kind: "idle" });
+    router.refresh();
+  };
+
+  const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (file) void upload(file);
+  };
+
+  const busy = status.kind === "uploading" || removing;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {audio ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+          <WaveformPlayer
+            // A new file is a new player, with its own position and length.
+            key={audio.id}
+            src={`/api/tracks/${trackId}/audio?v=${audio.id}`}
+            title={trackTitle}
+            peaks={audio.peaks}
+            durationMs={audio.durationMs}
+            highlightSeconds={highlight?.seconds ?? null}
+            highlightLabel={highlight?.label}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span className="min-w-0 truncate" dir="auto">
+              {t("fileInfo", {
+                name: audio.originalName,
+                size: (audio.sizeBytes / (1024 * 1024)).toFixed(1),
+              })}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => input.current?.click()}
+              >
+                {t("replace")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  if (!window.confirm(t("removeConfirm"))) return;
+                  startRemoving(() => removeTrackAudioAction(trackId));
+                }}
+              >
+                {t("remove")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <label
+        htmlFor={inputId}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={cn(
+          "flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 text-center transition-colors hover:bg-accent/50 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+          audio ? "sr-only" : "py-10",
+          dragging && "border-waveform-played bg-accent/50",
+        )}
+      >
+        <Upload aria-hidden className="size-6 text-muted-foreground" />
+        <span className="font-medium">{audio ? t("replace") : t("drop")}</span>
+        <span className="text-sm text-muted-foreground">{t("formats")}</span>
+        <input
+          ref={input}
+          id={inputId}
+          type="file"
+          accept={ACCEPT}
+          disabled={busy}
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void upload(file);
+          }}
+        />
+      </label>
+
+      {status.kind === "uploading" ? (
+        <div className="flex flex-col gap-1" role="status">
+          <progress
+            value={status.percent}
+            max={100}
+            aria-label={t("uploading")}
+            className="h-2 w-full overflow-hidden rounded-full accent-waveform-played"
+          />
+          <span className="text-sm text-muted-foreground">
+            {status.percent < 100 ? t("progress", { percent: status.percent }) : t("processing")}
+          </span>
+        </div>
+      ) : null}
+      {status.kind === "error" ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`errors.${status.error}`)}
+        </p>
+      ) : null}
+    </div>
+  );
+}

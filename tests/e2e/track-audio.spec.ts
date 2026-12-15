@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "./config";
+import { pulseWav } from "./support/audio";
+import { readListenLink, seedListenLinkForTrack } from "./support/listening";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+test.skip(
+  !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
+  "needs the suite's own server: the spec seeds links for files that server stored",
+);
+
+async function storedPeaks(trackId: string): Promise<number | null> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    const { rows } = await pool.query<{ peaks: number[] | null }>(
+      "select peaks from track_audio where track_id = $1",
+      [trackId],
+    );
+    return rows[0]?.peaks?.length ?? null;
+  } finally {
+    await pool.end();
+  }
+}
+
+test("an artist uploads a WAV that plays on the track page and the listening page", async ({
+  page,
+  browser,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/tracks/new");
+  await page.getByLabel("Title", { exact: true }).fill("Pulse Test");
+  await page.getByRole("button", { name: "Create track" }).click();
+  await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
+  const trackId = page.url().split("/").at(-1) ?? "";
+
+  // Error state: a file that only pretends to be an MP3 is refused by its bytes.
+  const fileInput = page.locator('input[type="file"]');
+  await fileInput.setInputFiles({
+    name: "notes.mp3",
+    mimeType: "audio/mpeg",
+    buffer: Buffer.from("%PDF-1.7 this is not audio"),
+  });
+  await expect(page.getByText("This file is not a WAV or MP3.")).toBeVisible();
+
+  await fileInput.setInputFiles({ name: "pulse.wav", mimeType: "audio/wav", buffer: pulseWav() });
+  const slider = page.getByRole("slider", { name: "Position in Pulse Test" });
+  await expect(slider).toBeVisible();
+  await expect(page.getByText("pulse.wav · 0.1 MB")).toBeVisible();
+  // The browser decoded the file and saved its waveform with the upload.
+  await expect.poll(() => storedPeaks(trackId)).toBe(800);
+  await expect(slider).toHaveAttribute("aria-valuetext", "0:00 of 0:08");
+
+  await page.getByRole("button", { name: "Play Pulse Test" }).click();
+  await expect(page.getByRole("button", { name: "Pause Pulse Test" })).toBeVisible();
+  await expect(slider).not.toHaveAttribute("aria-valuetext", "0:00 of 0:08", { timeout: 5000 });
+  await page.getByRole("button", { name: "Pause Pulse Test" }).click();
+
+  // Seeking streams only the bytes asked for.
+  const ranged = await page.request.get(`/api/tracks/${trackId}/audio`, {
+    headers: { range: "bytes=0-11" },
+  });
+  expect(ranged.status()).toBe(206);
+  expect(ranged.headers()["content-range"]).toBe(`bytes 0-11/${pulseWav().length}`);
+  expect((await ranged.body()).subarray(0, 4).toString()).toBe("RIFF");
+  // Uploads come only from the app's own pages (no Origin here: refused).
+  const forged = await page.request.put(`/api/tracks/${trackId}/audio`, { data: pulseWav(1) });
+  expect(forged.status()).toBe(403);
+
+  await page.goto("/tracks");
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Pulse Test" }).getByRole("slider"),
+  ).toBeVisible();
+
+  // The recipient hears the uploaded file in the same player, and the play counts.
+  const { token, linkId } = await seedListenLinkForTrack(workspaceId, trackId);
+  const recipient = await browser.newContext();
+  const listener = await recipient.newPage();
+  await listener.goto(`/l/${token}`);
+  await expect(listener.getByRole("slider", { name: "Position in Pulse Test" })).toBeVisible();
+  await expect(listener.locator("iframe")).toHaveCount(0);
+  await listener.getByRole("button", { name: "Play Pulse Test" }).click();
+  await expect(listener.getByRole("button", { name: "Pause Pulse Test" })).toBeVisible();
+  await listener.waitForTimeout(1500);
+  await listener.close();
+  await expect.poll(async () => (await readListenLink(linkId)).link?.plays).toBe(1);
+  await recipient.close();
+
+  // Removing the file leaves the track without a player.
+  await page.goto(`/tracks/${trackId}`);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Remove", exact: true }).first().click();
+  await expect(page.getByText("Choose a file or drop it here")).toBeVisible();
+  const gone = await page.request.get(`/api/tracks/${trackId}/audio`);
+  expect(gone.status()).toBe(404);
+});

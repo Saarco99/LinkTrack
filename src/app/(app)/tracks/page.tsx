@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
+import { listTrackAudio } from "@/server/repositories/track-audio";
 import { listTracks } from "@/server/repositories/tracks";
 
 export default async function TracksPage({ searchParams }: PageProps<"/tracks">) {
@@ -32,6 +34,10 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
   ]);
   const showArchived = archived === "1";
   const tracks = await listTracks(membership.workspaceId, { archived: showArchived });
+  const audioByTrack = await listTrackAudio(
+    membership.workspaceId,
+    tracks.map((track) => track.id),
+  );
 
   return (
     <section
@@ -46,54 +52,58 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
       {tracks.length === 0 ? (
         <p className="text-muted-foreground">{showArchived ? t("emptyArchived") : t("empty")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-start text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {t("columns.title")}
-                </th>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {t("columns.status")}
-                </th>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {t("columns.releaseDate")}
-                </th>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {t("columns.links")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {tracks.map((track) => (
-                <tr key={track.id} className="border-t border-border">
-                  <td className="px-4 py-2">
-                    <Link href={`/tracks/${track.id}`} className="font-medium hover:underline">
-                      {track.title}
-                    </Link>
+        <ul className="flex flex-col gap-3">
+          {tracks.map((track) => {
+            const audio = audioByTrack.get(track.id);
+            return (
+              <li
+                key={track.id}
+                className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link
+                    href={`/tracks/${track.id}`}
+                    className="min-w-0 truncate font-medium hover:underline"
+                  >
+                    {track.title}
                     {track.version ? (
-                      <span className="text-muted-foreground"> · {track.version}</span>
+                      <span className="font-normal text-muted-foreground"> · {track.version}</span>
                     ) : null}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Badge variant={track.status === "unreleased" ? "default" : "secondary"}>
-                      {t(`status.${track.status}`)}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-2">
+                  </Link>
+                  <Badge variant={track.status === "unreleased" ? "default" : "secondary"}>
+                    {t(`status.${track.status}`)}
+                  </Badge>
+                  <span className="ms-auto text-sm text-muted-foreground">
                     {track.releaseDate
-                      ? format.dateTime(new Date(`${track.releaseDate}T00:00:00Z`), {
-                          dateStyle: "medium",
-                          timeZone: "UTC",
+                      ? t("releases", {
+                          date: format.dateTime(new Date(`${track.releaseDate}T00:00:00Z`), {
+                            dateStyle: "medium",
+                            timeZone: "UTC",
+                          }),
                         })
-                      : "—"}
-                  </td>
-                  <td className="px-4 py-2">{t("linkCount", { count: track.assetCount })}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      : t("linkCount", { count: track.assetCount })}
+                  </span>
+                </div>
+                {audio ? (
+                  <WaveformPlayer
+                    src={`/api/tracks/${track.id}/audio?v=${audio.id}`}
+                    title={track.title}
+                    peaks={audio.peaks}
+                    durationMs={audio.durationMs}
+                    size="compact"
+                  />
+                ) : (
+                  <Link
+                    href={`/tracks/${track.id}#audio-heading`}
+                    className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    {t("audio.add")}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
       <Link
         href={showArchived ? "/tracks" : "/tracks?archived=1"}
