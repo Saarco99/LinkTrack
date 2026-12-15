@@ -1,0 +1,409 @@
+import "server-only";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { blindIndex, blindIndexCandidates } from "@/server/crypto/blind-index";
+import { encrypt } from "@/server/crypto/encryption";
+import { keyring, type Keyring } from "@/server/crypto/keyring";
+import { db, type Database } from "@/server/db/client";
+import {
+  auditLog,
+  campaignRecipient,
+  contact,
+  message,
+  suppression,
+  type suppressionSource,
+  type SuppressionChannel,
+} from "@/server/db/schema";
+import {
+  contactSuppressionIdentifiers,
+  deliveredIdentifier,
+  suppressionIndexInput,
+  uniqueIdentifiers,
+  type SuppressionIdentifier,
+} from "@/server/domain/suppression";
+
+/*
+ * Opt-outs (ADR-0003 §6). A suppression row holds one identifier, encrypted,
+ * plus its blind index, and outlives the contact. Matching is by identifier,
+ * not by contact id, so a contact erased and later imported again is still
+ * suppressed. A contact counts as opted out when any of its identifiers is
+ * suppressed, which also covers identifiers added after the opt-out.
+ */
+
+export type SuppressionSource = (typeof suppressionSource.enumValues)[number];
+
+/** Why a contact must not be messaged. The UI names the reason. */
+export type NotContactableReason = "opted_out" | "do_not_contact";
+
+export type OptOutActor = { kind: "user"; userId: string } | { kind: "recipient" };
+
+export type RecordOptOutResult =
+  { ok: true; added: number } | { ok: false; error: "not_found" | "no_identifiers" };
+
+export type RecordRecipientOptOutResult =
+  RecordOptOutResult | { ok: false; error: "contact_erased" };
+
+export type RecipientContactability =
+  | { contactable: true }
+  | { contactable: false; reason: NotContactableReason | "contact_erased" | "not_found" };
+
+/** `db()` or a Drizzle transaction, so a caller can check inside its own transaction. */
+export type SuppressionReader = Pick<Database, "select">;
+type Writer = Pick<Database, "select" | "insert">;
+
+export interface SuppressionOptions {
+  /** Tests pass a ring with a previous key; the app uses ENCRYPTION_KEY(_PREVIOUS). */
+  ring?: Keyring;
+}
+
+export interface LookupOptions extends SuppressionOptions {
+  tx?: SuppressionReader;
+}
+
+// Each contact gives up to four identifiers, each matched under every key in
+// the ring: 500 contacts stay far below Postgres's 65,535 parameters.
+const LOOKUP_BATCH_SIZE = 500;
+
+const identifierColumns = {
+  emailNormalized: contact.emailNormalized,
+  soundcloudUrlNormalized: contact.soundcloudUrlNormalized,
+  trackstackInboxUrl: contact.trackstackInboxUrl,
+  instagramHandle: contact.instagramHandle,
+};
+
+/** The blind index of an identifier under every key, so rows not yet rotated still match. */
+function indexCandidates(
+  workspaceId: string,
+  identifier: SuppressionIdentifier,
+  ring: Keyring,
+): string[] {
+  return blindIndexCandidates(
+    "suppression",
+    suppressionIndexInput({ workspaceId, ...identifier }),
+    ring,
+  );
+}
+
+interface IndexedIdentifier extends SuppressionIdentifier {
+  candidates: string[];
+}
+
+/**
+ * The stored indexes among the candidates. An index covers the workspace and
+ * channel, so a match always belongs to the identifier it was computed for.
+ */
+async function matchingIndexes(
+  reader: SuppressionReader,
+  workspaceId: string,
+  identifiers: readonly IndexedIdentifier[],
+): Promise<Set<string>> {
+  const byChannel = new Map<SuppressionChannel, string[]>();
+  for (const identifier of identifiers) {
+    byChannel.set(identifier.channel, [
+      ...(byChannel.get(identifier.channel) ?? []),
+      ...identifier.candidates,
+    ]);
+  }
+  if (byChannel.size === 0) return new Set();
+  const rows = await reader
+    .select({ hmac: suppression.valueHmac })
+    .from(suppression)
+    .where(
+      and(
+        eq(suppression.workspaceId, workspaceId),
+        or(
+          ...[...byChannel].map(([channel, hmacs]) =>
+            and(eq(suppression.channel, channel), inArray(suppression.valueHmac, hmacs)),
+          ),
+        ),
+      ),
+    );
+  return new Set(rows.map((row) => row.hmac));
+}
+
+interface Subject {
+  key: string;
+  doNotContact: boolean;
+  identifiers: SuppressionIdentifier[];
+}
+
+/** Reasons for the subjects that must not be messaged; the others are left out. */
+async function notContactableReasons(
+  reader: SuppressionReader,
+  workspaceId: string,
+  subjects: readonly Subject[],
+  ring: Keyring,
+): Promise<Map<string, NotContactableReason>> {
+  const indexed = subjects.map((subject) => ({
+    subject,
+    identifiers: subject.identifiers.map((identifier) => ({
+      ...identifier,
+      candidates: indexCandidates(workspaceId, identifier, ring),
+    })),
+  }));
+  const matched = await matchingIndexes(
+    reader,
+    workspaceId,
+    indexed.flatMap((entry) => entry.identifiers),
+  );
+  const reasons = new Map<string, NotContactableReason>();
+  for (const { subject, identifiers } of indexed) {
+    // The recipient's own objection comes first: the artist can clear their
+    // flag, but not an opt-out.
+    if (identifiers.some((identifier) => identifier.candidates.some((c) => matched.has(c)))) {
+      reasons.set(subject.key, "opted_out");
+    } else if (subject.doNotContact) {
+      reasons.set(subject.key, "do_not_contact");
+    }
+  }
+  return reasons;
+}
+
+type RecipientTarget =
+  | { contactId: null }
+  | { contactId: string; doNotContact: boolean; identifiers: SuppressionIdentifier[] };
+
+/**
+ * A campaign recipient's identifiers: the contact's, plus every address its
+ * messages were delivered to on the recipient's channel.
+ */
+async function recipientTarget(
+  reader: SuppressionReader,
+  workspaceId: string,
+  campaignRecipientId: string,
+): Promise<RecipientTarget | null> {
+  const [row] = await reader
+    .select({
+      channel: campaignRecipient.channel,
+      contactId: contact.id,
+      doNotContact: contact.doNotContact,
+      ...identifierColumns,
+    })
+    .from(campaignRecipient)
+    .leftJoin(
+      contact,
+      and(
+        eq(contact.workspaceId, campaignRecipient.workspaceId),
+        eq(contact.id, campaignRecipient.contactId),
+      ),
+    )
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaignRecipient.id, campaignRecipientId),
+      ),
+    );
+  if (!row) return null;
+  // Erasure unlinks the contact and clears the delivered addresses together
+  // (ADR-0003 §7), so nothing is left to match.
+  if (row.contactId === null) return { contactId: null };
+
+  const delivered = await reader
+    .select({ toAddress: message.toAddress })
+    .from(message)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.campaignRecipientId, campaignRecipientId),
+        isNotNull(message.toAddress),
+      ),
+    );
+  return {
+    contactId: row.contactId,
+    doNotContact: row.doNotContact ?? false,
+    identifiers: uniqueIdentifiers([
+      ...contactSuppressionIdentifiers(row),
+      ...delivered.flatMap(({ toAddress }) => {
+        const identifier = toAddress === null ? null : deliveredIdentifier(row.channel, toAddress);
+        return identifier ? [identifier] : [];
+      }),
+    ]),
+  };
+}
+
+/**
+ * Adds a row for each identifier not suppressed yet, under any key, and
+ * audits the change. The unique key settles two opt-outs racing each other.
+ */
+async function suppressIdentifiers(
+  writer: Writer,
+  workspaceId: string,
+  contactId: string,
+  identifiers: readonly SuppressionIdentifier[],
+  input: { source: SuppressionSource; actor: OptOutActor },
+  ring: Keyring,
+): Promise<RecordOptOutResult> {
+  if (identifiers.length === 0) return { ok: false, error: "no_identifiers" };
+  const indexed = identifiers.map((identifier) => ({
+    ...identifier,
+    candidates: indexCandidates(workspaceId, identifier, ring),
+  }));
+  const existing = await matchingIndexes(writer, workspaceId, indexed);
+  const missing = indexed.filter(
+    (identifier) => !identifier.candidates.some((candidate) => existing.has(candidate)),
+  );
+  if (missing.length === 0) return { ok: true, added: 0 };
+
+  const added = await writer
+    .insert(suppression)
+    .values(
+      missing.map((identifier) => ({
+        workspaceId,
+        channel: identifier.channel,
+        source: input.source,
+        valueEncrypted: encrypt("suppression", identifier.value, ring),
+        valueHmac: blindIndex(
+          "suppression",
+          suppressionIndexInput({ workspaceId, ...identifier }),
+          ring,
+        ),
+      })),
+    )
+    .onConflictDoNothing()
+    .returning({ channel: suppression.channel });
+  if (added.length > 0) {
+    // Channel names and a count only: the audit log never holds contact data.
+    await writer.insert(auditLog).values({
+      workspaceId,
+      actorKind: input.actor.kind,
+      actorUserId: input.actor.kind === "user" ? input.actor.userId : null,
+      action: "contact.opted_out",
+      entity: "contact",
+      entityId: contactId,
+      meta: {
+        source: input.source,
+        channels: [...new Set(added.map((row) => row.channel))],
+        added: added.length,
+      },
+    });
+  }
+  return { ok: true, added: added.length };
+}
+
+/**
+ * Records an opt-out against every identifier the contact has, so an opt-out
+ * by email also stops SoundCloud and Trackstack messages. Safe to repeat:
+ * identifiers already suppressed are skipped, and `added` counts new rows.
+ */
+export async function recordOptOut(
+  workspaceId: string,
+  contactId: string,
+  input: { source: SuppressionSource; actor: OptOutActor },
+  { ring = keyring() }: SuppressionOptions = {},
+): Promise<RecordOptOutResult> {
+  return db().transaction(async (tx) => {
+    const [row] = await tx
+      .select(identifierColumns)
+      .from(contact)
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+    if (!row) return { ok: false, error: "not_found" };
+    return suppressIdentifiers(
+      tx,
+      workspaceId,
+      contactId,
+      contactSuppressionIdentifiers(row),
+      input,
+      ring,
+    );
+  });
+}
+
+/** The artist's "opted out" action on a contact page, for an opt-out received elsewhere. */
+export async function markContactOptedOut(
+  workspaceId: string,
+  contactId: string,
+  actorUserId: string,
+  options: SuppressionOptions = {},
+): Promise<RecordOptOutResult> {
+  return recordOptOut(
+    workspaceId,
+    contactId,
+    { source: "manual", actor: { kind: "user", userId: actorUserId } },
+    options,
+  );
+}
+
+/**
+ * An opt-out by the recipient of a campaign message, from the unsubscribe
+ * link or the listening page. Covers the contact's identifiers and the
+ * addresses the messages were delivered to.
+ */
+export async function recordRecipientOptOut(
+  workspaceId: string,
+  campaignRecipientId: string,
+  source: Extract<SuppressionSource, "unsubscribe_link" | "listening_page">,
+  { ring = keyring() }: SuppressionOptions = {},
+): Promise<RecordRecipientOptOutResult> {
+  return db().transaction(async (tx) => {
+    const target = await recipientTarget(tx, workspaceId, campaignRecipientId);
+    if (!target) return { ok: false, error: "not_found" };
+    if (target.contactId === null) return { ok: false, error: "contact_erased" };
+    return suppressIdentifiers(
+      tx,
+      workspaceId,
+      target.contactId,
+      target.identifiers,
+      { source, actor: { kind: "recipient" } },
+      ring,
+    );
+  });
+}
+
+/**
+ * Which of these contacts must not be messaged, and why: for recipient
+ * selection in the campaign wizard. Contacts that may be messaged, and ids
+ * outside the workspace, are left out of the map.
+ */
+export async function findNotContactable(
+  workspaceId: string,
+  contactIds: readonly string[],
+  { tx = db(), ring = keyring() }: LookupOptions = {},
+): Promise<Map<string, NotContactableReason>> {
+  const ids = [...new Set(contactIds)];
+  const reasons = new Map<string, NotContactableReason>();
+  for (let start = 0; start < ids.length; start += LOOKUP_BATCH_SIZE) {
+    const rows = await tx
+      .select({ id: contact.id, doNotContact: contact.doNotContact, ...identifierColumns })
+      .from(contact)
+      .where(
+        and(
+          eq(contact.workspaceId, workspaceId),
+          inArray(contact.id, ids.slice(start, start + LOOKUP_BATCH_SIZE)),
+        ),
+      );
+    const batch = await notContactableReasons(
+      tx,
+      workspaceId,
+      rows.map((row) => ({
+        key: row.id,
+        doNotContact: row.doNotContact,
+        identifiers: contactSuppressionIdentifiers(row),
+      })),
+      ring,
+    );
+    for (const [id, reason] of batch) reasons.set(id, reason);
+  }
+  return reasons;
+}
+
+/**
+ * Whether a campaign recipient may be messaged now: at approval, in the send
+ * job just before delivery, and when the artist copies an assisted message.
+ * Anything but `contactable: true` means do not send.
+ */
+export async function checkRecipientContactable(
+  workspaceId: string,
+  campaignRecipientId: string,
+  { tx = db(), ring = keyring() }: LookupOptions = {},
+): Promise<RecipientContactability> {
+  const target = await recipientTarget(tx, workspaceId, campaignRecipientId);
+  if (!target) return { contactable: false, reason: "not_found" };
+  if (target.contactId === null) return { contactable: false, reason: "contact_erased" };
+  const reasons = await notContactableReasons(
+    tx,
+    workspaceId,
+    [{ key: target.contactId, doNotContact: target.doNotContact, identifiers: target.identifiers }],
+    ring,
+  );
+  const reason = reasons.get(target.contactId);
+  return reason ? { contactable: false, reason } : { contactable: true };
+}
