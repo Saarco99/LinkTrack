@@ -28,6 +28,15 @@ describe("redactString", () => {
     ).toBe(`fetch https://dl.dropboxusercontent.com/f/a.wav?${REDACTED} failed`);
   });
 
+  it("redacts credentials inside connection URLs", () => {
+    expect(redactString("connect postgres://linktrack:s3cret@postgres:5432/linktrack failed")).toBe(
+      `connect postgres://${REDACTED}@postgres:5432/linktrack failed`,
+    );
+    expect(redactString("smtps://artist%40example.com:app-pass@smtp.example.com:465")).toBe(
+      `smtps://${REDACTED}@smtp.example.com:465`,
+    );
+  });
+
   it("redacts email addresses and bearer tokens", () => {
     expect(redactString("sent to dj.name+promo@example.com")).toBe("sent to [email]");
     expect(redactString("Authorization: Bearer abc.def-123")).toBe(

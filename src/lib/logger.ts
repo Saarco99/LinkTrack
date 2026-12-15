@@ -6,6 +6,8 @@ const SENSITIVE_KEY =
   /pass(word)?|secret|token|authorization|cookie|api[-_]?key|credential|encryption[-_]?key|totp|backup[-_]?code|^otp$/i;
 
 const STRING_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  // Credentials inside URLs: postgres://user:password@host, smtp://user:pass@host
+  [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, `$1${REDACTED}@`],
   // Listening-page tokens: /l/<token>[/...]
   [/\/l\/[A-Za-z0-9_-]+/g, `/l/${REDACTED}`],
   // SoundCloud secret-link tokens: soundcloud.com/artist/track/s-AbC123
