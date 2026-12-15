@@ -27,6 +27,7 @@ npm-debug.log*
 .pnpm-debug.log*
 
 # never commit audio or database dumps
+/data/
 *.wav
 *.aif
 *.aiff

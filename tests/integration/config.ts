@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { parseEnv } from "node:util";
 
 // The integration suite owns its own database and wipes it on every run, so it
@@ -22,4 +24,5 @@ export const integrationEnv = {
   ENCRYPTION_KEY: Buffer.alloc(32, 11).toString("base64"),
   ENCRYPTION_KEY_PREVIOUS: "",
   LOG_LEVEL: "error",
+  UPLOADS_DIR: path.join(tmpdir(), "linktrack-integration-uploads"),
 } as const;

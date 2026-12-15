@@ -22,6 +22,7 @@ import {
   suppression,
   track,
   trackAsset,
+  trackAudio,
   user,
   workspace,
   workspaceMember,
@@ -107,6 +108,14 @@ export async function createFullTree(workspaceId: string) {
     urlEncrypted: encrypt("asset-url", "https://www.dropbox.com/scl/fi/example/track.wav"),
     urlDisplay: "dropbox.com/…/track.wav",
     isPrimary: true,
+  });
+  await database.insert(trackAudio).values({
+    workspaceId,
+    trackId,
+    storageKey: `${workspaceId}/${randomUUID()}.wav`,
+    originalName: "track.wav",
+    contentType: "audio/wav",
+    sizeBytes: 44,
   });
   const contactId = await createContact(workspaceId);
   const channelAccountId = await createChannelAccount(

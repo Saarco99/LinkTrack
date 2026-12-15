@@ -37,6 +37,8 @@ export const envSchema = z.object({
   ENCRYPTION_KEY_PREVIOUS: encryptionKeyList.default([]),
   ALLOW_SIGNUP: booleanFlag,
   LOG_LEVEL: logLevelSchema.default("info"),
+  // Uploaded audio. Relative paths resolve from the working directory.
+  UPLOADS_DIR: z.string().default("./data/uploads"),
 });
 
 export type Env = z.infer<typeof envSchema>;

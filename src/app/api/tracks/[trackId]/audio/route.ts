@@ -1,0 +1,54 @@
+import { z } from "zod";
+import { env } from "@/lib/env";
+import { findMember } from "@/server/auth/session";
+import { getTrackAudio } from "@/server/repositories/track-audio";
+import { audioResponse, uploadTrackAudio } from "@/server/services/track-audio";
+
+const trackIdSchema = z.uuid();
+
+function answer(status: number, body?: Record<string, unknown>): Response {
+  return Response.json(body ?? {}, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+/** The file name travels percent-encoded in a header, since the body is the file. */
+function fileNameFrom(request: Request): string | null {
+  const raw = request.headers.get("x-file-name");
+  if (raw === null) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Uploads a WAV or MP3 for one of the artist's tracks, streamed straight to
+ * storage. Only this app's own pages may call it: browsers always send Origin
+ * with PUT, and another site's page never gets past it (CSRF).
+ */
+export async function PUT(request: Request, context: RouteContext<"/api/tracks/[trackId]/audio">) {
+  if (request.headers.get("origin") !== new URL(env().APP_URL).origin) return answer(403);
+  const member = await findMember();
+  if (!member) return answer(401);
+  const trackId = trackIdSchema.safeParse((await context.params).trackId);
+  if (!trackId.success) return answer(404);
+
+  const result = await uploadTrackAudio(member.membership.workspaceId, trackId.data, {
+    fileName: fileNameFrom(request),
+    body: request.body,
+  });
+  if (result.ok) return answer(201, { id: result.id });
+  const status = { not_found: 404, empty: 400, too_large: 413, not_audio: 415 }[result.error];
+  return answer(status, { error: result.error });
+}
+
+/** The artist's own player. Recipients stream through their listening link instead. */
+export async function GET(request: Request, context: RouteContext<"/api/tracks/[trackId]/audio">) {
+  const member = await findMember();
+  if (!member) return answer(401);
+  const trackId = trackIdSchema.safeParse((await context.params).trackId);
+  if (!trackId.success) return answer(404);
+  const audio = await getTrackAudio(member.membership.workspaceId, trackId.data);
+  if (!audio) return answer(404);
+  return audioResponse(audio, request.headers.get("range"));
+}

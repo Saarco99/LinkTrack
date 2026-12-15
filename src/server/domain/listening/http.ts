@@ -14,6 +14,32 @@ export function singleByteRange(header: string | null): string | null {
   return `bytes=${start}-${end}`;
 }
 
+export type ByteRange = { start: number; end: number };
+
+/**
+ * The bytes of a file of `size` that a Range header asks for, inclusive:
+ * null for the whole file (no header, or one not worth honouring), or
+ * "unsatisfiable" for a range past the end (answered with 416).
+ */
+export function resolveByteRange(
+  header: string | null,
+  size: number,
+): ByteRange | "unsatisfiable" | null {
+  const range = singleByteRange(header);
+  if (range === null) return null;
+  const [start = "", end = ""] = range.slice("bytes=".length).split("-");
+  if (start === "") {
+    // A suffix: the last N bytes.
+    const length = Number(end);
+    if (length === 0 || size === 0) return "unsatisfiable";
+    return { start: Math.max(0, size - length), end: size - 1 };
+  }
+  const first = Number(start);
+  if (first >= size) return "unsatisfiable";
+  const last = end === "" ? size - 1 : Math.min(Number(end), size - 1);
+  return { start: first, end: last };
+}
+
 /** A download counts once, not for every resumed or partial request. */
 export function isFirstByteRequest(range: string | null): boolean {
   return range === null || /^bytes=0-/.test(range);

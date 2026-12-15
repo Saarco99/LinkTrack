@@ -3,6 +3,7 @@ import {
   attachmentDisposition,
   fileNameFromUrl,
   isFirstByteRequest,
+  resolveByteRange,
   singleByteRange,
 } from "./http";
 
@@ -52,5 +53,25 @@ describe("attachmentDisposition", () => {
     expect(attachmentDisposition("Night Drive (Dub).wav")).toBe(
       `attachment; filename="Night Drive (Dub).wav"; filename*=UTF-8''Night%20Drive%20%28Dub%29.wav`,
     );
+  });
+});
+
+describe("resolveByteRange", () => {
+  it("serves the whole file without a usable range", () => {
+    expect(resolveByteRange(null, 100)).toBeNull();
+    expect(resolveByteRange("bytes=0-1,5-9", 100)).toBeNull();
+  });
+
+  it("clamps open and long ranges to the file", () => {
+    expect(resolveByteRange("bytes=0-", 100)).toEqual({ start: 0, end: 99 });
+    expect(resolveByteRange("bytes=10-19", 100)).toEqual({ start: 10, end: 19 });
+    expect(resolveByteRange("bytes=90-500", 100)).toEqual({ start: 90, end: 99 });
+    expect(resolveByteRange("bytes=-10", 100)).toEqual({ start: 90, end: 99 });
+    expect(resolveByteRange("bytes=-500", 100)).toEqual({ start: 0, end: 99 });
+  });
+
+  it("refuses ranges past the end", () => {
+    expect(resolveByteRange("bytes=100-", 100)).toBe("unsatisfiable");
+    expect(resolveByteRange("bytes=-0", 100)).toBe("unsatisfiable");
   });
 });

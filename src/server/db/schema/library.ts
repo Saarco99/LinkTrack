@@ -111,3 +111,39 @@ export const trackAsset = pgTable(
       .where(sql`${table.isPrimary} and ${table.purpose} = 'stream'`),
   ],
 );
+
+/**
+ * An uploaded WAV or MP3, one per track. Kept apart from track_asset, which
+ * holds encrypted links: this is a file on the server's own storage. The
+ * storage key is random, so the path reveals nothing about the track.
+ */
+export const trackAudio = pgTable(
+  "track_audio",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    storageKey: text().notNull(),
+    originalName: text().notNull(),
+    contentType: text().notNull(),
+    sizeBytes: integer().notNull(),
+    /** Null until the browser has decoded the file and sent its waveform. */
+    durationMs: integer(),
+    peaks: jsonb().$type<number[]>(),
+    ...timestamps,
+  },
+  (table) => [
+    foreignKey({
+      name: "track_audio_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    unique("track_audio_track_id_key").on(table.trackId),
+    unique("track_audio_storage_key_key").on(table.storageKey),
+    check(
+      "track_audio_content_type_check",
+      sql`${table.contentType} in ('audio/wav', 'audio/mpeg')`,
+    ),
+    check("track_audio_size_check", sql`${table.sizeBytes} > 0`),
+  ],
+);

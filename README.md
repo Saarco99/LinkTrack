@@ -67,11 +67,14 @@ Every variable is documented in [`.env.example`](.env.example). Only `APP_URL`, 
 
 ### Backups
 
-Everything lives in the Postgres volume `postgres-data`. Back it up regularly:
+Data lives in two volumes: the database in `postgres-data` and uploaded audio in `uploads`. Back up both regularly:
 
 ```bash
 docker compose exec postgres pg_dump -U linktrack linktrack > linktrack-$(date +%F).sql
+docker compose cp web:/app/data/uploads ./uploads-$(date +%F)
 ```
+
+The uploads are unreleased music: keep those backups as private as the server.
 
 Keep `.env` (especially `ENCRYPTION_KEY` and `AUTH_SECRET`) backed up separately and safely. To change `ENCRYPTION_KEY` without losing data, follow the rotation steps in [SECURITY.md](SECURITY.md#rotating-keys).
 
