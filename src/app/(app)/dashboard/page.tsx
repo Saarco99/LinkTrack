@@ -62,12 +62,7 @@ async function Home() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <PageTitle tagline="home">
-            {t("greeting", { name: user.name })}
-            <span aria-hidden className="animate-cursor text-signal">
-              _
-            </span>
-          </PageTitle>
+          <PageTitle tagline="home">{t("greeting", { name: user.name })}</PageTitle>
           <p className="text-muted-foreground">{membership.workspaceName}</p>
         </div>
         <div className="flex flex-wrap gap-2">
