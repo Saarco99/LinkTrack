@@ -64,21 +64,27 @@ test("an artist connects an email account and sends a test email", async ({ page
   await page.getByLabel("SMTP username").fill("nova@example.com");
   await page.getByLabel("SMTP password").fill(SMTP_PASSWORD);
   await page.getByRole("button", { name: "Save email account" }).click();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
-  await page.reload();
+  // Saved: the page shows the account as a card with the checks.
+  await expect(page.getByRole("heading", { name: "Saved, not tested yet" })).toBeVisible();
+  await expect(page.getByText("Promos go out as Nova Lights (nova@example.com)")).toBeVisible();
+  await expect(page.getByText(`Sent through ${MAILPIT_SMTP_HOST}.`)).toBeVisible();
+  expect(await page.content()).not.toContain(SMTP_PASSWORD);
+
+  // Changing the settings opens the full form again, without the password.
+  await page.getByRole("link", { name: "Change email settings" }).click();
   await expect(page.getByLabel("SMTP server")).toHaveValue(MAILPIT_SMTP_HOST);
   await expect(page.getByLabel("SMTP password")).toHaveValue("");
   await expect(page.getByText("Saved. Leave blank to keep it.")).toBeVisible();
   expect(await page.content()).not.toContain(SMTP_PASSWORD);
-  await expect(page.getByText("The saved settings have not been tested yet.")).toBeVisible();
+  await page.getByRole("link", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Test connection" }).click();
   await expect(page.getByText("Connected and logged in.")).toBeVisible();
   await expect(
     page.getByText("Replies (IMAP): not set up. You log replies by hand."),
   ).toBeVisible();
-  await expect(page.getByText("The saved settings passed the last test.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connected", exact: true })).toBeVisible();
 
   const hint = await page.getByText(/Goes to your own address/).textContent();
   const ownAddress = /member-[0-9a-f-]+@example\.com/.exec(hint ?? "")?.[0];

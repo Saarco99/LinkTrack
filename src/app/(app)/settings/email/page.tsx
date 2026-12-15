@@ -4,7 +4,10 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
 import { EMAIL_ACCOUNT_DEFAULTS } from "@/server/domain/email-account";
-import { detectProvider, presetOf } from "@/server/domain/email-providers";
+import { PixelIcon } from "@/components/pixel/icons";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { detectProvider, presetOf, type GuidedProvider } from "@/server/domain/email-providers";
 import { getEmailAccount, type EmailAccountView } from "@/server/repositories/channel-accounts";
 import { AccountChecks } from "./account-checks";
 import { EmailAccountForm, type EmailAccountFormValues } from "./email-account-form";
@@ -53,37 +56,111 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
   ]);
   const account = await getEmailAccount(membership.workspaceId);
   const preset = account ? presetOf(account.smtp) : null;
+  const setup = typeof params.setup === "string" ? params.setup : null;
+  // A saved account shows as a card until the artist chooses to change it.
+  if (account && setup === null) {
+    return <ConnectedEmail account={account} provider={preset} ownAddress={user.email} />;
+  }
   // The simple setup unless asked for, or the saved account uses custom servers.
-  const advanced = params.setup === "advanced" || (account !== null && preset === null);
+  const advanced =
+    setup === "advanced" || (setup !== "guided" && account !== null && preset === null);
   const detected = detectProvider(user.email);
-  return (
-    <>
-      {advanced ? (
-        <>
-          <EmailAccountForm
-            initial={formValues(account)}
-            stored={account && { smtp: true, imap: account.imap !== null }}
-          />
+  if (advanced) {
+    return (
+      <>
+        <EmailAccountForm
+          initial={formValues(account)}
+          stored={account && { smtp: true, imap: account.imap !== null }}
+        />
+        <div className="flex flex-wrap items-center gap-4">
+          {account ? (
+            <Link href="/settings/email" className={buttonVariants({ variant: "ghost" })}>
+              {t("cancel")}
+            </Link>
+          ) : null}
           <Link
-            href="/settings/email"
+            href="/settings/email?setup=guided"
             className="text-sm text-muted-foreground hover:text-foreground"
           >
             {t("backToGuided")}
           </Link>
-        </>
-      ) : (
-        <GuidedEmailForm
-          initial={{
-            provider: preset ?? (detected && detected !== "outlook" ? detected : ""),
-            fromName: account?.fromName ?? user.name,
-            fromEmail: account?.fromEmail ?? user.email,
-          }}
-          passwordSaved={account !== null}
-        />
-      )}
-      {account ? (
-        <AccountChecks ownAddress={user.email} verified={account.lastVerifiedAt !== null} />
-      ) : null}
-    </>
+        </div>
+      </>
+    );
+  }
+  return (
+    <GuidedEmailForm
+      initial={{
+        provider: preset ?? (detected && detected !== "outlook" ? detected : ""),
+        fromName: account?.fromName ?? user.name,
+        fromEmail: account?.fromEmail ?? user.email,
+      }}
+      passwordSaved={account !== null}
+      canCancel={account !== null}
+    />
+  );
+}
+
+async function ConnectedEmail({
+  account,
+  provider,
+  ownAddress,
+}: {
+  account: EmailAccountView;
+  provider: GuidedProvider | null;
+  ownAddress: string;
+}) {
+  const t = await getTranslations("emailAccount");
+  const state =
+    account.status === "error" ? "problem" : account.lastVerifiedAt ? "connected" : "untested";
+  return (
+    <section
+      aria-labelledby="connected-heading"
+      className="pixel-box flex max-w-xl flex-col gap-5 bg-card p-5"
+    >
+      <div className="flex items-start gap-4">
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-12 shrink-0 place-items-center text-2xl",
+            state === "connected" && "bg-success/15 text-success",
+            state === "untested" && "bg-signal/15 text-signal",
+            state === "problem" && "bg-destructive/15 text-destructive",
+          )}
+        >
+          <PixelIcon name={state === "connected" ? "check" : "mail"} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2
+            id="connected-heading"
+            className={cn(
+              "font-pixel text-xl",
+              state === "connected" && "neon-text text-success",
+              state === "untested" && "text-signal",
+              state === "problem" && "text-destructive",
+            )}
+          >
+            {t(`connected.state.${state}`)}
+          </h2>
+          <p className="font-medium break-words">
+            {t("connected.sender", { name: account.fromName, email: account.fromEmail })}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {provider
+              ? t("connected.through", { service: t(`guided.providers.${provider}`) })
+              : t("connected.through", { service: account.smtp.host })}{" "}
+            {account.imap ? t("connected.repliesOn") : t("connected.repliesOff")}
+          </p>
+          <p className="text-sm text-muted-foreground">{t(`connected.hint.${state}`)}</p>
+        </div>
+      </div>
+      <AccountChecks ownAddress={ownAddress} />
+      <Link
+        href="/settings/email?setup=edit"
+        className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        {t("connected.change")}
+      </Link>
+    </section>
   );
 }

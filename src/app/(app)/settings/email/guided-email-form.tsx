@@ -29,8 +29,11 @@ const STEPS = ["step1", "step2", "step3"] as const;
 export function GuidedEmailForm({
   initial,
   passwordSaved,
+  canCancel,
 }: {
   initial: GuidedValues;
+  /** An account is saved, so leaving the form keeps it as it is. */
+  canCancel: boolean;
   /** An app password is stored for this address; a blank field keeps it. */
   passwordSaved: boolean;
 }) {
@@ -55,11 +58,6 @@ export function GuidedEmailForm({
   return (
     <form action={formAction} className="flex max-w-xl flex-col gap-6" noValidate>
       <FormError message={errorText(failed?.formError) ?? null} />
-      {state.status === "saved" ? (
-        <Alert role="status">
-          <AlertDescription>{t("saved")}</AlertDescription>
-        </Alert>
-      ) : null}
 
       <FormField
         id="fromName"
@@ -151,6 +149,11 @@ export function GuidedEmailForm({
         <Button type="submit" disabled={pending || provider === ""}>
           {pending ? t("connecting") : t("connect")}
         </Button>
+        {canCancel ? (
+          <Link href="/settings/email" className={buttonVariants({ variant: "ghost" })}>
+            {t("cancel")}
+          </Link>
+        ) : null}
         <Link
           href="/settings/email?setup=advanced"
           className="text-sm text-muted-foreground hover:text-foreground"

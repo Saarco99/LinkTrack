@@ -39,7 +39,6 @@ export function EmailAccountForm({
   stored: { smtp: boolean; imap: boolean } | null;
 }) {
   const t = useTranslations("emailAccount.form");
-  const tForms = useTranslations("forms");
   const errorText = useEmailAccountErrorText();
   const [state, formAction, pending] = useActionState(saveEmailAccountAction, idleFormState);
   // Only to show the warning next to an unencrypted choice.
@@ -166,9 +165,6 @@ export function EmailAccountForm({
         <Button type="submit" disabled={pending}>
           {pending ? t("saving") : t("save")}
         </Button>
-        <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? tForms("saved") : null}
-        </p>
       </div>
     </form>
   );

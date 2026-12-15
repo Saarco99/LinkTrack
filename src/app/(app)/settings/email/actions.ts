@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import type { ConnectionCheck } from "@/server/channels/mail-failures";
@@ -48,8 +49,8 @@ export async function saveEmailAccountAction(
       formError: result.error === "credentials_unreadable" ? "credentialsUnreadable" : "required",
     };
   }
-  refresh();
-  return { status: "saved" };
+  // The page shows the saved account as a card, with the checks next to it.
+  redirect("/settings/email");
 }
 
 const GUIDED_FIELDS = ["provider", "fromName", "fromEmail"] as const;
@@ -105,8 +106,8 @@ export async function saveGuidedEmailAccountAction(
       formError: result.error === "credentials_unreadable" ? undefined : "generic",
     };
   }
-  refresh();
-  return { status: "saved" };
+  // The page shows the saved account as a card, with the checks next to it.
+  redirect("/settings/email");
 }
 
 export type ConnectionTestState =

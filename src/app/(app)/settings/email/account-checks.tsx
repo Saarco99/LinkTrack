@@ -15,22 +15,13 @@ const idleCheck: ConnectionTestState = { status: "idle" };
 const idleTestEmail: TestEmailState = { status: "idle" };
 
 /** Both checks use the saved settings, never what is typed in the form. */
-export function AccountChecks({ ownAddress, verified }: { ownAddress: string; verified: boolean }) {
+export function AccountChecks({ ownAddress }: { ownAddress: string }) {
   const t = useTranslations("emailAccount.checks");
   const [check, checkAction, checking] = useActionState(testConnectionAction, idleCheck);
   const [testEmail, testEmailAction, sending] = useActionState(sendTestEmailAction, idleTestEmail);
 
   return (
-    <section aria-labelledby="checks-heading" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 id="checks-heading" className="font-pixel text-xl">
-          {t("heading")}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t("description")} {verified ? t("verified") : t("notVerified")}
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-4">
       <form action={checkAction} className="flex flex-col items-start gap-2">
         <Button type="submit" variant="outline" disabled={checking}>
           {checking ? t("testing") : t("test")}
@@ -63,7 +54,7 @@ export function AccountChecks({ ownAddress, verified }: { ownAddress: string; ve
           <TestEmailResult state={testEmail} address={ownAddress} />
         </div>
       </form>
-    </section>
+    </div>
   );
 }
 

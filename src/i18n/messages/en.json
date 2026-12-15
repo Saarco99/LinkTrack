@@ -780,10 +780,6 @@
       "credentialsUnreadable": "The saved passwords can no longer be read, because the encryption key changed. Enter the passwords again."
     },
     "checks": {
-      "heading": "Check the account",
-      "description": "These use the saved settings, so save your changes first.",
-      "verified": "The saved settings passed the last test.",
-      "notVerified": "The saved settings have not been tested yet.",
       "test": "Test connection",
       "testing": "Testing…",
       "server": {
@@ -862,9 +858,26 @@
       "appPasswordSaved": "Saved. Leave blank to keep it.",
       "connect": "Connect email",
       "connecting": "Connecting…",
-      "saved": "Connected. Send yourself a test email below to make sure it works.",
       "advanced": "Use other email settings (advanced)",
-      "backToGuided": "Back to simple setup"
+      "backToGuided": "Back to simple setup",
+      "cancel": "Cancel"
+    },
+    "connected": {
+      "state": {
+        "connected": "Connected",
+        "untested": "Saved, not tested yet",
+        "problem": "Needs attention"
+      },
+      "sender": "Promos go out as {name} ({email})",
+      "through": "Sent through {service}.",
+      "repliesOn": "Replies are picked up for you.",
+      "repliesOff": "You log replies by hand.",
+      "hint": {
+        "connected": "You're ready to send. Send yourself a test email any time.",
+        "untested": "Send yourself a test email to make sure it works.",
+        "problem": "Something is wrong with this account. Test the connection to see what."
+      },
+      "change": "Change email settings"
     }
   },
   "listen": {
