@@ -576,5 +576,18 @@
         "not_found": "This message no longer exists."
       }
     }
+  },
+  "optOut": {
+    "metaTitle": "Stop messages",
+    "question": "Stop receiving messages from {artist}?",
+    "questionUnknownSender": "Stop receiving messages from this sender?",
+    "explanation": "You will not get any more messages from them, by email, on SoundCloud or on Trackstack.",
+    "privacy": "They keep an encrypted note of your contact details only to respect this choice.",
+    "confirm": "Stop messages",
+    "pending": "Saving…",
+    "doneTitle": "You will not receive more messages",
+    "doneDescription": "Your choice is saved for email, SoundCloud and Trackstack. You can close this page.",
+    "error": "Your choice could not be saved. Please try again.",
+    "emailFooter": "Prefer not to receive messages like this? Opt out here:"
   }
 }
