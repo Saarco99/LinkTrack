@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import {
@@ -16,7 +17,9 @@ export default async function SignInPage() {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1 className="font-pixel text-2xl">{t("title")}</h1>
+          <PageTitle tagline="signIn" size="sm">
+            {t("title")}
+          </PageTitle>
         </CardTitle>
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>

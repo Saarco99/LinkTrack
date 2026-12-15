@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -48,7 +49,7 @@ async function EditPreset({ params }: Pick<PageProps<"/campaigns/presets/[preset
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-pixel text-4xl">{preset.name}</h1>
+        <PageTitle tagline="preset">{preset.name}</PageTitle>
         <form action={deletePresetAction.bind(null, preset.id)}>
           <Button type="submit" variant="outline">
             {t("delete")}

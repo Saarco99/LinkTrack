@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -55,7 +56,7 @@ async function EditList({ searchParams }: Pick<PageProps<"/contacts/lists/edit">
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-pixel text-4xl">{list}</h1>
+        <PageTitle tagline="list">{list}</PageTitle>
         <form action={deleteListAction.bind(null, list)}>
           <Button type="submit" variant="outline">
             {t("delete")}

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import { EmptyState } from "@/components/pixel/empty-state";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -14,7 +15,7 @@ export default async function CampaignsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-pixel text-4xl">{t("campaigns.title")}</h1>
+        <PageTitle tagline="campaigns">{t("campaigns.title")}</PageTitle>
         <div className="flex gap-2">
           <Link href="/campaigns/presets" className={buttonVariants({ variant: "outline" })}>
             {t("campaigns.presetsButton")}

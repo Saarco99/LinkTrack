@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -15,7 +16,7 @@ export default async function NewCampaignPage() {
         <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
           ← {t("campaigns.backToList")}
         </Link>
-        <h1 className="font-pixel text-4xl">{t("campaigns.new")}</h1>
+        <PageTitle tagline="campaignNew">{t("campaigns.new")}</PageTitle>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <NewCampaign />

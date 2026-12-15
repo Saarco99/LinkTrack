@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -16,7 +17,7 @@ export default async function PresetsPage({ searchParams }: PageProps<"/campaign
           ← {t("campaigns.backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-pixel text-4xl">{t("campaigns.presets.title")}</h1>
+          <PageTitle tagline="presets">{t("campaigns.presets.title")}</PageTitle>
           <Link href="/campaigns/presets/new" className={buttonVariants()}>
             {t("campaigns.presets.new")}
           </Link>

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -78,12 +79,12 @@ async function TrackDetail({
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-pixel text-4xl">
+          <PageTitle tagline="track">
             {track.title}
             {track.version ? (
               <span className="text-muted-foreground"> · {track.version}</span>
             ) : null}
-          </h1>
+          </PageTitle>
           <form action={setTrackArchivedAction.bind(null, track.id, !archived)}>
             <Button type="submit" variant="outline">
               {archived ? t("unarchive") : t("archive")}

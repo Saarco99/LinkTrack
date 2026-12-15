@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -15,7 +16,7 @@ export default async function TracksPage({ searchParams }: PageProps<"/tracks">)
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-pixel text-4xl">{t("tracks.title")}</h1>
+        <PageTitle tagline="tracks">{t("tracks.title")}</PageTitle>
         <Link href="/tracks/new" className={buttonVariants()}>
           {t("tracks.new")}
         </Link>

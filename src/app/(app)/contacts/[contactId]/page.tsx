@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -60,12 +61,12 @@ async function ContactDetail({ params }: Pick<PageProps<"/contacts/[contactId]">
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-pixel text-4xl">
+          <PageTitle tagline="contact">
             {contact.name}
             {contact.alias ? (
               <span className="text-muted-foreground"> · {contact.alias}</span>
             ) : null}
-          </h1>
+          </PageTitle>
           <form action={setContactArchivedAction.bind(null, contact.id, !archived)}>
             <Button type="submit" variant="outline">
               {archived ? t("unarchive") : t("archive")}

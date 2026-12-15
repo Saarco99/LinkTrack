@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import { EmptyState } from "@/components/pixel/empty-state";
 import Form from "next/form";
 import Link from "next/link";
@@ -29,7 +30,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-pixel text-4xl">{t("contacts.title")}</h1>
+        <PageTitle tagline="contacts">{t("contacts.title")}</PageTitle>
         <div className="flex gap-2">
           <Link href="/contacts/lists" className={buttonVariants({ variant: "outline" })}>
             {t("contacts.listsButton")}

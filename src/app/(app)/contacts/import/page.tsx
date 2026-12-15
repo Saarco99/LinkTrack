@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -13,7 +14,7 @@ export default async function ImportContactsPage() {
         <Link href="/contacts" className="text-sm text-muted-foreground hover:text-foreground">
           ← {t("contacts.backToList")}
         </Link>
-        <h1 className="font-pixel text-4xl">{t("contacts.import.title")}</h1>
+        <PageTitle tagline="contactImport">{t("contacts.import.title")}</PageTitle>
         <p className="text-muted-foreground">{t("contacts.import.description")}</p>
       </div>
       <section aria-labelledby="columns-heading" className="flex flex-col gap-1 text-sm">

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -16,7 +17,7 @@ export default async function NewListPage() {
         >
           ← {t("contacts.lists.backToLists")}
         </Link>
-        <h1 className="font-pixel text-4xl">{t("contacts.lists.new")}</h1>
+        <PageTitle tagline="listNew">{t("contacts.lists.new")}</PageTitle>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <NewList />

@@ -954,5 +954,32 @@
     "positionText": "{current} of {total}",
     "error": "The audio could not be played. Please try again later.",
     "bestMoment": "Jump to the best moment ({time})"
+  },
+  "taglines": {
+    "home": "welcome back to the booth..",
+    "tracks": "your vault..",
+    "trackNew": "fresh from the studio..",
+    "track": "in the vault..",
+    "contacts": "your crew..",
+    "contactNew": "new name on the guest list..",
+    "contact": "on the guest list..",
+    "contactImport": "bring the whole crew..",
+    "lists": "your guest lists..",
+    "listNew": "start a new guest list..",
+    "list": "guest list..",
+    "campaigns": "promo hq..",
+    "campaignNew": "get the record out..",
+    "campaign": "promo in progress..",
+    "presets": "one-click sends..",
+    "presetNew": "save your send..",
+    "preset": "one-click send..",
+    "profile": "the name on the record..",
+    "email": "your outbox..",
+    "security": "keep the vault locked..",
+    "signIn": "back to the booth..",
+    "signUp": "press start..",
+    "twoFactor": "prove it’s you..",
+    "landing": "press start..",
+    "noWorkspace": "no booth here yet.."
   }
 }

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -14,7 +15,7 @@ export default async function EmailSettingsPage({ searchParams }: PageProps<"/se
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="font-pixel text-4xl">{t("emailAccount.title")}</h1>
+        <PageTitle tagline="email">{t("emailAccount.title")}</PageTitle>
         <p className="text-muted-foreground">{t("emailAccount.description")}</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>

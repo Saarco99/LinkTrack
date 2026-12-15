@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -15,7 +16,7 @@ export default async function ContactListsPage({ searchParams }: PageProps<"/con
           ← {t("contacts.lists.backToContacts")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-pixel text-4xl">{t("contacts.lists.title")}</h1>
+          <PageTitle tagline="lists">{t("contacts.lists.title")}</PageTitle>
           <Link href="/contacts/lists/new" className={buttonVariants()}>
             {t("contacts.lists.new")}
           </Link>
