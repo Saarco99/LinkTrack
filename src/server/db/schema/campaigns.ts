@@ -13,6 +13,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { MESSAGE_STATES, TRANSITION_ACTORS } from "../../domain/message-state";
 import { user } from "./auth";
 import { channelAccount } from "./channels";
 import { timestamps, workspaceIdColumn } from "./columns";
@@ -101,17 +102,8 @@ export const campaignRecipient = pgTable(
 
 export const messageKind = pgEnum("message_kind", ["initial"]);
 
-/** See the state machine in ADR-0003 §4. */
-export const messageState = pgEnum("message_state", [
-  "draft",
-  "approved",
-  "queued",
-  "sending",
-  "sent",
-  "failed",
-  "cancelled",
-  "awaiting_manual",
-]);
+/** The values and the transitions between them live in the domain (ADR-0003 §4). */
+export const messageState = pgEnum("message_state", MESSAGE_STATES);
 export type MessageState = (typeof messageState.enumValues)[number];
 
 export const message = pgTable(
@@ -162,7 +154,7 @@ export const message = pgTable(
   ],
 );
 
-export const transitionActor = pgEnum("transition_actor", ["user", "worker", "system"]);
+export const transitionActor = pgEnum("transition_actor", TRANSITION_ACTORS);
 
 /** Written in the same transaction as every state change. Feeds the timeline. */
 export const messageTransition = pgTable(
