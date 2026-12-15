@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { suppressionIndexInput } from "./suppression";
+import {
+  contactSuppressionIdentifiers,
+  deliveredIdentifier,
+  suppressionIndexInput,
+  uniqueIdentifiers,
+} from "./suppression";
 
 const workspaceId = "6f1c1c1e-0000-4000-8000-000000000001";
 
@@ -18,5 +23,71 @@ describe("suppressionIndexInput", () => {
       suppressionIndexInput({ ...base, channel: "soundcloud" }),
     ]);
     expect(inputs.size).toBe(3);
+  });
+});
+
+describe("contactSuppressionIdentifiers", () => {
+  it("lists every identifier the contact has, on its own channel", () => {
+    expect(
+      contactSuppressionIdentifiers({
+        emailNormalized: "dj.nova@example.com",
+        soundcloudUrlNormalized: "https://soundcloud.com/dj-nova",
+        trackstackInboxUrl: "https://tstack.link/djnova",
+        instagramHandle: "dj.nova",
+      }),
+    ).toEqual([
+      { channel: "email", value: "dj.nova@example.com" },
+      { channel: "soundcloud", value: "https://soundcloud.com/dj-nova" },
+      { channel: "trackstack", value: "https://tstack.link/djnova" },
+      { channel: "instagram", value: "dj.nova" },
+    ]);
+  });
+
+  it("skips identifiers the contact does not have", () => {
+    expect(
+      contactSuppressionIdentifiers({
+        emailNormalized: null,
+        soundcloudUrlNormalized: "https://soundcloud.com/dj-nova",
+        trackstackInboxUrl: null,
+        instagramHandle: "",
+      }),
+    ).toEqual([{ channel: "soundcloud", value: "https://soundcloud.com/dj-nova" }]);
+  });
+});
+
+describe("deliveredIdentifier", () => {
+  it("normalizes the address a message went to, the way contacts are stored", () => {
+    expect(deliveredIdentifier("email", "Avery Example <Avery@Example.com>")).toEqual({
+      channel: "email",
+      value: "avery@example.com",
+    });
+    expect(deliveredIdentifier("soundcloud", "https://m.soundcloud.com/DJ-Nova/tracks")).toEqual({
+      channel: "soundcloud",
+      value: "https://soundcloud.com/dj-nova",
+    });
+    expect(deliveredIdentifier("trackstack", "https://djnova.tstack.link")).toEqual({
+      channel: "trackstack",
+      value: "https://tstack.link/djnova",
+    });
+  });
+
+  it("returns null for an address that cannot be delivered to", () => {
+    expect(deliveredIdentifier("email", "not an address")).toBeNull();
+    expect(deliveredIdentifier("soundcloud", "https://example.com/dj-nova")).toBeNull();
+  });
+});
+
+describe("uniqueIdentifiers", () => {
+  it("keeps one of each channel and value", () => {
+    expect(
+      uniqueIdentifiers([
+        { channel: "email", value: "dj@example.com" },
+        { channel: "email", value: "dj@example.com" },
+        { channel: "instagram", value: "dj@example.com" },
+      ]),
+    ).toEqual([
+      { channel: "email", value: "dj@example.com" },
+      { channel: "instagram", value: "dj@example.com" },
+    ]);
   });
 });

@@ -1,4 +1,9 @@
-import type { SuppressionChannel } from "@/server/db/schema/contacts";
+import type { DeliveryChannel, SuppressionChannel } from "@/server/db/schema/contacts";
+import {
+  normalizeEmail,
+  normalizeSoundCloudUrl,
+  normalizeTrackstackInboxUrl,
+} from "./contacts/normalize";
 
 /**
  * What the suppression blind index is computed over. The workspace and channel
@@ -11,4 +16,74 @@ export function suppressionIndexInput(input: {
   value: string;
 }): string {
   return [input.workspaceId, input.channel, input.value].join("\u001f");
+}
+
+/** One normalized identifier an opt-out is recorded against and matched on. */
+export interface SuppressionIdentifier {
+  channel: SuppressionChannel;
+  value: string;
+}
+
+/** The `contact` columns that hold identifiers, all stored in normalized form. */
+export interface ContactIdentifierColumns {
+  emailNormalized: string | null;
+  soundcloudUrlNormalized: string | null;
+  trackstackInboxUrl: string | null;
+  instagramHandle: string | null;
+}
+
+/**
+ * Every identifier known for a contact. An opt-out covers all of them, so a
+ * recipient who unsubscribes from an email is not messaged on SoundCloud or
+ * Trackstack either (CLAUDE.md §2.4).
+ */
+export function contactSuppressionIdentifiers(
+  contact: ContactIdentifierColumns,
+): SuppressionIdentifier[] {
+  const candidates: [SuppressionChannel, string | null][] = [
+    ["email", contact.emailNormalized],
+    ["soundcloud", contact.soundcloudUrlNormalized],
+    ["trackstack", contact.trackstackInboxUrl],
+    ["instagram", contact.instagramHandle],
+  ];
+  return candidates.flatMap(([channel, value]) => (value ? [{ channel, value }] : []));
+}
+
+/**
+ * The identifier a message was delivered to. It can differ from the contact's
+ * current one when the artist edited the contact after sending, and the person
+ * who opts out is the one at the delivered address. Null when the address does
+ * not normalize: nothing can be delivered there, so there is nothing to match.
+ */
+export function deliveredIdentifier(
+  channel: DeliveryChannel,
+  address: string,
+): SuppressionIdentifier | null {
+  switch (channel) {
+    case "email": {
+      const result = normalizeEmail(address);
+      return result.ok ? { channel, value: result.value.normalized } : null;
+    }
+    case "soundcloud": {
+      const result = normalizeSoundCloudUrl(address);
+      return result.ok ? { channel, value: result.value } : null;
+    }
+    case "trackstack": {
+      const result = normalizeTrackstackInboxUrl(address);
+      return result.ok ? { channel, value: result.value } : null;
+    }
+  }
+}
+
+/** Drops repeats, keeping the first of each channel and value. */
+export function uniqueIdentifiers(
+  identifiers: readonly SuppressionIdentifier[],
+): SuppressionIdentifier[] {
+  const seen = new Set<string>();
+  return identifiers.filter((identifier) => {
+    const key = `${identifier.channel}\u001f${identifier.value}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
