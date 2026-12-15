@@ -34,11 +34,11 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Mara Example");
 
   await page.getByLabel("Email").fill("mara@example.com");
-  await page.getByLabel("Tags").fill("Warm, Techno");
+  await page.getByLabel("Lists").fill("Warm, Techno");
   await page.getByRole("button", { name: "Create contact" }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Mara Example" })).toBeVisible();
-  await expect(page.getByLabel("Tags")).toHaveValue("warm, techno");
+  await expect(page.getByLabel("Lists")).toHaveValue("warm, techno");
 
   await createContact(page, { Name: "Mara Twin", Email: "MARA@example.com" });
   await expect(page.getByText("Another contact already uses this email address.")).toBeVisible();
@@ -56,7 +56,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(rows.filter({ hasText: "Mara Example" })).toBeVisible();
   await expect(rows.filter({ hasText: "Theo Example" })).toBeVisible();
 
-  await page.getByLabel("Tag").selectOption("techno");
+  await page.getByLabel("List").selectOption("techno");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(rows.filter({ hasText: "Mara Example" })).toBeVisible();
   await expect(rows.filter({ hasText: "Theo Example" })).toHaveCount(0);

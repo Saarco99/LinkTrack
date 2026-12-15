@@ -48,7 +48,7 @@ export const csvColumnAliases: Readonly<Record<CsvColumnField, readonly string[]
   country: ["country", "countrycode"],
   timezone: ["timezone", "tz"],
   genres: ["genre", "genres", "style", "styles"],
-  tags: ["tag", "tags"],
+  tags: ["tag", "tags", "list", "lists"],
   tier: ["tier"],
   preferredChannel: ["preferredchannel", "channel"],
   labelDemoPolicy: ["demopolicy", "labeldemopolicy", "submissionpolicy"],

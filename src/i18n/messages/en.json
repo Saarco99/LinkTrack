@@ -253,7 +253,7 @@
       "description": "Upload a CSV file from a spreadsheet or address book. You will see what will be added before anything is saved. Existing contacts are never changed.",
       "rules": "Each row needs a name and an email, a SoundCloud profile or a Trackstack inbox. Files can have up to {maxRows, number} rows and 1 MB.",
       "columnsHeading": "Recognised columns",
-      "columnsList": "Name (or First name and Last name), Alias, Role, Email, SoundCloud, Trackstack, Instagram, Country, Time zone, Genres, Tags, Tier, Preferred channel, Demo policy, Notes, Do not contact. Other columns are ignored.",
+      "columnsList": "Name (or First name and Last name), Nickname, Role, Email, SoundCloud, Trackstack, Instagram, Country, Time zone, Genres, Lists (or Tags), Tier, Preferred channel, Demo policy, Notes, Do not contact. Other columns are ignored.",
       "file": "CSV file",
       "check": "Check file",
       "checking": "Checking…",
@@ -312,8 +312,8 @@
     "filters": {
       "label": "Filter contacts",
       "search": "Search by name, email or link",
-      "tag": "Tag",
-      "allTags": "All tags",
+      "tag": "List",
+      "allTags": "All lists",
       "role": "Role",
       "allRoles": "All roles",
       "apply": "Apply",
@@ -323,7 +323,7 @@
       "name": "Name",
       "role": "Role",
       "channels": "Channels",
-      "tags": "Tags",
+      "tags": "Lists",
       "lastContacted": "Last contacted"
     },
     "channels": {
@@ -372,7 +372,7 @@
         "preferredChannel": "Preferred channel",
         "preferredChannelNone": "No preference",
         "genres": "Genres",
-        "tags": "Tags",
+        "tags": "Lists",
         "listHint": "Separate with commas.",
         "labelDemoPolicy": "Demo policy",
         "labelDemoPolicyHint": "For labels: how they want to receive demos.",
@@ -418,6 +418,41 @@
       "confirm": "Yes, permanently delete {name}",
       "button": "Delete contact",
       "deleting": "Deleting…"
+    },
+    "listsButton": "Lists",
+    "lists": {
+      "title": "Lists",
+      "description": "Group people you send to together, like “Techno DJs” or “Labels”. A person can be on several lists.",
+      "backToContacts": "All contacts",
+      "backToLists": "All lists",
+      "new": "New list",
+      "empty": "No lists yet. Create one, or add lists to contacts when you edit or import them.",
+      "deleted": "List deleted. The people on it are still in your contacts.",
+      "members": "{count, plural, one {# person} other {# people}}",
+      "name": "List name",
+      "nameHint": "Lists are saved in lowercase.",
+      "noContacts": "Add some contacts first.",
+      "pickPeople": "Who is on this list?",
+      "create": "Create list",
+      "rename": "Name",
+      "renameHint": "Renaming to an existing list merges the two.",
+      "save": "Rename",
+      "delete": "Delete list",
+      "membersHeading": "On this list ({count, number})",
+      "removeSelected": "Remove selected from list",
+      "addHeading": "Add people",
+      "addSelected": "Add selected to list",
+      "picker": {
+        "search": "Search people",
+        "selectShown": "Select all shown ({count, number})",
+        "nobody": "Nobody matches."
+      },
+      "errors": {
+        "required": "Give the list a name.",
+        "too_long": "Use 50 characters or fewer.",
+        "invalid": "A list name cannot contain commas, semicolons or |.",
+        "pick_someone": "Pick at least one person."
+      }
     }
   },
   "campaigns": {
@@ -487,8 +522,8 @@
       "add": "Add contacts",
       "filters": "Filter contacts",
       "search": "Search",
-      "tag": "Tag",
-      "allTags": "All tags",
+      "tag": "List",
+      "allTags": "All lists",
       "apply": "Apply",
       "clear": "Clear filters",
       "noMatches": "No contacts match these filters.",
