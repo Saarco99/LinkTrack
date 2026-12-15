@@ -1,0 +1,35 @@
+export type AuthErrorKey =
+  | "signupClosed"
+  | "invalidCredentials"
+  | "accountExists"
+  | "passwordLength"
+  | "invalidCode"
+  | "locked"
+  | "sessionExpired"
+  | "rateLimited"
+  | "generic";
+
+const BY_CODE: Record<string, AuthErrorKey> = {
+  SIGNUP_CLOSED: "signupClosed",
+  INVALID_EMAIL_OR_PASSWORD: "invalidCredentials",
+  INVALID_PASSWORD: "invalidCredentials",
+  // Same wording whether or not the email exists, to avoid confirming accounts.
+  USER_ALREADY_EXISTS: "accountExists",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "accountExists",
+  PASSWORD_TOO_SHORT: "passwordLength",
+  PASSWORD_TOO_LONG: "passwordLength",
+  INVALID_CODE: "invalidCode",
+  INVALID_BACKUP_CODE: "invalidCode",
+  ACCOUNT_TEMPORARILY_LOCKED: "locked",
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "locked",
+  INVALID_TWO_FACTOR_COOKIE: "sessionExpired",
+};
+
+/** Maps a Better Auth client error to a message key under "auth.errors". */
+export function authErrorKey(
+  error: { status?: number; code?: string } | null | undefined,
+): AuthErrorKey {
+  if (!error) return "generic";
+  if (error.status === 429) return "rateLimited";
+  return (error.code && BY_CODE[error.code]) || "generic";
+}

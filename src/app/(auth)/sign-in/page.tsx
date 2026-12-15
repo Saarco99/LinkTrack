@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { SignInForm } from "./sign-in-form";
+
+export default async function SignInPage() {
+  const t = await getTranslations("auth.signIn");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h1>{t("title")}</h1>
+        </CardTitle>
+        <CardDescription>{t("description")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <SignInForm />
+      </CardContent>
+      <CardFooter className="gap-1 text-sm text-muted-foreground">
+        {t("noAccount")}
+        <Link href="/sign-up" className="text-foreground underline underline-offset-4">
+          {t("signUpLink")}
+        </Link>
+      </CardFooter>
+    </Card>
+  );
+}

@@ -5,6 +5,105 @@
   },
   "home": {
     "title": "LinkTrack",
-    "tagline": "Send unreleased tracks privately to DJs, producers and labels, and follow every response in one place."
+    "tagline": "Send unreleased tracks privately to DJs, producers and labels, and follow every response in one place.",
+    "signIn": "Sign in",
+    "signUp": "Create account"
+  },
+  "common": {
+    "loading": "Loading…"
+  },
+  "auth": {
+    "fields": {
+      "name": "Artist or display name",
+      "email": "Email",
+      "password": "Password",
+      "passwordHint": "At least 12 characters."
+    },
+    "signUp": {
+      "title": "Create your account",
+      "description": "The first account on this instance owns its workspace.",
+      "submit": "Create account",
+      "pending": "Creating account…",
+      "haveAccount": "Already have an account?",
+      "signInLink": "Sign in"
+    },
+    "signIn": {
+      "title": "Sign in",
+      "description": "Welcome back.",
+      "submit": "Sign in",
+      "pending": "Signing in…",
+      "noAccount": "No account yet?",
+      "signUpLink": "Create one"
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "totpDescription": "Enter the 6-digit code from your authenticator app.",
+      "backupDescription": "Enter one of your backup codes. Each code works once.",
+      "codeLabel": "Authentication code",
+      "backupCodeLabel": "Backup code",
+      "submit": "Verify",
+      "pending": "Verifying…",
+      "useBackupCode": "Use a backup code instead",
+      "useAuthenticator": "Use your authenticator app instead"
+    },
+    "errors": {
+      "signupClosed": "Sign-up is closed on this instance. Ask its owner for access.",
+      "invalidCredentials": "Email or password is incorrect.",
+      "accountExists": "This account cannot be created. If you already have one, sign in.",
+      "passwordLength": "Use a password between 12 and 128 characters.",
+      "invalidCode": "That code is not valid. Try again.",
+      "locked": "Too many wrong codes. Wait a few minutes and try again.",
+      "sessionExpired": "Your sign-in expired. Sign in again.",
+      "rateLimited": "Too many attempts. Wait a minute and try again.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "nav": {
+    "label": "Main",
+    "dashboard": "Dashboard",
+    "security": "Security",
+    "signOut": "Sign out"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "signedInAs": "Signed in as {name}",
+    "workspace": "Workspace: {name} ({role})",
+    "roles": {
+      "owner": "owner",
+      "admin": "admin",
+      "member": "member"
+    },
+    "twoFactorOff": "Two-factor authentication is off. Turn it on in Security settings.",
+    "twoFactorOn": "Two-factor authentication is on.",
+    "comingSoon": "Tracks, contacts and campaigns arrive in the next release."
+  },
+  "security": {
+    "title": "Security",
+    "twoFactor": {
+      "heading": "Two-factor authentication",
+      "description": "Ask for a code from an authenticator app every time you sign in.",
+      "statusOn": "On",
+      "statusOff": "Off",
+      "passwordLabel": "Confirm your password",
+      "start": "Set up two-factor authentication",
+      "starting": "Preparing…",
+      "scan": "Scan this QR code with your authenticator app, or enter the setup key by hand.",
+      "qrAlt": "QR code for your authenticator app",
+      "setupKey": "Setup key",
+      "backupCodesHeading": "Backup codes",
+      "backupCodesHint": "Store these somewhere safe. Each one signs you in once if you lose your phone.",
+      "verifyLabel": "Enter the 6-digit code to finish",
+      "verify": "Turn on two-factor authentication",
+      "verifying": "Checking…",
+      "enabledMessage": "Two-factor authentication is on.",
+      "disable": "Turn off two-factor authentication",
+      "disabling": "Turning off…",
+      "disabledMessage": "Two-factor authentication is off."
+    }
+  },
+  "noWorkspace": {
+    "title": "No workspace",
+    "description": "Your account is not a member of any workspace. Ask the instance owner for help.",
+    "signOut": "Sign out"
   }
 }
