@@ -1,0 +1,282 @@
+import { z } from "zod";
+import {
+  normalizeCountry,
+  normalizeEmail,
+  normalizeInstagramHandle,
+  normalizeLabels,
+  normalizeMultilineText,
+  normalizeSingleLineText,
+  normalizeSoundCloudUrl,
+  normalizeTimezone,
+  normalizeTrackstackInboxUrl,
+  splitLabelList,
+  type Normalized,
+} from "./normalize";
+
+// Mirrors the Postgres enums; contact-input.test.ts fails to compile if they drift.
+export const contactRoles = ["dj", "producer", "label", "press", "other"] as const;
+export type ContactRole = (typeof contactRoles)[number];
+export const contactTiers = ["A", "B", "C"] as const;
+export type ContactTier = (typeof contactTiers)[number];
+export const contactChannels = ["email", "soundcloud", "trackstack"] as const;
+export type ContactChannel = (typeof contactChannels)[number];
+
+export const contactLimits = {
+  name: 200,
+  alias: 200,
+  labelDemoPolicy: 2_000,
+  notes: 5_000,
+  genres: { maxItems: 20, maxLength: 50 },
+  tags: { maxItems: 50, maxLength: 50 },
+} as const;
+
+export const contactFields = [
+  "name",
+  "alias",
+  "role",
+  "email",
+  "soundcloudUrl",
+  "trackstackInboxUrl",
+  "instagramHandle",
+  "country",
+  "timezone",
+  "genres",
+  "tags",
+  "tier",
+  "preferredChannel",
+  "labelDemoPolicy",
+  "notes",
+  "doNotContact",
+] as const;
+export type ContactField = (typeof contactFields)[number];
+
+/** Codes, not copy: the UI translates them with next-intl. */
+export const contactErrorCodes = [
+  "invalid",
+  "required",
+  "too_long",
+  "too_many",
+  "invalid_option",
+  "invalid_email",
+  "invalid_url",
+  "invalid_host",
+  "short_link",
+  "not_a_profile",
+  "not_an_inbox",
+  "invalid_username",
+  "invalid_handle",
+  "invalid_country",
+  "invalid_timezone",
+  "no_channel",
+  "channel_address_missing",
+] as const;
+export type ContactErrorCode = (typeof contactErrorCodes)[number];
+
+/** `form` marks a rule about the contact as a whole, such as "no channel". */
+export type ContactFieldError = { field: ContactField | "form"; code: ContactErrorCode };
+
+/** Columns of `contact` that the artist edits, ready to insert or update. */
+export type ContactInput = {
+  name: string;
+  alias: string | null;
+  role: ContactRole;
+  email: string | null;
+  emailNormalized: string | null;
+  soundcloudUrl: string | null;
+  soundcloudUrlNormalized: string | null;
+  trackstackInboxUrl: string | null;
+  instagramHandle: string | null;
+  country: string | null;
+  timezone: string | null;
+  genres: string[];
+  tags: string[];
+  tier: ContactTier | null;
+  preferredChannel: ContactChannel | null;
+  labelDemoPolicy: string | null;
+  notes: string | null;
+  doNotContact: boolean;
+};
+
+const channelField = {
+  email: "email",
+  soundcloud: "soundcloudUrl",
+  trackstack: "trackstackInboxUrl",
+} as const satisfies Record<ContactChannel, ContactField>;
+
+function addCode(
+  ctx: Pick<z.core.$RefinementCtx, "addIssue">,
+  code: ContactErrorCode,
+  path?: PropertyKey[],
+): void {
+  ctx.addIssue({ code: "custom", message: code, ...(path ? { path } : {}) });
+}
+
+// Forms send "" for an empty input and CSV cells are always strings, so a
+// blank value means "not set" for every optional field.
+const text = z.string({ error: "invalid" }).nullish();
+
+function requiredLine(maxLength: number) {
+  return text.transform((value, ctx) => {
+    const cleaned = normalizeSingleLineText(value ?? "");
+    if (cleaned === "") addCode(ctx, "required");
+    else if (cleaned.length > maxLength) addCode(ctx, "too_long");
+    return cleaned;
+  });
+}
+
+function optionalText(maxLength: number, clean: (value: string) => string) {
+  return text.transform((value, ctx) => {
+    const cleaned = clean(value ?? "");
+    if (cleaned.length > maxLength) addCode(ctx, "too_long");
+    return cleaned === "" ? null : cleaned;
+  });
+}
+
+function normalized<T, E extends ContactErrorCode>(normalize: (value: string) => Normalized<T, E>) {
+  return text.transform((value, ctx): T | null => {
+    if (value == null || value.trim() === "") return null;
+    const result = normalize(value);
+    if (result.ok) return result.value;
+    addCode(ctx, result.error);
+    return null;
+  });
+}
+
+// Spreadsheets write "DJ", "Label" or "E-mail", so options are compared
+// without case, spaces, hyphens or underscores.
+function optionKey(value: string): string {
+  return value.toLowerCase().replace(/[\s_-]/g, "");
+}
+
+function option<T extends string>(options: readonly T[]) {
+  return text.transform((value, ctx): T | null => {
+    const key = optionKey(value ?? "");
+    if (key === "") return null;
+    const match = options.find((candidate) => optionKey(candidate) === key);
+    if (match === undefined) addCode(ctx, "invalid_option");
+    return match ?? null;
+  });
+}
+
+function labels(limits: { maxItems: number; maxLength: number }) {
+  return z
+    .union([z.string(), z.array(z.string())], { error: "invalid" })
+    .nullish()
+    .transform((value, ctx) => {
+      // Array items are split too, so a stored tag never contains a separator
+      // and survives a CSV export and re-import unchanged.
+      const items = typeof value === "string" ? [value] : (value ?? []);
+      const result = normalizeLabels(items.flatMap(splitLabelList), limits);
+      if (result.ok) return result.value;
+      addCode(ctx, result.error);
+      return [];
+    });
+}
+
+// HTML checkboxes send "on"; spreadsheets write yes/no, true/false, 1/0 or x.
+const TRUE_VALUES: ReadonlySet<string> = new Set(["true", "yes", "y", "1", "x", "on"]);
+const FALSE_VALUES: ReadonlySet<string> = new Set(["", "false", "no", "n", "0", "off"]);
+
+const flag = z
+  .union([z.boolean(), z.string()], { error: "invalid" })
+  .nullish()
+  .transform((value, ctx) => {
+    if (typeof value === "boolean") return value;
+    const key = (value ?? "").trim().toLowerCase();
+    if (TRUE_VALUES.has(key)) return true;
+    if (!FALSE_VALUES.has(key)) addCode(ctx, "invalid_option");
+    return false;
+  });
+
+const contactFieldsSchema = z.object({
+  name: requiredLine(contactLimits.name),
+  alias: optionalText(contactLimits.alias, normalizeSingleLineText),
+  role: option(contactRoles),
+  email: normalized(normalizeEmail),
+  soundcloudUrl: normalized(normalizeSoundCloudUrl),
+  trackstackInboxUrl: normalized(normalizeTrackstackInboxUrl),
+  instagramHandle: normalized(normalizeInstagramHandle),
+  country: normalized(normalizeCountry),
+  timezone: normalized(normalizeTimezone),
+  genres: labels(contactLimits.genres),
+  tags: labels(contactLimits.tags),
+  tier: option(contactTiers),
+  preferredChannel: option(contactChannels),
+  labelDemoPolicy: optionalText(contactLimits.labelDemoPolicy, normalizeMultilineText),
+  notes: optionalText(contactLimits.notes, normalizeMultilineText),
+  doNotContact: flag,
+});
+
+/**
+ * Validates a contact from a form, an API call or a CSV row, and produces the
+ * normalized de-duplication keys. Unknown keys (ids, workspace, timestamps) are
+ * dropped. An update sends the whole contact, so the same rules hold for it.
+ */
+export const contactInputSchema = contactFieldsSchema
+  .superRefine(
+    (fields, ctx) => {
+      // A field that already failed counts as filled in: an artist who typed a
+      // broken email gets that one precise error, not a second "no channel".
+      const failed = new Set(ctx.issues.map((issue) => issue.path?.[0]));
+      const filled = (field: (typeof channelField)[ContactChannel]) =>
+        failed.has(field) || fields[field] !== null;
+
+      if (!Object.values(channelField).some(filled)) addCode(ctx, "no_channel", []);
+      const preferred = fields.preferredChannel;
+      if (preferred !== null && !failed.has("preferredChannel")) {
+        if (!filled(channelField[preferred])) {
+          addCode(ctx, "channel_address_missing", ["preferredChannel"]);
+        }
+      }
+    },
+    // Run even when a field failed, so one pass reports every problem in a
+    // row, but not when the input is not an object at all.
+    { when: (payload) => typeof payload.value === "object" && payload.value !== null },
+  )
+  .transform((fields): ContactInput => ({
+    name: fields.name,
+    alias: fields.alias,
+    role: fields.role ?? "other",
+    email: fields.email?.address ?? null,
+    emailNormalized: fields.email?.normalized ?? null,
+    // The canonical URL is also the best link to open, so both columns hold it.
+    soundcloudUrl: fields.soundcloudUrl,
+    soundcloudUrlNormalized: fields.soundcloudUrl,
+    trackstackInboxUrl: fields.trackstackInboxUrl,
+    instagramHandle: fields.instagramHandle,
+    country: fields.country,
+    timezone: fields.timezone,
+    genres: fields.genres,
+    tags: fields.tags,
+    tier: fields.tier,
+    preferredChannel: fields.preferredChannel,
+    labelDemoPolicy: fields.labelDemoPolicy,
+    notes: fields.notes,
+    doNotContact: fields.doNotContact,
+  }));
+
+export type ContactInputResult =
+  { ok: true; contact: ContactInput } | { ok: false; errors: ContactFieldError[] };
+
+function isContactField(key: PropertyKey | undefined): key is ContactField {
+  return (contactFields as readonly PropertyKey[]).includes(key ?? "");
+}
+
+function isContactErrorCode(message: string): message is ContactErrorCode {
+  return (contactErrorCodes as readonly string[]).includes(message);
+}
+
+function toFieldError(issue: z.core.$ZodIssue): ContactFieldError {
+  const [key] = issue.path;
+  return {
+    field: isContactField(key) ? key : "form",
+    code: isContactErrorCode(issue.message) ? issue.message : "invalid",
+  };
+}
+
+/** Errors carry a field and a code only, never the submitted value. */
+export function parseContactInput(input: unknown): ContactInputResult {
+  const result = contactInputSchema.safeParse(input);
+  if (result.success) return { ok: true, contact: result.data };
+  return { ok: false, errors: result.error.issues.map(toFieldError) };
+}
