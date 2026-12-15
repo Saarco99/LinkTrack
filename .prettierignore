@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+.next
+coverage
+dist
+playwright-report
+test-results
+src/server/db/migrations
+LICENSE
+# Markdown is hand-formatted; prettier would re-align every table
+*.md

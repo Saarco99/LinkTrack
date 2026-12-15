@@ -1,0 +1,40 @@
+# dependencies
+/node_modules
+
+# build output
+/.next/
+/out/
+/build
+/dist
+
+# tests
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# env files (only the documented example is committed)
+.env*
+!.env.example
+
+# misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.pnpm-debug.log*
+
+# never commit audio or database dumps
+*.wav
+*.aif
+*.aiff
+*.mp3
+*.flac
+*.m4a
+*.sql.gz
+*.dump
+
+# local Claude Code settings (personal, not shared)
+.claude/settings.local.json
