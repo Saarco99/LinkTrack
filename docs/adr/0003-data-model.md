@@ -83,18 +83,33 @@ erDiagram
 ### 4. Message states
 
 ```
-draft ──approve──▶ approved ──queue──▶ queued ──claim──▶ sending ──▶ sent
-  │                    │                  │                   └────▶ failed
-  └──────cancel────────┴──────cancel──────┘
-approved ──(assisted channels)──▶ awaiting_manual ──mark sent──▶ sent
+draft ──approve──▶ approved ──queue──▶ queued ──claim──▶ sending ──deliver──▶ sent
+                       │                                    ├──requeue──▶ queued
+                       │                                    └──fail / recover_stuck──▶ failed
+                       └──queue (assisted channels)──▶ awaiting_manual ──mark_sent──▶ sent
+failed, cancelled ──reopen──▶ draft (a new approval is needed)
 ```
+
+| Event | From → to | By |
+|---|---|---|
+| `approve` | `draft` → `approved` | artist |
+| `queue` | `approved` → `queued` (email) or `awaiting_manual` (SoundCloud, Trackstack) | app, worker |
+| `claim` | `queued` → `sending` | worker |
+| `deliver` | `sending` → `sent` | worker |
+| `requeue` | `sending` → `queued`, only when the attempt certainly never reached the SMTP server | worker |
+| `fail` | `sending` → `failed` | worker |
+| `recover_stuck` | `sending` → `failed`, reason `delivery_unknown` | worker |
+| `suppress` | `queued` or `awaiting_manual` → `cancelled`, reason `suppressed` | worker, app |
+| `cancel` | `draft`, `approved`, `queued` or `awaiting_manual` → `cancelled` | artist |
+| `mark_sent` | `awaiting_manual` → `sent`; `failed` → `sent` for email, after the artist found it in the Sent folder | artist |
+| `reopen` | `failed` or `cancelled` → `draft` | artist |
 
 This refines CLAUDE.md §4 with two states:
 
 - **`sending`.** The worker claims a message with `UPDATE … SET state = 'sending' WHERE id = $1 AND state = 'queued' RETURNING`. Only one worker can win. If a job later finds a message still in `sending`, the earlier attempt may or may not have reached the SMTP server. The job then **does not resend**. It marks the message `failed` with `error_code = 'delivery_unknown'` for the artist to check. Delivering twice is worse than asking once.
-- **`cancelled`.** For messages removed before sending. Nothing ever moves out of `sent`, `failed` or `cancelled` automatically. A retry after `failed` is a new, explicit artist approval.
+- **`cancelled`.** For messages removed before sending. Nothing ever moves out of `sent`, `failed` or `cancelled` automatically. A retry after `failed` goes back to `draft` and needs a new, explicit artist approval.
 
-Replies and opt-outs are recorded separately (`reply`, `suppression`) and never change the message state. The transition rules are a pure function in `src/server/domain/` with an exhaustive test.
+Replies and opt-outs are recorded separately (`reply`, `suppression`) and never change a message's state by themselves. The opt-out check right before delivery, in the send job and when the artist copies an assisted message, cancels a message that has not left yet (`suppress`). The transition rules are a pure function in `src/server/domain/message-state.ts` with an exhaustive test, and the `message_state` and `transition_actor` enums are built from its lists.
 
 ### 5. Listening links, sessions and events
 
