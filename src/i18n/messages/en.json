@@ -351,8 +351,8 @@
       "detailsHeading": "Details",
       "fields": {
         "name": "Name",
-        "alias": "Alias",
-        "aliasHint": "The name they go by as an artist, if it is different.",
+        "alias": "Nickname",
+        "aliasHint": "What you call them, or their DJ name. Use {field} in a message to greet them by it.",
         "role": "Role",
         "tier": "Tier",
         "tierHint": "Your own priority grouping.",
@@ -529,6 +529,7 @@
     },
     "fields": {
       "first_name": "Recipient's first name",
+      "nickname": "Recipient's nickname (or first name)",
       "name": "Recipient's full name",
       "artist": "Your artist name",
       "track": "Track title and version",

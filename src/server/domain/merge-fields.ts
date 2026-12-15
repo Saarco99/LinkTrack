@@ -15,6 +15,7 @@
 
 export const MERGE_FIELDS = [
   "first_name",
+  "nickname",
   "name",
   "artist",
   "track",
@@ -255,6 +256,8 @@ function timestamp(seconds: number | null | undefined): string | null {
 
 const RESOLVERS: Record<ValueField, (data: MergeData) => string | null> = {
   first_name: (d) => deriveFirstName(d.recipient),
+  // What the artist calls them; the first name when no nickname is saved.
+  nickname: (d) => inlineValue(d.recipient.alias) ?? deriveFirstName(d.recipient),
   name: (d) => inlineValue(d.recipient.name),
   artist: (d) => inlineValue(d.artist.displayName),
   track: (d) => trackName(d.track),

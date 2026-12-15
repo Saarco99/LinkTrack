@@ -98,7 +98,7 @@ export function ContactForm({
         <FormField
           {...field("alias")}
           label={label("alias")}
-          hint={label("aliasHint")}
+          hint={t("form.fields.aliasHint", { field: "{{nickname}}" })}
           maxLength={contactLimits.alias}
           autoComplete="off"
         />

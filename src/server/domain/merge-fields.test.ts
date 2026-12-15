@@ -498,3 +498,24 @@ describe("listenPageUrl", () => {
     );
   });
 });
+
+describe("the nickname field", () => {
+  const template = { subject: null, body: "Hey {{nickname}}! {{listen_link}}" };
+  const base = {
+    artist: { displayName: "Nova Lights" },
+    track: { title: "Night Drive" },
+  };
+
+  it("uses the saved nickname", () => {
+    const rendered = renderForStorage(template, {
+      ...base,
+      recipient: { name: "Mara Example", alias: "DJ Mara" },
+    });
+    expect(rendered.ok && rendered.body).toBe("Hey DJ Mara! {{listen_link}}");
+  });
+
+  it("falls back to the first name", () => {
+    const rendered = renderForStorage(template, { ...base, recipient: { name: "Mara Example" } });
+    expect(rendered.ok && rendered.body).toBe("Hey Mara! {{listen_link}}");
+  });
+});
