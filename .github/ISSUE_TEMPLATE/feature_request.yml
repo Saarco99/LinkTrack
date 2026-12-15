@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an idea for LinkTrack.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, not the solution. Who is affected and how often?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Product rules
+      description: LinkTrack never sends without approval, never automates platforms against their terms, and never adds third-party trackers. See CLAUDE.md §2.
+      options:
+        - label: This idea fits those rules
+          required: true
