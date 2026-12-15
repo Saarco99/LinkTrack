@@ -1,0 +1,110 @@
+# LinkTrack
+
+Send unreleased tracks privately to hand-picked DJs, producers and labels, and follow every response in one dashboard.
+
+LinkTrack is open-source and self-hosted. You run it on your own server, and your music, contacts and listening data stay there.
+
+> **Status: early development (pre-alpha).** The foundation is in place: accounts, two-factor authentication, workspaces, background jobs and self-hosting. Track library, campaigns, email sending and listening pages are next. Do not use it for real promos yet.
+
+## What it will do
+
+1. **Track library.** Each track has its metadata, a private SoundCloud or Dropbox link, and your profile links.
+2. **Campaigns.** Pick a track and the people to send it to, by email, SoundCloud DM or Trackstack.
+3. **Personal messages.** One message with merge fields, or a personal note per recipient.
+4. **Review and approve.** You see every message exactly as it will be delivered. **Nothing is sent without your approval.**
+5. **Delivery.** Email goes out automatically, slowly and within daily caps. SoundCloud and Trackstack go through an assisted queue where you send each message yourself, because those platforms do not allow automation.
+6. **Tracking.** Every recipient gets their own private listening page. You see who opened it, how far they listened, what they thought, and who replied.
+
+## Principles
+
+- **Nothing is sent without explicit approval.** AI only drafts.
+- **No bots or scraping.** Official APIs or assisted queues only.
+- **Unreleased audio is confidential.** Links are per recipient, unguessable, revocable and expirable. Downloads are off by default.
+- **Recipients have rights.** Every email has an opt-out, and opt-outs apply on every channel.
+- **No third-party trackers.** Tracking is first-party and disclosed on the listening page. See [ADR-0002](docs/adr/0002-tracking-approach.md).
+- **Not a bulk mailer.** Paced sending and daily caps.
+
+## Self-hosting quickstart
+
+You need a machine with [Docker](https://docs.docker.com/get-docker/) and Docker Compose.
+
+```bash
+git clone <this repository> linktrack
+cd linktrack
+cp .env.example .env
+```
+
+Edit `.env` and set at least:
+
+| Variable | How to set it |
+|---|---|
+| `APP_URL` | The public URL people will use, for example `https://promo.yourname.com`. Use `http://localhost:3000` to try it locally. |
+| `AUTH_SECRET` | `openssl rand -base64 48` |
+| `ENCRYPTION_KEY` | `openssl rand -base64 32`. **Back it up.** Data encrypted with a lost key cannot be recovered. |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 24` |
+
+Then start it:
+
+```bash
+docker compose up -d
+```
+
+This builds the images, starts Postgres, applies database migrations, and starts the web app and the background worker. Open `APP_URL` (by default http://localhost:3000) and **create your account. The first account owns the instance**, and sign-up closes after it. Turn on two-factor authentication under **Security**.
+
+Useful commands:
+
+```bash
+docker compose ps                 # status; web should be "healthy"
+docker compose logs -f web worker # logs (tokens and emails are redacted)
+docker compose pull && docker compose up -d --build   # update after git pull
+```
+
+For a public instance, put LinkTrack behind a reverse proxy with HTTPS (for example Caddy or Traefik), and serve it from your own domain. Listening links on your own domain look more trustworthy and help email deliverability.
+
+### Configuration
+
+Every variable is documented in [`.env.example`](.env.example). Only `APP_URL`, `AUTH_SECRET`, `ENCRYPTION_KEY` and `POSTGRES_PASSWORD` are required for Docker Compose. Optional features turn themselves off when their settings are missing. The app and the worker refuse to start when a required value is missing or invalid, and they name the variable in the log.
+
+### Backups
+
+Everything lives in the Postgres volume `postgres-data`. Back it up regularly:
+
+```bash
+docker compose exec postgres pg_dump -U linktrack linktrack > linktrack-$(date +%F).sql
+```
+
+Keep `.env` (especially `ENCRYPTION_KEY` and `AUTH_SECRET`) backed up separately and safely.
+
+### Sending email from your own domain
+
+Email sending arrives in the next release. When you send from a custom domain, set up **SPF**, **DKIM** and **DMARC** records with your mail provider, or your promos will land in spam. LinkTrack keeps volumes low and messages personal, and it adds a one-click unsubscribe header to every email.
+
+## Privacy
+
+- **You are the data controller.** Your instance stores your contacts and their listening activity. LinkTrack (the project) receives no data from it.
+- **No telemetry.** LinkTrack sends nothing to its authors or third parties. The Docker images also disable Next.js build telemetry.
+- Listening pages will show recipients a short notice that activity is recorded, with a link to a privacy page you can edit.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full setup. In short:
+
+```bash
+npm install -g pnpm@12
+pnpm install
+cp .env.example .env                              # fill in AUTH_SECRET and ENCRYPTION_KEY
+docker compose -f docker-compose.dev.yml up -d    # Postgres + Mailpit (fake mail server)
+pnpm db:migrate
+pnpm dev                                          # http://localhost:3000
+pnpm worker:dev                                   # second terminal
+```
+
+Architecture and decisions: [`docs/adr/`](docs/adr/). Background research and roadmap: [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md).
+
+## Security
+
+Please report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
+
+## License
+
+[GNU Affero General Public License v3.0](LICENSE). If you run a modified version of LinkTrack as a service for others, you must publish your changes under the same license.

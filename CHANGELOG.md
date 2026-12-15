@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Project foundation: Next.js App Router with strict TypeScript, Tailwind CSS and shadcn/ui (dark theme, RTL-ready).
+- PostgreSQL schema with Drizzle ORM and the first migration: auth tables, workspaces and workspace membership.
+- Email and password sign-in with optional TOTP two-factor authentication and backup codes.
+- First-user sign-up: the first account owns the workspace, and sign-up then closes unless `ALLOW_SIGNUP=true`.
+- Background worker on pg-boss with a scheduled health job, and a `/api/health` endpoint.
+- Environment validation that stops the app and worker at start-up when configuration is missing or invalid.
+- Structured logging that redacts listening tokens, secret links, query strings, credentials and email addresses.
+- Docker Compose setup for self-hosting (Postgres, migrations, web, worker) and a development setup with Mailpit.
+- Unit tests (Vitest) and end-to-end tests (Playwright) for sign-up, sign-in and two-factor authentication.
+- CI for formatting, lint, typecheck, tests, build, end-to-end tests, Docker images and dependency audit.
+- Architecture decisions: ADR-0001 (stack and architecture) and ADR-0002 (tracking approach).
