@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { Pool } from "pg";
+import { audioLimits } from "@/server/domain/audio";
 import { E2E_DATABASE_URL } from "./config";
 import { pulseWav } from "./support/audio";
 import { readListenLink, seedListenLinkForTrack } from "./support/listening";
@@ -73,7 +74,7 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByText("pulse.wav · 0.1 MB")).toBeVisible();
   // The browser decoded the file and saved its waveform with the upload.
-  await expect.poll(() => storedPeaks(trackId)).toBe(4096);
+  await expect.poll(() => storedPeaks(trackId)).toBe(audioLimits.peaks);
   await expect(slider).toHaveAttribute("aria-valuetext", "0:00 of 0:08");
 
   await inlinePlayer.getByRole("button", { name: "Play Pulse Test" }).click();
