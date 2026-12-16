@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { PageTitle } from "@/components/page-title";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
@@ -29,12 +30,23 @@ async function Home() {
   // The artist name from the profile is the one the artist chose to be called.
   const name = profile?.displayName ?? user.name;
 
+  const campaignHref = summary.latestCampaignId
+    ? `/campaigns/${summary.latestCampaignId}`
+    : "/campaigns/new";
   const steps = [
-    { key: "profile", href: "/settings/profile", done: summary.hasProfile },
-    { key: "email", href: "/settings/email", done: summary.hasEmailAccount },
     { key: "track", href: "/tracks/new", done: summary.tracks > 0 },
-    { key: "contacts", href: "/contacts", done: summary.contacts > 0 },
-    { key: "security", href: "/settings/security", done: user.twoFactorEnabled },
+    { key: "email", href: "/settings/email", done: summary.hasEmailAccount },
+    { key: "contacts", href: "/contacts/new", done: summary.contacts > 0 },
+    {
+      key: "write",
+      href: summary.latestCampaignId ? `${campaignHref}/message` : campaignHref,
+      done: summary.hasWrittenMessage,
+    },
+    {
+      key: "send",
+      href: summary.latestCampaignId ? `${campaignHref}/review` : campaignHref,
+      done: false,
+    },
   ] as const;
   const doneCount = steps.filter((step) => step.done).length;
 
@@ -66,12 +78,12 @@ async function Home() {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="min-w-0 font-pixel text-4xl break-words sm:text-5xl">
+        <PageTitle tagline="dashboard" size="lg">
           {t("greeting", { name })}
           <span aria-hidden className="animate-cursor neon-text text-success">
             _
           </span>
-        </h1>
+        </PageTitle>
         <div className="flex flex-wrap gap-2">
           <Link href="/tracks/new" className={buttonVariants({ variant: "secondary" })}>
             <PixelIcon name="plus" />
@@ -147,7 +159,7 @@ async function Home() {
         </section>
       ) : null}
 
-      {doneCount < steps.length ? (
+      {!summary.hasSentMessage ? (
         <section
           aria-labelledby="setup-heading"
           className="flex flex-col gap-4 pixel-box border bg-card p-5"

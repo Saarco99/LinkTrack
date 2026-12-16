@@ -1,8 +1,7 @@
 import "server-only";
-import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
-  artistProfile,
   campaign,
   campaignRecipient,
   channelAccount,
@@ -24,7 +23,9 @@ export interface HomeSummary {
   awaitingApproval: number;
   /** Recipients who pressed play at least once. */
   listeners: number;
-  hasProfile: boolean;
+  hasWrittenMessage: boolean;
+  hasSentMessage: boolean;
+  latestCampaignId: string | null;
   hasEmailAccount: boolean;
 }
 
@@ -40,35 +41,61 @@ export interface HomeActivity {
 /** The counts on the home page, each scoped to the workspace. */
 export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> {
   const database = db();
-  const [tracks, contacts, campaigns, awaitingApproval, listeners, profiles, accounts] =
-    await Promise.all([
-      database.$count(track, and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt))),
-      database.$count(
-        contact,
-        and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt)),
-      ),
-      database.$count(
+  const [
+    tracks,
+    contacts,
+    campaigns,
+    awaitingApproval,
+    listeners,
+    accounts,
+    writtenMessages,
+    sentMessages,
+    latestCampaign,
+  ] = await Promise.all([
+    database.$count(track, and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt))),
+    database.$count(contact, and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt))),
+    database.$count(
+      campaign,
+      and(eq(campaign.workspaceId, workspaceId), isNull(campaign.archivedAt)),
+    ),
+    database.$count(message, and(eq(message.workspaceId, workspaceId), eq(message.state, "draft"))),
+    database.$count(
+      listenLink,
+      and(eq(listenLink.workspaceId, workspaceId), gt(listenLink.plays, 0)),
+    ),
+    database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
+    database.$count(message, and(eq(message.workspaceId, workspaceId), isNotNull(message.body))),
+    database.$count(message, and(eq(message.workspaceId, workspaceId), isNotNull(message.sentAt))),
+    database
+      .select({ id: campaign.id })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
         campaign,
-        and(eq(campaign.workspaceId, workspaceId), isNull(campaign.archivedAt)),
-      ),
-      database.$count(
-        message,
-        and(eq(message.workspaceId, workspaceId), eq(message.state, "draft")),
-      ),
-      database.$count(
-        listenLink,
-        and(eq(listenLink.workspaceId, workspaceId), gt(listenLink.plays, 0)),
-      ),
-      database.$count(artistProfile, eq(artistProfile.workspaceId, workspaceId)),
-      database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
-    ]);
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .where(and(eq(message.workspaceId, workspaceId), isNull(campaign.archivedAt)))
+      .orderBy(desc(message.updatedAt), desc(message.id))
+      .limit(1),
+  ]);
   return {
     tracks,
     contacts,
     campaigns,
     awaitingApproval,
     listeners,
-    hasProfile: profiles > 0,
+    hasWrittenMessage: writtenMessages > 0,
+    hasSentMessage: sentMessages > 0,
+    latestCampaignId: latestCampaign[0]?.id ?? null,
     hasEmailAccount: accounts > 0,
   };
 }

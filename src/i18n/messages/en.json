@@ -124,23 +124,23 @@
       "listeners": "{count, plural, one {person listened} other {people listened}}"
     },
     "setup": {
-      "heading": "Get set up",
-      "progress": "{done} of {total} done",
+      "heading": "Send your first track",
+      "progress": "{done} of {total} steps done",
       "done": "done",
       "todo": "to do",
       "steps": {
-        "profile": "Add your artist name and bio",
-        "email": "Connect the email you send promos from",
-        "track": "Add your first track",
-        "contacts": "Add the DJs and labels you send to",
-        "security": "Protect your account with two-factor sign-in"
+        "track": "Upload a track",
+        "email": "Connect your sending email",
+        "contacts": "Add a person to send to",
+        "write": "Write your message",
+        "send": "Review, approve and send"
       },
       "actions": {
-        "profile": "Edit profile",
         "email": "Connect email",
         "track": "Add track",
-        "contacts": "Add contacts",
-        "security": "Turn on"
+        "contacts": "Add a person",
+        "write": "Write message",
+        "send": "Review and send"
       }
     },
     "activity": {
@@ -1415,6 +1415,7 @@
     "unmute": "Unmute"
   },
   "taglines": {
+    "dashboard": "your next promo starts here..",
     "tracks": "your vault..",
     "trackNew": "fresh from the studio..",
     "track": "in the vault..",

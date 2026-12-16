@@ -44,11 +44,7 @@ test("the first visitor signs up and owns the workspace", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: `Hi, ${artist.name}` })).toBeVisible();
-  // The setup checklist starts the new artist off, two-factor sign-in included.
-  await expect(page.getByRole("heading", { name: "Get set up" })).toBeVisible();
-  await expect(
-    page.getByText("Protect your account with two-factor sign-in (to do)"),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Send your first track" })).toBeVisible();
 });
 
 test("sign-up is closed once the instance has an owner", async ({ page }) => {
@@ -120,7 +116,7 @@ test("sign-in asks for an authenticator code and rejects a wrong one", async ({ 
   await page.getByLabel("Authentication code").fill(freshCode());
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText("Protect your account with two-factor sign-in (done)")).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Hi, ${artist.name}` })).toBeVisible();
 });
 
 test("a backup code signs in once", async ({ page }) => {

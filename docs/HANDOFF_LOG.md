@@ -1,5 +1,14 @@
 # Handoff log
 
+## 2026-12-16 — Send your first track
+
+- Replaced the generic Home checklist with a five-step first-send guide for adding a track, connecting email, adding a contact, writing a message, and reviewing/approving it. Each step links to its next action and checks workspace data; the guide hides after the first sent message.
+- Campaign `{{artist}}` rendering now falls back to the workspace owner's account name if no artist profile has been saved.
+- Added workspace-scoped repository and browser coverage, including the guide's mobile viewport; refreshed and reviewed the Home screenshot.
+- Tests: `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,066 passed), `pnpm test:integration` (178 passed), `pnpm test:e2e` (37 passed; 2 opt-in screenshot specs skipped), `pnpm format:check`, and the opt-in README screenshot capture (1 passed).
+- Not verified: physical-device rendering.
+- Open questions: none.
+
 ## 2026-12-16 — Inbox check
 
 - Added the pure deliverability rules engine and translated Inbox check panels to campaign composition and review, including live findings, subject fixes and plain-language guidance.

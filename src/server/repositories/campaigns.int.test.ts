@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
-import { message, messageTransition, track, user } from "@/server/db/schema";
+import { message, messageTransition, track, user, workspaceMember } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
@@ -48,6 +48,7 @@ async function setup(options: { profile?: boolean } = {}) {
     .values({ name: "Nova Lights", email: `owner-${randomUUID()}@example.com` })
     .returning({ id: user.id });
   if (!owner) throw new Error("no user");
+  await db().insert(workspaceMember).values({ workspaceId, userId: owner.id, role: "owner" });
   if (options.profile ?? true) {
     await saveArtistProfile(workspaceId, {
       displayName: "Nova Lights",
@@ -204,7 +205,7 @@ describe("campaigns", () => {
     );
   });
 
-  it("explains drafts that cannot render, such as a missing artist profile", async () => {
+  it("uses the account name as the artist when no profile exists", async () => {
     const { workspaceId, userId, campaignId } = await setup({ profile: false });
     const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
     await addRecipients(workspaceId, campaignId, [mara], userId);
@@ -212,18 +213,14 @@ describe("campaigns", () => {
       ok: true,
       rendered: 1,
       personal: 0,
-      unrendered: 1,
-      missing: ["artist"],
+      unrendered: 0,
+      missing: [],
     });
 
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
-    expect(recipient?.body).toBeNull();
-    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toEqual({
-      ok: false,
-      error: "missing_values",
-      fields: ["artist"],
-    });
-    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
+    expect(recipient?.body).toContain("\n\nNova Lights");
+    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toBeNull();
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 1 });
   });
 
   it("approves ready drafts explicitly, and cancels, reopens and removes", async () => {

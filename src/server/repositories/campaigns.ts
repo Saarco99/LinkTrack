@@ -31,7 +31,9 @@ import {
   reply,
   track,
   trackAsset,
+  user,
   workspace,
+  workspaceMember,
 } from "@/server/db/schema";
 import {
   recipientBlock,
@@ -366,6 +368,17 @@ async function renderContext(
     .select({ displayName: artistProfile.displayName, signature: artistProfile.signature })
     .from(artistProfile)
     .where(eq(artistProfile.workspaceId, workspaceId));
+  const [owner] = await executor
+    .select({ name: user.name })
+    .from(workspace)
+    .leftJoin(
+      workspaceMember,
+      and(eq(workspaceMember.workspaceId, workspace.id), eq(workspaceMember.role, "owner")),
+    )
+    .leftJoin(user, eq(user.id, workspaceMember.userId))
+    .where(eq(workspace.id, workspaceId))
+    .orderBy(asc(workspaceMember.createdAt))
+    .limit(1);
   const [trackRow] = await executor
     .select({
       title: track.title,
@@ -378,9 +391,13 @@ async function renderContext(
     .from(track)
     .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
   if (!trackRow) throw new Error("campaign track not found");
-  // An empty name makes {{artist}} fail as a missing value, which the review
-  // page explains, instead of rendering a blank.
-  return { artist: profile ?? { displayName: "", signature: null }, track: trackRow };
+  return {
+    artist: {
+      displayName: profile?.displayName ?? owner?.name ?? "",
+      signature: profile?.signature ?? null,
+    },
+    track: trackRow,
+  };
 }
 
 function render(
