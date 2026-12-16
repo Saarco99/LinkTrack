@@ -8,21 +8,24 @@ import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { CheckInbox } from "../check-inbox";
 
 export function SignUpForm() {
   const t = useTranslations("auth");
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
+  const [awaiting, setAwaiting] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const email = String(form.get("email"));
     setPending(true);
     setErrorKey(null);
-    const { error } = await authClient.signUp.email({
+    const { data, error } = await authClient.signUp.email({
       name: String(form.get("name")),
-      email: String(form.get("email")),
+      email,
       password: String(form.get("password")),
     });
     if (error) {
@@ -30,8 +33,17 @@ export function SignUpForm() {
       setPending(false);
       return;
     }
+    // No session means the instance confirms addresses first. A taken address
+    // gets this same answer, so the form never tells who has an account.
+    if (!data.token) {
+      setPending(false);
+      setAwaiting(email);
+      return;
+    }
     router.push("/dashboard");
   }
+
+  if (awaiting) return <CheckInbox email={awaiting} onBack={() => setAwaiting(null)} />;
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">

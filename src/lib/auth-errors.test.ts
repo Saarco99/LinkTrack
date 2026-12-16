@@ -15,6 +15,9 @@ describe("authErrorKey", () => {
     ["INVALID_BACKUP_CODE", "invalidCode"],
     ["ACCOUNT_TEMPORARILY_LOCKED", "locked"],
     ["INVALID_TWO_FACTOR_COOKIE", "sessionExpired"],
+    ["EMAIL_NOT_VERIFIED", "emailNotVerified"],
+    ["INVALID_TOKEN", "invalidToken"],
+    ["TOKEN_EXPIRED", "invalidToken"],
   ])("maps %s to %s", (code, key) => {
     expect(authErrorKey({ status: 400, code })).toBe(key);
   });
@@ -34,6 +37,8 @@ describe("authErrorKey", () => {
       "locked",
       "sessionExpired",
       "rateLimited",
+      "emailNotVerified",
+      "invalidToken",
       "generic",
     ] as const;
     for (const key of keys) expect(en.auth.errors[key]).toBeTruthy();

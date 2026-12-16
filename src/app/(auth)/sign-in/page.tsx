@@ -9,6 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Suspense } from "react";
+import { ForgotPasswordLink } from "./forgot-password-link";
 import { SignInForm } from "./sign-in-form";
 
 export default async function SignInPage() {
@@ -23,8 +25,11 @@ export default async function SignInPage() {
         </CardTitle>
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
         <SignInForm />
+        <Suspense fallback={null}>
+          <ForgotPasswordLink />
+        </Suspense>
       </CardContent>
       <CardFooter className="gap-1 text-sm text-muted-foreground">
         {t("noAccount")}

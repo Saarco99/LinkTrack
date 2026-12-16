@@ -24,3 +24,13 @@ export const E2E_ENCRYPTION_KEY =
 
 // Uploaded audio from the specs, outside the repository's own data folder.
 export const E2E_UPLOADS_DIR = path.join(tmpdir(), `linktrack-e2e-uploads-${E2E_PORT}`);
+
+// A second instance of the same build, with the instance mailer pointed at
+// Mailpit and open sign-up, for the account email specs. It has a database of
+// its own, so its first sign-up and its rate-limit counters stay apart from
+// the main suite's.
+export const E2E_MAIL_PORT = E2E_PORT + 1;
+export const E2E_MAIL_BASE_URL = `http://localhost:${E2E_MAIL_PORT}`;
+const mailDatabase = new URL(E2E_DATABASE_URL);
+mailDatabase.pathname = mailDatabase.pathname.replace(/_e2e$/, "_mail_e2e");
+export const E2E_MAIL_DATABASE_URL = mailDatabase.toString();

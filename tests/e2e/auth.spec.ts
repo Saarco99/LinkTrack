@@ -62,6 +62,20 @@ test("sign-up is closed once the instance has an owner", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-up$/);
 });
 
+test("without a mailer, accounts need no confirmation and reset by email is off", async ({
+  page,
+}) => {
+  // This instance has no SYSTEM_SMTP_HOST: the owner above got straight in.
+  await page.goto("/sign-in");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveCount(0);
+
+  await page.goto("/forgot-password");
+  await expect(page.getByText(/This instance cannot send email/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send reset link" })).toHaveCount(0);
+});
+
 test("a wrong password is refused", async ({ page }) => {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(artist.email);

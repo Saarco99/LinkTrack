@@ -7,6 +7,8 @@ export type AuthErrorKey =
   | "locked"
   | "sessionExpired"
   | "rateLimited"
+  | "emailNotVerified"
+  | "invalidToken"
   | "generic";
 
 const BY_CODE: Record<string, AuthErrorKey> = {
@@ -23,6 +25,9 @@ const BY_CODE: Record<string, AuthErrorKey> = {
   ACCOUNT_TEMPORARILY_LOCKED: "locked",
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "locked",
   INVALID_TWO_FACTOR_COOKIE: "sessionExpired",
+  EMAIL_NOT_VERIFIED: "emailNotVerified",
+  INVALID_TOKEN: "invalidToken",
+  TOKEN_EXPIRED: "invalidToken",
 };
 
 /** Maps a Better Auth client error to a message key under "auth.errors". */

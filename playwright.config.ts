@@ -9,13 +9,31 @@ const {
   E2E_BASE_URL,
   E2E_DATABASE_URL,
   E2E_ENCRYPTION_KEY,
+  E2E_MAIL_BASE_URL,
+  E2E_MAIL_DATABASE_URL,
+  E2E_MAIL_PORT,
   E2E_PORT,
   E2E_UPLOADS_DIR,
 } = await import("./tests/e2e/config");
+const { MAILPIT_SMTP_HOST, MAILPIT_SMTP_PORT } = await import("./tests/support/mailpit");
 
 // Point the suite at an instance that is already running, such as a fresh
 // `docker compose up`. Its database must be empty: the suite signs up the owner.
 const external = process.env.E2E_EXTERNAL_BASE_URL;
+
+// The account email specs need a second instance with a mailer; they run only
+// against the instances this config starts.
+const ACCOUNT_EMAIL_SPECS = /account-emails\.spec\.ts/;
+
+// Fixed, test-only secrets: these databases are thrown away after every run.
+const serverEnv = {
+  HOSTNAME: "localhost",
+  AUTH_SECRET: E2E_AUTH_SECRET,
+  ENCRYPTION_KEY: E2E_ENCRYPTION_KEY,
+  UPLOADS_DIR: E2E_UPLOADS_DIR,
+  LOG_LEVEL: "warn",
+  NEXT_TELEMETRY_DISABLED: "1",
+};
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -29,7 +47,44 @@ export default defineConfig({
     baseURL: external ?? E2E_BASE_URL,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: ACCOUNT_EMAIL_SPECS,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    ...(external
+      ? []
+      : [
+          {
+            name: "account-emails",
+            testMatch: ACCOUNT_EMAIL_SPECS,
+            use: { ...devices["Desktop Chrome"], baseURL: E2E_MAIL_BASE_URL },
+            // Starts after the main server, which builds, and after global
+            // setup, which creates this instance's database.
+            webServer: {
+              command: "pnpm start",
+              url: `${E2E_MAIL_BASE_URL}/sign-in`,
+              reuseExistingServer: false,
+              timeout: 60_000,
+              env: {
+                ...serverEnv,
+                PORT: String(E2E_MAIL_PORT),
+                DATABASE_URL: E2E_MAIL_DATABASE_URL,
+                APP_URL: E2E_MAIL_BASE_URL,
+                ALLOW_SIGNUP: "true",
+                // Mailpit accepts any login but asks for one.
+                SYSTEM_SMTP_HOST: MAILPIT_SMTP_HOST,
+                SYSTEM_SMTP_PORT: String(MAILPIT_SMTP_PORT),
+                SYSTEM_SMTP_SECURITY: "none",
+                SYSTEM_SMTP_USERNAME: "accounts@example.com",
+                SYSTEM_SMTP_PASSWORD: "mailpit-accepts-any-password",
+                SYSTEM_MAIL_FROM: "accounts@example.com",
+              },
+            },
+          },
+        ]),
+  ],
   webServer: external
     ? undefined
     : {
@@ -41,17 +96,11 @@ export default defineConfig({
         reuseExistingServer: false,
         timeout: 240_000,
         env: {
+          ...serverEnv,
           PORT: String(E2E_PORT),
-          HOSTNAME: "localhost",
           DATABASE_URL: E2E_DATABASE_URL,
           APP_URL: E2E_BASE_URL,
-          // Fixed, test-only secrets: this database is thrown away after every run.
-          AUTH_SECRET: E2E_AUTH_SECRET,
-          ENCRYPTION_KEY: E2E_ENCRYPTION_KEY,
-          UPLOADS_DIR: E2E_UPLOADS_DIR,
           ALLOW_SIGNUP: "false",
-          LOG_LEVEL: "warn",
-          NEXT_TELEMETRY_DISABLED: "1",
         },
       },
 });
