@@ -12,7 +12,7 @@ import {
 import { db } from "@/server/db/client";
 import { channelAccount, user, workspace } from "@/server/db/schema";
 import { emailAccountInputSchema } from "@/server/domain/email-account";
-import { DEFAULT_OPT_OUT_LINE } from "@/server/domain/deliverability-settings";
+import { defaultOptOutLine } from "./opt-out-line";
 import { getEmailAccount, saveEmailAccount } from "@/server/repositories/channel-accounts";
 import { sendTestEmail, TEST_EMAIL_INTERVAL_MS, testEmailAccountConnection } from "./email-account";
 
@@ -125,7 +125,7 @@ describe("sendTestEmail", () => {
     expect(message.headers.From).toEqual(["Nova Lights <nova@example.com>"]);
     expect(message.headers.Subject).toEqual(["LinkTrack test email"]);
     expect(body).toContain(`through ${MAILPIT_SMTP_HOST}`);
-    expect(body).toContain(`Campaign opt-out line: ${DEFAULT_OPT_OUT_LINE}`);
+    expect(body).toContain(`Campaign opt-out line: ${defaultOptOutLine()}`);
     expect(body).toContain("Campaign one-click header: off.");
     expect(message.headers["List-Unsubscribe"]).toBeUndefined();
 

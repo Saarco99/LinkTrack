@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateListenToken } from "@/server/crypto/tokens";
-import { DEFAULT_OPT_OUT_LINE, UNSUBSCRIBE_URL_PLACEHOLDER } from "./deliverability-settings";
+import { optOutLineWith, UNSUBSCRIBE_URL_PLACEHOLDER } from "./deliverability-settings";
 import { LISTEN_LINK_MASK } from "./merge-fields";
 import {
   appendOptOutFooter,
@@ -76,7 +76,7 @@ describe("listUnsubscribeHeaders", () => {
 });
 
 describe("appendOptOutFooter", () => {
-  const line = DEFAULT_OPT_OUT_LINE;
+  const line = optOutLineWith("Not for you? Let me know here:");
   const url = optOutPageUrl(APP_URL, token);
 
   it("adds the notice and the link on its own line after a blank line", () => {

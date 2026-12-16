@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { campaignRecipient } from "./campaigns";
+import { campaignRecipient, message } from "./campaigns";
 import { timestamps, workspaceIdColumn } from "./columns";
 
 export const listenLink = pgTable(
@@ -24,9 +24,7 @@ export const listenLink = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
     campaignRecipientId: uuid().notNull(),
-    // Only the SHA-256 of the token is stored, and only once it has been put
-    // in a delivered message (ADR-0003 §5).
-    tokenHash: text(),
+    /** When the latest token was issued; null until the first one is. */
     tokenIssuedAt: timestamp({ withTimezone: true }),
     expiresAt: timestamp({ withTimezone: true }),
     revokedAt: timestamp({ withTimezone: true }),
@@ -50,7 +48,6 @@ export const listenLink = pgTable(
   (table) => [
     unique("listen_link_workspace_id_id_key").on(table.workspaceId, table.id),
     unique("listen_link_campaign_recipient_id_key").on(table.campaignRecipientId),
-    unique("listen_link_token_hash_key").on(table.tokenHash),
     foreignKey({
       name: "listen_link_campaign_recipient_fk",
       columns: [table.workspaceId, table.campaignRecipientId],
@@ -62,6 +59,43 @@ export const listenLink = pgTable(
       sql`${table.sessions} >= 0 and ${table.plays} >= 0 and ${table.downloads} >= 0 and ${table.listenedMs} >= 0`,
     ),
     check("listen_link_play_limit_check", sql`${table.playLimit} between 1 and 100`),
+  ],
+);
+
+/**
+ * Every token issued for a link, one per delivered message (ADR-0003 §5).
+ * Only the SHA-256 of each token is stored. A later message (a follow-up, a
+ * retry) adds a token and never replaces one, so the listening and opt-out
+ * links in every email the recipient already has keep working; the link's
+ * own expiry and revocation still apply to all of them.
+ */
+export const listenLinkToken = pgTable(
+  "listen_link_token",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    tokenHash: text().notNull(),
+    /** The message the token was issued for; null for tokens from before 0011. */
+    messageId: uuid(),
+    issuedAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("listen_link_token_token_hash_key").on(table.tokenHash),
+    foreignKey({
+      name: "listen_link_token_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    // Migration 0011 sets only message_id to null (ON DELETE SET NULL
+    // ("message_id")): the token outlives a deleted message and stays valid.
+    foreignKey({
+      name: "listen_link_token_message_fk",
+      columns: [table.workspaceId, table.messageId],
+      foreignColumns: [message.workspaceId, message.id],
+    }).onDelete("set null"),
+    index("listen_link_token_listen_link_id_idx").on(table.listenLinkId),
   ],
 );
 

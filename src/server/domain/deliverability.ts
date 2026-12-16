@@ -1,3 +1,5 @@
+import { deriveFirstName } from "./merge-fields";
+
 export type DeliverabilityLevel = "looks_personal" | "might_land_in_promotions" | "risk_of_spam";
 
 export type DeliverabilitySeverity = "high" | "medium" | "low";
@@ -106,6 +108,22 @@ function isPersonalText(value: string): boolean {
   return PERSONAL_FIELDS.test(value);
 }
 
+/**
+ * Whether text already rendered for one recipient (their own edit, or a
+ * follow-up) addresses them: by full name, or by the first name a
+ * `{{first_name}}` field would have produced.
+ */
+function namesRecipient(text: string, recipientName: string | undefined): boolean {
+  const name = recipientName?.trim();
+  if (!name) return false;
+  const lower = text.toLowerCase();
+  if (lower.includes(name.toLowerCase())) return true;
+  const firstName = deriveFirstName({ name });
+  if (firstName === null) return false;
+  const escaped = firstName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu").test(text);
+}
+
 function isLocalOrInsecureAppUrl(appUrl: string): boolean {
   try {
     const url = new URL(appUrl);
@@ -184,15 +202,14 @@ export function checkDeliverability(input: DeliverabilityInput): DeliverabilityR
   if (input.subject.length > 60) {
     add("long_subject", "low", "subject", "personal_subject");
   }
-  if (input.campaignMessageCount > 1 && !isPersonalText(input.template.subject)) {
+  if (
+    input.campaignMessageCount > 1 &&
+    !isPersonalText(input.template.subject) &&
+    !namesRecipient(input.subject, input.recipientName)
+  ) {
     add("same_subject", "medium", "subject", "personal_subject");
   }
-  const recipientName = input.recipientName?.trim();
-  const namesRecipient =
-    recipientName !== undefined &&
-    recipientName.length > 0 &&
-    input.body.toLowerCase().includes(recipientName.toLowerCase());
-  if (!isPersonalText(input.template.body) && !namesRecipient) {
+  if (!isPersonalText(input.template.body) && !namesRecipient(input.body, input.recipientName)) {
     add("no_personalization", "medium", "body", "add_greeting");
   }
 
@@ -258,4 +275,17 @@ export function checkDeliverability(input: DeliverabilityInput): DeliverabilityR
       ? "might_land_in_promotions"
       : "looks_personal";
   return { level, findings };
+}
+
+/**
+ * The text the inbox check treats as the shared message for one card. An
+ * initial message comes from the campaign's template; a follow-up was written
+ * on its own, so it is checked against its own text.
+ */
+export function inboxCheckTemplate(
+  message: { kind: "initial" | "follow_up"; subject: string | null; body: string | null },
+  campaignTemplate: { subject: string; body: string },
+): { subject: string; body: string } {
+  if (message.kind === "initial") return campaignTemplate;
+  return { subject: message.subject ?? "", body: message.body ?? "" };
 }

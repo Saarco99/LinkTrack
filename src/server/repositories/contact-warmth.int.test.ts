@@ -63,7 +63,7 @@ describe("contactWarmth", () => {
     const pending = await createDeliveredRecipient(workspaceId, contactId);
     await db()
       .update(listenLink)
-      .set({ tokenHash: null, tokenIssuedAt: null })
+      .set({ tokenIssuedAt: null })
       .where(eq(listenLink.campaignRecipientId, pending.recipientId));
 
     expect((await contactWarmth(workspaceId)).get(contactId)).toMatchObject({

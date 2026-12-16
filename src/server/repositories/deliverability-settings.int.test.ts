@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
 import { channelAccount, user, workspace } from "@/server/db/schema";
-import { DEFAULT_OPT_OUT_LINE } from "@/server/domain/deliverability-settings";
+import { UNSUBSCRIBE_URL_PLACEHOLDER } from "@/server/domain/deliverability-settings";
+import { defaultOptOutLine } from "@/server/services/opt-out-line";
 import { getWorkspaceOptOutLine, saveDeliverabilitySettings } from "./deliverability-settings";
 
 async function createActor(): Promise<string> {
@@ -23,9 +24,9 @@ describe("deliverability settings repository", () => {
     const actorUserId = await createActor();
     const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
     const otherAccountId = await createChannelAccount(otherWorkspaceId, "unused-in-these-tests");
-    const optOutLine = `A different note:\n${DEFAULT_OPT_OUT_LINE.split("\n")[1]}`;
+    const optOutLine = `A different note:\n${UNSUBSCRIBE_URL_PLACEHOLDER}`;
 
-    expect(await getWorkspaceOptOutLine(workspaceId)).toBe(DEFAULT_OPT_OUT_LINE);
+    expect(await getWorkspaceOptOutLine(workspaceId)).toBe(defaultOptOutLine());
     expect(
       await saveDeliverabilitySettings(workspaceId, actorUserId, {
         listUnsubscribeHeader: true,
@@ -53,15 +54,39 @@ describe("deliverability settings repository", () => {
     expect(account?.listUnsubscribeHeader).toBe(true);
     expect(otherAccount?.listUnsubscribeHeader).toBe(false);
     expect(workspaceRow?.optOutLine).toBe(optOutLine);
-    expect(otherWorkspace?.optOutLine).toBe(DEFAULT_OPT_OUT_LINE);
-    expect(await getWorkspaceOptOutLine(otherWorkspaceId)).toBe(DEFAULT_OPT_OUT_LINE);
+    expect(otherWorkspace?.optOutLine).toBeNull();
+    expect(await getWorkspaceOptOutLine(otherWorkspaceId)).toBe(defaultOptOutLine());
+    expect(await getWorkspaceOptOutLine(randomUUID())).toBeNull();
+  });
+
+  it("stores the translated default as null and keeps it following the translation", async () => {
+    const workspaceId = await createWorkspace();
+    await createChannelAccount(workspaceId, "unused-in-these-tests");
+    const actorUserId = await createActor();
+    await db()
+      .update(workspace)
+      .set({ optOutLine: `Custom:\n${UNSUBSCRIBE_URL_PLACEHOLDER}` })
+      .where(eq(workspace.id, workspaceId));
+
+    expect(
+      await saveDeliverabilitySettings(workspaceId, actorUserId, {
+        listUnsubscribeHeader: false,
+        optOutLine: defaultOptOutLine(),
+      }),
+    ).toBe(true);
+    const [row] = await db()
+      .select({ optOutLine: workspace.optOutLine })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId));
+    expect(row?.optOutLine).toBeNull();
+    expect(await getWorkspaceOptOutLine(workspaceId)).toBe(defaultOptOutLine());
   });
 
   it("does not save settings when the workspace has no email account", async () => {
     expect(
       await saveDeliverabilitySettings(await createWorkspace(), await createActor(), {
         listUnsubscribeHeader: true,
-        optOutLine: DEFAULT_OPT_OUT_LINE,
+        optOutLine: defaultOptOutLine(),
       }),
     ).toBe(false);
   });

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   FOLLOW_UP_DELAY_DAYS,
+  FOLLOW_UP_MAX_AGE_DAYS,
   defaultFollowUpAt,
+  followUpSentAfter,
+  latestFollowUpAt,
   formatDateTimeLocal,
   followUpSubject,
   parseDateTimeLocal,
@@ -12,6 +15,13 @@ describe("follow-up draft timing", () => {
     const sentAt = new Date("2026-03-01T10:15:30.000Z");
     expect(FOLLOW_UP_DELAY_DAYS).toBe(7);
     expect(defaultFollowUpAt(sentAt)).toEqual(new Date("2026-03-08T10:16:00.000Z"));
+  });
+
+  it("stops drafting thirty days after sending", () => {
+    const sentAt = new Date("2026-03-01T10:15:30.000Z");
+    expect(FOLLOW_UP_MAX_AGE_DAYS).toBe(30);
+    expect(latestFollowUpAt(sentAt)).toEqual(new Date("2026-03-31T09:15:00.000Z"));
+    expect(followUpSentAfter(new Date("2026-03-31T10:15:30.000Z"))).toEqual(sentAt);
   });
 
   it("adds a reply prefix without exceeding the message subject limit", () => {

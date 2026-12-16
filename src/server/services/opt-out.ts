@@ -1,9 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
 import { hashListenToken, isListenTokenFormat, listenTokenMatches } from "@/server/crypto/tokens";
-import { db } from "@/server/db/client";
-import { listenLink } from "@/server/db/schema";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
 import { recordRecipientOptOut, type SuppressionOptions } from "./suppression";
 
 /*
@@ -23,23 +21,14 @@ interface TokenLink {
   revokedAt: Date | null;
 }
 
-/** Finds a link whatever its state: expired and revoked links included. */
+/** Finds a link by any token ever issued for it, whatever its state. */
 async function findLinkByToken(token: string): Promise<TokenLink | null> {
   if (!isListenTokenFormat(token)) return null;
-  const [row] = await db()
-    .select({
-      workspaceId: listenLink.workspaceId,
-      campaignRecipientId: listenLink.campaignRecipientId,
-      tokenHash: listenLink.tokenHash,
-      expiresAt: listenLink.expiresAt,
-      revokedAt: listenLink.revokedAt,
-    })
-    .from(listenLink)
-    .where(eq(listenLink.tokenHash, hashListenToken(token)));
+  const link = await findListenLinkByTokenHash(hashListenToken(token));
   // The unique index finds the row; the final check is the constant-time
   // comparison CLAUDE.md §6 asks for whenever a token is checked.
-  if (!row?.tokenHash || !listenTokenMatches(token, row.tokenHash)) return null;
-  return row;
+  if (!link || !listenTokenMatches(token, link.tokenHash)) return null;
+  return link;
 }
 
 /**

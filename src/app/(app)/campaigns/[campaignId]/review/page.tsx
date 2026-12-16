@@ -12,7 +12,9 @@ import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
+import { inboxCheckTemplate } from "@/server/domain/deliverability";
 import { detectProvider } from "@/server/domain/email-providers";
+import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import {
@@ -102,8 +104,11 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
       };
     }),
   );
+  // Follow-ups are approved one by one, never with "Approve all": each one
+  // goes to someone who has not answered yet, so the artist decides on each.
   const ready = items.filter(
     (item) =>
+      item.recipient.kind === "initial" &&
       item.recipient.state === "draft" &&
       item.preview !== null &&
       item.recipient.notContactable === null &&
@@ -205,6 +210,8 @@ async function MessageCard({
   const { recipient, preview, problem } = item;
   const headingId = `message-${recipient.messageId}`;
   const isDraft = recipient.state === "draft";
+  // Older messages no longer get a follow-up draft, so there is nothing to schedule.
+  const followUpsSentAfter = followUpSentAfter(new Date());
 
   return (
     <article
@@ -282,7 +289,7 @@ async function MessageCard({
         <InboxCheckPanel
           subject={recipient.subject}
           body={recipient.body}
-          template={template}
+          template={inboxCheckTemplate(recipient, template)}
           settings={inboxCheckSettings}
           recipientName={recipient.name}
           readOnly
@@ -292,6 +299,7 @@ async function MessageCard({
       {recipient.kind === "initial" &&
       recipient.state === "sent" &&
       recipient.sentAt !== null &&
+      recipient.sentAt >= followUpsSentAfter &&
       recipient.firstViewedAt === null &&
       recipient.reply === null &&
       !recipient.followUpExists &&
@@ -369,6 +377,7 @@ async function MessageCard({
           key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
           action={saveMessageTextAction.bind(null, recipient.messageId)}
           template={template}
+          checkOwnText={recipient.kind === "follow_up"}
           settings={inboxCheckSettings}
           recipientName={recipient.name}
           subjectEnabled={recipient.channel === "email"}
@@ -398,7 +407,13 @@ const DELIVERY_FAILURES = new Set<string>([
   "invalid_message",
   "unexpected",
 ] satisfies DeliveryFailureCode[]);
-const OWN_FAILURES = new Set(["delivery_unknown", "link_revoked", "credentials_unreadable"]);
+const OWN_FAILURES = new Set([
+  "delivery_unknown",
+  "link_revoked",
+  "link_expired",
+  "follow_up_not_needed",
+  "credentials_unreadable",
+]);
 
 /** A stored error code in words; codes from older versions fall back to the generic line. */
 async function FailureText({ code }: { code: string }) {
@@ -407,7 +422,14 @@ async function FailureText({ code }: { code: string }) {
     getTranslations("emailAccount.results"),
   ]);
   if (OWN_FAILURES.has(code)) {
-    return t(code as "delivery_unknown" | "link_revoked" | "credentials_unreadable");
+    return t(
+      code as
+        | "delivery_unknown"
+        | "link_revoked"
+        | "link_expired"
+        | "follow_up_not_needed"
+        | "credentials_unreadable",
+    );
   }
   const reason = DELIVERY_FAILURES.has(code)
     ? tResults(code as DeliveryFailureCode)

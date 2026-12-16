@@ -9,6 +9,7 @@ import {
   campaignRecipient,
   contact,
   listenLink,
+  listenLinkToken,
   message,
   suppression,
   user,
@@ -121,15 +122,21 @@ export async function createDeliveredRecipient(
     sentAt: new Date(),
   });
   const { token, hash } = generateListenToken();
-  await database.insert(listenLink).values({
-    workspaceId,
-    campaignRecipientId: recipientId,
-    tokenHash: hash,
-    tokenIssuedAt: new Date(),
-    expiresAt:
-      options.expiresAt === undefined ? new Date(Date.now() + 86_400_000) : options.expiresAt,
-    revokedAt: options.revokedAt ?? null,
-  });
+  const [link] = await database
+    .insert(listenLink)
+    .values({
+      workspaceId,
+      campaignRecipientId: recipientId,
+      tokenIssuedAt: new Date(),
+      expiresAt:
+        options.expiresAt === undefined ? new Date(Date.now() + 86_400_000) : options.expiresAt,
+      revokedAt: options.revokedAt ?? null,
+    })
+    .returning({ id: listenLink.id });
+  if (!link) throw new Error("listen link not created");
+  await database
+    .insert(listenLinkToken)
+    .values({ workspaceId, listenLinkId: link.id, tokenHash: hash, issuedAt: new Date() });
   return { recipientId, token };
 }
 

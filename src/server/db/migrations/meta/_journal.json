@@ -99,6 +99,13 @@
       "when": 1797424964659,
       "tag": "0013_account_email_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797425946239,
+      "tag": "0014_listen_link_tokens_opt_out_default",
+      "breakpoints": true
     }
   ]
 }

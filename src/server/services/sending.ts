@@ -117,7 +117,6 @@ async function deliver(
   const headers = listUnsubscribeHeaders(deps.appUrl, email.token, account.listUnsubscribeHeader);
   if (!rendered.ok || !headers.ok) return { kind: "rejected", code: "invalid_message" };
   const body = appendOptOutFooter(rendered.body, {
-    // The worker has no request locale; instances run one language for now.
     line: email.optOutLine,
     url: optOutPageUrl(deps.appUrl, email.token),
     mailingAddress: email.mailingAddress,

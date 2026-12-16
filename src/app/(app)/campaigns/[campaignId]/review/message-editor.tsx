@@ -26,6 +26,7 @@ export function MessageEditor({
   recipientName,
   subjectEnabled,
   showInboxCheck,
+  checkOwnText = false,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   initial: { subject: string; body: string };
@@ -34,6 +35,8 @@ export function MessageEditor({
   recipientName: string;
   subjectEnabled: boolean;
   showInboxCheck: boolean;
+  /** A follow-up has no shared template: the inbox check reads the text being edited. */
+  checkOwnText?: boolean;
 }) {
   const t = useTranslations("campaigns.review");
   const tMessage = useTranslations("campaigns.message");
@@ -88,7 +91,7 @@ export function MessageEditor({
         <InboxCheckPanel
           subject={values.subject}
           body={values.body}
-          template={template}
+          template={checkOwnText ? values : template}
           settings={settings}
           recipientName={recipientName}
           onApplyFix={applyFix}

@@ -10,7 +10,16 @@ import {
 } from "@tests/integration/fixtures";
 import { db } from "./client";
 import { PG_CHECK_VIOLATION, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from "./errors";
-import { campaign, campaignRecipient, contact, listenEvent, trackAsset, workspace } from "./schema";
+import {
+  campaign,
+  campaignRecipient,
+  contact,
+  listenEvent,
+  listenLinkToken,
+  message,
+  trackAsset,
+  workspace,
+} from "./schema";
 
 /** Tables that are not owned by one workspace. */
 const GLOBAL_TABLES = new Set([
@@ -171,6 +180,17 @@ describe("constraints", () => {
       .from(listenEvent)
       .where(and(eq(listenEvent.listenSessionId, sessionId), eq(listenEvent.type, "download")));
     expect(downloads?.n).toBe(2);
+  });
+
+  it("keeps a listening token valid when its message is deleted", async () => {
+    const workspaceId = await createWorkspace();
+    const { messageId, linkId } = await createFullTree(workspaceId);
+    await db().delete(message).where(eq(message.id, messageId));
+    const tokens = await db()
+      .select({ messageId: listenLinkToken.messageId, workspaceId: listenLinkToken.workspaceId })
+      .from(listenLinkToken)
+      .where(eq(listenLinkToken.listenLinkId, linkId));
+    expect(tokens).toEqual([{ messageId: null, workspaceId }]);
   });
 
   it("allows one primary stream asset per track", async () => {

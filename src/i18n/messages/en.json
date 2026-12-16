@@ -919,6 +919,8 @@
       "failure": {
         "delivery_unknown": "The connection broke while this email was going out, so it may have arrived. Check your Sent folder: if it is there, mark it as sent. If not, move it back to draft and approve it again.",
         "link_revoked": "Its listening link was turned off, so it was not sent.",
+        "link_expired": "Its listening link has expired, so it was not sent.",
+        "follow_up_not_needed": "Not sent: they opened your track, replied or lost access before this follow-up went out.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
         "generic": "It was not sent: {reason}"
       },
@@ -930,7 +932,7 @@
         "title": "Follow-up draft",
         "formLabel": "Follow-up draft date and time",
         "dateTime": "Create a draft on",
-        "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review. It never sends a follow-up automatically.",
+        "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review, at the latest {maxDays} days after sending. It never sends a follow-up automatically.",
         "timeZone": "Workspace time: {timeZone}.",
         "save": "Save date and time",
         "saved": "Saved. The follow-up still needs your approval.",
@@ -940,7 +942,8 @@
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
           "invalid_time_zone": "The workspace time zone is invalid. Update it in settings.",
-          "too_soon": "Choose a date at least seven days after the original message was sent."
+          "too_soon": "Choose a date at least seven days after the original message was sent.",
+          "too_late": "Choose a date at most {days} days after the original message was sent."
         }
       },
       "report": {
@@ -1022,7 +1025,8 @@
     "doneTitle": "You will not receive more messages",
     "doneDescription": "Your choice is saved for email, SoundCloud and Trackstack. You can close this page.",
     "error": "Your choice could not be saved. Please try again.",
-    "emailFooter": "Prefer not to receive messages like this? Opt out here:"
+    "emailFooter": "Prefer not to receive messages like this? Opt out here:",
+    "defaultEmailLine": "Not for you? Let me know here:"
   },
   "emailAccount": {
     "title": "Email account",

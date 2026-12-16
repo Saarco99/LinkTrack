@@ -18,6 +18,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A closed sign-up page says that sign-up is closed instead of showing the form. With the instance mailer on, a refused sign-up used to show "Check your inbox".
 - Account emails (confirmation, password reset, "you already have an account") are capped at five an hour per recipient address, so they cannot be used to flood an inbox from many client addresses. The cap stores a keyed hash of the address (migration `0013_account_email_limit`). On a closed instance, signing up with a taken address no longer emails its owner.
 - Password reset tokens and two-factor challenge ids are stored only as SHA-256 hashes in the `verification` table.
+- A follow-up (or a retried send) no longer breaks the listening and opt-out links in the emails a recipient already has. Every issued token stays valid until the link expires or is revoked, and a later message never extends the expiry.
+- Follow-up drafts no longer go out to someone who already answered: a draft is dropped when the recipient opens the link or replies, approval and sending check again, and follow-ups are approved one by one instead of with "Approve all".
+- Follow-up drafts are only created for messages sent within the last 30 days, so older campaigns do not suddenly get drafts after an upgrade. A custom draft time can be at most 30 days after sending.
+- One contact whose name cannot be filled into the follow-up text no longer stops follow-up drafting for the whole instance, and opted-out, do-not-contact, archived or revoked recipients no longer block drafts for everyone behind them.
+- The sender DNS check in email settings no longer fails with an error page on unusual DNS answers or slow DNS servers: every lookup failure shows as "could not check", and the check answers within five seconds.
+- The inbox check on a follow-up now reviews the follow-up's own text instead of the campaign's first message, and a rendered first name counts as addressing the recipient.
+- The default opt-out line in emails now comes from the translations instead of being stored as fixed English text. Workspaces that kept the default follow the translation; wording an artist wrote stays unchanged. The visible opt-out link is still on every email.
 
 ### Changed
 

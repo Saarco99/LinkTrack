@@ -1,12 +1,34 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 export const FOLLOW_UP_DELAY_DAYS = 7;
+/**
+ * Only messages sent within this many days get a follow-up draft. A nudge
+ * weeks later reads as spam, and without a bound every old campaign would get
+ * drafts the day this feature is installed.
+ */
+export const FOLLOW_UP_MAX_AGE_DAYS = 30;
 
 /** The default follow-up draft time, rounded up to the date/time picker's minute. */
 export function defaultFollowUpAt(sentAt: Date): Date {
   const earliest = sentAt.getTime() + FOLLOW_UP_DELAY_DAYS * DAY_MS;
   return new Date(Math.ceil(earliest / MINUTE_MS) * MINUTE_MS);
+}
+
+/**
+ * The latest time a follow-up draft can be scheduled, down to the picker's
+ * minute. It stays an hour inside the cut-off, so a sweep that runs a little
+ * late still finds the message.
+ */
+export function latestFollowUpAt(sentAt: Date): Date {
+  const latest = sentAt.getTime() + FOLLOW_UP_MAX_AGE_DAYS * DAY_MS - HOUR_MS;
+  return new Date(Math.floor(latest / MINUTE_MS) * MINUTE_MS);
+}
+
+/** Messages sent before this moment are too old for a follow-up draft. */
+export function followUpSentAfter(now: Date): Date {
+  return new Date(now.getTime() - FOLLOW_UP_MAX_AGE_DAYS * DAY_MS);
 }
 
 export function followUpSubject(prefix: string, subject: string): string {

@@ -52,24 +52,30 @@ const log = logger.child({ component: "listening" });
 
 export type IssueListenTokenResult =
   | { ok: true; token: string; url: string; expiresAt: Date }
-  | { ok: false; error: "not_found" | "revoked" };
+  | { ok: false; error: "not_found" | "revoked" | "expired" };
 
 /**
- * Issues the recipient's listening token at the moment of delivery (ADR-0003
- * §5): inside the send job for email, or when the artist copies an assisted
- * message. Only the hash is stored, and it replaces any earlier one, so a
- * retried send or a second copy invalidates the previous link. The plaintext
- * token and URL are returned once: put them in the delivered message only, and
- * never log them. Pass the caller's transaction to make the token part of it.
+ * Issues a listening token for one message at the moment of delivery
+ * (ADR-0003 §5): inside the send job for email, or when the artist copies an
+ * assisted message. Only the hash is stored. Tokens issued before stay valid,
+ * so earlier messages keep their working links, and the link's expiry is not
+ * extended. The plaintext token and URL are returned once: put them in the
+ * delivered message only, and never log them. Pass the caller's transaction
+ * to make the token part of it.
  */
 export async function issueListenToken(
   workspaceId: string,
   listenLinkId: string,
-  options: { tx?: Executor; now?: Date } = {},
+  options: { tx?: Executor; now?: Date; messageId?: string } = {},
 ): Promise<IssueListenTokenResult> {
   const issuedAt = options.now ?? new Date();
   const { token, hash } = generateListenToken();
-  const stored = await storeListenToken(workspaceId, listenLinkId, { hash, issuedAt }, options.tx);
+  const stored = await storeListenToken(
+    workspaceId,
+    listenLinkId,
+    { hash, issuedAt, ...(options.messageId ? { messageId: options.messageId } : {}) },
+    options.tx,
+  );
   if (!stored.ok) return stored;
   return {
     ok: true,
@@ -99,7 +105,7 @@ export async function openListenLink(
 ): Promise<OpenListenLink | null> {
   if (!isListenTokenFormat(token)) return null;
   const link = await findListenLinkByTokenHash(hashListenToken(token));
-  if (!link?.tokenHash || !listenTokenMatches(token, link.tokenHash)) return null;
+  if (!link || !listenTokenMatches(token, link.tokenHash)) return null;
   if (!isListenLinkOpen(link, now)) return null;
   return {
     id: link.id,

@@ -51,7 +51,9 @@ import {
   type ValueField,
 } from "@/server/domain/merge-fields";
 import { creationRecord, type MessageState } from "@/server/domain/message-state";
+import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
+import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
 
 export type CampaignStatus = (typeof campaignStatus.enumValues)[number];
@@ -265,9 +267,10 @@ export async function getCampaign(
       ),
     );
   if (!row) return null;
-  const { paceMinSeconds, paceMaxSeconds, dailyCap, ...details } = row;
+  const { paceMinSeconds, paceMaxSeconds, dailyCap, optOutLine, ...details } = row;
   return {
     ...details,
+    optOutLine: workspaceOptOutLine(optOutLine),
     accountPace:
       paceMinSeconds === null || paceMaxSeconds === null || dailyCap === null
         ? null
@@ -991,7 +994,9 @@ export async function renderProblemFor(
 /**
  * Approves drafts that have their final text: the artist's explicit decision
  * that this exact message may be delivered (CLAUDE.md §2.1). `messageIds`
- * null approves every ready draft of the campaign.
+ * null approves every ready draft of the campaign. Follow-ups are approved
+ * one by one only, never in a batch, and only while the recipient has still
+ * not opened the link or replied.
  */
 export async function approveMessages(
   workspaceId: string,
@@ -1009,9 +1014,12 @@ export async function approveMessages(
       ne(message.body, ""),
     ];
     if (messageIds !== null) conditions.push(inArray(message.id, [...messageIds]));
+    if (messageIds?.length !== 1) conditions.push(eq(message.kind, "initial"));
     const drafts = await tx
       .select({
         id: message.id,
+        kind: message.kind,
+        campaignRecipientId: message.campaignRecipientId,
         contactId: campaignRecipient.contactId,
         channel: campaignRecipient.channel,
         subject: message.subject,
@@ -1040,7 +1048,13 @@ export async function approveMessages(
     );
 
     let approved = 0;
-    for (const { id } of ready) {
+    for (const { id, kind, campaignRecipientId } of ready) {
+      if (
+        kind === "follow_up" &&
+        !(await followUpStillWanted(tx, workspaceId, campaignRecipientId))
+      ) {
+        continue;
+      }
       const result = await applyMessageTransition(tx, {
         workspaceId,
         messageId: id,
