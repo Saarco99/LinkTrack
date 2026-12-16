@@ -97,9 +97,13 @@ export function MiniPlayer() {
     }
   };
 
+  const hasQueue = player.queue.length > 1;
   const previousAvailable = previousQueueIndex(player.queueIndex, player.queue.length) !== null;
   const nextAvailable = nextQueueIndex(player.queueIndex, player.queue.length) !== null;
 
+  // One slim bar, so it hides as little of the page as possible. Previous and
+  // next only show with a queue. Phones and tablets get no volume bar: iOS
+  // ignores volume set by a web page, and every phone has volume buttons.
   return (
     <aside
       ref={asideRef}
@@ -107,16 +111,16 @@ export function MiniPlayer() {
       aria-label={t("miniPlayer")}
       className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 md:right-8 md:bottom-4 md:left-[calc(15rem+2rem)]"
     >
-      <div className="pixel-box mx-auto flex max-w-5xl flex-col gap-1 border border-signal bg-card/95 p-2 shadow-[0_0_16px_var(--signal)] backdrop-blur sm:p-3">
+      <div className="pixel-box mx-auto flex max-w-5xl flex-col gap-1.5 border border-signal bg-card/95 p-2 shadow-[0_0_12px_var(--signal)] backdrop-blur">
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href={track.href}
             aria-label={t("openTrack", { track: track.title })}
             className="shrink-0 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <TrackArtwork url={track.artworkUrl} className="size-9 rounded-none sm:size-11" />
+            <TrackArtwork url={track.artworkUrl} className="size-9 rounded-none" />
           </Link>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 md:max-w-48">
             <Link
               href={track.href}
               className="block truncate font-pixel text-xs text-signal neon-text hover:underline sm:text-sm"
@@ -124,53 +128,12 @@ export function MiniPlayer() {
               {track.title}
             </Link>
             <div className="flex items-center gap-2 font-pixel text-[0.65rem] tabular-nums text-muted-foreground">
-              <span>{current}</span>
+              <span>
+                {current} / {total}
+              </span>
               {player.isPlaying ? <PixelEqualizer /> : null}
-              <span>/ {total}</span>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-            <PlayerButton
-              label={t("previousTrack")}
-              icon="previous"
-              onClick={player.previous}
-              disabled={!previousAvailable}
-            />
-            <PlayerButton
-              label={t("skipBack")}
-              icon="rewind"
-              onClick={() => player.skipBy(-10_000)}
-            />
-            <PlayerButton
-              label={t(player.isPlaying ? "pause" : "play", { track: track.title })}
-              icon={player.isPlaying ? "pause" : "play"}
-              onClick={player.togglePlayback}
-              className="bg-signal/20 text-signal"
-            />
-            <PlayerButton
-              label={t("skipForward")}
-              icon="fastForward"
-              onClick={() => player.skipBy(10_000)}
-            />
-            <PlayerButton
-              label={t("nextTrack")}
-              icon="next"
-              onClick={player.next}
-              disabled={!nextAvailable}
-            />
-          </div>
-          <PlayerButton
-            label={t("closeMiniPlayer")}
-            icon="close"
-            onClick={player.close}
-            className="ms-1"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="w-8 shrink-0 text-end font-pixel text-[0.6rem] tabular-nums text-muted-foreground">
-            {current}
-          </span>
           <div
             ref={seekRef}
             role="slider"
@@ -189,50 +152,93 @@ export function MiniPlayer() {
             }}
             onPointerUp={(event) => seek(fractionAt(event) * durationMs)}
             onKeyDown={seekKeyDown}
-            className="min-w-0 flex-1 cursor-pointer touch-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none"
+            className="hidden min-w-0 flex-1 cursor-pointer touch-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none md:block"
           >
-            <WaveformCanvas
-              peaks={track.peaks}
-              progress={progress}
-              hover={null}
-              className="h-5 sm:h-6"
-            />
+            <WaveformCanvas peaks={track.peaks} progress={progress} hover={null} className="h-8" />
           </div>
-          <span className="w-8 shrink-0 font-pixel text-[0.6rem] tabular-nums text-muted-foreground">
-            {total}
-          </span>
-          <PlayerButton
-            label={t(player.muted ? "unmute" : "mute")}
-            icon={player.muted ? "mute" : "volume"}
-            onClick={player.toggleMute}
-          />
-          <div
-            ref={volumeRef}
-            role="slider"
-            tabIndex={0}
-            aria-label={t("volume")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(player.volume * 100)}
-            aria-valuetext={t("volumeText", { percent: Math.round(player.volume * 100) })}
-            onPointerDown={(event) => {
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setVolumeAt(event);
-            }}
-            onPointerMove={(event) => {
-              if (event.buttons === 1) setVolumeAt(event);
-            }}
-            onPointerUp={setVolumeAt}
-            onKeyDown={volumeKeyDown}
-            className={cn(
-              "w-12 shrink-0 cursor-pointer touch-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none sm:w-20",
-              player.muted && "opacity-50",
-            )}
-          >
-            <div className="h-2 border border-signal/50 bg-secondary">
-              <div className="h-full bg-signal" style={{ width: `${player.volume * 100}%` }} />
+          <div className="flex shrink-0 items-center gap-1">
+            {hasQueue ? (
+              <PlayerButton
+                label={t("previousTrack")}
+                icon="previous"
+                onClick={player.previous}
+                disabled={!previousAvailable}
+              />
+            ) : null}
+            <PlayerButton
+              label={t("skipBack")}
+              icon="rewind"
+              onClick={() => player.skipBy(-10_000)}
+            />
+            <PlayerButton
+              label={t(player.isPlaying ? "pause" : "play", { track: track.title })}
+              icon={player.isPlaying ? "pause" : "play"}
+              onClick={player.togglePlayback}
+              className="size-9 border-signal bg-signal/20 text-signal sm:size-9"
+            />
+            <PlayerButton
+              label={t("skipForward")}
+              icon="fastForward"
+              onClick={() => player.skipBy(10_000)}
+            />
+            {hasQueue ? (
+              <PlayerButton
+                label={t("nextTrack")}
+                icon="next"
+                onClick={player.next}
+                disabled={!nextAvailable}
+              />
+            ) : null}
+          </div>
+          <div className="hidden shrink-0 items-center gap-1 pointer-fine:flex">
+            <PlayerButton
+              label={t(player.muted ? "unmute" : "mute")}
+              icon={player.muted ? "mute" : "volume"}
+              onClick={player.toggleMute}
+            />
+            <div
+              ref={volumeRef}
+              role="slider"
+              tabIndex={0}
+              aria-label={t("volume")}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(player.volume * 100)}
+              aria-valuetext={t("volumeText", { percent: Math.round(player.volume * 100) })}
+              onPointerDown={(event) => {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setVolumeAt(event);
+              }}
+              onPointerMove={(event) => {
+                if (event.buttons === 1) setVolumeAt(event);
+              }}
+              onPointerUp={setVolumeAt}
+              onKeyDown={volumeKeyDown}
+              className={cn(
+                "w-16 cursor-pointer touch-none py-2 focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none lg:w-20",
+                player.muted && "opacity-50",
+              )}
+            >
+              <div className="h-2 border border-signal/50 bg-secondary">
+                <div className="h-full bg-signal" style={{ width: `${player.volume * 100}%` }} />
+              </div>
             </div>
           </div>
+          <PlayerButton label={t("closeMiniPlayer")} icon="close" onClick={player.close} />
+        </div>
+        {/* Phones: a thin full-width waveform under the controls, easy to drag. */}
+        <div
+          role="presentation"
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            seek(fractionAt(event) * durationMs);
+          }}
+          onPointerMove={(event) => {
+            if (event.buttons === 1) seek(fractionAt(event) * durationMs);
+          }}
+          className="cursor-pointer touch-none md:hidden"
+        >
+          <WaveformCanvas peaks={track.peaks} progress={progress} hover={null} className="h-5" />
         </div>
         {player.failed ? (
           <p role="alert" className="text-xs text-destructive">
