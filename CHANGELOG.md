@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Accounts created before email confirmation existed are marked confirmed (migration `0011_verify_existing_users`), so turning on the instance mailer later does not send their owners through confirmation.
 - Daily digests now go out in the Docker Compose stack: the worker gets the instance mailer settings (`SYSTEM_SMTP_*`, `SYSTEM_MAIL_*`) as well as the web app.
 - The daily digest setting shows only when the instance mailer is configured, can be changed only by the workspace owner, and shows an error instead of failing silently when a change is refused.
+- Daily digests are sent at most once per owner, workspace and day, even when the job is retried or runs twice. A temporary email failure is retried later the same day instead of being dropped.
 
 ### Changed
 

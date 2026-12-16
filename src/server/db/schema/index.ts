@@ -6,3 +6,4 @@ export * from "./channels";
 export * from "./campaigns";
 export * from "./listening";
 export * from "./audit";
+export * from "./digest";

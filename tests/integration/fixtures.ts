@@ -13,6 +13,7 @@ import {
   channelAccount,
   contact,
   contactDuplicateDismissal,
+  digestDelivery,
   feedback,
   listenEvent,
   listenLink,
@@ -89,6 +90,9 @@ export async function createFullTree(workspaceId: string) {
   ).id;
   await database.insert(workspaceMember).values({ workspaceId, userId: ownerId, role: "owner" });
   await database.insert(artistProfile).values({ workspaceId, displayName: "Nova Lights" });
+  await database
+    .insert(digestDelivery)
+    .values({ workspaceId, userId: ownerId, digestDate: "2026-12-15", status: "sent" });
   const optedOut = "former-fan@example.com";
   await database.insert(suppression).values({
     workspaceId,

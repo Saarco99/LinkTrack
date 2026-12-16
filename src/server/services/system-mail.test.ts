@@ -169,11 +169,48 @@ describe("daily digest email", () => {
       { account, adapterFor },
     );
 
-    expect(accepted).toBe(true);
+    expect(accepted).toEqual({ kind: "sent" });
     expect(sent[0]?.to).toEqual({
       address: "nova@example.com",
       name: "Nova Bcc: other@example.com",
     });
     expect(sent[0]?.subject).toBe("Digest");
+  });
+
+  it("tells a retryable failure from a final one", async () => {
+    const send = (outcome: SendOutcome) =>
+      sendSystemEmail(
+        { address: "nova@example.com", name: "Nova" },
+        { subject: "Digest", body: "Yesterday's activity" },
+        "dailyDigest",
+        { account, adapterFor: recordingAdapter(outcome).adapterFor },
+      );
+    await expect(send({ kind: "temporary", code: "message_refused" })).resolves.toEqual({
+      kind: "not_sent",
+      code: "message_refused",
+      retryable: true,
+    });
+    await expect(send({ kind: "not_delivered", code: "unreachable" })).resolves.toEqual({
+      kind: "not_sent",
+      code: "unreachable",
+      retryable: true,
+    });
+    await expect(send({ kind: "rejected", code: "recipient_refused" })).resolves.toEqual({
+      kind: "not_sent",
+      code: "recipient_refused",
+      retryable: false,
+    });
+    await expect(send({ kind: "unknown", code: "connection_lost" })).resolves.toEqual({
+      kind: "unknown",
+      code: "connection_lost",
+    });
+    await expect(
+      sendSystemEmail(
+        { address: "nova@example.com", name: "Nova" },
+        { subject: "Digest", body: "Yesterday's activity" },
+        "dailyDigest",
+        { account: null },
+      ),
+    ).resolves.toEqual({ kind: "disabled" });
   });
 });

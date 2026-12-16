@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   auditLog,
+  digestDelivery,
   feedback,
   listenEvent,
   reply,
@@ -14,6 +15,7 @@ import type { DailyDigestActivity } from "@/server/domain/daily-digest";
 
 export interface DailyDigestRecipient {
   workspaceId: string;
+  userId: string;
   name: string;
   email: string;
 }
@@ -56,6 +58,7 @@ export async function listDailyDigestRecipients(): Promise<DailyDigestRecipient[
   return db()
     .select({
       workspaceId: workspace.id,
+      userId: user.id,
       name: user.name,
       email: user.email,
     })
@@ -67,6 +70,59 @@ export async function listDailyDigestRecipients(): Promise<DailyDigestRecipient[
     .innerJoin(user, eq(user.id, workspaceMember.userId))
     .where(eq(workspace.dailyDigestEnabled, true))
     .orderBy(asc(workspace.createdAt), asc(workspaceMember.createdAt));
+}
+
+export interface DailyDigestKey {
+  workspaceId: string;
+  userId: string;
+  /** The UTC day the digest covers, as YYYY-MM-DD. */
+  date: string;
+}
+
+/**
+ * Claims one digest before it is sent, in a single atomic statement. True
+ * when this run may send it: nobody claimed it yet, or the last attempt
+ * certainly failed. A digest that is being sent, was sent, or may have
+ * arrived is never claimed again.
+ */
+export async function claimDailyDigest(key: DailyDigestKey): Promise<boolean> {
+  const claimed = await db()
+    .insert(digestDelivery)
+    .values({ workspaceId: key.workspaceId, userId: key.userId, digestDate: key.date })
+    .onConflictDoUpdate({
+      target: [digestDelivery.workspaceId, digestDelivery.userId, digestDelivery.digestDate],
+      set: {
+        status: "sending",
+        attempts: sql`${digestDelivery.attempts} + 1`,
+        failureCode: null,
+        claimedAt: sql`now()`,
+      },
+      setWhere: eq(digestDelivery.status, "failed"),
+    })
+    .returning({ workspaceId: digestDelivery.workspaceId });
+  return claimed.length > 0;
+}
+
+/** Records how a claimed digest ended. `failed` releases it for a retry. */
+export async function finishDailyDigest(
+  key: DailyDigestKey,
+  outcome: { status: "sent" } | { status: "failed" | "rejected" | "unknown"; failureCode: string },
+): Promise<void> {
+  await db()
+    .update(digestDelivery)
+    .set(
+      outcome.status === "sent"
+        ? { status: "sent", sentAt: sql`now()`, failureCode: null }
+        : { status: outcome.status, failureCode: outcome.failureCode },
+    )
+    .where(
+      and(
+        eq(digestDelivery.workspaceId, key.workspaceId),
+        eq(digestDelivery.userId, key.userId),
+        eq(digestDelivery.digestDate, key.date),
+        eq(digestDelivery.status, "sending"),
+      ),
+    );
 }
 
 /** Counts first-party activity only within the requested UTC window and workspace. */

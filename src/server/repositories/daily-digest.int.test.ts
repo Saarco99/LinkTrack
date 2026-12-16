@@ -39,6 +39,7 @@ describe("daily digest repository", () => {
     expect(await saveDailyDigestPreference(workspaceId, owner.id, true)).toBe(true);
     expect(await listDailyDigestRecipients()).toContainEqual({
       workspaceId,
+      userId: owner.id,
       name: "Nova Lights",
       email: owner.email,
     });

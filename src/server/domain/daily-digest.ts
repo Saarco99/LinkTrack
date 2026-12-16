@@ -29,7 +29,12 @@ export interface DailyDigestActivity {
 
 export interface DailyDigestDeliveryResult {
   sent: number;
+  /** Already sent, being sent, or finally failed earlier: nothing to do. */
+  skipped: number;
+  /** Refused for good, or may have arrived: not sent again. */
   failed: number;
+  /** Certainly not delivered; the job runs again to retry these. */
+  retryable: number;
 }
 
 /** Returns the previous complete UTC calendar day. */
