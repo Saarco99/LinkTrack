@@ -24,6 +24,7 @@ import {
   existingContactKeys,
   getContact,
   insertContacts,
+  listContactGenres,
   listContacts,
   listContactTags,
   setContactArchived,
@@ -171,6 +172,56 @@ describe("contacts repository", () => {
     expect((await getContact(workspaceId, id))?.archivedAt).toBeInstanceOf(Date);
     expect(await setContactArchived(workspaceId, id, false)).toBe(true);
     expect((await getContact(workspaceId, id))?.archivedAt).toBeNull();
+  });
+
+  it("filters by genre, narrows to given ids and ranks given ids first", async () => {
+    const workspaceId = await createWorkspace();
+    const ada = await create(workspaceId, {
+      name: "Ada Example",
+      email: "ada@example.com",
+      genres: "Techno, Electro",
+    });
+    const ben = await create(workspaceId, { name: "Ben Example", email: "ben@example.com" });
+    const cleo = await create(workspaceId, {
+      name: "Cleo Example",
+      email: "cleo@example.com",
+      genres: "house",
+    });
+    const ids = async (filter: Parameters<typeof listContacts>[1]) =>
+      (await listContacts(workspaceId, filter)).contacts.map((row) => row.id);
+
+    expect(await ids({ archived: false, genre: "TECHNO" })).toEqual([ada]);
+    expect(await listContactGenres(workspaceId)).toEqual(["electro", "house", "techno"]);
+    expect(await ids({ archived: false, ids: [cleo, ben] })).toEqual([ben, cleo]);
+    expect(await ids({ archived: false, ids: [] })).toEqual([]);
+    expect(await ids({ archived: false, rankedIds: [cleo, ben] })).toEqual([cleo, ben, ada]);
+  });
+
+  it("keeps the SoundCloud picture with its profile", async () => {
+    const workspaceId = await createWorkspace();
+    const avatar = "https://i1.sndcdn.com/avatars-abc-large.jpg";
+    const created = await createContact(workspaceId, {
+      ...input({ name: "Mara Example", soundcloudUrl: "soundcloud.com/mara-example" }),
+      soundcloudAvatarUrl: avatar,
+    });
+    if (!created.ok) throw new Error("create failed");
+    const id = created.id;
+    expect((await getContact(workspaceId, id))?.soundcloudAvatarUrl).toBe(avatar);
+
+    // An update without a picture keeps the stored one.
+    await updateContact(
+      workspaceId,
+      id,
+      input({ name: "Mara E.", soundcloudUrl: "soundcloud.com/mara-example" }),
+    );
+    expect((await getContact(workspaceId, id))?.soundcloudAvatarUrl).toBe(avatar);
+
+    // Removing the profile removes its picture, whatever the caller passed.
+    await updateContact(workspaceId, id, {
+      ...input({ name: "Mara E.", email: "mara@example.com" }),
+      soundcloudAvatarUrl: avatar,
+    });
+    expect((await getContact(workspaceId, id))?.soundcloudAvatarUrl).toBeNull();
   });
 });
 

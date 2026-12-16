@@ -476,7 +476,7 @@ async function selectCandidates(
 export async function listRecipientCandidates(
   workspaceId: string,
   campaignId: string,
-  filter: { query?: string; tag?: string },
+  filter: { query?: string; tag?: string; genre?: string },
 ): Promise<RecipientCandidate[]> {
   const database = db();
   const [campaignRow] = await database
@@ -498,6 +498,7 @@ export async function listRecipientCandidates(
     );
   }
   if (filter.tag) where.push(arrayContains(contact.tags, [filter.tag.toLowerCase()]));
+  if (filter.genre) where.push(arrayContains(contact.genres, [filter.genre.toLowerCase()]));
   return selectCandidates(database, workspaceId, { campaignId, ...campaignRow }, where);
 }
 

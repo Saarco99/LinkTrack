@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import {
+  normalizeSoundCloudUrl,
+  type SoundCloudUrlError,
+} from "@/server/domain/contacts/normalize";
+import {
+  profileFromOEmbed,
+  type SoundCloudProfile,
+} from "@/server/domain/contacts/soundcloud-profile";
+import {
   trackDetailsFromOEmbed,
   type ImportedTrackDetails,
 } from "@/server/domain/soundcloud-import";
@@ -20,6 +28,7 @@ const oembedResponse = z.object({
   author_name: z.string().nullish(),
   thumbnail_url: z.string().nullish(),
   description: z.string().nullish(),
+  author_url: z.string().nullish(),
 });
 
 /**
@@ -109,4 +118,25 @@ export async function lookupSoundCloudDetails(
     return { ok: false, error: "soundcloud_not_found" };
   }
   return { ok: true, details: trackDetailsFromOEmbed(fetched.body) };
+}
+
+export type SoundCloudProfileLookup =
+  | { ok: true; profile: SoundCloudProfile }
+  | { ok: false; error: SoundCloudLookupError | SoundCloudUrlError };
+
+/**
+ * The display name and picture behind a profile link, so the artist can see
+ * they have the right person. Only public profile data, through SoundCloud's
+ * official oEmbed; nothing is scraped (CLAUDE.md §2.2).
+ */
+export async function lookupSoundCloudProfile(
+  input: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SoundCloudProfileLookup> {
+  const url = normalizeSoundCloudUrl(input);
+  if (!url.ok) return url;
+  const fetched = await fetchOEmbed(url.value, fetchImpl);
+  if (!fetched.ok) return fetched;
+  const profile = profileFromOEmbed(fetched.body, url.value);
+  return profile ? { ok: true, profile } : { ok: false, error: "soundcloud_not_found" };
 }

@@ -2,9 +2,11 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -32,6 +34,8 @@ export const contact = pgTable(
     emailNormalized: text(),
     soundcloudUrl: text(),
     soundcloudUrlNormalized: text(),
+    /** The profile picture SoundCloud's oEmbed named, 100×100, on sndcdn.com only. */
+    soundcloudAvatarUrl: text(),
     trackstackInboxUrl: text(),
     instagramHandle: text(),
     /** ISO 3166-1 alpha-2. */
@@ -76,6 +80,47 @@ export const contact = pgTable(
       sql`(${table.soundcloudUrl} is null) = (${table.soundcloudUrlNormalized} is null)`,
     ),
     check("contact_country_check", sql`${table.country} ~ '^[A-Z]{2}$'`),
+    // A picture only comes with a profile, and only from SoundCloud's image host.
+    check(
+      "contact_soundcloud_avatar_url_check",
+      sql`${table.soundcloudAvatarUrl} is null or (${table.soundcloudUrl} is not null and ${table.soundcloudAvatarUrl} ~ '^https://([a-z0-9-]+\\.)*sndcdn\\.com/avatars-' and char_length(${table.soundcloudAvatarUrl}) <= 300)`,
+    ),
+  ],
+);
+
+/**
+ * Pairs the artist marked as two different people, so the duplicate finder
+ * stops suggesting them. Stored with the smaller id first; erasing either
+ * contact removes the pair.
+ */
+export const contactDuplicateDismissal = pgTable(
+  "contact_duplicate_dismissal",
+  {
+    workspaceId: workspaceIdColumn(),
+    contactAId: uuid().notNull(),
+    contactBId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "contact_duplicate_dismissal_pkey",
+      columns: [table.workspaceId, table.contactAId, table.contactBId],
+    }),
+    foreignKey({
+      name: "contact_duplicate_dismissal_contact_a_fk",
+      columns: [table.workspaceId, table.contactAId],
+      foreignColumns: [contact.workspaceId, contact.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "contact_duplicate_dismissal_contact_b_fk",
+      columns: [table.workspaceId, table.contactBId],
+      foreignColumns: [contact.workspaceId, contact.id],
+    }).onDelete("cascade"),
+    index("contact_duplicate_dismissal_contact_b_id_idx").on(table.contactBId),
+    check(
+      "contact_duplicate_dismissal_order_check",
+      sql`${table.contactAId} < ${table.contactBId}`,
+    ),
   ],
 );
 

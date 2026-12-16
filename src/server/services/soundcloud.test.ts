@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   lookupSoundCloudDetails,
+  lookupSoundCloudProfile,
   resolveSoundCloudTrackId,
   trackIdFromOEmbedHtml,
 } from "./soundcloud";
@@ -101,6 +102,60 @@ describe("lookupSoundCloudDetails", () => {
     expect(await lookupSoundCloudDetails(SECRET_LINK, respond(500, {}))).toEqual({
       ok: false,
       error: "soundcloud_unreachable",
+    });
+  });
+});
+
+describe("lookupSoundCloudProfile", () => {
+  const profileAnswer = {
+    html: iframe("https://api.soundcloud.com/users/193"),
+    author_name: "Nova Lights",
+    author_url: "https://soundcloud.com/nova-lights",
+    thumbnail_url: "https://i1.sndcdn.com/avatars-abc123-t500x500.jpg",
+  };
+
+  it("returns the name and picture of a profile", async () => {
+    const fetchImpl = respond(200, profileAnswer);
+    expect(await lookupSoundCloudProfile("soundcloud.com/Nova-Lights/tracks", fetchImpl)).toEqual({
+      ok: true,
+      profile: {
+        name: "Nova Lights",
+        avatarUrl: "https://i1.sndcdn.com/avatars-abc123-large.jpg",
+        profileUrl: "https://soundcloud.com/nova-lights",
+      },
+    });
+    const requested = new URL(String(fetchImpl.mock.calls[0]?.[0]));
+    expect(requested.searchParams.get("url")).toBe("https://soundcloud.com/nova-lights");
+  });
+
+  it("refuses a link that is not a profile without asking SoundCloud", async () => {
+    const fetchImpl = respond(200, profileAnswer);
+    expect(await lookupSoundCloudProfile(SECRET_LINK, fetchImpl)).toEqual({
+      ok: false,
+      error: "not_a_profile",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing profile and an unreachable SoundCloud", async () => {
+    expect(await lookupSoundCloudProfile("nova-lights", respond(404, {}))).toEqual({
+      ok: false,
+      error: "soundcloud_not_found",
+    });
+    expect(await lookupSoundCloudProfile("nova-lights", respond(500, {}))).toEqual({
+      ok: false,
+      error: "soundcloud_unreachable",
+    });
+  });
+
+  it("does not take a track's uploader for the profile", async () => {
+    const fetchImpl = respond(200, {
+      ...profileAnswer,
+      html: iframe("https://api.soundcloud.com/tracks/1"),
+    });
+    expect(await lookupSoundCloudProfile("nova-lights", fetchImpl)).toEqual({
+      ok: false,
+      error: "soundcloud_not_found",
     });
   });
 });

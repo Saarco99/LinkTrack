@@ -43,6 +43,13 @@
       "when": 1797400925649,
       "tag": "0005_listen_feedback_downloads",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797402630840,
+      "tag": "0006_contacts_profiles_tags",
+      "breakpoints": true
     }
   ]
 }

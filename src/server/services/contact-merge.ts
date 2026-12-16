@@ -1,0 +1,181 @@
+import "server-only";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { keyring } from "@/server/crypto/keyring";
+import { db } from "@/server/db/client";
+import { auditLog, campaignRecipient, contact } from "@/server/db/schema";
+import { mergeContactRecords } from "@/server/domain/contacts/merge";
+import { contactSuppressionIdentifiers, uniqueIdentifiers } from "@/server/domain/suppression";
+import { findNotContactable, suppressIdentifiers, type SuppressionOptions } from "./suppression";
+
+export type MergeContactsResult =
+  | { ok: true; movedRecipients: number; unlinkedRecipients: number; optOutCarried: boolean }
+  | { ok: false; error: "not_found" | "same_contact" };
+
+const mergeColumns = {
+  id: contact.id,
+  name: contact.name,
+  alias: contact.alias,
+  role: contact.role,
+  email: contact.email,
+  emailNormalized: contact.emailNormalized,
+  soundcloudUrl: contact.soundcloudUrl,
+  soundcloudUrlNormalized: contact.soundcloudUrlNormalized,
+  soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
+  trackstackInboxUrl: contact.trackstackInboxUrl,
+  instagramHandle: contact.instagramHandle,
+  country: contact.country,
+  timezone: contact.timezone,
+  genres: contact.genres,
+  tags: contact.tags,
+  tier: contact.tier,
+  preferredChannel: contact.preferredChannel,
+  labelDemoPolicy: contact.labelDemoPolicy,
+  notes: contact.notes,
+  doNotContact: contact.doNotContact,
+  lastContactedAt: contact.lastContactedAt,
+};
+
+/**
+ * Folds the `otherId` contact into `keepId`, in one transaction, after the
+ * artist confirmed they are one person:
+ *
+ * - Fields follow `mergeContactRecords`: the kept contact wins, its blanks
+ *   are filled, lists combined, "do not contact" kept if either had it.
+ * - Campaign history moves to the kept contact. Where both were recipients
+ *   of the same campaign, the other's entry stays in the campaign under its
+ *   name but is unlinked, which also stops it from being sent: one person
+ *   never gets the same promo twice.
+ * - The stricter opt-out wins: if either was opted out, every identifier of
+ *   both is suppressed, so dropping an address in the merge can never undo
+ *   someone's objection (CLAUDE.md §2.4).
+ */
+export async function mergeContacts(
+  workspaceId: string,
+  keepId: string,
+  otherId: string,
+  actorUserId: string,
+  { ring = keyring() }: SuppressionOptions = {},
+): Promise<MergeContactsResult> {
+  if (keepId === otherId) return { ok: false, error: "same_contact" };
+  return db().transaction(async (tx) => {
+    // One statement locks both rows, so two merges of a pair cannot interleave.
+    const rows = await tx
+      .select(mergeColumns)
+      .from(contact)
+      .where(and(eq(contact.workspaceId, workspaceId), inArray(contact.id, [keepId, otherId])))
+      .orderBy(contact.id)
+      .for("update");
+    const keep = rows.find((row) => row.id === keepId);
+    const other = rows.find((row) => row.id === otherId);
+    if (!keep || !other) return { ok: false, error: "not_found" };
+
+    const reasons = await findNotContactable(workspaceId, [keepId, otherId], { tx, ring });
+    const optedOut = [...reasons.values()].includes("opted_out");
+    // The rows carry their id too; mergeContactRecords builds its result
+    // field by field, so the id never reaches the update.
+    const merged = mergeContactRecords(keep, other);
+
+    const keptCampaigns = (
+      await tx
+        .select({ campaignId: campaignRecipient.campaignId })
+        .from(campaignRecipient)
+        .where(
+          and(
+            eq(campaignRecipient.workspaceId, workspaceId),
+            eq(campaignRecipient.contactId, keepId),
+          ),
+        )
+    ).map((row) => row.campaignId);
+    const otherRecipients = await tx
+      .select({ id: campaignRecipient.id, campaignId: campaignRecipient.campaignId })
+      .from(campaignRecipient)
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.contactId, otherId),
+        ),
+      );
+    const shared = otherRecipients.filter((row) => keptCampaigns.includes(row.campaignId));
+    const moving = otherRecipients.filter((row) => !keptCampaigns.includes(row.campaignId));
+
+    if (shared.length > 0) {
+      await tx
+        .update(campaignRecipient)
+        .set({
+          contactId: null,
+          displayNameSnapshot: sql`coalesce(${campaignRecipient.displayNameSnapshot}, ${other.name})`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(campaignRecipient.workspaceId, workspaceId),
+            inArray(
+              campaignRecipient.id,
+              shared.map((row) => row.id),
+            ),
+          ),
+        );
+    }
+    if (moving.length > 0) {
+      await tx
+        .update(campaignRecipient)
+        .set({ contactId: keepId, updatedAt: new Date() })
+        .where(
+          and(
+            eq(campaignRecipient.workspaceId, workspaceId),
+            inArray(
+              campaignRecipient.id,
+              moving.map((row) => row.id),
+            ),
+          ),
+        );
+    }
+
+    // The other contact goes first, so its email or profile can move to the
+    // kept one without breaking the unique keys. Dismissed pairs go with it.
+    await tx
+      .delete(contact)
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, otherId)));
+    await tx
+      .update(contact)
+      .set({ ...merged, updatedAt: new Date() })
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, keepId)));
+
+    if (optedOut) {
+      await suppressIdentifiers(
+        tx,
+        workspaceId,
+        keepId,
+        uniqueIdentifiers([
+          ...contactSuppressionIdentifiers(merged),
+          ...contactSuppressionIdentifiers(keep),
+          ...contactSuppressionIdentifiers(other),
+        ]),
+        { source: "manual", actor: { kind: "user", userId: actorUserId } },
+        ring,
+      );
+    }
+
+    // Ids and counts only: the audit log never holds contact data.
+    await tx.insert(auditLog).values({
+      workspaceId,
+      actorKind: "user",
+      actorUserId,
+      action: "contact.merged",
+      entity: "contact",
+      entityId: keepId,
+      meta: {
+        mergedContactId: otherId,
+        movedRecipients: moving.length,
+        unlinkedRecipients: shared.length,
+        optOutCarried: optedOut,
+      },
+    });
+    return {
+      ok: true,
+      movedRecipients: moving.length,
+      unlinkedRecipients: shared.length,
+      optOutCarried: optedOut,
+    };
+  });
+}

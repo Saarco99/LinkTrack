@@ -212,5 +212,25 @@ describe("constraints", () => {
       db().update(workspace).set({ defaultLinkExpiryDays: 0 }).where(eq(workspace.id, workspaceId)),
       PG_CHECK_VIOLATION,
     );
+    // A picture needs a profile, and only SoundCloud's image host is allowed.
+    await expectPgError(
+      db().insert(contact).values({
+        workspaceId,
+        name: "No profile",
+        soundcloudAvatarUrl: "https://i1.sndcdn.com/avatars-abc-large.jpg",
+      }),
+      PG_CHECK_VIOLATION,
+    );
+    await expectPgError(
+      db().insert(contact).values({
+        workspaceId,
+        name: "Wrong host",
+        soundcloudUrl: "https://soundcloud.com/wrong-host",
+        soundcloudUrlNormalized: "https://soundcloud.com/wrong-host",
+        // Would pass if the dots in the check were not escaped.
+        soundcloudAvatarUrl: "https://evilsndcdnxcom/avatars-abc-large.jpg",
+      }),
+      PG_CHECK_VIOLATION,
+    );
   });
 });

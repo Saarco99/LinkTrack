@@ -34,7 +34,9 @@ export interface ContactSummary {
   role: ContactRole;
   email: string | null;
   soundcloudUrl: string | null;
+  soundcloudAvatarUrl: string | null;
   trackstackInboxUrl: string | null;
+  genres: string[];
   tags: string[];
   tier: "A" | "B" | "C" | null;
   doNotContact: boolean;
@@ -46,17 +48,29 @@ export interface ContactDetails extends Omit<
   "emailNormalized" | "soundcloudUrlNormalized"
 > {
   id: string;
+  soundcloudAvatarUrl: string | null;
   lastContactedAt: Date | null;
   archivedAt: Date | null;
   createdAt: Date;
 }
+
+/**
+ * What a save writes. The SoundCloud picture is not part of the form's
+ * input: it comes from a lookup. Left out, an update keeps the stored one.
+ */
+export type ContactRecord = ContactInput & { soundcloudAvatarUrl?: string | null };
 
 export interface ContactListFilter {
   archived: boolean;
   /** Matched anywhere in the name, alias, email, SoundCloud, Trackstack or Instagram fields. */
   query?: string;
   tag?: string;
+  genre?: string;
   role?: ContactRole;
+  /** Only these contacts, such as the warm ones. */
+  ids?: readonly string[];
+  /** These contacts first, in this order, then the rest by name. */
+  rankedIds?: readonly string[];
 }
 
 /** A page lists this many at most; a search narrows the rest down. */
@@ -82,8 +96,16 @@ function duplicateFieldOf(error: unknown): DuplicateField | null {
 }
 
 /** Every column the form owns; an update writes them all, so blanks clear values. */
-function columnsFrom(input: ContactInput) {
+function columnsFrom(input: ContactRecord) {
+  // The picture belongs to the profile: no profile, no picture.
+  const avatar =
+    input.soundcloudUrl === null
+      ? { soundcloudAvatarUrl: null }
+      : input.soundcloudAvatarUrl === undefined
+        ? {}
+        : { soundcloudAvatarUrl: input.soundcloudAvatarUrl };
   return {
+    ...avatar,
     name: input.name,
     alias: input.alias,
     role: input.role,
@@ -134,7 +156,22 @@ export async function listContacts(
   }
   // Tags are stored lowercase (normalizeLabels), so the filter is too.
   if (filter.tag) conditions.push(arrayContains(contact.tags, [filter.tag.toLowerCase()]));
+  if (filter.genre) conditions.push(arrayContains(contact.genres, [filter.genre.toLowerCase()]));
   if (filter.role) conditions.push(eq(contact.role, filter.role));
+  if (filter.ids !== undefined) {
+    if (filter.ids.length === 0) return { contacts: [], truncated: false };
+    conditions.push(inArray(contact.id, [...filter.ids]));
+  }
+  // One text parameter however long the ranking is; the ids are uuids from
+  // the database, so the split cannot be fooled by a comma.
+  const ranked =
+    filter.rankedIds && filter.rankedIds.length > 0
+      ? [
+          asc(
+            sql`array_position(string_to_array(${filter.rankedIds.join(",")}, ',')::uuid[], ${contact.id})`,
+          ),
+        ]
+      : [];
 
   const rows = await db()
     .select({
@@ -144,7 +181,9 @@ export async function listContacts(
       role: contact.role,
       email: contact.email,
       soundcloudUrl: contact.soundcloudUrl,
+      soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
+      genres: contact.genres,
       tags: contact.tags,
       tier: contact.tier,
       doNotContact: contact.doNotContact,
@@ -152,7 +191,8 @@ export async function listContacts(
     })
     .from(contact)
     .where(and(...conditions))
-    .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
+    // array_position is null for unranked contacts, and ascending order puts nulls last.
+    .orderBy(...ranked, asc(sql`lower(${contact.name})`), asc(contact.id))
     .limit(CONTACT_LIST_LIMIT + 1);
 
   return {
@@ -172,6 +212,17 @@ export async function listContactTags(workspaceId: string): Promise<string[]> {
   return rows.map((row) => row.tag);
 }
 
+/** Genres in use on active contacts, for the list filter. */
+export async function listContactGenres(workspaceId: string): Promise<string[]> {
+  const genre = sql<string>`unnest(${contact.genres})`.as("genre");
+  const rows = await db()
+    .selectDistinct({ genre })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt)))
+    .orderBy(asc(sql`genre`));
+  return rows.map((row) => row.genre);
+}
+
 export async function getContact(
   workspaceId: string,
   contactId: string,
@@ -184,6 +235,7 @@ export async function getContact(
       role: contact.role,
       email: contact.email,
       soundcloudUrl: contact.soundcloudUrl,
+      soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
       country: contact.country,
@@ -206,7 +258,7 @@ export async function getContact(
 
 export async function createContact(
   workspaceId: string,
-  input: ContactInput,
+  input: ContactRecord,
 ): Promise<ContactSaveResult> {
   try {
     const [row] = await db()
@@ -225,7 +277,7 @@ export async function createContact(
 export async function updateContact(
   workspaceId: string,
   contactId: string,
-  input: ContactInput,
+  input: ContactRecord,
 ): Promise<ContactSaveResult> {
   try {
     const [row] = await db()

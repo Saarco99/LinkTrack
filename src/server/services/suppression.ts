@@ -48,7 +48,8 @@ export type RecipientContactability =
 
 /** `db()` or a Drizzle transaction, so a caller can check inside its own transaction. */
 export type SuppressionReader = Pick<Database, "select">;
-type Writer = Pick<Database, "select" | "insert">;
+export type SuppressionWriter = Pick<Database, "select" | "insert">;
+type Writer = SuppressionWriter;
 
 export interface SuppressionOptions {
   /** Tests pass a ring with a previous key; the app uses ENCRYPTION_KEY(_PREVIOUS). */
@@ -223,8 +224,9 @@ async function recipientTarget(
 /**
  * Adds a row for each identifier not suppressed yet, under any key, and
  * audits the change. The unique key settles two opt-outs racing each other.
+ * Exported for callers that already hold a transaction, such as a merge.
  */
-async function suppressIdentifiers(
+export async function suppressIdentifiers(
   writer: Writer,
   workspaceId: string,
   contactId: string,

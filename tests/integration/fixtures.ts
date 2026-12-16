@@ -12,6 +12,7 @@ import {
   campaignRecipient,
   channelAccount,
   contact,
+  contactDuplicateDismissal,
   feedback,
   listenEvent,
   listenLink,
@@ -118,6 +119,10 @@ export async function createFullTree(workspaceId: string) {
     sizeBytes: 44,
   });
   const contactId = await createContact(workspaceId);
+  const lookalikeId = await createContact(workspaceId);
+  const [contactAId, contactBId] =
+    contactId < lookalikeId ? [contactId, lookalikeId] : [lookalikeId, contactId];
+  await database.insert(contactDuplicateDismissal).values({ workspaceId, contactAId, contactBId });
   const channelAccountId = await createChannelAccount(
     workspaceId,
     encrypt("credentials", JSON.stringify({ smtpPassword: "fixture-password" })),
