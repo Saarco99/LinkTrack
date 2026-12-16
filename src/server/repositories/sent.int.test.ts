@@ -138,6 +138,20 @@ describe("sent repository", () => {
     expect(activity.every((item) => item.messageId === tree.messageId)).toBe(true);
   });
 
+  it("lists each listening event once when the recipient also has a follow-up", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    await db().insert(message).values({
+      workspaceId,
+      campaignRecipientId: tree.recipientId,
+      kind: "follow_up",
+      body: "Just checking in",
+    });
+    const activity = await listLatestActivity(workspaceId);
+    expect(activity.map((item) => item.type).sort()).toEqual(["feedback", "opened", "replied"]);
+    expect(activity.every((item) => item.messageId === tree.messageId)).toBe(true);
+  });
+
   it("paginates the message list in batches of fifty", async () => {
     const workspaceId = await createWorkspace();
     const tree = await createFullTree(workspaceId);

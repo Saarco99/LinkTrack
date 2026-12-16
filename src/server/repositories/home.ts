@@ -141,6 +141,8 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         and(
           eq(message.workspaceId, campaignRecipient.workspaceId),
           eq(message.campaignRecipientId, campaignRecipient.id),
+          // Listening and feedback belong to the recipient; a follow-up must not repeat them.
+          eq(message.kind, "initial"),
         ),
       )
       .innerJoin(
@@ -198,6 +200,8 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         and(
           eq(message.workspaceId, campaignRecipient.workspaceId),
           eq(message.campaignRecipientId, campaignRecipient.id),
+          // Listening and feedback belong to the recipient; a follow-up must not repeat them.
+          eq(message.kind, "initial"),
         ),
       )
       .innerJoin(
