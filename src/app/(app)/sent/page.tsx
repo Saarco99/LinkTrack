@@ -289,7 +289,9 @@ async function SentMessageCard({ row }: { row: SentMessageRow }) {
             : t("outcomes.no")}
         </Result>
         <Result label={t("outcomes.plays")}>{row.plays}</Result>
-        <Result label={t("outcomes.depth")}>{row.maxDepthPercent}%</Result>
+        <Result label={t("outcomes.depth")}>
+          {row.maxDepthPercent === 100 ? t("outcomes.toTheEnd") : `${row.maxDepthPercent}%`}
+        </Result>
         <Result label={t("outcomes.downloads")}>{row.downloads}</Result>
         <Result label={t("outcomes.feedback")}>{feedbackResult || t("outcomes.no")}</Result>
         <Result label={t("outcomes.reply")}>

@@ -20,7 +20,7 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await page.goto("/sent");
   await expect(page.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
   await expect(page.getByText("Sent · 7 days").locator("..")).toContainText("2");
-  await expect(page.getByText("Opened").last()).toBeVisible();
+  await expect(page.getByText("Opened the link").last()).toBeVisible();
   await page.getByLabel("Campaign").selectOption({ label: "Night Drive promo" });
   await page.getByLabel("Track").selectOption({ label: "Night Drive" });
   await page.getByRole("button", { name: "Apply" }).click();
@@ -30,9 +30,11 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await expect(mara).toContainText("Night Drive");
   await expect(mara).toContainText("4/5");
   await expect(mara).toContainText("Love it, playing it Saturday!");
+  await expect(mara.getByText("How much they heard")).toBeVisible();
+  await expect(mara.getByText("To the end")).toBeVisible();
   await mara.getByRole("link", { name: "Mara Example" }).click();
   await expect(page.getByRole("heading", { name: "Contact timeline" })).toBeVisible();
-  await expect(page.getByText("Opened the listening page")).toBeVisible();
+  await expect(page.getByText("Opened the private link")).toBeVisible();
   await page.goto("/sent");
 
   await page.getByLabel("Result").selectOption("not_opened");

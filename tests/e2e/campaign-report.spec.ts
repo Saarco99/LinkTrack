@@ -19,7 +19,7 @@ test("campaign review shows the funnel and exports recipient outcomes", async ({
     "aria-valuenow",
     "2",
   );
-  await expect(report.getByRole("progressbar", { name: "Opened" })).toHaveAttribute(
+  await expect(report.getByRole("progressbar", { name: "Opened the link" })).toHaveAttribute(
     "aria-valuenow",
     "1",
   );

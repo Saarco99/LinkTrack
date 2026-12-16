@@ -152,7 +152,7 @@ describe("daily digest email", () => {
 
     expect(email.subject).toContain("Yesterday on LinkTrack");
     expect(email.body).toContain("Hi Nova,");
-    expect(email.body).toContain("Opens: 3");
+    expect(email.body).toContain("Link opens: 3");
     expect(email.body).toContain("Plays: 2");
     expect(email.body).toContain("Feedback: 1");
     expect(email.body).toContain("Replies: 4");

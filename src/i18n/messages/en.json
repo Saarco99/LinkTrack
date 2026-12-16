@@ -148,7 +148,7 @@
       "viewAll": "View Sent",
       "unknownContact": "A contact",
       "types": {
-        "opened": "opened the listening page",
+        "opened": "opened their private link",
         "played": "played the track",
         "feedback": "left feedback",
         "replied": "replied"
@@ -191,7 +191,7 @@
       "clear": "Clear filters"
     },
     "results": {
-      "not_opened": "Not opened",
+      "not_opened": "Link not opened",
       "played": "Played",
       "replied": "Replied",
       "needs_attention": "Needs attention"
@@ -199,7 +199,7 @@
     "stats": {
       "sent7": "Sent · 7 days",
       "sent30": "Sent · 30 days",
-      "openRate": "Opened",
+      "openRate": "Opened the link",
       "playRate": "Played",
       "completionRate": "Listened to the end",
       "feedbackRate": "Feedback",
@@ -207,9 +207,10 @@
       "emailsLeft": "Emails left today"
     },
     "outcomes": {
-      "opened": "Opened",
+      "opened": "Opened the link",
       "plays": "Plays",
-      "depth": "Listen depth",
+      "depth": "How much they heard",
+      "toTheEnd": "To the end",
       "downloads": "Downloads",
       "feedback": "Feedback",
       "reply": "Reply",
@@ -676,15 +677,16 @@
       "badge": "Warm",
       "badgeHint": "Usually listens to your promos all the way through",
       "none": "No promos sent to this person yet.",
-      "summary": "Got {sent, plural, one {# promo} other {# promos}}, opened {opened}, listened to the end of {finished}."
+      "summary": "Got {sent, plural, one {# promo} other {# promos}}, opened {opened} of the links, listened to the end of {finished}."
     },
     "timeline": {
       "heading": "Contact timeline",
       "empty": "No activity for this contact yet.",
       "messageState": "Message status: {state}",
-      "opened": "Opened the listening page",
+      "opened": "Opened the private link",
       "played": "Started playing",
-      "listenDepth": "Listened {percent}%",
+      "listenDepth": "Heard {percent}% of the track",
+      "listenedToEnd": "Listened to the end",
       "downloaded": "Downloaded the track",
       "feedback": "Left feedback",
       "feedbackWithRating": "Left feedback · {rating}/5",
@@ -948,7 +950,7 @@
         "downloadCsv": "Download CSV",
         "stages": {
           "sent": "Sent",
-          "opened": "Opened",
+          "opened": "Opened the link",
           "played": "Played",
           "completed": "Listened to the end",
           "feedback": "Gave feedback",
@@ -960,9 +962,9 @@
           "recipient": "Recipient",
           "state": "State",
           "sentAt": "Sent at (UTC)",
-          "opened": "Opened",
+          "opened": "Opened the link",
           "plays": "Plays",
-          "listenDepth": "Listen depth (%)",
+          "listenDepth": "Heard (%)",
           "completed": "Listened to the end",
           "feedback": "Gave feedback",
           "rating": "Rating",
@@ -1219,7 +1221,7 @@
     "subject": "Yesterday on LinkTrack — {date}",
     "greeting": "Hi {name},",
     "intro": "Here's what happened on your listening pages yesterday ({date}):",
-    "opens": "Opens: {count}",
+    "opens": "Link opens: {count}",
     "plays": "Plays: {count}",
     "feedback": "Feedback: {count}",
     "replies": "Replies: {count}",

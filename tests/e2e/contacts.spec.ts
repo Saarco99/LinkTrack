@@ -181,7 +181,9 @@ test("an artist finds warm contacts and cleans up duplicates", async ({ page }) 
   await page.goto("/contacts");
   await page.getByRole("link", { name: "Avery Quinn" }).click();
   await expect(page.getByRole("heading", { name: "Listening" })).toBeVisible();
-  await expect(page.getByText("Got 1 promo, opened 1, listened to the end of 1.")).toBeVisible();
+  await expect(
+    page.getByText("Got 1 promo, opened 1 of the links, listened to the end of 1."),
+  ).toBeVisible();
 
   await page.goto("/contacts");
   await page.getByRole("link", { name: "Review duplicates" }).click();

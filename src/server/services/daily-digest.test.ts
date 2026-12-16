@@ -63,7 +63,7 @@ describe("sendDailyDigests", () => {
     );
     expect(sendSystemEmail).toHaveBeenCalledWith(
       { address: "nova@example.com", name: "Nova" },
-      expect.objectContaining({ body: expect.stringContaining("Opens: 3") }),
+      expect.objectContaining({ body: expect.stringContaining("Link opens: 3") }),
       "dailyDigest",
     );
   });
