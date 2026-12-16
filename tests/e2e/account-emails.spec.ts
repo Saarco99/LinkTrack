@@ -105,6 +105,7 @@ test("a forgotten password is reset through the emailed link", async ({ page }) 
   await page.goto("/sign-in");
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page).toHaveURL(/\/forgot-password$/);
+  await expect(page.getByLabel("Email")).toBeVisible();
 
   // An address without an account gets the same answer, and no email.
   const stranger = `nobody-${Date.now()}@example.com`;
