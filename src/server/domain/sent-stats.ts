@@ -1,7 +1,8 @@
 export interface SentStatsInput {
   sentLast7Days: number;
   sentLast30Days: number;
-  sentTotal: number;
+  /** Campaign recipients with at least one sent message: the base of every rate. */
+  sentRecipients: number;
   opened: number;
   played: number;
   completed: number;
@@ -29,11 +30,11 @@ export function computeSentStats(input: SentStatsInput): SentStats {
   return {
     sentLast7Days: input.sentLast7Days,
     sentLast30Days: input.sentLast30Days,
-    openRate: rate(input.opened, input.sentTotal),
-    playRate: rate(input.played, input.sentTotal),
-    completionRate: rate(input.completed, input.sentTotal),
-    feedbackRate: rate(input.feedback, input.sentTotal),
-    replyRate: rate(input.replied, input.sentTotal),
+    openRate: rate(input.opened, input.sentRecipients),
+    playRate: rate(input.played, input.sentRecipients),
+    completionRate: rate(input.completed, input.sentRecipients),
+    feedbackRate: rate(input.feedback, input.sentRecipients),
+    replyRate: rate(input.replied, input.sentRecipients),
     emailsLeftToday: input.accounts.reduce(
       (total, account) => total + Math.max(0, account.dailyCap - account.usedInWindow),
       0,

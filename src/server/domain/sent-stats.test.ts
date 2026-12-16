@@ -7,7 +7,7 @@ describe("computeSentStats", () => {
       computeSentStats({
         sentLast7Days: 2,
         sentLast30Days: 4,
-        sentTotal: 10,
+        sentRecipients: 10,
         opened: 8,
         played: 6,
         completed: 3,
@@ -35,7 +35,7 @@ describe("computeSentStats", () => {
       computeSentStats({
         sentLast7Days: 0,
         sentLast30Days: 0,
-        sentTotal: 0,
+        sentRecipients: 0,
         opened: 0,
         played: 0,
         completed: 0,

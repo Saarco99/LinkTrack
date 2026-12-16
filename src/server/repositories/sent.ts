@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, exists, gt, isNull, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -18,6 +19,50 @@ import type { MessageState } from "@/server/domain/message-state";
 import { computeSentStats, type SentStats } from "@/server/domain/sent-stats";
 
 export const SENT_PAGE_SIZE = 50;
+
+const otherMessage = alias(message, "other_message");
+
+/**
+ * Listening, feedback and replies are outcomes of the campaign recipient, who
+ * can have an initial message and a follow-up. A reply to either one counts.
+ */
+function recipientReplied(): SQL {
+  return exists(
+    db()
+      .select({ one: sql`1` })
+      .from(reply)
+      .innerJoin(
+        otherMessage,
+        and(eq(otherMessage.workspaceId, reply.workspaceId), eq(otherMessage.id, reply.messageId)),
+      )
+      .where(
+        and(
+          eq(reply.workspaceId, campaignRecipient.workspaceId),
+          eq(otherMessage.campaignRecipientId, campaignRecipient.id),
+        ),
+      ),
+  );
+}
+
+/** The recipient's most recent sent message, so outcome filters list each recipient once. */
+function latestSentMessage(): SQL | undefined {
+  return and(
+    eq(message.state, "sent"),
+    sql`not ${exists(
+      db()
+        .select({ one: sql`1` })
+        .from(otherMessage)
+        .where(
+          and(
+            eq(otherMessage.workspaceId, message.workspaceId),
+            eq(otherMessage.campaignRecipientId, message.campaignRecipientId),
+            eq(otherMessage.state, "sent"),
+            sql`(${otherMessage.sentAt}, ${otherMessage.id}) > (${message.sentAt}, ${message.id})`,
+          ),
+        ),
+    )}`,
+  );
+}
 
 export type SentResultFilter = "not_opened" | "played" | "replied" | "needs_attention";
 
@@ -76,23 +121,17 @@ function messageConditions(
   if (filters.campaignId) conditions.push(eq(campaign.id, filters.campaignId));
   if (filters.trackId) conditions.push(eq(campaign.trackId, filters.trackId));
 
-  const hasReply = exists(
-    db()
-      .select({ one: sql`1` })
-      .from(reply)
-      .where(and(eq(reply.workspaceId, message.workspaceId), eq(reply.messageId, message.id))),
-  );
   switch (filters.result) {
     case "not_opened":
       conditions.push(
-        and(eq(message.state, "sent"), or(isNull(listenLink.id), isNull(listenLink.firstViewedAt))),
+        and(latestSentMessage(), or(isNull(listenLink.id), isNull(listenLink.firstViewedAt))),
       );
       break;
     case "played":
-      conditions.push(and(eq(message.state, "sent"), gt(listenLink.plays, 0)));
+      conditions.push(and(latestSentMessage(), gt(listenLink.plays, 0)));
       break;
     case "replied":
-      conditions.push(and(eq(message.state, "sent"), hasReply));
+      conditions.push(and(latestSentMessage(), recipientReplied()));
       break;
     case "needs_attention":
       conditions.push(or(eq(message.state, "failed"), eq(message.errorCode, "delivery_unknown")));
@@ -142,16 +181,19 @@ export async function listSentMessages(
 
   const latestReply = database
     .select({
-      messageId: reply.messageId,
-      source: reply.source,
+      campaignRecipientId: otherMessage.campaignRecipientId,
       receivedAt: reply.receivedAt,
       snippet: reply.snippet,
       rank: sql<number>`row_number() over (
-        partition by ${reply.messageId}
+        partition by ${otherMessage.campaignRecipientId}
         order by ${reply.receivedAt} desc, ${reply.createdAt} desc
       )`.as("rank"),
     })
     .from(reply)
+    .innerJoin(
+      otherMessage,
+      and(eq(otherMessage.workspaceId, reply.workspaceId), eq(otherMessage.id, reply.messageId)),
+    )
     .where(eq(reply.workspaceId, workspaceId))
     .as("latest_reply");
 
@@ -222,7 +264,10 @@ export async function listSentMessages(
         eq(feedback.listenLinkId, listenLink.id),
       ),
     )
-    .leftJoin(latestReply, and(eq(latestReply.messageId, message.id), eq(latestReply.rank, 1)))
+    .leftJoin(
+      latestReply,
+      and(eq(latestReply.campaignRecipientId, campaignRecipient.id), eq(latestReply.rank, 1)),
+    )
     .where(and(...conditions))
     .orderBy(
       desc(sql`coalesce(${message.sentAt}, ${message.updatedAt}, ${message.createdAt})`),
@@ -259,34 +304,26 @@ export async function getSentStats(
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const replied = exists(
-    database
-      .select({ one: sql`1` })
-      .from(reply)
-      .where(and(eq(reply.workspaceId, message.workspaceId), eq(reply.messageId, message.id))),
-  );
+  // Send volume counts messages; outcome rates count recipients, because a
+  // follow-up shares the listen link, feedback and replies of its recipient.
+  const recipientsWhere = (condition: SQL) =>
+    sql<number>`count(distinct ${campaignRecipient.id}) filter (
+      where ${message.state} = 'sent' and ${condition}
+    )::int`;
   const [outcomes] = await database
     .select({
-      sentTotal: sql<number>`count(*) filter (where ${message.state} = 'sent')::int`,
-      sentLast7Days: sql<number>`count(*) filter (
+      sentRecipients: recipientsWhere(sql`true`),
+      sentLast7Days: sql<number>`count(distinct ${message.id}) filter (
         where ${message.state} = 'sent' and ${message.sentAt} >= ${sevenDaysAgo}
       )::int`,
-      sentLast30Days: sql<number>`count(*) filter (
+      sentLast30Days: sql<number>`count(distinct ${message.id}) filter (
         where ${message.state} = 'sent' and ${message.sentAt} >= ${thirtyDaysAgo}
       )::int`,
-      opened: sql<number>`count(*) filter (
-        where ${message.state} = 'sent' and ${listenLink.firstViewedAt} is not null
-      )::int`,
-      played: sql<number>`count(*) filter (
-        where ${message.state} = 'sent' and ${listenLink.plays} > 0
-      )::int`,
-      completed: sql<number>`count(*) filter (
-        where ${message.state} = 'sent' and ${listenLink.completedAt} is not null
-      )::int`,
-      feedbackCount: sql<number>`count(*) filter (
-        where ${message.state} = 'sent' and ${feedback.id} is not null
-      )::int`,
-      repliedCount: sql<number>`count(*) filter (where ${message.state} = 'sent' and ${replied})::int`,
+      opened: recipientsWhere(sql`${listenLink.firstViewedAt} is not null`),
+      played: recipientsWhere(sql`${listenLink.plays} > 0`),
+      completed: recipientsWhere(sql`${listenLink.completedAt} is not null`),
+      feedbackCount: recipientsWhere(sql`${feedback.id} is not null`),
+      repliedCount: recipientsWhere(recipientReplied()),
     })
     .from(message)
     .innerJoin(
@@ -332,7 +369,7 @@ export async function getSentStats(
   return computeSentStats({
     sentLast7Days: outcomes?.sentLast7Days ?? 0,
     sentLast30Days: outcomes?.sentLast30Days ?? 0,
-    sentTotal: outcomes?.sentTotal ?? 0,
+    sentRecipients: outcomes?.sentRecipients ?? 0,
     opened: outcomes?.opened ?? 0,
     played: outcomes?.played ?? 0,
     completed: outcomes?.completed ?? 0,
