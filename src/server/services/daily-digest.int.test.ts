@@ -69,7 +69,7 @@ describe("sendDailyDigests against Mailpit", () => {
     // waitForMessage fails when more than one message matches.
     const message = await waitForMessage(`to:"${owner.email}" subject:"${SUBJECT}"`);
     caught.push(message.id);
-    expect(message.text).toContain("Opens: 0");
+    expect(message.text).toContain("Link opens: 0");
     expect(await delivery(owner.workspaceId, owner.userId)).toEqual({
       status: "sent",
       attempts: 1,
