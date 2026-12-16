@@ -14,12 +14,23 @@ export interface SeededLink {
   linkId: string;
 }
 
+/** What the artist set for this recipient, and what the recipient already used. */
+export interface LinkAccess {
+  allowDownload?: boolean;
+  feedbackBeforeDownload?: boolean;
+  playLimit?: number | null;
+  plays?: number;
+}
+
 /**
  * A recipient with a listening link, written the way the send job leaves it:
  * only the token's hash is stored. The stream is a Dropbox file the page loads
  * with preload="none", so the spec never contacts Dropbox.
  */
-export async function seedListenLink(state: "open" | "revoked" = "open"): Promise<SeededLink> {
+export async function seedListenLink(
+  state: "open" | "revoked" = "open",
+  access: LinkAccess = {},
+): Promise<SeededLink> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const client = await pool.connect();
   const { token, hash } = generateListenToken();
@@ -57,7 +68,7 @@ export async function seedListenLink(state: "open" | "revoked" = "open"): Promis
         ),
       ],
     );
-    const linkId = await insertLink(client, workspaceId, trackId, hash, state);
+    const linkId = await insertLink(client, workspaceId, trackId, hash, state, access);
     await client.query("commit");
     return { token, linkId };
   } catch (error) {
@@ -76,6 +87,7 @@ async function insertLink(
   trackId: string,
   hash: string,
   state: "open" | "revoked",
+  access: LinkAccess = {},
 ): Promise<string> {
   const one = async (sql: string, values: unknown[]) => {
     const result = await client.query<{ id: string }>(sql, values);
@@ -90,9 +102,9 @@ async function insertLink(
     [workspaceId, email],
   );
   const campaignId = await one(
-    `insert into campaign (workspace_id, track_id, name, link_expiry_days)
-       values ($1, $2, 'Night Drive promo', 30) returning id`,
-    [workspaceId, trackId],
+    `insert into campaign (workspace_id, track_id, name, link_expiry_days, feedback_before_download)
+       values ($1, $2, 'Night Drive promo', 30, $3) returning id`,
+    [workspaceId, trackId, access.feedbackBeforeDownload ?? false],
   );
   const recipientId = await one(
     `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
@@ -102,8 +114,9 @@ async function insertLink(
   const now = Date.now();
   const linkId = await one(
     `insert into listen_link
-         (workspace_id, campaign_recipient_id, token_hash, token_issued_at, expires_at, revoked_at)
-       values ($1, $2, $3, $4, $5, $6) returning id`,
+         (workspace_id, campaign_recipient_id, token_hash, token_issued_at, expires_at, revoked_at,
+          allow_download, play_limit, plays)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
     [
       workspaceId,
       recipientId,
@@ -111,6 +124,9 @@ async function insertLink(
       new Date(now),
       new Date(now + 30 * DAY_MS),
       state === "revoked" ? new Date(now) : null,
+      access.allowDownload ?? false,
+      access.playLimit ?? null,
+      access.plays ?? 0,
     ],
   );
   return linkId;
@@ -120,12 +136,13 @@ async function insertLink(
 export async function seedListenLinkForTrack(
   workspaceId: string,
   trackId: string,
+  access: LinkAccess = {},
 ): Promise<SeededLink> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const client = await pool.connect();
   const { token, hash } = generateListenToken();
   try {
-    const linkId = await insertLink(client, workspaceId, trackId, hash, "open");
+    const linkId = await insertLink(client, workspaceId, trackId, hash, "open", access);
     return { token, linkId };
   } finally {
     client.release();

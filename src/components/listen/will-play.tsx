@@ -53,8 +53,8 @@ export function WillPlay({
                 "pixel-box min-h-11 border px-4 py-2 font-pixel text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60",
                 chosen
                   ? answer === "yes"
-                    ? "border-success bg-success text-background"
-                    : "border-primary bg-primary text-primary-foreground"
+                    ? "border-success bg-success/15 text-success"
+                    : "border-primary bg-primary/15 text-primary"
                   : "bg-card hover:bg-muted",
               )}
             >

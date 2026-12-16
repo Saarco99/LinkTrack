@@ -72,6 +72,7 @@ async function createCampaign(page: Page, { suffix, trackTitle }: Library) {
     .getByLabel("Track")
     .selectOption({ label: `${trackTitle} (Extended Mix) (no streaming link yet)` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
+  await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
   await page.getByRole("button", { name: "Create campaign" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
   await expect(page.getByRole("heading", { name: `Promo ${suffix}` })).toBeVisible();
@@ -94,6 +95,20 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await page.getByRole("button", { name: "Add 2 contacts" }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 contacts added." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "In this campaign (2)" })).toBeVisible();
+
+  // Each recipient's link starts from the campaign's settings and can be changed alone.
+  await expect(page.getByText("up to 3 plays each")).toBeVisible();
+  const junoAccess = page.getByRole("form", { name: `Listening link for Juno Sample ${suffix}` });
+  await expect(junoAccess.getByLabel("Plays")).toHaveValue("3");
+  await expect(junoAccess.getByText("0 of 3 plays used")).toBeVisible();
+  await expect(junoAccess.getByLabel("Download")).not.toBeChecked();
+  await junoAccess.getByLabel("Download").check();
+  await junoAccess.getByLabel("Plays").selectOption({ label: "No limit" });
+  await junoAccess.getByRole("button", { name: "Save" }).click();
+  await expect(junoAccess.getByText("Not played yet")).toBeVisible();
+  await expect(junoAccess.getByLabel("Download")).toBeChecked();
+  const wrenAccess = page.getByRole("form", { name: `Listening link for Wren Sample ${suffix}` });
+  await expect(wrenAccess.getByLabel("Plays")).toHaveValue("3");
 
   // Message: live checks before anything is saved.
   await page.getByRole("link", { name: "Next: write the message" }).click();

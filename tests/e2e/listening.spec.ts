@@ -49,14 +49,20 @@ test("a recipient opens their link and sends feedback", async ({ page }) => {
   // The page view beacon, not the GET, starts the session.
   await expect.poll(async () => (await readListenLink(linkId)).link?.sessions).toBe(1);
 
+  // One tap answers "Will you play it?" on its own.
+  await page.getByRole("button", { name: "I'll play it" }).click();
+  await expect(page.getByText("Thanks, the artist will see your answer.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "I'll play it" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect.poll(async () => (await readListenLink(linkId)).feedback?.will_play).toBe("yes");
+
   // Error state: an empty form is refused.
   await page.getByRole("button", { name: "Send feedback" }).click();
-  await expect(
-    page.getByText("Add a rating, an answer or a comment before sending."),
-  ).toBeVisible();
+  await expect(page.getByText("Add a rating or a comment before sending.")).toBeVisible();
 
   await page.locator('label[for="rating-4"]').click();
-  await page.locator('label[for="willPlay-yes"]').click();
   await page.getByLabel("Comment").fill("Great groove, playing it this weekend.");
   await page.getByRole("button", { name: "Send feedback" }).click();
   await expect(page.getByText("Thank you. Your feedback was saved.")).toBeVisible();
