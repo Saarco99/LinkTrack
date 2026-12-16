@@ -12,6 +12,18 @@ x-app-env: &app-env
   ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
   LOG_LEVEL: ${LOG_LEVEL:-info}
 
+# The instance mailer. The web app sends account emails (address
+# confirmation, password reset), the worker sends opt-in daily digests; the
+# migrate step needs neither, so it does not get the mailbox password.
+x-system-mail-env: &system-mail-env
+  SYSTEM_SMTP_HOST: ${SYSTEM_SMTP_HOST:-}
+  SYSTEM_SMTP_PORT: ${SYSTEM_SMTP_PORT:-}
+  SYSTEM_SMTP_SECURITY: ${SYSTEM_SMTP_SECURITY:-}
+  SYSTEM_SMTP_USERNAME: ${SYSTEM_SMTP_USERNAME:-}
+  SYSTEM_SMTP_PASSWORD: ${SYSTEM_SMTP_PASSWORD:-}
+  SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-}
+  SYSTEM_MAIL_FROM_NAME: ${SYSTEM_MAIL_FROM_NAME:-}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -47,17 +59,8 @@ services:
     image: linktrack-web:local
     restart: unless-stopped
     environment:
-      <<: *app-env
+      <<: [*app-env, *system-mail-env]
       UPLOADS_DIR: /app/data/uploads
-      # Account emails (address confirmation, password reset). Only the web
-      # app sends them, so only it gets the mailbox password.
-      SYSTEM_SMTP_HOST: ${SYSTEM_SMTP_HOST:-}
-      SYSTEM_SMTP_PORT: ${SYSTEM_SMTP_PORT:-}
-      SYSTEM_SMTP_SECURITY: ${SYSTEM_SMTP_SECURITY:-}
-      SYSTEM_SMTP_USERNAME: ${SYSTEM_SMTP_USERNAME:-}
-      SYSTEM_SMTP_PASSWORD: ${SYSTEM_SMTP_PASSWORD:-}
-      SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-}
-      SYSTEM_MAIL_FROM_NAME: ${SYSTEM_MAIL_FROM_NAME:-}
     volumes:
       - uploads:/app/data/uploads
     ports:
@@ -82,7 +85,8 @@ services:
       target: worker
     image: linktrack-worker:local
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: [*app-env, *system-mail-env]
     depends_on:
       migrate:
         condition: service_completed_successfully
