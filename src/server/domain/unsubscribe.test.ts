@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateListenToken } from "@/server/crypto/tokens";
+import { DEFAULT_OPT_OUT_LINE, UNSUBSCRIBE_URL_PLACEHOLDER } from "./deliverability-settings";
 import { LISTEN_LINK_MASK } from "./merge-fields";
 import {
   appendOptOutFooter,
@@ -30,7 +31,7 @@ describe("opt-out URLs", () => {
 
 describe("listUnsubscribeHeaders", () => {
   it("names the one-click URL in angle brackets and adds the RFC 8058 header", () => {
-    expect(listUnsubscribeHeaders(APP_URL, token)).toEqual({
+    expect(listUnsubscribeHeaders(APP_URL, token, true)).toEqual({
       ok: true,
       headers: {
         "List-Unsubscribe": `<${APP_URL}/l/${token}/unsubscribe>`,
@@ -40,7 +41,7 @@ describe("listUnsubscribeHeaders", () => {
   });
 
   it("leaves out one-click over plain http, which RFC 8058 does not allow", () => {
-    expect(listUnsubscribeHeaders("http://localhost:3000/", token)).toEqual({
+    expect(listUnsubscribeHeaders("http://localhost:3000/", token, true)).toEqual({
       ok: true,
       headers: { "List-Unsubscribe": `<http://localhost:3000/l/${token}/unsubscribe>` },
     });
@@ -48,8 +49,15 @@ describe("listUnsubscribeHeaders", () => {
 
   it("refuses a masked or malformed token", () => {
     for (const bad of [LISTEN_LINK_MASK, "", `${token}x`, `${token.slice(0, 21)}\n`]) {
-      expect(listUnsubscribeHeaders(APP_URL, bad)).toEqual({ ok: false, error: "invalid_token" });
+      expect(listUnsubscribeHeaders(APP_URL, bad, true)).toEqual({
+        ok: false,
+        error: "invalid_token",
+      });
     }
+  });
+
+  it("omits both headers when the account setting is off", () => {
+    expect(listUnsubscribeHeaders(APP_URL, token, false)).toEqual({ ok: true, headers: {} });
   });
 
   it("refuses an app URL that would break or inject a header", () => {
@@ -59,7 +67,7 @@ describe("listUnsubscribeHeaders", () => {
       "ftp://example.com",
       "example.com",
     ]) {
-      expect(listUnsubscribeHeaders(bad, token)).toEqual({
+      expect(listUnsubscribeHeaders(bad, token, true)).toEqual({
         ok: false,
         error: "invalid_app_url",
       });
@@ -68,28 +76,40 @@ describe("listUnsubscribeHeaders", () => {
 });
 
 describe("appendOptOutFooter", () => {
-  const notice = "Prefer not to receive messages like this? Opt out here:";
+  const line = DEFAULT_OPT_OUT_LINE;
   const url = optOutPageUrl(APP_URL, token);
 
   it("adds the notice and the link on its own line after a blank line", () => {
-    expect(appendOptOutFooter("Hi Avery,\n\nNova\n\n", { notice, url, mailingAddress: null })).toBe(
-      `Hi Avery,\n\nNova\n\n${notice}\n${url}`,
+    expect(appendOptOutFooter("Hi Avery,\n\nNova\n\n", { line, url, mailingAddress: null })).toBe(
+      `Hi Avery,\n\nNova\n\nNot for you? Let me know here:\n${url}`,
     );
   });
 
   it("adds the mailing address when set, one line per line, blanks dropped", () => {
     expect(
       appendOptOutFooter("Hi", {
-        notice,
+        line,
         url,
         mailingAddress: "  Nova Lights Music\r\n\r\n1 Example Street \n10115 Berlin  ",
       }),
-    ).toBe(`Hi\n\n${notice}\n${url}\nNova Lights Music\n1 Example Street\n10115 Berlin`);
+    ).toBe(
+      `Hi\n\nNot for you? Let me know here:\n${url}\nNova Lights Music\n1 Example Street\n10115 Berlin`,
+    );
   });
 
   it("leaves out a blank mailing address", () => {
-    expect(appendOptOutFooter("Hi", { notice, url, mailingAddress: " \n " })).toBe(
-      `Hi\n\n${notice}\n${url}`,
+    expect(appendOptOutFooter("Hi", { line, url, mailingAddress: " \n " })).toBe(
+      `Hi\n\nNot for you? Let me know here:\n${url}`,
     );
+  });
+
+  it("refuses footer wording that no longer contains one mandatory link placeholder", () => {
+    expect(() =>
+      appendOptOutFooter("Hi", {
+        line: `${UNSUBSCRIBE_URL_PLACEHOLDER} ${UNSUBSCRIBE_URL_PLACEHOLDER}`,
+        url,
+        mailingAddress: null,
+      }),
+    ).toThrow("opt-out wording must contain exactly one unsubscribe link placeholder");
   });
 });

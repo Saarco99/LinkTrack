@@ -10,8 +10,9 @@ import {
   waitForMessage,
 } from "@tests/support/mailpit";
 import { db } from "@/server/db/client";
-import { channelAccount, user } from "@/server/db/schema";
+import { channelAccount, user, workspace } from "@/server/db/schema";
 import { emailAccountInputSchema } from "@/server/domain/email-account";
+import { DEFAULT_OPT_OUT_LINE } from "@/server/domain/deliverability-settings";
 import { getEmailAccount, saveEmailAccount } from "@/server/repositories/channel-accounts";
 import { sendTestEmail, TEST_EMAIL_INTERVAL_MS, testEmailAccountConnection } from "./email-account";
 
@@ -53,9 +54,19 @@ async function workspaceWithMailpit(imap?: Record<string, string>) {
   return { workspaceId, member: { userId: member.id, email, name: "Robin Example" } };
 }
 
-const compose = (account: { fromName: string; fromEmail: string; host: string }) => ({
+const compose = (account: {
+  fromName: string;
+  fromEmail: string;
+  host: string;
+  listUnsubscribeHeader: boolean;
+  optOutLine: string;
+}) => ({
   subject: "LinkTrack test email",
-  body: `Sent as ${account.fromName} <${account.fromEmail}> through ${account.host}.`,
+  body: [
+    `Sent as ${account.fromName} <${account.fromEmail}> through ${account.host}.`,
+    `Campaign opt-out line: ${account.optOutLine}`,
+    `Campaign one-click header: ${account.listUnsubscribeHeader ? "on" : "off"}.`,
+  ].join("\n\n"),
 });
 
 describe("testEmailAccountConnection", () => {
@@ -110,9 +121,13 @@ describe("sendTestEmail", () => {
 
     const message = await waitForMessage(`to:"${member.email}"`);
     await deleteMessages([message.id]);
+    const body = message.text.replaceAll("\r\n", "\n");
     expect(message.headers.From).toEqual(["Nova Lights <nova@example.com>"]);
     expect(message.headers.Subject).toEqual(["LinkTrack test email"]);
-    expect(message.text).toContain(`through ${MAILPIT_SMTP_HOST}`);
+    expect(body).toContain(`through ${MAILPIT_SMTP_HOST}`);
+    expect(body).toContain(`Campaign opt-out line: ${DEFAULT_OPT_OUT_LINE}`);
+    expect(body).toContain("Campaign one-click header: off.");
+    expect(message.headers["List-Unsubscribe"]).toBeUndefined();
 
     expect(await sendTestEmail(workspaceId, member, compose, now)).toEqual({
       ok: false,
@@ -121,6 +136,24 @@ describe("sendTestEmail", () => {
     const later = new Date(Date.now() + TEST_EMAIL_INTERVAL_MS + 1_000);
     expect(await sendTestEmail(workspaceId, member, compose, later)).toEqual({ ok: true });
     caught.push((await waitForMessage(`to:"${member.email}"`)).id);
+  });
+
+  it("previews the saved footer and header setting without campaign-only headers", async () => {
+    const { workspaceId, member } = await workspaceWithMailpit();
+    const optOutLine = "If you would rather not hear from me:\n{{unsubscribe_url}}";
+    await db().update(workspace).set({ optOutLine }).where(eq(workspace.id, workspaceId));
+    await db()
+      .update(channelAccount)
+      .set({ listUnsubscribeHeader: true })
+      .where(eq(channelAccount.workspaceId, workspaceId));
+
+    expect(await sendTestEmail(workspaceId, member, compose)).toEqual({ ok: true });
+    const message = await waitForMessage(`to:"${member.email}"`);
+    caught.push(message.id);
+    const body = message.text.replaceAll("\r\n", "\n");
+    expect(body).toContain(`Campaign opt-out line: ${optOutLine}`);
+    expect(body).toContain("Campaign one-click header: on.");
+    expect(message.headers["List-Unsubscribe"]).toBeUndefined();
   });
 
   it("returns the failure codes when the server cannot be reached", async () => {

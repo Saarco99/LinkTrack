@@ -17,12 +17,18 @@ import {
   guidedAccountInput,
   type GuidedProvider,
 } from "@/server/domain/email-providers";
+import {
+  deliverabilitySettingsSchema,
+  UNSUBSCRIBE_URL_PLACEHOLDER,
+} from "@/server/domain/deliverability-settings";
 import { getEmailAccount, saveEmailAccount } from "@/server/repositories/channel-accounts";
 import {
   sendTestEmail,
   testEmailAccountConnection,
   type AccountProblem,
 } from "@/server/services/email-account";
+import { saveDeliverabilitySettings } from "@/server/repositories/deliverability-settings";
+import { checkSenderDns, type SenderDnsCheck } from "@/server/services/sender-dns";
 
 export async function saveEmailAccountAction(
   _previous: FormState,
@@ -138,7 +144,21 @@ export async function sendTestEmailAction(): Promise<TestEmailState> {
     { userId: user.id, email: user.email, name: user.name },
     (account) => ({
       subject: t("subject"),
-      body: t("body", { name: user.name, ...account }),
+      body: [
+        t("body", {
+          name: user.name,
+          host: account.host,
+          fromName: account.fromName,
+          fromEmail: account.fromEmail,
+        }),
+        t("footerPreview", {
+          line: account.optOutLine.replace(
+            UNSUBSCRIBE_URL_PLACEHOLDER,
+            t("privateLinkPlaceholder"),
+          ),
+        }),
+        account.listUnsubscribeHeader ? t("headerEnabled") : t("headerDisabled"),
+      ].join("\n\n"),
     }),
   );
   if (result.ok) return { status: "sent" };
@@ -148,4 +168,40 @@ export async function sendTestEmailAction(): Promise<TestEmailState> {
     code: result.outcome.code,
     mayHaveArrived: result.outcome.kind === "unknown",
   };
+}
+
+export async function saveDeliverabilitySettingsAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, membership } = await requireMember();
+  const { values, input } = readForm(formData, ["optOutLine"] as const);
+  const parsed = deliverabilitySettingsSchema.safeParse({
+    listUnsubscribeHeader: formData.get("listUnsubscribeHeader") === "on",
+    optOutLine: input.optOutLine,
+  });
+  if (!parsed.success) {
+    return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
+  }
+  const saved = await saveDeliverabilitySettings(membership.workspaceId, user.id, parsed.data);
+  if (!saved) return { status: "error", values, fieldErrors: {}, formError: "noAccount" };
+  refresh();
+  return { status: "saved" };
+}
+
+export type SenderDnsState =
+  | { status: "idle" }
+  | { status: "checked"; result: SenderDnsCheck }
+  | { status: "error"; error: "noAccount" };
+
+export async function checkSenderDnsAction(
+  _previous: SenderDnsState,
+  _formData: FormData,
+): Promise<SenderDnsState> {
+  void _previous;
+  void _formData;
+  const { membership } = await requireMember();
+  const account = await getEmailAccount(membership.workspaceId);
+  if (!account) return { status: "error", error: "noAccount" };
+  return { status: "checked", result: await checkSenderDns(account.fromEmail) };
 }

@@ -12,8 +12,13 @@ import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
+import { detectProvider } from "@/server/domain/email-providers";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
+import {
+  InboxCheckPanel,
+  type InboxCheckSettings,
+} from "@/components/deliverability/inbox-check-panel";
 import {
   type CampaignDetails,
   getCampaign,
@@ -42,11 +47,10 @@ interface ReviewItem {
 }
 
 async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/review">, "params">) {
-  const [{ campaignId }, { membership }, t, tOptOut] = await Promise.all([
+  const [{ campaignId }, { membership }, t] = await Promise.all([
     params,
     requireMember(),
     getTranslations("campaigns.review"),
-    getTranslations("optOut"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const workspaceId = membership.workspaceId;
@@ -57,8 +61,21 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
   if (!campaign) notFound();
 
   const appUrl = env().APP_URL;
+  const inboxCheckSettings: InboxCheckSettings = {
+    sender: {
+      fromEmail: campaign.accountFromEmail ?? "",
+      provider: detectProvider(campaign.accountFromEmail ?? "") ?? "custom",
+      dailyCap: campaign.accountPace?.dailyCap ?? 50,
+      paceMinSeconds: campaign.accountPace?.minSeconds ?? 30,
+      newlyConnected: campaign.accountNewlyConnected,
+    },
+    appUrl,
+    listUnsubscribeHeader: campaign.accountListUnsubscribeHeader ?? false,
+    optOutLine: campaign.optOutLine,
+    campaignMessageCount: recipients.length,
+  };
   const footer = {
-    notice: tOptOut("emailFooter"),
+    line: campaign.optOutLine,
     url: optOutPageUrl(appUrl, LISTEN_LINK_MASK),
     mailingAddress: campaign.mailingAddress,
   };
@@ -145,6 +162,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
               item={item}
               campaignId={campaignId}
               template={{ subject: campaign.subjectTemplate ?? "", body: campaign.bodyTemplate }}
+              inboxCheckSettings={inboxCheckSettings}
             />
           </li>
         ))}
@@ -157,11 +175,13 @@ async function MessageCard({
   item,
   campaignId,
   template,
+  inboxCheckSettings,
 }: {
   item: ReviewItem;
   campaignId: string;
   /** The shared message, as the editor's start for a draft that has no text. */
   template: { subject: string; body: string };
+  inboxCheckSettings: InboxCheckSettings;
 }) {
   const [t, tStates, format] = await Promise.all([
     getTranslations("campaigns.review"),
@@ -234,6 +254,16 @@ async function MessageCard({
           <pre className="font-sans text-sm whitespace-pre-wrap">{preview}</pre>
         </div>
       ) : null}
+      {!isDraft && recipient.subject !== null && recipient.body !== null ? (
+        <InboxCheckPanel
+          subject={recipient.subject}
+          body={recipient.body}
+          template={template}
+          settings={inboxCheckSettings}
+          recipientName={recipient.name}
+          readOnly
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         {isDraft && preview !== null && recipient.notContactable === null ? (
@@ -299,6 +329,9 @@ async function MessageCard({
           // Remounts with the stored text after a save or a reset elsewhere.
           key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
           action={saveMessageTextAction.bind(null, recipient.messageId)}
+          template={template}
+          settings={inboxCheckSettings}
+          recipientName={recipient.name}
           initial={
             recipient.body === null
               ? template

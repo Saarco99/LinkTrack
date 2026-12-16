@@ -113,6 +113,13 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   // Message: live checks before anything is saved.
   await page.getByRole("link", { name: "Next: write the message" }).click();
   const subject = page.getByLabel("Subject");
+  await subject.fill("EXCLUSIVE PREMIERE!!!");
+  await expect(page.getByText("Subject has promotional wording or styling")).toBeVisible();
+  await expect(page.getByText("Might land in Promotions")).toBeVisible();
+  await page.getByRole("button", { name: "Use this" }).first().click();
+  await expect(subject).toHaveValue("{{first_name}}, a track for you");
+  await expect(page.getByText("Looks personal")).toBeVisible();
+
   await subject.fill("{{nope}} for {{first_name}}");
   await expect(page.getByText("{{nope}} is not a merge field.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save and write 2 messages" })).toBeDisabled();
@@ -130,7 +137,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(wren).toContainText(`${trackTitle} (Extended Mix) for Wren`);
   await expect(wren).toContainText("Hi Wren,");
   await expect(wren).toContainText("/l/••••••••");
-  await expect(wren).toContainText("Prefer not to receive messages like this? Opt out here:");
+  await expect(wren).toContainText("Not for you? Let me know here:");
   await expect(wren).toContainText("/l/••••••••/opt-out");
 
   // A personal text for one recipient.
@@ -157,4 +164,21 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await wren.getByRole("button", { name: "Back to draft" }).click();
   await expect(wren.getByText("Draft", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve and send 1 message" })).toBeEnabled();
+
+  await page.goto("/settings/email");
+  const unsubscribeHeader = page.getByLabel("Add the one-click unsubscribe header");
+  await expect(unsubscribeHeader).not.toBeChecked();
+  await unsubscribeHeader.check();
+  await page
+    .getByLabel("Opt-out line")
+    .fill("If you would rather not hear from me:\n{{unsubscribe_url}}");
+  await page.getByRole("button", { name: "Save deliverability settings" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Deliverability settings saved." }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Add the one-click unsubscribe header")).toBeChecked();
+  await expect(page.getByLabel("Opt-out line")).toHaveValue(
+    "If you would rather not hear from me:\n{{unsubscribe_url}}",
+  );
 });

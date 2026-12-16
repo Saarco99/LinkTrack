@@ -1,5 +1,15 @@
 # Handoff log
 
+## 2026-12-16 — Inbox check
+
+- Added the pure deliverability rules engine and translated Inbox check panels to campaign composition and review, including live findings, subject fixes and plain-language guidance.
+- Added the account-level one-click unsubscribe header setting (off by default) and workspace opt-out wording. Campaign emails keep the visible opt-out link regardless of header choice; generated migration `0008_inbox_deliverability` adds the settings.
+- Added custom-domain SPF, DKIM and DMARC DNS checks, the email-settings controls and `/help/inbox-placement`. Updated the README, changelog and project context; Gmail Promotions placement remains undocumented/unreliable via IMAP and is recorded as an open question.
+- Captured and reviewed four fictional desktop screenshots and an iPhone 13 viewport screenshot. The screenshot fixture now seeds contacts only once.
+- Tests: `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,066 passed), `pnpm test:integration` (177 passed), `pnpm test:e2e` (36 passed; 2 opt-in capture specs skipped), `pnpm format:check`, and the opt-in Inbox screenshot capture (1 passed).
+- Not verified: physical-device rendering or delivery through a live external SMTP provider. Gmail Promotions-tab placement is not reliably exposed by the current IMAP flow.
+- Open questions: none beyond the provider-placement limitation already recorded in `docs/OPEN_QUESTIONS.md`.
+
 ## 2026-12-16 — Sent section
 
 - Added the Sent navigation item and a 50-message paginated list across campaigns, with workspace-scoped delivery, listening, download, feedback and reply data; state, campaign, track and result filters; outcome-rate tiles; daily-cap headroom; and auto-refresh while sending is active.

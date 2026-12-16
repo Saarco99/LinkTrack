@@ -10,6 +10,11 @@ import { useErrorText } from "@/components/use-error-text";
 import { MessageFields, messageIsValid } from "../../message-fields";
 import { idleTemplateState, type TemplateState } from "../../template-state";
 import { useTemplateText } from "../../use-template-text";
+import {
+  InboxCheckPanel,
+  type InboxCheckSettings,
+} from "@/components/deliverability/inbox-check-panel";
+import type { DeliverabilityFix } from "@/server/domain/deliverability";
 
 export function ComposeForm({
   action,
@@ -17,12 +22,14 @@ export function ComposeForm({
   saved,
   reviewHref,
   recipientCount,
+  inboxCheckSettings,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   initial: { subject: string; body: string };
   saved: boolean;
   reviewHref: string;
   recipientCount: number;
+  inboxCheckSettings: InboxCheckSettings;
 }) {
   const t = useTranslations("campaigns.message");
   const errorText = useErrorText();
@@ -33,6 +40,36 @@ export function ComposeForm({
   const valid = messageIsValid(values);
   const failed = state.status === "error" ? state : null;
   const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
+  function applyFix(fix: DeliverabilityFix) {
+    setValues((current) => {
+      switch (fix) {
+        case "personal_subject":
+          return { ...current, subject: "{{first_name}}, a track for you" };
+        case "add_greeting":
+          return {
+            ...current,
+            body: `Hi {{first_name}},\n\n${current.body.replace(/^\s+/, "")}`,
+          };
+        case "add_personal_note":
+          return {
+            ...current,
+            body: "Hi {{first_name}},\n\nI thought you might like this track.\n\n{{listen_link}}",
+          };
+        case "rewrite_personally":
+          return {
+            ...current,
+            body: current.body.replace(
+              /\b(?:click here|limited time|don't miss|do not miss)\b/gi,
+              "I thought you might enjoy this",
+            ),
+          };
+        case "reduce_exclamations":
+          return { ...current, body: current.body.replace(/!{3,}/g, ".") };
+        default:
+          return current;
+      }
+    });
+  }
 
   return (
     <form action={formAction} className="flex flex-col gap-5" noValidate>
@@ -54,6 +91,14 @@ export function ComposeForm({
         values={values}
         onChange={setValues}
         errors={{ subject: fieldError("subject"), body: fieldError("body") }}
+      />
+
+      <InboxCheckPanel
+        subject={values.subject}
+        body={values.body}
+        template={values}
+        settings={inboxCheckSettings}
+        onApplyFix={applyFix}
       />
 
       <div className="flex flex-wrap items-center gap-3">

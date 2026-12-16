@@ -1,7 +1,6 @@
 import "server-only";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import messages from "@/i18n/messages/en.json";
 import { EmailSmtpAdapter } from "@/server/channels/email-smtp";
 import type { AutomaticChannelAdapter, SendOutcome } from "@/server/channels/types";
 import { DecryptionError } from "@/server/crypto/encryption";
@@ -115,11 +114,11 @@ async function deliver(
   email: ClaimedEmail,
 ): Promise<SendOutcome> {
   const rendered = renderForDelivery(email.body, listenPageUrl(deps.appUrl, email.token));
-  const headers = listUnsubscribeHeaders(deps.appUrl, email.token);
+  const headers = listUnsubscribeHeaders(deps.appUrl, email.token, account.listUnsubscribeHeader);
   if (!rendered.ok || !headers.ok) return { kind: "rejected", code: "invalid_message" };
   const body = appendOptOutFooter(rendered.body, {
     // The worker has no request locale; instances run one language for now.
-    notice: messages.optOut.emailFooter,
+    line: email.optOutLine,
     url: optOutPageUrl(deps.appUrl, email.token),
     mailingAddress: email.mailingAddress,
   });

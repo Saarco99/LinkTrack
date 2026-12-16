@@ -1,0 +1,141 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useActionState, useState } from "react";
+import { CheckboxField, TextareaField } from "@/components/form-field";
+import { idleFormState } from "@/lib/form";
+import { UNSUBSCRIBE_URL_PLACEHOLDER } from "@/server/domain/deliverability-settings";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { useErrorText } from "@/components/use-error-text";
+import type { EmailAccountView } from "@/server/repositories/channel-accounts";
+import {
+  checkSenderDnsAction,
+  saveDeliverabilitySettingsAction,
+  type SenderDnsState,
+} from "./actions";
+
+const idleDnsState: SenderDnsState = { status: "idle" };
+
+export function DeliverabilitySettingsForm({
+  account,
+  optOutLine,
+}: {
+  account: EmailAccountView;
+  optOutLine: string;
+}) {
+  const t = useTranslations("emailAccount.deliverability");
+  const errorText = useErrorText();
+  const [values, saveAction, saving] = useActionState(
+    saveDeliverabilitySettingsAction,
+    idleFormState,
+  );
+  const [dns, checkDnsAction, checkingDns] = useActionState(checkSenderDnsAction, idleDnsState);
+  const [line, setLine] = useState(optOutLine);
+  const [headerEnabled, setHeaderEnabled] = useState(account.listUnsubscribeHeader);
+  const lineError =
+    values.status === "error" ? errorText(values.fieldErrors.optOutLine) : undefined;
+  const formError =
+    values.status === "error"
+      ? values.formError === "noAccount"
+        ? t("noAccount")
+        : errorText(values.formError)
+      : undefined;
+
+  return (
+    <section
+      aria-labelledby="deliverability-heading"
+      className="flex flex-col gap-4 border-t border-border pt-5"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h3 id="deliverability-heading" className="font-pixel text-lg text-signal">
+            {t("title")}
+          </h3>
+          <p className="max-w-xl text-sm text-muted-foreground">{t("description")}</p>
+        </div>
+        <Link
+          href="/help/inbox-placement"
+          className={buttonVariants({ variant: "link", size: "sm" })}
+        >
+          {t("help")}
+        </Link>
+      </div>
+
+      <p className="text-sm text-muted-foreground">
+        {t("paceSummary", {
+          cap: account.dailyCap,
+          min: account.paceMinSeconds,
+          max: account.paceMaxSeconds,
+        })}
+      </p>
+
+      <form action={saveAction} className="flex flex-col gap-4">
+        <CheckboxField
+          id="listUnsubscribeHeader"
+          label={t("headerLabel")}
+          hint={t("headerHint")}
+          checked={headerEnabled}
+          onChange={(event) => setHeaderEnabled(event.currentTarget.checked)}
+        />
+        <TextareaField
+          id="optOutLine"
+          label={t("footerLabel")}
+          hint={t("footerHint", { linkField: UNSUBSCRIBE_URL_PLACEHOLDER })}
+          rows={3}
+          value={line}
+          onChange={(event) => setLine(event.currentTarget.value)}
+          error={lineError}
+        />
+        {formError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {formError}
+          </p>
+        ) : null}
+        {values.status === "saved" ? (
+          <p role="status" className="text-sm text-success">
+            {t("saved")}
+          </p>
+        ) : null}
+        <Button type="submit" className="self-start" disabled={saving}>
+          {saving ? t("saving") : t("save")}
+        </Button>
+      </form>
+
+      <div className="flex flex-col gap-2 border-t border-border pt-4">
+        <h4 className="font-pixel text-sm">{t("domainHeading")}</h4>
+        <p className="text-sm text-muted-foreground">{t("domainDescription")}</p>
+        <form action={checkDnsAction} className="flex flex-col items-start gap-2">
+          <Button type="submit" variant="outline" size="sm" disabled={checkingDns}>
+            {checkingDns ? t("checkingDomain") : t("checkDomain")}
+          </Button>
+          <div role="status" aria-live="polite">
+            <DnsResult state={dns} />
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+function DnsResult({ state }: { state: SenderDnsState }) {
+  const t = useTranslations("emailAccount.deliverability");
+  if (state.status === "idle") return null;
+  if (state.status === "error") return <p className="text-sm text-destructive">{t("noAccount")}</p>;
+  if (state.result.kind === "provider") {
+    return <p className="text-sm text-muted-foreground">{t("providerManaged")}</p>;
+  }
+  const { records } = state.result;
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {(["spf", "dkim", "dmarc"] as const).map((record) => (
+        <li
+          key={record}
+          className={records[record] === "missing" ? "text-destructive" : "text-muted-foreground"}
+        >
+          {t(`records.${record}`)}: {t(`recordStatus.${records[record]}`)}
+        </li>
+      ))}
+    </ul>
+  );
+}

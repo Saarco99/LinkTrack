@@ -12,6 +12,7 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Contacts:** CSV import, lists, genres, tags, duplicate review and merge, SoundCloud profile pictures, and warmth based on first-party listening activity.
 - **Email campaigns:** reusable presets, merge fields, a personal message for each recipient, a preview, and explicit approval before sending.
 - **Careful email delivery:** messages send one at a time from the artist's SMTP account, with pacing, a daily cap and retry protection. Replies are detected through IMAP or can be marked by hand.
+- **Inbox check:** a live checklist points out known promotion and spam signals and suggests personal fixes. Providers keep their exact rules private, so it is not a placement guarantee.
 - **Private listening pages:** a unique link per recipient, first-party open and playback activity, listening depth, feedback and "Will you play it?" choices. Links can expire or be revoked; play limits and feedback-before-download are available.
 - **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
@@ -26,11 +27,11 @@ These screenshots use fictional names and `example.com` addresses. They are gene
 |---|---|
 | ![Home dashboard](docs/screenshots/home-desktop.png) | ![Track library](docs/screenshots/tracks-desktop.png) |
 
-| Contacts | Campaign review |
+| Contacts | Campaign review + Inbox check |
 |---|---|
-| ![Contacts list](docs/screenshots/contacts-desktop.png) | ![Campaign review](docs/screenshots/campaign-review-desktop.png) |
+| ![Contacts list](docs/screenshots/contacts-desktop.png) | ![Inbox check on desktop](docs/screenshots/campaign-review-desktop.png) |
 
-![Home on an iPhone 13 viewport](docs/screenshots/home-iphone-13.png)
+![Inbox check on an iPhone 13 viewport](docs/screenshots/inbox-check-iphone-13.png)
 
 ## Self-host with Docker Compose
 

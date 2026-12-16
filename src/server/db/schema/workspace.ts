@@ -27,6 +27,7 @@ export const workspace = pgTable(
     privacyNotice: text(),
     /** Optional postal address added to the email footer when set. */
     mailingAddress: text(),
+    optOutLine: text().notNull().default("Not for you? Let me know here:\n{{unsubscribe_url}}"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   integer,
   pgEnum,
@@ -43,6 +44,7 @@ export const channelAccount = pgTable(
     dailyCap: integer().notNull().default(50),
     paceMinSeconds: integer().notNull().default(30),
     paceMaxSeconds: integer().notNull().default(90),
+    listUnsubscribeHeader: boolean().notNull().default(false),
     /** With a row lock, serializes sending per account. */
     nextSendAt: timestamp({ withTimezone: true }),
     imapUidValidity: bigint({ mode: "number" }),

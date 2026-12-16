@@ -27,6 +27,8 @@ export interface EmailAccountView {
   dailyCap: number;
   paceMinSeconds: number;
   paceMaxSeconds: number;
+  listUnsubscribeHeader: boolean;
+  createdAt: Date;
   status: ChannelAccountStatus;
   /** The last successful connection test since the settings last changed. */
   lastVerifiedAt: Date | null;
@@ -46,6 +48,7 @@ export interface EmailAccountCredentials {
   id: string;
   fromName: string;
   fromEmail: string;
+  listUnsubscribeHeader: boolean;
   smtp: MailServerSettings;
   imap: (MailServerSettings & { mailbox: string | null }) | null;
 }
@@ -94,6 +97,8 @@ const viewColumns = {
   dailyCap: channelAccount.dailyCap,
   paceMinSeconds: channelAccount.paceMinSeconds,
   paceMaxSeconds: channelAccount.paceMaxSeconds,
+  listUnsubscribeHeader: channelAccount.listUnsubscribeHeader,
+  createdAt: channelAccount.createdAt,
   status: channelAccount.status,
   lastVerifiedAt: channelAccount.lastVerifiedAt,
 };
@@ -134,6 +139,8 @@ function toView(row: ViewRow): EmailAccountView {
     dailyCap: row.dailyCap,
     paceMinSeconds: row.paceMinSeconds,
     paceMaxSeconds: row.paceMaxSeconds,
+    listUnsubscribeHeader: row.listUnsubscribeHeader,
+    createdAt: row.createdAt,
     status: row.status,
     lastVerifiedAt: row.lastVerifiedAt,
   };
@@ -199,6 +206,7 @@ export async function getEmailAccountCredentials(
     id: row.id,
     fromName: row.fromName,
     fromEmail: row.fromEmail,
+    listUnsubscribeHeader: row.listUnsubscribeHeader,
     smtp: {
       host: row.smtpHost,
       port: row.smtpPort,

@@ -73,6 +73,8 @@ export interface CampaignDetails {
   channelAccountId: string | null;
   accountLabel: string | null;
   accountFromEmail: string | null;
+  accountListUnsubscribeHeader: boolean | null;
+  accountNewlyConnected: boolean;
   /** Null without an account. `error` pauses sending until the settings are fixed. */
   accountStatus: (typeof channelAccountStatus.enumValues)[number] | null;
   accountLastError: string | null;
@@ -86,6 +88,8 @@ export interface CampaignDetails {
   createdAt: Date;
   /** The workspace's postal address for the opt-out footer, when set. */
   mailingAddress: string | null;
+  /** The workspace's validated opt-out wording, including its link placeholder. */
+  optOutLine: string;
 }
 
 export interface TrackChoice {
@@ -208,6 +212,11 @@ export async function getCampaign(
       channelAccountId: campaign.channelAccountId,
       accountLabel: channelAccount.label,
       accountFromEmail: channelAccount.fromEmail,
+      accountListUnsubscribeHeader: channelAccount.listUnsubscribeHeader,
+      accountNewlyConnected: sql<boolean>`coalesce(
+        ${channelAccount.createdAt} > now() - interval '7 days',
+        false
+      )`,
       accountStatus: channelAccount.status,
       accountLastError: channelAccount.lastError,
       paceMinSeconds: channelAccount.paceMinSeconds,
@@ -221,6 +230,7 @@ export async function getCampaign(
       bodyTemplate: campaign.bodyTemplate,
       createdAt: campaign.createdAt,
       mailingAddress: workspace.mailingAddress,
+      optOutLine: workspace.optOutLine,
     })
     .from(campaign)
     .innerJoin(workspace, eq(workspace.id, campaign.workspaceId))

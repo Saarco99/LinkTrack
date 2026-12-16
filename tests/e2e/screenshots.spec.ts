@@ -118,8 +118,9 @@ test("capture fictional desktop and iPhone README screenshots", async ({ browser
     await seedLibrary(phoneWorkspaceId);
     await phone.reload();
     await expect(phone.getByRole("heading", { name: /Nova Lights/ })).toBeVisible();
+    await prepareReview(phone, trackTitle);
     await settleFonts(phone);
-    await phone.screenshot({ path: `${output}/home-iphone-13.png` });
+    await phone.screenshot({ path: `${output}/inbox-check-iphone-13.png`, fullPage: true });
   } finally {
     await phone.close();
   }

@@ -1,4 +1,5 @@
 import { listenPageUrl, type DeliverableBody } from "./merge-fields";
+import { UNSUBSCRIBE_URL_PLACEHOLDER } from "./deliverability-settings";
 
 /*
  * Opt-out links for delivered messages. Both live under the recipient's
@@ -24,7 +25,7 @@ export function oneClickUnsubscribeUrl(appUrl: string, token: string): string {
 export const LIST_UNSUBSCRIBE_POST = "List-Unsubscribe=One-Click";
 
 export interface ListUnsubscribeHeaders {
-  "List-Unsubscribe": string;
+  "List-Unsubscribe"?: string;
   /** Only with an https URL: RFC 8058 one-click needs HTTPS. */
   "List-Unsubscribe-Post"?: typeof LIST_UNSUBSCRIBE_POST;
 }
@@ -41,12 +42,15 @@ const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 const HEADER_SAFE_URL = /^https?:\/\/[^\s<>,"]+$/;
 
 /**
- * Headers for one delivered email. Gmail and Yahoo require one-click
- * unsubscribe from bulk senders only (PROJECT_CONTEXT §3.3); LinkTrack adds
- * it to every email because it is cheap and protects the sender's reputation.
- * Over plain http (local development) only `List-Unsubscribe` is set.
+ * The optional one-click headers are per-account. The visible opt-out link
+ * remains in every delivered email whether these headers are enabled or not.
  */
-export function listUnsubscribeHeaders(appUrl: string, token: string): ListUnsubscribeResult {
+export function listUnsubscribeHeaders(
+  appUrl: string,
+  token: string,
+  enabled: boolean,
+): ListUnsubscribeResult {
+  if (!enabled) return { ok: true, headers: {} };
   if (!TOKEN.test(token)) return { ok: false, error: "invalid_token" };
   const url = oneClickUnsubscribeUrl(appUrl, token);
   if (!HEADER_SAFE_URL.test(url) || !URL.canParse(url)) {
@@ -61,8 +65,8 @@ export function listUnsubscribeHeaders(appUrl: string, token: string): ListUnsub
 }
 
 export interface OptOutFooter {
-  /** Already translated, such as `optOut.emailFooter`. */
-  notice: string;
+  /** Validated workspace wording containing one unsubscribe URL placeholder. */
+  line: string;
   /** From `optOutPageUrl`: the real token at delivery, `LISTEN_LINK_MASK` in previews. */
   url: string;
   /** The workspace's `mailing_address`, added when set (CAN-SPAM, PROJECT_CONTEXT §7). */
@@ -77,10 +81,17 @@ export interface OptOutFooter {
 export function appendOptOutFooter(body: DeliverableBody, footer: OptOutFooter): DeliverableBody;
 export function appendOptOutFooter(body: string, footer: OptOutFooter): string;
 export function appendOptOutFooter(body: string, footer: OptOutFooter): string {
+  const placeholders = footer.line.split(UNSUBSCRIBE_URL_PLACEHOLDER).length - 1;
+  if (placeholders !== 1) {
+    throw new Error("opt-out wording must contain exactly one unsubscribe link placeholder");
+  }
   const addressLines = (footer.mailingAddress ?? "")
     .split(/\r\n?|\n/)
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  const footerLines = [footer.notice.trim(), footer.url, ...addressLines];
+  const footerLines = [
+    footer.line.replace(UNSUBSCRIBE_URL_PLACEHOLDER, footer.url),
+    ...addressLines,
+  ];
   return `${body.trimEnd()}\n\n${footerLines.join("\n")}`;
 }

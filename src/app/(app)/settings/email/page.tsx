@@ -12,6 +12,8 @@ import { getEmailAccount, type EmailAccountView } from "@/server/repositories/ch
 import { AccountChecks } from "./account-checks";
 import { EmailAccountForm, type EmailAccountFormValues } from "./email-account-form";
 import { GuidedEmailForm } from "./guided-email-form";
+import { getWorkspaceOptOutLine } from "@/server/repositories/deliverability-settings";
+import { DeliverabilitySettingsForm } from "./deliverability-settings-form";
 
 export default async function EmailSettingsPage({ searchParams }: PageProps<"/settings/email">) {
   const t = await getTranslations();
@@ -55,11 +57,20 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
     getTranslations("emailAccount.guided"),
   ]);
   const account = await getEmailAccount(membership.workspaceId);
+  const optOutLine = await getWorkspaceOptOutLine(membership.workspaceId);
   const preset = account ? presetOf(account.smtp) : null;
   const setup = typeof params.setup === "string" ? params.setup : null;
   // A saved account shows as a card until the artist chooses to change it.
   if (account && setup === null) {
-    return <ConnectedEmail account={account} provider={preset} ownAddress={user.email} />;
+    if (optOutLine === null) throw new Error("workspace opt-out wording is missing");
+    return (
+      <ConnectedEmail
+        account={account}
+        provider={preset}
+        ownAddress={user.email}
+        optOutLine={optOutLine}
+      />
+    );
   }
   // The simple setup unless asked for, or the saved account uses custom servers.
   const advanced =
@@ -105,10 +116,12 @@ async function ConnectedEmail({
   account,
   provider,
   ownAddress,
+  optOutLine,
 }: {
   account: EmailAccountView;
   provider: GuidedProvider | null;
   ownAddress: string;
+  optOutLine: string;
 }) {
   const t = await getTranslations("emailAccount");
   const state =
@@ -155,6 +168,7 @@ async function ConnectedEmail({
         </div>
       </div>
       <AccountChecks ownAddress={ownAddress} />
+      <DeliverabilitySettingsForm account={account} optOutLine={optOutLine} />
       <Link
         href="/settings/email?setup=edit"
         className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"

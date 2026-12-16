@@ -101,6 +101,7 @@ describe("email account repository", () => {
       dailyCap: 50,
       paceMinSeconds: 30,
       paceMaxSeconds: 90,
+      listUnsubscribeHeader: false,
       status: "active",
       lastVerifiedAt: null,
     });
@@ -117,6 +118,7 @@ describe("email account repository", () => {
       id,
       fromName: "Nova Lights",
       fromEmail: "nova@example.com",
+      listUnsubscribeHeader: false,
       smtp: {
         host: "smtp.example.com",
         port: 587,

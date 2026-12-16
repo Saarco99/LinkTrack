@@ -41,6 +41,7 @@ pnpm test:e2e     # Playwright (needs the dev Postgres running; uses its own dat
 
 Integration and E2E tests recreate their own databases. Use `INTEGRATION_DATABASE_URL` and `E2E_DATABASE_URL` to give them dedicated database names; never point them at your development database. The E2E suite also uses Mailpit and starts a second app instance for account-email tests. See the test-only variables in [`.env.example`](.env.example).
 
+
 All checks run in CI on every pull request. A PR is ready when they pass and the checklist in the PR template is done (see also [`CLAUDE.md` §7](CLAUDE.md#7-testing-and-definition-of-done)).
 
 ### Regenerate the README screenshots

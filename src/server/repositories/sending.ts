@@ -47,6 +47,7 @@ export interface ClaimedEmail {
   body: string;
   token: string;
   mailingAddress: string | null;
+  optOutLine: string;
 }
 
 export type ClaimResult =
@@ -106,6 +107,7 @@ export async function claimNextEmail(
         name: campaignRecipient.displayNameSnapshot,
         allowDownload: campaign.allowDownload,
         mailingAddress: workspace.mailingAddress,
+        optOutLine: workspace.optOutLine,
       })
       .from(message)
       .innerJoin(
@@ -210,6 +212,7 @@ export async function claimNextEmail(
         body: next.body,
         token: issued.token,
         mailingAddress: next.mailingAddress,
+        optOutLine: next.optOutLine,
       },
     };
   });

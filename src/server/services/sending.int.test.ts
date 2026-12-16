@@ -138,7 +138,7 @@ async function messageRow(messageId: string) {
 }
 
 describe("sending approved email", () => {
-  it("queues on approval and sends with a fresh link, footer and opt-out header", async () => {
+  it("queues on approval and sends a fresh link with a visible opt-out footer by default", async () => {
     const { workspaceId, accountId, campaignId, userId, contactIds } = await setup();
     await approveMessages(workspaceId, campaignId, null, userId);
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
@@ -153,8 +153,9 @@ describe("sending approved email", () => {
     const token = /\/l\/([A-Za-z0-9_-]{22})/.exec(outgoing?.body ?? "")?.[1];
     expect(token).toBeDefined();
     expect(outgoing?.subject).toBe("New track for Mara: Night Drive");
-    expect(outgoing?.body).toContain("Opt out here:");
-    expect(outgoing?.headers?.["List-Unsubscribe"]).toContain(`/l/${token}/unsubscribe`);
+    expect(outgoing?.body).toContain("Not for you? Let me know here:");
+    expect(outgoing?.body).toContain(`/l/${token}/opt-out`);
+    expect(outgoing?.headers).toEqual({});
     expect(outgoing?.messageId).toBe(recipient?.messageId);
 
     const row = await messageRow(recipient?.messageId ?? "");
@@ -183,6 +184,24 @@ describe("sending approved email", () => {
 
     // Nothing left to send.
     expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "idle" });
+  });
+
+  it("adds the optional one-click headers when the account setting is enabled", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await db()
+      .update(channelAccount)
+      .set({ listUnsubscribeHeader: true })
+      .where(eq(channelAccount.id, accountId));
+    await approveMessages(workspaceId, campaignId, null, userId);
+
+    const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    const outgoing = sent[0];
+    expect(outgoing?.headers?.["List-Unsubscribe"]).toMatch(
+      /^<https:\/\/linktrack\.example\.com\/l\/[A-Za-z0-9_-]{22}\/unsubscribe>$/,
+    );
+    expect(outgoing?.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(outgoing?.body).toContain("/opt-out");
   });
 
   it("waits for the pace gap between two emails", async () => {
@@ -314,7 +333,7 @@ describe("sending approved email", () => {
     });
   });
 
-  it("delivers a real email through the account's SMTP server (Mailpit)", async () => {
+  it("delivers a real email without optional unsubscribe headers by default (Mailpit)", async () => {
     const { workspaceId, accountId, campaignId, userId } = await setup();
     await db()
       .update(channelAccount)
@@ -334,6 +353,38 @@ describe("sending approved email", () => {
     expect(caught.headers.From).toEqual(["Nova Lights <nova@example.com>"]);
     expect(caught.headers.Subject).toEqual(["New track for Mara: Night Drive"]);
     expect(caught.text).toMatch(/https:\/\/linktrack\.example\.com\/l\/[A-Za-z0-9_-]{22}/);
+    expect(caught.text).toMatch(
+      /Not for you\? Let me know here:\r?\nhttps:\/\/linktrack\.example\.com\/l\/[A-Za-z0-9_-]{22}\/opt-out/,
+    );
+    expect(caught.headers["List-Unsubscribe"]).toBeUndefined();
+    expect(caught.headers["List-Unsubscribe-Post"]).toBeUndefined();
+  });
+
+  it("delivers optional unsubscribe headers when enabled (Mailpit)", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await db()
+      .update(channelAccount)
+      .set({
+        smtpHost: MAILPIT_SMTP_HOST,
+        smtpPort: MAILPIT_SMTP_PORT,
+        smtpSecurity: "none",
+        listUnsubscribeHeader: true,
+      })
+      .where(eq(channelAccount.id, accountId));
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(
+      await sendNextEmail(workspaceId, accountId, {
+        now: () => new Date(),
+        random: () => 0,
+        appUrl: APP_URL,
+        adapterFor: (account) => new EmailSmtpAdapter(account),
+      }),
+    ).toMatchObject({ kind: "sent" });
+    const caught = await waitForMessage(`message-id:"${recipient?.messageId}@example.com"`);
+    mailpitIds.push(caught.id);
     expect(caught.headers["List-Unsubscribe"]?.[0]).toMatch(/\/unsubscribe>$/);
+    expect(caught.headers["List-Unsubscribe-Post"]).toEqual(["List-Unsubscribe=One-Click"]);
+    expect(caught.text).toMatch(/\/opt-out/);
   });
 });

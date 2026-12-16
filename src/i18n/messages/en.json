@@ -266,6 +266,8 @@
       "outOfRange": "This number is out of range.",
       "invalidUrl": "Enter a full link that starts with https://.",
       "wrongHost": "This link points to a different site than the field's name.",
+      "invalidText": "Use plain text and line breaks only.",
+      "missingUnsubscribeLink": "Keep exactly one {{unsubscribe_url}} placeholder so every recipient can opt out.",
       "invalidDate": "Enter a valid date.",
       "invalidDuration": "Use minutes and seconds, like 6:30.",
       "highlightAfterEnd": "The highlight must be before the end of the track.",
@@ -610,6 +612,7 @@
       "invalid_timezone": "Use a time zone name, like Europe/Berlin.",
       "no_channel": "Add an email, a SoundCloud profile or a Trackstack inbox.",
       "channel_address_missing": "Add the address for this channel first.",
+      "missingUnsubscribeLink": "Keep the required unsubscribe link placeholder in this line.",
       "too_many_cells": "This row has more cells than the header.",
       "duplicate_email": "Another contact already uses this email address.",
       "duplicate_soundcloud": "Another contact already uses this SoundCloud profile.",
@@ -1023,7 +1026,7 @@
       "imapOff": "Replies (IMAP): not set up. You log replies by hand.",
       "sendTestEmail": "Send a test email",
       "sending": "Sending…",
-      "testEmailHint": "Goes to your own address, {address}, the way your promos will go out.",
+      "testEmailHint": "Goes to your own address, {address}, with a preview of your campaign footer and header setting.",
       "testEmailSent": "Test email sent to {address}. Check that inbox, and the spam folder if it is not there.",
       "testEmailFailed": "The test email was not sent. {reason}",
       "testEmailUnknown": "The connection broke after the test email went out, so it may still arrive. Check your inbox before you send another.",
@@ -1050,7 +1053,11 @@
     },
     "testEmail": {
       "subject": "LinkTrack test email",
-      "body": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through {host} as {fromName} ({fromEmail}), the same way your promos will be.\n\nThere is nothing else to do. You can delete this message."
+      "body": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through {host} as {fromName} ({fromEmail}).\n\nThere is nothing else to do. You can delete this message.",
+      "footerPreview": "Campaign emails will end with this opt-out line:\n{line}",
+      "privateLinkPlaceholder": "[a private opt-out link for each recipient]",
+      "headerEnabled": "The optional one-click header is enabled for campaign emails; test messages do not include campaign headers.",
+      "headerDisabled": "The one-click header is off. Campaign emails still include the visible opt-out link above."
     },
     "guided": {
       "fromName": "Your name",
@@ -1112,6 +1119,189 @@
         "problem": "Something is wrong with this account. Test the connection to see what."
       },
       "change": "Change email settings"
+    },
+    "deliverability": {
+      "title": "Deliverability",
+      "description": "A checklist of known signals, not a prediction. Email providers keep their exact placement rules private.",
+      "help": "Inbox placement guide",
+      "paceSummary": "Current sending limits: up to {cap} emails a day, spaced {min}–{max} seconds apart.",
+      "headerLabel": "Add the one-click unsubscribe header",
+      "headerHint": "Off by default for personal-volume sending. The visible opt-out link stays in every campaign email.",
+      "footerLabel": "Opt-out line",
+      "footerHint": "Keep {linkField} in the text. LinkTrack replaces it with the recipient's own opt-out link.",
+      "save": "Save deliverability settings",
+      "saving": "Saving…",
+      "saved": "Deliverability settings saved.",
+      "noAccount": "Save an email account before checking these settings.",
+      "domainHeading": "Sender domain records",
+      "domainDescription": "For custom sender addresses, check public DNS for SPF, DKIM and DMARC. This sends no message text to any service.",
+      "checkDomain": "Check domain records",
+      "checkingDomain": "Checking…",
+      "providerManaged": "This provider manages its own sender records. No custom-domain check is needed here.",
+      "records": {
+        "spf": "SPF",
+        "dkim": "DKIM",
+        "dmarc": "DMARC"
+      },
+      "recordStatus": {
+        "found": "found",
+        "missing": "not found",
+        "error": "could not check"
+      }
+    }
+  },
+  "deliverability": {
+    "title": "Inbox check",
+    "disclaimer": "Known signals only. Gmail and other providers keep their rules private, so this is not a guarantee of inbox placement.",
+    "meterLabel": "Inbox check level",
+    "levels": {
+      "looks_personal": "Looks personal",
+      "might_land_in_promotions": "Might land in Promotions",
+      "risk_of_spam": "Risk of spam"
+    },
+    "severity": {
+      "high": "High",
+      "medium": "Worth a look",
+      "low": "Tip"
+    },
+    "parts": {
+      "subject": "Subject",
+      "body": "Body",
+      "footer": "Opt-out line",
+      "link": "Link",
+      "sender": "Sender",
+      "setup": "Setup"
+    },
+    "preview": {
+      "subject": "Subject preview",
+      "body": "Message preview"
+    },
+    "useThis": "Use this",
+    "applyFix": "Apply fix",
+    "openSettings": "Open Email settings",
+    "findings": {
+      "unsubscribe_header": {
+        "title": "One-click unsubscribe header is on",
+        "why": "A list-unsubscribe header can resemble a newsletter signal; providers require it mainly for bulk senders."
+      },
+      "footer_wording": {
+        "title": "Opt-out wording sounds like a mailing list",
+        "why": "Marketing-style opt-out phrases can make a personal note look like a newsletter."
+      },
+      "promo_subject": {
+        "title": "Subject has promotional wording or styling",
+        "why": "Promo phrases, all caps, emoji and repeated exclamation marks can look like an advertisement."
+      },
+      "long_subject": {
+        "title": "Subject is longer than about 60 characters",
+        "why": "Long subjects can read like campaign copy and may be cut off in the inbox."
+      },
+      "same_subject": {
+        "title": "The campaign uses the same subject for everyone",
+        "why": "A shared subject without a personal part can look like a bulk send."
+      },
+      "no_personalization": {
+        "title": "The message does not address the recipient",
+        "why": "A personal greeting helps the note feel written for one person."
+      },
+      "too_many_links": {
+        "title": "There are more than two links",
+        "why": "Several links can make a short personal note look promotional."
+      },
+      "bare_long_url": {
+        "title": "A long URL is shown by itself",
+        "why": "Long raw URLs can look suspicious and are hard to read."
+      },
+      "shortened_url": {
+        "title": "A shortened link is present",
+        "why": "Link shorteners hide the destination and are a common spam signal."
+      },
+      "insecure_listen_link": {
+        "title": "The listening link is not on a public HTTPS site",
+        "why": "Local or unencrypted listening links are not suitable for real recipients."
+      },
+      "body_link_only": {
+        "title": "The body is almost only a link",
+        "why": "A listening link without a personal note can look automated."
+      },
+      "body_too_long": {
+        "title": "The body is unusually long",
+        "why": "Long copy can feel like a marketing email instead of a one-to-one message."
+      },
+      "marketing_phrases": {
+        "title": "The body uses marketing phrases",
+        "why": "Calls to action such as “click here” and urgency language can read like a promotion."
+      },
+      "many_exclamations": {
+        "title": "There are several exclamation marks",
+        "why": "Repeated exclamation marks can make a message feel like an advertisement."
+      },
+      "high_daily_cap": {
+        "title": "The daily cap is high for a personal Gmail account",
+        "why": "A high daily volume can hurt reputation even when messages are sent one at a time."
+      },
+      "fast_pacing": {
+        "title": "The shortest sending gap is under 30 seconds",
+        "why": "Very short gaps can look less like a person sending individual notes."
+      },
+      "large_first_send": {
+        "title": "This is a large send from a newly connected account",
+        "why": "A sudden jump in volume can look unusual to mailbox providers."
+      },
+      "missing_spf": {
+        "title": "No SPF record was found",
+        "why": "SPF tells receiving mail servers which services may send for your domain."
+      },
+      "missing_dkim": {
+        "title": "No common DKIM record was found",
+        "why": "DKIM adds a signature that helps receiving mail servers verify your domain."
+      },
+      "missing_dmarc": {
+        "title": "No DMARC record was found",
+        "why": "DMARC tells receiving mail servers how to handle mail that fails domain checks."
+      },
+      "dns_check_failed": {
+        "title": "Some DNS records could not be checked",
+        "why": "The DNS lookup did not return a reliable answer; try checking again later."
+      },
+      "engagement_tip": {
+        "title": "Invite a real reply",
+        "why": "Gmail learns from replies and from people choosing to move a message to Primary."
+      }
+    },
+    "fixes": {
+      "turn_off_header": "Turn off this optional header in Email settings. The visible opt-out link will remain.",
+      "soften_footer": "Use softer wording in Email settings. The visible opt-out link cannot be removed.",
+      "personal_subject": "Try a short subject that addresses the recipient by name.",
+      "add_greeting": "Add a greeting with the recipient's name.",
+      "reduce_links": "Keep the one listening link and remove links that are not needed.",
+      "remove_shortener": "Use the full destination link instead of a shortened URL.",
+      "host_over_https": "Testing on localhost is fine; real recipients need your hosted site on HTTPS.",
+      "add_personal_note": "Add one short sentence about why you chose this person.",
+      "shorten_body": "Keep the note short: a personal opening, one track detail and the listening link.",
+      "rewrite_personally": "Replace the sales language with a simple note written to this person.",
+      "reduce_exclamations": "Use a calm sentence and remove repeated exclamation marks.",
+      "lower_daily_cap": "Lower the cap to a personal volume, for example 50 a day.",
+      "slow_pacing": "Set the shortest gap to at least 30 seconds.",
+      "warm_up": "Start with your closest 10–20 contacts and invite them to reply before increasing volume.",
+      "configure_dns": "Ask your domain host or email provider to add the missing DNS record.",
+      "ask_for_replies": "Ask people to reply or move your email to Primary; placement is never guaranteed.",
+      "none": "Review this signal and choose a personal alternative."
+    }
+  },
+  "help": {
+    "inboxPlacement": {
+      "title": "Inbox placement, in plain words",
+      "intro": "Promotions and spam folders are decided by each email provider. Their exact rules are private, so LinkTrack's Inbox check is a checklist of known signals, not a score or a promise that a message will reach the inbox.",
+      "promotionsHeading": "Promotions and spam are different",
+      "promotions": "Promotions is a sorting tab some inboxes use for offers and newsletters. Spam is where a provider puts messages it thinks are unwanted. A personal promo can land in either one, and LinkTrack cannot control that decision.",
+      "alreadyHeading": "What LinkTrack already does",
+      "already": "LinkTrack sends plain-text messages one recipient at a time from your own address, with a paced queue, a daily cap and no tracking pixel. Every campaign email keeps a visible opt-out link.",
+      "checklistHeading": "A personal-email checklist",
+      "checklist": "Keep the subject short and personal. Write a brief note to the recipient, include one listening link, avoid sales language and repeated exclamation marks, and send slowly. For a custom domain, ask your email or domain provider to configure SPF, DKIM and DMARC. Start with a small group of people who know you and invite a real reply.",
+      "dnsHeading": "About domain records",
+      "dns": "The settings check looks for an SPF record at the sender domain, DMARC at _dmarc, and DKIM at a short list of common selectors. A missing result is not proof that no record exists: your provider may use another DKIM selector. Your email provider or domain host can give you the exact records to publish.",
+      "lastWord": "No checklist can guarantee inbox placement. Send only to people who expect to hear from you, and honor every opt-out."
     }
   },
   "listen": {
@@ -1252,6 +1442,7 @@
     "noWorkspace": "no booth here yet..",
     "duplicates": "two of a kind..",
     "emailVerified": "you’re in..",
+    "inboxPlacement": "keep it personal..",
     "forgotPassword": "lost the key?..",
     "resetPassword": "new key, same vault.."
   },
