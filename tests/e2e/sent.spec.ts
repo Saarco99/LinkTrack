@@ -32,6 +32,11 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await expect(mara).toContainText("Love it, playing it Saturday!");
   await expect(mara.getByText("How much they heard")).toBeVisible();
   await expect(mara.getByText("To the end")).toBeVisible();
+  await expect(mara.getByText("Downloads")).toBeVisible();
+  // No listening link that allows downloads: no count that could only be 0.
+  const ines = page.getByRole("article").filter({ hasText: "Ines Example" });
+  await expect(ines.getByText("Opened the link")).toBeVisible();
+  await expect(ines.getByText("Downloads")).toHaveCount(0);
   await mara.getByRole("link", { name: "Mara Example" }).click();
   await expect(page.getByRole("heading", { name: "Contact timeline" })).toBeVisible();
   await expect(page.getByText("Opened the private link")).toBeVisible();

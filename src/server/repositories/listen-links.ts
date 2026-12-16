@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, type Database } from "@/server/db/client";
 import {
   artistProfile,
@@ -10,6 +10,7 @@ import {
   listenEvent,
   listenLink,
   listenSession,
+  message,
   track,
   trackAsset,
   workspace,
@@ -36,6 +37,36 @@ const trackOfCampaign = and(
   eq(track.workspaceId, campaign.workspaceId),
   eq(track.id, campaign.trackId),
 );
+
+/**
+ * Of these messages, the ones whose listening link allows downloads. Lists
+ * use it to leave out a download count that could only ever be 0.
+ */
+export async function listDownloadEnabledMessages(
+  workspaceId: string,
+  messageIds: readonly string[],
+): Promise<Set<string>> {
+  if (messageIds.length === 0) return new Set();
+  const rows = await db()
+    .select({ messageId: message.id })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(listenLink, recipientOfLink)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        inArray(message.id, [...messageIds]),
+        eq(listenLink.allowDownload, true),
+      ),
+    );
+  return new Set(rows.map((row) => row.messageId));
+}
 
 export type StoreTokenResult =
   { ok: true; expiresAt: Date } | { ok: false; error: "not_found" | "revoked" };
