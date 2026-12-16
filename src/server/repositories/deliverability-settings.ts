@@ -2,14 +2,19 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { auditLog, channelAccount, workspace } from "@/server/db/schema";
-import type { DeliverabilitySettings } from "@/server/domain/deliverability-settings";
+import {
+  optOutLineToStore,
+  type DeliverabilitySettings,
+} from "@/server/domain/deliverability-settings";
+import { defaultOptOutLine, workspaceOptOutLine } from "@/server/services/opt-out-line";
 
+/** The wording the workspace's emails carry; null only when the workspace is missing. */
 export async function getWorkspaceOptOutLine(workspaceId: string): Promise<string | null> {
   const [row] = await db()
     .select({ optOutLine: workspace.optOutLine })
     .from(workspace)
     .where(eq(workspace.id, workspaceId));
-  return row?.optOutLine ?? null;
+  return row ? workspaceOptOutLine(row.optOutLine) : null;
 }
 
 /**
@@ -37,7 +42,7 @@ export async function saveDeliverabilitySettings(
       .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, account.id)));
     await tx
       .update(workspace)
-      .set({ optOutLine: input.optOutLine })
+      .set({ optOutLine: optOutLineToStore(input.optOutLine, defaultOptOutLine()) })
       .where(eq(workspace.id, workspaceId));
     await tx.insert(auditLog).values({
       workspaceId,

@@ -28,7 +28,11 @@ export const workspace = pgTable(
     privacyNotice: text(),
     /** Optional postal address added to the email footer when set. */
     mailingAddress: text(),
-    optOutLine: text().notNull().default("Not for you? Let me know here:\n{{unsubscribe_url}}"),
+    /**
+     * The artist's own opt-out wording, with the link placeholder. Null shows
+     * the translated default, so it follows the instance language.
+     */
+    optOutLine: text(),
     dailyDigestEnabled: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })

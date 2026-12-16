@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - One contact whose name cannot be filled into the follow-up text no longer stops follow-up drafting for the whole instance, and opted-out, do-not-contact, archived or revoked recipients no longer block drafts for everyone behind them.
 - The sender DNS check in email settings no longer fails with an error page on unusual DNS answers or slow DNS servers: every lookup failure shows as "could not check", and the check answers within five seconds.
 - The inbox check on a follow-up now reviews the follow-up's own text instead of the campaign's first message, and a rendered first name counts as addressing the recipient.
+- The default opt-out line in emails now comes from the translations instead of being stored as fixed English text. Workspaces that kept the default follow the translation; wording an artist wrote stays unchanged. The visible opt-out link is still on every email.
 
 ### Changed
 

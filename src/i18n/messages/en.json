@@ -1024,7 +1024,8 @@
     "doneTitle": "You will not receive more messages",
     "doneDescription": "Your choice is saved for email, SoundCloud and Trackstack. You can close this page.",
     "error": "Your choice could not be saved. Please try again.",
-    "emailFooter": "Prefer not to receive messages like this? Opt out here:"
+    "emailFooter": "Prefer not to receive messages like this? Opt out here:",
+    "defaultEmailLine": "Not for you? Let me know here:"
   },
   "emailAccount": {
     "title": "Email account",

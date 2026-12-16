@@ -1,7 +1,25 @@
 import { z } from "zod";
 
 export const UNSUBSCRIBE_URL_PLACEHOLDER = "{{unsubscribe_url}}";
-export const DEFAULT_OPT_OUT_LINE = `Not for you? Let me know here:\n${UNSUBSCRIBE_URL_PLACEHOLDER}`;
+
+/** Full opt-out wording from a translated sentence: the link goes on its own line. */
+export function optOutLineWith(sentence: string): string {
+  return `${sentence}\n${UNSUBSCRIBE_URL_PLACEHOLDER}`;
+}
+
+/** A workspace's own wording, or the translated default when it has none. */
+export function resolveOptOutLine(stored: string | null, defaultLine: string): string {
+  return stored ?? defaultLine;
+}
+
+/**
+ * What to store for submitted wording: null when it is the translated default,
+ * so the workspace keeps following the translation instead of freezing one
+ * language's text.
+ */
+export function optOutLineToStore(submitted: string, defaultLine: string): string | null {
+  return submitted === defaultLine ? null : submitted;
+}
 
 export const optOutLineSchema = z.preprocess(
   (value) => (typeof value === "string" ? value.replace(/\r\n?/g, "\n") : value),

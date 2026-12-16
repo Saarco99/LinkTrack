@@ -51,6 +51,7 @@ import {
   type ValueField,
 } from "@/server/domain/merge-fields";
 import { creationRecord, type MessageState } from "@/server/domain/message-state";
+import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -266,9 +267,10 @@ export async function getCampaign(
       ),
     );
   if (!row) return null;
-  const { paceMinSeconds, paceMaxSeconds, dailyCap, ...details } = row;
+  const { paceMinSeconds, paceMaxSeconds, dailyCap, optOutLine, ...details } = row;
   return {
     ...details,
+    optOutLine: workspaceOptOutLine(optOutLine),
     accountPace:
       paceMinSeconds === null || paceMaxSeconds === null || dailyCap === null
         ? null

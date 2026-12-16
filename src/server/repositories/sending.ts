@@ -13,6 +13,7 @@ import {
 } from "@/server/db/schema";
 import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain/pacing";
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
+import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable } from "@/server/services/suppression";
 import { followUpStillWanted } from "./follow-ups";
 import { storeListenToken } from "./listen-links";
@@ -231,7 +232,7 @@ export async function claimNextEmail(
         body: next.body,
         token: issued.token,
         mailingAddress: next.mailingAddress,
-        optOutLine: next.optOutLine,
+        optOutLine: workspaceOptOutLine(next.optOutLine),
       },
     };
   });
