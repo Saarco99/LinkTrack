@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checkDeliverability, type DeliverabilityInput } from "./deliverability";
+import {
+  checkDeliverability,
+  inboxCheckTemplate,
+  type DeliverabilityInput,
+} from "./deliverability";
 
 const base: DeliverabilityInput = {
   subject: "A track I thought you'd like",
@@ -86,6 +90,20 @@ describe("checkDeliverability", () => {
     expect(findings({ recipientName: "Mara Example" })).not.toContain("no_personalization");
   });
 
+  it("counts a rendered first name as addressing the recipient", () => {
+    const followUp = {
+      subject: "Re: Mara, a track for you",
+      body: "Hi Mara,\n\nJust checking in.\n{{listen_link}}",
+    };
+    const rendered = { ...followUp, template: followUp, campaignMessageCount: 5 };
+    const forMara = findings({ ...rendered, recipientName: "Mara Example" });
+    expect(forMara).not.toContain("no_personalization");
+    expect(forMara).not.toContain("same_subject");
+    expect(findings({ ...rendered, recipientName: "Marabel Example" })).toEqual(
+      expect.arrayContaining(["no_personalization", "same_subject"]),
+    );
+  });
+
   it("flags too many links, long bare URLs, and shorteners", () => {
     expect(
       findings({
@@ -170,5 +188,30 @@ describe("checkDeliverability", () => {
     expect(report({ sender: { ...base.sender, provider: "gmail", dailyCap: 101 } }).level).toBe(
       "risk_of_spam",
     );
+  });
+});
+
+describe("inboxCheckTemplate", () => {
+  const campaign = { subject: "A track for {{first_name}}", body: "Hi {{first_name}}" };
+
+  it("checks an initial message against the campaign's template", () => {
+    expect(
+      inboxCheckTemplate(
+        { kind: "initial", subject: "A track for Mara", body: "Hi Mara" },
+        campaign,
+      ),
+    ).toBe(campaign);
+  });
+
+  it("checks a follow-up against its own text", () => {
+    const followUp = { subject: "Re: A track", body: "Hey!!! Free download" };
+    expect(inboxCheckTemplate({ kind: "follow_up", ...followUp }, campaign)).toEqual(followUp);
+    expect(
+      checkDeliverability({
+        ...base,
+        ...followUp,
+        template: inboxCheckTemplate({ kind: "follow_up", ...followUp }, campaign),
+      }).findings.map(({ id }) => id),
+    ).toContain("no_personalization");
   });
 });

@@ -12,6 +12,7 @@ import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
+import { inboxCheckTemplate } from "@/server/domain/deliverability";
 import { detectProvider } from "@/server/domain/email-providers";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
@@ -288,7 +289,7 @@ async function MessageCard({
         <InboxCheckPanel
           subject={recipient.subject}
           body={recipient.body}
-          template={template}
+          template={inboxCheckTemplate(recipient, template)}
           settings={inboxCheckSettings}
           recipientName={recipient.name}
           readOnly
@@ -376,6 +377,7 @@ async function MessageCard({
           key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
           action={saveMessageTextAction.bind(null, recipient.messageId)}
           template={template}
+          checkOwnText={recipient.kind === "follow_up"}
           settings={inboxCheckSettings}
           recipientName={recipient.name}
           subjectEnabled={recipient.channel === "email"}
