@@ -1209,9 +1209,16 @@
       "description": "A once-a-day plain-text email with yesterday's listening activity and replies.",
       "enabled": "Daily digest is on.",
       "disabled": "Daily digest is off.",
-      "deliveryNote": "When enabled and instance email is configured, it arrives around 9:00 UTC. No activity means you still get a digest with zero totals.",
+      "deliveryNote": "It arrives around 9:00 UTC and covers the previous day in UTC, from midnight to midnight. No activity means you still get a digest with zero totals.",
       "turnOn": "Turn daily digest on",
-      "turnOff": "Turn daily digest off"
+      "turnOff": "Turn daily digest off",
+      "ownerOnly": "Only the workspace owner can turn the daily digest on or off.",
+      "errors": {
+        "invalid": "That did not work. Reload the page and try again.",
+        "notOwner": "Only the workspace owner can turn the daily digest on or off.",
+        "unavailable": "This instance has no email set up for digests, so the daily digest is not available.",
+        "notFound": "Your workspace was not found. Reload the page and try again."
+      }
     }
   },
   "dailyDigest": {

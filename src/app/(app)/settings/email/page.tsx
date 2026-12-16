@@ -15,6 +15,7 @@ import { GuidedEmailForm } from "./guided-email-form";
 import { getWorkspaceOptOutLine } from "@/server/repositories/deliverability-settings";
 import { DeliverabilitySettingsForm } from "./deliverability-settings-form";
 import { getDailyDigestPreference } from "@/server/repositories/daily-digest";
+import { systemMailEnabled } from "@/server/services/system-mail";
 import { DailyDigestSettings } from "./daily-digest-settings";
 
 export default async function EmailSettingsPage({ searchParams }: PageProps<"/settings/email">) {
@@ -64,7 +65,10 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
     getDailyDigestPreference(membership.workspaceId),
   ]);
   if (dailyDigestEnabled === null) throw new Error("workspace daily digest setting is missing");
-  const digestSettings = <DailyDigestSettings enabled={dailyDigestEnabled} />;
+  // Digests go out through the instance mailer: without one, there is nothing to turn on.
+  const digestSettings = systemMailEnabled() ? (
+    <DailyDigestSettings enabled={dailyDigestEnabled} canChange={membership.role === "owner"} />
+  ) : null;
   const preset = account ? presetOf(account.smtp) : null;
   const setup = typeof params.setup === "string" ? params.setup : null;
   // A saved account shows as a card until the artist chooses to change it.

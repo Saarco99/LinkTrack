@@ -146,4 +146,13 @@ test("a forgotten password is reset through the emailed link", async ({ page }) 
   // The link works once.
   await page.goto(linkIn(message));
   await expect(page.getByText("This link has expired or was already used.")).toBeVisible();
+
+  // Still signed in: with an instance mailer, the owner can opt in to digests.
+  await page.goto("/settings/email");
+  await expect(page.getByRole("heading", { name: "Daily digest" })).toBeVisible();
+  await expect(page.getByText("Daily digest is off.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn daily digest on" }).click();
+  await expect(page.getByText("Daily digest is on.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn daily digest off" }).click();
+  await expect(page.getByText("Daily digest is off.")).toBeVisible();
 });
