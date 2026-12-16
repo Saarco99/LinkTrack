@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -9,7 +9,7 @@ import {
 } from "@tests/support/mailpit";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
-import { rateLimit, session, user } from "@/server/db/schema";
+import { rateLimit, session, user, verification } from "@/server/db/schema";
 
 // The instance mailer points at Mailpit for this file only. Set before the
 // first env() read, and the cached auth instance is dropped, so this file's
@@ -91,11 +91,34 @@ describe("sign-up with the instance mailer", () => {
     const response = await getAuth().handler(new Request(link));
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/email-verified");
-    expect(response.headers.get("set-cookie")).toMatch(/linktrack\.session_token=/);
+    // The link confirms the address only: the artist signs in next.
+    expect(response.headers.get("set-cookie") ?? "").not.toMatch(/session_token=/);
     expect(await storedUser(email)).toMatchObject({ emailVerified: true });
 
     const signedIn = await getAuth().api.signInEmail({ body: { email, password: PASSWORD } });
     expect(signedIn.token).toBeTruthy();
+  });
+
+  it("still asks for the second factor after a confirmation link", async () => {
+    // An account from before the instance had a mailer can have 2FA on and an
+    // unconfirmed address: confirming it must not open a session.
+    const email = newAddress();
+    await signUp(email);
+    await caughtMessage(email, "Confirm your email for LinkTrack");
+    await db().update(user).set({ twoFactorEnabled: true }).where(eq(user.email, email));
+    await expect(
+      getAuth().api.signInEmail({ body: { email, password: PASSWORD } }),
+    ).rejects.toMatchObject({ body: { code: "EMAIL_NOT_VERIFIED" } });
+    const link = linkIn((await caughtMessage(email, "Confirm your email for LinkTrack")).text);
+
+    const response = await getAuth().handler(new Request(link));
+    expect(response.headers.get("set-cookie") ?? "").not.toMatch(/session_token=/);
+    const userId = (await storedUser(email))?.id ?? "";
+    expect(await db().select().from(session).where(eq(session.userId, userId))).toEqual([]);
+
+    const signedIn = await getAuth().api.signInEmail({ body: { email, password: PASSWORD } });
+    expect(signedIn).toMatchObject({ twoFactorRedirect: true });
+    expect(await db().select().from(session).where(eq(session.userId, userId))).toEqual([]);
   });
 
   it("answers a taken address like a new one and emails its owner instead", async () => {
@@ -149,6 +172,19 @@ describe("password reset by email", () => {
     expect(location.pathname).toBe("/reset-password");
     const token = location.searchParams.get("token") ?? "";
     expect(token).toMatch(/^[A-Za-z0-9]{24}$/);
+    // Only a hash of the token is stored.
+    const stored = await db()
+      .select({ identifier: verification.identifier })
+      .from(verification)
+      .where(like(verification.identifier, `%${token}%`));
+    expect(stored).toEqual([]);
+    const hashed = createHash("sha256").update(`reset-password:${token}`).digest("base64url");
+    expect(
+      await db()
+        .select({ value: verification.value })
+        .from(verification)
+        .where(eq(verification.identifier, hashed)),
+    ).toEqual([{ value: userId }]);
 
     const newPassword = "a brand new long password";
     await getAuth().api.resetPassword({ body: { newPassword, token } });

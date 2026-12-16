@@ -9,6 +9,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - "Listened to the end" and listen depth now come from the time a recipient actually heard, not from where the playhead was. Dragging the playhead to the end no longer counts; "listened to the end" needs 90 % of the track heard, and the server drops depth claims that the recorded listening time does not support.
 - Plainer results wording: "Opened the link" (the private listening link, not the email), "How much they heard" and "To the end". The Sent page hides the download count for recipients whose link does not allow downloads.
+- Opening an email confirmation link no longer signs the artist in. They sign in next, so an account with two-factor authentication is always asked for its code.
+- Accounts created before email confirmation existed are marked confirmed (migration `0011_verify_existing_users`), so turning on the instance mailer later does not send their owners through confirmation.
+- Daily digests now go out in the Docker Compose stack: the worker gets the instance mailer settings (`SYSTEM_SMTP_*`, `SYSTEM_MAIL_*`) as well as the web app.
+- The daily digest setting shows only when the instance mailer is configured, can be changed only by the workspace owner, and shows an error instead of failing silently when a change is refused.
+- Daily digests are sent at most once per owner, workspace and day, even when the job is retried or runs twice. A temporary email failure is retried later the same day instead of being dropped.
+- Daily digest totals: opens count each listening link once however often it was reopened, and feedback counts when it was first given, not each time it was edited. The day is midnight to midnight UTC, as the settings page now says.
+- A closed sign-up page says that sign-up is closed instead of showing the form. With the instance mailer on, a refused sign-up used to show "Check your inbox".
+- Account emails (confirmation, password reset, "you already have an account") are capped at five an hour per recipient address, so they cannot be used to flood an inbox from many client addresses. The cap stores a keyed hash of the address (migration `0013_account_email_limit`). On a closed instance, signing up with a taken address no longer emails its owner.
+- Password reset tokens and two-factor challenge ids are stored only as SHA-256 hashes in the `verification` table.
 
 ### Changed
 

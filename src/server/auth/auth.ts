@@ -14,8 +14,7 @@ import {
 import { logger } from "@/lib/logger";
 import { db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
-import { countUsers, createOwnedWorkspace } from "@/server/services/workspaces";
-import { decideSignUp } from "@/server/domain/signup";
+import { createOwnedWorkspace, currentSignUpDecision } from "@/server/services/workspaces";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
 import { AUTH_RATE_LIMITS } from "./rate-limits";
@@ -76,7 +75,11 @@ function createAuth() {
                 { kind: "reset", name: user.name, url: withCallback(url, RESET_PASSWORD_PATH) },
               );
             },
+            // An existing account means the instance has users, so sign-up
+            // is closed exactly when ALLOW_SIGNUP is off. Then nobody can sign
+            // up at all, and the email would only be noise in that inbox.
             onExistingUserSignUp: async ({ user }) => {
+              if (!config.ALLOW_SIGNUP) return;
               sendInBackground(
                 { address: user.email, name: user.name },
                 {
@@ -99,7 +102,9 @@ function createAuth() {
           // A sign-in with the right password but an unconfirmed address
           // gets a fresh link.
           sendOnSignIn: true,
-          autoSignInAfterVerification: true,
+          // The link only confirms the address. Signing in from it would skip
+          // the second factor: the two-factor plugin guards /sign-in/* only.
+          autoSignInAfterVerification: false,
           expiresIn: 60 * 60,
           sendVerificationEmail: async ({ user, url }) => {
             sendInBackground(
@@ -109,6 +114,10 @@ function createAuth() {
           },
         }
       : undefined,
+    // Reset tokens and two-factor challenge ids are stored as SHA-256
+    // hashes, so a copy of the verification table does not hand out live
+    // reset links. Rows stored in plain text before still match.
+    verification: { storeIdentifier: "hashed" },
     advanced: {
       cookiePrefix: AUTH_COOKIE_PREFIX,
       useSecureCookies: config.APP_URL.startsWith("https://"),
@@ -130,10 +139,7 @@ function createAuth() {
       user: {
         create: {
           before: async () => {
-            const decision = decideSignUp({
-              existingUserCount: await countUsers(),
-              allowSignup: config.ALLOW_SIGNUP,
-            });
+            const decision = await currentSignUpDecision();
             if (!decision.allowed) {
               throw new APIError("FORBIDDEN", {
                 code: SIGNUP_CLOSED_CODE,

@@ -5,7 +5,12 @@ import messages from "@/i18n/messages/en.json";
 import { env, type Env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { EmailSmtpAdapter, type SmtpAccount } from "@/server/channels/email-smtp";
-import type { AutomaticChannelAdapter } from "@/server/channels/types";
+import { takeAccountEmailAllowance } from "@/server/repositories/account-email-limit";
+import type {
+  AutomaticChannelAdapter,
+  DeliveryFailureCode,
+  SendOutcome,
+} from "@/server/channels/types";
 
 const log = logger.child({ component: "system-mail" });
 
@@ -111,8 +116,33 @@ function safeDisplayName(value: string): string {
 }
 
 /**
- * Sends one system email and reports whether the server accepted it. Never
- * throws and never logs the address or message content.
+ * What happened to one system email. `retryable`: it certainly did not
+ * arrive and a later attempt may work. `unknown`: it may have arrived, so it
+ * is never sent again on its own.
+ */
+export type SystemEmailOutcome =
+  | { kind: "sent" }
+  | { kind: "disabled" }
+  | { kind: "not_sent"; code: DeliveryFailureCode; retryable: boolean }
+  | { kind: "unknown"; code: DeliveryFailureCode };
+
+function systemOutcomeOf(outcome: SendOutcome): SystemEmailOutcome {
+  switch (outcome.kind) {
+    case "sent":
+      return { kind: "sent" };
+    case "not_delivered":
+    case "temporary":
+      return { kind: "not_sent", code: outcome.code, retryable: true };
+    case "rejected":
+      return { kind: "not_sent", code: outcome.code, retryable: false };
+    case "unknown":
+      return { kind: "unknown", code: outcome.code };
+  }
+}
+
+/**
+ * Sends one system email and reports what happened. Never throws and never
+ * logs the address or message content.
  */
 export async function sendSystemEmail(
   to: { address: string; name: string },
@@ -122,9 +152,9 @@ export async function sendSystemEmail(
     account?: SmtpAccount | null;
     adapterFor?: (account: SmtpAccount) => AutomaticChannelAdapter;
   } = {},
-): Promise<boolean> {
+): Promise<SystemEmailOutcome> {
   const account = deps.account === undefined ? systemMailAccount(env()) : deps.account;
-  if (!account) return false;
+  if (!account) return { kind: "disabled" };
   const adapterFor = deps.adapterFor ?? ((settings) => new EmailSmtpAdapter(settings));
   const name = safeDisplayName(to.name);
   try {
@@ -137,37 +167,58 @@ export async function sendSystemEmail(
       log.info(kind === "dailyDigest" ? "daily digest email sent" : "account email sent", {
         kind,
       });
-      return true;
+    } else {
+      log.warn(kind === "dailyDigest" ? "daily digest email not sent" : "account email not sent", {
+        kind,
+        outcome: outcome.kind,
+        code: outcome.code,
+      });
     }
-    log.warn(kind === "dailyDigest" ? "daily digest email not sent" : "account email not sent", {
-      kind,
-      outcome: outcome.kind,
-      code: outcome.code,
-    });
-    return false;
+    return systemOutcomeOf(outcome);
   } catch (error) {
+    // The adapter never throws, so this came before anything was sent.
     log.error(kind === "dailyDigest" ? "daily digest email failed" : "account email failed", {
       kind,
       error,
     });
-    return false;
+    return { kind: "not_sent", code: "unexpected", retryable: true };
   }
 }
 
-/** Sends an account email through the shared, redacted system-mail path. */
-export function sendAccountEmail(
+/**
+ * Sends an account email through the shared, redacted system-mail path, at
+ * most `ACCOUNT_EMAILS_PER_ADDRESS` per address and hour. Never throws.
+ */
+export async function sendAccountEmail(
   to: { address: string; name: string },
   email: AccountEmail,
   deps: {
     account?: SmtpAccount | null;
     adapterFor?: (account: SmtpAccount) => AutomaticChannelAdapter;
+    allowSend?: (address: string) => Promise<boolean>;
   } = {},
 ): Promise<boolean> {
+  const account = deps.account === undefined ? systemMailAccount(env()) : deps.account;
+  if (!account) return false;
+  const allowSend = deps.allowSend ?? takeAccountEmailAllowance;
+  let allowed: boolean;
+  try {
+    allowed = await allowSend(to.address);
+  } catch (error) {
+    // Without the counter there is no cap, so nothing goes out.
+    log.error("account email limit check failed", { kind: email.kind, error });
+    return false;
+  }
+  if (!allowed) {
+    log.warn("account email skipped: too many for this address", { kind: email.kind });
+    return false;
+  }
   const name = safeDisplayName(to.name);
-  return sendSystemEmail(
+  const outcome = await sendSystemEmail(
     { address: to.address, name },
     composeAccountEmail({ ...email, name }),
     email.kind,
-    deps,
+    { account, adapterFor: deps.adapterFor },
   );
+  return outcome.kind === "sent";
 }

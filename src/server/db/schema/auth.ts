@@ -112,3 +112,20 @@ export const rateLimit = pgTable("rate_limit", {
   count: integer().notNull(),
   lastRequest: bigint({ mode: "number" }).notNull(),
 });
+
+/**
+ * Account emails sent per recipient address in the current one-hour window,
+ * so no one can flood an inbox through sign-up, confirmation or reset
+ * requests from many client addresses. The address is stored only as a keyed
+ * hash (a blind index); rows older than the window are deleted as new ones
+ * come in.
+ */
+export const accountEmailLimit = pgTable(
+  "account_email_limit",
+  {
+    recipientHash: text().primaryKey(),
+    windowStart: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    count: integer().notNull().default(1),
+  },
+  (table) => [index("account_email_limit_window_start_idx").on(table.windowStart)],
+);

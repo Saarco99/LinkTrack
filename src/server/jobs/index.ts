@@ -9,6 +9,7 @@ import { draftDueFollowUps } from "@/server/services/follow-ups";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
   DAILY_DIGEST_QUEUE,
+  DAILY_DIGEST_QUEUE_OPTIONS,
   DAILY_DIGEST_SCHEDULE,
   runDailyDigest,
   type DailyDigestJobData,
@@ -74,7 +75,9 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
 }
 
 async function registerDailyDigestJob(boss: PgBoss, logger: Logger): Promise<void> {
-  await boss.createQueue(DAILY_DIGEST_QUEUE);
+  await boss.createQueue(DAILY_DIGEST_QUEUE, DAILY_DIGEST_QUEUE_OPTIONS);
+  // createQueue leaves an existing queue as it is; this brings older ones up to date.
+  await boss.updateQueue(DAILY_DIGEST_QUEUE, DAILY_DIGEST_QUEUE_OPTIONS);
   await boss.schedule(
     DAILY_DIGEST_QUEUE,
     DAILY_DIGEST_SCHEDULE,

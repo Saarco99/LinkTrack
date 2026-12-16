@@ -1,6 +1,8 @@
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
+import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 import {
   Card,
   CardContent,
@@ -9,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { currentSignUpDecision } from "@/server/services/workspaces";
 import { SignUpForm } from "./sign-up-form";
 
 export default async function SignUpPage() {
@@ -24,7 +27,9 @@ export default async function SignUpPage() {
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <SignUpForm />
+        <Suspense fallback={null}>
+          <SignUpOrClosed />
+        </Suspense>
       </CardContent>
       <CardFooter className="gap-1 text-sm text-muted-foreground">
         {t("haveAccount")}
@@ -33,5 +38,22 @@ export default async function SignUpPage() {
         </Link>
       </CardFooter>
     </Card>
+  );
+}
+
+/**
+ * Decided on the server: with the instance mailer on, Better Auth answers a
+ * refused sign-up like a successful one (no enumeration), so the form alone
+ * would show "Check your inbox" on a closed instance.
+ */
+async function SignUpOrClosed() {
+  await connection();
+  const decision = await currentSignUpDecision();
+  if (decision.allowed) return <SignUpForm />;
+  const t = await getTranslations("auth.errors");
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {t("signupClosed")}
+    </p>
   );
 }

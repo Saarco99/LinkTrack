@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { dailyDigestPreferenceSchema, previousUtcDay } from "./daily-digest";
+import {
+  dailyDigestPreferenceSchema,
+  decideDailyDigestChange,
+  previousUtcDay,
+} from "./daily-digest";
 
 describe("previousUtcDay", () => {
   it("returns the previous complete UTC calendar day", () => {
@@ -20,5 +24,33 @@ describe("dailyDigestPreferenceSchema", () => {
     expect(dailyDigestPreferenceSchema.parse("on")).toBe("on");
     expect(dailyDigestPreferenceSchema.parse("off")).toBe("off");
     expect(() => dailyDigestPreferenceSchema.parse("yes")).toThrow();
+  });
+});
+
+describe("decideDailyDigestChange", () => {
+  it("lets the owner turn the digest on or off", () => {
+    expect(decideDailyDigestChange({ role: "owner", mailerEnabled: true, value: "on" })).toEqual({
+      ok: true,
+      enabled: true,
+    });
+    expect(decideDailyDigestChange({ role: "owner", mailerEnabled: true, value: "off" })).toEqual({
+      ok: true,
+      enabled: false,
+    });
+  });
+
+  it("refuses other members, an instance without a mailer and unknown values", () => {
+    expect(decideDailyDigestChange({ role: "member", mailerEnabled: true, value: "on" })).toEqual({
+      ok: false,
+      error: "notOwner",
+    });
+    expect(decideDailyDigestChange({ role: "owner", mailerEnabled: false, value: "on" })).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(decideDailyDigestChange({ role: "owner", mailerEnabled: true, value: null })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
   });
 });

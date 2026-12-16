@@ -1,11 +1,17 @@
 import { and, count, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { user, workspace, workspaceMember, type WorkspaceRole } from "@/server/db/schema";
-import { defaultWorkspaceName } from "@/server/domain/signup";
+import { env } from "@/lib/env";
+import { decideSignUp, defaultWorkspaceName, type SignUpDecision } from "@/server/domain/signup";
 
 export async function countUsers(): Promise<number> {
   const [row] = await db().select({ value: count() }).from(user);
   return row?.value ?? 0;
+}
+
+/** Whether a new account may be created right now (see `decideSignUp`). */
+export async function currentSignUpDecision(): Promise<SignUpDecision> {
+  return decideSignUp({ existingUserCount: await countUsers(), allowSignup: env().ALLOW_SIGNUP });
 }
 
 export async function createOwnedWorkspace(input: { userId: string; userName: string }) {

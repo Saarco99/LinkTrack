@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { keyring, type Keyring, type MasterKey } from "./keyring";
 
 /** What a blind index is computed for. Each purpose has its own derived key. */
-export type IndexPurpose = "suppression";
+export type IndexPurpose = "suppression" | "account-email";
 
 function compute(key: MasterKey, purpose: IndexPurpose, value: string): string {
   const mac = createHmac("sha256", key.derive(`linktrack/v1/index/${purpose}`))

@@ -21,7 +21,7 @@ import {
   deliverabilitySettingsSchema,
   UNSUBSCRIBE_URL_PLACEHOLDER,
 } from "@/server/domain/deliverability-settings";
-import { dailyDigestPreferenceSchema } from "@/server/domain/daily-digest";
+import { decideDailyDigestChange, type DailyDigestChangeError } from "@/server/domain/daily-digest";
 import { getEmailAccount, saveEmailAccount } from "@/server/repositories/channel-accounts";
 import {
   sendTestEmail,
@@ -31,6 +31,7 @@ import {
 import { saveDeliverabilitySettings } from "@/server/repositories/deliverability-settings";
 import { saveDailyDigestPreference } from "@/server/repositories/daily-digest";
 import { checkSenderDns, type SenderDnsCheck } from "@/server/services/sender-dns";
+import { systemMailEnabled } from "@/server/services/system-mail";
 
 export async function saveEmailAccountAction(
   _previous: FormState,
@@ -208,15 +209,24 @@ export async function checkSenderDnsAction(
   return { status: "checked", result: await checkSenderDns(account.fromEmail) };
 }
 
-export async function saveDailyDigestAction(formData: FormData): Promise<void> {
+export type DailyDigestState =
+  | { status: "idle" }
+  | { status: "saved"; enabled: boolean }
+  | { status: "error"; error: DailyDigestChangeError | "notFound" };
+
+export async function saveDailyDigestAction(
+  _previous: DailyDigestState,
+  formData: FormData,
+): Promise<DailyDigestState> {
   const { user, membership } = await requireMember();
-  const parsed = dailyDigestPreferenceSchema.safeParse(formData.get("enabled"));
-  if (!parsed.success) throw new Error("invalid daily digest preference");
-  const saved = await saveDailyDigestPreference(
-    membership.workspaceId,
-    user.id,
-    parsed.data === "on",
-  );
-  if (!saved) throw new Error("daily digest workspace was not found");
+  const change = decideDailyDigestChange({
+    role: membership.role,
+    mailerEnabled: systemMailEnabled(),
+    value: formData.get("enabled"),
+  });
+  if (!change.ok) return { status: "error", error: change.error };
+  const saved = await saveDailyDigestPreference(membership.workspaceId, user.id, change.enabled);
+  if (!saved) return { status: "error", error: "notFound" };
   refresh();
+  return { status: "saved", enabled: change.enabled };
 }

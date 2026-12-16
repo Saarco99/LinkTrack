@@ -65,7 +65,10 @@ test("a new artist confirms their address before getting in", async ({ page }) =
   await page.goto(usedConfirmationLink);
   await expect(page).toHaveURL(/\/email-verified$/);
   await expect(page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
-  await page.getByRole("link", { name: "Go to LinkTrack" }).click();
+  // Confirming does not sign in: an account with 2FA must still give a code.
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await signIn(page, artist.email, artist.password);
   await expect(page.getByRole("heading", { name: `Hi, ${artist.name}` })).toBeVisible();
 });
 
@@ -143,4 +146,13 @@ test("a forgotten password is reset through the emailed link", async ({ page }) 
   // The link works once.
   await page.goto(linkIn(message));
   await expect(page.getByText("This link has expired or was already used.")).toBeVisible();
+
+  // Still signed in: with an instance mailer, the owner can opt in to digests.
+  await page.goto("/settings/email");
+  await expect(page.getByRole("heading", { name: "Daily digest" })).toBeVisible();
+  await expect(page.getByText("Daily digest is off.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn daily digest on" }).click();
+  await expect(page.getByText("Daily digest is on.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn daily digest off" }).click();
+  await expect(page.getByText("Daily digest is off.")).toBeVisible();
 });
