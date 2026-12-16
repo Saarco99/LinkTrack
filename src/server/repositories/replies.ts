@@ -3,6 +3,8 @@ import { and, eq, exists, gt, inArray, isNotNull, min, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { campaignRecipient, channelAccount, message, reply } from "@/server/db/schema";
 import { REPLY_LOOKBACK_DAYS, type ReplyCursor } from "@/server/domain/replies";
+import { discardFollowUpDrafts } from "./follow-ups";
+import type { Executor } from "./messages";
 
 export interface ReplyAccount {
   workspaceId: string;
@@ -108,12 +110,29 @@ export async function saveDetectedReply(
     imapUid: number;
   },
 ): Promise<boolean> {
-  const inserted = await db()
-    .insert(reply)
-    .values({ workspaceId, source: "imap", ...input })
-    .onConflictDoNothing({ target: [reply.workspaceId, reply.replyMessageId] })
-    .returning({ id: reply.id });
-  return inserted.length > 0;
+  return db().transaction(async (tx) => {
+    const inserted = await tx
+      .insert(reply)
+      .values({ workspaceId, source: "imap", ...input })
+      .onConflictDoNothing({ target: [reply.workspaceId, reply.replyMessageId] })
+      .returning({ id: reply.id });
+    if (inserted.length === 0) return false;
+    await discardFollowUpDraftsForMessage(tx, workspaceId, input.messageId);
+    return true;
+  });
+}
+
+/** They replied: a follow-up drafted for them is no longer wanted. */
+async function discardFollowUpDraftsForMessage(
+  tx: Executor,
+  workspaceId: string,
+  messageId: string,
+): Promise<void> {
+  const [answered] = await tx
+    .select({ campaignRecipientId: message.campaignRecipientId })
+    .from(message)
+    .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
+  if (answered) await discardFollowUpDrafts(tx, workspaceId, answered.campaignRecipientId);
 }
 
 export async function saveReplyCursor(
@@ -165,6 +184,7 @@ export async function recordManualReply(
     await tx
       .insert(reply)
       .values({ workspaceId, messageId, source: "manual", receivedAt: now, snippet: null });
+    await discardFollowUpDraftsForMessage(tx, workspaceId, messageId);
     return true;
   });
 }

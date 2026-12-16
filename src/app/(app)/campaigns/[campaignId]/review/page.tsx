@@ -102,8 +102,11 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
       };
     }),
   );
+  // Follow-ups are approved one by one, never with "Approve all": each one
+  // goes to someone who has not answered yet, so the artist decides on each.
   const ready = items.filter(
     (item) =>
+      item.recipient.kind === "initial" &&
       item.recipient.state === "draft" &&
       item.preview !== null &&
       item.recipient.notContactable === null &&
@@ -402,6 +405,7 @@ const OWN_FAILURES = new Set([
   "delivery_unknown",
   "link_revoked",
   "link_expired",
+  "follow_up_not_needed",
   "credentials_unreadable",
 ]);
 
@@ -413,7 +417,12 @@ async function FailureText({ code }: { code: string }) {
   ]);
   if (OWN_FAILURES.has(code)) {
     return t(
-      code as "delivery_unknown" | "link_revoked" | "link_expired" | "credentials_unreadable",
+      code as
+        | "delivery_unknown"
+        | "link_revoked"
+        | "link_expired"
+        | "follow_up_not_needed"
+        | "credentials_unreadable",
     );
   }
   const reason = DELIVERY_FAILURES.has(code)

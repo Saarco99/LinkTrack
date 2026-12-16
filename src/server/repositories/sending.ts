@@ -14,6 +14,7 @@ import {
 import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain/pacing";
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
 import { findNotContactable } from "@/server/services/suppression";
+import { followUpStillWanted } from "./follow-ups";
 import { storeListenToken } from "./listen-links";
 import { applyMessageTransition, type Executor } from "./messages";
 
@@ -98,6 +99,7 @@ export async function claimNextEmail(
     const [next] = await tx
       .select({
         id: message.id,
+        kind: message.kind,
         attempts: message.attempts,
         toAddress: message.toAddress,
         subject: message.subject,
@@ -161,6 +163,22 @@ export async function claimNextEmail(
         messageId: next.id,
         event: "suppress",
         actor: "worker",
+        now,
+      });
+      return { kind: "skipped" };
+    }
+    // A follow-up approved days ago may no longer be wanted: the recipient
+    // opened the link or replied since, or the link was turned off.
+    if (
+      next.kind === "follow_up" &&
+      !(await followUpStillWanted(tx, workspaceId, next.campaignRecipientId))
+    ) {
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId: next.id,
+        event: "suppress",
+        actor: "worker",
+        set: { errorCode: "follow_up_not_needed" },
         now,
       });
       return { kind: "skipped" };

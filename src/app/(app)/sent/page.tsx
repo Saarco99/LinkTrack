@@ -362,6 +362,7 @@ async function FailureReason({ code }: { code: string | null }) {
   if (code === "delivery_unknown") return tReview("failure.delivery_unknown");
   if (code === "link_revoked") return tReview("failure.link_revoked");
   if (code === "link_expired") return tReview("failure.link_expired");
+  if (code === "follow_up_not_needed") return tReview("failure.follow_up_not_needed");
   if (code === "credentials_unreadable") return tReview("failure.credentials_unreadable");
   const safeCode =
     code && DELIVERY_FAILURES.has(code) ? (code as DeliveryFailureCode) : "unexpected";

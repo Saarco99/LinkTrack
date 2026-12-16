@@ -9,7 +9,9 @@ import {
   listenLink,
   message,
   reply,
+  user,
   workspace,
+  workspaceMember,
 } from "@/server/db/schema";
 import { defaultFollowUpAt, formatDateTimeLocal } from "@/server/domain/follow-ups";
 import {
@@ -18,7 +20,8 @@ import {
   setFollowUpSchedule,
 } from "./follow-ups";
 import { getCampaignReport } from "./campaign-report";
-import { listCampaigns } from "./campaigns";
+import { approveMessages, listCampaigns } from "./campaigns";
+import { recordManualReply, saveDetectedReply } from "./replies";
 
 const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
 
@@ -213,5 +216,104 @@ describe("follow-up repository", () => {
       ok: false,
       reason: "not_eligible",
     });
+  });
+});
+
+async function draftFollowUps(workspaceId: string) {
+  await createDueFollowUpDrafts(workspaceId, {
+    bodyTemplate: "Hi {{first_name}},\n\n{{listen_link}}",
+    subjectPrefix: "Re: ",
+    now: new Date(),
+  });
+  const rows = await db()
+    .select({
+      id: message.id,
+      campaignRecipientId: message.campaignRecipientId,
+      state: message.state,
+    })
+    .from(message)
+    .where(and(eq(message.workspaceId, workspaceId), eq(message.kind, "follow_up")));
+  return new Map(rows.map((row) => [row.campaignRecipientId, row]));
+}
+
+async function createArtist(workspaceId: string) {
+  const [artist] = await db()
+    .insert(user)
+    .values({ name: "Nova Lights", email: `artist-${randomUUID()}@example.com` })
+    .returning({ id: user.id });
+  if (!artist) throw new Error("user fixture insert failed");
+  await db().insert(workspaceMember).values({ workspaceId, userId: artist.id, role: "owner" });
+  return artist.id;
+}
+
+describe("stale follow-up drafts", () => {
+  it("drop when the recipient replies, by hand or detected in the inbox", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const manual = await prepareSentMessage(workspaceId, tree);
+    const detected = await prepareSentMessage(workspaceId, tree);
+    const quiet = await prepareSentMessage(workspaceId, tree);
+    expect((await draftFollowUps(workspaceId)).size).toBe(3);
+
+    expect(await recordManualReply(workspaceId, manual.messageId)).toBe(true);
+    expect(
+      await saveDetectedReply(workspaceId, {
+        messageId: detected.messageId,
+        receivedAt: new Date(),
+        snippet: null,
+        replyMessageId: `<reply-${randomUUID()}@example.com>`,
+        imapUid: 7,
+      }),
+    ).toBe(true);
+
+    const left = await draftFollowUps(workspaceId);
+    expect([...left.keys()]).toEqual([quiet.recipientId]);
+  });
+
+  it("are approved one by one, and only while the recipient is still silent", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const userId = await createArtist(workspaceId);
+    const first = await prepareSentMessage(workspaceId, tree);
+    const opened = await prepareSentMessage(workspaceId, tree);
+    const revoked = await prepareSentMessage(workspaceId, tree);
+    const drafts = await draftFollowUps(workspaceId);
+    const idOf = (recipientId: string) => drafts.get(recipientId)?.id ?? "";
+
+    // "Approve all" and any batch leave follow-ups alone.
+    expect(await approveMessages(workspaceId, tree.campaignId, null, userId)).toEqual({
+      approved: 0,
+    });
+    expect(
+      await approveMessages(
+        workspaceId,
+        tree.campaignId,
+        [idOf(first.recipientId), idOf(opened.recipientId)],
+        userId,
+      ),
+    ).toEqual({ approved: 0 });
+
+    // Seen or turned off since drafting: approval refuses it.
+    await db()
+      .update(listenLink)
+      .set({ firstViewedAt: new Date() })
+      .where(eq(listenLink.id, opened.linkId));
+    await db()
+      .update(listenLink)
+      .set({ revokedAt: new Date() })
+      .where(eq(listenLink.id, revoked.linkId));
+    for (const stale of [opened, revoked]) {
+      expect(
+        await approveMessages(workspaceId, tree.campaignId, [idOf(stale.recipientId)], userId),
+      ).toEqual({ approved: 0 });
+    }
+
+    expect(
+      await approveMessages(workspaceId, tree.campaignId, [idOf(first.recipientId)], userId),
+    ).toEqual({ approved: 1 });
+    const states = await draftFollowUps(workspaceId);
+    expect(states.get(first.recipientId)?.state).toBe("queued");
+    expect(states.get(opened.recipientId)?.state).toBe("draft");
+    expect(states.get(revoked.recipientId)?.state).toBe("draft");
   });
 });

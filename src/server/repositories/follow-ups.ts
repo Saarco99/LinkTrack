@@ -312,3 +312,95 @@ async function hasExistingFollowUp(
     .limit(1);
   return row !== undefined;
 }
+
+/**
+ * Whether a follow-up to this recipient still makes sense: they have not
+ * opened the link or replied to any message, the link is not revoked and the
+ * campaign is live. Drafting checks this once; approval and the send job check
+ * it again, because the recipient may have answered in between. Contactability
+ * is checked separately by both callers.
+ */
+export async function followUpStillWanted(
+  executor: Executor,
+  workspaceId: string,
+  campaignRecipientId: string,
+): Promise<boolean> {
+  const [row] = await executor
+    .select({
+      firstViewedAt: listenLink.firstViewedAt,
+      revokedAt: listenLink.revokedAt,
+      campaignStatus: campaign.status,
+      archivedAt: campaign.archivedAt,
+      replied: exists(
+        executor
+          .select({ one: sql`1` })
+          .from(reply)
+          .innerJoin(
+            followUpMessage,
+            and(
+              eq(followUpMessage.workspaceId, reply.workspaceId),
+              eq(followUpMessage.id, reply.messageId),
+            ),
+          )
+          .where(
+            and(
+              eq(followUpMessage.workspaceId, campaignRecipient.workspaceId),
+              eq(followUpMessage.campaignRecipientId, campaignRecipient.id),
+            ),
+          ),
+      ),
+    })
+    .from(campaignRecipient)
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .leftJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, campaignRecipient.workspaceId),
+        eq(listenLink.campaignRecipientId, campaignRecipient.id),
+      ),
+    )
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaignRecipient.id, campaignRecipientId),
+      ),
+    );
+  return (
+    row !== undefined &&
+    row.firstViewedAt === null &&
+    row.revokedAt === null &&
+    row.campaignStatus !== "cancelled" &&
+    row.archivedAt === null &&
+    !row.replied
+  );
+}
+
+/**
+ * Drops the recipient's follow-up while it is still an unapproved draft: once
+ * they open the link or reply, the nudge is no longer wanted. Nothing that
+ * the artist approved is touched; the send job checks those itself.
+ */
+export async function discardFollowUpDrafts(
+  executor: Executor,
+  workspaceId: string,
+  campaignRecipientId: string,
+): Promise<number> {
+  const deleted = await executor
+    .delete(message)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.campaignRecipientId, campaignRecipientId),
+        eq(message.kind, "follow_up"),
+        eq(message.state, "draft"),
+      ),
+    )
+    .returning({ id: message.id });
+  return deleted.length;
+}

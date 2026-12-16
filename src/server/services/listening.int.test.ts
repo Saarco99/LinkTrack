@@ -17,6 +17,7 @@ import {
   listenLink,
   listenLinkToken,
   listenSession,
+  message,
 } from "@/server/db/schema";
 import type { Beacon } from "@/server/domain/listening/beacon";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback";
@@ -226,6 +227,43 @@ describe("loadListeningPage", () => {
     // A member of another workspace is just a visitor.
     const outsider = await memberHeaders(await createWorkspace("Other"));
     expect((await loadListeningPage(fixture.token, outsider))?.artistPreview).toBe(false);
+  });
+});
+
+describe("acceptBeacon: follow-up drafts", () => {
+  async function followUpFor(
+    fixture: Awaited<ReturnType<typeof createListenFixture>>,
+    state: "draft" | "approved",
+  ) {
+    const [row] = await db()
+      .insert(message)
+      .values({
+        workspaceId: fixture.workspaceId,
+        campaignRecipientId: fixture.recipientId,
+        kind: "follow_up",
+        state,
+        body: "Hi Avery\n{{listen_link}}",
+      })
+      .returning({ id: message.id });
+    if (!row) throw new Error("follow-up not created");
+    return row.id;
+  }
+  const exists = async (messageId: string) =>
+    (await db().select({ id: message.id }).from(message).where(eq(message.id, messageId)))
+      .length === 1;
+
+  it("drops the recipient's unapproved follow-up on the first page view", async () => {
+    const fixture = await createListenFixture();
+    const draft = await followUpFor(fixture, "draft");
+    expect(await visit(fixture).send({ events: ["page_view"] })).toBe("recorded");
+    expect(await exists(draft)).toBe(false);
+  });
+
+  it("leaves an approved follow-up to the send job's own check", async () => {
+    const fixture = await createListenFixture();
+    const approved = await followUpFor(fixture, "approved");
+    expect(await visit(fixture).send({ events: ["page_view"] })).toBe("recorded");
+    expect(await exists(approved)).toBe(true);
   });
 });
 

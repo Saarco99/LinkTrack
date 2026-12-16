@@ -18,6 +18,7 @@ import {
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
 import type { UaClass } from "@/server/domain/listening/user-agent";
+import { discardFollowUpDrafts } from "./follow-ups";
 import type { Transaction } from "./listen-links";
 
 export interface BeaconRecord {
@@ -44,7 +45,11 @@ const IGNORED: BeaconOutcome = { accepted: false, createdSession: false, recorde
  */
 async function lockLink(tx: Transaction, workspaceId: string, listenLinkId: string) {
   const [row] = await tx
-    .select({ id: listenLink.id, durationSeconds: track.durationSeconds })
+    .select({
+      id: listenLink.id,
+      campaignRecipientId: listenLink.campaignRecipientId,
+      durationSeconds: track.durationSeconds,
+    })
     .from(listenLink)
     .innerJoin(
       campaignRecipient,
@@ -184,6 +189,10 @@ export async function recordBeacon(
           lastActivityAt: now,
         })
         .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
+    }
+    // They opened it: a follow-up drafted for them is no longer wanted.
+    if (added.has("page_view")) {
+      await discardFollowUpDrafts(tx, workspaceId, link.campaignRecipientId);
     }
     return { accepted: true, createdSession: plan.createSession, recordedEvents };
   });

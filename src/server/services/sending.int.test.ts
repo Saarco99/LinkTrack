@@ -35,6 +35,7 @@ import {
   saveCampaignTemplate,
 } from "@/server/repositories/campaigns";
 import { createContact } from "@/server/repositories/contacts";
+import { recordManualReply } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
 import { openListenLink } from "./listening";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
@@ -385,6 +386,37 @@ describe("sending approved email", () => {
     const token = /\/l\/([A-Za-z0-9_-]{22})/.exec(sent[1]?.body ?? "")?.[1] ?? "";
     await optOutByListenToken(token, "unsubscribe_link");
     expect((await findNotContactable(workspaceId, contactIds)).has(contactIds[0] ?? "")).toBe(true);
+  });
+
+  it("cancels an approved follow-up when the recipient replied before it went out", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const start = new Date("2026-12-16T09:00:00Z");
+    const { deps, sent, advance } = fakeDeps(delivered, start);
+    await sendNextEmail(workspaceId, accountId, deps);
+    const [initial] = await listCampaignRecipients(workspaceId, campaignId);
+    const [followUp] = await db()
+      .insert(message)
+      .values({
+        workspaceId,
+        campaignRecipientId: initial?.recipientId ?? "",
+        kind: "follow_up",
+        channelAccountId: accountId,
+        toAddress: (await messageRow(initial?.messageId ?? ""))?.toAddress ?? null,
+        subject: "Re: New track",
+        body: "Hi Mara\n{{listen_link}}",
+      })
+      .returning({ id: message.id });
+    await approveMessages(workspaceId, campaignId, [followUp?.id ?? ""], userId);
+    expect(await recordManualReply(workspaceId, initial?.messageId ?? "")).toBe(true);
+
+    advance(7 * 24 * 60 * 60 * 1000);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+    expect(sent).toHaveLength(1);
+    expect(await messageRow(followUp?.id ?? "")).toMatchObject({
+      state: "cancelled",
+      errorCode: "follow_up_not_needed",
+    });
   });
 
   it("pauses the account when the login is refused, until the settings change", async () => {
