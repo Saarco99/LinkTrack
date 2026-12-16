@@ -66,3 +66,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Warm contacts: a "Warm" badge for people who usually open your promos and listen to the end (from LinkTrack's own listening data, the last five promos), shown in the contact list, on the contact page with a short listening summary, and in the campaign recipient picker. The contact list can show warm contacts only and sort warmest first.
 - Genre filter on the contact list and the campaign recipient picker, and genres shown in the list.
 - Duplicate finder: the contact list points out contacts that look like the same person (one address written with Gmail dots or a +tag, the same name or alias, or the same SoundCloud and Instagram handle). Review each pair, merge it into the contact you keep (blanks filled, lists combined, campaign history moved, an opt-out on either applies to both) or mark it as two different people.
+
+### Fixed
+
+- Once a follow-up exists, Home's latest activity no longer lists each listening event and feedback twice.
+- Sent rates (opened, played, completed, feedback, replies) now count each recipient once, and a reply to either the first message or the follow-up counts. The played, not opened and replied filters show each recipient once, on their latest sent message. Sent counts for 7 and 30 days still count messages.
+- Campaign reports and their CSV export now show a recipient as replied when they answered the follow-up.
