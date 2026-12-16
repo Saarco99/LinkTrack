@@ -18,14 +18,14 @@ You need **Node.js 26** (see `.nvmrc`), **pnpm 12** and **Docker**.
 npm install -g pnpm@12                                  # Node 25+ no longer ships corepack
 pnpm install
 cp .env.example .env                                    # then fill in AUTH_SECRET and ENCRYPTION_KEY
-docker compose -f docker-compose.dev.yml up -d          # Postgres + Mailpit
+docker compose -f docker-compose.dev.yml up -d          # Postgres + Mailpit + GreenMail
 pnpm db:migrate
 pnpm dev                                                # http://localhost:3000
 pnpm worker:dev                                         # background jobs, in a second terminal
 ```
 
 - If port 5432 is already in use, set `DEV_POSTGRES_PORT=5433` in `.env` and change `DATABASE_URL` to match.
-- Mailpit catches every email at http://localhost:8025. **Never send real email from development or tests.**
+- Mailpit catches SMTP mail at http://localhost:8025. GreenMail provides IMAP for reply tests. **Never send real email from development or tests.**
 - `.env.example` sets `NEXT_TELEMETRY_DISABLED=1`. To opt out of Next.js telemetry for every project on your machine, run `pnpm exec next telemetry disable`.
 
 ## Checks
@@ -39,7 +39,19 @@ pnpm test:integration  # Vitest against Postgres (needs the dev Postgres; uses i
 pnpm test:e2e     # Playwright (needs the dev Postgres running; uses its own database)
 ```
 
-All of them run in CI on every pull request. A PR is ready when they pass and the checklist in the PR template is done (see also [`CLAUDE.md` §7](CLAUDE.md#7-testing-and-definition-of-done)).
+Integration and E2E tests recreate their own databases. Use `INTEGRATION_DATABASE_URL` and `E2E_DATABASE_URL` to give them dedicated database names; never point them at your development database. The E2E suite also uses Mailpit and starts a second app instance for account-email tests. See the test-only variables in [`.env.example`](.env.example).
+
+All checks run in CI on every pull request. A PR is ready when they pass and the checklist in the PR template is done (see also [`CLAUDE.md` §7](CLAUDE.md#7-testing-and-definition-of-done)).
+
+### Regenerate the README screenshots
+
+The capture spec seeds a workspace with fictional people and `example.com` addresses. It does not create media files or send email. Run it against the isolated E2E database:
+
+```bash
+CAPTURE_SCREENSHOTS=1 pnpm exec playwright test tests/e2e/screenshots.spec.ts --project=chromium
+```
+
+It writes the desktop and iPhone 13 viewport images into `docs/screenshots/`. The Playwright config runs the E2E build and app on its test port; it does not use the development database.
 
 ## Code guidelines
 
@@ -61,7 +73,7 @@ The data model is described in [ADR-0003](docs/adr/0003-data-model.md). In short
 
 ## Dependencies
 
-New dependencies need a reason in the PR description. Prefer well-maintained, permissively licensed packages that are compatible with AGPL-3.0. pnpm blocks install scripts unless they are allowed in `pnpm-workspace.yaml`, and refuses versions published in the last 24 hours. Do not weaken either setting without explaining why in the PR.
+New dependencies need a reason in the PR description. Prefer well-maintained, permissively licensed packages that are compatible with the project's eventual license. The maintainer's license decision is open; see [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md). pnpm blocks install scripts unless they are allowed in `pnpm-workspace.yaml`, and refuses versions published in the last 24 hours. Do not weaken either setting without explaining why in the PR.
 
 ## Commits and pull requests
 
@@ -73,4 +85,4 @@ New dependencies need a reason in the PR description. Prefer well-maintained, pe
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [GNU Affero General Public License v3.0](LICENSE).
+The maintainer has not finalized the project license, and there is no `LICENSE` file yet. See [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md); do not treat the earlier AGPL-3.0-only draft as a final decision.

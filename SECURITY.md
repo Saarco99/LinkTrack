@@ -4,7 +4,7 @@ LinkTrack handles unreleased music, private listening links, mail credentials an
 
 ## Reporting a vulnerability
 
-**Do not open a public issue.** Report privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**. This creates a private advisory that only the maintainers can see.
+**Do not open a public issue.** Once the repository is published, report privately through its **Security** tab using **Report a vulnerability**. This creates a private advisory that only the maintainers can see. A private reporting contact for the pre-publication period still needs to be chosen; see [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md).
 
 Please include:
 
@@ -36,7 +36,7 @@ In place today:
 - **Account recovery from the shell.** Without the instance mailer, or for a lost mailbox: `pnpm auth:reset-password <email>` (Docker: `docker compose run --rm migrate node dist/auth-reset-password.cjs <email>`) sets a random 192-bit password, prints it once to the terminal and never logs it, signs out every session, and writes an audit entry in each of the user's workspaces. `--disable-two-factor` also removes the user's TOTP secret and backup codes. Shell or Docker access to the server therefore means control of every account: restrict it accordingly.
 - **Logs** redact listening tokens, SoundCloud secret-link tokens, URL query strings, credentials in URLs and email addresses.
 - **No third parties.** No analytics or trackers, and no telemetry from LinkTrack. Better Auth telemetry is explicitly disabled.
-- **Encryption at rest.** AES-256-GCM with a key id on every value, sub-keys derived per purpose with HKDF, blind indexes for values that must be matched, and a re-encryption command for key rotation (below). Secret links and opt-outs use it today, mail credentials once email sending ships.
+- **Encryption at rest.** AES-256-GCM with a key id on every value, sub-keys derived per purpose with HKDF, blind indexes for values that must be matched, and a re-encryption command for key rotation (below). Secret links, opt-outs and artist mail credentials are encrypted.
 - **Opt-outs.** Stored per identifier (email, SoundCloud, Trackstack, Instagram), encrypted and matched through a blind index, kept when a contact is erased, and checked on every channel. The opt-out page and the one-click unsubscribe URL keep working after a listening link expires or is revoked, give every token the same answer, and never opt out on a plain GET, which link scanners send.
 - **Workspace isolation in the database.** Every table carries `workspace_id`, and references between tables include it, so a row can never point at another workspace's data.
 - **Listening links** (`/l/<token>`) are random (128 bits), per recipient, revocable and expirable, and stored only as a SHA-256 hash. Invalid, unknown, expired and revoked links get the same page, and the side routes (beacon, audio, download, artwork) answer the same way for all of them.

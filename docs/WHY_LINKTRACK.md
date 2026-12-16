@@ -16,9 +16,8 @@ Neither fits an independent artist who wants to reach *their own* people, person
 | Sent from your own email address, one by one, like a personal message | yes | usually not | **yes** |
 | A private link per person, so you see who listened and how far | no | yes | **yes** |
 | Your contacts stay yours (no shared DJ pool, never sold or reused) | yes | varies | **yes** |
-| Email, SoundCloud DMs and Trackstack followed in one place | no | email-first | **yes** (SoundCloud and Trackstack through a copy-and-send queue) |
-| Replies detected in your own inbox | no | varies | **yes** |
-| Free, open source, and you can host it yourself | free | monthly fee | **yes** |
+| Replies detected in your own inbox | no | varies | **yes** (IMAP, or mark a reply by hand) |
+| Self-hosted data under your control | yes | varies | **yes** |
 
 ### 1. It feels personal because it is personal
 
@@ -49,7 +48,7 @@ That turns "I sent it to 80 people" into "12 listened to the end, 5 will play it
 
 - Every email has an opt-out, and an opt-out applies on every channel.
 - LinkTrack is deliberately **not** a bulk mailer: it paces sending and caps the daily volume.
-- It never automates SoundCloud, Instagram or Trackstack against their rules. For those, it prepares the message and you send it yourself.
+- It never automates SoundCloud, Instagram or Trackstack against their rules. Assisted sending for SoundCloud and Trackstack is planned, not implemented yet.
 
 This protects your reputation with the people who matter most to your career.
 
@@ -72,4 +71,4 @@ This protects your reputation with the people who matter most to your career.
 
 ## In one sentence
 
-**LinkTrack lets an independent artist send an unreleased track personally to the people who matter, and shows exactly who listened, how far, and what they thought, without a monthly fee and without giving up their contacts or their music.**
+**LinkTrack lets an independent artist send an unreleased track personally to the people who matter, and shows who listened, how far, and what they thought, while keeping the instance and its data under the artist's control.**

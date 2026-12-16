@@ -3,7 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "description": "Send unreleased tracks privately to DJs, producers and labels, and follow every response in one dashboard.",
-  "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {
     "node": ">=26"

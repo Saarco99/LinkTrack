@@ -239,7 +239,7 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 
 ### 10.1 Decided (2026-12-15, before Phase 0)
 
-1. **License: AGPL-3.0-only.** Copyright line: "LinkTrack contributors". It keeps hosted forks open, which suits a self-hosted SaaS-style tool.
+1. **License: not decided.** AGPL-3.0-only was an earlier proposal, not a final decision. Do not create a `LICENSE` file until the maintainer decides; see [OPEN_QUESTIONS](OPEN_QUESTIONS.md).
 2. **Name:** "LinkTrack" / `linktrack` is the working name for packages and images. The name check (below) is still open.
 3. **Hosting:** self-hosted first. Users join workspaces through a `workspace_member` table (user, workspace, role) instead of a `workspaceId` column on the user, so label mode needs no migration of the auth tables. See ADR-0001.
 4. **Sign-up:** the first user to sign up creates the workspace and becomes its owner. After that, sign-up is closed unless `ALLOW_SIGNUP=true`, in which case each new user gets their own workspace. Invites come with label mode (Phase 3).
@@ -263,7 +263,11 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 ### 10.2 Still open
 
 1. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch.
-2. **Code of Conduct contact.** `CODE_OF_CONDUCT.md` needs a contact method for reports before public launch.
+2. **License.** Choose the project license and contribution terms before publishing a `LICENSE` file or describing the project as open source.
+3. **Code of Conduct contact.** `CODE_OF_CONDUCT.md` needs a contact method for reports before public launch.
+4. **Repository publication.** The checkout has no public repository URL yet. After publication, add the GitHub Actions status badge and replace the clone URL placeholder in the README.
+5. **Hosted instance mail provider.** Choose the instance mail service before opening hosted sign-up.
+6. **Pre-publication security reporting.** Choose a private, monitored contact method until GitHub private advisories are available.
 
 ## 11. Glossary
 

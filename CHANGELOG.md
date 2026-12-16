@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the project landing page and documentation index to describe implemented features, local testing and maintainer decisions accurately.
+
 ### Added
 
 - Reply tracking. Every five minutes the worker reads the headers of new emails in your connected inbox (read-only, nothing is marked as read). An email that answers one of your promos is saved with a short preview of the recipient's own words; other mail is never stored. The campaign page shows a green "Replied" badge, and you can mark a reply by hand when it came in somewhere else.
