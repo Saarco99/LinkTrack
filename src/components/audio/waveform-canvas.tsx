@@ -4,8 +4,10 @@ import { useEffect, useRef } from "react";
 import { barHeights } from "@/server/domain/audio";
 import { cn } from "@/lib/utils";
 
+/* Pixel style: every bar is a column of square cells with a gap between them. */
 const BAR_WIDTH = 2;
 const BAR_GAP = 1;
+const CELL = BAR_WIDTH + BAR_GAP;
 /** The bars rise from this share of the height; the rest is their reflection. */
 const BASELINE = 0.7;
 const REFLECTION_ALPHA = 0.35;
@@ -34,21 +36,26 @@ function draw(canvas: HTMLCanvasElement, { peaks, progress, hover }: DrawState) 
   const played = style.getPropertyValue("--waveform-played").trim() || "#f97316";
   const unplayed = style.getPropertyValue("--waveform-unplayed").trim() || "#737373";
   const hovered = style.getPropertyValue("--waveform-hover").trim() || "#fdba74";
-  const step = BAR_WIDTH + BAR_GAP;
-  const bars = barHeights(peaks, Math.floor((width + BAR_GAP) / step));
-  const baseline = Math.round(height * BASELINE);
-  const below = height - baseline - 1;
+  const bars = barHeights(peaks, Math.floor((width + BAR_GAP) / CELL));
+  const topCells = Math.floor((height * BASELINE) / CELL);
+  const bottomCells = Math.floor((height - topCells * CELL - 1) / CELL);
+  const top = topCells * CELL;
 
   bars.forEach((bar, index) => {
-    const x = index * step;
+    const x = index * CELL;
     const at = (x + BAR_WIDTH / 2) / width;
     context.fillStyle =
       at <= progress ? played : hover !== null && at <= hover ? hovered : unplayed;
-    const up = Math.max(1, Math.round(bar * baseline));
+    const up = Math.max(1, Math.round(bar * topCells));
+    const down = Math.round(bar * bottomCells);
     context.globalAlpha = 1;
-    context.fillRect(x, baseline - up, BAR_WIDTH, up);
+    for (let cell = 1; cell <= up; cell += 1) {
+      context.fillRect(x, top - cell * CELL + BAR_GAP, BAR_WIDTH, BAR_WIDTH);
+    }
     context.globalAlpha = REFLECTION_ALPHA;
-    context.fillRect(x, baseline + 1, BAR_WIDTH, Math.round(bar * below));
+    for (let cell = 0; cell < down; cell += 1) {
+      context.fillRect(x, top + 1 + cell * CELL, BAR_WIDTH, BAR_WIDTH);
+    }
   });
   context.globalAlpha = 1;
 }

@@ -51,19 +51,21 @@ describe("computeLevels", () => {
     // Every slice touches full scale, yet loud and quieter slices differ clearly.
     expect(levels.filter((_, index) => index % 2 === 0)).toEqual([1, 1, 1, 1]);
     for (const level of levels.filter((_, index) => index % 2 === 1)) {
-      expect(level).toBeLessThan(0.5);
+      expect(level).toBeLessThan(0.9);
     }
   });
 
-  it("averages energy across channels and keeps the quietest slices visible", () => {
-    const left = new Float32Array([0.5, -0.5, 0, 0]);
-    const right = new Float32Array([0.5, -0.5, 0.1, -0.1]);
+  it("puts loudness on a decibel scale across channels", () => {
+    // Slice two is half as loud (−6 dB): a quarter of the 24 dB range below the top.
+    const left = new Float32Array([0.5, -0.5, 0.25, -0.25]);
+    const right = new Float32Array([0.5, -0.5, 0.25, -0.25]);
     const levels = computeLevels([left, right], 2);
     expect(levels[0]).toBe(1);
-    expect(levels[1]).toBe(0.1);
+    expect(levels[1]).toBeCloseTo(1 - 6.02 / 24, 2);
   });
 
-  it("handles silence and empty audio", () => {
+  it("floors anything 24 dB below the loudest slice, and handles silence", () => {
+    expect(computeLevels([new Float32Array([1, -1, 0.01, -0.01])], 2)).toEqual([1, 0]);
     expect(computeLevels([new Float32Array(10)], 4)).toEqual([0, 0, 0, 0]);
     expect(computeLevels([], 3)).toEqual([0, 0, 0]);
   });
@@ -95,15 +97,23 @@ describe("formatPlayTime", () => {
 });
 
 describe("barHeights", () => {
-  const levels = (values: number[]) => {
-    const all = new Array<number>(audioLimits.peaks).fill(0);
-    values.forEach((value, index) => (all[index] = value));
-    return all;
-  };
+  const levels = (values: number[]) =>
+    Array.from({ length: audioLimits.peaks }, (_, index) => values[index % values.length] ?? 0);
 
-  it("mixes the loudest and the average level of each bar", () => {
-    const heights = barHeights(levels([0.2, 1]), audioLimits.peaks / 2);
-    expect(heights[0]).toBeCloseTo((1 + 0.6) / 2);
+  it("keeps an even track level and never fills the whole height", () => {
+    const heights = barHeights(levels([1]), 10);
+    for (const height of heights) expect(height).toBeCloseTo(0.92);
+  });
+
+  it("magnifies a dip against its neighbours, so phrases show as curves", () => {
+    const values = new Array<number>(audioLimits.peaks).fill(0.9);
+    // One bar's share drops a little: on screen it drops a lot more.
+    for (let index = 1000; index < 1200; index += 1) values[index] = 0.8;
+    const heights = barHeights(values, 10);
+    const dip = heights[5] ?? 0;
+    const around = heights[1] ?? 0;
+    expect(around - dip).toBeGreaterThan((0.9 - 0.8) * 0.84 * 2);
+    expect(dip).toBeGreaterThanOrEqual(0.08);
   });
 
   it("keeps the gentle curve for older peak waveforms", () => {

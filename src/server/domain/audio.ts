@@ -15,18 +15,20 @@ export const AUDIO_CONTENT_TYPES: Record<AudioFormat, string> = {
 };
 
 /*
- * Waveforms stored before loudness levels kept the loudest sample of each
- * slice. On a mastered track that is near full scale everywhere, so those
- * waveforms draw as one solid block. Their lengths tell them apart.
+ * Older waveforms, told apart by their length: 800 and 4,096 kept the loudest
+ * sample of each slice, which on a mastered track is near full scale
+ * everywhere and draws one solid block; 2,048 held linear loudness, too flat
+ * on a heavily compressed master. The track page redraws them in the current
+ * format.
  */
-export const LEGACY_WAVEFORM_PEAK_COUNTS = [800, 4096] as const;
+export const LEGACY_WAVEFORM_PEAK_COUNTS = [800, 2048, 4096] as const;
 
 export const audioLimits = {
   // A 10-minute 24-bit 48 kHz stereo WAV is about 173 MB.
   maxBytes: 300 * 1024 * 1024,
   maxDurationMs: 3 * 60 * 60 * 1000,
   /** Loudness levels per track: finer than any player draws, small as JSON. */
-  peaks: 2048,
+  peaks: 2000,
 } as const;
 
 /** True for a waveform stored in an older format, which looks flat on loud tracks. */
@@ -61,20 +63,16 @@ export const waveformSchema = z.object({
 });
 export type Waveform = z.infer<typeof waveformSchema>;
 
-/** The share of slices treated as the track's quietest level: intros, gaps, fades. */
-const FLOOR_PERCENTILE = 0.02;
-/** Above 1, loud passages keep their height while the dips between beats stand out. */
-const CONTRAST = 1.6;
-/** Even silence keeps a sliver, so the waveform still reads as one track. */
-const MIN_LEVEL = 0.1;
+/** Loudness shown from the loudest slice down to this many decibels below it. */
+const LEVEL_RANGE_DB = 24;
 
 /**
- * Loudness levels from decoded channels, like the waveforms on SoundCloud:
- * the average energy (RMS) of each of `count` equal slices rather than its
- * loudest sample, so kicks, breaks and drops show even on a track mastered
- * near 0 dB. The range between the quietest slices and the loudest one is
- * then stretched to fill the height. Rounded to keep the stored JSON small.
- * Pure, so the browser and the tests share it.
+ * Loudness levels from decoded channels: the average energy (RMS) of each of
+ * `count` equal slices rather than its loudest sample, on a decibel scale
+ * like the ear's, so sections, breaks and drops show even on a track mastered
+ * near 0 dB. 1 is the loudest slice, 0 is `LEVEL_RANGE_DB` below it or
+ * quieter. Rounded to keep the stored JSON small. Pure, so the browser and
+ * the tests share it.
  */
 export function computeLevels(channels: readonly Float32Array[], count: number): number[] {
   const length = channels[0]?.length ?? 0;
@@ -94,12 +92,10 @@ export function computeLevels(channels: readonly Float32Array[], count: number):
   }
   const loudest = Math.max(...energy);
   if (loudest === 0) return energy;
-  const sorted = [...energy].sort((a, b) => a - b);
-  const floor = (sorted[Math.floor(sorted.length * FLOOR_PERCENTILE)] ?? 0) / loudest;
   return energy.map((value) => {
-    const stretched = floor >= 1 ? 1 : Math.max(0, (value / loudest - floor) / (1 - floor));
-    const level = MIN_LEVEL + (1 - MIN_LEVEL) * stretched ** CONTRAST;
-    return Math.round(level * 1000) / 1000;
+    if (value === 0) return 0;
+    const level = 1 + (20 * Math.log10(value / loudest)) / LEVEL_RANGE_DB;
+    return Math.round(Math.max(0, level) * 1000) / 1000;
   });
 }
 
@@ -112,10 +108,19 @@ export function formatPlayTime(ms: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+/** Bars compared with this many neighbours on each side to find the local level. */
+const DETAIL_NEIGHBOURS = 3;
+/** How much a bar's difference from its neighbours is magnified. */
+const DETAIL_GAIN = 4;
+/** The lowest and highest bar, as a share of the height: never invisible, never maxed out. */
+const MIN_BAR = 0.08;
+const MAX_BAR = 0.92;
+
 /**
- * Bar heights for a waveform drawn `count` bars wide. A bar mixes the
- * loudest and the average level of its share: the loudest alone fills
- * every bar on a busy track, the average alone smooths the beats away.
+ * Bar heights for a waveform drawn `count` bars wide. Each bar is the average
+ * level of its share. A mastered track varies by only a decibel or two inside
+ * a section, so each bar's difference from its neighbours is magnified: the
+ * overall shape stays true, and the phrases and drops show as curves.
  * Older peak waveforms keep a gentle curve that lifts quiet passages.
  * Without peaks (not computed yet, or audio from a link), a flat line keeps
  * the player usable as a seek bar.
@@ -124,7 +129,7 @@ export function barHeights(peaks: readonly number[] | null, count: number): numb
   const bars = Math.max(0, Math.floor(count));
   if (peaks === null || peaks.length === 0) return new Array<number>(bars).fill(0.12);
   const legacy = isLegacyWaveform(peaks);
-  return Array.from({ length: bars }, (_, bar) => {
+  const averages = Array.from({ length: bars }, (_, bar) => {
     const start = Math.floor((bar * peaks.length) / bars);
     const end = Math.max(start + 1, Math.floor(((bar + 1) * peaks.length) / bars));
     let max = 0;
@@ -134,7 +139,16 @@ export function barHeights(peaks: readonly number[] | null, count: number): numb
       max = Math.max(max, value);
       sum += value;
     }
-    if (legacy) return Math.max(0.04, Math.sqrt(max));
-    return Math.max(0.04, (max + sum / (end - start)) / 2);
+    return legacy ? Math.max(0.04, Math.sqrt(max)) : sum / (end - start);
+  });
+  if (legacy) return averages;
+  return averages.map((average, bar) => {
+    const from = Math.max(0, bar - DETAIL_NEIGHBOURS);
+    const to = Math.min(bars - 1, bar + DETAIL_NEIGHBOURS);
+    let sum = 0;
+    for (let index = from; index <= to; index += 1) sum += averages[index] ?? 0;
+    const local = sum / (to - from + 1);
+    const shaped = Math.min(1, Math.max(0, local + DETAIL_GAIN * (average - local)));
+    return MIN_BAR + (MAX_BAR - MIN_BAR) * shaped;
   });
 }
