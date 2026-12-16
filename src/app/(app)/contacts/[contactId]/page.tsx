@@ -136,7 +136,9 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
       case "replied":
         return t(item.kind);
       case "listen_depth":
-        return t("listenDepth", { percent: item.depthPercent });
+        return item.depthPercent === 100
+          ? t("listenedToEnd")
+          : t("listenDepth", { percent: item.depthPercent });
       case "feedback":
         return item.rating === null
           ? t("feedback")

@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- "Listened to the end" and listen depth now come from the time a recipient actually heard, not from where the playhead was. Dragging the playhead to the end no longer counts; "listened to the end" needs 90 % of the track heard, and the server drops depth claims that the recorded listening time does not support.
+- Plainer results wording: "Opened the link" (the private listening link, not the email), "How much they heard" and "To the end". The Sent page hides the download count for recipients whose link does not allow downloads.
+
 ### Changed
 
 - New uploads store over five times more waveform peaks, with finer pixel bars and clearer quiet passages. Existing 800-sample waveforms remain supported.

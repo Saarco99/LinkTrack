@@ -61,7 +61,7 @@ describe("ListenTracker", () => {
     });
   });
 
-  it("does not count skipped audio as listening", () => {
+  it("does not count skipped audio as listening or depth", () => {
     const tracker = new ListenTracker("sid");
     tracker.play(0, 0);
     let now = playThrough(tracker, 0, 10_000, 0);
@@ -71,7 +71,50 @@ describe("ListenTracker", () => {
     now = playThrough(tracker, 180_000, 185_000, now);
     const batch = tracker.takeBatch(true);
     expect(batch?.listenedMs).toBe(15_000);
-    expect(batch?.events).toEqual(["play_start", "progress_25", "progress_50", "progress_75"]);
+    expect(batch?.events).toEqual(["play_start"]);
+  });
+
+  it("gives no depth and no completion for a seek to the end", () => {
+    const tracker = new ListenTracker("sid");
+    tracker.pageVisible();
+    tracker.play(0, 0);
+    tracker.seek(192_000, 500);
+    const now = playThrough(tracker, 192_000, DURATION, 500);
+    tracker.finish();
+    expect(now).toBe(8500);
+    expect(tracker.takeBatch(true)).toEqual({
+      sid: "sid",
+      visible: true,
+      events: ["page_view", "play_start"],
+      listenedMs: 8000,
+    });
+  });
+
+  it("completes once 90 % of the track was really heard", () => {
+    const tracker = new ListenTracker("sid");
+    tracker.play(0, 0);
+    const now = playThrough(tracker, 0, 179_750, 0);
+    expect(tracker.takeBatch(true)?.events).not.toContain("complete");
+    playThrough(tracker, 179_750, 180_000, now);
+    expect(tracker.takeBatch(true)?.events).toEqual([
+      "play_start",
+      "progress_25",
+      "progress_50",
+      "progress_75",
+      "complete",
+    ]);
+  });
+
+  it("counts replayed audio towards depth, as the server caps it", () => {
+    const tracker = new ListenTracker("sid");
+    tracker.play(0, 0);
+    let now = playThrough(tracker, 0, 30_000, 0);
+    tracker.seek(0, now);
+    now = playThrough(tracker, 0, 30_000, now);
+    expect(tracker.takeBatch(true)).toMatchObject({
+      events: ["play_start", "progress_25"],
+      listenedMs: 60_000,
+    });
   });
 
   it("ignores progress while paused and after a seek", () => {
@@ -86,7 +129,7 @@ describe("ListenTracker", () => {
     expect(tracker.takeBatch(true)?.listenedMs).toBe(1500);
   });
 
-  it("completes on finish only after a play start", () => {
+  it("does not complete just because the player finished", () => {
     const silent = new ListenTracker("sid");
     silent.finish();
     expect(silent.takeBatch(true)).toBeNull();
@@ -94,7 +137,7 @@ describe("ListenTracker", () => {
     const tracker = new ListenTracker("sid");
     tracker.play(0, 0);
     tracker.finish();
-    expect(tracker.takeBatch(false)?.events).toEqual(["play_start", "complete"]);
+    expect(tracker.takeBatch(false)?.events).toEqual(["play_start"]);
   });
 
   it("reports only higher listened totals after a confirmation", () => {

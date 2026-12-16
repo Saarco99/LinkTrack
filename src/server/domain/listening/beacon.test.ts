@@ -96,6 +96,54 @@ describe("planBeacon: milestones", () => {
   });
 });
 
+describe("planBeacon: listen depth", () => {
+  const playing = new Set<ListenMilestone>(["page_view", "play_start"]);
+  const allDepth: ListenMilestone[] = ["progress_25", "progress_50", "progress_75", "complete"];
+  const known = (overrides: Partial<BeaconContext> = {}) =>
+    context({ recorded: playing, now: at(3600), trackDurationMs: 200_000, ...overrides });
+
+  it("drops depth that a seek to the end claims without listening", () => {
+    const plan = planBeacon({ visible: true, events: allDepth, listenedMs: 8000 }, known());
+    expect(plan).toMatchObject({ newEvents: [], listenedMs: 8000 });
+  });
+
+  it("keeps the milestones the listened time supports", () => {
+    expect(
+      planBeacon({ visible: true, events: allDepth, listenedMs: 100_000 }, known()),
+    ).toMatchObject({ newEvents: ["progress_25", "progress_50"] });
+    expect(
+      planBeacon({ visible: true, events: allDepth, listenedMs: 180_000 }, known()),
+    ).toMatchObject({ newEvents: allDepth });
+  });
+
+  it("allows a small difference between the page's and the stored length", () => {
+    // 87 % heard of the stored length: within 2 % of the 90 % threshold.
+    expect(
+      planBeacon({ visible: true, events: ["complete"], listenedMs: 176_000 }, known()),
+    ).toMatchObject({ newEvents: ["complete"] });
+    expect(
+      planBeacon({ visible: true, events: ["complete"], listenedMs: 175_000 }, known()),
+    ).toMatchObject({ newEvents: [] });
+  });
+
+  it("checks depth against the session's accepted time, not the claimed time", () => {
+    // More listening than the minute since the page rendered: refused.
+    const plan = planBeacon(
+      { visible: true, events: allDepth, listenedMs: 190_000 },
+      known({ now: at(60), sessionListenedMs: 55_000 }),
+    );
+    expect(plan).toMatchObject({ newEvents: ["progress_25"], listenedMs: 55_000 });
+  });
+
+  it("takes the page's milestones as they come when the length is unknown", () => {
+    const plan = planBeacon(
+      { visible: true, events: allDepth, listenedMs: 8000 },
+      known({ trackDurationMs: null }),
+    );
+    expect(plan).toMatchObject({ newEvents: allDepth });
+  });
+});
+
 describe("planBeacon: listened time", () => {
   const playing = new Set<ListenMilestone>(["page_view", "play_start"]);
 

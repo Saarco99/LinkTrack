@@ -131,8 +131,8 @@ Artists promote unreleased music by sending private links to DJs (for support in
 |---|---|
 | `page_view` | Client-side JS beacon fires after the page renders, with the tab visible (Page Visibility API) and the user agent not a known bot or scanner. Server GETs alone never count. |
 | `play_start` | First real play event from the player (needs user interaction). |
-| `progress_25/50/75` | Player progress crosses the threshold, once per session. |
-| `complete` | `FINISH` / `ended`, or ≥ 95% reached. |
+| `progress_25/50/75` | Actually-played time (seeks excluded) reaches 25/50/75 % of the track, once per session. |
+| `complete` | Actually-played time reaches 90 % of the track. `FINISH` / `ended` alone never counts. |
 | `listen_seconds` | Total of actually-played seconds (skips excluded), sent in batches and on `pagehide` via `navigator.sendBeacon`. |
 | `download` | Through `/l/{token}/download` (log, then redirect). |
 | `feedback` | Feedback form submitted. |
@@ -142,6 +142,8 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - Store a **hashed IP** (salted, rotated) and a coarse user-agent class only. No raw IPs. No fingerprinting.
 - The artist's own visits (logged-in session) are never counted.
 - The "Last activity" live feed is built from these events (Server-Sent Events or polling, whichever is simpler).
+
+**Listen depth is listened time, not playhead position** (2026-12-16). Seeking is not listening: a DJ who drags the playhead to the last few seconds has heard a few seconds, and the dashboard must keep showing 0 for them, not "listened to the end". The thresholds (25/50/75 % and 90 % for "complete") live in `src/server/domain/listening/depth.ts`, shared by the page and the server. The page queues a milestone only when its measured listened time supports it, and `planBeacon` drops any depth milestone that the session's accepted listened time (already checked against wall-clock time and capped at the track's length + 10 %) does not support, with a 2 % tolerance for small length differences between the player and the stored track. Replays within a session count towards listened time, so hearing the first half twice reaches "complete"; the 110 % cap limits this. When the track's length is unknown (some SoundCloud tracks without a stored length), the server cannot re-check depth and accepts the page's milestones, which the page itself derives from listened time. In the UI, "opened" always means the recipient opened their private listening link; LinkTrack has no email-open tracking.
 
 **Feedback form** (works on mobile, no login): rating 1–5 · "Will you play it?" Yes/Maybe/No · preferred version · comment · optional "credit me in the support list" checkbox (consent to be named publicly).
 

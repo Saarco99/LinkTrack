@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { MESSAGE_STATES, type MessageState } from "@/server/domain/message-state";
+import { listDownloadEnabledMessages } from "@/server/repositories/listen-links";
 import {
   getSentFilterOptions,
   getSentStats,
@@ -80,6 +81,10 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     getSentStats(membership.workspaceId),
     getSentFilterOptions(membership.workspaceId),
   ]);
+  const downloadsOn = await listDownloadEnabledMessages(
+    membership.workspaceId,
+    page.rows.map((row) => row.id),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -165,7 +170,10 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
         <ol className="flex flex-col gap-3">
           {page.rows.map((row) => (
             <li key={row.id}>
-              <SentMessageCard row={row} />
+              <SentMessageCard
+                row={row}
+                showDownloads={downloadsOn.has(row.id) || row.downloads > 0}
+              />
             </li>
           ))}
         </ol>
@@ -230,7 +238,14 @@ async function StatsStrip({ stats }: { stats: Awaited<ReturnType<typeof getSentS
   );
 }
 
-async function SentMessageCard({ row }: { row: SentMessageRow }) {
+async function SentMessageCard({
+  row,
+  showDownloads,
+}: {
+  row: SentMessageRow;
+  /** False when the link never allowed downloads: the count could only be 0. */
+  showDownloads: boolean;
+}) {
   const [t, format] = await Promise.all([getTranslations("sent"), getFormatter()]);
   const stateKey = visibleState(row.state);
   const name = row.contactName ?? t("unknownContact");
@@ -289,8 +304,10 @@ async function SentMessageCard({ row }: { row: SentMessageRow }) {
             : t("outcomes.no")}
         </Result>
         <Result label={t("outcomes.plays")}>{row.plays}</Result>
-        <Result label={t("outcomes.depth")}>{row.maxDepthPercent}%</Result>
-        <Result label={t("outcomes.downloads")}>{row.downloads}</Result>
+        <Result label={t("outcomes.depth")}>
+          {row.maxDepthPercent === 100 ? t("outcomes.toTheEnd") : `${row.maxDepthPercent}%`}
+        </Result>
+        {showDownloads ? <Result label={t("outcomes.downloads")}>{row.downloads}</Result> : null}
         <Result label={t("outcomes.feedback")}>{feedbackResult || t("outcomes.no")}</Result>
         <Result label={t("outcomes.reply")}>
           {row.replySnippet ? (
