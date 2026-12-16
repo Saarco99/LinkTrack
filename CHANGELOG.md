@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Daily digest totals: opens count each listening link once however often it was reopened, and feedback counts when it was first given, not each time it was edited. The day is midnight to midnight UTC, as the settings page now says.
 - A closed sign-up page says that sign-up is closed instead of showing the form. With the instance mailer on, a refused sign-up used to show "Check your inbox".
 - Account emails (confirmation, password reset, "you already have an account") are capped at five an hour per recipient address, so they cannot be used to flood an inbox from many client addresses. The cap stores a keyed hash of the address (migration `0013_account_email_limit`). On a closed instance, signing up with a taken address no longer emails its owner.
+- Password reset tokens and two-factor challenge ids are stored only as SHA-256 hashes in the `verification` table.
 
 ### Changed
 

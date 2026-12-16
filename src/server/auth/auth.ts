@@ -114,6 +114,10 @@ function createAuth() {
           },
         }
       : undefined,
+    // Reset tokens and two-factor challenge ids are stored as SHA-256
+    // hashes, so a copy of the verification table does not hand out live
+    // reset links. Rows stored in plain text before still match.
+    verification: { storeIdentifier: "hashed" },
     advanced: {
       cookiePrefix: AUTH_COOKIE_PREFIX,
       useSecureCookies: config.APP_URL.startsWith("https://"),

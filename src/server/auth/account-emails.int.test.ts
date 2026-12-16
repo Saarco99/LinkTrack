@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -9,7 +9,7 @@ import {
 } from "@tests/support/mailpit";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
-import { rateLimit, session, user } from "@/server/db/schema";
+import { rateLimit, session, user, verification } from "@/server/db/schema";
 
 // The instance mailer points at Mailpit for this file only. Set before the
 // first env() read, and the cached auth instance is dropped, so this file's
@@ -172,6 +172,19 @@ describe("password reset by email", () => {
     expect(location.pathname).toBe("/reset-password");
     const token = location.searchParams.get("token") ?? "";
     expect(token).toMatch(/^[A-Za-z0-9]{24}$/);
+    // Only a hash of the token is stored.
+    const stored = await db()
+      .select({ identifier: verification.identifier })
+      .from(verification)
+      .where(like(verification.identifier, `%${token}%`));
+    expect(stored).toEqual([]);
+    const hashed = createHash("sha256").update(`reset-password:${token}`).digest("base64url");
+    expect(
+      await db()
+        .select({ value: verification.value })
+        .from(verification)
+        .where(eq(verification.identifier, hashed)),
+    ).toEqual([{ value: userId }]);
 
     const newPassword = "a brand new long password";
     await getAuth().api.resetPassword({ body: { newPassword, token } });
