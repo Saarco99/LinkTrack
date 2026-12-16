@@ -156,7 +156,8 @@ export type FollowUpScheduleError =
   | "not_contactable"
   | "invalid_date_time"
   | "invalid_time_zone"
-  | "too_soon";
+  | "too_soon"
+  | "too_late";
 export type FollowUpScheduleState =
   { status: "idle" | "saved" } | { status: "error"; reason: FollowUpScheduleError };
 

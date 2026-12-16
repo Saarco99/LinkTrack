@@ -13,7 +13,11 @@ import {
   workspace,
   workspaceMember,
 } from "@/server/db/schema";
-import { defaultFollowUpAt, formatDateTimeLocal } from "@/server/domain/follow-ups";
+import {
+  defaultFollowUpAt,
+  formatDateTimeLocal,
+  latestFollowUpAt,
+} from "@/server/domain/follow-ups";
 import {
   createDueFollowUpDrafts,
   listWorkspacesWithDueFollowUps,
@@ -23,14 +27,20 @@ import { getCampaignReport } from "./campaign-report";
 import { approveMessages, listCampaigns } from "./campaigns";
 import { recordManualReply, saveDetectedReply } from "./replies";
 
-const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const EIGHT_DAYS_MS = 8 * DAY_MS;
 
 async function prepareSentMessage(
   workspaceId: string,
   tree: Awaited<ReturnType<typeof createFullTree>>,
-  options: { channel?: "email" | "soundcloud"; opened?: boolean; replied?: boolean } = {},
+  options: {
+    channel?: "email" | "soundcloud";
+    opened?: boolean;
+    replied?: boolean;
+    sentAt?: Date;
+  } = {},
 ) {
-  const sentAt = new Date(Date.now() - EIGHT_DAYS_MS);
+  const sentAt = options.sentAt ?? new Date(Date.now() - EIGHT_DAYS_MS);
   const toAddress = `recipient-${randomUUID()}@example.com`;
   const contactId = await createContact(workspaceId, toAddress);
   const [recipient] = await db()
@@ -245,6 +255,43 @@ async function createArtist(workspaceId: string) {
   await db().insert(workspaceMember).values({ workspaceId, userId: artist.id, role: "owner" });
   return artist.id;
 }
+
+describe("follow-up cut-off", () => {
+  it("drafts nothing for messages sent more than thirty days ago", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const now = new Date();
+    const old = await prepareSentMessage(workspaceId, tree, {
+      sentAt: new Date(now.getTime() - 31 * DAY_MS),
+    });
+    const recent = await prepareSentMessage(workspaceId, tree, {
+      sentAt: new Date(now.getTime() - 29 * DAY_MS),
+    });
+    const drafts = await draftFollowUps(workspaceId);
+    expect([...drafts.keys()]).toEqual([recent.recipientId]);
+    expect(drafts.has(old.recipientId)).toBe(false);
+    await expect(
+      setFollowUpSchedule(workspaceId, old.messageId, "2099-01-01T10:00", now),
+    ).resolves.toEqual({ ok: false, reason: "not_eligible" });
+  });
+
+  it("refuses a schedule later than thirty days after sending", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const sent = await prepareSentMessage(workspaceId, tree);
+    const latest = latestFollowUpAt(sent.sentAt);
+    const atLatest = formatDateTimeLocal(latest, "UTC");
+    const afterLatest = formatDateTimeLocal(new Date(latest.getTime() + 60_000), "UTC");
+    if (!atLatest || !afterLatest) throw new Error("expected valid fixture time zone");
+    await expect(setFollowUpSchedule(workspaceId, sent.messageId, afterLatest)).resolves.toEqual({
+      ok: false,
+      reason: "too_late",
+    });
+    await expect(setFollowUpSchedule(workspaceId, sent.messageId, atLatest)).resolves.toEqual({
+      ok: true,
+    });
+  });
+});
 
 describe("stale follow-up drafts", () => {
   it("drop when the recipient replies, by hand or detected in the inbox", async () => {

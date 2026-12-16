@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, exists, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
@@ -15,7 +15,9 @@ import {
 import {
   defaultFollowUpAt,
   FOLLOW_UP_DELAY_DAYS,
+  followUpSentAfter,
   followUpSubject,
+  latestFollowUpAt,
   parseDateTimeLocal,
 } from "@/server/domain/follow-ups";
 import { renderForStorage } from "@/server/domain/merge-fields";
@@ -56,6 +58,7 @@ const eligibleToDraft = (executor: Executor, now: Date) =>
     eq(message.kind, "initial"),
     eq(message.state, "sent"),
     isNotNull(message.sentAt),
+    gte(message.sentAt, followUpSentAfter(now)),
     isNull(listenLink.firstViewedAt),
     lte(sql`coalesce(${campaignRecipient.followUpAt}, ${defaultDueAt})`, now),
     sql`coalesce(${campaignRecipient.followUpAt}, ${defaultDueAt}) >= ${defaultDueAt}`,
@@ -213,7 +216,8 @@ export type FollowUpScheduleResult =
         | "not_contactable"
         | "invalid_date_time"
         | "invalid_time_zone"
-        | "too_soon";
+        | "too_soon"
+        | "too_late";
     };
 
 /** Saves the artist's workspace-local date/time override for one sent message. */
@@ -221,6 +225,7 @@ export async function setFollowUpSchedule(
   workspaceId: string,
   messageId: string,
   localDateTime: string,
+  now: Date = new Date(),
 ): Promise<FollowUpScheduleResult> {
   return db().transaction(async (tx) => {
     const [row] = await tx
@@ -265,6 +270,7 @@ export async function setFollowUpSchedule(
       row.kind !== "initial" ||
       row.state !== "sent" ||
       row.sentAt === null ||
+      row.sentAt < followUpSentAfter(now) ||
       row.firstViewedAt !== null ||
       row.campaignStatus === "cancelled" ||
       row.archivedAt !== null ||
@@ -280,6 +286,7 @@ export async function setFollowUpSchedule(
     const parsed = parseDateTimeLocal(localDateTime, row.timeZone);
     if (!parsed.ok) return { ok: false, reason: parsed.reason };
     if (parsed.date < defaultFollowUpAt(row.sentAt)) return { ok: false, reason: "too_soon" };
+    if (parsed.date > latestFollowUpAt(row.sentAt)) return { ok: false, reason: "too_late" };
 
     await tx
       .update(campaignRecipient)

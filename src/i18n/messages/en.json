@@ -931,7 +931,7 @@
         "title": "Follow-up draft",
         "formLabel": "Follow-up draft date and time",
         "dateTime": "Create a draft on",
-        "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review. It never sends a follow-up automatically.",
+        "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review, at the latest {maxDays} days after sending. It never sends a follow-up automatically.",
         "timeZone": "Workspace time: {timeZone}.",
         "save": "Save date and time",
         "saved": "Saved. The follow-up still needs your approval.",
@@ -941,7 +941,8 @@
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
           "invalid_time_zone": "The workspace time zone is invalid. Update it in settings.",
-          "too_soon": "Choose a date at least seven days after the original message was sent."
+          "too_soon": "Choose a date at least seven days after the original message was sent.",
+          "too_late": "Choose a date at most {days} days after the original message was sent."
         }
       },
       "report": {

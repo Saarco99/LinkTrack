@@ -13,6 +13,7 @@ import { env } from "@/lib/env";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
 import { detectProvider } from "@/server/domain/email-providers";
+import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import {
@@ -208,6 +209,8 @@ async function MessageCard({
   const { recipient, preview, problem } = item;
   const headingId = `message-${recipient.messageId}`;
   const isDraft = recipient.state === "draft";
+  // Older messages no longer get a follow-up draft, so there is nothing to schedule.
+  const followUpsSentAfter = followUpSentAfter(new Date());
 
   return (
     <article
@@ -295,6 +298,7 @@ async function MessageCard({
       {recipient.kind === "initial" &&
       recipient.state === "sent" &&
       recipient.sentAt !== null &&
+      recipient.sentAt >= followUpsSentAfter &&
       recipient.firstViewedAt === null &&
       recipient.reply === null &&
       !recipient.followUpExists &&
