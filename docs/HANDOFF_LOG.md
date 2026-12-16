@@ -1,5 +1,13 @@
 # Handoff log
 
+## 2026-12-16 — Campaign report
+
+- Added a first-party sent/opened/played/completed/feedback/reply funnel to campaign review and an authenticated, workspace-scoped CSV export of recipient outcomes. CSV export omits email addresses and neutralizes spreadsheet formulas.
+- Added pure funnel and CSV tests, a workspace-scoped repository integration test, and an E2E report/download flow. Stabilized an existing sending test to assert the transition chain independently of injected-clock timestamps.
+- Tests: `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,078 passed), `pnpm test:integration` (180 passed), `pnpm test:e2e` (38 passed; 2 opt-in screenshot specs skipped), `pnpm format:check`, and `git diff --check`.
+- Not verified: physical-device rendering or a campaign report using live-provider data.
+- Open questions: none.
+
 ## 2026-12-16 — Daily digest
 
 - Added the workspace-scoped daily digest preference (off by default), previous-UTC-day activity counts, plain-text instance-mail composition, and a 09:00 UTC pg-boss schedule registered only when the instance mailer is configured.

@@ -1,0 +1,72 @@
+import { getTranslations } from "next-intl/server";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  summarizeCampaignReport,
+  type CampaignReportOutcome,
+} from "@/server/domain/campaign-report";
+
+const STAGES = ["sent", "opened", "played", "completed", "feedback", "replied"] as const;
+
+export async function CampaignReportPanel({
+  campaignId,
+  messages,
+}: {
+  campaignId: string;
+  messages: readonly CampaignReportOutcome[];
+}) {
+  const counts = summarizeCampaignReport(messages);
+  if (counts.sent === 0) return null;
+  const t = await getTranslations("campaigns.review.report");
+
+  return (
+    <section
+      aria-labelledby="campaign-report-heading"
+      className="pixel-box flex flex-col gap-4 border p-4"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="campaign-report-heading" className="font-pixel text-xl">
+            {t("title")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("description")}</p>
+        </div>
+        <a
+          href={`/api/campaigns/${campaignId}/report`}
+          download
+          className={buttonVariants({ variant: "outline" })}
+        >
+          {t("downloadCsv")}
+        </a>
+      </header>
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {STAGES.map((stage) => {
+          const value = counts[stage];
+          const percent = Math.round((value / counts.sent) * 100);
+          return (
+            <li key={stage} className="pixel-box flex flex-col gap-2 border p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-sm">{t(`stages.${stage}`)}</span>
+                <span className="font-pixel text-lg">
+                  {value} <span className="text-xs text-muted-foreground">({percent}%)</span>
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label={t(`stages.${stage}`)}
+                aria-valuemin={0}
+                aria-valuemax={counts.sent}
+                aria-valuenow={value}
+                className="h-2 overflow-hidden bg-muted"
+              >
+                <div
+                  className="h-full bg-signal transition-[width]"
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

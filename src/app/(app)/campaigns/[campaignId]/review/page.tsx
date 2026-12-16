@@ -19,6 +19,7 @@ import {
   InboxCheckPanel,
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
+import { getCampaignReport } from "@/server/repositories/campaign-report";
 import {
   type CampaignDetails,
   getCampaign,
@@ -38,6 +39,7 @@ import {
 } from "../../actions";
 import { MessageEditor } from "./message-editor";
 import { ProblemList } from "./problem-list";
+import { CampaignReportPanel } from "./campaign-report-panel";
 
 interface ReviewItem {
   recipient: CampaignRecipientView;
@@ -54,11 +56,12 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const workspaceId = membership.workspaceId;
-  const [campaign, recipients] = await Promise.all([
+  const [campaign, recipients, report] = await Promise.all([
     getCampaign(workspaceId, campaignId),
     listCampaignRecipients(workspaceId, campaignId),
+    getCampaignReport(workspaceId, campaignId),
   ]);
-  if (!campaign) notFound();
+  if (!campaign || !report) notFound();
 
   const appUrl = env().APP_URL;
   const inboxCheckSettings: InboxCheckSettings = {
@@ -146,6 +149,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
         </form>
       </div>
       <SendingStatus campaign={campaign} recipients={recipients} />
+      <CampaignReportPanel campaignId={campaignId} messages={report.messages} />
       {/* The worker sends in the background: keep the page current until it is done. */}
       <AutoRefresh
         active={recipients.some(

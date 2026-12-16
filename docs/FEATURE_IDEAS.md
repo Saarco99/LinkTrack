@@ -68,7 +68,7 @@ These finish the core loop: today you can prepare a promo but not yet send it or
 |---|---|---|---|---|---|---|
 | 18 | [ ] | SoundCloud profile lookup | Paste a SoundCloud profile link and see the person's picture and name, using SoundCloud's official oEmbed (already planned). | (LinkTrack's own idea) | S | Fits |
 | 19 | [ ] | Warm contacts | Highlights who listens fully and often, so you know whom to send to first next time. | Promoly reaction tracking | S | Fits (first-party data only) |
-| 20 | [ ] | Daily digest for the artist | One email a day to you: who opened, played, gave feedback or replied. | Inflyte, Promoly | S | Fits |
+| 20 | [x] | Daily digest for the artist | One email a day to you: who opened, played, gave feedback or replied. | Inflyte, Promoly | S | Fits |
 | 21 | [ ] | Genres and tags on contacts | Tag contacts by genre or scene and pick recipients by tag. | Most promo tools | S | Fits |
 | 22 | [ ] | Duplicate finder | Spots the same person added twice (same email or SoundCloud) and merges them. | CRM standard | S | Fits |
 
@@ -84,7 +84,7 @@ These finish the core loop: today you can prepare a promo but not yet send it or
 
 | # | Approve | Feature | What it does | Seen in | Effort | Rules |
 |---|---|---|---|---|---|---|
-| 26 | [ ] | Campaign report | Opened, played, listened to the end, gave feedback, replied, as a simple funnel, with CSV export. | Inflyte, Promoly | M | Fits |
+| 26 | [x] | Campaign report | Opened, played, listened to the end, gave feedback, replied, as a simple funnel, with CSV export. | Inflyte, Promoly | M | Fits |
 | 27 | [ ] | Listening heat map | Shows which part of the track people skip to or replay (the drop, the break). | (no competitor found) | M | Fits (first-party, no third-party tracker) |
 
 ---

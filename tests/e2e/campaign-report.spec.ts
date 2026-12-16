@@ -1,0 +1,53 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { seedCampaignReport } from "./support/campaign-report";
+
+test.skip(
+  !canReachDatabase,
+  "set E2E_DATABASE_URL and E2E_AUTH_SECRET to the external instance's database and secret",
+);
+
+test("campaign review shows the funnel and exports recipient outcomes", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { campaignId } = await seedCampaignReport(workspaceId);
+
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const report = page.getByRole("region", { name: "Campaign results" });
+  await expect(report).toBeVisible();
+  await expect(report.getByRole("progressbar", { name: "Sent" })).toHaveAttribute(
+    "aria-valuenow",
+    "2",
+  );
+  await expect(report.getByRole("progressbar", { name: "Opened" })).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+  await expect(report.getByRole("progressbar", { name: "Played" })).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+  await expect(report.getByRole("progressbar", { name: "Listened to the end" })).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+  await expect(report.getByRole("progressbar", { name: "Gave feedback" })).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+  await expect(report.getByRole("progressbar", { name: "Replied" })).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+
+  const downloadPromise = page.waitForEvent("download");
+  await report.getByRole("link", { name: "Download CSV" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(`campaign-${campaignId}-report.csv`);
+  const path = await download.path();
+  if (!path) throw new Error("campaign CSV download has no local file");
+  const csv = await readFile(path, "utf8");
+  expect(csv).toContain('"Night Drive promo","Night Drive (Extended Mix)","Mara Example"');
+  expect(csv).toContain('"Mara Example","Sent"');
+  expect(csv).not.toContain("@example.com");
+});

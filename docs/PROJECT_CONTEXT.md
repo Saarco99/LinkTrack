@@ -199,11 +199,11 @@ Repo hygiene files (CLAUDE.md §9), Next.js + TS + Tailwind + shadcn scaffold, D
 ✅ *`docker compose up` gives a working login. CI is green on a PR.*
 
 **Phase 1 — MVP (email end-to-end)**
-Artist profile · tracks and assets · contacts (CRUD, CSV import, tags, dedupe) · SMTP/IMAP channel account with a test-connection button · campaign wizard (track → recipients → compose with merge fields → preview every message → approve) · paced, idempotent sending · listening page (SoundCloud widget + Dropbox audio) with tracking and feedback · reply detection · campaign funnel dashboard · contact timeline · opt-out.
+Artist profile · tracks and assets · contacts (CRUD, CSV import, tags, dedupe) · SMTP/IMAP channel account with a test-connection button · campaign wizard (track → recipients → compose with merge fields → preview every message → approve) · paced, idempotent sending · listening page (SoundCloud widget + Dropbox audio) with tracking and feedback · reply detection · campaign funnel dashboard and CSV report · contact timeline · opt-out.
 ✅ *E2E: create track → campaign → approve → email arrives in Mailpit → open link → play → feedback → dashboard shows each step. Opted-out contact cannot be selected.*
 
 **Phase 2 — Channels and productivity**
-SoundCloud and Trackstack assisted queues (keyboard-driven) · AI draft openers (optional) · follow-up suggestions (drafts) · scheduling in recipient timezone · templates library · per-track support list · CSV export and PDF campaign report · live activity feed and notifications.
+SoundCloud and Trackstack assisted queues (keyboard-driven) · AI draft openers (optional) · follow-up suggestions (drafts) · scheduling in recipient timezone · templates library · per-track support list · PDF campaign report · live activity feed and notifications.
 
 **Phase 3 — Protection and scale**
 Self-hosted audio upload (S3/MinIO) with signed URLs · optional per-recipient audio watermark · Gmail API adapter · multi-user workspaces (label mode) · Instagram assisted channel · advanced analytics (channel and template performance).

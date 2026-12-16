@@ -13,12 +13,13 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Email campaigns:** reusable presets, merge fields, a personal message for each recipient, a preview, and explicit approval before sending.
 - **Careful email delivery:** messages send one at a time from the artist's SMTP account, with pacing, a daily cap and retry protection. Replies are detected through IMAP or can be marked by hand.
 - **Daily digest:** artists can opt in to one plain-text email with the previous day's first-party opens, plays, feedback and replies. It uses the instance mailer when configured and is off by default.
+- **Campaign reports:** a per-campaign funnel shows sent, opened, played, completed, feedback and replies, with a CSV export of recipient outcomes.
 - **Inbox check:** a live checklist points out known promotion and spam signals and suggests personal fixes. Providers keep their exact rules private, so it is not a placement guarantee.
 - **Private listening pages:** a unique link per recipient, first-party open and playback activity, listening depth, feedback and "Will you play it?" choices. Links can expire or be revoked; play limits and feedback-before-download are available.
 - **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
 
-Email is the only delivery channel currently implemented. SoundCloud and Trackstack assisted sending and campaign reports are still planned. Sent includes the contact timeline. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.
+Email is the only delivery channel currently implemented. SoundCloud and Trackstack assisted sending are still planned. Sent includes the contact timeline, and each campaign review includes its results and CSV export. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.
 
 ## Screenshots
 

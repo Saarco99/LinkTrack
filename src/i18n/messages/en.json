@@ -924,7 +924,42 @@
       "replied": "Replied {date}",
       "repliedByHand": "Marked as replied {date}",
       "markReplied": "Mark as replied",
-      "markRepliedNamed": "Mark {name} as replied"
+      "markRepliedNamed": "Mark {name} as replied",
+      "report": {
+        "title": "Campaign results",
+        "description": "First-party listening and response results for messages LinkTrack marked as sent.",
+        "downloadCsv": "Download CSV",
+        "stages": {
+          "sent": "Sent",
+          "opened": "Opened",
+          "played": "Played",
+          "completed": "Listened to the end",
+          "feedback": "Gave feedback",
+          "replied": "Replied"
+        },
+        "csv": {
+          "campaign": "Campaign",
+          "track": "Track",
+          "recipient": "Recipient",
+          "state": "State",
+          "sentAt": "Sent at (UTC)",
+          "opened": "Opened",
+          "plays": "Plays",
+          "listenDepth": "Listen depth (%)",
+          "completed": "Listened to the end",
+          "feedback": "Gave feedback",
+          "rating": "Rating",
+          "willPlay": "Will play",
+          "replied": "Replied",
+          "yes": "Yes",
+          "no": "No",
+          "willPlayOptions": {
+            "yes": "Yes",
+            "maybe": "Maybe",
+            "no": "No"
+          }
+        }
+      }
     },
     "presetsButton": "Presets",
     "presets": {

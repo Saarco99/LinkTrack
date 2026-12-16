@@ -172,15 +172,24 @@ describe("sending approved email", () => {
       .from(contact)
       .where(eq(contact.id, contactIds[0] ?? ""));
     expect(person?.lastContactedAt).toEqual(new Date("2026-12-16T09:00:00Z"));
-    expect(
-      (
-        await db()
-          .select({ to: messageTransition.toState, actor: messageTransition.actorKind })
-          .from(messageTransition)
-          .where(eq(messageTransition.messageId, recipient?.messageId ?? ""))
-          .orderBy(messageTransition.createdAt)
-      ).map((step) => `${step.to}:${step.actor}`),
-    ).toEqual(["draft:user", "approved:user", "queued:system", "sending:worker", "sent:worker"]);
+    const transitions = await db()
+      .select({
+        from: messageTransition.fromState,
+        to: messageTransition.toState,
+        actor: messageTransition.actorKind,
+      })
+      .from(messageTransition)
+      .where(eq(messageTransition.messageId, recipient?.messageId ?? ""));
+    expect(transitions).toHaveLength(5);
+    expect(transitions.map((step) => `${step.from ?? "new"}>${step.to}:${step.actor}`)).toEqual(
+      expect.arrayContaining([
+        "new>draft:user",
+        "draft>approved:user",
+        "approved>queued:system",
+        "queued>sending:worker",
+        "sending>sent:worker",
+      ]),
+    );
 
     // Nothing left to send.
     expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "idle" });
