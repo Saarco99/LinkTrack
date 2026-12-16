@@ -14,14 +14,25 @@ export const AUDIO_CONTENT_TYPES: Record<AudioFormat, string> = {
   mp3: "audio/mpeg",
 };
 
-export const LEGACY_WAVEFORM_PEAK_COUNT = 800;
+/*
+ * Waveforms stored before loudness levels kept the loudest sample of each
+ * slice. On a mastered track that is near full scale everywhere, so those
+ * waveforms draw as one solid block. Their lengths tell them apart.
+ */
+export const LEGACY_WAVEFORM_PEAK_COUNTS = [800, 4096] as const;
 
 export const audioLimits = {
   // A 10-minute 24-bit 48 kHz stereo WAV is about 173 MB.
   maxBytes: 300 * 1024 * 1024,
   maxDurationMs: 3 * 60 * 60 * 1000,
-  peaks: 4096,
+  /** Loudness levels per track: finer than any player draws, small as JSON. */
+  peaks: 2048,
 } as const;
+
+/** True for a waveform stored in an older format, which looks flat on loud tracks. */
+export function isLegacyWaveform(peaks: readonly number[]): boolean {
+  return peaks.length !== audioLimits.peaks;
+}
 
 /**
  * The format from the file's first bytes, never from its name or the
@@ -43,36 +54,53 @@ export function sniffAudioFormat(head: Uint8Array): AudioFormat | null {
 const peakValues = z.array(z.number().min(0).max(1));
 export const waveformSchema = z.object({
   peaks: z.union([
-    peakValues.length(LEGACY_WAVEFORM_PEAK_COUNT),
     peakValues.length(audioLimits.peaks),
+    ...LEGACY_WAVEFORM_PEAK_COUNTS.map((count) => peakValues.length(count)),
   ]),
   durationMs: z.number().int().min(1).max(audioLimits.maxDurationMs),
 });
 export type Waveform = z.infer<typeof waveformSchema>;
 
+/** The share of slices treated as the track's quietest level: intros, gaps, fades. */
+const FLOOR_PERCENTILE = 0.02;
+/** Above 1, loud passages keep their height while the dips between beats stand out. */
+const CONTRAST = 1.6;
+/** Even silence keeps a sliver, so the waveform still reads as one track. */
+const MIN_LEVEL = 0.1;
+
 /**
- * Peaks from decoded channels: the loudest sample in each of `count` equal
- * slices, scaled so the loudest slice is 1. Rounded to keep the stored JSON
- * small. Pure, so the browser and the tests share it.
+ * Loudness levels from decoded channels, like the waveforms on SoundCloud:
+ * the average energy (RMS) of each of `count` equal slices rather than its
+ * loudest sample, so kicks, breaks and drops show even on a track mastered
+ * near 0 dB. The range between the quietest slices and the loudest one is
+ * then stretched to fill the height. Rounded to keep the stored JSON small.
+ * Pure, so the browser and the tests share it.
  */
-export function computePeaks(channels: readonly Float32Array[], count: number): number[] {
+export function computeLevels(channels: readonly Float32Array[], count: number): number[] {
   const length = channels[0]?.length ?? 0;
-  const peaks = new Array<number>(count).fill(0);
-  if (length === 0) return peaks;
+  const energy = new Array<number>(count).fill(0);
+  if (length === 0 || channels.length === 0) return energy;
   for (let slice = 0; slice < count; slice += 1) {
     const start = Math.floor((slice * length) / count);
-    const end = Math.max(start + 1, Math.floor(((slice + 1) * length) / count));
-    let max = 0;
+    const end = Math.min(length, Math.max(start + 1, Math.floor(((slice + 1) * length) / count)));
+    let sum = 0;
     for (const channel of channels) {
-      for (let index = start; index < end && index < length; index += 1) {
-        const value = Math.abs(channel[index] ?? 0);
-        if (value > max) max = value;
+      for (let index = start; index < end; index += 1) {
+        const value = channel[index] ?? 0;
+        sum += value * value;
       }
     }
-    peaks[slice] = max;
+    energy[slice] = Math.sqrt(sum / ((end - start) * channels.length));
   }
-  const loudest = Math.max(...peaks);
-  return loudest === 0 ? peaks : peaks.map((peak) => Math.round((peak / loudest) * 1000) / 1000);
+  const loudest = Math.max(...energy);
+  if (loudest === 0) return energy;
+  const sorted = [...energy].sort((a, b) => a - b);
+  const floor = (sorted[Math.floor(sorted.length * FLOOR_PERCENTILE)] ?? 0) / loudest;
+  return energy.map((value) => {
+    const stretched = floor >= 1 ? 1 : Math.max(0, (value / loudest - floor) / (1 - floor));
+    const level = MIN_LEVEL + (1 - MIN_LEVEL) * stretched ** CONTRAST;
+    return Math.round(level * 1000) / 1000;
+  });
 }
 
 /** "3:07", or "1:02:07" past an hour. */
@@ -85,19 +113,28 @@ export function formatPlayTime(ms: number): string {
 }
 
 /**
- * Bar heights for a waveform drawn `count` bars wide: the loudest peak in
- * each bar's share. Without peaks (not computed yet, or audio from a link),
- * a flat line keeps the player usable as a seek bar.
+ * Bar heights for a waveform drawn `count` bars wide. A bar mixes the
+ * loudest and the average level of its share: the loudest alone fills
+ * every bar on a busy track, the average alone smooths the beats away.
+ * Older peak waveforms keep a gentle curve that lifts quiet passages.
+ * Without peaks (not computed yet, or audio from a link), a flat line keeps
+ * the player usable as a seek bar.
  */
 export function barHeights(peaks: readonly number[] | null, count: number): number[] {
   const bars = Math.max(0, Math.floor(count));
   if (peaks === null || peaks.length === 0) return new Array<number>(bars).fill(0.12);
+  const legacy = isLegacyWaveform(peaks);
   return Array.from({ length: bars }, (_, bar) => {
     const start = Math.floor((bar * peaks.length) / bars);
     const end = Math.max(start + 1, Math.floor(((bar + 1) * peaks.length) / bars));
     let max = 0;
-    for (let index = start; index < end; index += 1) max = Math.max(max, peaks[index] ?? 0);
-    // A gentle curve keeps quiet passages visible without flattening loud peaks.
-    return Math.max(0.04, Math.sqrt(max));
+    let sum = 0;
+    for (let index = start; index < end; index += 1) {
+      const value = peaks[index] ?? 0;
+      max = Math.max(max, value);
+      sum += value;
+    }
+    if (legacy) return Math.max(0.04, Math.sqrt(max));
+    return Math.max(0.04, (max + sum / (end - start)) / 2);
   });
 }

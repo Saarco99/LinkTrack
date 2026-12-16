@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState, useTransition, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type DragEvent } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { audioLimits, computePeaks, type Waveform } from "@/server/domain/audio";
+import { audioLimits, computeLevels, isLegacyWaveform, type Waveform } from "@/server/domain/audio";
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import { removeTrackAudioAction, saveWaveformAction } from "../actions";
 
@@ -28,7 +28,7 @@ function looksLikeAudio(file: File): boolean {
  * Decodes the file in the browser to draw its waveform, so the server needs
  * no audio tools. Browsers that cannot decode it still get the upload.
  */
-async function waveformOf(file: File): Promise<Waveform | null> {
+async function waveformOf(file: Blob): Promise<Waveform | null> {
   try {
     const context = new OfflineAudioContext(1, 1, 44_100);
     const buffer = await context.decodeAudioData(await file.arrayBuffer());
@@ -36,7 +36,7 @@ async function waveformOf(file: File): Promise<Waveform | null> {
       buffer.getChannelData(index),
     );
     return {
-      peaks: computePeaks(channels, audioLimits.peaks),
+      peaks: computeLevels(channels, audioLimits.peaks),
       durationMs: Math.max(1, Math.round(buffer.duration * 1000)),
     };
   } catch {
@@ -109,6 +109,39 @@ export function AudioUpload({
     const file = event.dataTransfer.files[0];
     if (file) void upload(file);
   };
+
+  // Waveforms saved in an older format draw as a flat block on loud tracks.
+  // The artist's own browser redraws them once from the stored file, as an
+  // upload would, so nobody has to upload again.
+  const redrawn = useRef<string | null>(null);
+  useEffect(() => {
+    if (!audio || redrawn.current === audio.id) return;
+    if (audio.peaks !== null && !isLegacyWaveform(audio.peaks)) return;
+    redrawn.current = audio.id;
+    const controller = new AbortController();
+    let finished = false;
+    void (async () => {
+      try {
+        const response = await fetch(`/api/tracks/${trackId}/audio?v=${audio.id}`, {
+          signal: controller.signal,
+        });
+        const waveform = response.ok ? await waveformOf(await response.blob()) : null;
+        if (waveform && !controller.signal.aborted) {
+          const saved = await saveWaveformAction(trackId, audio.id, waveform);
+          if (saved.ok) router.refresh();
+        }
+      } catch {
+        // Offline: the old waveform stays, and the next visit tries again.
+      } finally {
+        finished = true;
+      }
+    })();
+    return () => {
+      controller.abort();
+      // Interrupted before it finished: let the next run start over.
+      if (!finished) redrawn.current = null;
+    };
+  }, [audio, trackId, router]);
 
   const busy = status.kind === "uploading" || removing;
 
