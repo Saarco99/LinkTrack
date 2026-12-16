@@ -110,9 +110,11 @@ pnpm lint                                      # ESLint
 pnpm typecheck                                 # next typegen + tsc --noEmit
 pnpm test                                      # Vitest unit tests
 pnpm test:integration                          # Vitest against Postgres; recreates the linktrack_test database each run
-pnpm test:e2e                                  # Playwright; recreates the linktrack_e2e database each run
+pnpm test:e2e                                  # Playwright; recreates the linktrack_e2e and linktrack_mail_e2e databases each run
+                                               # (a second instance on E2E_PORT+1 has the mailer on Mailpit, for account emails)
 E2E_EXTERNAL_BASE_URL=http://localhost:3000 pnpm test:e2e  # same suite against a running, empty instance
-                                               # (feature specs also need E2E_DATABASE_URL and E2E_AUTH_SECRET for that instance)
+                                               # (feature specs also need E2E_DATABASE_URL and E2E_AUTH_SECRET for that instance;
+                                               # the account email specs run only against the instances the suite starts)
 pnpm format                                    # Prettier write (format:check in CI)
 pnpm build                                     # Next.js standalone build
 pnpm start                                     # run the standalone build (reads .env)

@@ -49,6 +49,15 @@ services:
     environment:
       <<: *app-env
       UPLOADS_DIR: /app/data/uploads
+      # Account emails (address confirmation, password reset). Only the web
+      # app sends them, so only it gets the mailbox password.
+      SYSTEM_SMTP_HOST: ${SYSTEM_SMTP_HOST:-}
+      SYSTEM_SMTP_PORT: ${SYSTEM_SMTP_PORT:-}
+      SYSTEM_SMTP_SECURITY: ${SYSTEM_SMTP_SECURITY:-}
+      SYSTEM_SMTP_USERNAME: ${SYSTEM_SMTP_USERNAME:-}
+      SYSTEM_SMTP_PASSWORD: ${SYSTEM_SMTP_PASSWORD:-}
+      SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-}
+      SYSTEM_MAIL_FROM_NAME: ${SYSTEM_MAIL_FROM_NAME:-}
     volumes:
       - uploads:/app/data/uploads
     ports:
