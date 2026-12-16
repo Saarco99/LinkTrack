@@ -1,0 +1,280 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { nextQueueIndex, previousQueueIndex } from "@/server/domain/audio-queue";
+import { PlayerContext, type AppPlayer, type PlayerQueueTrack } from "./player-context";
+import { MiniPlayer } from "./mini-player";
+
+interface PlaybackState {
+  track: PlayerQueueTrack | null;
+  queue: readonly PlayerQueueTrack[];
+  queueIndex: number;
+  isPlaying: boolean;
+  positionMs: number;
+  durationMs: number;
+  volume: number;
+  muted: boolean;
+  failed: boolean;
+}
+
+const INITIAL_STATE: PlaybackState = {
+  track: null,
+  queue: [],
+  queueIndex: -1,
+  isPlaying: false,
+  positionMs: 0,
+  durationMs: 0,
+  volume: 0.8,
+  muted: false,
+  failed: false,
+};
+
+const VOLUME_KEY = "linktrack.player.volume";
+const MUTED_KEY = "linktrack.player.muted";
+
+function initialPlaybackState(): PlaybackState {
+  if (typeof window === "undefined") return INITIAL_STATE;
+  const storedVolume = window.localStorage.getItem(VOLUME_KEY);
+  const volume = storedVolume === null ? Number.NaN : Number(storedVolume);
+  return {
+    ...INITIAL_STATE,
+    volume: Number.isFinite(volume) && volume >= 0 && volume <= 1 ? volume : INITIAL_STATE.volume,
+    muted: window.localStorage.getItem(MUTED_KEY) === "true",
+  };
+}
+
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [state, setState] = useState(initialPlaybackState);
+  const stateRef = useRef(state);
+
+  const update = useCallback((patch: Partial<PlaybackState>) => {
+    const next = { ...stateRef.current, ...patch };
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  const playCurrent = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !stateRef.current.track) return;
+    audio.play().catch(() => update({ failed: true, isPlaying: false }));
+  }, [update]);
+
+  const selectTrack = useCallback(
+    (
+      track: PlayerQueueTrack,
+      queue: readonly PlayerQueueTrack[],
+      index: number,
+      positionMs: number,
+      playAfterSeek: boolean,
+    ) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+
+      const items = queue.length > 0 ? [...queue] : [track];
+      const itemIndex = index >= 0 && index < items.length ? index : 0;
+      const sameTrack = stateRef.current.track?.id === track.id && audio.src.endsWith(track.src);
+      if (!sameTrack) {
+        audio.pause();
+        audio.src = track.src;
+        audio.load();
+      }
+
+      const duration = track.durationMs ?? (sameTrack ? stateRef.current.durationMs : 0);
+      const target = Math.max(0, duration > 0 ? Math.min(positionMs, duration) : positionMs);
+      update({
+        track,
+        queue: items,
+        queueIndex: itemIndex,
+        positionMs: target,
+        durationMs: duration,
+        isPlaying: sameTrack && !audio.paused,
+        failed: false,
+      });
+
+      const applySeek = () => {
+        if (target > 0) audio.currentTime = target / 1000;
+        if (playAfterSeek) playCurrent();
+      };
+      if (target > 0 && audio.readyState < HTMLMediaElement.HAVE_METADATA) {
+        audio.addEventListener("loadedmetadata", applySeek, { once: true });
+      } else {
+        applySeek();
+      }
+    },
+    [playCurrent, update],
+  );
+
+  const playTrack = useCallback(
+    (track: PlayerQueueTrack, queue: readonly PlayerQueueTrack[], index: number) => {
+      selectTrack(track, queue, index, 0, true);
+    },
+    [selectTrack],
+  );
+
+  const seekTrack = useCallback(
+    (
+      track: PlayerQueueTrack,
+      queue: readonly PlayerQueueTrack[],
+      index: number,
+      positionMs: number,
+      playAfterSeek: boolean,
+    ) => {
+      selectTrack(track, queue, index, positionMs, playAfterSeek);
+    },
+    [selectTrack],
+  );
+
+  const togglePlayback = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !stateRef.current.track) return;
+    if (audio.paused) playCurrent();
+    else audio.pause();
+  }, [playCurrent]);
+
+  const skipBy = useCallback(
+    (deltaMs: number) => {
+      const audio = audioRef.current;
+      const current = stateRef.current;
+      if (!audio || !current.track) return;
+      const position = audio.currentTime * 1000 + deltaMs;
+      selectTrack(current.track, current.queue, current.queueIndex, position, !audio.paused);
+    },
+    [selectTrack],
+  );
+
+  const moveInQueue = useCallback(
+    (direction: "next" | "previous") => {
+      const current = stateRef.current;
+      const index =
+        direction === "next"
+          ? nextQueueIndex(current.queueIndex, current.queue.length)
+          : previousQueueIndex(current.queueIndex, current.queue.length);
+      if (index === null) return;
+      const track = current.queue[index];
+      if (track) selectTrack(track, current.queue, index, 0, true);
+    },
+    [selectTrack],
+  );
+
+  const setVolume = useCallback(
+    (volume: number) => update({ volume: Math.max(0, Math.min(1, volume)) }),
+    [update],
+  );
+
+  const toggleMute = useCallback(() => {
+    update({ muted: !stateRef.current.muted });
+  }, [update]);
+
+  const close = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    update({
+      track: null,
+      queue: [],
+      queueIndex: -1,
+      isPlaying: false,
+      positionMs: 0,
+      durationMs: 0,
+      failed: false,
+    });
+  }, [update]);
+
+  useEffect(() => {
+    window.localStorage.setItem(VOLUME_KEY, String(state.volume));
+    window.localStorage.setItem(MUTED_KEY, String(state.muted));
+  }, [state.muted, state.volume]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = state.volume;
+    audio.muted = state.muted;
+  }, [state.muted, state.volume]);
+
+  useEffect(() => {
+    if (!state.isPlaying) return;
+    let frame = 0;
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio && !audio.paused) update({ positionMs: audio.currentTime * 1000 });
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [state.isPlaying, update]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || event.repeat || !stateRef.current.track) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.matches("input, textarea, select, button, a, [role='slider']"))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      togglePlayback();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [togglePlayback]);
+
+  const value = useMemo<AppPlayer>(
+    () => ({
+      ...state,
+      playTrack,
+      seekTrack,
+      togglePlayback,
+      skipBy,
+      previous: () => moveInQueue("previous"),
+      next: () => moveInQueue("next"),
+      setVolume,
+      toggleMute,
+      close,
+    }),
+    [
+      close,
+      moveInQueue,
+      playTrack,
+      seekTrack,
+      setVolume,
+      skipBy,
+      state,
+      toggleMute,
+      togglePlayback,
+    ],
+  );
+
+  return (
+    <PlayerContext.Provider value={value}>
+      {children}
+      <audio
+        ref={audioRef}
+        aria-hidden
+        preload="none"
+        onPlay={() => update({ isPlaying: true, failed: false })}
+        onPause={(event) =>
+          update({
+            isPlaying: false,
+            positionMs: event.currentTarget.currentTime * 1000,
+          })
+        }
+        onLoadedMetadata={(event) => {
+          const length = event.currentTarget.duration;
+          if (Number.isFinite(length)) update({ durationMs: length * 1000 });
+        }}
+        onTimeUpdate={(event) => update({ positionMs: event.currentTarget.currentTime * 1000 })}
+        onEnded={() => update({ isPlaying: false, positionMs: 0 })}
+        onError={() => update({ isPlaying: false, failed: true })}
+      />
+      <MiniPlayer />
+    </PlayerContext.Provider>
+  );
+}

@@ -71,11 +71,13 @@ function send(
 export function AudioUpload({
   trackId,
   trackTitle,
+  artworkUrl,
   audio,
   highlight,
 }: {
   trackId: string;
   trackTitle: string;
+  artworkUrl: string | null;
   audio: TrackAudioView | null;
   highlight: { seconds: number; label: string } | null;
 }) {
@@ -117,6 +119,8 @@ export function AudioUpload({
           <WaveformPlayer
             // A new file is a new player, with its own position and length.
             key={audio.id}
+            trackId={trackId}
+            artworkUrl={artworkUrl}
             src={`/api/tracks/${trackId}/audio?v=${audio.id}`}
             title={trackTitle}
             peaks={audio.peaks}

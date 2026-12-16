@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
+import type { PlayerQueueTrack } from "@/server/domain/audio-queue";
 import { EmptyState } from "@/components/pixel/empty-state";
 import { TrackArtwork } from "@/components/track-artwork";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +42,21 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
     membership.workspaceId,
     tracks.map((track) => track.id),
   );
+  const queue = tracks.flatMap<PlayerQueueTrack>((track) => {
+    const audio = audioByTrack.get(track.id);
+    if (!audio) return [];
+    return [
+      {
+        id: track.id,
+        href: `/tracks/${track.id}`,
+        src: `/api/tracks/${track.id}/audio?v=${audio.id}`,
+        title: track.title,
+        artworkUrl: track.artworkUrl,
+        peaks: audio.peaks,
+        durationMs: audio.durationMs,
+      },
+    ];
+  });
 
   return (
     <section
@@ -91,10 +107,13 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                   </div>
                   {audio ? (
                     <WaveformPlayer
+                      trackId={track.id}
+                      artworkUrl={track.artworkUrl}
                       src={`/api/tracks/${track.id}/audio?v=${audio.id}`}
                       title={track.title}
                       peaks={audio.peaks}
                       durationMs={audio.durationMs}
+                      queue={queue}
                       size="compact"
                     />
                   ) : (

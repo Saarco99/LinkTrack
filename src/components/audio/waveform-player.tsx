@@ -12,7 +12,10 @@ import {
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { PixelIcon } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
-import { barHeights, formatPlayTime } from "@/server/domain/audio";
+import { formatPlayTime } from "@/server/domain/audio";
+import { SharedWaveformPlayer } from "./shared-waveform-player";
+import { useOptionalAppPlayer, type PlayerQueueTrack } from "./player-context";
+import { WaveformCanvas } from "./waveform-canvas";
 
 /** Hooks for listen tracking; positions and lengths in milliseconds. */
 export interface PlaybackEvents {
@@ -23,10 +26,13 @@ export interface PlaybackEvents {
   onEnded?: () => void;
 }
 
-interface WaveformPlayerProps extends PlaybackEvents {
+export interface WaveformPlayerProps extends PlaybackEvents {
   src: string;
   title: string;
   peaks: readonly number[] | null;
+  trackId?: string;
+  artworkUrl?: string | null;
+  queue?: readonly PlayerQueueTrack[];
   /** Known up front for uploads, so the player shows the length before loading. */
   durationMs: number | null;
   size?: "compact" | "full";
@@ -36,72 +42,21 @@ interface WaveformPlayerProps extends PlaybackEvents {
   className?: string;
 }
 
-// Pixel cells: each bar is a stack of square cells, matching the pixel type.
-const BAR_WIDTH = 3;
-const BAR_GAP = 1;
-const CELL = BAR_WIDTH + BAR_GAP;
 const SEEK_STEP_MS = 5000;
 
 // One track plays at a time across every player on the page.
 let playing: HTMLAudioElement | null = null;
 
-function cssColor(element: Element, name: string, fallback: string): string {
-  return getComputedStyle(element).getPropertyValue(name).trim() || fallback;
+export function WaveformPlayer({ ...props }: WaveformPlayerProps) {
+  const player = useOptionalAppPlayer();
+  return player ? (
+    <SharedWaveformPlayer {...props} player={player} />
+  ) : (
+    <StandaloneWaveformPlayer {...props} />
+  );
 }
 
-/**
- * Pixel bars: square cells above a centre line and a fainter reflection
- * below, coloured up to the play position and the hover position.
- */
-function draw(
-  canvas: HTMLCanvasElement,
-  peaks: readonly number[] | null,
-  progress: number,
-  hover: number | null,
-) {
-  const ratio = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  if (width === 0 || height === 0) return;
-  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-  }
-  const context = canvas.getContext("2d");
-  if (!context) return;
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.clearRect(0, 0, width, height);
-
-  const played = cssColor(canvas, "--waveform-played", "#f97316");
-  const unplayed = cssColor(canvas, "--waveform-unplayed", "#737373");
-  const hovered = cssColor(canvas, "--waveform-hover", "#fdba74");
-  const step = BAR_WIDTH + BAR_GAP;
-  const bars = barHeights(peaks, Math.floor((width + BAR_GAP) / step));
-  // Whole cells only, so every bar lines up on the same pixel grid.
-  const topCells = Math.floor((height * 0.7) / CELL);
-  const bottomCells = Math.floor((height - topCells * CELL - 1) / CELL);
-  const top = topCells * CELL;
-
-  bars.forEach((bar, index) => {
-    const x = index * step;
-    const at = (x + BAR_WIDTH / 2) / width;
-    context.fillStyle =
-      at <= progress ? played : hover !== null && at <= hover ? hovered : unplayed;
-    const up = Math.max(1, Math.round(bar * topCells));
-    const down = Math.round(bar * bottomCells);
-    context.globalAlpha = 1;
-    for (let cell = 1; cell <= up; cell += 1) {
-      context.fillRect(x, top - cell * CELL + BAR_GAP, BAR_WIDTH, BAR_WIDTH);
-    }
-    context.globalAlpha = 0.35;
-    for (let cell = 0; cell < down; cell += 1) {
-      context.fillRect(x, top + 1 + cell * CELL, BAR_WIDTH, BAR_WIDTH);
-    }
-  });
-  context.globalAlpha = 1;
-}
-
-export function WaveformPlayer({
+function StandaloneWaveformPlayer({
   src,
   title,
   peaks,
@@ -118,7 +73,6 @@ export function WaveformPlayer({
 }: WaveformPlayerProps) {
   const t = useTranslations("player");
   const audioRef = useRef<HTMLAudioElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const draggingRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
@@ -128,20 +82,6 @@ export function WaveformPlayer({
 
   const durationMs = knownDurationMs ?? loadedDurationMs ?? 0;
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    draw(canvas, peaks, progress, hover);
-  }, [peaks, progress, hover]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const observer = new ResizeObserver(() => draw(canvas, peaks, progress, hover));
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [peaks, progress, hover]);
 
   // Smooth progress while playing; timeupdate alone ticks only about 4 times a second.
   useEffect(() => {
@@ -287,10 +227,11 @@ export function WaveformPlayer({
             onKeyDown={onKeyDown}
             className="relative cursor-pointer touch-none rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <canvas
-              ref={canvasRef}
-              aria-hidden
-              className={cn("block w-full", compact ? "h-10" : "h-20")}
+            <WaveformCanvas
+              peaks={peaks}
+              progress={progress}
+              hover={hover}
+              className={compact ? "h-10" : "h-20"}
             />
           </div>
           <div className="flex justify-between font-pixel text-xs text-muted-foreground tabular-nums">

@@ -1109,7 +1109,18 @@
     "position": "Position in {track}",
     "positionText": "{current} of {total}",
     "error": "The audio could not be played. Please try again later.",
-    "bestMoment": "Jump to the best moment ({time})"
+    "bestMoment": "Jump to the best moment ({time})",
+    "miniPlayer": "Mini player",
+    "openTrack": "Open {track}",
+    "previousTrack": "Previous track",
+    "skipBack": "Skip back 10 seconds",
+    "skipForward": "Skip forward 10 seconds",
+    "nextTrack": "Next track",
+    "closeMiniPlayer": "Close mini player",
+    "volume": "Volume",
+    "volumeText": "{percent} percent",
+    "mute": "Mute",
+    "unmute": "Unmute"
   },
   "taglines": {
     "tracks": "your vault..",

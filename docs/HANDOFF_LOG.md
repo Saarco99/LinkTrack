@@ -1,5 +1,13 @@
 # Handoff log
 
+## 2026-12-16 — Floating mini player
+
+- Added one app-wide audio player with an inline controller and fixed neon-purple dock, queue navigation, seeking, volume and mute persistence. The recipient listening page remains standalone.
+- Added queue boundary unit tests and an E2E flow for playback across navigation, controls, persistence and the recipient page. Scoped the existing audio E2E checks to the inline player now that both controls are present.
+- Tests: `pnpm lint`, `pnpm typecheck`, 1,041 unit tests, 168 integration tests, and 35 E2E tests passed (2 opt-in screenshot tests skipped). The opt-in desktop and iPhone 13 mini-player capture tests passed separately; both screenshots were visually checked.
+- Not verified: physical-device rendering.
+- Open questions: none for this task.
+
 ## 2026-12-16 — Auth account emails
 
 - Merged instance mailer, email confirmation, password reset and auth rate limits.

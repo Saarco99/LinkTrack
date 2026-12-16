@@ -123,6 +123,7 @@ async function TrackDetail({
         <AudioUpload
           trackId={track.id}
           trackTitle={track.title}
+          artworkUrl={track.artworkUrl}
           audio={
             audio && {
               id: audio.id,

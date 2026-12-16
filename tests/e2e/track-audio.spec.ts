@@ -44,17 +44,18 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   await expect(page.getByText("This file is not a WAV or MP3.")).toBeVisible();
 
   await fileInput.setInputFiles({ name: "pulse.wav", mimeType: "audio/wav", buffer: pulseWav() });
-  const slider = page.getByRole("slider", { name: "Position in Pulse Test" });
+  const inlinePlayer = page.getByRole("region", { name: "Audio", exact: true });
+  const slider = inlinePlayer.getByRole("slider", { name: "Position in Pulse Test" });
   await expect(slider).toBeVisible();
   await expect(page.getByText("pulse.wav · 0.1 MB")).toBeVisible();
   // The browser decoded the file and saved its waveform with the upload.
   await expect.poll(() => storedPeaks(trackId)).toBe(800);
   await expect(slider).toHaveAttribute("aria-valuetext", "0:00 of 0:08");
 
-  await page.getByRole("button", { name: "Play Pulse Test" }).click();
-  await expect(page.getByRole("button", { name: "Pause Pulse Test" })).toBeVisible();
+  await inlinePlayer.getByRole("button", { name: "Play Pulse Test" }).click();
+  await expect(inlinePlayer.getByRole("button", { name: "Pause Pulse Test" })).toBeVisible();
   await expect(slider).not.toHaveAttribute("aria-valuetext", "0:00 of 0:08", { timeout: 5000 });
-  await page.getByRole("button", { name: "Pause Pulse Test" }).click();
+  await inlinePlayer.getByRole("button", { name: "Pause Pulse Test" }).click();
 
   // Seeking streams only the bytes asked for.
   const ranged = await page.request.get(`/api/tracks/${trackId}/audio`, {
