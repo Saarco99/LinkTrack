@@ -31,6 +31,11 @@ export const listenLink = pgTable(
     expiresAt: timestamp({ withTimezone: true }),
     revokedAt: timestamp({ withTimezone: true }),
     allowDownload: boolean().notNull().default(false),
+    /**
+     * Listening visits with a play that the link allows; null means no limit.
+     * Set per recipient, starting from the campaign's default.
+     */
+    playLimit: integer(),
     // Aggregates, updated with each accepted event. They outlive raw events.
     firstViewedAt: timestamp({ withTimezone: true }),
     lastActivityAt: timestamp({ withTimezone: true }),
@@ -56,6 +61,7 @@ export const listenLink = pgTable(
       "listen_link_counters_check",
       sql`${table.sessions} >= 0 and ${table.plays} >= 0 and ${table.downloads} >= 0 and ${table.listenedMs} >= 0`,
     ),
+    check("listen_link_play_limit_check", sql`${table.playLimit} between 1 and 100`),
   ],
 );
 

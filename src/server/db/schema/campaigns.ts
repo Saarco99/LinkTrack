@@ -40,6 +40,10 @@ export const campaign = pgTable(
     bodyTemplate: text().notNull().default(""),
     linkExpiryDays: integer().notNull(),
     allowDownload: boolean().notNull().default(false),
+    /** Downloads unlock only once the recipient rated the track and commented. */
+    feedbackBeforeDownload: boolean().notNull().default(false),
+    /** Default play limit for new recipients' links; null means no limit. */
+    playLimit: integer(),
     status: campaignStatus().notNull().default("draft"),
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),
@@ -60,6 +64,7 @@ export const campaign = pgTable(
     }),
     index("campaign_workspace_id_archived_at_idx").on(table.workspaceId, table.archivedAt),
     check("campaign_link_expiry_days_check", sql`${table.linkExpiryDays} between 1 and 365`),
+    check("campaign_play_limit_check", sql`${table.playLimit} between 1 and 100`),
   ],
 );
 
