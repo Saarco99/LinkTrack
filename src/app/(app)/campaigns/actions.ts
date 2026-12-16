@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { recordManualReply } from "@/server/repositories/replies";
 import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
@@ -163,5 +164,13 @@ export async function markMessageSentAction(messageId: string): Promise<void> {
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return;
   await markMessageSent(membership.workspaceId, messageId, user.id);
+  refresh();
+}
+
+/** A reply LinkTrack could not see, such as one sent to another inbox. */
+export async function markRepliedAction(messageId: string): Promise<void> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return;
+  await recordManualReply(membership.workspaceId, messageId);
   refresh();
 }

@@ -63,6 +63,17 @@ jobs:
         ports:
           - 1025:1025
           - 8025:8025
+      # IMAP for reply detection (PROJECT_CONTEXT §3.3); authentication off.
+      greenmail:
+        image: greenmail/standalone:2.1.18
+        env:
+          GREENMAIL_OPTS: >-
+            -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0
+            -Dgreenmail.auth.disabled -Dgreenmail.verbose=false
+        ports:
+          - 3025:3025
+          - 3143:3143
+          - 8080:8080
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -71,6 +82,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The image has no shell tools for a health check, so wait from here.
+      - name: Wait for GreenMail
+        run: timeout 60 bash -c 'until curl -sf http://localhost:8080/api/service/readiness; do sleep 1; done'
       - run: pnpm test:integration
 
   e2e:

@@ -27,6 +27,7 @@ import {
   contact,
   message,
   messageTransition,
+  reply,
   track,
   trackAsset,
   workspace,
@@ -109,6 +110,8 @@ export interface CampaignRecipientView {
   body: string | null;
   errorCode: string | null;
   sentAt: Date | null;
+  /** The latest reply, detected in the inbox or logged by hand. */
+  reply: { receivedAt: Date; snippet: string | null; source: "imap" | "manual" } | null;
   /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
   notContactable: NotContactableReason | null;
 }
@@ -609,10 +612,33 @@ export async function listCampaignRecipients(
     workspaceId,
     rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
   );
+  const replies = await latestReplies(
+    workspaceId,
+    rows.map((row) => row.messageId),
+  );
   return rows.map((row) => ({
     ...row,
+    reply: replies.get(row.messageId) ?? null,
     notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
   }));
+}
+
+async function latestReplies(
+  workspaceId: string,
+  messageIds: readonly string[],
+): Promise<Map<string, NonNullable<CampaignRecipientView["reply"]>>> {
+  if (messageIds.length === 0) return new Map();
+  const rows = await db()
+    .selectDistinctOn([reply.messageId], {
+      messageId: reply.messageId,
+      receivedAt: reply.receivedAt,
+      snippet: reply.snippet,
+      source: reply.source,
+    })
+    .from(reply)
+    .where(and(eq(reply.workspaceId, workspaceId), inArray(reply.messageId, [...messageIds])))
+    .orderBy(reply.messageId, desc(reply.receivedAt));
+  return new Map(rows.map(({ messageId, ...latest }) => [messageId, latest]));
 }
 
 /** Removes a recipient whose message has not been approved, or was cancelled. */

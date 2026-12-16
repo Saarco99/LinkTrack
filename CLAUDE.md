@@ -100,7 +100,7 @@ Adding a channel means adding an adapter. It never means changing campaign logic
 
 ```bash
 pnpm install                                   # install deps (pnpm 12, Node 26)
-docker compose -f docker-compose.dev.yml up -d # dev Postgres + Mailpit (set DEV_POSTGRES_PORT if 5432 is taken)
+docker compose -f docker-compose.dev.yml up -d # dev Postgres, Mailpit and GreenMail (set DEV_POSTGRES_PORT if 5432 is taken)
 pnpm dev                                       # web app on http://localhost:3000 (reads .env)
 pnpm worker:dev                                # background worker with reload (separate terminal)
 pnpm db:generate --name <name>                 # generate a SQL migration from schema changes
@@ -126,7 +126,7 @@ docker compose run --rm migrate node dist/auth-reset-password.cjs <email>  # sam
 
 There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.
 
-Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMTP server with a web UI at http://localhost:8025. Mailpit has **no IMAP** (only POP3), so IMAP reply detection needs another test server; see `docs/PROJECT_CONTEXT.md` §3.3. Never send real emails from tests or seeds.
+Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMTP server with a web UI at http://localhost:8025. Mailpit has **no IMAP** (only POP3), so reply detection is tested against **GreenMail** (also in `docker-compose.dev.yml`, IMAP on port 3143); see `docs/PROJECT_CONTEXT.md` §3.3. Never send real emails from tests or seeds.
 
 ## 6. Coding conventions
 

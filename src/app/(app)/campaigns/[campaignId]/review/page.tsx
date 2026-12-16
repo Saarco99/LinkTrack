@@ -25,6 +25,7 @@ import {
   approveMessagesAction,
   cancelMessageAction,
   markMessageSentAction,
+  markRepliedAction,
   reopenMessageAction,
   resetMessageTextAction,
   saveMessageTextAction,
@@ -171,6 +172,7 @@ async function MessageCard({
         <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
           {tStates(recipient.state)}
         </Badge>
+        {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
         {recipient.sentAt ? (
           <span className="text-sm text-muted-foreground">
             {t("sentAt", {
@@ -180,6 +182,23 @@ async function MessageCard({
         ) : null}
       </header>
 
+      {recipient.reply ? (
+        <div className="flex flex-col gap-1 border-s-2 border-success ps-3">
+          <p className="font-pixel text-sm text-success">
+            {t(recipient.reply.source === "manual" ? "repliedByHand" : "replied", {
+              date: format.dateTime(recipient.reply.receivedAt, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              }),
+            })}
+          </p>
+          {recipient.reply.snippet ? (
+            <blockquote className="text-sm text-muted-foreground">
+              “{recipient.reply.snippet}”
+            </blockquote>
+          ) : null}
+        </div>
+      ) : null}
       {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
         <p className="text-sm text-destructive">
           {t(`notContactable.${recipient.notContactable}`)}
@@ -219,6 +238,18 @@ async function MessageCard({
           <form action={cancelMessageAction.bind(null, recipient.messageId)}>
             <Button type="submit" variant="outline" size="sm">
               {t("cancel")}
+            </Button>
+          </form>
+        ) : null}
+        {recipient.state === "sent" && recipient.reply === null ? (
+          <form action={markRepliedAction.bind(null, recipient.messageId)}>
+            <Button
+              type="submit"
+              variant="outline"
+              size="sm"
+              aria-label={t("markRepliedNamed", { name: recipient.name })}
+            >
+              {t("markReplied")}
             </Button>
           </form>
         ) : null}

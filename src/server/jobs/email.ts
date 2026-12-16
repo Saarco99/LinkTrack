@@ -70,3 +70,9 @@ export async function runSweep(deps: SweepDeps): Promise<number> {
   for (const account of accounts) await deps.scheduleAt(account, deps.now());
   return accounts.length;
 }
+
+/** Per account at most one reply check waiting and one running. */
+export const REPLY_SYNC_QUEUE = "email.replies";
+export const REPLY_SWEEP_QUEUE = "email.replies.sweep";
+/** Replies are not urgent; every five minutes is gentle on the mail server. */
+export const REPLY_SWEEP_SCHEDULE = "*/5 * * * *";

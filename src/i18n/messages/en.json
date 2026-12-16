@@ -552,7 +552,8 @@
       "sent": "Sent",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "awaiting_manual": "Waiting for you"
+      "awaiting_manual": "Waiting for you",
+      "replied": "Replied"
     },
     "stateCount": "{state}: {count, number}",
     "settings": {
@@ -703,7 +704,11 @@
         "link_revoked": "Its listening link was turned off, so it was not sent.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
         "generic": "It was not sent: {reason}"
-      }
+      },
+      "replied": "Replied {date}",
+      "repliedByHand": "Marked as replied {date}",
+      "markReplied": "Mark as replied",
+      "markRepliedNamed": "Mark {name} as replied"
     },
     "presetsButton": "Presets",
     "presets": {

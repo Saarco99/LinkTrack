@@ -33,5 +33,18 @@ services:
       - "127.0.0.1:1025:1025" # SMTP
       - "127.0.0.1:8025:8025" # web UI and API
 
+  # IMAP test server for reply detection, used by `pnpm test:integration`
+  # (PROJECT_CONTEXT §3.3). Authentication is off, so any login works.
+  greenmail:
+    image: greenmail/standalone:2.1.18
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.auth.disabled -Dgreenmail.verbose=false
+    ports:
+      - "127.0.0.1:3025:3025" # SMTP
+      - "127.0.0.1:3143:3143" # IMAP
+      - "127.0.0.1:8180:8080" # API (readiness)
+
 volumes:
   postgres-dev:

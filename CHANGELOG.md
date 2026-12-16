@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Reply tracking. Every five minutes the worker reads the headers of new emails in your connected inbox (read-only, nothing is marked as read). An email that answers one of your promos is saved with a short preview of the recipient's own words; other mail is never stored. The campaign page shows a green "Replied" badge, and you can mark a reply by hand when it came in somewhere else.
 - Real email sending. Approving a message sends it from your own email account, one at a time with a random gap and a daily cap, through the background worker. Each email gets its private listening link and an opt-out at the moment it goes out. The review page shows how many are sent and waiting, why sending paused (for example a refused password), and lets you mark an email as sent when a broken connection leaves it uncertain. Nothing is ever sent twice on its own.
 - Project foundation: Next.js App Router with strict TypeScript, Tailwind CSS and shadcn/ui (dark theme, RTL-ready).
 - PostgreSQL schema with Drizzle ORM and the first migration: auth tables, workspaces and workspace membership.

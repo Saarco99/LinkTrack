@@ -108,7 +108,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full setup. In short:
 npm install -g pnpm@12
 pnpm install
 cp .env.example .env                              # fill in AUTH_SECRET and ENCRYPTION_KEY
-docker compose -f docker-compose.dev.yml up -d    # Postgres + Mailpit (fake mail server)
+docker compose -f docker-compose.dev.yml up -d    # Postgres, Mailpit (fake mail server) and GreenMail (test inbox)
 pnpm db:migrate
 pnpm dev                                          # http://localhost:3000
 pnpm worker:dev                                   # second terminal

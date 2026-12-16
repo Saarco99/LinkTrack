@@ -1,11 +1,17 @@
 import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
+import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
+import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
 import {
   EMAIL_DISPATCH_QUEUE,
   EMAIL_SWEEP_QUEUE,
   EMAIL_SWEEP_SCHEDULE,
+  REPLY_SWEEP_QUEUE,
+  REPLY_SWEEP_SCHEDULE,
+  REPLY_SYNC_QUEUE,
+  dispatchJobData,
   runDispatch,
   runSweep,
   type DispatchJobData,
@@ -65,5 +71,22 @@ async function registerEmailJobs(boss: PgBoss, logger: Logger): Promise<void> {
       scheduleAt,
       now: () => new Date(),
     });
+  });
+
+  await boss.createQueue(REPLY_SYNC_QUEUE, { policy: "stately" });
+  await boss.createQueue(REPLY_SWEEP_QUEUE);
+  await boss.schedule(REPLY_SWEEP_QUEUE, REPLY_SWEEP_SCHEDULE, {});
+  await boss.work(REPLY_SWEEP_QUEUE, async () => {
+    for (const account of await listReplyAccounts()) {
+      await boss.send(REPLY_SYNC_QUEUE, account, { singletonKey: account.accountId });
+    }
+  });
+  await boss.work(REPLY_SYNC_QUEUE, async ([job]) => {
+    if (!job) return;
+    const { workspaceId, accountId } = dispatchJobData.parse(job.data);
+    const result = await syncReplies(workspaceId, accountId);
+    if (result.kind === "synced" && result.found > 0) {
+      logger.info("replies found", { found: result.found });
+    }
   });
 }
