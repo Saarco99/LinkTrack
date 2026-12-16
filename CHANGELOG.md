@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Opening an email confirmation link no longer signs the artist in. They sign in next, so an account with two-factor authentication is always asked for its code.
+- Accounts created before email confirmation existed are marked confirmed (migration `0011_verify_existing_users`), so turning on the instance mailer later does not send their owners through confirmation.
 
 ### Changed
 

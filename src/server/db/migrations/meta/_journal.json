@@ -78,6 +78,13 @@
       "when": 1797421263933,
       "tag": "0010_follow_up_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797424218381,
+      "tag": "0011_verify_existing_users",
+      "breakpoints": true
     }
   ]
 }
