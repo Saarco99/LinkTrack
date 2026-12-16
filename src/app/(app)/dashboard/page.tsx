@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
-import { getHomeSummary } from "@/server/repositories/home";
+import { getHomeSummary, listLatestActivity } from "@/server/repositories/home";
 
 export default async function HomePage() {
   const t = await getTranslations("common");
@@ -19,10 +19,12 @@ export default async function HomePage() {
 
 async function Home() {
   const { user, membership } = await requireMember();
-  const [summary, profile, t] = await Promise.all([
+  const [summary, profile, activity, t, format] = await Promise.all([
     getHomeSummary(membership.workspaceId),
     getArtistProfile(membership.workspaceId),
+    listLatestActivity(membership.workspaceId),
     getTranslations("dashboard"),
+    getFormatter(),
   ]);
   // The artist name from the profile is the one the artist chose to be called.
   const name = profile?.displayName ?? user.name;
@@ -105,6 +107,45 @@ async function Home() {
           </li>
         ))}
       </ul>
+
+      {activity.length > 0 ? (
+        <section aria-labelledby="latest-activity-heading" className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="latest-activity-heading" className="font-pixel text-xl">
+              {t("activity.heading")}
+            </h2>
+            <Link href="/sent" className="text-sm text-primary hover:underline">
+              {t("activity.viewAll")}
+            </Link>
+          </div>
+          <ol className="flex flex-col divide-y divide-border pixel-box border bg-card px-4">
+            {activity.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/sent#${item.messageId}`}
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">
+                      {item.contactName ?? t("activity.unknownContact")}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      {t(`activity.types.${item.type}`)} · {item.trackTitle}
+                    </span>
+                  </span>
+                  <time className="text-xs text-muted-foreground">
+                    {format.dateTime(item.happenedAt, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </time>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
 
       {doneCount < steps.length ? (
         <section

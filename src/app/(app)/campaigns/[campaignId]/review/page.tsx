@@ -173,7 +173,11 @@ async function MessageCard({
   const isDraft = recipient.state === "draft";
 
   return (
-    <article aria-labelledby={headingId} className="flex flex-col gap-3 pixel-box border p-4">
+    <article
+      id={recipient.messageId}
+      aria-labelledby={headingId}
+      className="flex flex-col gap-3 pixel-box border p-4"
+    >
       <header className="flex flex-wrap items-center gap-3">
         <h2 id={headingId} className="font-medium">
           {recipient.name || t("erased")}

@@ -104,6 +104,7 @@
     "dashboard": "Home",
     "campaigns": "Campaigns",
     "tracks": "Tracks",
+    "sent": "Sent",
     "contacts": "Contacts",
     "profile": "Profile",
     "email": "Email",
@@ -141,6 +142,90 @@
         "contacts": "Add contacts",
         "security": "Turn on"
       }
+    },
+    "activity": {
+      "heading": "Latest activity",
+      "viewAll": "View Sent",
+      "unknownContact": "A contact",
+      "types": {
+        "opened": "opened the listening page",
+        "played": "played the track",
+        "feedback": "left feedback",
+        "replied": "replied"
+      }
+    }
+  },
+  "sent": {
+    "title": "Sent",
+    "unknownContact": "Contact removed",
+    "notSent": "Not sent",
+    "empty": "No messages match these filters.",
+    "states": {
+      "draft": "Waiting for you",
+      "approved": "Waiting for you",
+      "queued": "Waiting to send",
+      "sending": "Sending",
+      "sent": "Sent",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "awaiting_manual": "Waiting for you",
+      "waiting_for_you": "Waiting for you",
+      "waiting_to_send": "Waiting to send"
+    },
+    "channels": {
+      "email": "Email",
+      "soundcloud": "SoundCloud",
+      "trackstack": "Trackstack"
+    },
+    "filters": {
+      "label": "Filter messages",
+      "state": "State",
+      "allStates": "All states",
+      "campaign": "Campaign",
+      "allCampaigns": "All campaigns",
+      "track": "Track",
+      "allTracks": "All tracks",
+      "result": "Result",
+      "allResults": "All results",
+      "apply": "Apply",
+      "clear": "Clear filters"
+    },
+    "results": {
+      "not_opened": "Not opened",
+      "played": "Played",
+      "replied": "Replied",
+      "needs_attention": "Needs attention"
+    },
+    "stats": {
+      "sent7": "Sent · 7 days",
+      "sent30": "Sent · 30 days",
+      "openRate": "Opened",
+      "playRate": "Played",
+      "completionRate": "Listened to the end",
+      "feedbackRate": "Feedback",
+      "replyRate": "Replies",
+      "emailsLeft": "Emails left today"
+    },
+    "outcomes": {
+      "opened": "Opened",
+      "plays": "Plays",
+      "depth": "Listen depth",
+      "downloads": "Downloads",
+      "feedback": "Feedback",
+      "reply": "Reply",
+      "replied": "Replied",
+      "no": "—"
+    },
+    "willPlay": {
+      "yes": "Will play",
+      "maybe": "Maybe",
+      "no": "Won't play"
+    },
+    "pagination": {
+      "label": "Sent messages pages",
+      "range": "{start, number}–{end, number} of {total, number}",
+      "previous": "Previous",
+      "next": "Next"
     }
   },
   "security": {
@@ -589,6 +674,23 @@
       "badgeHint": "Usually listens to your promos all the way through",
       "none": "No promos sent to this person yet.",
       "summary": "Got {sent, plural, one {# promo} other {# promos}}, opened {opened}, listened to the end of {finished}."
+    },
+    "timeline": {
+      "heading": "Contact timeline",
+      "empty": "No activity for this contact yet.",
+      "messageState": "Message status: {state}",
+      "opened": "Opened the listening page",
+      "played": "Started playing",
+      "listenDepth": "Listened {percent}%",
+      "downloaded": "Downloaded the track",
+      "feedback": "Left feedback",
+      "feedbackWithRating": "Left feedback · {rating}/5",
+      "replied": "Replied",
+      "willPlay": {
+        "yes": "They said they will play it",
+        "maybe": "They might play it",
+        "no": "They will not play it"
+      }
     },
     "duplicates": {
       "title": "Possible duplicates",
@@ -1134,6 +1236,7 @@
     "listNew": "start a new guest list..",
     "list": "guest list..",
     "campaigns": "promo hq..",
+    "sent": "your paper trail..",
     "campaignNew": "get the record out..",
     "campaign": "promo in progress..",
     "presets": "one-click sends..",

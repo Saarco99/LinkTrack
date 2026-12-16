@@ -1,13 +1,18 @@
 import "server-only";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
   campaign,
+  campaignRecipient,
   channelAccount,
   contact,
+  feedback,
+  listenEvent,
   listenLink,
+  listenSession,
   message,
+  reply,
   track,
 } from "@/server/db/schema";
 
@@ -21,6 +26,15 @@ export interface HomeSummary {
   listeners: number;
   hasProfile: boolean;
   hasEmailAccount: boolean;
+}
+
+export interface HomeActivity {
+  id: string;
+  messageId: string;
+  contactName: string | null;
+  trackTitle: string;
+  type: "opened" | "played" | "feedback" | "replied";
+  happenedAt: Date;
 }
 
 /** The counts on the home page, each scoped to the workspace. */
@@ -57,4 +71,203 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     hasProfile: profiles > 0,
     hasEmailAccount: accounts > 0,
   };
+}
+
+/** The five most recent first-party listening events and replies in a workspace. */
+export async function listLatestActivity(workspaceId: string): Promise<HomeActivity[]> {
+  const database = db();
+  const [listening, feedbackRows, replies] = await Promise.all([
+    database
+      .select({
+        id: listenEvent.id,
+        messageId: message.id,
+        contactName: contact.name,
+        snapshot: campaignRecipient.displayNameSnapshot,
+        trackTitle: track.title,
+        event: listenEvent.type,
+        happenedAt: listenEvent.createdAt,
+      })
+      .from(listenEvent)
+      .innerJoin(
+        listenSession,
+        and(
+          eq(listenSession.workspaceId, listenEvent.workspaceId),
+          eq(listenSession.id, listenEvent.listenSessionId),
+        ),
+      )
+      .innerJoin(
+        listenLink,
+        and(
+          eq(listenLink.workspaceId, listenSession.workspaceId),
+          eq(listenLink.id, listenSession.listenLinkId),
+        ),
+      )
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+          eq(campaignRecipient.id, listenLink.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        message,
+        and(
+          eq(message.workspaceId, campaignRecipient.workspaceId),
+          eq(message.campaignRecipientId, campaignRecipient.id),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .innerJoin(
+        track,
+        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
+      )
+      .leftJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(listenEvent.workspaceId, workspaceId),
+          inArray(listenEvent.type, ["page_view", "play_start"]),
+        ),
+      )
+      .orderBy(desc(listenEvent.createdAt), desc(listenEvent.id))
+      .limit(5),
+    database
+      .select({
+        id: feedback.id,
+        messageId: message.id,
+        contactName: contact.name,
+        snapshot: campaignRecipient.displayNameSnapshot,
+        trackTitle: track.title,
+        happenedAt: feedback.updatedAt,
+      })
+      .from(feedback)
+      .innerJoin(
+        listenLink,
+        and(
+          eq(listenLink.workspaceId, feedback.workspaceId),
+          eq(listenLink.id, feedback.listenLinkId),
+        ),
+      )
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+          eq(campaignRecipient.id, listenLink.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        message,
+        and(
+          eq(message.workspaceId, campaignRecipient.workspaceId),
+          eq(message.campaignRecipientId, campaignRecipient.id),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .innerJoin(
+        track,
+        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
+      )
+      .leftJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(eq(feedback.workspaceId, workspaceId))
+      .orderBy(desc(feedback.updatedAt), desc(feedback.id))
+      .limit(5),
+    database
+      .select({
+        id: reply.id,
+        messageId: message.id,
+        contactName: contact.name,
+        snapshot: campaignRecipient.displayNameSnapshot,
+        trackTitle: track.title,
+        happenedAt: reply.receivedAt,
+      })
+      .from(reply)
+      .innerJoin(
+        message,
+        and(eq(message.workspaceId, reply.workspaceId), eq(message.id, reply.messageId)),
+      )
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .innerJoin(
+        track,
+        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
+      )
+      .leftJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(eq(reply.workspaceId, workspaceId))
+      .orderBy(desc(reply.receivedAt), desc(reply.id))
+      .limit(5),
+  ]);
+  return [
+    ...listening.map((row) => ({
+      id: `event-${row.id}`,
+      messageId: row.messageId,
+      contactName: row.contactName ?? row.snapshot,
+      trackTitle: row.trackTitle,
+      type:
+        row.event === "page_view"
+          ? ("opened" as const)
+          : row.event === "play_start"
+            ? ("played" as const)
+            : ("feedback" as const),
+      happenedAt: row.happenedAt,
+    })),
+    ...feedbackRows.map((row) => ({
+      id: `feedback-${row.id}`,
+      messageId: row.messageId,
+      contactName: row.contactName ?? row.snapshot,
+      trackTitle: row.trackTitle,
+      type: "feedback" as const,
+      happenedAt: row.happenedAt,
+    })),
+    ...replies.map((row) => ({
+      id: `reply-${row.id}`,
+      messageId: row.messageId,
+      contactName: row.contactName ?? row.snapshot,
+      trackTitle: row.trackTitle,
+      type: "replied" as const,
+      happenedAt: row.happenedAt,
+    })),
+  ]
+    .sort((a, b) => b.happenedAt.getTime() - a.happenedAt.getTime())
+    .slice(0, 5);
 }

@@ -1,0 +1,376 @@
+import Link from "next/link";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import type { ReactNode } from "react";
+import { z } from "zod";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { ContactAvatar } from "@/components/contact-avatar";
+import { PageTitle } from "@/components/page-title";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { requireMember } from "@/server/auth/session";
+import type { DeliveryFailureCode } from "@/server/channels/types";
+import { MESSAGE_STATES, type MessageState } from "@/server/domain/message-state";
+import {
+  getSentFilterOptions,
+  getSentStats,
+  listSentMessages,
+  SENT_PAGE_SIZE,
+  type SentFilters,
+  type SentMessageRow,
+} from "@/server/repositories/sent";
+import { markMessageSentAction, reopenMessageAction } from "../campaigns/actions";
+
+const stateSchema = z.enum(MESSAGE_STATES);
+const resultSchema = z.enum(["not_opened", "played", "replied", "needs_attention"]);
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parsePage(value: string | undefined): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 10_000) : 1;
+}
+
+function buildHref(filters: SentFilters, page: number): string {
+  const params = new URLSearchParams();
+  if (filters.state) params.set("state", filters.state);
+  if (filters.campaignId) params.set("campaign", filters.campaignId);
+  if (filters.trackId) params.set("track", filters.trackId);
+  if (filters.result) params.set("result", filters.result);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/sent?${query}` : "/sent";
+}
+
+export default async function SentPage({ searchParams }: PageProps<"/sent">) {
+  const common = await getTranslations("common");
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageTitle tagline="sent">{(await getTranslations("sent"))("title")}</PageTitle>
+      </div>
+      <Suspense fallback={<p className="text-muted-foreground">{common("loading")}</p>}>
+        <SentContent searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchParams">) {
+  const [query, { membership }, t] = await Promise.all([
+    searchParams,
+    requireMember(),
+    getTranslations("sent"),
+  ]);
+  const parsedState = stateSchema.safeParse(first(query.state));
+  const parsedResult = resultSchema.safeParse(first(query.result));
+  const campaign = first(query.campaign);
+  const track = first(query.track);
+  const filters: SentFilters = {
+    page: parsePage(first(query.page)),
+    ...(parsedState.success ? { state: parsedState.data } : {}),
+    ...(campaign && z.uuid().safeParse(campaign).success ? { campaignId: campaign } : {}),
+    ...(track && z.uuid().safeParse(track).success ? { trackId: track } : {}),
+    ...(parsedResult.success ? { result: parsedResult.data } : {}),
+  };
+  const [page, stats, options] = await Promise.all([
+    listSentMessages(membership.workspaceId, filters),
+    getSentStats(membership.workspaceId),
+    getSentFilterOptions(membership.workspaceId),
+  ]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {page.hasPending ? <AutoRefresh active /> : null}
+      <StatsStrip stats={stats} />
+      <form
+        method="get"
+        className="flex flex-wrap items-end gap-3 pixel-box border bg-card p-4"
+        aria-label={t("filters.label")}
+      >
+        <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
+          <span>{t("filters.state")}</span>
+          <select
+            name="state"
+            defaultValue={filters.state ?? ""}
+            className="h-10 border bg-background px-2"
+          >
+            <option value="">{t("filters.allStates")}</option>
+            {MESSAGE_STATES.map((state) => (
+              <option key={state} value={state}>
+                {t(`states.${state}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
+          <span>{t("filters.campaign")}</span>
+          <select
+            name="campaign"
+            defaultValue={filters.campaignId ?? ""}
+            className="h-10 border bg-background px-2"
+          >
+            <option value="">{t("filters.allCampaigns")}</option>
+            {options.campaigns.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
+          <span>{t("filters.track")}</span>
+          <select
+            name="track"
+            defaultValue={filters.trackId ?? ""}
+            className="h-10 border bg-background px-2"
+          >
+            <option value="">{t("filters.allTracks")}</option>
+            {options.tracks.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
+          <span>{t("filters.result")}</span>
+          <select
+            name="result"
+            defaultValue={filters.result ?? ""}
+            className="h-10 border bg-background px-2"
+          >
+            <option value="">{t("filters.allResults")}</option>
+            {(["not_opened", "played", "replied", "needs_attention"] as const).map((result) => (
+              <option key={result} value={result}>
+                {t(`results.${result}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <input type="hidden" name="page" value="1" />
+        <Button type="submit">{t("filters.apply")}</Button>
+        {Object.keys(query).length > 0 ? (
+          <Link href="/sent" className={buttonVariants({ variant: "outline" })}>
+            {t("filters.clear")}
+          </Link>
+        ) : null}
+      </form>
+
+      {page.rows.length === 0 ? (
+        <p className="pixel-box border p-6 text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {page.rows.map((row) => (
+            <li key={row.id}>
+              <SentMessageCard row={row} />
+            </li>
+          ))}
+        </ol>
+      )}
+      {page.pageCount > 1 ? (
+        <nav aria-label={t("pagination.label")} className="flex items-center justify-between gap-4">
+          <span className="text-sm text-muted-foreground">
+            {t("pagination.range", {
+              start: (page.page - 1) * SENT_PAGE_SIZE + 1,
+              end: Math.min(page.page * SENT_PAGE_SIZE, page.total),
+              total: page.total,
+            })}
+          </span>
+          <div className="flex gap-2">
+            <Link
+              aria-disabled={page.page <= 1}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              href={buildHref(filters, Math.max(1, page.page - 1))}
+              tabIndex={page.page <= 1 ? -1 : undefined}
+            >
+              {t("pagination.previous")}
+            </Link>
+            <Link
+              aria-disabled={page.page >= page.pageCount}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              href={buildHref(filters, Math.min(page.pageCount, page.page + 1))}
+              tabIndex={page.page >= page.pageCount ? -1 : undefined}
+            >
+              {t("pagination.next")}
+            </Link>
+          </div>
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+async function StatsStrip({ stats }: { stats: Awaited<ReturnType<typeof getSentStats>> }) {
+  const t = await getTranslations("sent.stats");
+  const items = [
+    { key: "sent7", value: stats.sentLast7Days },
+    { key: "sent30", value: stats.sentLast30Days },
+    { key: "openRate", value: `${stats.openRate}%` },
+    { key: "playRate", value: `${stats.playRate}%` },
+    { key: "completionRate", value: `${stats.completionRate}%` },
+    { key: "feedbackRate", value: `${stats.feedbackRate}%` },
+    { key: "replyRate", value: `${stats.replyRate}%` },
+    { key: "emailsLeft", value: stats.emailsLeftToday },
+  ] as const;
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {items.map(({ key, value }) => (
+        <li
+          key={key}
+          className="pixel-box flex min-h-24 flex-col justify-between border bg-card p-3"
+        >
+          <span className="font-pixel text-xs text-muted-foreground">{t(key)}</span>
+          <span className="font-pixel text-3xl">{value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function SentMessageCard({ row }: { row: SentMessageRow }) {
+  const [t, format] = await Promise.all([getTranslations("sent"), getFormatter()]);
+  const stateKey = visibleState(row.state);
+  const name = row.contactName ?? t("unknownContact");
+  const needsAttention = row.state === "failed" || row.errorCode === "delivery_unknown";
+  const tReview = needsAttention ? await getTranslations("campaigns.review") : null;
+  const feedbackResult = [
+    row.feedbackRating === null ? null : `${row.feedbackRating}/5`,
+    row.feedbackWillPlay ? t(`willPlay.${row.feedbackWillPlay}`) : null,
+  ]
+    .filter((value): value is string => value !== null)
+    .join(" · ");
+  return (
+    <article id={row.id} className="flex flex-col gap-3 pixel-box border bg-card p-4">
+      <header className="flex flex-wrap items-center gap-3">
+        <ContactAvatar url={row.avatarUrl} />
+        <div className="min-w-0 flex-1">
+          {row.contactId ? (
+            <Link href={`/contacts/${row.contactId}`} className="font-medium hover:underline">
+              {name}
+            </Link>
+          ) : (
+            <span className="font-medium">{name}</span>
+          )}
+          <p className="text-sm text-muted-foreground">
+            <Link href={`/tracks/${row.trackId}`} className="hover:underline">
+              {row.trackTitle}
+              {row.trackVersion ? ` (${row.trackVersion})` : ""}
+            </Link>
+            {" · "}
+            <Link
+              href={`/campaigns/${row.campaignId}/review#${row.id}`}
+              className="hover:underline"
+            >
+              {row.campaignName}
+            </Link>
+            {" · "}
+            {t(`channels.${row.channel}`)}
+          </p>
+        </div>
+        <Badge
+          variant={needsAttention ? "destructive" : row.state === "sent" ? "success" : "secondary"}
+        >
+          {t(`states.${stateKey}`)}
+        </Badge>
+        <span className="text-sm text-muted-foreground">
+          {row.sentAt
+            ? format.dateTime(row.sentAt, { dateStyle: "medium", timeStyle: "short" })
+            : t("notSent")}
+        </span>
+      </header>
+
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+        <Result label={t("outcomes.opened")}>
+          {row.firstViewedAt
+            ? format.dateTime(row.firstViewedAt, { dateStyle: "medium" })
+            : t("outcomes.no")}
+        </Result>
+        <Result label={t("outcomes.plays")}>{row.plays}</Result>
+        <Result label={t("outcomes.depth")}>{row.maxDepthPercent}%</Result>
+        <Result label={t("outcomes.downloads")}>{row.downloads}</Result>
+        <Result label={t("outcomes.feedback")}>{feedbackResult || t("outcomes.no")}</Result>
+        <Result label={t("outcomes.reply")}>
+          {row.replySnippet ? (
+            <span className="line-clamp-2" title={row.replySnippet}>
+              {row.replySnippet}
+            </span>
+          ) : row.replyReceivedAt ? (
+            t("outcomes.replied")
+          ) : (
+            t("outcomes.no")
+          )}
+        </Result>
+      </dl>
+
+      {needsAttention ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <p className="text-sm text-destructive">
+            <FailureReason code={row.errorCode} />
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {row.errorCode === "delivery_unknown" ? (
+              <form action={markMessageSentAction.bind(null, row.id)}>
+                <Button type="submit" size="sm">
+                  {tReview?.("markSent")}
+                </Button>
+              </form>
+            ) : null}
+            <form action={reopenMessageAction.bind(null, row.id)}>
+              <Button type="submit" size="sm" variant="outline">
+                {tReview?.("reopen")}
+              </Button>
+            </form>
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+function Result({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words font-medium">{children}</dd>
+    </div>
+  );
+}
+
+const DELIVERY_FAILURES = new Set<string>([
+  "host_not_found",
+  "unreachable",
+  "timeout",
+  "tls_error",
+  "auth_failed",
+  "protocol_error",
+  "connection_lost",
+  "sender_refused",
+  "recipient_refused",
+  "message_refused",
+  "invalid_message",
+  "unexpected",
+] satisfies DeliveryFailureCode[]);
+
+async function FailureReason({ code }: { code: string | null }) {
+  const [tReview, tResults] = await Promise.all([
+    getTranslations("campaigns.review"),
+    getTranslations("emailAccount.results"),
+  ]);
+  if (code === "delivery_unknown") return tReview("failure.delivery_unknown");
+  if (code === "link_revoked") return tReview("failure.link_revoked");
+  if (code === "credentials_unreadable") return tReview("failure.credentials_unreadable");
+  const safeCode =
+    code && DELIVERY_FAILURES.has(code) ? (code as DeliveryFailureCode) : "unexpected";
+  return tReview("failure.generic", { reason: tResults(safeCode) });
+}
+
+function visibleState(state: MessageState): MessageState | "waiting_for_you" | "waiting_to_send" {
+  if (state === "draft" || state === "awaiting_manual") {
+    return "waiting_for_you";
+  }
+  if (state === "approved" || state === "queued") return "waiting_to_send";
+  return state;
+}

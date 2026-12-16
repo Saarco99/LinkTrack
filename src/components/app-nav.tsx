@@ -9,12 +9,14 @@ import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
-type NavKey = "dashboard" | "tracks" | "campaigns" | "contacts" | "profile" | "email" | "security";
+type NavKey =
+  "dashboard" | "tracks" | "campaigns" | "sent" | "contacts" | "profile" | "email" | "security";
 
 const MAIN: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "dashboard", href: "/dashboard", icon: "home" },
   { key: "tracks", href: "/tracks", icon: "disc" },
   { key: "campaigns", href: "/campaigns", icon: "send" },
+  { key: "sent", href: "/sent", icon: "inbox" },
   { key: "contacts", href: "/contacts", icon: "users" },
 ];
 const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
@@ -176,7 +178,7 @@ export function AppNav({ userName }: { userName: string }) {
         aria-label={t("label")}
         className="fixed inset-x-0 bottom-0 z-20 border-t border-sidebar-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-6">
           {TABS.map((item) => {
             const active = item.key === "settings" ? inSettings : isActive(item.href);
             return (

@@ -1,5 +1,13 @@
 # Handoff log
 
+## 2026-12-16 — Sent section
+
+- Added the Sent navigation item and a 50-message paginated list across campaigns, with workspace-scoped delivery, listening, download, feedback and reply data; state, campaign, track and result filters; outcome-rate tiles; daily-cap headroom; and auto-refresh while sending is active.
+- Added plain-language failure details and the existing "It's in my Sent folder" / "Back to draft" actions. Home now links to its five latest outcomes, and contact pages include a newest-first timeline of message transitions, listening milestones, feedback and replies.
+- Tests: lint, typecheck, 1,043 unit tests, 172 integration tests and 36 E2E tests passed. The two opt-in screenshot specs were skipped by the full E2E run.
+- Not verified: physical-device rendering or live-provider data beyond isolated test mail.
+- Open questions: none for this task.
+
 ## 2026-12-16 — Floating mini player
 
 - Added one app-wide audio player with an inline controller and fixed neon-purple dock, queue navigation, seeking, volume and mute persistence. The recipient listening page remains standalone.

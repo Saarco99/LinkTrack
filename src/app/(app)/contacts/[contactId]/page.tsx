@@ -1,7 +1,7 @@
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { ContactAvatar } from "@/components/contact-avatar";
@@ -10,6 +10,10 @@ import { Button } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
 import { NO_WARMTH, type Warmth } from "@/server/domain/contacts/warmth";
+import {
+  getContactTimeline,
+  type ContactTimelineEntry,
+} from "@/server/repositories/contact-timeline";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
 import { eraseContactAction, setContactArchivedAction, updateContactAction } from "../actions";
@@ -61,9 +65,10 @@ async function ContactDetail({
     getTranslations("contacts"),
   ]);
   if (!z.uuid().safeParse(contactId).success) notFound();
-  const [contact, warmth] = await Promise.all([
+  const [contact, warmth, timeline] = await Promise.all([
     getContact(membership.workspaceId, contactId),
     contactWarmth(membership.workspaceId, [contactId]),
+    getContactTimeline(membership.workspaceId, contactId),
   ]);
   if (!contact) notFound();
   const archived = contact.archivedAt !== null;
@@ -102,6 +107,7 @@ async function ContactDetail({
         </Alert>
       ) : null}
       <ListeningSummary warmth={warmth.get(contact.id) ?? NO_WARMTH} />
+      <ContactTimeline items={timeline} />
       <ContactForm
         action={updateContactAction.bind(null, contact.id)}
         initial={formValues(contact)}
@@ -111,6 +117,76 @@ async function ContactDetail({
       />
       <EraseContactForm action={eraseContactAction.bind(null, contact.id)} name={contact.name} />
     </>
+  );
+}
+
+async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry[] }) {
+  const [t, tStates, format] = await Promise.all([
+    getTranslations("contacts.timeline"),
+    getTranslations("campaigns.states"),
+    getFormatter(),
+  ]);
+  const timelineLabel = (item: ContactTimelineEntry): string => {
+    switch (item.kind) {
+      case "message_state":
+        return t("messageState", { state: tStates(item.state) });
+      case "opened":
+      case "played":
+      case "downloaded":
+      case "replied":
+        return t(item.kind);
+      case "listen_depth":
+        return t("listenDepth", { percent: item.depthPercent });
+      case "feedback":
+        return item.rating === null
+          ? t("feedback")
+          : t("feedbackWithRating", { rating: item.rating });
+    }
+  };
+  return (
+    <section aria-labelledby="contact-timeline-heading" className="flex flex-col gap-3">
+      <h2 id="contact-timeline-heading" className="font-pixel text-xl">
+        {t("heading")}
+      </h2>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <ol className="flex flex-col divide-y divide-border pixel-box border bg-card px-4">
+          {items.map((item) => (
+            <li
+              key={item.id}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{timelineLabel(item)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {item.campaignName} · {item.trackTitle}
+                </p>
+                {item.kind === "feedback" && item.comment ? (
+                  <blockquote className="mt-1 text-sm text-muted-foreground">
+                    “{item.comment}”
+                  </blockquote>
+                ) : null}
+                {item.kind === "feedback" && item.willPlay ? (
+                  <p className="text-sm text-muted-foreground">{t(`willPlay.${item.willPlay}`)}</p>
+                ) : null}
+                {item.kind === "replied" && item.snippet ? (
+                  <blockquote className="mt-1 text-sm text-muted-foreground">
+                    “{item.snippet}”
+                  </blockquote>
+                ) : null}
+              </div>
+              <time className="text-xs text-muted-foreground">
+                {format.dateTime(item.happenedAt, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
