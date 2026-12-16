@@ -22,7 +22,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         >
           <NavForMember />
         </Suspense>
-        <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-28 md:px-10 md:py-10">
+        <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-[calc(7rem+var(--mini-player-space,0px))] md:px-10 md:pt-10 md:pb-[calc(2.5rem+var(--mini-player-space,0px))]">
           {children}
         </main>
       </div>

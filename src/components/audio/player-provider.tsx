@@ -57,7 +57,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playCurrent = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !stateRef.current.track) return;
-    audio.play().catch(() => update({ failed: true, isPlaying: false }));
+    audio.play().catch((error: unknown) => {
+      // Pausing or switching tracks before playback starts aborts play(); that is no failure.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      update({ failed: true, isPlaying: false });
+    });
   }, [update]);
 
   const selectTrack = useCallback(

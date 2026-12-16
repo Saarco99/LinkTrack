@@ -44,7 +44,8 @@ export function SharedWaveformPlayer({
     0,
     queueItems.findIndex((item) => item.id === currentTrack.id),
   );
-  const isCurrent = player.track?.id === currentTrack.id;
+  // A replaced upload keeps its track id but gets a new src: that is a different file.
+  const isCurrent = player.track?.id === currentTrack.id && player.track.src === currentTrack.src;
   const isPlaying = isCurrent && player.isPlaying;
   const durationMs = isCurrent ? player.durationMs : (knownDurationMs ?? 0);
   const positionMs = isCurrent ? player.positionMs : 0;

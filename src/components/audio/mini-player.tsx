@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { TrackArtwork } from "@/components/track-artwork";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { PixelIcon } from "@/components/pixel/icons";
@@ -14,12 +14,33 @@ import { WaveformCanvas } from "./waveform-canvas";
 
 const VOLUME_STEP = 0.05;
 const SEEK_STEP_MS = 5000;
+/** Read by the app layout, which pads the page so the player never covers its last buttons. */
+const SPACE_VARIABLE = "--mini-player-space";
+/** Room between the page's last line and the player. */
+const SPACE_GAP_PX = 16;
 
 export function MiniPlayer() {
   const player = useOptionalAppPlayer();
   const t = useTranslations("player");
   const seekRef = useRef<HTMLDivElement>(null);
   const volumeRef = useRef<HTMLDivElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const visible = Boolean(player?.track);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const aside = asideRef.current;
+    if (!visible || !aside) return;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty(SPACE_VARIABLE, `${aside.offsetHeight + SPACE_GAP_PX}px`),
+    );
+    observer.observe(aside);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(SPACE_VARIABLE);
+    };
+  }, [visible]);
+
   if (!player?.track) return null;
 
   const track = player.track;
@@ -38,11 +59,7 @@ export function MiniPlayer() {
     return Math.min(1, Math.max(0, rtl ? 1 - fraction : fraction));
   };
 
-  const setVolumeAt = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (box.width === 0) return;
-    player.setVolume(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)));
-  };
+  const setVolumeAt = (event: PointerEvent<HTMLDivElement>) => player.setVolume(fractionAt(event));
 
   const seekKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
@@ -64,10 +81,11 @@ export function MiniPlayer() {
   };
 
   const volumeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
     const changes: Record<string, number> = {
-      ArrowRight: VOLUME_STEP,
+      [rtl ? "ArrowLeft" : "ArrowRight"]: VOLUME_STEP,
       ArrowUp: VOLUME_STEP,
-      ArrowLeft: -VOLUME_STEP,
+      [rtl ? "ArrowRight" : "ArrowLeft"]: -VOLUME_STEP,
       ArrowDown: -VOLUME_STEP,
       Home: -1,
       End: 1,
@@ -84,6 +102,7 @@ export function MiniPlayer() {
 
   return (
     <aside
+      ref={asideRef}
       role="region"
       aria-label={t("miniPlayer")}
       className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 md:right-8 md:bottom-4 md:left-[calc(15rem+2rem)]"
