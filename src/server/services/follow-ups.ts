@@ -1,4 +1,4 @@
-import { createTranslator } from "next-intl";
+import { createTranslator } from "use-intl/core";
 import { defaultLocale } from "@/i18n/config";
 import messages from "@/i18n/messages/en.json";
 import { logger } from "@/lib/logger";
