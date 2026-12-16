@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createFullTree, createWorkspace } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
-import { campaignRecipient, contact, listenLink, message } from "@/server/db/schema";
+import { campaignRecipient, contact, listenLink, message, reply } from "@/server/db/schema";
 import { getContactTimeline } from "./contact-timeline";
 import { listLatestActivity } from "./home";
 import { getSentStats, listSentMessages } from "./sent";
@@ -107,6 +107,102 @@ describe("sent repository", () => {
     });
   });
 
+  it("counts outcomes once per recipient when follow-ups were sent", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const initialSentAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    const followUpSentAt = new Date(Date.now() - 60 * 60 * 1000);
+    await db()
+      .update(message)
+      .set({ state: "sent", sentAt: initialSentAt })
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, tree.messageId)));
+    await db()
+      .update(listenLink)
+      .set({ firstViewedAt: followUpSentAt, plays: 2 })
+      .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, tree.linkId)));
+
+    const others = await db()
+      .insert(campaignRecipient)
+      .values(
+        ["Jules Example", "Robin Example"].map((name) => ({
+          workspaceId,
+          campaignId: tree.campaignId,
+          channel: "email" as const,
+          displayNameSnapshot: name,
+        })),
+      )
+      .returning({ id: campaignRecipient.id });
+    const [jules, robin] = others;
+    if (!jules || !robin) throw new Error("recipient fixture insert failed");
+    await db()
+      .insert(listenLink)
+      .values(others.map((row) => ({ workspaceId, campaignRecipientId: row.id })));
+    const sentRows = await db()
+      .insert(message)
+      .values([
+        ...[tree.recipientId, jules.id].map((campaignRecipientId) => ({
+          workspaceId,
+          campaignRecipientId,
+          kind: "follow_up" as const,
+          state: "sent" as const,
+          sentAt: followUpSentAt,
+        })),
+        ...[jules.id, robin.id].map((campaignRecipientId) => ({
+          workspaceId,
+          campaignRecipientId,
+          state: "sent" as const,
+          sentAt: initialSentAt,
+        })),
+      ])
+      .returning({
+        id: message.id,
+        kind: message.kind,
+        campaignRecipientId: message.campaignRecipientId,
+      });
+    const idOf = (recipientId: string, kind: "initial" | "follow_up") => {
+      const row = sentRows.find(
+        (item) => item.campaignRecipientId === recipientId && item.kind === kind,
+      );
+      if (!row) throw new Error("sent message fixture missing");
+      return row.id;
+    };
+    await db()
+      .insert(reply)
+      .values({
+        workspaceId,
+        messageId: idOf(jules.id, "follow_up"),
+        source: "manual",
+        receivedAt: new Date(),
+        snippet: "Will play it Friday",
+      });
+
+    expect((await listSentMessages(workspaceId, { page: 1 })).total).toBe(5);
+    const ids = async (result: "played" | "not_opened" | "replied") =>
+      (await listSentMessages(workspaceId, { page: 1, result })).rows.map((row) => row.id).sort();
+    expect(await ids("played")).toEqual([idOf(tree.recipientId, "follow_up")]);
+    expect(await ids("not_opened")).toEqual(
+      [idOf(jules.id, "follow_up"), idOf(robin.id, "initial")].sort(),
+    );
+    expect(await ids("replied")).toEqual(
+      [idOf(tree.recipientId, "follow_up"), idOf(jules.id, "follow_up")].sort(),
+    );
+    const replied = await listSentMessages(workspaceId, { page: 1, result: "replied" });
+    expect(replied.rows.map((row) => row.replySnippet).sort()).toEqual([
+      "Sounds great",
+      "Will play it Friday",
+    ]);
+
+    expect(await getSentStats(workspaceId)).toMatchObject({
+      sentLast7Days: 2,
+      sentLast30Days: 5,
+      openRate: 33,
+      playRate: 33,
+      completionRate: 0,
+      feedbackRate: 33,
+      replyRate: 67,
+    });
+  });
+
   it("shows message transitions and first-party events newest first on the contact timeline", async () => {
     const workspaceId = await createWorkspace();
     const tree = await createFullTree(workspaceId);
@@ -134,6 +230,20 @@ describe("sent repository", () => {
     await createFullTree(await createWorkspace());
     const activity = await listLatestActivity(workspaceId);
     expect(activity).toHaveLength(3);
+    expect(activity.map((item) => item.type).sort()).toEqual(["feedback", "opened", "replied"]);
+    expect(activity.every((item) => item.messageId === tree.messageId)).toBe(true);
+  });
+
+  it("lists each listening event once when the recipient also has a follow-up", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    await db().insert(message).values({
+      workspaceId,
+      campaignRecipientId: tree.recipientId,
+      kind: "follow_up",
+      body: "Just checking in",
+    });
+    const activity = await listLatestActivity(workspaceId);
     expect(activity.map((item) => item.type).sort()).toEqual(["feedback", "opened", "replied"]);
     expect(activity.every((item) => item.messageId === tree.messageId)).toBe(true);
   });

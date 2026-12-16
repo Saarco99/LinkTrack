@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, exists, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -12,6 +13,8 @@ import {
   track,
 } from "@/server/db/schema";
 import type { MessageState } from "@/server/domain/message-state";
+
+const repliedMessage = alias(message, "replied_message");
 
 export interface CampaignReportMessage {
   id: string;
@@ -42,11 +45,24 @@ export async function getCampaignReport(
   campaignId: string,
 ): Promise<CampaignReport | null> {
   const database = db();
+  // A reply to the follow-up counts too: the row stands for the recipient.
   const hasReply = exists(
     database
       .select({ one: sql`1` })
       .from(reply)
-      .where(and(eq(reply.workspaceId, message.workspaceId), eq(reply.messageId, message.id))),
+      .innerJoin(
+        repliedMessage,
+        and(
+          eq(repliedMessage.workspaceId, reply.workspaceId),
+          eq(repliedMessage.id, reply.messageId),
+        ),
+      )
+      .where(
+        and(
+          eq(reply.workspaceId, campaignRecipient.workspaceId),
+          eq(repliedMessage.campaignRecipientId, campaignRecipient.id),
+        ),
+      ),
   );
   const rows = await database
     .select({
