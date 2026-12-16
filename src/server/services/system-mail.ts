@@ -10,9 +10,9 @@ import type { AutomaticChannelAdapter } from "@/server/channels/types";
 const log = logger.child({ component: "system-mail" });
 
 /**
- * The instance's own mailbox, used only for account emails (address
- * confirmation, password reset). Artists' promos never go through it: they
- * leave from each artist's own account. Null when the instance has none.
+ * The instance's own mailbox, used for account emails and artist digests.
+ * Artists' promos never go through it: they leave from each artist's own
+ * account. Null when the instance has none.
  */
 export function systemMailAccount(config: Env): SmtpAccount | null {
   if (!config.SYSTEM_SMTP_HOST || !config.SYSTEM_MAIL_FROM) return null;
@@ -40,6 +40,17 @@ export type AccountEmail =
   | { kind: "reset"; name: string; url: string }
   | { kind: "existingAccount"; name: string; signInUrl: string; resetUrl: string };
 
+export interface DailyDigestEmail {
+  name: string;
+  date: string;
+  opens: number;
+  plays: number;
+  feedback: number;
+  replies: number;
+}
+
+export type SystemEmailKind = AccountEmail["kind"] | "dailyDigest";
+
 /** Plain text, like the promos: no HTML, images or tracking. */
 export function composeAccountEmail(email: AccountEmail): { subject: string; body: string } {
   const t = createTranslator({ locale: defaultLocale, messages, namespace: "accountEmails" });
@@ -66,13 +77,47 @@ export function composeAccountEmail(email: AccountEmail): { subject: string; bod
   }
 }
 
+/** A plain-text summary of the previous UTC day, with no tracking links. */
+export function composeDailyDigestEmail(email: DailyDigestEmail): {
+  subject: string;
+  body: string;
+} {
+  const t = createTranslator({ locale: defaultLocale, messages, namespace: "dailyDigest" });
+  const date = new Intl.DateTimeFormat(defaultLocale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(`${email.date}T00:00:00.000Z`));
+  return {
+    subject: t("subject", { date }),
+    body: [
+      t("greeting", { name: email.name }),
+      t("intro", { date }),
+      "",
+      t("opens", { count: email.opens }),
+      t("plays", { count: email.plays }),
+      t("feedback", { count: email.feedback }),
+      t("replies", { count: email.replies }),
+      "",
+      t("footer"),
+    ].join("\n"),
+  };
+}
+
+function safeDisplayName(value: string): string {
+  return value
+    .replace(/[\r\n]+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
 /**
- * Sends one account email and reports whether the server accepted it. Never
- * throws and never logs the address or the link, which carries a token.
+ * Sends one system email and reports whether the server accepted it. Never
+ * throws and never logs the address or message content.
  */
-export async function sendAccountEmail(
+export async function sendSystemEmail(
   to: { address: string; name: string },
-  email: AccountEmail,
+  email: { subject: string; body: string },
+  kind: SystemEmailKind,
   deps: {
     account?: SmtpAccount | null;
     adapterFor?: (account: SmtpAccount) => AutomaticChannelAdapter;
@@ -81,30 +126,48 @@ export async function sendAccountEmail(
   const account = deps.account === undefined ? systemMailAccount(env()) : deps.account;
   if (!account) return false;
   const adapterFor = deps.adapterFor ?? ((settings) => new EmailSmtpAdapter(settings));
-  // A display name is free text from the sign-up form; a line break in it
-  // would make the adapter refuse the message.
-  const name = to.name
-    .replace(/[\r\n]+/g, " ")
-    .trim()
-    .slice(0, 200);
+  const name = safeDisplayName(to.name);
   try {
     const outcome = await adapterFor(account).send({
       messageId: randomUUID(),
       to: name === "" ? { address: to.address } : { address: to.address, name },
-      ...composeAccountEmail({ ...email, name }),
+      ...email,
     });
     if (outcome.kind === "sent") {
-      log.info("account email sent", { kind: email.kind });
+      log.info(kind === "dailyDigest" ? "daily digest email sent" : "account email sent", {
+        kind,
+      });
       return true;
     }
-    log.warn("account email not sent", {
-      kind: email.kind,
+    log.warn(kind === "dailyDigest" ? "daily digest email not sent" : "account email not sent", {
+      kind,
       outcome: outcome.kind,
       code: outcome.code,
     });
     return false;
   } catch (error) {
-    log.error("account email failed", { kind: email.kind, error });
+    log.error(kind === "dailyDigest" ? "daily digest email failed" : "account email failed", {
+      kind,
+      error,
+    });
     return false;
   }
+}
+
+/** Sends an account email through the shared, redacted system-mail path. */
+export function sendAccountEmail(
+  to: { address: string; name: string },
+  email: AccountEmail,
+  deps: {
+    account?: SmtpAccount | null;
+    adapterFor?: (account: SmtpAccount) => AutomaticChannelAdapter;
+  } = {},
+): Promise<boolean> {
+  const name = safeDisplayName(to.name);
+  return sendSystemEmail(
+    { address: to.address, name },
+    composeAccountEmail({ ...email, name }),
+    email.kind,
+    deps,
+  );
 }

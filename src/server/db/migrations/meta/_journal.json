@@ -64,6 +64,13 @@
       "when": 1797407559306,
       "tag": "0008_inbox_deliverability",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797411105888,
+      "tag": "0009_daily_digest",
+      "breakpoints": true
     }
   ]
 }

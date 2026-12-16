@@ -21,6 +21,7 @@ import {
   deliverabilitySettingsSchema,
   UNSUBSCRIBE_URL_PLACEHOLDER,
 } from "@/server/domain/deliverability-settings";
+import { dailyDigestPreferenceSchema } from "@/server/domain/daily-digest";
 import { getEmailAccount, saveEmailAccount } from "@/server/repositories/channel-accounts";
 import {
   sendTestEmail,
@@ -28,6 +29,7 @@ import {
   type AccountProblem,
 } from "@/server/services/email-account";
 import { saveDeliverabilitySettings } from "@/server/repositories/deliverability-settings";
+import { saveDailyDigestPreference } from "@/server/repositories/daily-digest";
 import { checkSenderDns, type SenderDnsCheck } from "@/server/services/sender-dns";
 
 export async function saveEmailAccountAction(
@@ -204,4 +206,17 @@ export async function checkSenderDnsAction(
   const account = await getEmailAccount(membership.workspaceId);
   if (!account) return { status: "error", error: "noAccount" };
   return { status: "checked", result: await checkSenderDns(account.fromEmail) };
+}
+
+export async function saveDailyDigestAction(formData: FormData): Promise<void> {
+  const { user, membership } = await requireMember();
+  const parsed = dailyDigestPreferenceSchema.safeParse(formData.get("enabled"));
+  if (!parsed.success) throw new Error("invalid daily digest preference");
+  const saved = await saveDailyDigestPreference(
+    membership.workspaceId,
+    user.id,
+    parsed.data === "on",
+  );
+  if (!saved) throw new Error("daily digest workspace was not found");
+  refresh();
 }

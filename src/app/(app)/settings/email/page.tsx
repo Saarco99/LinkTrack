@@ -14,6 +14,8 @@ import { EmailAccountForm, type EmailAccountFormValues } from "./email-account-f
 import { GuidedEmailForm } from "./guided-email-form";
 import { getWorkspaceOptOutLine } from "@/server/repositories/deliverability-settings";
 import { DeliverabilitySettingsForm } from "./deliverability-settings-form";
+import { getDailyDigestPreference } from "@/server/repositories/daily-digest";
+import { DailyDigestSettings } from "./daily-digest-settings";
 
 export default async function EmailSettingsPage({ searchParams }: PageProps<"/settings/email">) {
   const t = await getTranslations();
@@ -56,20 +58,28 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
     searchParams,
     getTranslations("emailAccount.guided"),
   ]);
-  const account = await getEmailAccount(membership.workspaceId);
-  const optOutLine = await getWorkspaceOptOutLine(membership.workspaceId);
+  const [account, optOutLine, dailyDigestEnabled] = await Promise.all([
+    getEmailAccount(membership.workspaceId),
+    getWorkspaceOptOutLine(membership.workspaceId),
+    getDailyDigestPreference(membership.workspaceId),
+  ]);
+  if (dailyDigestEnabled === null) throw new Error("workspace daily digest setting is missing");
+  const digestSettings = <DailyDigestSettings enabled={dailyDigestEnabled} />;
   const preset = account ? presetOf(account.smtp) : null;
   const setup = typeof params.setup === "string" ? params.setup : null;
   // A saved account shows as a card until the artist chooses to change it.
   if (account && setup === null) {
     if (optOutLine === null) throw new Error("workspace opt-out wording is missing");
     return (
-      <ConnectedEmail
-        account={account}
-        provider={preset}
-        ownAddress={user.email}
-        optOutLine={optOutLine}
-      />
+      <>
+        <ConnectedEmail
+          account={account}
+          provider={preset}
+          ownAddress={user.email}
+          optOutLine={optOutLine}
+        />
+        {digestSettings}
+      </>
     );
   }
   // The simple setup unless asked for, or the saved account uses custom servers.
@@ -96,19 +106,23 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
             {t("backToGuided")}
           </Link>
         </div>
+        {digestSettings}
       </>
     );
   }
   return (
-    <GuidedEmailForm
-      initial={{
-        provider: preset ?? (detected && detected !== "outlook" ? detected : ""),
-        fromName: account?.fromName ?? user.name,
-        fromEmail: account?.fromEmail ?? user.email,
-      }}
-      passwordSaved={account !== null}
-      canCancel={account !== null}
-    />
+    <>
+      <GuidedEmailForm
+        initial={{
+          provider: preset ?? (detected && detected !== "outlook" ? detected : ""),
+          fromName: account?.fromName ?? user.name,
+          fromEmail: account?.fromEmail ?? user.email,
+        }}
+        passwordSaved={account !== null}
+        canCancel={account !== null}
+      />
+      {digestSettings}
+    </>
   );
 }
 

@@ -1148,7 +1148,26 @@
         "missing": "not found",
         "error": "could not check"
       }
+    },
+    "dailyDigest": {
+      "title": "Daily digest",
+      "description": "A once-a-day plain-text email with yesterday's listening activity and replies.",
+      "enabled": "Daily digest is on.",
+      "disabled": "Daily digest is off.",
+      "deliveryNote": "When enabled and instance email is configured, it arrives around 9:00 UTC. No activity means you still get a digest with zero totals.",
+      "turnOn": "Turn daily digest on",
+      "turnOff": "Turn daily digest off"
     }
+  },
+  "dailyDigest": {
+    "subject": "Yesterday on LinkTrack — {date}",
+    "greeting": "Hi {name},",
+    "intro": "Here's what happened on your listening pages yesterday ({date}):",
+    "opens": "Opens: {count}",
+    "plays": "Plays: {count}",
+    "feedback": "Feedback: {count}",
+    "replies": "Replies: {count}",
+    "footer": "This is your daily LinkTrack digest. You can turn it off in Email settings."
   },
   "deliverability": {
     "title": "Inbox check",

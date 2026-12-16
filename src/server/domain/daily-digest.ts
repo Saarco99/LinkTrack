@@ -1,0 +1,22 @@
+import { z } from "zod";
+
+export const dailyDigestPreferenceSchema = z.enum(["on", "off"]);
+
+export interface DailyDigestActivity {
+  opens: number;
+  plays: number;
+  feedback: number;
+  replies: number;
+}
+
+export interface DailyDigestDeliveryResult {
+  sent: number;
+  failed: number;
+}
+
+/** Returns the previous complete UTC calendar day. */
+export function previousUtcDay(now: Date): { date: string; start: Date; end: Date } {
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+  return { date: start.toISOString().slice(0, 10), start, end };
+}

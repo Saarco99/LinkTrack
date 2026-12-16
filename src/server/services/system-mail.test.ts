@@ -6,7 +6,13 @@ import type {
   OutgoingMessage,
   SendOutcome,
 } from "@/server/channels/types";
-import { composeAccountEmail, sendAccountEmail, systemMailAccount } from "./system-mail";
+import {
+  composeAccountEmail,
+  composeDailyDigestEmail,
+  sendAccountEmail,
+  sendSystemEmail,
+  systemMailAccount,
+} from "./system-mail";
 
 const required = {
   DATABASE_URL: "postgres://linktrack:linktrack@localhost:5432/linktrack",
@@ -130,5 +136,44 @@ describe("sendAccountEmail", () => {
       ),
     ).toBe(false);
     expect(off.sent).toHaveLength(0);
+  });
+});
+
+describe("daily digest email", () => {
+  it("composes a plain-text summary with the previous day's totals", () => {
+    const email = composeDailyDigestEmail({
+      name: "Nova",
+      date: "2026-12-15",
+      opens: 3,
+      plays: 2,
+      feedback: 1,
+      replies: 4,
+    });
+
+    expect(email.subject).toContain("Yesterday on LinkTrack");
+    expect(email.body).toContain("Hi Nova,");
+    expect(email.body).toContain("Opens: 3");
+    expect(email.body).toContain("Plays: 2");
+    expect(email.body).toContain("Feedback: 1");
+    expect(email.body).toContain("Replies: 4");
+    expect(email.body).not.toContain("http");
+    expect(email.body).not.toContain("<");
+  });
+
+  it("sends through the instance adapter with a sanitized display name", async () => {
+    const { sent, adapterFor } = recordingAdapter({ kind: "sent", providerMessageId: "<x>" });
+    const accepted = await sendSystemEmail(
+      { address: "nova@example.com", name: "Nova\r\nBcc: other@example.com" },
+      { subject: "Digest", body: "Yesterday's activity" },
+      "dailyDigest",
+      { account, adapterFor },
+    );
+
+    expect(accepted).toBe(true);
+    expect(sent[0]?.to).toEqual({
+      address: "nova@example.com",
+      name: "Nova Bcc: other@example.com",
+    });
+    expect(sent[0]?.subject).toBe("Digest");
   });
 });

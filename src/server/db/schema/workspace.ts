@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -28,6 +29,7 @@ export const workspace = pgTable(
     /** Optional postal address added to the email footer when set. */
     mailingAddress: text(),
     optOutLine: text().notNull().default("Not for you? Let me know here:\n{{unsubscribe_url}}"),
+    dailyDigestEnabled: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

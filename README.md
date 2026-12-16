@@ -12,12 +12,13 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Contacts:** CSV import, lists, genres, tags, duplicate review and merge, SoundCloud profile pictures, and warmth based on first-party listening activity.
 - **Email campaigns:** reusable presets, merge fields, a personal message for each recipient, a preview, and explicit approval before sending.
 - **Careful email delivery:** messages send one at a time from the artist's SMTP account, with pacing, a daily cap and retry protection. Replies are detected through IMAP or can be marked by hand.
+- **Daily digest:** artists can opt in to one plain-text email with the previous day's first-party opens, plays, feedback and replies. It uses the instance mailer when configured and is off by default.
 - **Inbox check:** a live checklist points out known promotion and spam signals and suggests personal fixes. Providers keep their exact rules private, so it is not a placement guarantee.
 - **Private listening pages:** a unique link per recipient, first-party open and playback activity, listening depth, feedback and "Will you play it?" choices. Links can expire or be revoked; play limits and feedback-before-download are available.
 - **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
 
-Email is the only delivery channel currently implemented. SoundCloud and Trackstack assisted sending, contact timelines and campaign reports are still planned. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.
+Email is the only delivery channel currently implemented. SoundCloud and Trackstack assisted sending and campaign reports are still planned. Sent includes the contact timeline. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.
 
 ## Screenshots
 
@@ -103,10 +104,11 @@ flowchart LR
   Worker[Background worker] <--> DB
   Web -->|account mail| SMTP[SMTP provider]
   Worker -->|approved promo email| SMTP
+  Worker -->|opt-in daily digest| SMTP
   Worker -->|reply checks| IMAP[Artist IMAP inbox]
 ```
 
-The web app handles the UI and authenticated actions. A separate worker sends approved email, checks replies and runs scheduled jobs. Postgres stores application data and the pg-boss queue. Artists' promo email is sent from each artist's own account; the optional instance mailer is only for account confirmation and recovery.
+The web app handles the UI and authenticated actions. A separate worker sends approved email, checks replies and runs scheduled jobs. Postgres stores application data and the pg-boss queue. Artists' promo email is sent from each artist's own account; the optional instance mailer sends account confirmation, recovery and opted-in daily digests.
 
 ## Privacy and safety
 
@@ -114,6 +116,7 @@ The web app handles the UI and authenticated actions. A separate worker sends ap
 - LinkTrack does not automate SoundCloud, Instagram or Trackstack messaging or use private APIs.
 - Listening links are random, per recipient, revocable and expirable. Downloads are off by default.
 - Opt-outs are enforced across channels, and personal data is minimized.
+- Daily digests are opt-in, aggregate first-party counts only, and use the instance mailer only when it is configured.
 - Listening pages use first-party tracking only and disclose it to recipients. There are no third-party analytics trackers.
 - Self-hosters control the data and are responsible for their instance, backups and legal obligations. LinkTrack's maintainers receive no instance data.
 - If a recipient uses the SoundCloud player, SoundCloud receives the request and can see the recipient's IP address; the listening-page notice explains this.

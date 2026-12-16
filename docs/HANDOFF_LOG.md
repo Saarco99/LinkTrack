@@ -1,5 +1,13 @@
 # Handoff log
 
+## 2026-12-16 — Daily digest
+
+- Added the workspace-scoped daily digest preference (off by default), previous-UTC-day activity counts, plain-text instance-mail composition, and a 09:00 UTC pg-boss schedule registered only when the instance mailer is configured.
+- Added the opt-in control to Email settings, tests for the UTC window, job, mail composition and workspace-scoped queries, plus documentation for the instance mailer's expanded role.
+- Tests: `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,075 passed), `pnpm test:integration` (179 passed), `pnpm test:e2e` (37 passed; 2 opt-in screenshot specs skipped), `pnpm format:check`, and `git diff --check`.
+- Not verified: daily digest delivery through a live SMTP provider or physical-device rendering.
+- Open questions: the hosted instance's mail provider remains undecided.
+
 ## 2026-12-16 — Send your first track
 
 - Replaced the generic Home checklist with a five-step first-send guide for adding a track, connecting email, adding a contact, writing a message, and reviewing/approving it. Each step links to its next action and checks workspace data; the guide hides after the first sent message.

@@ -2,8 +2,16 @@ import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
+import { sendDailyDigests } from "@/server/services/daily-digest";
 import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
+import { systemMailEnabled } from "@/server/services/system-mail";
+import {
+  DAILY_DIGEST_QUEUE,
+  DAILY_DIGEST_SCHEDULE,
+  runDailyDigest,
+  type DailyDigestJobData,
+} from "./daily-digest";
 import {
   EMAIL_DISPATCH_QUEUE,
   EMAIL_SWEEP_QUEUE,
@@ -46,6 +54,25 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
   await boss.send(HEALTH_QUEUE, { trigger: "startup" } satisfies HealthJobData);
 
   await registerEmailJobs(boss, deps.logger);
+  if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);
+}
+
+async function registerDailyDigestJob(boss: PgBoss, logger: Logger): Promise<void> {
+  await boss.createQueue(DAILY_DIGEST_QUEUE);
+  await boss.schedule(
+    DAILY_DIGEST_QUEUE,
+    DAILY_DIGEST_SCHEDULE,
+    { trigger: "schedule" } satisfies DailyDigestJobData,
+    { tz: "UTC" },
+  );
+  await boss.work(DAILY_DIGEST_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runDailyDigest(job.data, {
+      send: sendDailyDigests,
+      now: () => new Date(),
+      logger: logger.child({ job: DAILY_DIGEST_QUEUE, jobId: job.id }),
+    });
+  });
 }
 
 async function registerEmailJobs(boss: PgBoss, logger: Logger): Promise<void> {
