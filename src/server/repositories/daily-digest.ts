@@ -1,11 +1,12 @@
 import "server-only";
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, countDistinct, eq, gte, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   auditLog,
   digestDelivery,
   feedback,
   listenEvent,
+  listenSession,
   reply,
   user,
   workspace,
@@ -125,23 +126,42 @@ export async function finishDailyDigest(
     );
 }
 
-/** Counts first-party activity only within the requested UTC window and workspace. */
+/**
+ * Counts first-party activity in one workspace for the window [start, end).
+ * The digest passes one whole UTC day (midnight to midnight UTC, whatever the
+ * workspace's timezone), so the totals match the date the email names.
+ *
+ * - opens: listening links opened that day, each link once however often
+ *   the recipient came back;
+ * - plays: listening sessions that started playing (one per session);
+ * - feedback: feedback first given that day (a later edit is not new);
+ * - replies: replies received that day.
+ */
 export async function getDailyDigestActivity(
   workspaceId: string,
   start: Date,
   end: Date,
 ): Promise<DailyDigestActivity> {
   const database = db();
-  const [opens, plays, feedbackCount, replies] = await Promise.all([
-    database.$count(
-      listenEvent,
-      and(
-        eq(listenEvent.workspaceId, workspaceId),
-        eq(listenEvent.type, "page_view"),
-        gte(listenEvent.createdAt, start),
-        lt(listenEvent.createdAt, end),
+  const [[opened], plays, feedbackCount, replies] = await Promise.all([
+    database
+      .select({ links: countDistinct(listenSession.listenLinkId) })
+      .from(listenEvent)
+      .innerJoin(
+        listenSession,
+        and(
+          eq(listenSession.workspaceId, listenEvent.workspaceId),
+          eq(listenSession.id, listenEvent.listenSessionId),
+        ),
+      )
+      .where(
+        and(
+          eq(listenEvent.workspaceId, workspaceId),
+          eq(listenEvent.type, "page_view"),
+          gte(listenEvent.createdAt, start),
+          lt(listenEvent.createdAt, end),
+        ),
       ),
-    ),
     database.$count(
       listenEvent,
       and(
@@ -155,8 +175,8 @@ export async function getDailyDigestActivity(
       feedback,
       and(
         eq(feedback.workspaceId, workspaceId),
-        gte(feedback.updatedAt, start),
-        lt(feedback.updatedAt, end),
+        gte(feedback.createdAt, start),
+        lt(feedback.createdAt, end),
       ),
     ),
     database.$count(
@@ -168,5 +188,5 @@ export async function getDailyDigestActivity(
       ),
     ),
   ]);
-  return { opens, plays, feedback: feedbackCount, replies };
+  return { opens: opened?.links ?? 0, plays, feedback: feedbackCount, replies };
 }

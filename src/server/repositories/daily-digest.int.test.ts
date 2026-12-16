@@ -77,11 +77,59 @@ describe("daily digest repository", () => {
         { workspaceId, listenSessionId: sessionId, type: "page_view", createdAt: eventAt },
         { workspaceId, listenSessionId: sessionId, type: "play_start", createdAt: eventAt },
       ]);
-    await db().insert(feedback).values({
+    // The same link opened again in a second session is still one open.
+    const returnSessionId = randomUUID();
+    await db().insert(listenSession).values({
+      id: returnSessionId,
       workspaceId,
       listenLinkId: link.id,
-      rating: 5,
-      willPlay: "yes",
+      startedAt: eventAt,
+    });
+    await db().insert(listenEvent).values({
+      workspaceId,
+      listenSessionId: returnSessionId,
+      type: "page_view",
+      createdAt: eventAt,
+    });
+    // Feedback given the day before and only edited in the window is not new.
+    await db()
+      .insert(feedback)
+      .values({
+        workspaceId,
+        listenLinkId: link.id,
+        rating: 5,
+        willPlay: "yes",
+        createdAt: new Date("2026-12-14T20:00:00Z"),
+        updatedAt: eventAt,
+      });
+    const [secondRecipient] = await db()
+      .insert(campaignRecipient)
+      .values({ workspaceId, campaignId: campaignRow.id, channel: "email" })
+      .returning({ id: campaignRecipient.id });
+    if (!secondRecipient) throw new Error("recipient insert returned no row");
+    const [secondLink] = await db()
+      .insert(listenLink)
+      .values({ workspaceId, campaignRecipientId: secondRecipient.id })
+      .returning({ id: listenLink.id });
+    if (!secondLink) throw new Error("listen link insert returned no row");
+    const secondSessionId = randomUUID();
+    await db().insert(listenSession).values({
+      id: secondSessionId,
+      workspaceId,
+      listenLinkId: secondLink.id,
+      startedAt: eventAt,
+    });
+    await db().insert(listenEvent).values({
+      workspaceId,
+      listenSessionId: secondSessionId,
+      type: "page_view",
+      createdAt: eventAt,
+    });
+    await db().insert(feedback).values({
+      workspaceId,
+      listenLinkId: secondLink.id,
+      rating: 4,
+      createdAt: eventAt,
       updatedAt: eventAt,
     });
     const [sentMessage] = await db()
@@ -102,7 +150,7 @@ describe("daily digest repository", () => {
     });
 
     await expect(getDailyDigestActivity(workspaceId, start, end)).resolves.toEqual({
-      opens: 1,
+      opens: 2,
       plays: 1,
       feedback: 1,
       replies: 1,
