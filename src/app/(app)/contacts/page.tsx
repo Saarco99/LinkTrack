@@ -4,14 +4,20 @@ import Form from "next/form";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { ContactAvatar } from "@/components/contact-avatar";
 import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
 import { contactRoles, type ContactRole } from "@/server/domain/contacts/contact-input";
+import { rankByWarmth, warmContactIds, type Warmth } from "@/server/domain/contacts/warmth";
+import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
+import { contactWarmth } from "@/server/repositories/contact-warmth";
 import {
   CONTACT_LIST_LIMIT,
+  listContactGenres,
   listContacts,
   listContactTags,
   type ContactSummary,
@@ -59,18 +65,27 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
   const showArchived = first(params.archived) === "1";
   const query = first(params.q)?.trim().slice(0, 200) ?? "";
   const tag = first(params.tag)?.trim().slice(0, 50) ?? "";
+  const genre = first(params.genre)?.trim().slice(0, 50) ?? "";
   const role = first(params.role);
-  const filtered = query !== "" || tag !== "" || isRole(role);
+  const warmOnly = first(params.warm) === "1";
+  const warmestFirst = first(params.sort) === "warm";
+  const filtered = query !== "" || tag !== "" || genre !== "" || isRole(role) || warmOnly;
 
-  const [{ contacts, truncated }, tags] = await Promise.all([
-    listContacts(membership.workspaceId, {
-      archived: showArchived,
-      query,
-      tag,
-      role: isRole(role) ? role : undefined,
-    }),
+  const [warmth, tags, genres, duplicates] = await Promise.all([
+    contactWarmth(membership.workspaceId),
     listContactTags(membership.workspaceId),
+    listContactGenres(membership.workspaceId),
+    showArchived ? 0 : countContactDuplicates(membership.workspaceId),
   ]);
+  const { contacts, truncated } = await listContacts(membership.workspaceId, {
+    archived: showArchived,
+    query,
+    tag,
+    genre,
+    role: isRole(role) ? role : undefined,
+    ids: warmOnly ? warmContactIds(warmth) : undefined,
+    rankedIds: warmestFirst ? rankByWarmth(warmth) : undefined,
+  });
 
   return (
     <section
@@ -82,6 +97,16 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           <AlertDescription>{t("erased")}</AlertDescription>
         </Alert>
       ) : null}
+      {duplicates > 0 ? (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            {t("duplicates.notice", { count: duplicates })}
+            <Link href="/contacts/duplicates" className={buttonVariants({ variant: "outline" })}>
+              {t("duplicates.review")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {showArchived ? (
         <h2 id="archived-heading" className="font-pixel text-xl">
           {t("archivedHeading")}
@@ -90,17 +115,21 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
       <Filters
         query={query}
         tag={tag}
+        genre={genre}
         role={isRole(role) ? role : ""}
         tags={tags}
+        genres={genres}
+        warmOnly={warmOnly}
+        warmestFirst={warmestFirst}
         showArchived={showArchived}
-        filtered={filtered}
+        filtered={filtered || warmestFirst}
       />
       {contacts.length === 0 ? (
         <EmptyState>
           {filtered ? t("emptyFiltered") : showArchived ? t("emptyArchived") : t("empty")}
         </EmptyState>
       ) : (
-        <ContactTable contacts={contacts} />
+        <ContactTable contacts={contacts} warmth={warmth} />
       )}
       {truncated ? (
         <p className="text-sm text-muted-foreground">
@@ -117,28 +146,39 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
   );
 }
 
+function withCurrent(options: string[], current: string): string[] {
+  return options.includes(current) || current === "" ? options : [current, ...options];
+}
+
 async function Filters({
   query,
   tag,
+  genre,
   role,
   tags,
+  genres,
+  warmOnly,
+  warmestFirst,
   showArchived,
   filtered,
 }: {
   query: string;
   tag: string;
+  genre: string;
   role: string;
   tags: string[];
+  genres: string[];
+  warmOnly: boolean;
+  warmestFirst: boolean;
   showArchived: boolean;
   filtered: boolean;
 }) {
   const t = await getTranslations("contacts");
-  const tagOptions = tags.includes(tag) || tag === "" ? tags : [tag, ...tags];
   return (
     <Form
       action="/contacts"
       aria-label={t("filters.label")}
-      className="grid items-end gap-4 md:grid-cols-[2fr_1fr_1fr_auto]"
+      className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
     >
       {showArchived ? <input type="hidden" name="archived" value="1" /> : null}
       <FormField
@@ -154,7 +194,16 @@ async function Filters({
         defaultValue={tag}
         options={[
           { value: "", label: t("filters.allTags") },
-          ...tagOptions.map((value) => ({ value, label: value })),
+          ...withCurrent(tags, tag).map((value) => ({ value, label: value })),
+        ]}
+      />
+      <SelectField
+        id="genre"
+        label={t("filters.genre")}
+        defaultValue={genre}
+        options={[
+          { value: "", label: t("filters.allGenres") },
+          ...withCurrent(genres, genre).map((value) => ({ value, label: value })),
         ]}
       />
       <SelectField
@@ -164,6 +213,24 @@ async function Filters({
         options={[
           { value: "", label: t("filters.allRoles") },
           ...contactRoles.map((value) => ({ value, label: t(`roles.${value}`) })),
+        ]}
+      />
+      <SelectField
+        id="warm"
+        label={t("filters.who")}
+        defaultValue={warmOnly ? "1" : ""}
+        options={[
+          { value: "", label: t("filters.everyone") },
+          { value: "1", label: t("filters.warmOnly") },
+        ]}
+      />
+      <SelectField
+        id="sort"
+        label={t("filters.sort")}
+        defaultValue={warmestFirst ? "warm" : ""}
+        options={[
+          { value: "", label: t("filters.sortName") },
+          { value: "warm", label: t("filters.sortWarm") },
         ]}
       />
       <div className="flex items-center gap-3">
@@ -183,7 +250,13 @@ async function Filters({
   );
 }
 
-async function ContactTable({ contacts }: { contacts: ContactSummary[] }) {
+async function ContactTable({
+  contacts,
+  warmth,
+}: {
+  contacts: ContactSummary[];
+  warmth: ReadonlyMap<string, Warmth>;
+}) {
   const [t, format] = await Promise.all([getTranslations("contacts"), getFormatter()]);
   return (
     <div className="overflow-x-auto pixel-box border">
@@ -211,24 +284,35 @@ async function ContactTable({ contacts }: { contacts: ContactSummary[] }) {
           {contacts.map((contact) => (
             <tr key={contact.id} className="border-t border-border align-top">
               <td className="px-4 py-2">
-                <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
-                  {contact.name}
-                </Link>
-                {contact.alias ? (
-                  <span className="text-muted-foreground"> · {contact.alias}</span>
-                ) : null}
-                {contact.tier ? (
-                  <Badge variant="outline" className="ms-2">
-                    {contact.tier}
-                  </Badge>
-                ) : null}
-                {contact.doNotContact ? (
-                  <Badge variant="destructive" className="ms-2">
-                    {t("doNotContactBadge")}
-                  </Badge>
+                <div className="flex items-start gap-3">
+                  <ContactAvatar url={contact.soundcloudAvatarUrl} />
+                  <div>
+                    <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
+                      {contact.name}
+                    </Link>
+                    {contact.alias ? (
+                      <span className="text-muted-foreground"> · {contact.alias}</span>
+                    ) : null}
+                    {contact.tier ? (
+                      <Badge variant="outline" className="ms-2">
+                        {contact.tier}
+                      </Badge>
+                    ) : null}
+                    {warmth.get(contact.id)?.warm ? <WarmBadge className="ms-2" /> : null}
+                    {contact.doNotContact ? (
+                      <Badge variant="destructive" className="ms-2">
+                        {t("doNotContactBadge")}
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+              </td>
+              <td className="px-4 py-2">
+                {t(`roles.${contact.role}`)}
+                {contact.genres.length > 0 ? (
+                  <p className="text-xs text-muted-foreground">{contact.genres.join(", ")}</p>
                 ) : null}
               </td>
-              <td className="px-4 py-2">{t(`roles.${contact.role}`)}</td>
               <td className="px-4 py-2">
                 <ul className="flex flex-wrap gap-1">
                   {(

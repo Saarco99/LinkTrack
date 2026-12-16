@@ -4,20 +4,27 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { ContactAvatar } from "@/components/contact-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
+import { NO_WARMTH, type Warmth } from "@/server/domain/contacts/warmth";
+import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
 import { eraseContactAction, setContactArchivedAction, updateContactAction } from "../actions";
 import { ContactForm, type ContactFormValues } from "../contact-form";
 import { contactFormOptions } from "../form-options";
 import { EraseContactForm } from "./erase-contact-form";
 
-export default async function ContactPage({ params }: PageProps<"/contacts/[contactId]">) {
+export default async function ContactPage({
+  params,
+  searchParams,
+}: PageProps<"/contacts/[contactId]">) {
   const t = await getTranslations("common");
   return (
     <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
-      <ContactDetail params={params} />
+      <ContactDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -43,14 +50,21 @@ function formValues(contact: ContactDetails): ContactFormValues {
   };
 }
 
-async function ContactDetail({ params }: Pick<PageProps<"/contacts/[contactId]">, "params">) {
-  const [{ contactId }, { membership }, t] = await Promise.all([
+async function ContactDetail({
+  params,
+  searchParams,
+}: Pick<PageProps<"/contacts/[contactId]">, "params" | "searchParams">) {
+  const [{ contactId }, query, { membership }, t] = await Promise.all([
     params,
+    searchParams,
     requireMember(),
     getTranslations("contacts"),
   ]);
   if (!z.uuid().safeParse(contactId).success) notFound();
-  const contact = await getContact(membership.workspaceId, contactId);
+  const [contact, warmth] = await Promise.all([
+    getContact(membership.workspaceId, contactId),
+    contactWarmth(membership.workspaceId, [contactId]),
+  ]);
   if (!contact) notFound();
   const archived = contact.archivedAt !== null;
 
@@ -61,12 +75,15 @@ async function ContactDetail({ params }: Pick<PageProps<"/contacts/[contactId]">
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <PageTitle tagline="contact">
-            {contact.name}
-            {contact.alias ? (
-              <span className="text-muted-foreground"> · {contact.alias}</span>
-            ) : null}
-          </PageTitle>
+          <div className="flex min-w-0 items-center gap-4">
+            <ContactAvatar url={contact.soundcloudAvatarUrl} size="lg" />
+            <PageTitle tagline="contact">
+              {contact.name}
+              {contact.alias ? (
+                <span className="text-muted-foreground"> · {contact.alias}</span>
+              ) : null}
+            </PageTitle>
+          </div>
           <form action={setContactArchivedAction.bind(null, contact.id, !archived)}>
             <Button type="submit" variant="outline">
               {archived ? t("unarchive") : t("archive")}
@@ -74,18 +91,45 @@ async function ContactDetail({ params }: Pick<PageProps<"/contacts/[contactId]">
           </form>
         </div>
       </div>
+      {query.merged === "1" ? (
+        <Alert role="status">
+          <AlertDescription>{t("duplicates.mergedNotice")}</AlertDescription>
+        </Alert>
+      ) : null}
       {archived ? (
         <Alert>
           <AlertDescription>{t("archivedNotice")}</AlertDescription>
         </Alert>
       ) : null}
+      <ListeningSummary warmth={warmth.get(contact.id) ?? NO_WARMTH} />
       <ContactForm
         action={updateContactAction.bind(null, contact.id)}
         initial={formValues(contact)}
+        initialAvatarUrl={contact.soundcloudAvatarUrl}
         options={await contactFormOptions({ timezone: contact.timezone })}
         mode="edit"
       />
       <EraseContactForm action={eraseContactAction.bind(null, contact.id)} name={contact.name} />
     </>
+  );
+}
+
+/** How this person usually responds to promos, from LinkTrack's own listening data. */
+async function ListeningSummary({ warmth }: { warmth: Warmth }) {
+  const t = await getTranslations("contacts.warmth");
+  return (
+    <section aria-labelledby="listening-heading" className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <h2 id="listening-heading" className="font-pixel text-xl">
+          {t("heading")}
+        </h2>
+        {warmth.warm ? <WarmBadge /> : null}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {warmth.sent === 0
+          ? t("none")
+          : t("summary", { sent: warmth.sent, opened: warmth.opened, finished: warmth.finished })}
+      </p>
+    </section>
   );
 }

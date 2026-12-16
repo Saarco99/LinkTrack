@@ -4,14 +4,18 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WarmBadge } from "@/components/warm-badge";
 import type { RecipientCandidate } from "@/server/repositories/campaigns";
 
 export function CandidatePicker({
   action,
   candidates,
+  warmIds,
 }: {
   action: (formData: FormData) => Promise<void>;
   candidates: RecipientCandidate[];
+  /** Contacts who usually listen all the way through, to pick first. */
+  warmIds: readonly string[];
 }) {
   const t = useTranslations("campaigns.recipients");
   const addable = candidates.filter((candidate) => candidate.block === null);
@@ -72,6 +76,7 @@ export function CandidatePicker({
                   <span className="font-normal text-muted-foreground"> · {candidate.alias}</span>
                 ) : null}
               </label>
+              {warmIds.includes(candidate.contactId) ? <WarmBadge /> : null}
               {candidate.email ? (
                 <span className="text-sm text-muted-foreground">{candidate.email}</span>
               ) : null}

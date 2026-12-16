@@ -1,0 +1,136 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { ContactAvatar } from "@/components/contact-avatar";
+import { PageTitle } from "@/components/page-title";
+import { EmptyState } from "@/components/pixel/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { requireMember } from "@/server/auth/session";
+import type { DuplicatePair } from "@/server/domain/contacts/duplicates";
+import {
+  findContactDuplicates,
+  type DuplicateContactView,
+} from "@/server/repositories/contact-duplicates";
+import { dismissDuplicateAction, mergeContactsAction } from "../actions";
+import { MergeForm } from "./merge-form";
+
+export default async function DuplicatesPage() {
+  const t = await getTranslations();
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href="/contacts" className="text-sm text-muted-foreground hover:text-foreground">
+          ← {t("contacts.backToList")}
+        </Link>
+        <PageTitle tagline="duplicates">{t("contacts.duplicates.title")}</PageTitle>
+        <p className="max-w-2xl text-muted-foreground">{t("contacts.duplicates.description")}</p>
+      </div>
+      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+        <PairList />
+      </Suspense>
+    </>
+  );
+}
+
+async function PairList() {
+  const [{ membership }, t] = await Promise.all([
+    requireMember(),
+    getTranslations("contacts.duplicates"),
+  ]);
+  const { pairs, contacts } = await findContactDuplicates(membership.workspaceId);
+  const complete = pairs.flatMap((pair) => {
+    const a = contacts.get(pair.a);
+    const b = contacts.get(pair.b);
+    return a && b ? [{ pair, a, b }] : [];
+  });
+  if (complete.length === 0) return <EmptyState>{t("none")}</EmptyState>;
+  return (
+    <ul className="flex flex-col gap-6">
+      {complete.map(({ pair, a, b }) => (
+        <li key={`${pair.a}:${pair.b}`}>
+          <PairCard pair={pair} a={a} b={b} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function PairCard({
+  pair,
+  a,
+  b,
+}: {
+  pair: DuplicatePair;
+  a: DuplicateContactView;
+  b: DuplicateContactView;
+}) {
+  const t = await getTranslations("contacts.duplicates");
+  const pairId = `${pair.a}-${pair.b}`;
+  return (
+    <section
+      aria-label={t("pairLabel", { first: a.name, second: b.name })}
+      className="pixel-box flex flex-col gap-4 bg-card p-4"
+    >
+      <ul className="flex flex-wrap gap-2" aria-label={t("reasonsLabel")}>
+        {pair.reasons.map((reason) => (
+          <li key={reason}>
+            <Badge variant="secondary">{t(`reasons.${reason}`)}</Badge>
+          </li>
+        ))}
+      </ul>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Side contact={a} />
+        <Side contact={b} />
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-t border-border pt-4">
+        <MergeForm
+          action={mergeContactsAction.bind(null, a.id, b.id)}
+          sides={[
+            { id: a.id, name: a.name },
+            { id: b.id, name: b.name },
+          ]}
+          pairId={pairId}
+        />
+        <form action={dismissDuplicateAction.bind(null, a.id, b.id)}>
+          <Button type="submit" variant="ghost">
+            {t("dismiss")}
+          </Button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+async function Side({ contact }: { contact: DuplicateContactView }) {
+  const t = await getTranslations("contacts.duplicates");
+  const details = [contact.email, contact.soundcloudUrl, contact.instagramHandle].filter(
+    (value): value is string => value !== null,
+  );
+  return (
+    <div className="flex gap-3">
+      <ContactAvatar url={contact.soundcloudAvatarUrl} size="md" />
+      <div className="flex min-w-0 flex-col gap-1 text-sm">
+        <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
+          {contact.name}
+          {contact.alias ? (
+            <span className="font-normal text-muted-foreground"> · {contact.alias}</span>
+          ) : null}
+        </Link>
+        {details.map((detail) => (
+          <span key={detail} className="truncate text-muted-foreground">
+            {detail}
+          </span>
+        ))}
+        {contact.tags.length > 0 ? (
+          <span className="text-xs text-muted-foreground">
+            {t("lists", { lists: contact.tags.join(", ") })}
+          </span>
+        ) : null}
+        <span className="text-xs text-muted-foreground">
+          {t("campaigns", { count: contact.campaigns })}
+        </span>
+      </div>
+    </div>
+  );
+}

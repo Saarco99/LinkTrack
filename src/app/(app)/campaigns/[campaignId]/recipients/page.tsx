@@ -15,7 +15,9 @@ import {
   listRecipientCandidates,
   type CampaignRecipientView,
 } from "@/server/repositories/campaigns";
-import { listContactTags } from "@/server/repositories/contacts";
+import { warmContactIds } from "@/server/domain/contacts/warmth";
+import { contactWarmth } from "@/server/repositories/contact-warmth";
+import { listContactGenres, listContactTags } from "@/server/repositories/contacts";
 import {
   addRecipientsAction,
   removeRecipientAction,
@@ -46,14 +48,18 @@ async function RecipientsStep({
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const search = first(query.q)?.trim().slice(0, 200) ?? "";
   const tag = first(query.tag)?.trim().slice(0, 50) ?? "";
+  const genre = first(query.genre)?.trim().slice(0, 50) ?? "";
   const added = count(first(query.added));
   const skipped = count(first(query.skipped));
 
-  const [recipients, candidates, tags] = await Promise.all([
+  const [recipients, candidates, tags, genres, warmth] = await Promise.all([
     listCampaignRecipients(membership.workspaceId, campaignId),
-    listRecipientCandidates(membership.workspaceId, campaignId, { query: search, tag }),
+    listRecipientCandidates(membership.workspaceId, campaignId, { query: search, tag, genre }),
     listContactTags(membership.workspaceId),
+    listContactGenres(membership.workspaceId),
+    contactWarmth(membership.workspaceId),
   ]);
+  const filtered = search !== "" || tag !== "" || genre !== "";
   const base = `/campaigns/${campaignId}/recipients`;
 
   return (
@@ -89,7 +95,7 @@ async function RecipientsStep({
         <Form
           action={base}
           aria-label={t("filters")}
-          className="grid items-end gap-4 md:grid-cols-[2fr_1fr_auto]"
+          className="grid items-end gap-4 md:grid-cols-[2fr_1fr_1fr_auto]"
         >
           <FormField
             id="q"
@@ -110,11 +116,22 @@ async function RecipientsStep({
               })),
             ]}
           />
+          <SelectField
+            id="genre"
+            label={t("genre")}
+            defaultValue={genre}
+            options={[
+              { value: "", label: t("allGenres") },
+              ...(genres.includes(genre) || genre === "" ? genres : [genre, ...genres]).map(
+                (value) => ({ value, label: value }),
+              ),
+            ]}
+          />
           <div className="flex items-center gap-3">
             <Button type="submit" variant="secondary">
               {t("apply")}
             </Button>
-            {search !== "" || tag !== "" ? (
+            {filtered ? (
               <Link href={base} className="text-sm text-muted-foreground hover:text-foreground">
                 {t("clear")}
               </Link>
@@ -122,13 +139,12 @@ async function RecipientsStep({
           </div>
         </Form>
         {candidates.length === 0 ? (
-          <p className="text-muted-foreground">
-            {search !== "" || tag !== "" ? t("noMatches") : t("noContacts")}
-          </p>
+          <p className="text-muted-foreground">{filtered ? t("noMatches") : t("noContacts")}</p>
         ) : (
           <CandidatePicker
             action={addRecipientsAction.bind(null, campaignId)}
             candidates={candidates}
+            warmIds={warmContactIds(warmth)}
           />
         )}
       </section>

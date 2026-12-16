@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
   contactRoles,
   contactTiers,
 } from "@/server/domain/contacts/contact-input";
+import { SoundCloudProfileField } from "./soundcloud-profile-field";
 import { useContactErrorText } from "./use-contact-error-text";
 
 export type ContactFormValues = Record<
@@ -63,15 +64,19 @@ export function ContactForm({
   initial,
   options,
   mode,
+  initialAvatarUrl = null,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: ContactFormValues;
   options: ContactFormOptions;
   mode: "create" | "edit";
+  /** The SoundCloud picture saved with the contact. */
+  initialAvatarUrl?: string | null;
 }) {
   const t = useTranslations("contacts");
   const errorText = useContactErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const formRef = useRef<HTMLFormElement>(null);
 
   // React resets a form after its action. Feeding the typed values back as
   // defaults keeps them when validation fails.
@@ -85,7 +90,7 @@ export function ContactForm({
   const label = (key: string) => t(`form.fields.${key}` as "form.fields.name");
 
   return (
-    <form action={formAction} className="flex flex-col gap-6" noValidate>
+    <form ref={formRef} action={formAction} className="flex flex-col gap-6" noValidate>
       <FormError message={state.status === "error" ? (errorText(state.formError) ?? null) : null} />
       <div className="grid gap-4 md:grid-cols-2">
         <FormField
@@ -129,12 +134,19 @@ export function ContactForm({
             autoComplete="off"
             maxLength={320}
           />
-          <FormField
-            {...field("soundcloudUrl")}
+          <SoundCloudProfileField
+            defaultValue={value("soundcloudUrl")}
+            initialAvatarUrl={initialAvatarUrl}
             label={label("soundcloudUrl")}
             hint={label("soundcloudUrlHint")}
-            autoComplete="off"
-            maxLength={500}
+            error={field("soundcloudUrl").error}
+            onFound={(profile) => {
+              // Fills the name only when the artist has not typed one.
+              const name = formRef.current?.elements.namedItem("name");
+              if (name instanceof HTMLInputElement && name.value.trim() === "") {
+                name.value = profile.name;
+              }
+            }}
           />
           <FormField
             {...field("trackstackInboxUrl")}

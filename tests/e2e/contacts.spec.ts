@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_AVATAR_URL, seedContacts } from "./support/contacts";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -134,4 +135,96 @@ test("an artist deletes a contact and their personal data", async ({ page }) => 
     "The contact and their personal data were deleted.",
   );
   await expect(page.getByRole("link", { name: "Lena Example" })).toHaveCount(0);
+});
+
+// A 1×1 PNG, so the spec never loads anything from SoundCloud's image host.
+const PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("an artist finds warm contacts and cleans up duplicates", async ({ page }) => {
+  await page.route("https://i1.sndcdn.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG }),
+  );
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedContacts(workspaceId, [
+    {
+      name: "Avery Quinn",
+      email: "avery@example.com",
+      soundcloudUrl: "https://soundcloud.com/avery-quinn",
+      avatarUrl: E2E_AVATAR_URL,
+      genres: ["techno"],
+      listenedToTheEnd: true,
+    },
+    { name: "Kite Runner", email: "kite@example.com", genres: ["house"] },
+    { name: "DJ Kite Runner", email: "kite.runner@example.com" },
+    { name: "Lumen Example", email: "lumen@example.com" },
+    { name: "lumen example", email: "lumen.two@example.com" },
+  ]);
+
+  await page.goto("/contacts");
+  const avery = page.getByRole("row").filter({ hasText: "Avery Quinn" });
+  await expect(avery.getByText("Warm", { exact: true })).toBeVisible();
+  await expect(avery.locator("img")).toHaveAttribute("src", E2E_AVATAR_URL);
+  await expect(page.getByText("2 pairs of contacts look like the same person.")).toBeVisible();
+
+  await page.getByLabel("Show").selectOption("1");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("link", { name: "Avery Quinn" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Kite Runner" })).toHaveCount(0);
+
+  await page.goto("/contacts?genre=house");
+  await expect(page.getByRole("link", { name: "Kite Runner", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Avery Quinn" })).toHaveCount(0);
+
+  await page.goto("/contacts");
+  await page.getByRole("link", { name: "Avery Quinn" }).click();
+  await expect(page.getByRole("heading", { name: "Listening" })).toBeVisible();
+  await expect(page.getByText("Got 1 promo, opened 1, listened to the end of 1.")).toBeVisible();
+
+  await page.goto("/contacts");
+  await page.getByRole("link", { name: "Review duplicates" }).click();
+  await expect(page.getByRole("heading", { name: "Possible duplicates" })).toBeVisible();
+
+  const lumen = page.getByRole("region", {
+    name: /Lumen Example and lumen example|lumen example and Lumen Example/,
+  });
+  await lumen.getByRole("button", { name: "Not the same person" }).click();
+  await expect(lumen).toHaveCount(0);
+
+  const kite = page.getByRole("region", { name: /Kite Runner/ });
+  // Error state: merging needs a choice and a confirmation.
+  await kite.getByRole("button", { name: "Merge" }).click();
+  await expect(kite.getByText("Pick the contact to keep.")).toBeVisible();
+  await kite.getByLabel("Keep Kite Runner", { exact: true }).check();
+  await kite.getByRole("button", { name: "Merge" }).click();
+  await expect(kite.getByText("Tick the box to confirm.")).toBeVisible();
+  await kite.getByLabel("Keep Kite Runner", { exact: true }).check();
+  await kite.getByLabel("Merge them into one contact").check();
+  await kite.getByRole("button", { name: "Merge" }).click();
+
+  await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}\?merged=1$/);
+  await expect(page.getByText("Contacts merged. Check the details below.")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("kite@example.com");
+
+  await page.goto("/contacts");
+  await expect(page.getByText(/look like the same person|looks like the same person/)).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("link", { name: /Kite Runner/ })).toHaveCount(1);
+});
+
+test("an artist checks a SoundCloud link before saving a contact", async ({ page }) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/contacts/new");
+  // A track link names its uploader, not this person, so it is refused
+  // before anything is asked of SoundCloud.
+  await page
+    .getByLabel("SoundCloud profile")
+    .fill("https://soundcloud.com/nova-lights/night-drive");
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(
+    page.getByText("Use the link to their profile, not to a track, playlist or other page."),
+  ).toBeVisible();
 });

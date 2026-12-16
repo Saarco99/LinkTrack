@@ -1,0 +1,65 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useActionState } from "react";
+import { FormError } from "@/components/form-error";
+import { CheckboxField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { idleFormState, type FormState } from "@/lib/form";
+import { useContactErrorText } from "../use-contact-error-text";
+
+/** Pick which contact to keep, confirm, merge. */
+export function MergeForm({
+  action,
+  sides,
+  pairId,
+}: {
+  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  sides: { id: string; name: string }[];
+  /** Makes the field ids unique when several pairs are on the page. */
+  pairId: string;
+}) {
+  const t = useTranslations("contacts.duplicates");
+  const errorText = useContactErrorText();
+  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const failed = state.status === "error" ? state : null;
+
+  return (
+    <form action={formAction} className="flex flex-col gap-3">
+      <FormError message={errorText(failed?.formError) ?? null} />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium">{t("keepLegend")}</legend>
+        <div className="flex flex-wrap gap-2">
+          {sides.map((side) => (
+            <label
+              key={side.id}
+              className="flex cursor-pointer items-center gap-2 pixel-box border px-3 py-2 text-sm has-checked:border-primary has-checked:bg-primary/10"
+            >
+              <input
+                type="radio"
+                name="keep"
+                value={side.id}
+                defaultChecked={failed?.values.keep === side.id}
+                className="accent-primary"
+              />
+              {t("keep", { name: side.name })}
+            </label>
+          ))}
+        </div>
+        {failed?.fieldErrors.keep ? (
+          <p className="text-xs text-destructive">{t("pickOne")}</p>
+        ) : null}
+      </fieldset>
+      <CheckboxField
+        id={`confirm-${pairId}`}
+        name="confirm"
+        label={t("confirm")}
+        hint={t("confirmHint")}
+        error={errorText(failed?.fieldErrors.confirm)}
+      />
+      <Button type="submit" disabled={pending} className="self-start">
+        {pending ? t("merging") : t("merge")}
+      </Button>
+    </form>
+  );
+}

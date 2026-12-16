@@ -388,7 +388,15 @@
       "role": "Role",
       "allRoles": "All roles",
       "apply": "Apply",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "genre": "Genre",
+      "allGenres": "All genres",
+      "who": "Show",
+      "everyone": "Everyone",
+      "warmOnly": "Warm contacts only",
+      "sort": "Order",
+      "sortName": "By name",
+      "sortWarm": "Warmest first"
     },
     "columns": {
       "name": "Name",
@@ -524,6 +532,47 @@
         "invalid": "A list name cannot contain commas, semicolons or |.",
         "pick_someone": "Pick at least one person."
       }
+    },
+    "soundcloudProfile": {
+      "check": "Check",
+      "checking": "Checking SoundCloud…",
+      "found": "Name and picture from SoundCloud. Is this the right person?",
+      "open": "Open the profile on SoundCloud",
+      "saved": "Picture from their SoundCloud profile.",
+      "notFound": "No SoundCloud profile at this link. Check it for typos.",
+      "unreachable": "SoundCloud did not answer, so there is no picture. You can still save."
+    },
+    "warmth": {
+      "heading": "Listening",
+      "badge": "Warm",
+      "badgeHint": "Usually listens to your promos all the way through",
+      "none": "No promos sent to this person yet.",
+      "summary": "Got {sent, plural, one {# promo} other {# promos}}, opened {opened}, listened to the end of {finished}."
+    },
+    "duplicates": {
+      "title": "Possible duplicates",
+      "description": "These contacts look like the same person, maybe added twice with a different email spelling, name or handle. Merge them into one, or tell LinkTrack they are different people.",
+      "notice": "{count, plural, one {# pair of contacts looks} other {# pairs of contacts look}} like the same person.",
+      "review": "Review duplicates",
+      "none": "No possible duplicates. Every contact looks like a different person.",
+      "pairLabel": "{first} and {second}",
+      "reasonsLabel": "Why they look the same",
+      "reasons": {
+        "email": "Same email",
+        "name": "Same name",
+        "handle": "Same handle"
+      },
+      "lists": "Lists: {lists}",
+      "campaigns": "In {count, plural, =0 {no campaigns} one {# campaign} other {# campaigns}}",
+      "keepLegend": "Which one do you keep?",
+      "keep": "Keep {name}",
+      "pickOne": "Pick the contact to keep.",
+      "confirm": "Merge them into one contact",
+      "confirmHint": "The other contact's details fill the gaps, campaign history moves over, and an opt-out on either one applies to both. This cannot be undone.",
+      "merge": "Merge",
+      "merging": "Merging…",
+      "dismiss": "Not the same person",
+      "mergedNotice": "Contacts merged. Check the details below."
     }
   },
   "campaigns": {
@@ -630,7 +679,9 @@
         "playsUsed": "{plays, plural, =0 {Not played yet} one {Played once} other {Played # times}}",
         "playsUsedOf": "{plays, number} of {limit, number} plays used",
         "save": "Save"
-      }
+      },
+      "genre": "Genre",
+      "allGenres": "All genres"
     },
     "message": {
       "defaultSubject": "{track}: new music before release",
@@ -1043,6 +1094,7 @@
     "signUp": "press start..",
     "twoFactor": "prove it’s you..",
     "landing": "press start..",
-    "noWorkspace": "no booth here yet.."
+    "noWorkspace": "no booth here yet..",
+    "duplicates": "two of a kind.."
   }
 }

@@ -12,6 +12,11 @@ import {
 } from "@/server/domain/contacts/contact-input";
 import { contactCsvLimits } from "@/server/domain/contacts/csv-import";
 import {
+  soundCloudAvatarUrl,
+  type SoundCloudProfile,
+} from "@/server/domain/contacts/soundcloud-profile";
+import { dismissDuplicatePair } from "@/server/repositories/contact-duplicates";
+import {
   createContact,
   eraseContact,
   setContactArchived,
@@ -19,6 +24,8 @@ import {
   type ContactSaveResult,
 } from "@/server/repositories/contacts";
 import { importContacts, previewContactImport } from "@/server/services/contact-import";
+import { mergeContacts } from "@/server/services/contact-merge";
+import { lookupSoundCloudProfile } from "@/server/services/soundcloud";
 import type { ImportState } from "./import/state";
 
 // Bound ids come back from the browser, so they are checked like any input.
@@ -46,6 +53,15 @@ function saveFailed(
   return { status: "error", values, fieldErrors: { [result.field]: code } };
 }
 
+/**
+ * The picture the profile lookup found. It comes back from the browser, so
+ * only a SoundCloud avatar URL is kept; anything else is dropped.
+ */
+function avatarFrom(formData: FormData): string | null {
+  const value = formData.get("soundcloudAvatarUrl");
+  return typeof value === "string" ? soundCloudAvatarUrl(value) : null;
+}
+
 export async function createContactAction(
   _previous: FormState,
   formData: FormData,
@@ -54,7 +70,10 @@ export async function createContactAction(
   const { values, input } = readForm(formData, contactFields);
   const parsed = parseContactInput(input);
   if (!parsed.ok) return invalid(values, parsed.errors);
-  const saved = await createContact(membership.workspaceId, parsed.contact);
+  const saved = await createContact(membership.workspaceId, {
+    ...parsed.contact,
+    soundcloudAvatarUrl: avatarFrom(formData),
+  });
   if (!saved.ok) return saveFailed(values, saved);
   redirect(`/contacts/${saved.id}`);
 }
@@ -71,7 +90,10 @@ export async function updateContactAction(
   }
   const parsed = parseContactInput(input);
   if (!parsed.ok) return invalid(values, parsed.errors);
-  const saved = await updateContact(membership.workspaceId, contactId, parsed.contact);
+  const saved = await updateContact(membership.workspaceId, contactId, {
+    ...parsed.contact,
+    soundcloudAvatarUrl: avatarFrom(formData),
+  });
   if (!saved.ok) return saveFailed(values, saved);
   refresh();
   return { status: "saved" };
@@ -135,4 +157,55 @@ export async function contactImportAction(
   const result = await previewContactImport(membership.workspaceId, bytes);
   if (!result.ok) return { status: "error", error: result.error };
   return { status: "preview", fileName: file.name, preview: result.preview };
+}
+
+export type ProfileLookupState =
+  { status: "found"; profile: SoundCloudProfile } | { status: "error"; code: string };
+
+/** Who is behind a SoundCloud profile link: name and picture, from SoundCloud's oEmbed. */
+export async function lookupSoundCloudProfileAction(url: unknown): Promise<ProfileLookupState> {
+  await requireMember();
+  const parsed = z.string().trim().min(1).max(500).safeParse(url);
+  if (!parsed.success) return { status: "error", code: "invalid_url" };
+  const result = await lookupSoundCloudProfile(parsed.data);
+  return result.ok
+    ? { status: "found", profile: result.profile }
+    : { status: "error", code: result.error };
+}
+
+/**
+ * Merges one contact of a pair into the other (`keep` in the form names the
+ * one to keep) once the artist ticked the confirmation. Opt-outs carry over;
+ * see mergeContacts.
+ */
+export async function mergeContactsAction(
+  first: string,
+  second: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, membership } = await requireMember();
+  const keepId = formData.get("keep");
+  const values = { keep: typeof keepId === "string" ? keepId : "" };
+  if (keepId !== first && keepId !== second) {
+    return { status: "error", values, fieldErrors: { keep: "required" } };
+  }
+  if (formData.get("confirm") !== "on") {
+    return { status: "error", values, fieldErrors: { confirm: "confirm_required" } };
+  }
+  const otherId = keepId === first ? second : first;
+  if (!idSchema.safeParse(keepId).success || !idSchema.safeParse(otherId).success) {
+    return { status: "error", values, fieldErrors: {}, formError: "not_found" };
+  }
+  const result = await mergeContacts(membership.workspaceId, keepId, otherId, user.id);
+  if (!result.ok) return { status: "error", values: {}, fieldErrors: {}, formError: "not_found" };
+  redirect(`/contacts/${keepId}?merged=1`);
+}
+
+/** "Not the same person": the pair stops showing up as a possible duplicate. */
+export async function dismissDuplicateAction(first: string, second: string): Promise<void> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(first).success || !idSchema.safeParse(second).success) return;
+  await dismissDuplicatePair(membership.workspaceId, first, second);
+  refresh();
 }
