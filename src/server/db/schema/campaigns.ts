@@ -112,6 +112,8 @@ export const campaignRecipient = pgTable(
     channel: deliveryChannel().notNull(),
     /** Keeps the dashboard readable after erasure; cleared with it. */
     displayNameSnapshot: text(),
+    /** Optional workspace-local override; null uses sent time plus seven days. */
+    followUpAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -134,11 +136,16 @@ export const campaignRecipient = pgTable(
       table.workspaceId,
       table.campaignId,
     ),
+    index("campaign_recipient_workspace_id_follow_up_at_idx").on(
+      table.workspaceId,
+      table.followUpAt,
+    ),
     index("campaign_recipient_contact_id_idx").on(table.contactId),
   ],
 );
 
-export const messageKind = pgEnum("message_kind", ["initial"]);
+export const messageKind = pgEnum("message_kind", ["initial", "follow_up"]);
+export type MessageKind = (typeof messageKind.enumValues)[number];
 
 /** The values and the transitions between them live in the domain (ADR-0003 §4). */
 export const messageState = pgEnum("message_state", MESSAGE_STATES);

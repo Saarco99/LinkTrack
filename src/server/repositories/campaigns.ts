@@ -39,12 +39,14 @@ import {
   recipientBlock,
   type CampaignSettings,
   type CampaignTemplate,
+  type MessageText,
   type RecipientAccess,
   type RecipientBlock,
 } from "@/server/domain/campaigns";
 import {
   renderForStorage,
   type MergeData,
+  type MessageTemplate,
   type StorageRenderResult,
   type ValueField,
 } from "@/server/domain/merge-fields";
@@ -68,6 +70,7 @@ export interface CampaignSummary {
 export interface CampaignDetails {
   id: string;
   name: string;
+  timeZone: string;
   status: CampaignStatus;
   trackId: string;
   trackTitle: string;
@@ -113,13 +116,18 @@ export interface CampaignRecipientView {
   recipientId: string;
   contactId: string | null;
   name: string;
+  channel: "email" | "soundcloud" | "trackstack";
   toAddress: string | null;
   messageId: string;
+  kind: "initial" | "follow_up";
   state: MessageState;
   subject: string | null;
   body: string | null;
   errorCode: string | null;
   sentAt: Date | null;
+  followUpAt: Date | null;
+  firstViewedAt: Date | null;
+  followUpExists: boolean;
   /** The latest reply, detected in the inbox or logged by hand. */
   reply: { receivedAt: Date; snippet: string | null; source: "imap" | "manual" } | null;
   /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
@@ -179,6 +187,7 @@ export async function listCampaigns(workspaceId: string): Promise<CampaignSummar
     .where(
       and(
         eq(message.workspaceId, workspaceId),
+        eq(message.kind, "initial"),
         inArray(
           campaignRecipient.campaignId,
           campaigns.map((row) => row.id),
@@ -207,6 +216,7 @@ export async function getCampaign(
     .select({
       id: campaign.id,
       name: campaign.name,
+      timeZone: workspace.timezone,
       status: campaign.status,
       trackId: campaign.trackId,
       trackTitle: track.title,
@@ -627,13 +637,17 @@ export async function listCampaignRecipients(
       recipientId: campaignRecipient.id,
       contactId: campaignRecipient.contactId,
       name: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
+      channel: campaignRecipient.channel,
       toAddress: message.toAddress,
       messageId: message.id,
       state: message.state,
+      kind: message.kind,
       subject: message.subject,
       body: message.body,
       errorCode: message.errorCode,
       sentAt: message.sentAt,
+      followUpAt: campaignRecipient.followUpAt,
+      firstViewedAt: listenLink.firstViewedAt,
       linkAllowDownload: listenLink.allowDownload,
       linkPlayLimit: listenLink.playLimit,
       linkPlays: listenLink.plays,
@@ -666,7 +680,13 @@ export async function listCampaignRecipients(
         eq(campaignRecipient.campaignId, campaignId),
       ),
     )
-    .orderBy(asc(sql`lower(coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}))`));
+    .orderBy(
+      asc(sql`lower(coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}))`),
+      asc(sql`case when ${message.kind} = 'initial' then 0 else 1 end`),
+    );
+  const followUpRecipients = new Set(
+    rows.filter((row) => row.kind === "follow_up").map((row) => row.recipientId),
+  );
   const notContactable = await findNotContactable(
     workspaceId,
     rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
@@ -677,6 +697,7 @@ export async function listCampaignRecipients(
   );
   return rows.map(({ linkAllowDownload, linkPlayLimit, linkPlays, ...row }) => ({
     ...row,
+    followUpExists: followUpRecipients.has(row.recipientId),
     reply: replies.get(row.messageId) ?? null,
     notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
     access:
@@ -825,6 +846,7 @@ export async function saveCampaignTemplate(
         and(
           eq(message.workspaceId, workspaceId),
           eq(campaignRecipient.campaignId, campaignId),
+          eq(message.kind, "initial"),
           eq(message.state, "draft"),
         ),
       )
@@ -871,6 +893,7 @@ async function draftWithContext(executor: Executor, workspaceId: string, message
       bodyTemplate: campaign.bodyTemplate,
       name: contact.name,
       alias: contact.alias,
+      kind: message.kind,
       state: message.state,
     })
     .from(message)
@@ -912,14 +935,17 @@ export type MessageTextResult =
 export async function saveMessageText(
   workspaceId: string,
   messageId: string,
-  text: CampaignTemplate,
+  text: MessageText,
 ): Promise<MessageTextResult> {
   return db().transaction(async (tx) => {
     const draft = await draftWithContext(tx, workspaceId, messageId);
     if (!draft) return { ok: false, error: "not_found" };
     if (draft.state !== "draft") return { ok: false, error: "not_a_draft" };
     const context = await renderContext(tx, workspaceId, draft.trackId);
-    const result = renderForStorage(text, { recipient: draft, ...context });
+    const result = renderForStorage(text satisfies MessageTemplate, {
+      recipient: draft,
+      ...context,
+    });
     if (!result.ok) return { ok: false, error: "render", problem: result };
     await tx
       .update(message)
@@ -933,7 +959,7 @@ export async function saveMessageText(
 export async function resetMessageText(workspaceId: string, messageId: string): Promise<boolean> {
   return db().transaction(async (tx) => {
     const draft = await draftWithContext(tx, workspaceId, messageId);
-    if (!draft || draft.state !== "draft") return false;
+    if (!draft || draft.state !== "draft" || draft.kind !== "initial") return false;
     const context = await renderContext(tx, workspaceId, draft.trackId);
     const rendered = render(templateOf(draft), draft, context);
     await tx
@@ -979,14 +1005,18 @@ export async function approveMessages(
       eq(campaignRecipient.campaignId, campaignId),
       eq(message.state, "draft"),
       isNotNull(message.body),
-      isNotNull(message.subject),
-      isNotNull(message.toAddress),
       isNotNull(campaignRecipient.contactId),
       ne(message.body, ""),
     ];
     if (messageIds !== null) conditions.push(inArray(message.id, [...messageIds]));
     const drafts = await tx
-      .select({ id: message.id, contactId: campaignRecipient.contactId })
+      .select({
+        id: message.id,
+        contactId: campaignRecipient.contactId,
+        channel: campaignRecipient.channel,
+        subject: message.subject,
+        toAddress: message.toAddress,
+      })
       .from(message)
       .innerJoin(
         campaignRecipient,
@@ -1002,7 +1032,12 @@ export async function approveMessages(
       drafts.flatMap((draft) => (draft.contactId ? [draft.contactId] : [])),
       { tx },
     );
-    const ready = drafts.filter((draft) => draft.contactId && !blocked.has(draft.contactId));
+    const ready = drafts.filter(
+      (draft) =>
+        draft.contactId &&
+        !blocked.has(draft.contactId) &&
+        (draft.channel !== "email" || (draft.subject !== null && draft.toAddress !== null)),
+    );
 
     let approved = 0;
     for (const { id } of ready) {

@@ -5,6 +5,7 @@ import { listAccountsWithWork } from "@/server/repositories/sending";
 import { sendDailyDigests } from "@/server/services/daily-digest";
 import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
+import { draftDueFollowUps } from "@/server/services/follow-ups";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
   DAILY_DIGEST_QUEUE,
@@ -31,6 +32,11 @@ import {
   type HealthCheckDeps,
   type HealthJobData,
 } from "./health";
+import {
+  FOLLOW_UP_DRAFT_QUEUE,
+  FOLLOW_UP_DRAFT_SCHEDULE,
+  runFollowUpDraftSweep,
+} from "./follow-ups";
 
 export interface JobDeps {
   pingDatabase: HealthCheckDeps["pingDatabase"];
@@ -54,6 +60,16 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
   await boss.send(HEALTH_QUEUE, { trigger: "startup" } satisfies HealthJobData);
 
   await registerEmailJobs(boss, deps.logger);
+  await boss.createQueue(FOLLOW_UP_DRAFT_QUEUE);
+  await boss.schedule(FOLLOW_UP_DRAFT_QUEUE, FOLLOW_UP_DRAFT_SCHEDULE, {}, { tz: "UTC" });
+  await boss.work(FOLLOW_UP_DRAFT_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runFollowUpDraftSweep(job.data, {
+      createDrafts: draftDueFollowUps,
+      now: () => new Date(),
+      logger: deps.logger.child({ job: FOLLOW_UP_DRAFT_QUEUE, jobId: job.id }),
+    });
+  });
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);
 }
 

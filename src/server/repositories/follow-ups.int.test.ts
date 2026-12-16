@@ -1,0 +1,217 @@
+import { randomUUID } from "node:crypto";
+import { and, eq, inArray } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { createContact, createFullTree, createWorkspace } from "@tests/integration/fixtures";
+import { db } from "@/server/db/client";
+import {
+  campaignRecipient,
+  contact,
+  listenLink,
+  message,
+  reply,
+  workspace,
+} from "@/server/db/schema";
+import { defaultFollowUpAt, formatDateTimeLocal } from "@/server/domain/follow-ups";
+import {
+  createDueFollowUpDrafts,
+  listWorkspacesWithDueFollowUps,
+  setFollowUpSchedule,
+} from "./follow-ups";
+import { getCampaignReport } from "./campaign-report";
+import { listCampaigns } from "./campaigns";
+
+const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
+
+async function prepareSentMessage(
+  workspaceId: string,
+  tree: Awaited<ReturnType<typeof createFullTree>>,
+  options: { channel?: "email" | "soundcloud"; opened?: boolean; replied?: boolean } = {},
+) {
+  const sentAt = new Date(Date.now() - EIGHT_DAYS_MS);
+  const toAddress = `recipient-${randomUUID()}@example.com`;
+  const contactId = await createContact(workspaceId, toAddress);
+  const [recipient] = await db()
+    .insert(campaignRecipient)
+    .values({
+      workspaceId,
+      campaignId: tree.campaignId,
+      contactId,
+      channel: options.channel ?? "email",
+      displayNameSnapshot: "Avery Example",
+    })
+    .returning({ id: campaignRecipient.id });
+  if (!recipient) throw new Error("follow-up recipient fixture insert failed");
+  const [link] = await db()
+    .insert(listenLink)
+    .values({ workspaceId, campaignRecipientId: recipient.id })
+    .returning({ id: listenLink.id });
+  if (!link) throw new Error("follow-up link fixture insert failed");
+  const [sentMessage] = await db()
+    .insert(message)
+    .values({
+      workspaceId,
+      campaignRecipientId: recipient.id,
+      channelAccountId: tree.channelAccountId,
+      state: "sent",
+      sentAt,
+      toAddress: options.channel === "soundcloud" ? null : toAddress,
+      subject: options.channel === "soundcloud" ? null : "A track for you",
+      body: "Initial message",
+    })
+    .returning({ id: message.id });
+  if (!sentMessage) throw new Error("follow-up message fixture insert failed");
+  await db()
+    .update(listenLink)
+    .set({ firstViewedAt: options.opened ? sentAt : null })
+    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, link.id)));
+  if (options.replied) {
+    await db().insert(reply).values({
+      workspaceId,
+      messageId: sentMessage.id,
+      source: "manual",
+      receivedAt: new Date(),
+      snippet: "Thanks for sending this.",
+    });
+  }
+  return {
+    campaignId: tree.campaignId,
+    channelAccountId: tree.channelAccountId,
+    contactId,
+    linkId: link.id,
+    messageId: sentMessage.id,
+    recipientId: recipient.id,
+    sentAt,
+    toAddress,
+  };
+}
+
+describe("follow-up repository", () => {
+  it("creates one unapproved draft for due, unopened, unreplied, contactable messages in scope", async () => {
+    const workspaceId = await createWorkspace();
+    const otherWorkspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const otherTree = await createFullTree(otherWorkspaceId);
+    const eligibleEmail = await prepareSentMessage(workspaceId, tree);
+    const eligibleSoundCloud = await prepareSentMessage(workspaceId, tree, {
+      channel: "soundcloud",
+    });
+    const opened = await prepareSentMessage(workspaceId, tree, { opened: true });
+    const replied = await prepareSentMessage(workspaceId, tree, { replied: true });
+    const optedOut = await prepareSentMessage(workspaceId, tree);
+    const other = await prepareSentMessage(otherWorkspaceId, otherTree);
+
+    await db()
+      .update(contact)
+      .set({ email: "former-fan@example.com", emailNormalized: "former-fan@example.com" })
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, optedOut.contactId)));
+    await db()
+      .update(message)
+      .set({ toAddress: "former-fan@example.com" })
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, optedOut.messageId)));
+
+    const now = new Date();
+    expect(await listWorkspacesWithDueFollowUps(now)).toEqual(
+      expect.arrayContaining([workspaceId, otherWorkspaceId]),
+    );
+    const templates = {
+      bodyTemplate: "Hi {{first_name}},\n\n{{listen_link}}",
+      subjectPrefix: "Re: ",
+      now,
+    };
+    await expect(createDueFollowUpDrafts(workspaceId, templates)).resolves.toBe(2);
+    await expect(createDueFollowUpDrafts(workspaceId, templates)).resolves.toBe(0);
+    await expect(createDueFollowUpDrafts(otherWorkspaceId, templates)).resolves.toBe(1);
+
+    const drafts = await db()
+      .select({
+        campaignRecipientId: message.campaignRecipientId,
+        kind: message.kind,
+        state: message.state,
+        toAddress: message.toAddress,
+        subject: message.subject,
+        body: message.body,
+      })
+      .from(message)
+      .where(
+        and(
+          eq(message.kind, "follow_up"),
+          inArray(message.workspaceId, [workspaceId, otherWorkspaceId]),
+        ),
+      );
+    expect(drafts).toHaveLength(3);
+    expect(drafts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          campaignRecipientId: eligibleEmail.recipientId,
+          state: "draft",
+          toAddress: eligibleEmail.toAddress,
+          subject: "Re: A track for you",
+          body: "Hi Avery,\n\n{{listen_link}}",
+        }),
+        expect.objectContaining({
+          campaignRecipientId: eligibleSoundCloud.recipientId,
+          state: "draft",
+          toAddress: null,
+          subject: null,
+          body: "Hi Avery,\n\n{{listen_link}}",
+        }),
+        expect.objectContaining({
+          campaignRecipientId: other.recipientId,
+          state: "draft",
+        }),
+      ]),
+    );
+    expect(drafts.map((draft) => draft.campaignRecipientId)).not.toContain(opened.recipientId);
+    expect(drafts.map((draft) => draft.campaignRecipientId)).not.toContain(replied.recipientId);
+    expect(drafts.map((draft) => draft.campaignRecipientId)).not.toContain(optedOut.recipientId);
+    const [campaignSummary] = await listCampaigns(workspaceId);
+    expect(campaignSummary).toMatchObject({
+      id: eligibleEmail.campaignId,
+      recipients: 6,
+      states: { draft: 1, sent: 5 },
+    });
+    expect((await getCampaignReport(workspaceId, eligibleEmail.campaignId))?.messages).toHaveLength(
+      6,
+    );
+  });
+
+  it("saves a workspace-local schedule only for eligible messages and scopes by workspace", async () => {
+    const workspaceId = await createWorkspace();
+    const otherWorkspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const sent = await prepareSentMessage(workspaceId, tree);
+    await db()
+      .update(workspace)
+      .set({ timezone: "Europe/Berlin" })
+      .where(eq(workspace.id, workspaceId));
+
+    const selected = formatDateTimeLocal(defaultFollowUpAt(sent.sentAt), "Europe/Berlin");
+    if (!selected) throw new Error("expected valid fixture time zone");
+    await expect(setFollowUpSchedule(workspaceId, sent.messageId, selected)).resolves.toEqual({
+      ok: true,
+    });
+    await expect(setFollowUpSchedule(otherWorkspaceId, sent.messageId, selected)).resolves.toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+
+    const tooSoon = formatDateTimeLocal(
+      new Date(defaultFollowUpAt(sent.sentAt).getTime() - 60 * 60 * 1000),
+      "Europe/Berlin",
+    );
+    if (!tooSoon) throw new Error("expected valid fixture time zone");
+    await expect(setFollowUpSchedule(workspaceId, sent.messageId, tooSoon)).resolves.toEqual({
+      ok: false,
+      reason: "too_soon",
+    });
+
+    await db()
+      .update(listenLink)
+      .set({ firstViewedAt: new Date() })
+      .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, sent.linkId)));
+    await expect(setFollowUpSchedule(workspaceId, sent.messageId, selected)).resolves.toEqual({
+      ok: false,
+      reason: "not_eligible",
+    });
+  });
+});

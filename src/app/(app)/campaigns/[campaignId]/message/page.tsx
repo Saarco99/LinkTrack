@@ -20,7 +20,9 @@ async function MessageStep({
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const campaign = await getCampaign(membership.workspaceId, campaignId);
   if (!campaign) notFound();
-  const recipients = await listCampaignRecipients(membership.workspaceId, campaignId);
+  const recipients = (await listCampaignRecipients(membership.workspaceId, campaignId)).filter(
+    (recipient) => recipient.kind === "initial",
+  );
 
   // A starting point the artist rewrites; merge fields are passed in as values
   // because braces are syntax in translated messages.

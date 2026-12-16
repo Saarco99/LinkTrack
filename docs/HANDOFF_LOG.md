@@ -1,5 +1,14 @@
 # Handoff log
 
+## 2026-12-16 — Follow-up drafts
+
+- Added one unapproved follow-up draft per unopened, unreplied, still-contactable message after seven days. The artist can choose a later creation time in the workspace time zone; the five-minute worker sweep never approves or sends drafts.
+- Added review controls, translated copy, schema migration `0010_follow_up_drafts`, and coverage for suppression, workspace scoping, idempotency, assisted channels, schedule validation, campaign counts and reports.
+- Tests: `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,086 passed), `pnpm test:integration` (182 passed), `pnpm test:e2e` (38 passed; 2 opt-in screenshot specs skipped), `pnpm format:check`, and `git diff --check`.
+- The campaign E2E flow verifies the picker at 390×844 CSS pixels; the integration suite applied migrations to its isolated database.
+- Not verified: physical-device rendering. No external email was sent; the worker creates drafts only.
+- Open questions: none.
+
 ## 2026-12-16 — Campaign report
 
 - Added a first-party sent/opened/played/completed/feedback/reply funnel to campaign review and an authenticated, workspace-scoped CSV export of recipient outcomes. CSV export omits email addresses and neutralizes spreadsheet formulas.

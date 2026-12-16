@@ -84,6 +84,7 @@ export async function getCampaignReport(
       and(
         eq(message.workspaceId, campaignRecipient.workspaceId),
         eq(message.campaignRecipientId, campaignRecipient.id),
+        eq(message.kind, "initial"),
       ),
     )
     .leftJoin(

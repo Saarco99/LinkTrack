@@ -35,9 +35,11 @@ import {
   markRepliedAction,
   reopenMessageAction,
   resetMessageTextAction,
+  saveFollowUpScheduleAction,
   saveMessageTextAction,
 } from "../../actions";
 import { MessageEditor } from "./message-editor";
+import { FollowUpScheduleForm } from "./follow-up-schedule-form";
 import { ProblemList } from "./problem-list";
 import { CampaignReportPanel } from "./campaign-report-panel";
 
@@ -75,7 +77,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
     appUrl,
     listUnsubscribeHeader: campaign.accountListUnsubscribeHeader ?? false,
     optOutLine: campaign.optOutLine,
-    campaignMessageCount: recipients.length,
+    campaignMessageCount: recipients.filter((recipient) => recipient.kind === "initial").length,
   };
   const footer = {
     line: campaign.optOutLine,
@@ -104,7 +106,9 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
     (item) =>
       item.recipient.state === "draft" &&
       item.preview !== null &&
-      item.recipient.notContactable === null,
+      item.recipient.notContactable === null &&
+      (item.recipient.channel !== "email" ||
+        (item.recipient.subject !== null && item.recipient.toAddress !== null)),
   );
 
   if (recipients.length === 0) {
@@ -117,7 +121,10 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
       </p>
     );
   }
-  if (campaign.subjectTemplate === null) {
+  if (
+    campaign.subjectTemplate === null &&
+    recipients.every((recipient) => recipient.kind === "initial")
+  ) {
     return (
       <p className="text-muted-foreground">
         {t("noMessage")}{" "}
@@ -165,6 +172,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
             <MessageCard
               item={item}
               campaignId={campaignId}
+              timeZone={campaign.timeZone}
               template={{ subject: campaign.subjectTemplate ?? "", body: campaign.bodyTemplate }}
               inboxCheckSettings={inboxCheckSettings}
             />
@@ -178,11 +186,13 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
 async function MessageCard({
   item,
   campaignId,
+  timeZone,
   template,
   inboxCheckSettings,
 }: {
   item: ReviewItem;
   campaignId: string;
+  timeZone: string;
   /** The shared message, as the editor's start for a draft that has no text. */
   template: { subject: string; body: string };
   inboxCheckSettings: InboxCheckSettings;
@@ -206,7 +216,12 @@ async function MessageCard({
         <h2 id={headingId} className="font-medium">
           {recipient.name || t("erased")}
         </h2>
-        <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
+        {recipient.kind === "follow_up" ? (
+          <Badge variant="secondary">{t("followUp.title")}</Badge>
+        ) : null}
+        {recipient.toAddress ? (
+          <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
+        ) : null}
         <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
           {tStates(recipient.state)}
         </Badge>
@@ -251,14 +266,19 @@ async function MessageCard({
 
       {preview !== null ? (
         <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-3">
-          <p className="text-sm">
-            <span className="text-muted-foreground">{t("subject")} </span>
-            <span className="font-medium">{recipient.subject}</span>
-          </p>
+          {recipient.subject !== null ? (
+            <p className="text-sm">
+              <span className="text-muted-foreground">{t("subject")} </span>
+              <span className="font-medium">{recipient.subject}</span>
+            </p>
+          ) : null}
           <pre className="font-sans text-sm whitespace-pre-wrap">{preview}</pre>
         </div>
       ) : null}
-      {!isDraft && recipient.subject !== null && recipient.body !== null ? (
+      {!isDraft &&
+      recipient.channel === "email" &&
+      recipient.subject !== null &&
+      recipient.body !== null ? (
         <InboxCheckPanel
           subject={recipient.subject}
           body={recipient.body}
@@ -266,6 +286,21 @@ async function MessageCard({
           settings={inboxCheckSettings}
           recipientName={recipient.name}
           readOnly
+        />
+      ) : null}
+
+      {recipient.kind === "initial" &&
+      recipient.state === "sent" &&
+      recipient.sentAt !== null &&
+      recipient.firstViewedAt === null &&
+      recipient.reply === null &&
+      !recipient.followUpExists &&
+      recipient.notContactable === null ? (
+        <FollowUpScheduleForm
+          action={saveFollowUpScheduleAction.bind(null, recipient.messageId)}
+          sentAt={recipient.sentAt}
+          scheduledAt={recipient.followUpAt}
+          timeZone={timeZone}
         />
       ) : null}
 
@@ -319,7 +354,7 @@ async function MessageCard({
             </Button>
           </form>
         ) : null}
-        {isDraft ? (
+        {isDraft && recipient.kind === "initial" ? (
           <form action={resetMessageTextAction.bind(null, recipient.messageId)}>
             <Button type="submit" variant="ghost" size="sm">
               {t("reset")}
@@ -336,6 +371,8 @@ async function MessageCard({
           template={template}
           settings={inboxCheckSettings}
           recipientName={recipient.name}
+          subjectEnabled={recipient.channel === "email"}
+          showInboxCheck={recipient.channel === "email"}
           initial={
             recipient.body === null
               ? template

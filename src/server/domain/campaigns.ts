@@ -84,6 +84,16 @@ export const campaignTemplateSchema = z.object({
 });
 export type CampaignTemplate = z.infer<typeof campaignTemplateSchema>;
 
+/** A personal message may omit a subject on assisted channels. */
+export const messageTextSchema = z.object({
+  subject: z
+    .string()
+    .max(campaignLimits.subject, { error: "tooLong" })
+    .transform((value) => value.trim() || null),
+  body: requiredText(campaignLimits.body),
+});
+export type MessageText = z.infer<typeof messageTextSchema>;
+
 /** Why a contact cannot be added to a campaign. */
 export type RecipientBlock =
   | "no_email"

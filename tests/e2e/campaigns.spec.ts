@@ -165,6 +165,46 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(wren.getByText("Draft", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve and send 1 message" })).toBeEnabled();
 
+  const campaignId = page.url().match(/\/campaigns\/([0-9a-f-]{36})\/review$/)?.[1];
+  if (!campaignId) throw new Error("campaign review URL did not contain its id");
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(
+      `update message set state = 'sent', sent_at = $3
+       where workspace_id = $1 and kind = 'initial'
+         and campaign_recipient_id = (
+           select cr.id from campaign_recipient cr
+           join contact c on c.workspace_id = cr.workspace_id and c.id = cr.contact_id
+           where cr.workspace_id = $1 and cr.campaign_id = $2 and c.name = $4
+         )`,
+      [
+        workspaceId,
+        campaignId,
+        new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+        `Juno Sample ${suffix}`,
+      ],
+    );
+  } finally {
+    await pool.end();
+  }
+  await page.reload();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const schedule = juno.getByRole("form", { name: "Follow-up draft date and time" });
+  await expect(schedule).toBeVisible();
+  const scheduleBounds = await schedule.boundingBox();
+  expect(scheduleBounds?.width).toBeLessThanOrEqual(390);
+  const dateTime = schedule.getByLabel("Create a draft on");
+  const minimum = await dateTime.getAttribute("min");
+  if (!minimum) throw new Error("follow-up date picker did not set a minimum");
+  const later = new Date(`${minimum}:00Z`);
+  later.setUTCDate(later.getUTCDate() + 1);
+  const selected = `${later.getUTCFullYear()}-${String(later.getUTCMonth() + 1).padStart(2, "0")}-${String(later.getUTCDate()).padStart(2, "0")}T${String(later.getUTCHours()).padStart(2, "0")}:${String(later.getUTCMinutes()).padStart(2, "0")}`;
+  await dateTime.fill(selected);
+  await schedule.getByRole("button", { name: "Save date and time" }).click();
+  await expect(schedule.getByRole("status")).toHaveText(
+    "Saved. The follow-up still needs your approval.",
+  );
+
   await page.goto("/settings/email");
   const unsubscribeHeader = page.getByLabel("Add the one-click unsubscribe header");
   await expect(unsubscribeHeader).not.toBeChecked();

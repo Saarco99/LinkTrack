@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Follow-up drafts: one unapproved follow-up is created after seven days when an initial message was not opened or replied to. The artist can choose a later workspace-local creation time and must review and approve the draft.
 - Home's first-send guide tracks the artist's track, email, contact, message and first-send progress, and hides after the first message is sent. `{{artist}}` now falls back to the workspace owner's account name when no artist profile is saved.
 - Reply tracking. Every five minutes the worker reads the headers of new emails in your connected inbox (read-only, nothing is marked as read). An email that answers one of your promos is saved with a short preview of the recipient's own words; other mail is never stored. The campaign page shows a green "Replied" badge, and you can mark a reply by hand when it came in somewhere else.
 - Inbox check: a live, local checklist of known subject, body, link, sender, opt-out and DNS signals, with plain-language fixes. Email settings let the artist choose one-click unsubscribe headers and workspace opt-out wording; every campaign keeps its visible per-recipient opt-out link. Placement is never guaranteed.

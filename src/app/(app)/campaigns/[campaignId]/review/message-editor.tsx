@@ -24,12 +24,16 @@ export function MessageEditor({
   template,
   settings,
   recipientName,
+  subjectEnabled,
+  showInboxCheck,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   initial: { subject: string; body: string };
   template: { subject: string; body: string };
   settings: InboxCheckSettings;
   recipientName: string;
+  subjectEnabled: boolean;
+  showInboxCheck: boolean;
 }) {
   const t = useTranslations("campaigns.review");
   const tMessage = useTranslations("campaigns.message");
@@ -80,14 +84,16 @@ export function MessageEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <InboxCheckPanel
-        subject={values.subject}
-        body={values.body}
-        template={template}
-        settings={settings}
-        recipientName={recipientName}
-        onApplyFix={applyFix}
-      />
+      {showInboxCheck ? (
+        <InboxCheckPanel
+          subject={values.subject}
+          body={values.body}
+          template={template}
+          settings={settings}
+          recipientName={recipientName}
+          onApplyFix={applyFix}
+        />
+      ) : null}
       <details className="group rounded-md border border-border">
         <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           {t("edit")}
@@ -95,15 +101,19 @@ export function MessageEditor({
         <form action={formAction} className="flex flex-col gap-3 p-3" noValidate>
           <FormError message={formError ?? null} />
           {failed?.problem ? <ProblemList problem={failed.problem} /> : null}
-          <FormField
-            id={`${idPrefix}-subject`}
-            name="subject"
-            label={tMessage("subject")}
-            value={values.subject}
-            maxLength={campaignLimits.subject}
-            onChange={(event) => setValues({ ...values, subject: event.target.value })}
-            error={errorText(failed?.fieldErrors.subject)}
-          />
+          {subjectEnabled ? (
+            <FormField
+              id={`${idPrefix}-subject`}
+              name="subject"
+              label={tMessage("subject")}
+              value={values.subject}
+              maxLength={campaignLimits.subject}
+              onChange={(event) => setValues({ ...values, subject: event.target.value })}
+              error={errorText(failed?.fieldErrors.subject)}
+            />
+          ) : (
+            <input type="hidden" name="subject" value="" />
+          )}
           <TextareaField
             id={`${idPrefix}-body`}
             name="body"

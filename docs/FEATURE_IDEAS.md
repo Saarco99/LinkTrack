@@ -57,7 +57,7 @@ These finish the core loop: today you can prepare a promo but not yet send it or
 
 | # | Approve | Feature | What it does | Seen in | Effort | Rules |
 |---|---|---|---|---|---|---|
-| 14 | [ ] | Follow-up drafts | After N days, LinkTrack drafts a short follow-up for people who never opened. You review and approve each one. | Promoly (sends them automatically) | S | Fits only as drafts. Automatic follow-ups break §2.1 |
+| 14 | [x] | Follow-up drafts | After seven days without an open or reply, LinkTrack creates one draft with an adjustable workspace-local creation time. You review and approve it. | Promoly (sends them automatically) | S | Fits only as drafts. Automatic follow-ups break §2.1 |
 | 15 | [ ] | Send in their morning | Schedule each email for the recipient's local morning when their timezone is known. | Haulix email scheduler | S | Fits |
 | 16 | [ ] | EP and album promos | One promo with several tracks and a queue in the player. | Haulix, Inflyte | M | Fits |
 | 17 | [ ] | AI first lines | Optional AI-drafted opening line per recipient (already in the plan). Off without an API key. | Promoly | M | Fits; sends text to an AI provider (ask first) |

@@ -52,13 +52,14 @@ async function RecipientsStep({
   const added = count(first(query.added));
   const skipped = count(first(query.skipped));
 
-  const [recipients, candidates, tags, genres, warmth] = await Promise.all([
+  const [allMessages, candidates, tags, genres, warmth] = await Promise.all([
     listCampaignRecipients(membership.workspaceId, campaignId),
     listRecipientCandidates(membership.workspaceId, campaignId, { query: search, tag, genre }),
     listContactTags(membership.workspaceId),
     listContactGenres(membership.workspaceId),
     contactWarmth(membership.workspaceId),
   ]);
+  const recipients = allMessages.filter((recipient) => recipient.kind === "initial");
   const filtered = search !== "" || tag !== "" || genre !== "";
   const base = `/campaigns/${campaignId}/recipients`;
 

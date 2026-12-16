@@ -925,6 +925,23 @@
       "repliedByHand": "Marked as replied {date}",
       "markReplied": "Mark as replied",
       "markRepliedNamed": "Mark {name} as replied",
+      "followUp": {
+        "title": "Follow-up draft",
+        "formLabel": "Follow-up draft date and time",
+        "dateTime": "Create a draft on",
+        "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review. It never sends a follow-up automatically.",
+        "timeZone": "Workspace time: {timeZone}.",
+        "save": "Save date and time",
+        "saved": "Saved. The follow-up still needs your approval.",
+        "errors": {
+          "not_found": "This message no longer exists.",
+          "not_eligible": "This message can no longer receive a follow-up draft.",
+          "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
+          "invalid_date_time": "Choose a valid date and time.",
+          "invalid_time_zone": "The workspace time zone is invalid. Update it in settings.",
+          "too_soon": "Choose a date at least seven days after the original message was sent."
+        }
+      },
       "report": {
         "title": "Campaign results",
         "description": "First-party listening and response results for messages LinkTrack marked as sent.",
@@ -960,6 +977,10 @@
           }
         }
       }
+    },
+    "followUps": {
+      "subjectPrefix": "Re: ",
+      "defaultBody": "Hi {firstName},\n\nJust checking in to see if you had a chance to listen. No pressure either way.\n\n{listenLink}"
     },
     "presetsButton": "Presets",
     "presets": {

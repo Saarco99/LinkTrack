@@ -10,6 +10,7 @@ import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
   campaignTemplateSchema,
+  messageTextSchema,
   recipientAccessSchema,
 } from "@/server/domain/campaigns";
 import {
@@ -25,6 +26,7 @@ import {
   saveMessageText,
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
+import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
 import type { TemplateState } from "./template-state";
 
 // Bound ids come back from the browser, so they are checked like any input.
@@ -130,13 +132,13 @@ export async function saveMessageTextAction(
   if (!idSchema.safeParse(messageId).success) {
     return { status: "error", values, fieldErrors: {}, formError: "notFound" };
   }
-  const parsed = campaignTemplateSchema.safeParse(input);
+  const parsed = messageTextSchema.safeParse(input);
   if (!parsed.success) {
     return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   }
   const saved = await saveMessageText(membership.workspaceId, messageId, {
-    subject: values.subject ?? "",
-    body: values.body ?? "",
+    subject: parsed.data.subject,
+    body: parsed.data.body,
   });
   if (!saved.ok) {
     if (saved.error === "render") {
@@ -146,6 +148,37 @@ export async function saveMessageTextAction(
   }
   refresh();
   return { status: "saved", rendered: 1, personal: 1, unrendered: 0, missing: [] };
+}
+
+export type FollowUpScheduleError =
+  | "not_found"
+  | "not_eligible"
+  | "not_contactable"
+  | "invalid_date_time"
+  | "invalid_time_zone"
+  | "too_soon";
+export type FollowUpScheduleState =
+  { status: "idle" | "saved" } | { status: "error"; reason: FollowUpScheduleError };
+
+const localDateTimeSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+
+export async function saveFollowUpScheduleAction(
+  messageId: string,
+  _previous: FollowUpScheduleState,
+  formData: FormData,
+): Promise<FollowUpScheduleState> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) {
+    return { status: "error", reason: "not_found" };
+  }
+  const localDateTime = localDateTimeSchema.safeParse(formData.get("followUpAt"));
+  if (!localDateTime.success) {
+    return { status: "error", reason: "invalid_date_time" };
+  }
+  const result = await setFollowUpSchedule(membership.workspaceId, messageId, localDateTime.data);
+  if (!result.ok) return { status: "error", reason: result.reason };
+  refresh();
+  return { status: "saved" };
 }
 
 export async function resetMessageTextAction(messageId: string): Promise<void> {

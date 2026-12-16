@@ -71,6 +71,13 @@
       "when": 1797411105888,
       "tag": "0009_daily_digest",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797421263933,
+      "tag": "0010_follow_up_drafts",
+      "breakpoints": true
     }
   ]
 }

@@ -154,7 +154,7 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - **Short and personal.** First line is about *them* (a recent set, release or label signing). Then one line about the track, one link, a thank-you.
 - **Labels:** private streaming link, no attachments, and respect each label's demo policy (many have a form or a Trackstack inbox; store this as a contact note). Include genre, BPM, a "best moment" timestamp, similar artists and planned release window.
 - **DJs:** say whether a download is available, give the extended or club version, BPM and key.
-- **One follow-up at most**, after 7–10 days, and only if there was no reply. Never a chain.
+- **One follow-up draft at most**, after seven days by default, and only if there was no open or reply. Never a chain; it always needs approval.
 - **Timing:** recipient's local weekday morning. Avoid weekends and big festival or conference weeks for labels.
 - **Never** mass-CC, send the same track twice to the same person within the cooldown, or keep sending after an opt-out.
 
@@ -203,7 +203,9 @@ Artist profile · tracks and assets · contacts (CRUD, CSV import, tags, dedupe)
 ✅ *E2E: create track → campaign → approve → email arrives in Mailpit → open link → play → feedback → dashboard shows each step. Opted-out contact cannot be selected.*
 
 **Phase 2 — Channels and productivity**
-SoundCloud and Trackstack assisted queues (keyboard-driven) · AI draft openers (optional) · follow-up suggestions (drafts) · scheduling in recipient timezone · templates library · per-track support list · PDF campaign report · live activity feed and notifications.
+SoundCloud and Trackstack assisted queues (keyboard-driven) · AI draft openers (optional) · follow-up drafts (built) · scheduling in recipient timezone · templates library · per-track support list · PDF campaign report · live activity feed and notifications.
+
+*Built (2026-12-16):* Follow-up drafts are created once, after seven days, only when the initial message was neither opened nor replied to and the contact remains reachable. The artist can choose a later creation time in the workspace time zone. The worker creates drafts only; they still require explicit review and approval.
 
 **Phase 3 — Protection and scale**
 Self-hosted audio upload (S3/MinIO) with signed URLs · optional per-recipient audio watermark · Gmail API adapter · multi-user workspaces (label mode) · Instagram assisted channel · advanced analytics (channel and template performance).
