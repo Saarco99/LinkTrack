@@ -93,12 +93,51 @@ describe("composeAccountEmail", () => {
 });
 
 describe("sendAccountEmail", () => {
+  const allowSend = async () => true;
+
+  it("sends nothing once the address has had its account emails for the hour", async () => {
+    const { sent, adapterFor } = recordingAdapter({ kind: "sent", providerMessageId: "<x>" });
+    const asked: string[] = [];
+    const ok = await sendAccountEmail(
+      { address: "nova@example.com", name: "Nova" },
+      { kind: "reset", name: "Nova", url: "https://linktrack.example.com/reset" },
+      {
+        account,
+        adapterFor,
+        allowSend: async (address) => {
+          asked.push(address);
+          return false;
+        },
+      },
+    );
+    expect(ok).toBe(false);
+    expect(asked).toEqual(["nova@example.com"]);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing when the limit cannot be checked", async () => {
+    const { sent, adapterFor } = recordingAdapter({ kind: "sent", providerMessageId: "<x>" });
+    const ok = await sendAccountEmail(
+      { address: "nova@example.com", name: "Nova" },
+      { kind: "verify", name: "Nova", url: "https://linktrack.example.com/v" },
+      {
+        account,
+        adapterFor,
+        allowSend: async () => {
+          throw new Error("database is down");
+        },
+      },
+    );
+    expect(ok).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+
   it("sends one message to one person and reports success", async () => {
     const { sent, adapterFor } = recordingAdapter({ kind: "sent", providerMessageId: "<x>" });
     const ok = await sendAccountEmail(
       { address: "nova@example.com", name: "Nova" },
       { kind: "reset", name: "Nova", url: "https://linktrack.example.com/reset" },
-      { account, adapterFor },
+      { account, adapterFor, allowSend },
     );
     expect(ok).toBe(true);
     expect(sent).toHaveLength(1);
@@ -111,7 +150,7 @@ describe("sendAccountEmail", () => {
     await sendAccountEmail(
       { address: "nova@example.com", name: "Nova\r\nBcc: x@example.com" },
       { kind: "verify", name: "ignored", url: "https://linktrack.example.com/v" },
-      { account, adapterFor },
+      { account, adapterFor, allowSend },
     );
     expect(sent[0]?.to.name).toBe("Nova Bcc: x@example.com");
     expect(sent[0]?.body).toContain("Hi Nova Bcc: x@example.com,");
@@ -123,7 +162,7 @@ describe("sendAccountEmail", () => {
       await sendAccountEmail(
         { address: "nova@example.com", name: "Nova" },
         { kind: "verify", name: "Nova", url: "https://linktrack.example.com/v" },
-        { account, adapterFor: refused.adapterFor },
+        { account, adapterFor: refused.adapterFor, allowSend },
       ),
     ).toBe(false);
 
@@ -132,7 +171,7 @@ describe("sendAccountEmail", () => {
       await sendAccountEmail(
         { address: "nova@example.com", name: "Nova" },
         { kind: "verify", name: "Nova", url: "https://linktrack.example.com/v" },
-        { account: null, adapterFor: off.adapterFor },
+        { account: null, adapterFor: off.adapterFor, allowSend },
       ),
     ).toBe(false);
     expect(off.sent).toHaveLength(0);

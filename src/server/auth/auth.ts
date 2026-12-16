@@ -75,7 +75,11 @@ function createAuth() {
                 { kind: "reset", name: user.name, url: withCallback(url, RESET_PASSWORD_PATH) },
               );
             },
+            // An existing account means the instance has users, so sign-up
+            // is closed exactly when ALLOW_SIGNUP is off. Then nobody can sign
+            // up at all, and the email would only be noise in that inbox.
             onExistingUserSignUp: async ({ user }) => {
+              if (!config.ALLOW_SIGNUP) return;
               sendInBackground(
                 { address: user.email, name: user.name },
                 {

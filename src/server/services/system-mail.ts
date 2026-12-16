@@ -5,6 +5,7 @@ import messages from "@/i18n/messages/en.json";
 import { env, type Env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { EmailSmtpAdapter, type SmtpAccount } from "@/server/channels/email-smtp";
+import { takeAccountEmailAllowance } from "@/server/repositories/account-email-limit";
 import type {
   AutomaticChannelAdapter,
   DeliveryFailureCode,
@@ -184,21 +185,40 @@ export async function sendSystemEmail(
   }
 }
 
-/** Sends an account email through the shared, redacted system-mail path. */
+/**
+ * Sends an account email through the shared, redacted system-mail path, at
+ * most `ACCOUNT_EMAILS_PER_ADDRESS` per address and hour. Never throws.
+ */
 export async function sendAccountEmail(
   to: { address: string; name: string },
   email: AccountEmail,
   deps: {
     account?: SmtpAccount | null;
     adapterFor?: (account: SmtpAccount) => AutomaticChannelAdapter;
+    allowSend?: (address: string) => Promise<boolean>;
   } = {},
 ): Promise<boolean> {
+  const account = deps.account === undefined ? systemMailAccount(env()) : deps.account;
+  if (!account) return false;
+  const allowSend = deps.allowSend ?? takeAccountEmailAllowance;
+  let allowed: boolean;
+  try {
+    allowed = await allowSend(to.address);
+  } catch (error) {
+    // Without the counter there is no cap, so nothing goes out.
+    log.error("account email limit check failed", { kind: email.kind, error });
+    return false;
+  }
+  if (!allowed) {
+    log.warn("account email skipped: too many for this address", { kind: email.kind });
+    return false;
+  }
   const name = safeDisplayName(to.name);
   const outcome = await sendSystemEmail(
     { address: to.address, name },
     composeAccountEmail({ ...email, name }),
     email.kind,
-    deps,
+    { account, adapterFor: deps.adapterFor },
   );
   return outcome.kind === "sent";
 }
