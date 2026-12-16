@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEPTH_MILESTONES, DEPTH_TOLERANCE_RATIO, reachedDepthMilestones } from "./depth";
 
 /** Events a listening page reports. Each counts once per session. */
 export const LISTEN_MILESTONES = [
@@ -56,12 +57,9 @@ export type BeaconPlan =
       listenedDeltaMs: number;
     };
 
-const NEEDS_PLAY: ReadonlySet<ListenMilestone> = new Set([
-  "progress_25",
-  "progress_50",
-  "progress_75",
-  "complete",
-]);
+const NEEDS_PLAY: ReadonlySet<ListenMilestone> = new Set(
+  DEPTH_MILESTONES.map(([, milestone]) => milestone),
+);
 
 /**
  * Decides what a beacon may record (ADR-0002 §4–§6, ADR-0003 §5):
@@ -69,7 +67,12 @@ const NEEDS_PLAY: ReadonlySet<ListenMilestone> = new Set([
  * - milestones count once per session, and progress or completion without a
  *   play start is an impossible sequence and is dropped;
  * - listened time only goes up, is refused when it exceeds the wall-clock time
- *   since the page rendered, and is capped at the track's length plus 10 %.
+ *   since the page rendered, and is capped at the track's length plus 10 %;
+ * - when the track's length is known, a depth milestone counts only if the
+ *   session's accepted listened time supports it (depth.ts): a seek to the
+ *   end, a buggy page or a forged beacon cannot claim "listened to the end".
+ *   Some SoundCloud tracks have no stored length; their milestones are taken
+ *   as the page reports them, which the page also derives from listened time.
  */
 export function planBeacon(
   beacon: Pick<Beacon, "visible" | "events" | "listenedMs">,
@@ -82,10 +85,6 @@ export function planBeacon(
   }
 
   const played = context.recorded.has("play_start") || requested.has("play_start");
-  const newEvents = LISTEN_MILESTONES.filter(
-    (event) =>
-      requested.has(event) && !context.recorded.has(event) && (played || !NEEDS_PLAY.has(event)),
-  );
 
   let listenedMs = context.sessionListenedMs;
   const wallClockMs = context.now.getTime() - context.issuedAt.getTime() + WALL_CLOCK_SLACK_MS;
@@ -96,6 +95,16 @@ export function planBeacon(
         : Math.floor(context.trackDurationMs * DURATION_CAP_FACTOR);
     listenedMs = Math.max(listenedMs, Math.min(beacon.listenedMs, cap));
   }
+
+  const supported: ReadonlySet<ListenMilestone> | null =
+    context.trackDurationMs === null || context.trackDurationMs <= 0
+      ? null
+      : new Set(reachedDepthMilestones(listenedMs, context.trackDurationMs, DEPTH_TOLERANCE_RATIO));
+  const allowed = (event: ListenMilestone): boolean =>
+    !NEEDS_PLAY.has(event) || (played && (supported === null || supported.has(event)));
+  const newEvents = LISTEN_MILESTONES.filter(
+    (event) => requested.has(event) && !context.recorded.has(event) && allowed(event),
+  );
 
   return {
     accepted: true,

@@ -5,8 +5,12 @@
  * event. The server re-checks everything (planBeacon); this only collects.
  *
  * Mirrors the event names of server/domain/listening/beacon.ts without
- * importing it, so the browser bundle stays free of server code.
+ * importing it, so the browser bundle stays free of server code. The depth
+ * rules come from the import-free domain/listening/depth.ts, which the
+ * server applies too.
  */
+import { reachedDepthMilestones } from "@/server/domain/listening/depth";
+
 export type ListenMilestone =
   "page_view" | "play_start" | "progress_25" | "progress_50" | "progress_75" | "complete";
 
@@ -16,14 +20,6 @@ export interface BeaconBatch {
   events: ListenMilestone[];
   listenedMs: number;
 }
-
-const PROGRESS_MILESTONES: ReadonlyArray<readonly [number, ListenMilestone]> = [
-  [0.25, "progress_25"],
-  [0.5, "progress_50"],
-  [0.75, "progress_75"],
-  // SoundCloud's position stops just short of 1.0 before FINISH.
-  [0.95, "complete"],
-];
 
 // A position may run ahead of the wall clock by buffering jitter; anything
 // beyond this is a seek, and skipped audio is not listening time.
@@ -67,10 +63,9 @@ export class ListenTracker {
     }
     this.#lastPositionMs = positionMs;
     this.#lastTickAt = now;
-    if (durationMs > 0) {
-      for (const [ratio, milestone] of PROGRESS_MILESTONES) {
-        if (positionMs / durationMs >= ratio) this.#queue(milestone);
-      }
+    // Depth follows the audio actually heard, not where the playhead is.
+    for (const milestone of reachedDepthMilestones(this.#listenedMs, durationMs)) {
+      this.#queue(milestone);
     }
   }
 
@@ -85,10 +80,12 @@ export class ListenTracker {
     this.#lastPositionMs = null;
   }
 
+  /**
+   * The player reached the end. That alone is not "listened to the end": the
+   * listener may have dragged the playhead there, so completion comes only
+   * from listened time in `progress`.
+   */
   finish(): void {
-    if (this.#confirmed.has("play_start") || this.#pending.has("play_start")) {
-      this.#queue("complete");
-    }
     this.pause();
   }
 
