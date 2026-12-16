@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Logo, LogoMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,11 @@ const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "profile", href: "/settings/profile", icon: "user" },
   { key: "email", href: "/settings/email", icon: "mail" },
   { key: "security", href: "/settings/security", icon: "shield" },
+];
+
+const TABS: { key: NavKey | "settings"; href: string; icon: PixelIconName }[] = [
+  ...MAIN,
+  { key: "settings", href: "/settings/profile", icon: "user" },
 ];
 
 function useIsActive() {
@@ -60,10 +65,11 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
   );
 }
 
-/** The left sidebar on wide screens, and a top bar with a scrolling row of links on phones. */
+/** The left sidebar on wide screens; on phones, a top bar and a bottom tab bar. */
 export function AppNav({ userName }: { userName: string }) {
   const t = useTranslations("nav");
   const isActive = useIsActive();
+  const inSettings = isActive("/settings");
   const { signOut, pending } = useSignOut();
 
   return (
@@ -117,45 +123,83 @@ export function AppNav({ userName }: { userName: string }) {
         </div>
       </aside>
 
-      <header className="sticky top-0 z-10 flex flex-col gap-2 border-b border-sidebar-border bg-sidebar/95 px-4 pt-3 backdrop-blur md:hidden">
-        <div className="flex items-center justify-between">
-          <Link href="/dashboard">
-            <LogoMark />
-            <span className="sr-only">LinkTrack</span>
+      <header className="sticky top-0 z-20 flex flex-col border-b border-sidebar-border bg-sidebar/95 backdrop-blur md:hidden">
+        <div className="flex items-center justify-between px-4 py-3">
+          <Link
+            href="/dashboard"
+            className="focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <Logo />
           </Link>
           <button
             type="button"
             onClick={signOut}
             disabled={pending}
-            className="text-sm text-muted-foreground hover:text-foreground"
+            aria-label={t("signOut")}
+            title={t("signOut")}
+            className="grid size-10 place-items-center text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
           >
-            {t("signOut")}
+            <PixelIcon name="logout" />
           </button>
         </div>
-        <nav aria-label={t("label")} className="-mx-4 overflow-x-auto px-4">
-          <ul className="flex gap-1 pb-2">
-            {[...MAIN, ...SETTINGS].map((item) => {
-              const active = isActive(item.href);
-              return (
-                <li key={item.key}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "block rounded-full px-3 py-1.5 text-sm whitespace-nowrap",
-                      active
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {t(item.key)}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        {inSettings ? (
+          <nav aria-label={t("settings")} className="px-4 pb-3">
+            <ul className="grid grid-cols-3 gap-2">
+              {SETTINGS.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <li key={item.key}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center justify-center gap-2 pixel-box border py-2 font-pixel text-xs",
+                        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                        active
+                          ? "bg-signal/15 text-signal"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <PixelIcon name={item.icon} />
+                      {t(item.key)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        ) : null}
       </header>
+
+      {/* Phones: a tab bar within thumb reach, like a native app. */}
+      <nav
+        aria-label={t("label")}
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-sidebar-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {TABS.map((item) => {
+            const active = item.key === "settings" ? inSettings : isActive(item.href);
+            return (
+              <li key={item.key}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex flex-col items-center gap-1.5 py-2.5 font-pixel text-[0.65rem] leading-none",
+                    "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset",
+                    active
+                      ? "text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <PixelIcon name={item.icon} className="size-5" />
+                  {t(item.key)}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </>
   );
 }

@@ -18,7 +18,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       >
         <NavForMember />
       </Suspense>
-      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 py-8 md:px-10 md:py-10">
+      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-28 md:px-10 md:py-10">
         {children}
       </main>
     </div>

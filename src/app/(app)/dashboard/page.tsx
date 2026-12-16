@@ -1,4 +1,3 @@
-import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -61,10 +60,12 @@ async function Home() {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <PageTitle tagline="home">{t("greeting", { name: user.name })}</PageTitle>
-          <p className="text-muted-foreground">{membership.workspaceName}</p>
-        </div>
+        <h1 className="min-w-0 font-pixel text-4xl break-words sm:text-5xl">
+          {t("greeting", { name: user.name })}
+          <span aria-hidden className="animate-cursor neon-text text-success">
+            _
+          </span>
+        </h1>
         <div className="flex flex-wrap gap-2">
           <Link href="/tracks/new" className={buttonVariants({ variant: "secondary" })}>
             <PixelIcon name="plus" />
