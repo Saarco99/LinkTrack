@@ -1,5 +1,15 @@
 # Handoff log
 
+## 2026-12-16 — Pixel waveform detail
+
+- Increased newly computed waveform envelopes from 800 to 4,096 samples, kept compatibility with existing 800-sample uploads, and rendered finer bars with a gentle quiet-amplitude boost.
+- Added unit coverage for legacy/current waveform payloads and quiet-level rendering; updated the WAV upload E2E assertion for the denser envelope.
+- Tests: `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,086 passed), `pnpm test:integration` (182 passed), `pnpm test:e2e` (38 passed; 2 opt-in screenshot specs skipped), `pnpm format:check`, and `git diff --check`.
+- The upload E2E also verifies varied rendered bar heights for a pulsing WAV at desktop and 390px mobile widths.
+- Existing 800-sample waveforms use the improved renderer but are not recalculated; replacing the upload generates the higher-resolution envelope.
+- Not verified: physical-device rendering.
+- Open questions: none.
+
 ## 2026-12-16 — Follow-up drafts
 
 - Added one unapproved follow-up draft per unopened, unreplied, still-contactable message after seven days. The artist can choose a later creation time in the workspace time zone; the five-minute worker sweep never approves or sends drafts.

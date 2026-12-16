@@ -4,6 +4,7 @@ import {
   barHeights,
   computePeaks,
   formatPlayTime,
+  LEGACY_WAVEFORM_PEAK_COUNT,
   sniffAudioFormat,
   waveformSchema,
 } from "./audio";
@@ -44,9 +45,13 @@ describe("computePeaks", () => {
 });
 
 describe("waveformSchema", () => {
-  it("accepts exactly the stored number of peaks within range", () => {
+  it("accepts current and legacy resolutions while validating peak values", () => {
     const peaks = new Array<number>(audioLimits.peaks).fill(0.5);
     expect(waveformSchema.safeParse({ peaks, durationMs: 180_000 }).success).toBe(true);
+    const legacyPeaks = new Array<number>(LEGACY_WAVEFORM_PEAK_COUNT).fill(0.5);
+    expect(waveformSchema.safeParse({ peaks: legacyPeaks, durationMs: 180_000 }).success).toBe(
+      true,
+    );
     expect(waveformSchema.safeParse({ peaks: peaks.slice(1), durationMs: 1 }).success).toBe(false);
     expect(waveformSchema.safeParse({ peaks: [...peaks.slice(1), 2], durationMs: 1 }).success).toBe(
       false,
@@ -63,9 +68,11 @@ describe("formatPlayTime", () => {
 });
 
 describe("barHeights", () => {
-  it("keeps the loudest peak of each bar's share", () => {
-    expect(barHeights([0.1, 0.9, 0.3, 0.2], 2)).toEqual([0.9, 0.3]);
-    expect(barHeights([0.5, 1], 4)).toEqual([0.5, 0.5, 1, 1]);
+  it("keeps the loudest peak of each bar and boosts quiet details", () => {
+    expect(barHeights([0.1, 0.9, 0.3, 0.2], 2)[0]).toBeCloseTo(Math.sqrt(0.9));
+    expect(barHeights([0.1, 0.9, 0.3, 0.2], 2)[1]).toBeCloseTo(Math.sqrt(0.3));
+    expect(barHeights([0.04, 0.25, 1], 3)).toEqual([0.2, 0.5, 1]);
+    expect(barHeights([0.5, 1], 4)).toEqual([Math.sqrt(0.5), Math.sqrt(0.5), 1, 1]);
   });
 
   it("never draws an invisible bar, and draws a flat line without peaks", () => {

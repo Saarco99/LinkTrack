@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- New uploads store over five times more waveform peaks, with finer pixel bars and clearer quiet passages. Existing 800-sample waveforms remain supported.
 - Updated the project landing page and documentation index to describe implemented features, local testing and maintainer decisions accurately.
 - One-click unsubscribe headers are now optional and off by default per email account; the required visible opt-out footer remains on every campaign email.
 

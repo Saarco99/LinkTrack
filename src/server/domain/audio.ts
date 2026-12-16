@@ -14,11 +14,13 @@ export const AUDIO_CONTENT_TYPES: Record<AudioFormat, string> = {
   mp3: "audio/mpeg",
 };
 
+export const LEGACY_WAVEFORM_PEAK_COUNT = 800;
+
 export const audioLimits = {
   // A 10-minute 24-bit 48 kHz stereo WAV is about 173 MB.
   maxBytes: 300 * 1024 * 1024,
   maxDurationMs: 3 * 60 * 60 * 1000,
-  peaks: 800,
+  peaks: 4096,
 } as const;
 
 /**
@@ -38,8 +40,12 @@ export function sniffAudioFormat(head: Uint8Array): AudioFormat | null {
 }
 
 /** What the browser sends after decoding the file. */
+const peakValues = z.array(z.number().min(0).max(1));
 export const waveformSchema = z.object({
-  peaks: z.array(z.number().min(0).max(1)).length(audioLimits.peaks),
+  peaks: z.union([
+    peakValues.length(LEGACY_WAVEFORM_PEAK_COUNT),
+    peakValues.length(audioLimits.peaks),
+  ]),
   durationMs: z.number().int().min(1).max(audioLimits.maxDurationMs),
 });
 export type Waveform = z.infer<typeof waveformSchema>;
@@ -91,7 +97,7 @@ export function barHeights(peaks: readonly number[] | null, count: number): numb
     const end = Math.max(start + 1, Math.floor(((bar + 1) * peaks.length) / bars));
     let max = 0;
     for (let index = start; index < end; index += 1) max = Math.max(max, peaks[index] ?? 0);
-    // Quiet passages still show as a sliver, like a real waveform.
-    return Math.max(0.04, max);
+    // A gentle curve keeps quiet passages visible without flattening loud peaks.
+    return Math.max(0.04, Math.sqrt(max));
   });
 }

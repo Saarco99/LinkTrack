@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { barHeights } from "@/server/domain/audio";
 import { cn } from "@/lib/utils";
 
-const BAR_WIDTH = 3;
+const BAR_WIDTH = 1;
 const BAR_GAP = 1;
 const CELL = BAR_WIDTH + BAR_GAP;
 

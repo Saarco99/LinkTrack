@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { pulseWav } from "./support/audio";
@@ -21,6 +21,24 @@ async function storedPeaks(trackId: string): Promise<number | null> {
   } finally {
     await pool.end();
   }
+}
+
+async function renderedWaveformHeightCount(canvas: Locator): Promise<number> {
+  return canvas.evaluate((element) => {
+    if (!(element instanceof HTMLCanvasElement)) return 0;
+    const context = element.getContext("2d");
+    if (!context) return 0;
+    const { data, width, height } = context.getImageData(0, 0, element.width, element.height);
+    const columnHeights = new Set<number>();
+    for (let x = 0; x < width; x += 1) {
+      let filled = 0;
+      for (let y = 0; y < height; y += 1) {
+        if ((data[(y * width + x) * 4 + 3] ?? 0) > 0) filled += 1;
+      }
+      if (filled > 0) columnHeights.add(filled);
+    }
+    return columnHeights.size;
+  });
 }
 
 test("an artist uploads a WAV that plays on the track page and the listening page", async ({
@@ -47,9 +65,15 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   const inlinePlayer = page.getByRole("region", { name: "Audio", exact: true });
   const slider = inlinePlayer.getByRole("slider", { name: "Position in Pulse Test" });
   await expect(slider).toBeVisible();
+  const waveform = inlinePlayer.locator("canvas");
+  expect(await renderedWaveformHeightCount(waveform)).toBeGreaterThan(4);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => waveform.evaluate((canvas) => canvas.clientWidth)).toBeLessThan(390);
+  await expect.poll(() => renderedWaveformHeightCount(waveform)).toBeGreaterThan(4);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByText("pulse.wav · 0.1 MB")).toBeVisible();
   // The browser decoded the file and saved its waveform with the upload.
-  await expect.poll(() => storedPeaks(trackId)).toBe(800);
+  await expect.poll(() => storedPeaks(trackId)).toBe(4096);
   await expect(slider).toHaveAttribute("aria-valuetext", "0:00 of 0:08");
 
   await inlinePlayer.getByRole("button", { name: "Play Pulse Test" }).click();
