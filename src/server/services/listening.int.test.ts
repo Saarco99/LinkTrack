@@ -163,7 +163,7 @@ describe("loadListeningPage", () => {
       firstName: "Avery",
       content: { title: "Night Drive", version: "Extended Mix", artistName: "Nova Lights" },
       player: { kind: "audio", src: `/l/${fixture.token}/audio` },
-      downloadAvailable: false,
+      download: "off",
       feedback: null,
       artistPreview: false,
     });
@@ -185,13 +185,11 @@ describe("loadListeningPage", () => {
 
   it("offers a download only when the link allows it and a file exists", async () => {
     const off = await createListenFixture();
-    expect((await loadListeningPage(off.token, browserHeaders()))?.downloadAvailable).toBe(false);
+    expect((await loadListeningPage(off.token, browserHeaders()))?.download).toBe("off");
     const noFile = await createListenFixture({ allowDownload: true, downloadUrl: null });
-    expect((await loadListeningPage(noFile.token, browserHeaders()))?.downloadAvailable).toBe(
-      false,
-    );
+    expect((await loadListeningPage(noFile.token, browserHeaders()))?.download).toBe("off");
     const on = await createListenFixture({ allowDownload: true });
-    expect((await loadListeningPage(on.token, browserHeaders()))?.downloadAvailable).toBe(true);
+    expect((await loadListeningPage(on.token, browserHeaders()))?.download).toBe("ready");
   });
 
   it("recognises the artist's own visit", async () => {

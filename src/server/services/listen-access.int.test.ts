@@ -1,0 +1,431 @@
+import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
+import { eq } from "drizzle-orm";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import {
+  browserHeaders,
+  createListenFixture,
+  memberHeaders,
+  type ListenFixture,
+} from "@tests/integration/listening-fixtures";
+import { signListenSession } from "@/server/crypto/listening";
+import { db } from "@/server/db/client";
+import { contact, feedback, listenLink, user } from "@/server/db/schema";
+import { leadingId3Size, readRiffChunks } from "@/server/domain/audio-tags";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import {
+  addRecipients,
+  createCampaign,
+  listCampaignRecipients,
+  updateRecipientAccess,
+} from "@/server/repositories/campaigns";
+import { getFeedback } from "@/server/repositories/listen-links";
+import {
+  acceptBeacon,
+  loadListeningPage,
+  startDownload,
+  submitFeedback,
+  submitWillPlay,
+} from "./listening";
+import { streamAudio, streamDownloadFile, type Fetch } from "./listening-media";
+import { uploadTrackAudio } from "./track-audio";
+
+// Fictional people and example.com addresses only (CLAUDE.md §9).
+
+afterAll(async () => {
+  await rm(process.env.UPLOADS_DIR ?? "", { recursive: true, force: true });
+});
+
+function bodyOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+}
+
+/** A visit: the page's signed session, and a beacon sender for it. */
+function visit(fixture: ListenFixture, renderedAt = new Date()) {
+  const sid = signListenSession(fixture.linkId, renderedAt);
+  const send = (events: string[], secondsLater = 1) =>
+    acceptBeacon({
+      token: fixture.token,
+      body: { sid, visible: true, events, listenedMs: 0 },
+      headers: browserHeaders(),
+      now: new Date(renderedAt.getTime() + secondsLater * 1000),
+    });
+  return { sid, send };
+}
+
+function fakeDropbox() {
+  return vi.fn<Fetch>(async () => {
+    const response = new Response(new Uint8Array([1, 2, 3]), {
+      status: 200,
+      headers: { "content-type": "audio/mpeg" },
+    });
+    Object.defineProperty(response, "url", {
+      value: "https://uc1.dl.dropboxusercontent.com/cd/0/inline/x",
+    });
+    return response;
+  });
+}
+
+async function downloadOf(fixture: ListenFixture, range: string | null = null) {
+  const started = await startDownload({
+    token: fixture.token,
+    signedSessionId: null,
+    headers: browserHeaders(),
+  });
+  if (!started.ok) throw new Error("expected a download");
+  const location = new URL(started.location, "http://localhost:3000");
+  return streamDownloadFile({
+    token: fixture.token,
+    expires: location.searchParams.get("expires"),
+    signature: location.searchParams.get("signature"),
+    range,
+    tagComment: "Unreleased promo. Please do not share.",
+  });
+}
+
+describe("feedback before download", () => {
+  it("unlocks the download only once a rating and a comment are in", async () => {
+    const fixture = await createListenFixture({
+      allowDownload: true,
+      feedbackBeforeDownload: true,
+    });
+    const page = () => loadListeningPage(fixture.token, browserHeaders());
+    const download = () =>
+      startDownload({ token: fixture.token, signedSessionId: null, headers: browserHeaders() });
+
+    expect((await page())?.download).toBe("needs_feedback");
+    expect(await download()).toEqual({ ok: false });
+
+    await submitFeedback({
+      token: fixture.token,
+      feedback: feedbackInputSchema.parse({ rating: "4" }),
+      signedSessionId: null,
+      headers: browserHeaders(),
+    });
+    expect((await page())?.download).toBe("needs_feedback");
+
+    await submitFeedback({
+      token: fixture.token,
+      feedback: feedbackInputSchema.parse({ rating: "4", comment: "Huge breakdown." }),
+      signedSessionId: null,
+      headers: browserHeaders(),
+    });
+    expect((await page())?.download).toBe("ready");
+    expect(await download()).toMatchObject({ ok: true });
+  });
+
+  it("never asks for feedback when the campaign does not", async () => {
+    const fixture = await createListenFixture({ allowDownload: true });
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("ready");
+  });
+
+  it("keeps downloads off when the link does not allow them", async () => {
+    const fixture = await createListenFixture({ feedbackBeforeDownload: true });
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("off");
+  });
+});
+
+describe("Will you play it?", () => {
+  it("saves the one-tap answer and keeps it when the full form is sent", async () => {
+    const fixture = await createListenFixture();
+    const first = await submitWillPlay({
+      token: fixture.token,
+      willPlay: "yes",
+      signedSessionId: null,
+      headers: browserHeaders(),
+    });
+    expect(first).toEqual({ ok: true, created: true });
+
+    await submitFeedback({
+      token: fixture.token,
+      feedback: feedbackInputSchema.parse({ rating: "5", comment: "In my set on Friday." }),
+      signedSessionId: null,
+      headers: browserHeaders(),
+    });
+    expect(await getFeedback(fixture.workspaceId, fixture.linkId)).toMatchObject({
+      willPlay: "yes",
+      rating: 5,
+      comment: "In my set on Friday.",
+    });
+
+    // Changing the answer leaves the rest alone.
+    await submitWillPlay({
+      token: fixture.token,
+      willPlay: "maybe",
+      signedSessionId: null,
+      headers: browserHeaders(),
+    });
+    const rows = await db()
+      .select()
+      .from(feedback)
+      .where(eq(feedback.listenLinkId, fixture.linkId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ willPlay: "maybe", rating: 5 });
+  });
+
+  it("refuses the artist's own answer and closed links", async () => {
+    const fixture = await createListenFixture();
+    expect(
+      await submitWillPlay({
+        token: fixture.token,
+        willPlay: "yes",
+        signedSessionId: null,
+        headers: await memberHeaders(fixture.workspaceId),
+      }),
+    ).toEqual({ ok: false, error: "preview" });
+    const closed = await createListenFixture({ state: "revoked" });
+    expect(
+      await submitWillPlay({
+        token: closed.token,
+        willPlay: "yes",
+        signedSessionId: null,
+        headers: browserHeaders(),
+      }),
+    ).toEqual({ ok: false, error: "unavailable" });
+  });
+});
+
+describe("play limits", () => {
+  it("lets the last allowed play finish, then stops new ones", async () => {
+    const fixture = await createListenFixture({ playLimit: 1 });
+    const first = await loadListeningPage(fixture.token, browserHeaders());
+    if (first?.player.kind !== "audio") throw new Error("expected the audio player");
+    expect(first.player.src).toContain("?s=");
+
+    const playing = visit(fixture);
+    await playing.send(["page_view", "play_start"]);
+    expect(
+      (await db().select().from(listenLink).where(eq(listenLink.id, fixture.linkId)))[0],
+    ).toMatchObject({ plays: 1 });
+
+    // The visit that used the play keeps streaming (seeking asks for more bytes).
+    const seek = fakeDropbox();
+    const allowed = await streamAudio(
+      { token: fixture.token, range: "bytes=100-", signedSessionId: playing.sid },
+      seek,
+    );
+    expect(allowed.status).toBe(200);
+    expect(seek).toHaveBeenCalledOnce();
+
+    // A new visit gets no player and no audio.
+    const later = await loadListeningPage(fixture.token, browserHeaders());
+    expect(later?.player).toEqual({ kind: "used_up" });
+    const fresh = fakeDropbox();
+    const refused = await streamAudio(
+      { token: fixture.token, range: null, signedSessionId: visit(fixture).sid },
+      fresh,
+    );
+    expect(refused.status).toBe(404);
+    const noSession = await streamAudio({ token: fixture.token, range: null }, fresh);
+    expect(noSession.status).toBe(404);
+    expect(fresh).not.toHaveBeenCalled();
+  });
+
+  it("never stops the artist", async () => {
+    const fixture = await createListenFixture({ playLimit: 1 });
+    await visit(fixture).send(["page_view", "play_start"]);
+    const headers = await memberHeaders(fixture.workspaceId);
+    expect((await loadListeningPage(fixture.token, headers))?.player.kind).toBe("audio");
+    const fetchMock = fakeDropbox();
+    const response = await streamAudio({ token: fixture.token, range: null, headers }, fetchMock);
+    expect(response.status).toBe(200);
+  });
+
+  it("plays freely without a limit", async () => {
+    const fixture = await createListenFixture();
+    for (let index = 0; index < 3; index++) await visit(fixture).send(["page_view", "play_start"]);
+    const page = await loadListeningPage(fixture.token, browserHeaders());
+    if (page?.player.kind !== "audio") throw new Error("expected the audio player");
+    expect(page.player.src).not.toContain("?s=");
+  });
+});
+
+describe("downloads of uploaded files", () => {
+  const audioFrames = Uint8Array.from([
+    0xff,
+    0xfb,
+    0x90,
+    0x64,
+    ...Array.from({ length: 60 }, (_, i) => i),
+  ]);
+
+  async function withUpload(bytes: Uint8Array, fileName: string) {
+    const fixture = await createListenFixture({ allowDownload: true, downloadUrl: null });
+    const uploaded = await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+      fileName,
+      body: bodyOf(bytes),
+    });
+    if (!uploaded.ok) throw new Error(uploaded.error);
+    return fixture;
+  }
+
+  it("tags an MP3 with the track's details and names it after the track", async () => {
+    const oldTag = Uint8Array.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 4, 1, 2, 3, 4]);
+    const fixture = await withUpload(new Uint8Array([...oldTag, ...audioFrames]), "master.mp3");
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("ready");
+
+    const response = await downloadOf(fixture);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("audio/mpeg");
+    expect(response.headers.get("content-disposition")).toContain(
+      'filename="Nova Lights - Night Drive (Extended Mix).mp3"',
+    );
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(Number(response.headers.get("content-length"))).toBe(bytes.byteLength);
+    const tagSize = leadingId3Size(bytes);
+    const tag = new TextDecoder().decode(bytes.subarray(0, tagSize));
+    expect(tag).toContain("Night Drive");
+    expect(tag).toContain("Nova Lights");
+    expect(tag).toContain("124");
+    expect(tag).toContain("8A");
+    expect(tag).toContain("Unreleased promo");
+    // The old tag is replaced, and the audio follows unchanged.
+    expect(bytes.subarray(tagSize)).toEqual(audioFrames);
+  });
+
+  it("serves byte ranges of the tagged file, so downloads can resume", async () => {
+    const fixture = await withUpload(audioFrames, "master.mp3");
+    const whole = new Uint8Array(await (await downloadOf(fixture)).arrayBuffer());
+    const part = await downloadOf(fixture, "bytes=10-29");
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe(`bytes 10-29/${whole.byteLength}`);
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(whole.subarray(10, 30));
+    expect((await downloadOf(fixture, `bytes=${whole.byteLength + 5}-`)).status).toBe(416);
+  });
+
+  it("adds an id3 chunk to a WAV and fixes its size", async () => {
+    const fmt = Buffer.alloc(24);
+    fmt.write("fmt ", 0);
+    fmt.writeUInt32LE(16, 4);
+    const data = Buffer.alloc(8 + 32, 7);
+    data.write("data", 0);
+    data.writeUInt32LE(32, 4);
+    const head = Buffer.alloc(12);
+    head.write("RIFF", 0);
+    head.writeUInt32LE(4 + fmt.length + data.length, 4);
+    head.write("WAVE", 8);
+    const fixture = await withUpload(Buffer.concat([head, fmt, data]), "master.wav");
+
+    const bytes = new Uint8Array(await (await downloadOf(fixture)).arrayBuffer());
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect(view.getUint32(4, true)).toBe(bytes.byteLength - 8);
+    const chunks = await readRiffChunks(bytes.byteLength, async (offset, length) =>
+      bytes.subarray(offset, offset + length),
+    );
+    expect(chunks?.map((chunk) => chunk.id)).toEqual(["fmt ", "data", "id3 "]);
+  });
+
+  it("prefers a download link the artist added", async () => {
+    const fixture = await createListenFixture({ allowDownload: true });
+    await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+      fileName: "master.mp3",
+      body: bodyOf(audioFrames),
+    });
+    const started = await startDownload({
+      token: fixture.token,
+      signedSessionId: null,
+      headers: browserHeaders(),
+    });
+    if (!started.ok) throw new Error("expected a download");
+    const location = new URL(started.location, "http://localhost:3000");
+    const fetchMock = fakeDropbox();
+    await streamDownloadFile(
+      {
+        token: fixture.token,
+        expires: location.searchParams.get("expires"),
+        signature: location.searchParams.get("signature"),
+        range: null,
+      },
+      fetchMock,
+    );
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("gives nothing when the link does not allow downloads", async () => {
+    const fixture = await createListenFixture({ downloadUrl: null });
+    await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+      fileName: "master.mp3",
+      body: bodyOf(audioFrames),
+    });
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("off");
+    expect(
+      await startDownload({
+        token: fixture.token,
+        signedSessionId: null,
+        headers: browserHeaders(),
+      }),
+    ).toEqual({ ok: false });
+  });
+});
+
+describe("per-recipient access", () => {
+  async function campaignWithRecipient(settings: {
+    allowDownload: boolean;
+    playLimit: number | null;
+  }) {
+    const workspaceId = await createWorkspace();
+    const [owner] = await db()
+      .insert(user)
+      .values({ name: "Nova Lights", email: `owner-${randomUUID()}@example.com` })
+      .returning({ id: user.id });
+    const fixture = await createListenFixture({ workspaceId });
+    const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
+    const created = await createCampaign(
+      workspaceId,
+      {
+        name: "Night Drive promo two",
+        trackId: fixture.trackId,
+        channelAccountId: accountId,
+        linkExpiryDays: 30,
+        ...settings,
+      },
+      owner!.id,
+    );
+    if (!created.ok) throw new Error(created.field);
+    const email = `rowan-${randomUUID()}@example.com`;
+    const [contactRow] = await db()
+      .insert(contact)
+      .values({ workspaceId, name: "Rowan Vale", email, emailNormalized: email })
+      .returning({ id: contact.id });
+    await addRecipients(workspaceId, created.id, [contactRow!.id], owner!.id);
+    const [recipient] = await listCampaignRecipients(workspaceId, created.id);
+    if (!recipient) throw new Error("no recipient");
+    return { workspaceId, recipient };
+  }
+
+  it("creates each recipient's link with the campaign's settings", async () => {
+    const { recipient } = await campaignWithRecipient({ allowDownload: true, playLimit: 3 });
+    expect(recipient.access).toEqual({ allowDownload: true, playLimit: 3, plays: 0 });
+  });
+
+  it("changes one recipient's link, only inside the workspace", async () => {
+    const { workspaceId, recipient } = await campaignWithRecipient({
+      allowDownload: false,
+      playLimit: null,
+    });
+    const other = await createWorkspace();
+    expect(
+      await updateRecipientAccess(other, recipient.recipientId, {
+        allowDownload: true,
+        playLimit: 1,
+      }),
+    ).toBe(false);
+    expect(
+      await updateRecipientAccess(workspaceId, recipient.recipientId, {
+        allowDownload: true,
+        playLimit: 2,
+      }),
+    ).toBe(true);
+    const [row] = await db()
+      .select({ allowDownload: listenLink.allowDownload, playLimit: listenLink.playLimit })
+      .from(listenLink)
+      .where(eq(listenLink.campaignRecipientId, recipient.recipientId));
+    expect(row).toEqual({ allowDownload: true, playLimit: 2 });
+  });
+});

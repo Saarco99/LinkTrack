@@ -25,6 +25,7 @@ import {
   channelAccount,
   channelAccountStatus,
   contact,
+  listenLink,
   message,
   messageTransition,
   reply,
@@ -36,6 +37,7 @@ import {
   recipientBlock,
   type CampaignSettings,
   type CampaignTemplate,
+  type RecipientAccess,
   type RecipientBlock,
 } from "@/server/domain/campaigns";
 import {
@@ -77,6 +79,8 @@ export interface CampaignDetails {
   accountPace: { minSeconds: number; maxSeconds: number; dailyCap: number } | null;
   linkExpiryDays: number;
   allowDownload: boolean;
+  feedbackBeforeDownload: boolean;
+  playLimit: number | null;
   subjectTemplate: string | null;
   bodyTemplate: string;
   createdAt: Date;
@@ -114,6 +118,8 @@ export interface CampaignRecipientView {
   reply: { receivedAt: Date; snippet: string | null; source: "imap" | "manual" } | null;
   /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
   notContactable: NotContactableReason | null;
+  /** The recipient's listening link: what it allows, and how often it was played. */
+  access: { allowDownload: boolean; playLimit: number | null; plays: number } | null;
 }
 
 export interface RecipientCandidate {
@@ -209,6 +215,8 @@ export async function getCampaign(
       dailyCap: channelAccount.dailyCap,
       linkExpiryDays: campaign.linkExpiryDays,
       allowDownload: campaign.allowDownload,
+      feedbackBeforeDownload: campaign.feedbackBeforeDownload,
+      playLimit: campaign.playLimit,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
       createdAt: campaign.createdAt,
@@ -289,7 +297,8 @@ export type CreateCampaignResult =
 /** Creates a draft campaign. The track and account must belong to the workspace. */
 export async function createCampaign(
   workspaceId: string,
-  settings: CampaignSettings,
+  settings: Omit<CampaignSettings, "feedbackBeforeDownload" | "playLimit"> &
+    Partial<Pick<CampaignSettings, "feedbackBeforeDownload" | "playLimit">>,
   createdBy: string,
 ): Promise<CreateCampaignResult> {
   const database = db();
@@ -324,6 +333,8 @@ export async function createCampaign(
       channelAccountId: settings.channelAccountId,
       linkExpiryDays: settings.linkExpiryDays,
       allowDownload: settings.allowDownload,
+      feedbackBeforeDownload: settings.feedbackBeforeDownload ?? false,
+      playLimit: settings.playLimit ?? null,
       createdBy,
     })
     .returning({ id: campaign.id });
@@ -510,6 +521,8 @@ export async function addRecipients(
         channelAccountId: campaign.channelAccountId,
         subjectTemplate: campaign.subjectTemplate,
         bodyTemplate: campaign.bodyTemplate,
+        allowDownload: campaign.allowDownload,
+        playLimit: campaign.playLimit,
       })
       .from(campaign)
       .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
@@ -540,6 +553,14 @@ export async function addRecipients(
         .onConflictDoNothing()
         .returning({ id: campaignRecipient.id });
       if (!recipient) continue;
+      // The link exists from the start, so downloads and the play limit can
+      // be set per recipient; its token is issued only on delivery.
+      await tx.insert(listenLink).values({
+        workspaceId,
+        campaignRecipientId: recipient.id,
+        allowDownload: campaignRow.allowDownload,
+        playLimit: campaignRow.playLimit,
+      });
       const rendered = render(template, candidate, context);
       const [created] = await tx
         .insert(message)
@@ -585,6 +606,9 @@ export async function listCampaignRecipients(
       body: message.body,
       errorCode: message.errorCode,
       sentAt: message.sentAt,
+      linkAllowDownload: listenLink.allowDownload,
+      linkPlayLimit: listenLink.playLimit,
+      linkPlays: listenLink.plays,
     })
     .from(campaignRecipient)
     .innerJoin(
@@ -592,6 +616,13 @@ export async function listCampaignRecipients(
       and(
         eq(message.workspaceId, campaignRecipient.workspaceId),
         eq(message.campaignRecipientId, campaignRecipient.id),
+      ),
+    )
+    .leftJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, campaignRecipient.workspaceId),
+        eq(listenLink.campaignRecipientId, campaignRecipient.id),
       ),
     )
     .leftJoin(
@@ -616,10 +647,14 @@ export async function listCampaignRecipients(
     workspaceId,
     rows.map((row) => row.messageId),
   );
-  return rows.map((row) => ({
+  return rows.map(({ linkAllowDownload, linkPlayLimit, linkPlays, ...row }) => ({
     ...row,
     reply: replies.get(row.messageId) ?? null,
     notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
+    access:
+      linkAllowDownload === null || linkPlays === null
+        ? null
+        : { allowDownload: linkAllowDownload, playLimit: linkPlayLimit, plays: linkPlays },
   }));
 }
 
@@ -639,6 +674,25 @@ async function latestReplies(
     .where(and(eq(reply.workspaceId, workspaceId), inArray(reply.messageId, [...messageIds])))
     .orderBy(reply.messageId, desc(reply.receivedAt));
   return new Map(rows.map(({ messageId, ...latest }) => [messageId, latest]));
+}
+
+/**
+ * Changes what one recipient's listening link allows. Works at any time,
+ * after sending too, so access can be widened or taken back.
+ */
+export async function updateRecipientAccess(
+  workspaceId: string,
+  recipientId: string,
+  access: RecipientAccess,
+): Promise<boolean> {
+  const rows = await db()
+    .update(listenLink)
+    .set({ allowDownload: access.allowDownload, playLimit: access.playLimit })
+    .where(
+      and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.campaignRecipientId, recipientId)),
+    )
+    .returning({ id: listenLink.id });
+  return rows.length > 0;
 }
 
 /** Removes a recipient whose message has not been approved, or was cancelled. */

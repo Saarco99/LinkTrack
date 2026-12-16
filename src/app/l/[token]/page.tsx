@@ -7,6 +7,7 @@ import { ArtworkImage } from "@/components/listen/artwork-image";
 import { FeedbackForm } from "@/components/listen/feedback-form";
 import { ListenFooter, LinkUnavailable, ListenShell } from "@/components/listen/listen-layout";
 import { ListeningPlayer } from "@/components/listen/listening-player";
+import { WillPlay } from "@/components/listen/will-play";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import type { FormValues } from "@/lib/form";
@@ -14,7 +15,7 @@ import type { ArtistLinks } from "@/server/db/schema";
 import { formatDuration } from "@/server/domain/tracks";
 import type { FeedbackView } from "@/server/repositories/listen-links";
 import { loadListeningPage, type ListeningPage } from "@/server/services/listening";
-import { submitFeedbackAction } from "./actions";
+import { submitFeedbackAction, submitWillPlayAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen");
@@ -103,7 +104,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
                 }
           }
         />
-        {page.downloadAvailable ? (
+        {page.download === "ready" ? (
           <div className="flex flex-wrap items-center gap-3">
             <a
               href={`/l/${token}/download?${new URLSearchParams({ s: page.sessionId })}`}
@@ -114,6 +115,23 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             <p className="text-xs text-muted-foreground">{t("download.hint")}</p>
           </div>
         ) : null}
+        {page.download === "needs_feedback" ? (
+          <p className="text-sm text-muted-foreground">
+            {t("download.locked")}{" "}
+            <a
+              href="#feedback-heading"
+              className="underline underline-offset-4 hover:text-foreground"
+            >
+              {t("download.lockedLink")}
+            </a>
+          </p>
+        ) : null}
+        <WillPlay
+          action={submitWillPlayAction.bind(null, token)}
+          sessionId={page.sessionId}
+          initial={page.feedback?.willPlay ?? null}
+          disabled={page.artistPreview}
+        />
       </section>
 
       <section
@@ -208,7 +226,6 @@ function feedbackValues(feedback: FeedbackView | null): FormValues | null {
   if (!feedback) return null;
   return {
     rating: feedback.rating === null ? "" : String(feedback.rating),
-    willPlay: feedback.willPlay ?? "",
     preferredVersion: feedback.preferredVersion ?? "",
     comment: feedback.comment ?? "",
     creditName: feedback.creditName ?? "",

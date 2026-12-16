@@ -3,6 +3,7 @@ import {
   campaignLimits,
   campaignSettingsSchema,
   campaignTemplateSchema,
+  recipientAccessSchema,
   recipientBlock,
 } from "./campaigns";
 
@@ -32,7 +33,40 @@ describe("campaignSettingsSchema", () => {
       channelAccountId,
       linkExpiryDays: 30,
       allowDownload: true,
+      feedbackBeforeDownload: false,
+      playLimit: null,
     });
+  });
+
+  it("reads the feedback request and the play limit", () => {
+    const parsed = campaignSettingsSchema.parse({
+      name: "Promo",
+      trackId,
+      channelAccountId,
+      linkExpiryDays: "7",
+      allowDownload: "on",
+      feedbackBeforeDownload: "on",
+      playLimit: "3",
+    });
+    expect(parsed).toMatchObject({ feedbackBeforeDownload: true, playLimit: 3 });
+    const invalid = campaignSettingsSchema.safeParse({
+      name: "Promo",
+      trackId,
+      channelAccountId,
+      linkExpiryDays: "7",
+      playLimit: "0",
+    });
+    expect(invalid.success).toBe(false);
+    expect(invalid.error?.issues[0]).toMatchObject({ path: ["playLimit"], message: "outOfRange" });
+  });
+
+  it("parses one recipient's access", () => {
+    expect(recipientAccessSchema.parse({ allowDownload: "on", playLimit: "5" })).toEqual({
+      allowDownload: true,
+      playLimit: 5,
+    });
+    expect(recipientAccessSchema.parse({})).toEqual({ allowDownload: false, playLimit: null });
+    expect(recipientAccessSchema.safeParse({ playLimit: "abc" }).success).toBe(false);
   });
 
   it("keeps downloads off when the box is not ticked", () => {
@@ -43,6 +77,8 @@ describe("campaignSettingsSchema", () => {
       linkExpiryDays: "7",
     });
     expect(parsed.allowDownload).toBe(false);
+    expect(parsed.feedbackBeforeDownload).toBe(false);
+    expect(parsed.playLimit).toBeNull();
   });
 
   it("reports every invalid field with a stable code", () => {

@@ -216,3 +216,34 @@ export async function recordDownload(
     return true;
   });
 }
+
+/**
+ * Whether this listening visit already started its play. Such a visit keeps
+ * streaming when its own play reached the link's play limit.
+ */
+export async function sessionHasPlayed(
+  workspaceId: string,
+  listenLinkId: string,
+  sessionId: string,
+): Promise<boolean> {
+  const [row] = await db()
+    .select({ id: listenEvent.id })
+    .from(listenEvent)
+    .innerJoin(
+      listenSession,
+      and(
+        eq(listenSession.workspaceId, listenEvent.workspaceId),
+        eq(listenSession.id, listenEvent.listenSessionId),
+      ),
+    )
+    .where(
+      and(
+        eq(listenEvent.workspaceId, workspaceId),
+        eq(listenEvent.listenSessionId, sessionId),
+        eq(listenEvent.type, "play_start"),
+        eq(listenSession.listenLinkId, listenLinkId),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}

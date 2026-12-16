@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parsePlayLimit } from "./listening/access";
 
 /** Settings fields of the campaign form, in form order. */
 export const CAMPAIGN_FIELDS = [
@@ -7,6 +8,8 @@ export const CAMPAIGN_FIELDS = [
   "channelAccountId",
   "linkExpiryDays",
   "allowDownload",
+  "feedbackBeforeDownload",
+  "playLimit",
 ] as const;
 
 export const campaignLimits = {
@@ -41,8 +44,38 @@ export const campaignSettingsSchema = z.object({
     .literal("on", { error: "invalidChoice" })
     .optional()
     .transform((value) => value === "on"),
+  feedbackBeforeDownload: z
+    .literal("on", { error: "invalidChoice" })
+    .optional()
+    .transform((value) => value === "on"),
+  playLimit: playLimitField(),
 });
 export type CampaignSettings = z.infer<typeof campaignSettingsSchema>;
+
+/** A play limit from a form: blank is no limit. */
+export function playLimitField() {
+  return z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      const parsed = parsePlayLimit(value);
+      if (parsed === null) {
+        ctx.addIssue({ code: "custom", message: "outOfRange" });
+        return z.NEVER;
+      }
+      return parsed.value;
+    });
+}
+
+/** What the artist sets for one recipient's listening link. */
+export const recipientAccessSchema = z.object({
+  allowDownload: z
+    .literal("on", { error: "invalidChoice" })
+    .optional()
+    .transform((value) => value === "on"),
+  playLimit: playLimitField(),
+});
+export type RecipientAccess = z.infer<typeof recipientAccessSchema>;
 
 /** The shared message: a one-line subject and a plain-text body with merge fields. */
 export const campaignTemplateSchema = z.object({

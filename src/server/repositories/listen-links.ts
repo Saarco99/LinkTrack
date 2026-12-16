@@ -80,6 +80,10 @@ export interface ListenLinkByToken {
   expiresAt: Date | null;
   revokedAt: Date | null;
   allowDownload: boolean;
+  /** The campaign asks for a rating and a comment before a download. */
+  feedbackBeforeDownload: boolean;
+  playLimit: number | null;
+  plays: number;
 }
 
 /**
@@ -98,8 +102,13 @@ export async function findListenLinkByTokenHash(
       expiresAt: listenLink.expiresAt,
       revokedAt: listenLink.revokedAt,
       allowDownload: listenLink.allowDownload,
+      feedbackBeforeDownload: campaign.feedbackBeforeDownload,
+      playLimit: listenLink.playLimit,
+      plays: listenLink.plays,
     })
     .from(listenLink)
+    .innerJoin(campaignRecipient, recipientOfLink)
+    .innerJoin(campaign, campaignOfRecipient)
     .where(eq(listenLink.tokenHash, tokenHash));
   return row ?? null;
 }
@@ -192,6 +201,44 @@ export async function getLinkTrack(
     .innerJoin(track, trackOfCampaign)
     .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
   return row ?? null;
+}
+
+/** What a downloaded file is tagged and named with. */
+export interface DownloadTrackDetails {
+  trackId: string;
+  title: string;
+  version: string | null;
+  /** The track's own artist line, else the profile's name. */
+  artist: string | null;
+  bpm: number | null;
+  musicalKey: string | null;
+  genre: string | null;
+}
+
+export async function getDownloadTrackDetails(
+  workspaceId: string,
+  listenLinkId: string,
+): Promise<DownloadTrackDetails | null> {
+  const [row] = await db()
+    .select({
+      trackId: track.id,
+      title: track.title,
+      version: track.version,
+      artistDisplay: track.artistDisplay,
+      profileName: artistProfile.displayName,
+      bpm: track.bpm,
+      musicalKey: track.musicalKey,
+      genre: track.genre,
+    })
+    .from(listenLink)
+    .innerJoin(campaignRecipient, recipientOfLink)
+    .innerJoin(campaign, campaignOfRecipient)
+    .innerJoin(track, trackOfCampaign)
+    .leftJoin(artistProfile, eq(artistProfile.workspaceId, listenLink.workspaceId))
+    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
+  if (!row) return null;
+  const { artistDisplay, profileName, ...details } = row;
+  return { ...details, artist: artistDisplay ?? profileName };
 }
 
 export interface StoredAsset {
@@ -287,9 +334,8 @@ export async function getFeedback(
 }
 
 /**
- * One feedback per link: a second submission replaces the first. When the
- * page's session exists, a `feedback` event joins its timeline. Returns null
- * when the link is not in the workspace.
+ * One feedback per link: a second submission replaces the first. Returns
+ * null when the link is not in the workspace.
  */
 export async function saveFeedback(
   workspaceId: string,
@@ -307,43 +353,85 @@ export async function saveFeedback(
 
     const values = {
       rating: input.rating ?? null,
-      willPlay: input.willPlay ?? null,
       preferredVersion: input.preferredVersion ?? null,
       comment: input.comment ?? null,
       publicCredit: input.publicCredit,
       creditName: input.creditName ?? null,
     };
+    // The "Will you play it?" answer has its own one-tap buttons, so a form
+    // without it keeps the answer given there.
+    const willPlay = input.willPlay === undefined ? {} : { willPlay: input.willPlay };
     const [saved] = await tx
       .insert(feedback)
-      .values({ workspaceId, listenLinkId, ...values })
-      .onConflictDoUpdate({ target: feedback.listenLinkId, set: values })
+      .values({ workspaceId, listenLinkId, ...values, ...willPlay })
+      .onConflictDoUpdate({ target: feedback.listenLinkId, set: { ...values, ...willPlay } })
       // xmax is 0 only for a freshly inserted row.
       .returning({ created: sql<boolean>`(xmax = 0)` });
 
-    if (options.sessionId !== null) {
-      const [session] = await tx
-        .select({ id: listenSession.id })
-        .from(listenSession)
-        .where(
-          and(
-            eq(listenSession.workspaceId, workspaceId),
-            eq(listenSession.id, options.sessionId),
-            eq(listenSession.listenLinkId, listenLinkId),
-          ),
-        );
-      if (session) {
-        await tx.insert(listenEvent).values({
-          workspaceId,
-          listenSessionId: session.id,
-          type: "feedback",
-          createdAt: options.now,
-        });
-      }
-    }
-    await tx
-      .update(listenLink)
-      .set({ lastActivityAt: options.now })
-      .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
+    await recordFeedbackEvent(tx, workspaceId, listenLinkId, options);
     return { created: saved?.created ?? false };
   });
+}
+
+/**
+ * The one-tap "Will you play it?" answer. Only that answer changes: a rating
+ * or comment given before stays as it was.
+ */
+export async function saveWillPlay(
+  workspaceId: string,
+  listenLinkId: string,
+  willPlay: WillPlay,
+  options: { sessionId: string | null; now: Date },
+): Promise<{ created: boolean } | null> {
+  return db().transaction(async (tx) => {
+    const [link] = await tx
+      .select({ id: listenLink.id })
+      .from(listenLink)
+      .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)))
+      .for("update");
+    if (!link) return null;
+    const [saved] = await tx
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId, willPlay })
+      .onConflictDoUpdate({ target: feedback.listenLinkId, set: { willPlay } })
+      .returning({ created: sql<boolean>`(xmax = 0)` });
+    await recordFeedbackEvent(tx, workspaceId, listenLinkId, options);
+    return { created: saved?.created ?? false };
+  });
+}
+
+/**
+ * When the page's session exists, a `feedback` event joins its timeline. The
+ * link's last activity moves either way.
+ */
+async function recordFeedbackEvent(
+  tx: Transaction,
+  workspaceId: string,
+  listenLinkId: string,
+  options: { sessionId: string | null; now: Date },
+): Promise<void> {
+  if (options.sessionId !== null) {
+    const [session] = await tx
+      .select({ id: listenSession.id })
+      .from(listenSession)
+      .where(
+        and(
+          eq(listenSession.workspaceId, workspaceId),
+          eq(listenSession.id, options.sessionId),
+          eq(listenSession.listenLinkId, listenLinkId),
+        ),
+      );
+    if (session) {
+      await tx.insert(listenEvent).values({
+        workspaceId,
+        listenSessionId: session.id,
+        type: "feedback",
+        createdAt: options.now,
+      });
+    }
+  }
+  await tx
+    .update(listenLink)
+    .set({ lastActivityAt: options.now })
+    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
 }

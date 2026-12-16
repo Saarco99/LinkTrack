@@ -1,10 +1,17 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import type { FeedbackFormState } from "@/components/listen/feedback-form";
+import type { WillPlayState } from "@/components/listen/will-play";
 import { fieldErrorsOf, readForm } from "@/lib/form";
-import { FEEDBACK_FIELDS, feedbackInputSchema } from "@/server/domain/listening/feedback";
-import { submitFeedback } from "@/server/services/listening";
+import {
+  FEEDBACK_FIELDS,
+  feedbackInputSchema,
+  WILL_PLAY_ANSWERS,
+  type WillPlay,
+} from "@/server/domain/listening/feedback";
+import { submitFeedback, submitWillPlay } from "@/server/services/listening";
 
 /**
  * The recipient's feedback. No login: the token is the credential, and
@@ -38,5 +45,32 @@ export async function submitFeedbackAction(
     headers: await headers(),
   });
   if (!result.ok) return { status: "error", values, fieldErrors: {}, formError: result.error };
+  // Feedback can unlock the download, so the page renders again.
+  refresh();
   return { status: "saved", values };
+}
+
+function isWillPlay(value: FormDataEntryValue | null): value is WillPlay {
+  return typeof value === "string" && (WILL_PLAY_ANSWERS as readonly string[]).includes(value);
+}
+
+/** The one-tap "Will you play it?" answer. */
+export async function submitWillPlayAction(
+  token: string,
+  previous: WillPlayState,
+  formData: FormData,
+): Promise<WillPlayState> {
+  const answer = formData.get("willPlay");
+  if (typeof token !== "string" || !isWillPlay(answer)) {
+    return { status: "error", answer: previous.answer, error: "unavailable" };
+  }
+  const sid = formData.get("sid");
+  const result = await submitWillPlay({
+    token,
+    willPlay: answer,
+    signedSessionId: typeof sid === "string" ? sid : null,
+    headers: await headers(),
+  });
+  if (!result.ok) return { status: "error", answer: previous.answer, error: result.error };
+  return { status: "saved", answer };
 }

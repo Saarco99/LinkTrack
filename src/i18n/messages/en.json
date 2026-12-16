@@ -570,6 +570,12 @@
       "linkExpiryHint": "Each recipient gets their own link. You can revoke it at any time.",
       "allowDownload": "Allow downloads",
       "allowDownloadHint": "Off by default. Recipients can only stream the track.",
+      "feedbackBeforeDownload": "Ask for feedback before a download",
+      "feedbackBeforeDownloadHint": "With downloads on, recipients rate the track and leave a comment before the file unlocks.",
+      "playLimit": "Plays per recipient",
+      "playLimitHint": "Each visit that starts the track counts as one play. You can change it per recipient later.",
+      "noPlayLimit": "No limit",
+      "playLimitOption": "{count, plural, one {# play} other {# plays}}",
       "create": "Create campaign"
     },
     "header": {
@@ -577,7 +583,10 @@
       "from": "From:",
       "noAccount": "no email account",
       "links": "Links:",
-      "linkTerms": "expire after {days, plural, one {# day} other {# days}}, downloads {download, select, on {on} other {off}}"
+      "linkTerms": "expire after {days, plural, one {# day} other {# days}}, downloads {download, select, on {on} feedback {after feedback} other {off}}",
+      "plays": "Plays:",
+      "noPlayLimit": "no limit",
+      "playLimit": "up to {count, plural, one {# play} other {# plays}} each"
     },
     "steps": {
       "label": "Campaign steps",
@@ -611,6 +620,16 @@
         "do_not_contact": "Do not contact",
         "already_added": "Already in this campaign",
         "already_received_track": "Already received this track"
+      },
+      "access": {
+        "label": "Listening link for {name}",
+        "download": "Download",
+        "plays": "Plays",
+        "noLimit": "No limit",
+        "limitOption": "{count, plural, one {# play} other {# plays}}",
+        "playsUsed": "{plays, plural, =0 {Not played yet} one {Played once} other {Played # times}}",
+        "playsUsedOf": "{plays, number} of {limit, number} plays used",
+        "save": "Save"
       }
     },
     "message": {
@@ -931,23 +950,21 @@
       "heading": "Listen",
       "soundcloudTitle": "SoundCloud player for {track}",
       "noAudio": "The audio is not available right now. Please try again later.",
-      "bestMoment": "Jump to the best moment ({time})"
+      "bestMoment": "Jump to the best moment ({time})",
+      "usedUp": "You have used every play of this promo. Ask the artist if you would like to hear it again."
     },
     "download": {
       "button": "Download",
-      "hint": "The artist allows you to download this track."
+      "hint": "The artist allows you to download this track.",
+      "locked": "Rate the track and leave a comment to unlock the download.",
+      "lockedLink": "Go to feedback",
+      "tagComment": "Unreleased promo. Please do not share."
     },
     "feedback": {
       "heading": "Your feedback",
       "description": "Only the artist sees what you send here. You can change it later.",
       "rating": "Rating",
       "ratingOption": "{value} out of 5",
-      "willPlay": "Will you play it?",
-      "willPlayOptions": {
-        "yes": "Yes",
-        "maybe": "Maybe",
-        "no": "No"
-      },
       "preferredVersion": "Preferred version",
       "preferredVersionHint": "Optional, for example Extended Mix or Dub.",
       "comment": "Comment",
@@ -961,7 +978,7 @@
       "pending": "Sending…",
       "saved": "Thank you. Your feedback was saved.",
       "errors": {
-        "emptyFeedback": "Add a rating, an answer or a comment before sending.",
+        "emptyFeedback": "Add a rating or a comment before sending.",
         "creditNameRequired": "Enter the name to credit, or untick the box.",
         "unavailable": "This link is no longer available, so your feedback was not saved.",
         "preview": "Feedback is off while you are signed in to this workspace."
@@ -979,6 +996,19 @@
       "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened, downloads and the feedback you send. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
+    },
+    "willPlay": {
+      "question": "Will you play it?",
+      "answers": {
+        "yes": "I'll play it",
+        "maybe": "Maybe",
+        "no": "Not for me"
+      },
+      "saved": "Thanks, the artist will see your answer.",
+      "errors": {
+        "unavailable": "This link is no longer available, so your answer was not saved.",
+        "preview": "Answers are off while you are signed in to this workspace."
+      }
     }
   },
   "player": {

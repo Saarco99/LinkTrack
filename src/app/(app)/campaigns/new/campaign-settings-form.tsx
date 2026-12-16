@@ -9,6 +9,7 @@ import { useErrorText } from "@/components/use-error-text";
 import { idleFormState } from "@/lib/form";
 import { campaignLimits } from "@/server/domain/campaigns";
 import { createCampaignAction } from "../actions";
+import { playLimitOptions } from "../play-limit-options";
 
 type Option = { value: string; label: string };
 
@@ -73,6 +74,21 @@ export function CampaignSettingsForm({
         hint={t("allowDownloadHint")}
         defaultChecked={value("allowDownload", "") === "on"}
         error={error("allowDownload")}
+      />
+      <CheckboxField
+        id="feedbackBeforeDownload"
+        label={t("feedbackBeforeDownload")}
+        hint={t("feedbackBeforeDownloadHint")}
+        defaultChecked={value("feedbackBeforeDownload", "") === "on"}
+        error={error("feedbackBeforeDownload")}
+      />
+      <SelectField
+        id="playLimit"
+        label={t("playLimit")}
+        hint={t("playLimitHint")}
+        defaultValue={value("playLimit", "")}
+        options={playLimitOptions(t("noPlayLimit"), (count) => t("playLimitOption", { count }))}
+        error={error("playLimit")}
       />
       <Button type="submit" disabled={pending} className="self-start">
         {t("create")}

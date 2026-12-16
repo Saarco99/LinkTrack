@@ -2,21 +2,24 @@ import "server-only";
 import { logger } from "@/lib/logger";
 import { isPublicHostname } from "@/lib/public-host";
 import { decrypt } from "@/server/crypto/encryption";
-import { verifyDownload } from "@/server/crypto/listening";
+import { verifyDownload, verifyListenSession } from "@/server/crypto/listening";
 import {
   attachmentDisposition,
   fileNameFromUrl,
   singleByteRange,
 } from "@/server/domain/listening/http";
+import { mayStream } from "@/server/domain/listening/access";
+import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
   getDownloadAsset,
+  getDownloadTrackDetails,
   getLinkTrack,
   getStreamAsset,
   type StoredAsset,
 } from "@/server/repositories/listen-links";
 import { getTrackAudio } from "@/server/repositories/track-audio";
-import { openListenLink } from "./listening";
-import { audioResponse } from "./track-audio";
+import { isArtistVisitor, openListenLink, type OpenListenLink } from "./listening";
+import { audioResponse, taggedDownloadResponse } from "./track-audio";
 
 const log = logger.child({ component: "listening-media" });
 
@@ -143,11 +146,21 @@ async function relayAsset(
  * really stops playback. SoundCloud tracks play in the widget instead.
  */
 export async function streamAudio(
-  input: { token: string; range: string | null; signal?: AbortSignal; now?: Date },
+  input: {
+    token: string;
+    range: string | null;
+    /** The page's signed session (`s`), sent when the link has a play limit. */
+    signedSessionId?: string | null;
+    headers?: Headers;
+    signal?: AbortSignal;
+    now?: Date;
+  },
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
-  const link = await openListenLink(input.token, input.now);
+  const now = input.now ?? new Date();
+  const link = await openListenLink(input.token, now);
   if (!link) return unavailableResponse();
+  if (!(await mayStreamNow(link, input, now))) return unavailableResponse();
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
   if (!linkTrack) return unavailableResponse();
   const upload = await getTrackAudio(link.workspaceId, linkTrack.trackId);
@@ -160,6 +173,24 @@ export async function streamAudio(
   );
 }
 
+/**
+ * A link whose plays are used up serves no new play. The visit that used the
+ * last one may finish it (its session already recorded a play), and the
+ * artist may always listen.
+ */
+async function mayStreamNow(
+  link: OpenListenLink,
+  input: { signedSessionId?: string | null; headers?: Headers },
+  now: Date,
+): Promise<boolean> {
+  if (mayStream({ ...link, visitAlreadyPlaying: false })) return true;
+  const claim = input.signedSessionId
+    ? verifyListenSession(input.signedSessionId, link.id, now)
+    : null;
+  if (claim && (await sessionHasPlayed(link.workspaceId, link.id, claim.sessionId))) return true;
+  return input.headers ? isArtistVisitor(input.headers, link.workspaceId) : false;
+}
+
 /** The file behind a download grant that /download handed out. */
 export async function streamDownloadFile(
   input: {
@@ -167,6 +198,8 @@ export async function streamDownloadFile(
     expires: string | null;
     signature: string | null;
     range: string | null;
+    /** Written into the file's comment tag, in the recipient's language. */
+    tagComment?: string;
     signal?: AbortSignal;
     now?: Date;
   },
@@ -175,13 +208,24 @@ export async function streamDownloadFile(
   const link = await openListenLink(input.token, input.now);
   if (!link?.allowDownload) return unavailableResponse();
   if (!verifyDownload(link.id, input, input.now)) return unavailableResponse();
-  const linkTrack = await getLinkTrack(link.workspaceId, link.id);
-  if (!linkTrack) return unavailableResponse();
-  return relayAsset(
-    await getDownloadAsset(link.workspaceId, linkTrack.trackId),
-    input,
-    (url) => attachmentDisposition(fileNameFromUrl(url) ?? "download"),
-    fetchImpl,
+  const details = await getDownloadTrackDetails(link.workspaceId, link.id);
+  if (!details) return unavailableResponse();
+  // A download link the artist added on purpose wins over the uploaded file.
+  const asset = await getDownloadAsset(link.workspaceId, details.trackId);
+  if (asset) {
+    return relayAsset(
+      asset,
+      input,
+      (url) => attachmentDisposition(fileNameFromUrl(url) ?? "download"),
+      fetchImpl,
+    );
+  }
+  const upload = await getTrackAudio(link.workspaceId, details.trackId);
+  if (!upload) return unavailableResponse();
+  return taggedDownloadResponse(
+    upload,
+    { ...details, label: null, comment: input.tagComment ?? null },
+    input.range,
   );
 }
 

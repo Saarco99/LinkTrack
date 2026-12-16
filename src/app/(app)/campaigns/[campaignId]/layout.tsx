@@ -63,8 +63,20 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
           <dd className="text-foreground">
             {t("header.linkTerms", {
               days: campaign.linkExpiryDays,
-              download: campaign.allowDownload ? "on" : "off",
+              download: !campaign.allowDownload
+                ? "off"
+                : campaign.feedbackBeforeDownload
+                  ? "feedback"
+                  : "on",
             })}
+          </dd>
+        </div>
+        <div className="flex gap-1">
+          <dt>{t("header.plays")}</dt>
+          <dd className="text-foreground">
+            {campaign.playLimit === null
+              ? t("header.noPlayLimit")
+              : t("header.playLimit", { count: campaign.playLimit })}
           </dd>
         </div>
       </dl>

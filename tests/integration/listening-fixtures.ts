@@ -42,6 +42,8 @@ export interface ListenFixtureOptions {
     | null;
   downloadUrl?: string | null;
   allowDownload?: boolean;
+  feedbackBeforeDownload?: boolean;
+  playLimit?: number | null;
   durationSeconds?: number | null;
   artworkUrl?: string | null;
   contactName?: string;
@@ -52,6 +54,7 @@ export interface ListenFixture {
   workspaceId: string;
   trackId: string;
   campaignId: string;
+  recipientId: string;
   linkId: string;
   /** The plaintext token, known only to the test (the database keeps its hash). */
   token: string;
@@ -134,6 +137,7 @@ export async function createListenFixture(
         trackId,
         name: "Night Drive promo",
         linkExpiryDays: options.linkExpiryDays ?? 30,
+        feedbackBeforeDownload: options.feedbackBeforeDownload ?? false,
       })
       .returning({ id: campaign.id }),
   ).id;
@@ -160,6 +164,7 @@ export async function createListenFixture(
         workspaceId,
         campaignRecipientId: recipientId,
         allowDownload: options.allowDownload ?? false,
+        playLimit: options.playLimit ?? null,
         ...(state === "not_issued"
           ? {}
           : {
@@ -171,7 +176,7 @@ export async function createListenFixture(
       })
       .returning({ id: listenLink.id }),
   ).id;
-  return { workspaceId, trackId, campaignId, linkId, token };
+  return { workspaceId, trackId, campaignId, recipientId, linkId, token };
 }
 
 /**

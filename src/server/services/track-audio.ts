@@ -6,14 +6,34 @@ import {
   sniffAudioFormat,
   type AudioFormat,
 } from "@/server/domain/audio";
-import { resolveByteRange } from "@/server/domain/listening/http";
+import {
+  downloadFileName,
+  id3v2Tag,
+  leadingId3Size,
+  partsSize,
+  readRiffChunks,
+  sliceParts,
+  taggedMp3Parts,
+  taggedWavParts,
+  type AudioTagFields,
+  type FilePart,
+} from "@/server/domain/audio-tags";
+import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
 import {
   deleteTrackAudio,
   replaceTrackAudio,
   trackExists,
   type StoredTrackAudio,
 } from "@/server/repositories/track-audio";
-import { deleteUpload, newStorageKey, openUpload, writeUpload } from "@/server/storage/uploads";
+import {
+  deleteUpload,
+  newStorageKey,
+  openUpload,
+  readUploadBytes,
+  streamUploadParts,
+  uploadSize,
+  writeUpload,
+} from "@/server/storage/uploads";
 
 const log = logger.child({ component: "track-audio" });
 
@@ -117,4 +137,63 @@ export async function audioResponse(
   });
   if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${sizeBytes}`);
   return new Response(opened.body, { status: range ? 206 : 200, headers });
+}
+
+/** The download's bytes: the stored file with the track's tag in it. */
+async function taggedParts(
+  audio: Pick<StoredTrackAudio, "storageKey" | "contentType">,
+  fileSize: number,
+  tag: Uint8Array,
+): Promise<FilePart[]> {
+  const read = (offset: number, length: number) =>
+    readUploadBytes(audio.storageKey, offset, length);
+  if (audio.contentType === AUDIO_CONTENT_TYPES.mp3) {
+    return taggedMp3Parts(fileSize, leadingId3Size(await read(0, 10)), tag);
+  }
+  const chunks = await readRiffChunks(fileSize, read);
+  // A WAVE file LinkTrack cannot safely re-chunk goes out exactly as uploaded.
+  return chunks === null
+    ? [{ kind: "file", start: 0, end: fileSize }]
+    : taggedWavParts(fileSize, chunks, tag);
+}
+
+/**
+ * An uploaded file as a download, tagged with the track's details and named
+ * after it, so it lands tidy in a DJ's library. The stored file never
+ * changes; ranges are served from the tagged whole, so resumed downloads fit.
+ */
+export async function taggedDownloadResponse(
+  audio: Pick<StoredTrackAudio, "storageKey" | "contentType">,
+  track: AudioTagFields & { version: string | null },
+  rangeHeader: string | null,
+): Promise<Response> {
+  const fileSize = await uploadSize(audio.storageKey);
+  if (fileSize === null) {
+    log.warn("an uploaded file is missing from storage");
+    return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  const parts = await taggedParts(audio, fileSize, id3v2Tag(track));
+  const total = partsSize(parts);
+  const base = {
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  };
+  const range = resolveByteRange(rangeHeader, total);
+  if (range === "unsatisfiable") {
+    return new Response(null, {
+      status: 416,
+      headers: { ...base, "Content-Range": `bytes */${total}` },
+    });
+  }
+  const extension = audio.contentType === AUDIO_CONTENT_TYPES.mp3 ? "mp3" : "wav";
+  const headers = new Headers({
+    ...base,
+    "Content-Type": audio.contentType,
+    "Content-Disposition": attachmentDisposition(downloadFileName(track, extension)),
+    "Content-Length": String(range ? range.end - range.start + 1 : total),
+  });
+  if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${total}`);
+  const body = streamUploadParts(audio.storageKey, range ? sliceParts(parts, range) : parts);
+  return new Response(body, { status: range ? 206 : 200, headers });
 }

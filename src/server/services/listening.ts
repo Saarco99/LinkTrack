@@ -19,8 +19,13 @@ import {
   isListenTokenFormat,
   listenTokenMatches,
 } from "@/server/crypto/tokens";
+import {
+  downloadState,
+  playLimitReached,
+  type DownloadState,
+} from "@/server/domain/listening/access";
 import { beaconSchema } from "@/server/domain/listening/beacon";
-import type { FeedbackInput } from "@/server/domain/listening/feedback";
+import type { FeedbackInput, WillPlay } from "@/server/domain/listening/feedback";
 import { isListenLinkOpen } from "@/server/domain/listening/links";
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
@@ -34,6 +39,7 @@ import {
   getPrivacyNotice,
   getStreamAsset,
   saveFeedback,
+  saveWillPlay,
   storeListenToken,
   type Executor,
   type FeedbackView,
@@ -77,6 +83,9 @@ export interface OpenListenLink {
   id: string;
   workspaceId: string;
   allowDownload: boolean;
+  feedbackBeforeDownload: boolean;
+  playLimit: number | null;
+  plays: number;
 }
 
 /**
@@ -92,7 +101,37 @@ export async function openListenLink(
   const link = await findListenLinkByTokenHash(hashListenToken(token));
   if (!link?.tokenHash || !listenTokenMatches(token, link.tokenHash)) return null;
   if (!isListenLinkOpen(link, now)) return null;
-  return { id: link.id, workspaceId: link.workspaceId, allowDownload: link.allowDownload };
+  return {
+    id: link.id,
+    workspaceId: link.workspaceId,
+    allowDownload: link.allowDownload,
+    feedbackBeforeDownload: link.feedbackBeforeDownload,
+    playLimit: link.playLimit,
+    plays: link.plays,
+  };
+}
+
+/**
+ * Whether the link may hand out a file right now: it allows downloads, the
+ * track has a file to give (a download link or an uploaded file), and the
+ * campaign's feedback request, if any, is met.
+ */
+async function downloadStateOf(
+  link: OpenListenLink,
+  trackId: string,
+  feedback: FeedbackView | null,
+): Promise<DownloadState> {
+  if (!link.allowDownload) return "off";
+  const [asset, upload] = await Promise.all([
+    getDownloadAsset(link.workspaceId, trackId),
+    getTrackAudio(link.workspaceId, trackId),
+  ]);
+  return downloadState({
+    allowDownload: link.allowDownload,
+    hasFile: asset !== null || upload !== null,
+    feedbackBeforeDownload: link.feedbackBeforeDownload,
+    feedback,
+  });
 }
 
 /**
@@ -109,7 +148,9 @@ export async function isArtistVisitor(headers: Headers, workspaceId: string): Pr
 export type ListenPlayer =
   | { kind: "soundcloud"; src: string }
   | { kind: "audio"; src: string; peaks: number[] | null; durationMs: number | null }
-  | { kind: "none" };
+  | { kind: "none" }
+  /** Every play the link allows has been used. */
+  | { kind: "used_up" };
 
 export interface ListeningPage {
   /** Signed; the page sends it back with every beacon. */
@@ -118,16 +159,19 @@ export interface ListeningPage {
   firstName: string | null;
   content: Omit<ListenPageContent, "recipient">;
   player: ListenPlayer;
-  downloadAvailable: boolean;
+  download: DownloadState;
   feedback: FeedbackView | null;
   /** A workspace member is looking: nothing is counted and feedback is off. */
   artistPreview: boolean;
 }
 
-function playerFor(token: string, asset: Awaited<ReturnType<typeof getStreamAsset>>): ListenPlayer {
+function playerFor(
+  audioSrc: string,
+  asset: Awaited<ReturnType<typeof getStreamAsset>>,
+): ListenPlayer {
   if (!asset) return { kind: "none" };
   if (asset.kind === "dropbox") {
-    return { kind: "audio", src: `/l/${token}/audio`, peaks: null, durationMs: null };
+    return { kind: "audio", src: audioSrc, peaks: null, durationMs: null };
   }
   if (!asset.soundcloudTrackId) return { kind: "none" };
   let secretToken: string | null = null;
@@ -161,26 +205,33 @@ export async function loadListeningPage(
     isArtistVisitor(headers, link.workspaceId),
   ]);
   if (!content) return null;
-  const [upload, streamAsset, downloadAsset] = await Promise.all([
+  const [upload, streamAsset, download] = await Promise.all([
     getTrackAudio(link.workspaceId, content.trackId),
     getStreamAsset(link.workspaceId, content.trackId),
-    link.allowDownload ? getDownloadAsset(link.workspaceId, content.trackId) : null,
+    downloadStateOf(link, content.trackId, feedback),
   ]);
   const { recipient, ...publicContent } = content;
+  const sessionId = signListenSession(link.id, now);
+  // With a play limit, the audio route needs the visit's session to let a
+  // play that already started finish.
+  const audioSrc =
+    link.playLimit === null
+      ? `/l/${token}/audio`
+      : `/l/${token}/audio?${new URLSearchParams({ s: sessionId })}`;
+  // The artist's own visits never count, so the limit never hides their player.
+  const player: ListenPlayer =
+    !artistPreview && playLimitReached(link)
+      ? { kind: "used_up" }
+      : // An uploaded file comes first: it plays in LinkTrack's own player, with no third party.
+        upload
+        ? { kind: "audio", src: audioSrc, peaks: upload.peaks, durationMs: upload.durationMs }
+        : playerFor(audioSrc, streamAsset);
   return {
-    sessionId: signListenSession(link.id, now),
+    sessionId,
     firstName: recipient ? deriveFirstName(recipient) : null,
     content: publicContent,
-    // An uploaded file comes first: it plays in LinkTrack's own player, with no third party.
-    player: upload
-      ? {
-          kind: "audio",
-          src: `/l/${token}/audio`,
-          peaks: upload.peaks,
-          durationMs: upload.durationMs,
-        }
-      : playerFor(token, streamAsset),
-    downloadAvailable: downloadAsset !== null,
+    player,
+    download,
     feedback,
     artistPreview,
   };
@@ -258,13 +309,42 @@ export async function submitFeedback(input: {
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }
 
+/**
+ * The one-tap "Will you play it?" answer; like the full form, the artist
+ * previewing the page cannot give one.
+ */
+export async function submitWillPlay(input: {
+  token: string;
+  willPlay: WillPlay;
+  signedSessionId: string | null;
+  headers: Headers;
+  now?: Date;
+}): Promise<FeedbackResult> {
+  const now = input.now ?? new Date();
+  const link = await openListenLink(input.token, now);
+  if (!link) return { ok: false, error: "unavailable" };
+  if (await isArtistVisitor(input.headers, link.workspaceId)) {
+    return { ok: false, error: "preview" };
+  }
+  const claim =
+    input.signedSessionId === null
+      ? null
+      : verifyListenSession(input.signedSessionId, link.id, now);
+  const saved = await saveWillPlay(link.workspaceId, link.id, input.willPlay, {
+    sessionId: claim?.sessionId ?? null,
+    now,
+  });
+  return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
+}
+
 export type DownloadStart = { ok: true; location: string; counted: boolean } | { ok: false };
 
 /**
  * Logs the download, then hands out a short-lived URL for the file itself
- * (CLAUDE.md §10). Downloads are off unless the link allows them and the track
- * has a download file. Only a session a beacon created can count a download,
- * so scanners that follow the button's link count nothing.
+ * (CLAUDE.md §10). Downloads are off unless the link allows them, the track
+ * has a file to give, and any feedback the campaign asks for first is in.
+ * Only a session a beacon created can count a download, so scanners that
+ * follow the button's link count nothing.
  */
 export async function startDownload(input: {
   token: string;
@@ -276,9 +356,11 @@ export async function startDownload(input: {
   const link = await openListenLink(input.token, now);
   if (!link?.allowDownload) return { ok: false };
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
-  if (!linkTrack || !(await getDownloadAsset(link.workspaceId, linkTrack.trackId))) {
-    return { ok: false };
-  }
+  if (!linkTrack) return { ok: false };
+  const feedback = link.feedbackBeforeDownload
+    ? await getFeedback(link.workspaceId, link.id)
+    : null;
+  if ((await downloadStateOf(link, linkTrack.trackId, feedback)) !== "ready") return { ok: false };
 
   let counted = false;
   const claim =

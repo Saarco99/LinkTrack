@@ -13,7 +13,8 @@ const FLUSH_INTERVAL_MS = 10_000;
 type Player =
   | { kind: "soundcloud"; src: string }
   | { kind: "audio"; src: string; peaks: number[] | null; durationMs: number | null }
-  | { kind: "none" };
+  | { kind: "none" }
+  | { kind: "used_up" };
 
 interface ProgressEvent {
   currentPosition: number;
@@ -167,7 +168,11 @@ export function ListeningPlayer({
       />
     );
   }
-  return <p className="text-sm text-muted-foreground">{t("noAudio")}</p>;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {player.kind === "used_up" ? t("usedUp") : t("noAudio")}
+    </p>
+  );
 }
 
 interface SoundCloudPlayerProps {

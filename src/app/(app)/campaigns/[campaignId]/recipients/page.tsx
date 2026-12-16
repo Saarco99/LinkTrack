@@ -8,6 +8,7 @@ import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { requireMember } from "@/server/auth/session";
 import {
   listCampaignRecipients,
@@ -15,7 +16,12 @@ import {
   type CampaignRecipientView,
 } from "@/server/repositories/campaigns";
 import { listContactTags } from "@/server/repositories/contacts";
-import { addRecipientsAction, removeRecipientAction } from "../../actions";
+import {
+  addRecipientsAction,
+  removeRecipientAction,
+  updateRecipientAccessAction,
+} from "../../actions";
+import { playLimitOptions } from "../../play-limit-options";
 import { CandidatePicker } from "./candidate-picker";
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -135,30 +141,102 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
   return (
     <ul className="divide-y divide-border pixel-box border">
       {recipients.map((recipient) => (
-        <li key={recipient.recipientId} className="flex flex-wrap items-center gap-3 px-4 py-2">
-          <span className="font-medium">{recipient.name || t("recipients.erased")}</span>
-          <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
-          <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
-            {t(`states.${recipient.state}`)}
-          </Badge>
-          {recipient.state === "draft" || recipient.state === "cancelled" ? (
-            <form
-              action={removeRecipientAction.bind(null, recipient.recipientId)}
-              className="ms-auto"
-            >
-              <Button
-                type="submit"
-                variant="ghost"
-                size="sm"
-                aria-label={t("recipients.removeNamed", { name: recipient.name })}
+        <li key={recipient.recipientId} className="flex flex-col gap-2 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-medium">{recipient.name || t("recipients.erased")}</span>
+            <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
+            <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
+              {t(`states.${recipient.state}`)}
+            </Badge>
+            {recipient.state === "draft" || recipient.state === "cancelled" ? (
+              <form
+                action={removeRecipientAction.bind(null, recipient.recipientId)}
+                className="ms-auto"
               >
-                {t("recipients.remove")}
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("recipients.removeNamed", { name: recipient.name })}
+                >
+                  {t("recipients.remove")}
+                </Button>
+              </form>
+            ) : null}
+          </div>
+          {recipient.access ? (
+            <RecipientAccessForm
+              recipientId={recipient.recipientId}
+              name={recipient.name || t("recipients.erased")}
+              access={recipient.access}
+            />
           ) : null}
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Downloads and the play limit for one recipient. It stays available after
+ * sending, so access can be widened or taken back at any time.
+ */
+async function RecipientAccessForm({
+  recipientId,
+  name,
+  access,
+}: {
+  recipientId: string;
+  name: string;
+  access: NonNullable<CampaignRecipientView["access"]>;
+}) {
+  const t = await getTranslations("campaigns.recipients.access");
+  const downloadId = `download-${recipientId}`;
+  const limitId = `plays-${recipientId}`;
+  return (
+    <form
+      action={updateRecipientAccessAction.bind(null, recipientId)}
+      aria-label={t("label", { name })}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
+    >
+      <div className="flex items-center gap-2">
+        <input
+          id={downloadId}
+          name="allowDownload"
+          type="checkbox"
+          defaultChecked={access.allowDownload}
+          className="size-4 accent-primary"
+        />
+        <label htmlFor={downloadId}>{t("download")}</label>
+      </div>
+      <div className="flex items-center gap-2">
+        <label htmlFor={limitId}>{t("plays")}</label>
+        <NativeSelect
+          id={limitId}
+          name="playLimit"
+          defaultValue={access.playLimit === null ? "" : String(access.playLimit)}
+          size="sm"
+        >
+          {playLimitOptions(
+            t("noLimit"),
+            (count) => t("limitOption", { count }),
+            access.playLimit,
+          ).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+      <span className="text-muted-foreground">
+        {access.playLimit === null
+          ? t("playsUsed", { plays: access.plays })
+          : t("playsUsedOf", { plays: access.plays, limit: access.playLimit })}
+      </span>
+      <Button type="submit" variant="outline" size="sm">
+        {t("save")}
+      </Button>
+    </form>
   );
 }
 

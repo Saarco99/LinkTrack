@@ -26,7 +26,6 @@ export type FeedbackFormState =
 export const idleFeedbackState: FeedbackFormState = { status: "idle" };
 
 const RATINGS = ["1", "2", "3", "4", "5"] as const;
-const WILL_PLAY = ["yes", "maybe", "no"] as const;
 
 function ChoiceGroup({
   legend,
@@ -133,17 +132,6 @@ export function FeedbackForm({
               label={value}
               ariaLabel={t("ratingOption", { value })}
               checked={values.rating === value}
-            />
-          ))}
-        </ChoiceGroup>
-        <ChoiceGroup legend={t("willPlay")} error={fieldError("willPlay")} errorId="willPlay-error">
-          {WILL_PLAY.map((value) => (
-            <Choice
-              key={value}
-              name="willPlay"
-              value={value}
-              label={t(`willPlayOptions.${value}`)}
-              checked={values.willPlay === value}
             />
           ))}
         </ChoiceGroup>

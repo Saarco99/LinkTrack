@@ -10,6 +10,7 @@ import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
   campaignTemplateSchema,
+  recipientAccessSchema,
 } from "@/server/domain/campaigns";
 import {
   addRecipients,
@@ -22,6 +23,7 @@ import {
   resetMessageText,
   saveCampaignTemplate,
   saveMessageText,
+  updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import type { TemplateState } from "./template-state";
 
@@ -65,6 +67,26 @@ export async function removeRecipientAction(recipientId: string): Promise<void> 
   const { membership } = await requireMember();
   if (!idSchema.safeParse(recipientId).success) return;
   await removeRecipient(membership.workspaceId, recipientId);
+  refresh();
+}
+
+const RECIPIENT_ACCESS_FIELDS = ["allowDownload", "playLimit"] as const;
+
+/**
+ * What one recipient's listening link allows. Only select and checkbox
+ * values arrive here, so anything that does not parse was tampered with and
+ * changes nothing.
+ */
+export async function updateRecipientAccessAction(
+  recipientId: string,
+  formData: FormData,
+): Promise<void> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(recipientId).success) return;
+  const { input } = readForm(formData, RECIPIENT_ACCESS_FIELDS);
+  const parsed = recipientAccessSchema.safeParse(input);
+  if (!parsed.success) return;
+  await updateRecipientAccess(membership.workspaceId, recipientId, parsed.data);
   refresh();
 }
 
