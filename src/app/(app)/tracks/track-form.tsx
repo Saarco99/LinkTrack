@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useActionState, useState, type Ref } from "react";
+import { useImageFailure } from "@/components/use-image-failure";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -159,7 +160,7 @@ function ArtworkField({
   error: string | undefined;
 }) {
   const [url, setUrl] = useState(defaultValue);
-  const [broken, setBroken] = useState(false);
+  const { failed: broken, setFailed: setBroken, ref, onError } = useImageFailure();
   const showPreview = /^https:\/\/\S+$/.test(url) && !broken;
   return (
     <div className="flex items-end gap-3">
@@ -181,12 +182,13 @@ function ArtworkField({
         // need every artwork host listed in the config.
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={ref}
           src={url}
           alt=""
           width={40}
           height={40}
           className="mb-0.5 size-10 shrink-0 rounded object-cover"
-          onError={() => setBroken(true)}
+          onError={onError}
         />
       ) : null}
     </div>

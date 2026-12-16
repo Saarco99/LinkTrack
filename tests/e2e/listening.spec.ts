@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readListenLink, seedListenLink } from "./support/listening";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "./config";
 import { canReachDatabase } from "./support/member";
 
 test.skip(
@@ -80,6 +82,34 @@ test("a recipient opens their link and sends feedback", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
 
   expect(violations).toEqual([]);
+});
+
+test("artwork that does not load leaves no broken image", async ({ page }) => {
+  const { token, linkId } = await seedListenLink();
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    // A host that never resolves, so the artwork route answers 404 at once.
+    await pool.query(
+      `update track set artwork_url = 'https://artwork.invalid/cover.jpg'
+       where id = (select c.track_id from listen_link l
+         join campaign_recipient r on r.id = l.campaign_recipient_id
+         join campaign c on c.id = r.campaign_id where l.id = $1)`,
+      [linkId],
+    );
+  } finally {
+    await pool.end();
+  }
+
+  // Slow scripts make the image fail before React listens for its error, as
+  // on a slow phone connection.
+  await page.route("**/_next/static/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.goto(`/l/${token}`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Night Drive");
+  await expect(page.getByRole("slider")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Artwork for/ })).toHaveCount(0);
 });
 
 test("revoked and unknown links look exactly the same", async ({ page }) => {
