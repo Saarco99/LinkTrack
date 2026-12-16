@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import type { DeliveryFailureCode } from "@/server/channels/types";
@@ -128,6 +129,15 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
         </form>
       </div>
       <SendingStatus campaign={campaign} recipients={recipients} />
+      {/* The worker sends in the background: keep the page current until it is done. */}
+      <AutoRefresh
+        active={recipients.some(
+          (recipient) =>
+            recipient.state === "approved" ||
+            recipient.state === "queued" ||
+            recipient.state === "sending",
+        )}
+      />
       <ol className="flex flex-col gap-4">
         {items.map((item) => (
           <li key={item.recipient.messageId}>
