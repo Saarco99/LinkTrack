@@ -189,11 +189,12 @@ export async function claimNextEmail(
     const stored = await storeListenToken(
       workspaceId,
       linkId,
-      { hash: issued.hash, issuedAt: now },
+      { hash: issued.hash, issuedAt: now, messageId: next.id },
       tx,
     );
     if (!stored.ok) {
-      await failClaimed(tx, workspaceId, next.id, "link_revoked", now);
+      const code = stored.error === "expired" ? "link_expired" : "link_revoked";
+      await failClaimed(tx, workspaceId, next.id, code, now);
       return { kind: "skipped" };
     }
 

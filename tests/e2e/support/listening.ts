@@ -113,10 +113,16 @@ async function insertLink(
   );
   const now = Date.now();
   const linkId = await one(
-    `insert into listen_link
-         (workspace_id, campaign_recipient_id, token_hash, token_issued_at, expires_at, revoked_at,
-          allow_download, play_limit, plays)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+    `with link as (
+         insert into listen_link
+           (workspace_id, campaign_recipient_id, token_issued_at, expires_at, revoked_at,
+            allow_download, play_limit, plays)
+         values ($1, $2, $4, $5, $6, $7, $8, $9) returning id
+       ), token as (
+         insert into listen_link_token (workspace_id, listen_link_id, token_hash, issued_at)
+         select $1, id, $3, $4 from link
+       )
+       select id from link`,
     [
       workspaceId,
       recipientId,

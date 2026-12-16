@@ -17,6 +17,7 @@ import {
   channelAccount,
   contact,
   listenLink,
+  listenLinkToken,
   message,
   messageTransition,
   track,
@@ -35,7 +36,9 @@ import {
 } from "@/server/repositories/campaigns";
 import { createContact } from "@/server/repositories/contacts";
 import { listAccountsWithWork } from "@/server/repositories/sending";
-import { recordOptOut } from "./suppression";
+import { openListenLink } from "./listening";
+import { optOutByListenToken, optOutSenderName } from "./opt-out";
+import { findNotContactable, recordOptOut } from "./suppression";
 import { sendNextEmail, type SendingDeps } from "./sending";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9). No mail
@@ -162,10 +165,16 @@ describe("sending approved email", () => {
     expect(row).toMatchObject({ state: "sent", attempts: 1, errorCode: null });
     expect(row?.smtpMessageId).toBe(`<${recipient?.messageId}@example.com>`);
     const [link] = await db()
-      .select({ tokenHash: listenLink.tokenHash, expiresAt: listenLink.expiresAt })
+      .select({
+        tokenHash: listenLinkToken.tokenHash,
+        messageId: listenLinkToken.messageId,
+        expiresAt: listenLink.expiresAt,
+      })
       .from(listenLink)
+      .innerJoin(listenLinkToken, eq(listenLinkToken.listenLinkId, listenLink.id))
       .where(eq(listenLink.campaignRecipientId, recipient?.recipientId ?? ""));
     expect(link?.tokenHash).toBe(hashListenToken(token ?? ""));
+    expect(link?.messageId).toBe(recipient?.messageId);
     expect(link?.expiresAt).toBeInstanceOf(Date);
     const [person] = await db()
       .select({ lastContactedAt: contact.lastContactedAt })
@@ -286,6 +295,96 @@ describe("sending approved email", () => {
       recipient?.messageId,
     ]);
     expect(sent[0]?.body).not.toEqual(sent[1]?.body);
+  });
+
+  it("keeps the first email's listening and opt-out links working after a follow-up", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const start = new Date("2026-12-16T09:00:00Z");
+    const { deps, sent, advance } = fakeDeps(delivered, start);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    const [initial] = await listCampaignRecipients(workspaceId, campaignId);
+    const initialRow = await messageRow(initial?.messageId ?? "");
+    const [followUp] = await db()
+      .insert(message)
+      .values({
+        workspaceId,
+        campaignRecipientId: initial?.recipientId ?? "",
+        kind: "follow_up",
+        channelAccountId: accountId,
+        toAddress: initialRow?.toAddress ?? null,
+        subject: "Re: New track",
+        body: "Hi Mara, a gentle nudge:\n{{listen_link}}",
+      })
+      .returning({ id: message.id });
+    expect(await approveMessages(workspaceId, campaignId, [followUp?.id ?? ""], userId)).toEqual({
+      approved: 1,
+    });
+    const [linkBefore] = await db()
+      .select({ expiresAt: listenLink.expiresAt })
+      .from(listenLink)
+      .where(eq(listenLink.campaignRecipientId, initial?.recipientId ?? ""));
+
+    advance(7 * 24 * 60 * 60 * 1000);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    const tokens = sent.map(
+      (outgoing) => /\/l\/([A-Za-z0-9_-]{22})/.exec(outgoing.body)?.[1] ?? "",
+    );
+    expect(tokens).toHaveLength(2);
+    expect(new Set(tokens).size).toBe(2);
+    for (const outgoing of sent) {
+      const token = /\/l\/([A-Za-z0-9_-]{22})/.exec(outgoing.body)?.[1] ?? "";
+      expect(outgoing.body).toContain(`/l/${token}/opt-out`);
+    }
+
+    const now = new Date(start.getTime() + 8 * 24 * 60 * 60 * 1000);
+    for (const token of tokens) {
+      expect(await openListenLink(token, now)).not.toBeNull();
+      expect(await optOutSenderName(token, now)).toBe("Nova Lights");
+    }
+    const [linkAfter] = await db()
+      .select({ expiresAt: listenLink.expiresAt })
+      .from(listenLink)
+      .where(eq(listenLink.campaignRecipientId, initial?.recipientId ?? ""));
+    expect(linkAfter?.expiresAt).toEqual(linkBefore?.expiresAt);
+    const tokenRows = await db()
+      .select({ messageId: listenLinkToken.messageId })
+      .from(listenLinkToken)
+      .where(eq(listenLinkToken.workspaceId, workspaceId));
+    expect(tokenRows.map((row) => row.messageId).sort()).toEqual(
+      [initial?.messageId, followUp?.id].sort(),
+    );
+
+    // The opt-out link in the first email still works after the follow-up.
+    await optOutByListenToken(tokens[0] ?? "", "unsubscribe_link");
+    expect((await findNotContactable(workspaceId, contactIds)).has(contactIds[0] ?? "")).toBe(true);
+  });
+
+  it("opts out through the follow-up's own link", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const start = new Date("2026-12-16T09:00:00Z");
+    const { deps, sent, advance } = fakeDeps(delivered, start);
+    await sendNextEmail(workspaceId, accountId, deps);
+    const [initial] = await listCampaignRecipients(workspaceId, campaignId);
+    const [followUp] = await db()
+      .insert(message)
+      .values({
+        workspaceId,
+        campaignRecipientId: initial?.recipientId ?? "",
+        kind: "follow_up",
+        channelAccountId: accountId,
+        toAddress: (await messageRow(initial?.messageId ?? ""))?.toAddress ?? null,
+        subject: "Re: New track",
+        body: "Hi Mara\n{{listen_link}}",
+      })
+      .returning({ id: message.id });
+    await approveMessages(workspaceId, campaignId, [followUp?.id ?? ""], userId);
+    advance(7 * 24 * 60 * 60 * 1000);
+    await sendNextEmail(workspaceId, accountId, deps);
+    const token = /\/l\/([A-Za-z0-9_-]{22})/.exec(sent[1]?.body ?? "")?.[1] ?? "";
+    await optOutByListenToken(token, "unsubscribe_link");
+    expect((await findNotContactable(workspaceId, contactIds)).has(contactIds[0] ?? "")).toBe(true);
   });
 
   it("pauses the account when the login is refused, until the settings change", async () => {

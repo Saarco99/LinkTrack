@@ -13,6 +13,7 @@ import {
   campaignRecipient,
   contact,
   listenLink,
+  listenLinkToken,
   track,
   trackAsset,
   user,
@@ -168,7 +169,6 @@ export async function createListenFixture(
         ...(state === "not_issued"
           ? {}
           : {
-              tokenHash: hash,
               tokenIssuedAt: new Date(now - DAY_MS),
               expiresAt: new Date(state === "expired" ? now - 1000 : now + 29 * DAY_MS),
               revokedAt: state === "revoked" ? new Date(now - 1000) : null,
@@ -176,6 +176,14 @@ export async function createListenFixture(
       })
       .returning({ id: listenLink.id }),
   ).id;
+  if (state !== "not_issued") {
+    await database.insert(listenLinkToken).values({
+      workspaceId,
+      listenLinkId: linkId,
+      tokenHash: hash,
+      issuedAt: new Date(now - DAY_MS),
+    });
+  }
   return { workspaceId, trackId, campaignId, recipientId, linkId, token };
 }
 

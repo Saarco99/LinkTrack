@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import { blindIndex } from "@/server/crypto/blind-index";
 import { encrypt } from "@/server/crypto/encryption";
+import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
@@ -16,6 +17,7 @@ import {
   feedback,
   listenEvent,
   listenLink,
+  listenLinkToken,
   listenSession,
   message,
   messageTransition,
@@ -175,6 +177,13 @@ export async function createFullTree(workspaceId: string) {
       .values({ workspaceId, campaignRecipientId: recipientId })
       .returning({ id: listenLink.id }),
   ).id;
+  await database.insert(listenLinkToken).values({
+    workspaceId,
+    listenLinkId: linkId,
+    tokenHash: generateListenToken().hash,
+    messageId,
+    issuedAt: new Date(),
+  });
   const sessionId = randomUUID();
   await database.insert(listenSession).values({ id: sessionId, workspaceId, listenLinkId: linkId });
   await database

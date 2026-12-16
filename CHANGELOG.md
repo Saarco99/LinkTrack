@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- A follow-up (or a retried send) no longer breaks the listening and opt-out links in the emails a recipient already has. Every issued token stays valid until the link expires or is revoked, and a later message never extends the expiry.
+
 ### Changed
 
 - New uploads store over five times more waveform peaks, with finer pixel bars and clearer quiet passages. Existing 800-sample waveforms remain supported.

@@ -9,6 +9,7 @@ import {
   feedback,
   listenEvent,
   listenLink,
+  listenLinkToken,
   listenSession,
   track,
   trackAsset,
@@ -38,25 +39,32 @@ const trackOfCampaign = and(
 );
 
 export type StoreTokenResult =
-  { ok: true; expiresAt: Date } | { ok: false; error: "not_found" | "revoked" };
+  { ok: true; expiresAt: Date } | { ok: false; error: "not_found" | "revoked" | "expired" };
 
 /**
- * Replaces the link's token hash, so a token issued before (a failed send, a
- * copied assisted message) stops working. The expiry counts from now, with the
- * campaign's link lifetime. Revoked links stay revoked. Runs in the caller's
- * transaction when given one (the send job's), else in its own.
+ * Adds a token to the link. Tokens issued before stay valid, so the listening
+ * and opt-out links of every message already delivered keep working (a
+ * follow-up must never break the first email's links). The first token sets
+ * the expiry, counted from that moment with the campaign's link lifetime; a
+ * later token never extends it. Revoked and expired links get no new token.
+ * Runs in the caller's transaction when given one (the send job's), else in
+ * its own.
  */
 export async function storeListenToken(
   workspaceId: string,
   listenLinkId: string,
-  token: { hash: string; issuedAt: Date },
+  token: { hash: string; issuedAt: Date; messageId?: string },
   executor?: Executor,
 ): Promise<StoreTokenResult> {
   if (executor === undefined) {
     return db().transaction((tx) => storeListenToken(workspaceId, listenLinkId, token, tx));
   }
   const [row] = await executor
-    .select({ revokedAt: listenLink.revokedAt, expiryDays: campaign.linkExpiryDays })
+    .select({
+      revokedAt: listenLink.revokedAt,
+      expiresAt: listenLink.expiresAt,
+      expiryDays: campaign.linkExpiryDays,
+    })
     .from(listenLink)
     .innerJoin(campaignRecipient, recipientOfLink)
     .innerJoin(campaign, campaignOfRecipient)
@@ -64,11 +72,21 @@ export async function storeListenToken(
     .for("update", { of: listenLink });
   if (!row) return { ok: false, error: "not_found" };
   if (row.revokedAt !== null) return { ok: false, error: "revoked" };
+  if (row.expiresAt !== null && row.expiresAt.getTime() <= token.issuedAt.getTime()) {
+    return { ok: false, error: "expired" };
+  }
 
-  const expiresAt = listenLinkExpiresAt(token.issuedAt, row.expiryDays);
+  const expiresAt = row.expiresAt ?? listenLinkExpiresAt(token.issuedAt, row.expiryDays);
+  await executor.insert(listenLinkToken).values({
+    workspaceId,
+    listenLinkId,
+    tokenHash: token.hash,
+    messageId: token.messageId ?? null,
+    issuedAt: token.issuedAt,
+  });
   await executor
     .update(listenLink)
-    .set({ tokenHash: token.hash, tokenIssuedAt: token.issuedAt, expiresAt })
+    .set({ tokenIssuedAt: token.issuedAt, expiresAt })
     .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
   return { ok: true, expiresAt };
 }
@@ -76,7 +94,9 @@ export async function storeListenToken(
 export interface ListenLinkByToken {
   id: string;
   workspaceId: string;
-  tokenHash: string | null;
+  campaignRecipientId: string;
+  /** The stored hash that matched, for the constant-time comparison. */
+  tokenHash: string;
   expiresAt: Date | null;
   revokedAt: Date | null;
   allowDownload: boolean;
@@ -88,8 +108,9 @@ export interface ListenLinkByToken {
 
 /**
  * The one lookup that is not scoped to a workspace: a recipient arrives with
- * only the token, and its hash is unique across the instance. Every later
- * query uses the workspace this returns.
+ * only the token, and its hash is unique across the instance. Any token ever
+ * issued for the link finds it. Every later query uses the workspace this
+ * returns.
  */
 export async function findListenLinkByTokenHash(
   tokenHash: string,
@@ -98,7 +119,8 @@ export async function findListenLinkByTokenHash(
     .select({
       id: listenLink.id,
       workspaceId: listenLink.workspaceId,
-      tokenHash: listenLink.tokenHash,
+      campaignRecipientId: listenLink.campaignRecipientId,
+      tokenHash: listenLinkToken.tokenHash,
       expiresAt: listenLink.expiresAt,
       revokedAt: listenLink.revokedAt,
       allowDownload: listenLink.allowDownload,
@@ -106,10 +128,17 @@ export async function findListenLinkByTokenHash(
       playLimit: listenLink.playLimit,
       plays: listenLink.plays,
     })
-    .from(listenLink)
+    .from(listenLinkToken)
+    .innerJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, listenLinkToken.workspaceId),
+        eq(listenLink.id, listenLinkToken.listenLinkId),
+      ),
+    )
     .innerJoin(campaignRecipient, recipientOfLink)
     .innerJoin(campaign, campaignOfRecipient)
-    .where(eq(listenLink.tokenHash, tokenHash));
+    .where(eq(listenLinkToken.tokenHash, tokenHash));
   return row ?? null;
 }
 

@@ -398,7 +398,12 @@ const DELIVERY_FAILURES = new Set<string>([
   "invalid_message",
   "unexpected",
 ] satisfies DeliveryFailureCode[]);
-const OWN_FAILURES = new Set(["delivery_unknown", "link_revoked", "credentials_unreadable"]);
+const OWN_FAILURES = new Set([
+  "delivery_unknown",
+  "link_revoked",
+  "link_expired",
+  "credentials_unreadable",
+]);
 
 /** A stored error code in words; codes from older versions fall back to the generic line. */
 async function FailureText({ code }: { code: string }) {
@@ -407,7 +412,9 @@ async function FailureText({ code }: { code: string }) {
     getTranslations("emailAccount.results"),
   ]);
   if (OWN_FAILURES.has(code)) {
-    return t(code as "delivery_unknown" | "link_revoked" | "credentials_unreadable");
+    return t(
+      code as "delivery_unknown" | "link_revoked" | "link_expired" | "credentials_unreadable",
+    );
   }
   const reason = DELIVERY_FAILURES.has(code)
     ? tResults(code as DeliveryFailureCode)

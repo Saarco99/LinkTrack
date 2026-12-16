@@ -65,8 +65,12 @@ async function seedRecipient(options: { expired: boolean }): Promise<Seeded> {
       [workspaceId, recipientId, email],
     );
     await pool.query(
-      `insert into listen_link (workspace_id, campaign_recipient_id, token_hash, token_issued_at, expires_at)
-       values ($1, $2, $3, now(), now() + $4::interval)`,
+      `with link as (
+         insert into listen_link (workspace_id, campaign_recipient_id, token_issued_at, expires_at)
+         values ($1, $2, now(), now() + $4::interval) returning id
+       )
+       insert into listen_link_token (workspace_id, listen_link_id, token_hash, issued_at)
+       select $1, id, $3, now() from link`,
       [workspaceId, recipientId, hash, options.expired ? "-1 day" : "30 days"],
     );
     return { workspaceId, token, email };

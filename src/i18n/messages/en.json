@@ -918,6 +918,7 @@
       "failure": {
         "delivery_unknown": "The connection broke while this email was going out, so it may have arrived. Check your Sent folder: if it is there, mark it as sent. If not, move it back to draft and approve it again.",
         "link_revoked": "Its listening link was turned off, so it was not sent.",
+        "link_expired": "Its listening link has expired, so it was not sent.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
         "generic": "It was not sent: {reason}"
       },

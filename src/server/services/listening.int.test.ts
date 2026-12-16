@@ -11,7 +11,13 @@ import {
 import { signListenSession } from "@/server/crypto/listening";
 import { generateListenToken, hashListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
-import { feedback, listenEvent, listenLink, listenSession } from "@/server/db/schema";
+import {
+  feedback,
+  listenEvent,
+  listenLink,
+  listenLinkToken,
+  listenSession,
+} from "@/server/db/schema";
 import type { Beacon } from "@/server/domain/listening/beacon";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
@@ -39,6 +45,15 @@ async function linkRow(linkId: string) {
   const [row] = await db().select().from(listenLink).where(eq(listenLink.id, linkId));
   if (!row) throw new Error("link not found");
   return row;
+}
+
+async function tokenHashesOf(linkId: string) {
+  const rows = await db()
+    .select({ tokenHash: listenLinkToken.tokenHash })
+    .from(listenLinkToken)
+    .where(eq(listenLinkToken.listenLinkId, linkId))
+    .orderBy(listenLinkToken.issuedAt);
+  return rows.map((row) => row.tokenHash);
 }
 
 async function sessionsOf(linkId: string) {
@@ -81,19 +96,31 @@ describe("issueListenToken", () => {
     expect(issued.url).toBe(`http://localhost:3000/l/${issued.token}`);
     expect(issued.expiresAt).toEqual(new Date("2026-12-29T09:00:00Z"));
     const row = await linkRow(fixture.linkId);
-    expect(row.tokenHash).toBe(hashListenToken(issued.token));
+    expect(await tokenHashesOf(fixture.linkId)).toEqual([hashListenToken(issued.token)]);
     expect(JSON.stringify(row)).not.toContain(issued.token);
     expect(row.tokenIssuedAt).toEqual(now);
     expect(row.expiresAt).toEqual(issued.expiresAt);
   });
 
-  it("replaces the previous token, which stops working", async () => {
+  it("keeps earlier tokens working and never extends the expiry", async () => {
     const fixture = await createListenFixture();
+    const before = await linkRow(fixture.linkId);
     expect(await openListenLink(fixture.token)).not.toBeNull();
     const reissued = await issueListenToken(fixture.workspaceId, fixture.linkId);
     if (!reissued.ok) throw new Error(reissued.error);
-    expect(await openListenLink(fixture.token)).toBeNull();
+    expect(await openListenLink(fixture.token)).toMatchObject({ id: fixture.linkId });
     expect(await openListenLink(reissued.token)).toMatchObject({ id: fixture.linkId });
+    expect(reissued.expiresAt).toEqual(before.expiresAt);
+    expect((await linkRow(fixture.linkId)).expiresAt).toEqual(before.expiresAt);
+  });
+
+  it("issues no token for an expired link", async () => {
+    const fixture = await createListenFixture({ state: "expired" });
+    expect(await issueListenToken(fixture.workspaceId, fixture.linkId)).toEqual({
+      ok: false,
+      error: "expired",
+    });
+    expect(await tokenHashesOf(fixture.linkId)).toEqual([hashListenToken(fixture.token)]);
   });
 
   it("refuses revoked links and links of another workspace", async () => {
@@ -119,7 +146,7 @@ describe("issueListenToken", () => {
         tx.rollback();
       })
       .catch(() => undefined);
-    expect((await linkRow(fixture.linkId)).tokenHash).toBeNull();
+    expect(await tokenHashesOf(fixture.linkId)).toEqual([]);
   });
 });
 
@@ -507,7 +534,7 @@ describe("listening repositories stay inside their workspace", () => {
 
     const link = await linkRow(fixture.linkId);
     expect(link).toMatchObject({ plays: 0, downloads: 0 });
-    expect(link.tokenHash).toBe(hashListenToken(fixture.token));
+    expect(await tokenHashesOf(fixture.linkId)).toEqual([hashListenToken(fixture.token)]);
     expect(await db().select().from(feedback).where(eq(feedback.workspaceId, other))).toEqual([]);
   });
 });

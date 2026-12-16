@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { generateListenToken } from "@/server/crypto/tokens";
 import { E2E_DATABASE_URL } from "../config";
 
 // Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
@@ -69,10 +68,10 @@ export async function seedContacts(
       const now = new Date();
       await client.query(
         `insert into listen_link
-           (workspace_id, campaign_recipient_id, token_hash, token_issued_at, first_viewed_at,
+           (workspace_id, campaign_recipient_id, token_issued_at, first_viewed_at,
             sessions, plays, max_depth_percent, listened_ms, completed_at)
-         values ($1, $2, $3, $4, $4, 1, 1, 100, 300000, $4)`,
-        [workspaceId, recipientId, generateListenToken().hash, now],
+         values ($1, $2, $3, $3, 1, 1, 100, 300000, $3)`,
+        [workspaceId, recipientId, now],
       );
     }
     await client.query("commit");
