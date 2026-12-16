@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A follow-up (or a retried send) no longer breaks the listening and opt-out links in the emails a recipient already has. Every issued token stays valid until the link expires or is revoked, and a later message never extends the expiry.
 - Follow-up drafts no longer go out to someone who already answered: a draft is dropped when the recipient opens the link or replies, approval and sending check again, and follow-ups are approved one by one instead of with "Approve all".
 - Follow-up drafts are only created for messages sent within the last 30 days, so older campaigns do not suddenly get drafts after an upgrade. A custom draft time can be at most 30 days after sending.
+- One contact whose name cannot be filled into the follow-up text no longer stops follow-up drafting for the whole instance, and opted-out, do-not-contact, archived or revoked recipients no longer block drafts for everyone behind them.
 
 ### Changed
 

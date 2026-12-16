@@ -26,6 +26,7 @@ import {
 import { getCampaignReport } from "./campaign-report";
 import { approveMessages, listCampaigns } from "./campaigns";
 import { recordManualReply, saveDetectedReply } from "./replies";
+import { recordOptOut } from "@/server/services/suppression";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EIGHT_DAYS_MS = 8 * DAY_MS;
@@ -131,9 +132,16 @@ describe("follow-up repository", () => {
       subjectPrefix: "Re: ",
       now,
     };
-    await expect(createDueFollowUpDrafts(workspaceId, templates)).resolves.toBe(2);
-    await expect(createDueFollowUpDrafts(workspaceId, templates)).resolves.toBe(0);
-    await expect(createDueFollowUpDrafts(otherWorkspaceId, templates)).resolves.toBe(1);
+    await expect(createDueFollowUpDrafts(workspaceId, templates)).resolves.toEqual({
+      created: 2,
+      skipped: { not_contactable: 1, render_failed: 0 },
+    });
+    await expect(createDueFollowUpDrafts(workspaceId, templates)).resolves.toMatchObject({
+      created: 0,
+    });
+    await expect(createDueFollowUpDrafts(otherWorkspaceId, templates)).resolves.toMatchObject({
+      created: 1,
+    });
 
     const drafts = await db()
       .select({
@@ -290,6 +298,78 @@ describe("follow-up cut-off", () => {
     await expect(setFollowUpSchedule(workspaceId, sent.messageId, atLatest)).resolves.toEqual({
       ok: true,
     });
+  });
+});
+
+describe("follow-up candidates", () => {
+  const templates = (batchSize?: number) => ({
+    bodyTemplate: "Hi {{first_name}},\n\n{{listen_link}}",
+    subjectPrefix: "Re: ",
+    now: new Date(),
+    ...(batchSize === undefined ? {} : { batchSize }),
+  });
+  const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
+
+  it("skips a name that cannot be rendered and still drafts the others", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const broken = await prepareSentMessage(workspaceId, tree, { sentAt: daysAgo(10) });
+    const fine = await prepareSentMessage(workspaceId, tree, { sentAt: daysAgo(9) });
+    await db()
+      .update(contact)
+      .set({ name: "{Avery} Example" })
+      .where(eq(contact.id, broken.contactId));
+
+    await expect(createDueFollowUpDrafts(workspaceId, templates())).resolves.toEqual({
+      created: 1,
+      skipped: { not_contactable: 0, render_failed: 1 },
+    });
+    expect([...(await draftFollowUps(workspaceId)).keys()]).toEqual([fine.recipientId]);
+  });
+
+  it("leaves out revoked links and archived or do-not-contact contacts in SQL", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const revoked = await prepareSentMessage(workspaceId, tree);
+    const archived = await prepareSentMessage(workspaceId, tree);
+    const flagged = await prepareSentMessage(workspaceId, tree);
+    await db()
+      .update(listenLink)
+      .set({ revokedAt: new Date() })
+      .where(eq(listenLink.id, revoked.linkId));
+    await db()
+      .update(contact)
+      .set({ archivedAt: new Date() })
+      .where(eq(contact.id, archived.contactId));
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, flagged.contactId));
+
+    expect(await listWorkspacesWithDueFollowUps(new Date())).not.toContain(workspaceId);
+    await expect(createDueFollowUpDrafts(workspaceId, templates())).resolves.toEqual({
+      created: 0,
+      skipped: { not_contactable: 0, render_failed: 0 },
+    });
+  });
+
+  it("reads past opted-out recipients, so they never crowd out the rest", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const optedOut = [
+      await prepareSentMessage(workspaceId, tree, { sentAt: daysAgo(12) }),
+      await prepareSentMessage(workspaceId, tree, { sentAt: daysAgo(11) }),
+    ];
+    for (const { contactId } of optedOut) {
+      await recordOptOut(workspaceId, contactId, {
+        source: "unsubscribe_link",
+        actor: { kind: "recipient" },
+      });
+    }
+    const waiting = await prepareSentMessage(workspaceId, tree, { sentAt: daysAgo(10) });
+
+    await expect(createDueFollowUpDrafts(workspaceId, templates(1))).resolves.toEqual({
+      created: 1,
+      skipped: { not_contactable: 2, render_failed: 0 },
+    });
+    expect([...(await draftFollowUps(workspaceId)).keys()]).toEqual([waiting.recipientId]);
   });
 });
 
