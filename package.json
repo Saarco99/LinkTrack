@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/prepare-standalone.mjs",
-    "start": "node --env-file-if-exists=.env .next/standalone/server.js",
+    "start": "node --env-file-if-exists=.env scripts/start.mjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
