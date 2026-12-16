@@ -16,11 +16,40 @@ import { db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { countUsers, createOwnedWorkspace } from "@/server/services/workspaces";
 import { decideSignUp } from "@/server/domain/signup";
+import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
+import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
+import { AUTH_RATE_LIMITS } from "./rate-limits";
 
 const log = logger.child({ component: "auth" });
 
+/**
+ * Account emails go out without being awaited, so a request takes as long for
+ * an address with an account as for one without: response time must not tell
+ * a visitor which addresses are signed up. `sendAccountEmail` never throws.
+ */
+function sendInBackground(...args: Parameters<typeof sendAccountEmail>): void {
+  void sendAccountEmail(...args);
+}
+
+/**
+ * Every emailed link lands on LinkTrack's own page for it, whichever request
+ * asked for the email: Better Auth takes the callback from the request, and
+ * defaults to "/" or nothing. The page then shows the outcome, or the error
+ * Better Auth appended.
+ */
+export function withCallback(url: string, path: string): string {
+  const link = new URL(url);
+  link.searchParams.set("callbackURL", path);
+  return link.toString();
+}
+
 function createAuth() {
   const config = env();
+  // Confirming addresses and resetting passwords both need the instance's own
+  // mailbox. Without one, sign-up works as before (the first user always gets
+  // in) and a forgotten password is reset with `pnpm auth:reset-password`.
+  const mailer = systemMailAccount(config) !== null;
+  const appUrl = (path: string) => new URL(path, config.APP_URL).toString();
   return betterAuth({
     appName: "LinkTrack",
     baseURL: config.APP_URL,
@@ -35,7 +64,51 @@ function createAuth() {
       // Better Auth's defaults, named here so `pnpm auth:reset-password` is
       // guaranteed to use the same hasher as sign-in.
       password: { hash: hashPassword, verify: verifyPassword },
+      // No session until the address is confirmed. Sign-up then answers the
+      // same way for a taken address as for a new one (no enumeration), and
+      // the owner of the taken address gets an email instead.
+      requireEmailVerification: mailer,
+      ...(mailer
+        ? {
+            sendResetPassword: async ({ user, url }) => {
+              sendInBackground(
+                { address: user.email, name: user.name },
+                { kind: "reset", name: user.name, url: withCallback(url, RESET_PASSWORD_PATH) },
+              );
+            },
+            onExistingUserSignUp: async ({ user }) => {
+              sendInBackground(
+                { address: user.email, name: user.name },
+                {
+                  kind: "existingAccount",
+                  name: user.name,
+                  signInUrl: appUrl("/sign-in"),
+                  resetUrl: appUrl("/forgot-password"),
+                },
+              );
+            },
+          }
+        : {}),
+      resetPasswordTokenExpiresIn: 30 * 60,
+      // A reset is often a sign that someone else got in: every session ends.
+      revokeSessionsOnPasswordReset: true,
     },
+    emailVerification: mailer
+      ? {
+          sendOnSignUp: true,
+          // A sign-in with the right password but an unconfirmed address
+          // gets a fresh link.
+          sendOnSignIn: true,
+          autoSignInAfterVerification: true,
+          expiresIn: 60 * 60,
+          sendVerificationEmail: async ({ user, url }) => {
+            sendInBackground(
+              { address: user.email, name: user.name },
+              { kind: "verify", name: user.name, url: withCallback(url, EMAIL_VERIFIED_PATH) },
+            );
+          },
+        }
+      : undefined,
     advanced: {
       cookiePrefix: AUTH_COOKIE_PREFIX,
       useSecureCookies: config.APP_URL.startsWith("https://"),
@@ -43,14 +116,12 @@ function createAuth() {
     },
     rateLimit: {
       enabled: true,
+      // Counters live in Postgres (the rate_limit table): they survive a
+      // restart and hold across several web processes, unlike memory.
+      storage: "database",
       window: 60,
       max: 100,
-      customRules: {
-        "/sign-in/email": { window: 60, max: 5 },
-        "/sign-up/email": { window: 60, max: 5 },
-        "/two-factor/verify-totp": { window: 60, max: 5 },
-        "/two-factor/verify-backup-code": { window: 60, max: 5 },
-      },
+      customRules: AUTH_RATE_LIMITS,
     },
     // No data leaves the instance (PROJECT_CONTEXT §7). Better Auth's telemetry is
     // already off by default; this makes the choice explicit.

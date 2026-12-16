@@ -19,6 +19,7 @@ const GLOBAL_TABLES = new Set([
   "account",
   "verification",
   "two_factor",
+  "rate_limit",
   "workspace",
 ]);
 

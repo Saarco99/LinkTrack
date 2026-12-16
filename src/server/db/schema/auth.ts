@@ -1,4 +1,13 @@
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 // Tables owned by Better Auth (core + two-factor plugin). Field names must match
 // what Better Auth expects; see node_modules/@better-auth/core/dist/db/get-tables.mjs
@@ -91,3 +100,15 @@ export const twoFactor = pgTable(
     index("two_factor_user_id_idx").on(table.userId),
   ],
 );
+
+/**
+ * Better Auth's rate-limit counters (rateLimit.storage = "database"). In
+ * Postgres they survive a restart and hold across several web processes,
+ * which per-process memory would not. Keys are "<client ip>|<path>".
+ */
+export const rateLimit = pgTable("rate_limit", {
+  id: uuid().primaryKey().defaultRandom(),
+  key: text().notNull().unique(),
+  count: integer().notNull(),
+  lastRequest: bigint({ mode: "number" }).notNull(),
+});

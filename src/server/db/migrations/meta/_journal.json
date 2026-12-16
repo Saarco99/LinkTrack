@@ -50,6 +50,13 @@
       "when": 1797402630840,
       "tag": "0006_contacts_profiles_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797407135734,
+      "tag": "0007_auth_verification",
+      "breakpoints": true
     }
   ]
 }

@@ -6,8 +6,7 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 // checked exactly like one chosen at sign-up.
 export { hashPassword, verifyPassword };
 
-export const PASSWORD_MIN_LENGTH = 12;
-export const PASSWORD_MAX_LENGTH = 128;
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password-limits";
 
 /** 192 random bits, written as 32 base64url characters. */
 const GENERATED_PASSWORD_BYTES = 24;
