@@ -28,18 +28,42 @@ const encryptionKeyList = z
   )
   .pipe(z.array(encryptionKey));
 
-export const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: "must be a postgres:// URL" }),
-  APP_URL: z.url({ protocol: /^https?$/, error: "must be an http(s) URL" }),
-  AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
-  ENCRYPTION_KEY: encryptionKey,
-  ENCRYPTION_KEY_PREVIOUS: encryptionKeyList.default([]),
-  ALLOW_SIGNUP: booleanFlag,
-  LOG_LEVEL: logLevelSchema.default("info"),
-  // Uploaded audio. Relative paths resolve from the working directory.
-  UPLOADS_DIR: z.string().default("./data/uploads"),
-});
+const oneLine = z.string().refine((value) => !/[\r\n]/.test(value), "must be one line");
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: "must be a postgres:// URL" }),
+    APP_URL: z.url({ protocol: /^https?$/, error: "must be an http(s) URL" }),
+    AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+    ENCRYPTION_KEY: encryptionKey,
+    ENCRYPTION_KEY_PREVIOUS: encryptionKeyList.default([]),
+    ALLOW_SIGNUP: booleanFlag,
+    LOG_LEVEL: logLevelSchema.default("info"),
+    // Uploaded audio. Relative paths resolve from the working directory.
+    UPLOADS_DIR: z.string().default("./data/uploads"),
+    // The instance's own mailbox for account emails (address confirmation,
+    // password reset). Optional: without a host, those features stay off.
+    SYSTEM_SMTP_HOST: z
+      .string()
+      .regex(/^[A-Za-z0-9.-]+$/, "must be a host name, without a scheme or port")
+      .optional(),
+    SYSTEM_SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(587),
+    SYSTEM_SMTP_SECURITY: z.enum(["tls", "starttls", "none"]).default("starttls"),
+    SYSTEM_SMTP_USERNAME: oneLine.optional(),
+    SYSTEM_SMTP_PASSWORD: z.string().optional(),
+    SYSTEM_MAIL_FROM: z.email({ error: "must be an email address" }).optional(),
+    SYSTEM_MAIL_FROM_NAME: oneLine.pipe(z.string().min(1).max(100)).default("LinkTrack"),
+  })
+  .superRefine((value, context) => {
+    if (value.SYSTEM_SMTP_HOST && !value.SYSTEM_MAIL_FROM) {
+      context.addIssue({
+        code: "custom",
+        path: ["SYSTEM_MAIL_FROM"],
+        message: "is required when SYSTEM_SMTP_HOST is set",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

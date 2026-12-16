@@ -21,7 +21,7 @@
     },
     "signUp": {
       "title": "Create your account",
-      "description": "The first account on this instance owns its workspace.",
+      "description": "Each account gets its own private workspace.",
       "submit": "Create account",
       "pending": "Creating account…",
       "haveAccount": "Already have an account?",
@@ -33,7 +33,8 @@
       "submit": "Sign in",
       "pending": "Signing in…",
       "noAccount": "No account yet?",
-      "signUpLink": "Create one"
+      "signUpLink": "Create one",
+      "forgotPassword": "Forgot password?"
     },
     "twoFactor": {
       "title": "Two-factor authentication",
@@ -55,7 +56,47 @@
       "locked": "Too many wrong codes. Wait a few minutes and try again.",
       "sessionExpired": "Your sign-in expired. Sign in again.",
       "rateLimited": "Too many attempts. Wait a minute and try again.",
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "emailNotVerified": "Confirm your email address first. We sent you a new link.",
+      "invalidToken": "This link has expired or was already used."
+    },
+    "checkInbox": {
+      "title": "Check your inbox",
+      "description": "We sent a link to {email}. Open it to confirm your address and finish signing up.",
+      "spam": "Nothing there after a few minutes? Look in your spam folder.",
+      "resend": "Send the link again",
+      "resending": "Sending…",
+      "resent": "A new link is on its way.",
+      "useAnother": "Use another email"
+    },
+    "emailVerified": {
+      "title": "Email confirmed",
+      "description": "Your address is confirmed and your account is ready.",
+      "continue": "Go to LinkTrack",
+      "failedTitle": "This link did not work",
+      "failedDescription": "It has expired or was already used. Sign in and we will send you a new one.",
+      "signIn": "Sign in"
+    },
+    "forgotPassword": {
+      "title": "Forgot password",
+      "description": "Enter the email you signed up with. We will send you a link to choose a new password.",
+      "submit": "Send reset link",
+      "pending": "Sending…",
+      "sent": "If an account uses {email}, a reset link is on its way. It works for 30 minutes.",
+      "backToSignIn": "Back to sign in",
+      "unavailable": "This instance cannot send email, so it cannot reset passwords by email. Ask the person who runs it to reset yours."
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "description": "This signs you out on every device. Two-factor sign-in stays on.",
+      "newPassword": "New password",
+      "confirmPassword": "Repeat the new password",
+      "mismatch": "The two passwords are not the same.",
+      "submit": "Save new password",
+      "pending": "Saving…",
+      "done": "Your password is changed. Sign in with the new one.",
+      "signIn": "Sign in",
+      "requestNew": "Send a new link"
     }
   },
   "nav": {
@@ -1095,6 +1136,23 @@
     "twoFactor": "prove it’s you..",
     "landing": "press start..",
     "noWorkspace": "no booth here yet..",
-    "duplicates": "two of a kind.."
+    "duplicates": "two of a kind..",
+    "emailVerified": "you’re in..",
+    "forgotPassword": "lost the key?..",
+    "resetPassword": "new key, same vault.."
+  },
+  "accountEmails": {
+    "verify": {
+      "subject": "Confirm your email for LinkTrack",
+      "body": "Hi {name},\n\nconfirm this address to finish creating your LinkTrack account:\n\n{url}\n\nThe link works for one hour. If you did not sign up for LinkTrack, ignore this email."
+    },
+    "reset": {
+      "subject": "Reset your LinkTrack password",
+      "body": "Hi {name},\n\nsomeone asked to reset the password of your LinkTrack account. To choose a new password, open this link:\n\n{url}\n\nThe link works for 30 minutes and only once. If you did not ask for this, ignore this email: your password stays the same."
+    },
+    "existingAccount": {
+      "subject": "Your LinkTrack account",
+      "body": "Hi {name},\n\nsomeone tried to create a LinkTrack account with this address, which already has one. If that was you, sign in here:\n\n{signInUrl}\n\nForgot your password? Choose a new one here:\n\n{resetUrl}\n\nIf it was not you, ignore this email. Nothing changed on your account."
+    }
   }
 }

@@ -80,6 +80,42 @@ describe("parseEnv", () => {
     ]);
   });
 
+  it("leaves the instance mailer off by default", () => {
+    const env = parseEnv(valid);
+    expect(env.SYSTEM_SMTP_HOST).toBeUndefined();
+    expect(env.SYSTEM_SMTP_PORT).toBe(587);
+    expect(env.SYSTEM_SMTP_SECURITY).toBe("starttls");
+    expect(env.SYSTEM_MAIL_FROM_NAME).toBe("LinkTrack");
+  });
+
+  it("parses the instance mailer and needs a From address with a host", () => {
+    const env = parseEnv({
+      ...valid,
+      SYSTEM_SMTP_HOST: "smtp.example.com",
+      SYSTEM_SMTP_PORT: "465",
+      SYSTEM_SMTP_SECURITY: "tls",
+      SYSTEM_MAIL_FROM: "accounts@example.com",
+    });
+    expect(env.SYSTEM_SMTP_PORT).toBe(465);
+    expect(env.SYSTEM_SMTP_SECURITY).toBe("tls");
+    expect(issuesOf({ ...valid, SYSTEM_SMTP_HOST: "smtp.example.com" })).toEqual([
+      "SYSTEM_MAIL_FROM: is required when SYSTEM_SMTP_HOST is set",
+    ]);
+  });
+
+  it("rejects a mailer host with a scheme and a From name on two lines", () => {
+    const issues = issuesOf({
+      ...valid,
+      SYSTEM_SMTP_HOST: "smtp://mail.example.com",
+      SYSTEM_MAIL_FROM: "accounts@example.com",
+      SYSTEM_MAIL_FROM_NAME: "LinkTrack\nBcc: someone@example.com",
+    });
+    expect(issues).toEqual([
+      "SYSTEM_SMTP_HOST: must be a host name, without a scheme or port",
+      "SYSTEM_MAIL_FROM_NAME: must be one line",
+    ]);
+  });
+
   it("never includes values in error messages", () => {
     const secret = "do-not-print-this-secret";
     const error = (() => {
