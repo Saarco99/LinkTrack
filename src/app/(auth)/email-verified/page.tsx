@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 /**
  * Where a confirmation link lands. Better Auth has already confirmed the
- * address and signed the artist in, or added ?error= when the link failed.
+ * address, or added ?error= when the link failed. Either way the artist signs
+ * in next, so an account with two-factor authentication still asks for a code.
  */
 export default function EmailVerifiedPage({ searchParams }: PageProps<"/email-verified">) {
   return (
@@ -31,11 +32,8 @@ async function Outcome({ searchParams }: Pick<PageProps<"/email-verified">, "sea
         <CardDescription>{failed ? t("failedDescription") : t("description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <Link
-          href={failed ? "/sign-in" : "/dashboard"}
-          className={buttonVariants({ className: "w-full" })}
-        >
-          {failed ? t("signIn") : t("continue")}
+        <Link href="/sign-in" className={buttonVariants({ className: "w-full" })}>
+          {t("signIn")}
         </Link>
       </CardContent>
     </Card>

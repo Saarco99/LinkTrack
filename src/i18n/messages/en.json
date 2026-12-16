@@ -71,8 +71,7 @@
     },
     "emailVerified": {
       "title": "Email confirmed",
-      "description": "Your address is confirmed and your account is ready.",
-      "continue": "Go to LinkTrack",
+      "description": "Your address is confirmed and your account is ready. Sign in to continue.",
       "failedTitle": "This link did not work",
       "failedDescription": "It has expired or was already used. Sign in and we will send you a new one.",
       "signIn": "Sign in"

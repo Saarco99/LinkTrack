@@ -91,11 +91,34 @@ describe("sign-up with the instance mailer", () => {
     const response = await getAuth().handler(new Request(link));
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/email-verified");
-    expect(response.headers.get("set-cookie")).toMatch(/linktrack\.session_token=/);
+    // The link confirms the address only: the artist signs in next.
+    expect(response.headers.get("set-cookie") ?? "").not.toMatch(/session_token=/);
     expect(await storedUser(email)).toMatchObject({ emailVerified: true });
 
     const signedIn = await getAuth().api.signInEmail({ body: { email, password: PASSWORD } });
     expect(signedIn.token).toBeTruthy();
+  });
+
+  it("still asks for the second factor after a confirmation link", async () => {
+    // An account from before the instance had a mailer can have 2FA on and an
+    // unconfirmed address: confirming it must not open a session.
+    const email = newAddress();
+    await signUp(email);
+    await caughtMessage(email, "Confirm your email for LinkTrack");
+    await db().update(user).set({ twoFactorEnabled: true }).where(eq(user.email, email));
+    await expect(
+      getAuth().api.signInEmail({ body: { email, password: PASSWORD } }),
+    ).rejects.toMatchObject({ body: { code: "EMAIL_NOT_VERIFIED" } });
+    const link = linkIn((await caughtMessage(email, "Confirm your email for LinkTrack")).text);
+
+    const response = await getAuth().handler(new Request(link));
+    expect(response.headers.get("set-cookie") ?? "").not.toMatch(/session_token=/);
+    const userId = (await storedUser(email))?.id ?? "";
+    expect(await db().select().from(session).where(eq(session.userId, userId))).toEqual([]);
+
+    const signedIn = await getAuth().api.signInEmail({ body: { email, password: PASSWORD } });
+    expect(signedIn).toMatchObject({ twoFactorRedirect: true });
+    expect(await db().select().from(session).where(eq(session.userId, userId))).toEqual([]);
   });
 
   it("answers a taken address like a new one and emails its owner instead", async () => {

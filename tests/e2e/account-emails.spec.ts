@@ -65,7 +65,10 @@ test("a new artist confirms their address before getting in", async ({ page }) =
   await page.goto(usedConfirmationLink);
   await expect(page).toHaveURL(/\/email-verified$/);
   await expect(page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
-  await page.getByRole("link", { name: "Go to LinkTrack" }).click();
+  // Confirming does not sign in: an account with 2FA must still give a code.
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await signIn(page, artist.email, artist.password);
   await expect(page.getByRole("heading", { name: `Hi, ${artist.name}` })).toBeVisible();
 });
 

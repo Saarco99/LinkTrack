@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening an email confirmation link no longer signs the artist in. They sign in next, so an account with two-factor authentication is always asked for its code.
+
 ### Changed
 
 - New uploads store over five times more waveform peaks, with finer pixel bars and clearer quiet passages. Existing 800-sample waveforms remain supported.

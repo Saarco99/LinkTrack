@@ -99,7 +99,9 @@ function createAuth() {
           // A sign-in with the right password but an unconfirmed address
           // gets a fresh link.
           sendOnSignIn: true,
-          autoSignInAfterVerification: true,
+          // The link only confirms the address. Signing in from it would skip
+          // the second factor: the two-factor plugin guards /sign-in/* only.
+          autoSignInAfterVerification: false,
           expiresIn: 60 * 60,
           sendVerificationEmail: async ({ user, url }) => {
             sendInBackground(
