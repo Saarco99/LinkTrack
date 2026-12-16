@@ -21,9 +21,17 @@ const LINK_HOSTS: Record<ProfileLinkName, readonly string[] | null> = {
   website: null,
 };
 
+// Zod runs the host check even after the URL check failed, so this must not
+// throw on text that is not a URL.
 function onHost(url: string, hosts: readonly string[]): boolean {
+  if (!URL.canParse(url)) return false;
   const hostname = new URL(url).hostname.toLowerCase();
   return hosts.some((host) => hostname === host || hostname.endsWith(`.${host}`));
+}
+
+/** "soundcloud.com/nova" → "https://soundcloud.com/nova": how people copy links. */
+export function withHttps(value: string): string {
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(value) ? `https://${value}` : value;
 }
 
 function linkField(name: ProfileLinkName) {
@@ -31,6 +39,7 @@ function linkField(name: ProfileLinkName) {
   return z
     .string()
     .max(500, { error: "tooLong" })
+    .transform(withHttps)
     .pipe(z.url({ protocol: /^https?$/, error: "invalidUrl" }))
     .refine((url) => hosts === null || onHost(url, hosts), { error: "wrongHost" })
     .optional();

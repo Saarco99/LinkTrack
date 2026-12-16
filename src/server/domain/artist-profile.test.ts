@@ -42,6 +42,35 @@ describe("artistProfileInputSchema", () => {
     }
   });
 
+  it("adds https:// to a link copied without it", () => {
+    const result = artistProfileInputSchema.parse({
+      displayName: "Nova Lights",
+      soundcloud: "soundcloud.com/nova-lights",
+      website: "www.nova.example.com",
+    });
+    expect(result.links).toEqual({
+      soundcloud: "https://soundcloud.com/nova-lights",
+      website: "https://www.nova.example.com",
+    });
+  });
+
+  it("reports text that is not a link instead of throwing", () => {
+    const result = artistProfileInputSchema.safeParse({
+      displayName: "Nova Lights",
+      soundcloud: "nova lights on soundcloud",
+      instagram: "@novalights",
+      website: "not a website",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(fieldErrorsOf(result.error)).toEqual({
+        soundcloud: "invalidUrl",
+        instagram: "invalidUrl",
+        website: "invalidUrl",
+      });
+    }
+  });
+
   it("requires a display name", () => {
     const result = artistProfileInputSchema.safeParse({});
     expect(result.success).toBe(false);
