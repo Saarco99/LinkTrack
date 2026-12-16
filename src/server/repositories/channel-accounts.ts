@@ -285,6 +285,9 @@ export async function saveEmailAccount(
       paceMinSeconds: input.paceMinSeconds,
       paceMaxSeconds: input.paceMaxSeconds,
       lastVerifiedAt: null,
+      // New settings get a fresh chance: sending resumes if it was paused.
+      status: "active" as const,
+      lastError: null,
     };
 
     let id: string;
@@ -336,7 +339,7 @@ export async function markEmailAccountVerified(
 ): Promise<boolean> {
   const updated = await db()
     .update(channelAccount)
-    .set({ lastVerifiedAt: at })
+    .set({ lastVerifiedAt: at, status: "active", lastError: null })
     .where(and(isEmailAccount(workspaceId), eq(channelAccount.id, accountId)))
     .returning({ id: channelAccount.id });
   return updated.length > 0;

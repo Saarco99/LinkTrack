@@ -1,0 +1,429 @@
+import "server-only";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { generateListenToken } from "@/server/crypto/tokens";
+import { db } from "@/server/db/client";
+import {
+  campaign,
+  campaignRecipient,
+  channelAccount,
+  contact,
+  listenLink,
+  message,
+  workspace,
+} from "@/server/db/schema";
+import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain/pacing";
+import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
+import { findNotContactable } from "@/server/services/suppression";
+import { storeListenToken } from "./listen-links";
+import { applyMessageTransition, type Executor } from "./messages";
+
+export interface AccountWithWork {
+  workspaceId: string;
+  accountId: string;
+}
+
+/**
+ * Email accounts that have messages waiting or an attempt to check, across
+ * all workspaces: the worker's sweep. Every later step is scoped to the
+ * workspace it returns.
+ */
+export async function listAccountsWithWork(): Promise<AccountWithWork[]> {
+  const rows = await db()
+    .selectDistinct({ workspaceId: message.workspaceId, accountId: message.channelAccountId })
+    .from(message)
+    .where(and(inArray(message.state, ["queued", "sending"]), isNotNull(message.channelAccountId)));
+  return rows.flatMap((row) =>
+    row.accountId ? [{ workspaceId: row.workspaceId, accountId: row.accountId }] : [],
+  );
+}
+
+/** One message, claimed and ready to go out. Holds the only copy of the token. */
+export interface ClaimedEmail {
+  messageId: string;
+  /** This attempt included. */
+  attempts: number;
+  to: { address: string; name: string | null };
+  subject: string;
+  body: string;
+  token: string;
+  mailingAddress: string | null;
+}
+
+export type ClaimResult =
+  /** Another worker holds the account right now. */
+  | { kind: "busy" }
+  /** Nothing is waiting. */
+  | { kind: "idle" }
+  /** The account is paused or needs the artist. */
+  | { kind: "paused" }
+  /** Pace or daily cap: the next send may go at `until`. */
+  | { kind: "wait"; until: Date }
+  /** One message was cancelled or failed before sending; look again at once. */
+  | { kind: "skipped" }
+  | { kind: "claimed"; email: ClaimedEmail };
+
+/**
+ * Picks the account's next queued email and claims it (ADR-0003 §4), in one
+ * transaction that holds the account's row lock: stuck attempts are failed,
+ * pace and daily cap are checked, the opt-out is checked one last time, the
+ * listening token is issued and the next pace slot is reserved. The claim is
+ * committed before anything is sent, so a crash leaves the message in
+ * `sending` and it is never sent twice.
+ */
+export async function claimNextEmail(
+  workspaceId: string,
+  accountId: string,
+  options: { now?: Date; random?: () => number } = {},
+): Promise<ClaimResult> {
+  const now = options.now ?? new Date();
+  const random = options.random ?? Math.random;
+  return db().transaction(async (tx) => {
+    const [account] = await tx
+      .select({
+        status: channelAccount.status,
+        nextSendAt: channelAccount.nextSendAt,
+        dailyCap: channelAccount.dailyCap,
+        paceMinSeconds: channelAccount.paceMinSeconds,
+        paceMaxSeconds: channelAccount.paceMaxSeconds,
+      })
+      .from(channelAccount)
+      .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, accountId)))
+      .for("update", { skipLocked: true });
+    if (!account) return { kind: "busy" };
+    if (account.status !== "active") return { kind: "paused" };
+
+    await failStuckAttempts(tx, workspaceId, accountId, now);
+
+    const [next] = await tx
+      .select({
+        id: message.id,
+        attempts: message.attempts,
+        toAddress: message.toAddress,
+        subject: message.subject,
+        body: message.body,
+        campaignRecipientId: message.campaignRecipientId,
+        contactId: campaignRecipient.contactId,
+        name: campaignRecipient.displayNameSnapshot,
+        allowDownload: campaign.allowDownload,
+        mailingAddress: workspace.mailingAddress,
+      })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .innerJoin(workspace, eq(workspace.id, message.workspaceId))
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.channelAccountId, accountId),
+          eq(message.state, "queued"),
+          eq(campaignRecipient.channel, "email"),
+        ),
+      )
+      .orderBy(asc(message.queuedAt), asc(message.id))
+      .limit(1)
+      .for("update", { of: message, skipLocked: true });
+    if (!next) return { kind: "idle" };
+
+    const settings = {
+      dailyCap: account.dailyCap,
+      paceMinSeconds: account.paceMinSeconds,
+      paceMaxSeconds: account.paceMaxSeconds,
+    };
+    const decision = decideSend({
+      settings,
+      nextSendAt: account.nextSendAt,
+      recentSends: await recentSends(tx, workspaceId, accountId, account.dailyCap, now),
+      now,
+    });
+    if (decision.action === "wait") return { kind: "wait", until: decision.until };
+
+    // The last opt-out check before delivery (ADR-0003 §6).
+    const blocked =
+      next.contactId === null ||
+      (await findNotContactable(workspaceId, [next.contactId], { tx })).size > 0;
+    if (blocked) {
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId: next.id,
+        event: "suppress",
+        actor: "worker",
+        now,
+      });
+      return { kind: "skipped" };
+    }
+
+    const attempts = next.attempts + 1;
+    const claimed = await applyMessageTransition(tx, {
+      workspaceId,
+      messageId: next.id,
+      event: "claim",
+      actor: "worker",
+      set: { attempts },
+      now,
+    });
+    if (!claimed.ok) return { kind: "skipped" };
+
+    if (!next.toAddress || !next.subject || !next.body) {
+      await failClaimed(tx, workspaceId, next.id, "invalid_message", now);
+      return { kind: "skipped" };
+    }
+
+    const linkId = await ensureListenLink(tx, workspaceId, next.campaignRecipientId, {
+      allowDownload: next.allowDownload,
+    });
+    const issued = generateListenToken();
+    const stored = await storeListenToken(
+      workspaceId,
+      linkId,
+      { hash: issued.hash, issuedAt: now },
+      tx,
+    );
+    if (!stored.ok) {
+      await failClaimed(tx, workspaceId, next.id, "link_revoked", now);
+      return { kind: "skipped" };
+    }
+
+    await tx
+      .update(channelAccount)
+      .set({ nextSendAt: pickNextSendAt({ settings, sentAt: now, random }) })
+      .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, accountId)));
+
+    return {
+      kind: "claimed",
+      email: {
+        messageId: next.id,
+        attempts,
+        to: { address: next.toAddress, name: next.name },
+        subject: next.subject,
+        body: next.body,
+        token: issued.token,
+        mailingAddress: next.mailingAddress,
+      },
+    };
+  });
+}
+
+/** Records what the attempt did, as `resolveAttempt` decided it. */
+export async function recordAttempt(
+  workspaceId: string,
+  accountId: string,
+  messageId: string,
+  resolution: AttemptResolution,
+  now: Date = new Date(),
+): Promise<void> {
+  await db().transaction(async (tx) => {
+    const accountWhere = and(
+      eq(channelAccount.workspaceId, workspaceId),
+      eq(channelAccount.id, accountId),
+    );
+    switch (resolution.event) {
+      case "deliver": {
+        await applyMessageTransition(tx, {
+          workspaceId,
+          messageId,
+          event: "deliver",
+          actor: "worker",
+          set: { smtpMessageId: resolution.providerMessageId, errorCode: null },
+          now,
+        });
+        await tx.update(channelAccount).set({ lastError: null }).where(accountWhere);
+        await markContacted(tx, workspaceId, messageId, now);
+        return;
+      }
+      case "requeue": {
+        await applyMessageTransition(tx, {
+          workspaceId,
+          messageId,
+          event: "requeue",
+          actor: "worker",
+          reason: resolution.code,
+          set: { errorCode: resolution.code },
+          now,
+        });
+        await tx
+          .update(channelAccount)
+          .set({
+            nextSendAt: sql`greatest(${channelAccount.nextSendAt}, ${resolution.retryAt.toISOString()}::timestamptz)`,
+            lastError: resolution.code,
+            ...(resolution.pauseAccount ? { status: "error" as const } : {}),
+          })
+          .where(accountWhere);
+        return;
+      }
+      case "fail": {
+        await failClaimed(tx, workspaceId, messageId, resolution.code, now);
+        if (resolution.pauseAccount) {
+          await tx
+            .update(channelAccount)
+            .set({ status: "error", lastError: resolution.code })
+            .where(accountWhere);
+        }
+        return;
+      }
+    }
+  });
+}
+
+/** Puts a sending account on hold until the artist fixes its settings. */
+export async function pauseAccount(
+  workspaceId: string,
+  accountId: string,
+  code: string,
+): Promise<void> {
+  await db()
+    .update(channelAccount)
+    .set({ status: "error", lastError: code })
+    .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, accountId)));
+}
+
+async function failClaimed(
+  tx: Executor,
+  workspaceId: string,
+  messageId: string,
+  code: string,
+  now: Date,
+): Promise<void> {
+  await applyMessageTransition(tx, {
+    workspaceId,
+    messageId,
+    event: "fail",
+    actor: "worker",
+    reason: code,
+    set: { errorCode: code },
+    now,
+  });
+}
+
+/**
+ * A message left in `sending` by a dead attempt may or may not have gone
+ * out. It fails with `delivery_unknown` for the artist to check, never
+ * sent again on its own.
+ */
+async function failStuckAttempts(
+  tx: Executor,
+  workspaceId: string,
+  accountId: string,
+  now: Date,
+): Promise<void> {
+  const stuck = await tx
+    .select({ id: message.id })
+    .from(message)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.channelAccountId, accountId),
+        eq(message.state, "sending"),
+        lt(message.updatedAt, new Date(now.getTime() - STUCK_SENDING_MS)),
+      ),
+    );
+  for (const { id } of stuck) {
+    await applyMessageTransition(tx, {
+      workspaceId,
+      messageId: id,
+      event: "recover_stuck",
+      actor: "worker",
+      set: { errorCode: "delivery_unknown" },
+      now,
+    });
+  }
+}
+
+/**
+ * Sends that count against the rolling 24-hour cap: delivered ones, and
+ * attempts still in flight, which may deliver too.
+ */
+async function recentSends(
+  tx: Executor,
+  workspaceId: string,
+  accountId: string,
+  dailyCap: number,
+  now: Date,
+): Promise<Date[]> {
+  const since = new Date(now.getTime() - DAILY_CAP_WINDOW_MS);
+  const [sent, inFlight] = await Promise.all([
+    tx
+      .select({ at: message.sentAt })
+      .from(message)
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.channelAccountId, accountId),
+          isNotNull(message.sentAt),
+          gt(message.sentAt, since),
+        ),
+      )
+      .orderBy(desc(message.sentAt))
+      .limit(dailyCap),
+    tx
+      .select({ at: message.updatedAt })
+      .from(message)
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.channelAccountId, accountId),
+          eq(message.state, "sending"),
+        ),
+      ),
+  ]);
+  return [...sent, ...inFlight].flatMap((row) => (row.at ? [row.at] : []));
+}
+
+/** The recipient's listening link: created with the first send, reused after. */
+async function ensureListenLink(
+  tx: Executor,
+  workspaceId: string,
+  campaignRecipientId: string,
+  defaults: { allowDownload: boolean },
+): Promise<string> {
+  await tx
+    .insert(listenLink)
+    .values({ workspaceId, campaignRecipientId, allowDownload: defaults.allowDownload })
+    .onConflictDoNothing({ target: listenLink.campaignRecipientId });
+  const [link] = await tx
+    .select({ id: listenLink.id })
+    .from(listenLink)
+    .where(
+      and(
+        eq(listenLink.workspaceId, workspaceId),
+        eq(listenLink.campaignRecipientId, campaignRecipientId),
+      ),
+    );
+  if (!link) throw new Error("listen link missing after insert");
+  return link.id;
+}
+
+async function markContacted(
+  tx: Executor,
+  workspaceId: string,
+  messageId: string,
+  now: Date,
+): Promise<void> {
+  const [row] = await tx
+    .select({ contactId: campaignRecipient.contactId })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
+  if (!row?.contactId) return;
+  await tx
+    .update(contact)
+    .set({ lastContactedAt: now })
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, row.contactId)));
+}

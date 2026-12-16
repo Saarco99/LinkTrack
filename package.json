@@ -25,7 +25,7 @@
     "keys:rotate": "tsx --env-file-if-exists=.env src/server/cli/keys-rotate.ts",
     "auth:reset-password": "tsx --env-file-if-exists=.env src/server/cli/auth-reset-password.ts",
     "db:studio": "drizzle-kit studio",
-    "worker:dev": "tsx watch --env-file-if-exists=.env worker/index.ts",
+    "worker:dev": "tsx watch --conditions=react-server --env-file-if-exists=.env worker/index.ts",
     "worker:build": "node scripts/build-worker.mjs",
     "worker:start": "node --enable-source-maps dist/worker.cjs",
     "test:e2e": "playwright test"

@@ -1,5 +1,15 @@
 import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
+import { listAccountsWithWork } from "@/server/repositories/sending";
+import { sendNextEmail } from "@/server/services/sending";
+import {
+  EMAIL_DISPATCH_QUEUE,
+  EMAIL_SWEEP_QUEUE,
+  EMAIL_SWEEP_SCHEDULE,
+  runDispatch,
+  runSweep,
+  type DispatchJobData,
+} from "./email";
 import {
   HEALTH_QUEUE,
   HEALTH_SCHEDULE,
@@ -28,4 +38,32 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     });
   });
   await boss.send(HEALTH_QUEUE, { trigger: "startup" } satisfies HealthJobData);
+
+  await registerEmailJobs(boss, deps.logger);
+}
+
+async function registerEmailJobs(boss: PgBoss, logger: Logger): Promise<void> {
+  // `stately`: per account at most one run waiting and one running, so two
+  // workers never pace the same account against each other.
+  await boss.createQueue(EMAIL_DISPATCH_QUEUE, { policy: "stately" });
+  await boss.createQueue(EMAIL_SWEEP_QUEUE);
+  const scheduleAt = async (data: DispatchJobData, at: Date) => {
+    await boss.send(EMAIL_DISPATCH_QUEUE, data, {
+      singletonKey: data.accountId,
+      startAfter: at,
+    });
+  };
+  await boss.schedule(EMAIL_SWEEP_QUEUE, EMAIL_SWEEP_SCHEDULE, {});
+  await boss.work(EMAIL_SWEEP_QUEUE, async () => {
+    const accounts = await runSweep({ listAccountsWithWork, scheduleAt, now: () => new Date() });
+    if (accounts > 0) logger.debug("email sweep", { accounts });
+  });
+  await boss.work(EMAIL_DISPATCH_QUEUE, { localConcurrency: 4 }, async ([job]) => {
+    if (!job) return;
+    await runDispatch(job.data, {
+      sendNext: sendNextEmail,
+      scheduleAt,
+      now: () => new Date(),
+    });
+  });
 }

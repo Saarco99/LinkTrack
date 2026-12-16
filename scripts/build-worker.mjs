@@ -20,5 +20,8 @@ await build({
   tsconfig: "tsconfig.json",
   // Optional native binding that pg only loads when asked to.
   external: ["pg-native"],
+  // The worker runs server code only: this resolves `server-only` to its
+  // empty module, the way Next.js does for server components.
+  conditions: ["react-server"],
   logLevel: "info",
 });

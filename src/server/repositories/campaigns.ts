@@ -888,7 +888,16 @@ export async function approveMessages(
         actor: "user",
         actorUserId,
       });
-      if (result.ok) approved += 1;
+      if (!result.ok) continue;
+      // Approval is the artist's go: email joins the paced send queue, and
+      // SoundCloud and Trackstack go to the assisted queue (ADR-0003 §4).
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId: id,
+        event: "queue",
+        actor: "system",
+      });
+      approved += 1;
     }
     return { approved };
   });

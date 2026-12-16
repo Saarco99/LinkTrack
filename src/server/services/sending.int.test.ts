@@ -1,0 +1,334 @@
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import {
+  deleteMessages,
+  MAILPIT_SMTP_HOST,
+  MAILPIT_SMTP_PORT,
+  waitForMessage,
+} from "@tests/support/mailpit";
+import { EmailSmtpAdapter } from "@/server/channels/email-smtp";
+import type { OutgoingMessage, SendOutcome } from "@/server/channels/types";
+import { encrypt } from "@/server/crypto/encryption";
+import { hashListenToken } from "@/server/crypto/tokens";
+import { db } from "@/server/db/client";
+import {
+  channelAccount,
+  contact,
+  listenLink,
+  message,
+  messageTransition,
+  track,
+  user,
+} from "@/server/db/schema";
+import { parseContactInput } from "@/server/domain/contacts/contact-input";
+import { STUCK_SENDING_MS } from "@/server/domain/sending";
+import { saveArtistProfile } from "@/server/repositories/artist-profile";
+import {
+  addRecipients,
+  approveMessages,
+  createCampaign,
+  listCampaignRecipients,
+  saveCampaignTemplate,
+} from "@/server/repositories/campaigns";
+import { createContact } from "@/server/repositories/contacts";
+import { listAccountsWithWork } from "@/server/repositories/sending";
+import { recordOptOut } from "./suppression";
+import { sendNextEmail, type SendingDeps } from "./sending";
+
+// Fictional people and example.com addresses only (CLAUDE.md §9). No mail
+// server: a fake adapter records what would have gone out.
+
+const APP_URL = "https://linktrack.example.com";
+const mailpitIds: string[] = [];
+afterAll(() => deleteMessages(mailpitIds));
+const TEMPLATE = {
+  subject: "New track for {{first_name}}: {{track}}",
+  body: "Hi {{first_name}},\n\n{{track}}\n{{listen_link}}\n\n{{artist}}",
+};
+
+async function contactIn(workspaceId: string, name: string, email: string) {
+  const parsed = parseContactInput({ name, email });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const saved = await createContact(workspaceId, parsed.contact);
+  if (!saved.ok) throw new Error(saved.error);
+  return saved.id;
+}
+
+async function setup(options: { dailyCap?: number; people?: number } = {}) {
+  const workspaceId = await createWorkspace();
+  const [owner] = await db()
+    .insert(user)
+    .values({ name: "Nova Lights", email: `owner-${randomUUID()}@example.com` })
+    .returning({ id: user.id });
+  if (!owner) throw new Error("no user");
+  await saveArtistProfile(workspaceId, {
+    displayName: "Nova Lights",
+    bio: undefined,
+    signature: undefined,
+    links: {},
+  });
+  const [trackRow] = await db()
+    .insert(track)
+    .values({ workspaceId, title: "Night Drive" })
+    .returning({ id: track.id });
+  if (!trackRow) throw new Error("no track");
+  const accountId = await createChannelAccount(
+    workspaceId,
+    encrypt("credentials", JSON.stringify({ smtpPassword: "fixture-password" })),
+  );
+  if (options.dailyCap !== undefined) {
+    await db()
+      .update(channelAccount)
+      .set({ dailyCap: options.dailyCap })
+      .where(eq(channelAccount.id, accountId));
+  }
+  const created = await createCampaign(
+    workspaceId,
+    {
+      name: "Night Drive promo",
+      trackId: trackRow.id,
+      channelAccountId: accountId,
+      linkExpiryDays: 30,
+      allowDownload: false,
+    },
+    owner.id,
+  );
+  if (!created.ok) throw new Error(created.field);
+  const names = ["Mara Example", "Ines Example", "Theo Example"].slice(0, options.people ?? 1);
+  const contactIds: string[] = [];
+  for (const name of names) {
+    const first = name.split(" ")[0]?.toLowerCase() ?? "x";
+    contactIds.push(await contactIn(workspaceId, name, `${first}-${randomUUID()}@example.com`));
+  }
+  await addRecipients(workspaceId, created.id, contactIds, owner.id);
+  await saveCampaignTemplate(workspaceId, created.id, TEMPLATE);
+  return { workspaceId, accountId, campaignId: created.id, userId: owner.id, contactIds };
+}
+
+function fakeDeps(outcome: (message: OutgoingMessage) => SendOutcome, start: Date) {
+  const sent: OutgoingMessage[] = [];
+  let clock = start.getTime();
+  const deps: SendingDeps = {
+    now: () => new Date(clock),
+    random: () => 0,
+    appUrl: APP_URL,
+    adapterFor: () => ({
+      channel: "email",
+      mode: "automatic",
+      send: async (outgoing) => {
+        sent.push(outgoing);
+        return outcome(outgoing);
+      },
+    }),
+  };
+  return { deps, sent, advance: (ms: number) => (clock += ms) };
+}
+
+const delivered = (outgoing: OutgoingMessage): SendOutcome => ({
+  kind: "sent",
+  providerMessageId: `<${outgoing.messageId}@example.com>`,
+});
+
+async function messageRow(messageId: string) {
+  const [row] = await db().select().from(message).where(eq(message.id, messageId));
+  return row;
+}
+
+describe("sending approved email", () => {
+  it("queues on approval and sends with a fresh link, footer and opt-out header", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient?.state).toBe("queued");
+    expect(await listAccountsWithWork()).toContainEqual({ workspaceId, accountId });
+
+    const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+
+    expect(sent).toHaveLength(1);
+    const outgoing = sent[0];
+    const token = /\/l\/([A-Za-z0-9_-]{22})/.exec(outgoing?.body ?? "")?.[1];
+    expect(token).toBeDefined();
+    expect(outgoing?.subject).toBe("New track for Mara: Night Drive");
+    expect(outgoing?.body).toContain("Opt out here:");
+    expect(outgoing?.headers?.["List-Unsubscribe"]).toContain(`/l/${token}/unsubscribe`);
+    expect(outgoing?.messageId).toBe(recipient?.messageId);
+
+    const row = await messageRow(recipient?.messageId ?? "");
+    expect(row).toMatchObject({ state: "sent", attempts: 1, errorCode: null });
+    expect(row?.smtpMessageId).toBe(`<${recipient?.messageId}@example.com>`);
+    const [link] = await db()
+      .select({ tokenHash: listenLink.tokenHash, expiresAt: listenLink.expiresAt })
+      .from(listenLink)
+      .where(eq(listenLink.campaignRecipientId, recipient?.recipientId ?? ""));
+    expect(link?.tokenHash).toBe(hashListenToken(token ?? ""));
+    expect(link?.expiresAt).toBeInstanceOf(Date);
+    const [person] = await db()
+      .select({ lastContactedAt: contact.lastContactedAt })
+      .from(contact)
+      .where(eq(contact.id, contactIds[0] ?? ""));
+    expect(person?.lastContactedAt).toEqual(new Date("2026-12-16T09:00:00Z"));
+    expect(
+      (
+        await db()
+          .select({ to: messageTransition.toState, actor: messageTransition.actorKind })
+          .from(messageTransition)
+          .where(eq(messageTransition.messageId, recipient?.messageId ?? ""))
+          .orderBy(messageTransition.createdAt)
+      ).map((step) => `${step.to}:${step.actor}`),
+    ).toEqual(["draft:user", "approved:user", "queued:system", "sending:worker", "sent:worker"]);
+
+    // Nothing left to send.
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "idle" });
+  });
+
+  it("waits for the pace gap between two emails", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup({ people: 2 });
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const start = new Date("2026-12-16T09:00:00Z");
+    const { deps, sent, advance } = fakeDeps(delivered, start);
+    await sendNextEmail(workspaceId, accountId, deps);
+    // random() = 0 picks the shortest gap: 30 seconds.
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({
+      kind: "wait",
+      at: new Date(start.getTime() + 30_000),
+    });
+    advance(30_000);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("stops at the daily cap for 24 hours", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup({ dailyCap: 1, people: 2 });
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const start = new Date("2026-12-16T09:00:00Z");
+    const { deps, advance } = fakeDeps(delivered, start);
+    await sendNextEmail(workspaceId, accountId, deps);
+    advance(60 * 60 * 1000);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({
+      kind: "wait",
+      at: new Date(start.getTime() + 24 * 60 * 60 * 1000),
+    });
+  });
+
+  it("cancels a message whose recipient opted out after approval", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    await recordOptOut(workspaceId, contactIds[0] ?? "", {
+      source: "manual",
+      actor: { kind: "user", userId },
+    });
+    const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+    expect(sent).toHaveLength(0);
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient?.state).toBe("cancelled");
+  });
+
+  it("retries a send that never reached the server, with a new token", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    let first = true;
+    const start = new Date("2026-12-16T09:00:00Z");
+    const { deps, sent, advance } = fakeDeps((outgoing) => {
+      if (!first) return delivered(outgoing);
+      first = false;
+      return { kind: "not_delivered", code: "unreachable" };
+    }, start);
+
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "retry" });
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
+      state: "queued",
+      attempts: 1,
+      errorCode: "unreachable",
+    });
+    // The account waits for the backoff (one minute after the first attempt).
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({
+      kind: "wait",
+      at: new Date(start.getTime() + 60_000),
+    });
+    advance(60_000);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    expect(sent.map((outgoing) => outgoing.messageId)).toEqual([
+      recipient?.messageId,
+      recipient?.messageId,
+    ]);
+    expect(sent[0]?.body).not.toEqual(sent[1]?.body);
+  });
+
+  it("pauses the account when the login is refused, until the settings change", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const { deps } = fakeDeps(
+      () => ({ kind: "not_delivered", code: "auth_failed" }),
+      new Date("2026-12-16T09:00:00Z"),
+    );
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "paused" });
+    const [account] = await db()
+      .select({ status: channelAccount.status, lastError: channelAccount.lastError })
+      .from(channelAccount)
+      .where(eq(channelAccount.id, accountId));
+    expect(account).toEqual({ status: "error", lastError: "auth_failed" });
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "paused" });
+  });
+
+  it("never sends again when it cannot know whether the email went out", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const { deps, sent } = fakeDeps(
+      () => ({ kind: "unknown", code: "connection_lost" }),
+      new Date("2026-12-16T09:00:00Z"),
+    );
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "failed" });
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
+      state: "failed",
+      errorCode: "delivery_unknown",
+    });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("fails an attempt that died in `sending` instead of sending it twice", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    const start = new Date("2026-12-16T09:00:00Z");
+    await db()
+      .update(message)
+      .set({ state: "sending", updatedAt: new Date(start.getTime() - STUCK_SENDING_MS - 1) })
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, recipient?.messageId ?? "")));
+    const { deps, sent } = fakeDeps(delivered, start);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "idle" });
+    expect(sent).toHaveLength(0);
+    expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
+      state: "failed",
+      errorCode: "delivery_unknown",
+    });
+  });
+
+  it("delivers a real email through the account's SMTP server (Mailpit)", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await db()
+      .update(channelAccount)
+      .set({ smtpHost: MAILPIT_SMTP_HOST, smtpPort: MAILPIT_SMTP_PORT, smtpSecurity: "none" })
+      .where(eq(channelAccount.id, accountId));
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    const result = await sendNextEmail(workspaceId, accountId, {
+      now: () => new Date(),
+      random: () => 0,
+      appUrl: APP_URL,
+      adapterFor: (account) => new EmailSmtpAdapter(account),
+    });
+    expect(result).toMatchObject({ kind: "sent" });
+    const caught = await waitForMessage(`to:"${recipient?.toAddress}"`);
+    mailpitIds.push(caught.id);
+    expect(caught.headers.From).toEqual(["Nova Lights <nova@example.com>"]);
+    expect(caught.headers.Subject).toEqual(["New track for Mara: Night Drive"]);
+    expect(caught.text).toMatch(/https:\/\/linktrack\.example\.com\/l\/[A-Za-z0-9_-]{22}/);
+    expect(caught.headers["List-Unsubscribe"]?.[0]).toMatch(/\/unsubscribe>$/);
+  });
+});
