@@ -5,6 +5,7 @@ import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
+import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getHomeSummary } from "@/server/repositories/home";
 
 export default async function HomePage() {
@@ -18,10 +19,13 @@ export default async function HomePage() {
 
 async function Home() {
   const { user, membership } = await requireMember();
-  const [summary, t] = await Promise.all([
+  const [summary, profile, t] = await Promise.all([
     getHomeSummary(membership.workspaceId),
+    getArtistProfile(membership.workspaceId),
     getTranslations("dashboard"),
   ]);
+  // The artist name from the profile is the one the artist chose to be called.
+  const name = profile?.displayName ?? user.name;
 
   const steps = [
     { key: "profile", href: "/settings/profile", done: summary.hasProfile },
@@ -61,7 +65,7 @@ async function Home() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="min-w-0 font-pixel text-4xl break-words sm:text-5xl">
-          {t("greeting", { name: user.name })}
+          {t("greeting", { name })}
           <span aria-hidden className="animate-cursor neon-text text-success">
             _
           </span>

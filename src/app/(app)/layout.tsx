@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
 import { requireMember } from "@/server/auth/session";
+import { getArtistProfile } from "@/server/repositories/artist-profile";
 
 async function NavForMember() {
-  const { user } = await requireMember();
-  return <AppNav userName={user.name} />;
+  const { user, membership } = await requireMember();
+  const profile = await getArtistProfile(membership.workspaceId);
+  return <AppNav userName={profile?.displayName ?? user.name} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {

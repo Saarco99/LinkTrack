@@ -27,4 +27,8 @@ test("an artist saves the profile with links typed the way people copy them", as
   await page.reload();
   await expect(page.getByLabel("Artist name")).toHaveValue("Nova Lights");
   await expect(page.getByLabel("SoundCloud")).toHaveValue("https://soundcloud.com/nova-lights");
+
+  // The new artist name is what Home calls the artist.
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1, name: "Hi, Nova Lights" })).toBeVisible();
 });
