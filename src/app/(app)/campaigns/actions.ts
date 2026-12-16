@@ -16,6 +16,7 @@ import {
   cancelMessage,
   createCampaign,
   removeRecipient,
+  markMessageSent,
   reopenMessage,
   resetMessageText,
   saveCampaignTemplate,
@@ -155,5 +156,12 @@ export async function reopenMessageAction(messageId: string): Promise<void> {
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return;
   await reopenMessage(membership.workspaceId, messageId, user.id);
+  refresh();
+}
+
+export async function markMessageSentAction(messageId: string): Promise<void> {
+  const { user, membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return;
+  await markMessageSent(membership.workspaceId, messageId, user.id);
   refresh();
 }

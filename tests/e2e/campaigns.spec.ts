@@ -127,9 +127,13 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await juno.getByRole("button", { name: "Save this message" }).click();
   await expect(juno).toContainText("Juno, this one is for your Sunday set:");
 
-  await page.getByRole("button", { name: "Approve all 2 messages" }).click();
-  await expect(wren.getByText("Approved", { exact: true })).toBeVisible();
-  await expect(juno.getByText("Approved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Approve and send all 2 messages" }).click();
+  await expect(wren.getByText("Waiting to send", { exact: true })).toBeVisible();
+  await expect(juno.getByText("Waiting to send", { exact: true })).toBeVisible();
+  // The worker is not running here, so both stay in the paced queue.
+  const sending = page.getByRole("region", { name: "Sending" });
+  await expect(sending.getByRole("status")).toHaveText("0 sent, 2 waiting to send.");
+  await expect(sending).toContainText("at most 50 a day");
   await expect(page.getByRole("button", { name: "Nothing to approve" })).toBeDisabled();
 
   // Cancelling and reopening needs a new approval.
@@ -137,5 +141,5 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(wren.getByText("Cancelled", { exact: true })).toBeVisible();
   await wren.getByRole("button", { name: "Back to draft" }).click();
   await expect(wren.getByText("Draft", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve 1 message" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Approve and send 1 message" })).toBeEnabled();
 });

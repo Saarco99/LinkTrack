@@ -79,5 +79,5 @@ test("a preset drafts a whole campaign for every new track", async ({ page }) =>
     "Harbour Lights for Ines",
   );
   await expect(page.getByRole("article", { name: "Theo Example" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Approve all 2 messages" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Approve and send all 2 messages" })).toBeEnabled();
 });

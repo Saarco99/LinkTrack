@@ -70,6 +70,10 @@ export interface CampaignDetails {
   channelAccountId: string | null;
   accountLabel: string | null;
   accountFromEmail: string | null;
+  /** Null without an account. `error` pauses sending until the settings are fixed. */
+  accountStatus: (typeof channelAccountStatus.enumValues)[number] | null;
+  accountLastError: string | null;
+  accountPace: { minSeconds: number; maxSeconds: number; dailyCap: number } | null;
   linkExpiryDays: number;
   allowDownload: boolean;
   subjectTemplate: string | null;
@@ -195,6 +199,11 @@ export async function getCampaign(
       channelAccountId: campaign.channelAccountId,
       accountLabel: channelAccount.label,
       accountFromEmail: channelAccount.fromEmail,
+      accountStatus: channelAccount.status,
+      accountLastError: channelAccount.lastError,
+      paceMinSeconds: channelAccount.paceMinSeconds,
+      paceMaxSeconds: channelAccount.paceMaxSeconds,
+      dailyCap: channelAccount.dailyCap,
       linkExpiryDays: campaign.linkExpiryDays,
       allowDownload: campaign.allowDownload,
       subjectTemplate: campaign.subjectTemplate,
@@ -222,7 +231,15 @@ export async function getCampaign(
         isNull(campaign.archivedAt),
       ),
     );
-  return row ?? null;
+  if (!row) return null;
+  const { paceMinSeconds, paceMaxSeconds, dailyCap, ...details } = row;
+  return {
+    ...details,
+    accountPace:
+      paceMinSeconds === null || paceMaxSeconds === null || dailyCap === null
+        ? null
+        : { minSeconds: paceMinSeconds, maxSeconds: paceMaxSeconds, dailyCap },
+  };
 }
 
 export async function listTrackChoices(workspaceId: string): Promise<TrackChoice[]> {
@@ -931,6 +948,25 @@ export async function reopenMessage(
     actor: "user",
     actorUserId,
     set: { errorCode: null, errorMessage: null },
+  });
+  return result.ok;
+}
+
+/**
+ * The artist found the email in their Sent folder after a failure that may
+ * have delivered it (ADR-0003 §4), or sent an assisted message by hand.
+ */
+export async function markMessageSent(
+  workspaceId: string,
+  messageId: string,
+  actorUserId: string,
+): Promise<boolean> {
+  const result = await applyMessageTransition(db(), {
+    workspaceId,
+    messageId,
+    event: "mark_sent",
+    actor: "user",
+    actorUserId,
   });
   return result.ok;
 }

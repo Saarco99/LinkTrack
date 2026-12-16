@@ -547,8 +547,8 @@
     "states": {
       "draft": "Draft",
       "approved": "Approved",
-      "queued": "Queued",
-      "sending": "Sending",
+      "queued": "Waiting to send",
+      "sending": "Sending now",
       "sent": "Sent",
       "failed": "Failed",
       "cancelled": "Cancelled",
@@ -665,14 +665,13 @@
       "addRecipients": "Add recipients",
       "noMessage": "The message is not written yet.",
       "writeMessage": "Write the message",
-      "intro": "This is every message exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
-      "approveAll": "{count, plural, =0 {Nothing to approve} one {Approve # message} other {Approve all # messages}}",
+      "intro": "This is every message exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it. Approved emails then go out from your own address, one at a time.",
+      "approveAll": "{count, plural, =0 {Nothing to approve} one {Approve and send # message} other {Approve and send all # messages}}",
       "erased": "Erased contact",
       "sentAt": "Sent {date}",
-      "failedWith": "Delivery failed ({code}).",
       "subject": "Subject:",
-      "approve": "Approve",
-      "approveNamed": "Approve the message to {name}",
+      "approve": "Approve and send",
+      "approveNamed": "Approve and send the message to {name}",
       "cancel": "Cancel",
       "reopen": "Back to draft",
       "reset": "Use the shared message",
@@ -687,6 +686,23 @@
       "notContactable": {
         "opted_out": "Opted out: this message cannot be approved.",
         "do_not_contact": "Marked do not contact: this message cannot be approved."
+      },
+      "markSent": "It’s in my Sent folder",
+      "markSentNamed": "The message to {name} is in my Sent folder",
+      "sending": {
+        "heading": "Sending",
+        "progress": "{sent, plural, one {# sent} other {# sent}}, {waiting, plural, one {# waiting to send} other {# waiting to send}}.",
+        "pace": "One email every {min}–{max} seconds from {email}, at most {cap} a day, so they arrive like personal mail.",
+        "paused": "Sending is paused: {reason}",
+        "pausedFix": "Fix it in your email settings and sending picks up again.",
+        "fixSettings": "Open email settings",
+        "noAccount": "This campaign has no email account, so emails cannot go out. Connect one in your email settings."
+      },
+      "failure": {
+        "delivery_unknown": "The connection broke while this email was going out, so it may have arrived. Check your Sent folder: if it is there, mark it as sent. If not, move it back to draft and approve it again.",
+        "link_revoked": "Its listening link was turned off, so it was not sent.",
+        "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
+        "generic": "It was not sent: {reason}"
       }
     },
     "presetsButton": "Presets",

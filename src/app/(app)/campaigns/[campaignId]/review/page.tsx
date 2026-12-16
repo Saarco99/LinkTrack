@@ -4,12 +4,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
+import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
+import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import {
+  type CampaignDetails,
   getCampaign,
   listCampaignRecipients,
   renderProblemFor,
@@ -19,6 +24,7 @@ import {
 import {
   approveMessagesAction,
   cancelMessageAction,
+  markMessageSentAction,
   reopenMessageAction,
   resetMessageTextAction,
   saveMessageTextAction,
@@ -120,6 +126,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
           </Button>
         </form>
       </div>
+      <SendingStatus campaign={campaign} recipients={recipients} />
       <ol className="flex flex-col gap-4">
         {items.map((item) => (
           <li key={item.recipient.messageId}>
@@ -179,8 +186,10 @@ async function MessageCard({
         </p>
       ) : null}
       {problem ? <ProblemList problem={problem} /> : null}
-      {recipient.errorCode ? (
-        <p className="text-sm text-destructive">{t("failedWith", { code: recipient.errorCode })}</p>
+      {recipient.errorCode && recipient.state !== "sent" ? (
+        <p className="text-sm text-destructive">
+          <FailureText code={recipient.errorCode} />
+        </p>
       ) : null}
 
       {preview !== null ? (
@@ -213,6 +222,17 @@ async function MessageCard({
             </Button>
           </form>
         ) : null}
+        {recipient.state === "failed" && recipient.errorCode === "delivery_unknown" ? (
+          <form action={markMessageSentAction.bind(null, recipient.messageId)}>
+            <Button
+              type="submit"
+              size="sm"
+              aria-label={t("markSentNamed", { name: recipient.name })}
+            >
+              {t("markSent")}
+            </Button>
+          </form>
+        ) : null}
         {recipient.state === "failed" || recipient.state === "cancelled" ? (
           <form action={reopenMessageAction.bind(null, recipient.messageId)}>
             <Button type="submit" variant="outline" size="sm">
@@ -242,6 +262,107 @@ async function MessageCard({
         />
       ) : null}
     </article>
+  );
+}
+
+const DELIVERY_FAILURES = new Set<string>([
+  "host_not_found",
+  "unreachable",
+  "timeout",
+  "tls_error",
+  "auth_failed",
+  "protocol_error",
+  "connection_lost",
+  "sender_refused",
+  "recipient_refused",
+  "message_refused",
+  "invalid_message",
+  "unexpected",
+] satisfies DeliveryFailureCode[]);
+const OWN_FAILURES = new Set(["delivery_unknown", "link_revoked", "credentials_unreadable"]);
+
+/** A stored error code in words; codes from older versions fall back to the generic line. */
+async function FailureText({ code }: { code: string }) {
+  const [t, tResults] = await Promise.all([
+    getTranslations("campaigns.review.failure"),
+    getTranslations("emailAccount.results"),
+  ]);
+  if (OWN_FAILURES.has(code)) {
+    return t(code as "delivery_unknown" | "link_revoked" | "credentials_unreadable");
+  }
+  const reason = DELIVERY_FAILURES.has(code)
+    ? tResults(code as DeliveryFailureCode)
+    : tResults("unexpected");
+  return t("generic", { reason });
+}
+
+/** Progress of the paced sending, and why it stopped when it did. */
+async function SendingStatus({
+  campaign,
+  recipients,
+}: {
+  campaign: CampaignDetails;
+  recipients: readonly CampaignRecipientView[];
+}) {
+  const t = await getTranslations("campaigns.review.sending");
+  // Campaigns send by email only until the assisted channels arrive.
+  const emails = recipients;
+  const waiting = emails.filter(
+    (recipient) => recipient.state === "queued" || recipient.state === "sending",
+  ).length;
+  const sent = emails.filter((recipient) => recipient.state === "sent").length;
+  if (waiting === 0 && sent === 0) return null;
+  const paused = campaign.accountStatus === "error";
+  return (
+    <section
+      aria-labelledby="sending-heading"
+      className="flex flex-col gap-3 pixel-box border bg-card p-4"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="sending-heading" className="font-pixel text-xl">
+          {t("heading")}
+        </h2>
+        {waiting > 0 && !paused ? <PixelEqualizer className="text-success" /> : null}
+      </div>
+      <p role="status" className="font-pixel text-success">
+        {t("progress", { sent, waiting })}
+      </p>
+      {campaign.channelAccountId === null ? (
+        <p className="text-sm text-destructive">{t("noAccount")}</p>
+      ) : paused ? (
+        <Alert variant="destructive">
+          <AlertDescription className="flex flex-col items-start gap-2">
+            <span>
+              {t("paused", { reason: await accountProblem(campaign.accountLastError) })}{" "}
+              {t("pausedFix")}
+            </span>
+            <Link href="/settings/email" className={buttonVariants({ size: "sm" })}>
+              {t("fixSettings")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : waiting > 0 && campaign.accountPace ? (
+        <p className="text-sm text-muted-foreground">
+          {t("pace", {
+            min: campaign.accountPace.minSeconds,
+            max: campaign.accountPace.maxSeconds,
+            cap: campaign.accountPace.dailyCap,
+            email: campaign.accountFromEmail ?? "",
+          })}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+async function accountProblem(code: string | null): Promise<string> {
+  const [t, tResults] = await Promise.all([
+    getTranslations("campaigns.review.failure"),
+    getTranslations("emailAccount.results"),
+  ]);
+  if (code === "credentials_unreadable") return t("credentials_unreadable");
+  return tResults(
+    code && DELIVERY_FAILURES.has(code) ? (code as DeliveryFailureCode) : "unexpected",
   );
 }
 

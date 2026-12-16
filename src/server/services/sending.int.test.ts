@@ -30,6 +30,7 @@ import {
   approveMessages,
   createCampaign,
   listCampaignRecipients,
+  markMessageSent,
   saveCampaignTemplate,
 } from "@/server/repositories/campaigns";
 import { createContact } from "@/server/repositories/contacts";
@@ -289,6 +290,10 @@ describe("sending approved email", () => {
       errorCode: "delivery_unknown",
     });
     expect(sent).toHaveLength(1);
+
+    // The artist found it in the Sent folder.
+    expect(await markMessageSent(workspaceId, recipient?.messageId ?? "", userId)).toBe(true);
+    expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({ state: "sent" });
   });
 
   it("fails an attempt that died in `sending` instead of sending it twice", async () => {
