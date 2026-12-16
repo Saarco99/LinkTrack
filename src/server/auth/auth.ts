@@ -14,8 +14,7 @@ import {
 import { logger } from "@/lib/logger";
 import { db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
-import { countUsers, createOwnedWorkspace } from "@/server/services/workspaces";
-import { decideSignUp } from "@/server/domain/signup";
+import { createOwnedWorkspace, currentSignUpDecision } from "@/server/services/workspaces";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
 import { AUTH_RATE_LIMITS } from "./rate-limits";
@@ -132,10 +131,7 @@ function createAuth() {
       user: {
         create: {
           before: async () => {
-            const decision = decideSignUp({
-              existingUserCount: await countUsers(),
-              allowSignup: config.ALLOW_SIGNUP,
-            });
+            const decision = await currentSignUpDecision();
             if (!decision.allowed) {
               throw new APIError("FORBIDDEN", {
                 code: SIGNUP_CLOSED_CODE,

@@ -49,13 +49,10 @@ test("the first visitor signs up and owns the workspace", async ({ page }) => {
 
 test("sign-up is closed once the instance has an owner", async ({ page }) => {
   await page.goto("/sign-up");
-  await page.getByLabel("Artist or display name").fill("Second Person");
-  await page.getByLabel("Email").fill("second@example.com");
-  await page.getByLabel("Password").fill("another-long-password");
-  await page.getByRole("button", { name: "Create account" }).click();
-
-  await expect(alertWith(page, /Sign-up is closed on this instance/)).toBeVisible();
-  await expect(page).toHaveURL(/\/sign-up$/);
+  // Said before anyone fills in the form, which is not shown.
+  await expect(page.getByText(/Sign-up is closed on this instance/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create account" })).toHaveCount(0);
+  await expect(page.getByLabel("Password")).toHaveCount(0);
 });
 
 test("without a mailer, accounts need no confirmation and reset by email is off", async ({
