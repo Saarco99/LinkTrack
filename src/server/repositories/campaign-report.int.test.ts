@@ -103,4 +103,62 @@ describe("campaign report repository", () => {
     expect(await getCampaignReport(otherWorkspaceId, campaignRow.id)).toBeNull();
     expect(await getCampaignReport(workspaceId, randomUUID())).toBeNull();
   });
+
+  it("counts a reply to the follow-up as a reply from the recipient", async () => {
+    const workspaceId = await createWorkspace();
+    const trackId = await createTrack(workspaceId, "Night Drive");
+    const [campaignRow] = await db()
+      .insert(campaign)
+      .values({ workspaceId, trackId, name: "Night Drive promo", linkExpiryDays: 30 })
+      .returning({ id: campaign.id });
+    if (!campaignRow) throw new Error("campaign insert returned no row");
+    const recipients = await db()
+      .insert(campaignRecipient)
+      .values(
+        ["Mara Example", "Jules Example"].map((name) => ({
+          workspaceId,
+          campaignId: campaignRow.id,
+          channel: "email" as const,
+          displayNameSnapshot: name,
+        })),
+      )
+      .returning({ id: campaignRecipient.id });
+    const sentAt = new Date("2026-12-01T12:00:00Z");
+    const followUpSentAt = new Date("2026-12-08T12:00:00Z");
+    const messages = await db()
+      .insert(message)
+      .values(
+        recipients.flatMap((recipient) => [
+          { workspaceId, campaignRecipientId: recipient.id, state: "sent" as const, sentAt },
+          {
+            workspaceId,
+            campaignRecipientId: recipient.id,
+            kind: "follow_up" as const,
+            state: "sent" as const,
+            sentAt: followUpSentAt,
+          },
+        ]),
+      )
+      .returning({
+        id: message.id,
+        kind: message.kind,
+        campaignRecipientId: message.campaignRecipientId,
+      });
+    const repliedFollowUp = messages.find(
+      (row) => row.kind === "follow_up" && row.campaignRecipientId === recipients[0]?.id,
+    );
+    if (!repliedFollowUp) throw new Error("follow-up insert returned no row");
+    await db().insert(reply).values({
+      workspaceId,
+      messageId: repliedFollowUp.id,
+      source: "manual",
+      receivedAt: followUpSentAt,
+    });
+
+    const report = await getCampaignReport(workspaceId, campaignRow.id);
+    expect(report?.messages.map((row) => [row.recipientName, row.replied]).sort()).toEqual([
+      ["Jules Example", false],
+      ["Mara Example", true],
+    ]);
+  });
 });
