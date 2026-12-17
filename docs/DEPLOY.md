@@ -80,6 +80,25 @@ to `.env` (`nano ~/LinkTrack/.env`; the lines are already there, commented
 out) and run `sudo ./scripts/server/update.sh`. A dedicated Gmail account with
 an app password works; see `.env.example`.
 
+## 5. Sign in with Google (optional, free)
+
+Adds a "Continue with Google" button to the sign-in and sign-up pages. Google
+only tells LinkTrack the person's name and email.
+
+1. In Google Cloud, open **Google Auth Platform** (APIs & Services → OAuth
+   consent screen). Fill in the app name `LinkTrack` and your support email,
+   choose **External**, and finish. Under **Audience**, click **Publish app**.
+2. Open **Clients → Create client**, choose **Web application**, and add:
+   - Authorized JavaScript origin: `https://your-address`
+   - Authorized redirect URI: `https://your-address/api/auth/callback/google`
+3. Copy the client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`, then run `sudo ./scripts/server/update.sh`.
+
+New Google accounts follow the same sign-up rule as everyone else
+(`ALLOW_SIGNUP`). A Google account joins an existing LinkTrack account with the
+same email only when that email was confirmed in LinkTrack. An account with
+two-step sign-in must keep using its password and code.
+
 ## Backups
 
 Every night the server saves the database and uploaded audio to

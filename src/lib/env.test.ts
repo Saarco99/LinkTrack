@@ -103,6 +103,22 @@ describe("parseEnv", () => {
     ]);
   });
 
+  it("leaves Google sign-in off by default and needs both Google values", () => {
+    expect(parseEnv(valid).GOOGLE_CLIENT_ID).toBeUndefined();
+    const env = parseEnv({
+      ...valid,
+      GOOGLE_CLIENT_ID: "client.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "client-secret",
+    });
+    expect(env.GOOGLE_CLIENT_ID).toBe("client.apps.googleusercontent.com");
+    expect(issuesOf({ ...valid, GOOGLE_CLIENT_ID: "client.apps.googleusercontent.com" })).toEqual([
+      "GOOGLE_CLIENT_SECRET: is required when the other GOOGLE_CLIENT_ variable is set",
+    ]);
+    expect(issuesOf({ ...valid, GOOGLE_CLIENT_SECRET: "client-secret" })).toEqual([
+      "GOOGLE_CLIENT_ID: is required when the other GOOGLE_CLIENT_ variable is set",
+    ]);
+  });
+
   it("rejects a mailer host with a scheme and a From name on two lines", () => {
     const issues = issuesOf({
       ...valid,

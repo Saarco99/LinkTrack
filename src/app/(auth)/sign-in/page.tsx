@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Suspense } from "react";
+import { GoogleSignInSection } from "../google-sign-in-section";
 import { ForgotPasswordLink } from "./forgot-password-link";
 import { SignInForm } from "./sign-in-form";
 
@@ -26,6 +27,9 @@ export default async function SignInPage() {
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <Suspense fallback={null}>
+          <GoogleSignInSection />
+        </Suspense>
         <SignInForm />
         <Suspense fallback={null}>
           <ForgotPasswordLink />

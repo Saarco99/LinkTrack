@@ -54,6 +54,10 @@ export const envSchema = z
     SYSTEM_SMTP_PASSWORD: z.string().optional(),
     SYSTEM_MAIL_FROM: z.email({ error: "must be an email address" }).optional(),
     SYSTEM_MAIL_FROM_NAME: oneLine.pipe(z.string().min(1).max(100)).default("LinkTrack"),
+    // "Continue with Google" on the sign-in and sign-up pages. Optional: both
+    // set turns it on, neither leaves it off (docs/DEPLOY.md).
+    GOOGLE_CLIENT_ID: oneLine.pipe(z.string().min(1).max(300)).optional(),
+    GOOGLE_CLIENT_SECRET: oneLine.pipe(z.string().min(1).max(300)).optional(),
   })
   .superRefine((value, context) => {
     if (value.SYSTEM_SMTP_HOST && !value.SYSTEM_MAIL_FROM) {
@@ -61,6 +65,13 @@ export const envSchema = z
         code: "custom",
         path: ["SYSTEM_MAIL_FROM"],
         message: "is required when SYSTEM_SMTP_HOST is set",
+      });
+    }
+    if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
+      context.addIssue({
+        code: "custom",
+        path: [value.GOOGLE_CLIENT_ID ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID"],
+        message: "is required when the other GOOGLE_CLIENT_ variable is set",
       });
     }
   });

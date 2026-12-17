@@ -99,6 +99,10 @@ BACKUP_KEEP_DAYS=14
 # SYSTEM_SMTP_PASSWORD=
 # SYSTEM_MAIL_FROM=
 # SYSTEM_MAIL_FROM_NAME=LinkTrack
+
+# "Continue with Google" (docs/DEPLOY.md, section 5):
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
 ENV
   owner="$(stat -c %U "$REPO_DIR")"
   chown "$owner" "$REPO_DIR/.env"

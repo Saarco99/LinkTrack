@@ -58,7 +58,14 @@
       "rateLimited": "Too many attempts. Wait a minute and try again.",
       "generic": "Something went wrong. Please try again.",
       "emailNotVerified": "Confirm your email address first. We sent you a new link.",
-      "invalidToken": "This link has expired or was already used."
+      "invalidToken": "This link has expired or was already used.",
+      "googleNotLinked": "An account with this email already exists. Sign in with your email and password. Google sign-in joins it only after you confirmed that email in LinkTrack.",
+      "googleTwoFactor": "This account uses two-step sign-in. Sign in with your email, password and code instead."
+    },
+    "google": {
+      "continue": "Continue with Google",
+      "pending": "Opening Google…",
+      "or": "or use your email"
     },
     "checkInbox": {
       "title": "Check your inbox",

@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { currentSignUpDecision } from "@/server/services/workspaces";
+import { GoogleSignInSection } from "../google-sign-in-section";
 import { SignUpForm } from "./sign-up-form";
 
 export default async function SignUpPage() {
@@ -49,7 +50,14 @@ export default async function SignUpPage() {
 async function SignUpOrClosed() {
   await connection();
   const decision = await currentSignUpDecision();
-  if (decision.allowed) return <SignUpForm />;
+  if (decision.allowed) {
+    return (
+      <div className="flex flex-col gap-4">
+        <GoogleSignInSection />
+        <SignUpForm />
+      </div>
+    );
+  }
   const t = await getTranslations("auth.errors");
   return (
     <p role="status" className="text-sm text-muted-foreground">

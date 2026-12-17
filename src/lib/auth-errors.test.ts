@@ -18,6 +18,8 @@ describe("authErrorKey", () => {
     ["EMAIL_NOT_VERIFIED", "emailNotVerified"],
     ["INVALID_TOKEN", "invalidToken"],
     ["TOKEN_EXPIRED", "invalidToken"],
+    ["account_not_linked", "googleNotLinked"],
+    ["unable_to_create_session", "googleTwoFactor"],
   ])("maps %s to %s", (code, key) => {
     expect(authErrorKey({ status: 400, code })).toBe(key);
   });
@@ -38,6 +40,8 @@ describe("authErrorKey", () => {
       "sessionExpired",
       "rateLimited",
       "emailNotVerified",
+      "googleNotLinked",
+      "googleTwoFactor",
       "invalidToken",
       "generic",
     ] as const;

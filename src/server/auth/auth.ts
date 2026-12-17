@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { eq } from "drizzle-orm";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
@@ -17,6 +18,7 @@ import * as schema from "@/server/db/schema";
 import { createOwnedWorkspace, currentSignUpDecision } from "@/server/services/workspaces";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
+import { googleProvider, refusesProviderSession } from "./google";
 import { AUTH_RATE_LIMITS } from "./rate-limits";
 
 const log = logger.child({ component: "auth" });
@@ -49,6 +51,7 @@ function createAuth() {
   // in) and a forgotten password is reset with `pnpm auth:reset-password`.
   const mailer = systemMailAccount(config) !== null;
   const appUrl = (path: string) => new URL(path, config.APP_URL).toString();
+  const google = googleProvider(config);
   return betterAuth({
     appName: "LinkTrack",
     baseURL: config.APP_URL,
@@ -114,6 +117,12 @@ function createAuth() {
           },
         }
       : undefined,
+    // A Google account joins an existing LinkTrack account only when Google
+    // confirmed the email and the LinkTrack account confirmed it too (Better
+    // Auth's defaults), so nobody takes over an account through an address
+    // they never proved. New Google users pass the same sign-up rule as
+    // everyone else (the user.create hook below).
+    socialProviders: google ? { google } : {},
     // Reset tokens and two-factor challenge ids are stored as SHA-256
     // hashes, so a copy of the verification table does not hand out live
     // reset links. Rows stored in plain text before still match.
@@ -136,6 +145,22 @@ function createAuth() {
     // already off by default; this makes the choice explicit.
     telemetry: { enabled: false },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (session, context) => {
+            if (!google) return;
+            const [owner] = await db()
+              .select({ twoFactorEnabled: schema.user.twoFactorEnabled })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId));
+            const refused = refusesProviderSession({
+              path: context?.path,
+              twoFactorEnabled: owner?.twoFactorEnabled ?? false,
+            });
+            if (refused) return false;
+          },
+        },
+      },
       user: {
         create: {
           before: async () => {

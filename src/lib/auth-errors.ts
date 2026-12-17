@@ -9,6 +9,8 @@ export type AuthErrorKey =
   | "rateLimited"
   | "emailNotVerified"
   | "invalidToken"
+  | "googleNotLinked"
+  | "googleTwoFactor"
   | "generic";
 
 const BY_CODE: Record<string, AuthErrorKey> = {
@@ -28,6 +30,9 @@ const BY_CODE: Record<string, AuthErrorKey> = {
   EMAIL_NOT_VERIFIED: "emailNotVerified",
   INVALID_TOKEN: "invalidToken",
   TOKEN_EXPIRED: "invalidToken",
+  // Codes Better Auth puts in `?error=` after Google sends the person back.
+  account_not_linked: "googleNotLinked",
+  unable_to_create_session: "googleTwoFactor",
 };
 
 /** Maps a Better Auth client error to a message key under "auth.errors". */

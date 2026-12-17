@@ -197,6 +197,7 @@ Store only a **hash** of the listening token, as with password-reset tokens. The
 - **CAN-SPAM / similar:** an accurate From, a working unsubscribe, and a physical address field in settings (optional, included in the footer when set).
 - **Self-hosters are the data controller.** The README must say so. LinkTrack (the project) receives no data. **No telemetry** unless it is opt-in and documented.
 - Retention setting: delete raw `ListenEvent`s after N months and keep the aggregates.
+- **Google sign-in** (2026-12-17, maintainer request): optional, off unless `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Scopes `openid email profile` only. Google learns that the artist signs in to this instance; recipients are never involved. New Google accounts pass the same sign-up rule; linking to an existing account needs the email confirmed on both sides (Better Auth defaults); an account with two-factor sign-in cannot get a session through Google. Sign in with Apple was left out for now: it needs a paid Apple Developer account.
 
 ## 8. Roadmap and acceptance criteria
 
