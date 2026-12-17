@@ -19,6 +19,7 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Inbox check:** a live checklist points out known promotion and spam signals and suggests personal fixes. Providers keep their exact rules private, so it is not a placement guarantee.
 - **Private listening pages:** a unique link per recipient, first-party open and playback activity, listening depth, feedback and "Will you play it?" choices. Links can expire or be revoked; play limits and feedback-before-download are available.
 - **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
+- **Artist profile:** name, bio, links and a profile picture (cropped in the browser, metadata stripped), shown in the app and on listening pages.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
 
 Email is sent automatically; SoundCloud and Trackstack messages are sent by the artist from the send-by-hand list. Sent includes the contact timeline, and each campaign review includes its results and CSV export. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.

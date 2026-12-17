@@ -173,6 +173,7 @@ Workspace(id, name, settings)
 User(id, email, name, twoFactorEnabled)            # owned by Better Auth (plus session, account, verification, two_factor)
 WorkspaceMember(workspaceId, userId, role[owner|admin|member])   # see §10.1 item 3
 ArtistProfile(workspaceId, displayName, bio, links{soundcloud, instagram, spotify, beatport, website}, signature)
+ArtistPicture(workspaceId, publicId, storageKey, contentType, sizeBytes)   # built 2026-12-17: one 512 px picture per workspace
 Track(id, workspaceId, title, version, bpm, key, genre, artworkUrl, status[unreleased|scheduled|released], releaseDate)
 TrackAsset(id, trackId, kind[soundcloud_secret|soundcloud_public|dropbox|upload], url(encrypted for secret), isPrimary)
 Contact(id, workspaceId, name, alias, role[dj|producer|label|other], email, soundcloudUrl, trackstackInboxUrl, instagram,
@@ -198,6 +199,7 @@ Store only a **hash** of the listening token, as with password-reset tokens. The
 - **Self-hosters are the data controller.** The README must say so. LinkTrack (the project) receives no data. **No telemetry** unless it is opt-in and documented.
 - Retention setting: delete raw `ListenEvent`s after N months and keep the aggregates.
 - **Google sign-in** (2026-12-17, maintainer request): optional, off unless `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Scopes `openid email profile` only. Google learns that the artist signs in to this instance; recipients are never involved. New Google accounts pass the same sign-up rule; linking to an existing account needs the email confirmed on both sides (Better Auth defaults); an account with two-factor sign-in cannot get a session through Google. Sign in with Apple was left out for now: it needs a paid Apple Developer account.
+- **Profile picture** (2026-12-17, maintainer request): one per workspace, shown in the app and on listening pages. The browser crops and re-encodes it, which drops EXIF data such as the GPS position; the server strips metadata again and keeps only a 512 px WebP or JPEG. It is served from the instance's own origin (allowed by the listening page CSP's `img-src 'self'`), so no third party sees a recipient's visit. Removing it deletes the file.
 
 ## 8. Roadmap and acceptance criteria
 
@@ -233,7 +235,7 @@ ENCRYPTION_KEY=               # required, 32-byte base64; encrypts channel crede
 ENCRYPTION_KEY_PREVIOUS=      # optional, only while rotating ENCRYPTION_KEY (SECURITY.md)
 ALLOW_SIGNUP=false            # optional; see §10.1 item 4
 LOG_LEVEL=info                # optional
-UPLOADS_DIR=./data/uploads    # optional; uploaded audio
+UPLOADS_DIR=./data/uploads    # optional; uploaded audio and profile pictures
 SYSTEM_SMTP_HOST=             # optional; the instance mailer for account emails (confirmation, password reset)
 SYSTEM_SMTP_PORT=587 / SYSTEM_SMTP_SECURITY=starttls / SYSTEM_SMTP_USERNAME= / SYSTEM_SMTP_PASSWORD=
 SYSTEM_MAIL_FROM= / SYSTEM_MAIL_FROM_NAME=LinkTrack   # From is required with a host
