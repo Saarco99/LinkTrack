@@ -1707,5 +1707,42 @@
       "subject": "Your LinkTrack account",
       "body": "Hi {name},\n\nsomeone tried to create a LinkTrack account with this address, which already has one. If that was you, sign in here:\n\n{signInUrl}\n\nForgot your password? Choose a new one here:\n\n{resetUrl}\n\nIf it was not you, ignore this email. Nothing changed on your account."
     }
+  },
+  "privacyPolicy": {
+    "title": "Privacy policy",
+    "intro": "LinkTrack helps artists send unreleased music privately and see who listened. This page explains what this LinkTrack keeps, and why. The person who runs this LinkTrack is responsible for the data on it.",
+    "account": {
+      "heading": "Your account",
+      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset."
+    },
+    "google": {
+      "heading": "Signing in with Google",
+      "body": "If you choose Continue with Google, Google shares your name, email address and Google account ID with LinkTrack. We use them only to sign you in. LinkTrack never sees your Google password and asks for nothing else from your Google account."
+    },
+    "content": {
+      "heading": "What you add",
+      "body": "Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them."
+    },
+    "recipients": {
+      "heading": "People you send music to",
+      "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much was heard, downloads, feedback and replies. Each listening page shows a short notice about this, and every email includes an opt-out."
+    },
+    "email": {
+      "heading": "Email",
+      "body": "Your promos leave from your own email account, with the server details you enter. Your mail password is stored encrypted and is never shown again."
+    },
+    "noThirdParties": {
+      "heading": "No selling, no ads, no trackers",
+      "body": "LinkTrack does not sell or share your data, shows no ads, and uses no third-party analytics or trackers."
+    },
+    "keeping": {
+      "heading": "Keeping and deleting",
+      "body": "Data stays until you delete it or ask for your account to be deleted. Backups are kept for a limited time and then removed."
+    },
+    "contact": {
+      "heading": "Questions and deletion requests",
+      "withAddress": "Write to {address}.",
+      "withoutAddress": "Contact the person who runs this LinkTrack."
+    }
   }
 }

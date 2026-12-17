@@ -87,7 +87,10 @@ only tells LinkTrack the person's name and email.
 
 1. In Google Cloud, open **Google Auth Platform** (APIs & Services → OAuth
    consent screen). Fill in the app name `LinkTrack` and your support email,
-   choose **External**, and finish. Under **Audience**, click **Publish app**.
+   choose **External**, and finish. Under **Branding**, set the home page to
+   `https://your-address`, the privacy policy to `https://your-address/privacy`,
+   and add `your-address` as an authorized domain. Then, under **Audience**,
+   click **Publish app**.
 2. Open **Clients → Create client**, choose **Web application**, and add:
    - Authorized JavaScript origin: `https://your-address`
    - Authorized redirect URI: `https://your-address/api/auth/callback/google`

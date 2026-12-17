@@ -1,0 +1,66 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { Logo } from "@/components/brand/logo";
+import { env } from "@/lib/env";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("privacyPolicy");
+  return { title: t("title") };
+}
+
+const SECTIONS = [
+  "account",
+  "google",
+  "content",
+  "recipients",
+  "email",
+  "noThirdParties",
+  "keeping",
+] as const;
+
+/**
+ * The instance's privacy policy for artists (PROJECT_CONTEXT §7). Public, so
+ * Google's sign-in setup and new artists can read it before signing up.
+ * Recipients get their own notice on each listening page.
+ */
+export default async function PrivacyPolicyPage() {
+  const t = await getTranslations("privacyPolicy");
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">
+      <Link href="/" className="self-start">
+        <Logo />
+      </Link>
+      <article className="flex flex-col gap-6">
+        <h1 className="font-pixel text-4xl">{t("title")}</h1>
+        <p>{t("intro")}</p>
+        {SECTIONS.map((section) => (
+          <section key={section} className="flex flex-col gap-2">
+            <h2 className="text-lg font-semibold">{t(`${section}.heading`)}</h2>
+            <p className="text-muted-foreground">{t(`${section}.body`)}</p>
+          </section>
+        ))}
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{t("contact.heading")}</h2>
+          <Suspense fallback={null}>
+            <Contact />
+          </Suspense>
+        </section>
+      </article>
+    </main>
+  );
+}
+
+/** The instance mailbox when there is one; read at request time. */
+async function Contact() {
+  await connection();
+  const t = await getTranslations("privacyPolicy.contact");
+  const address = env().SYSTEM_MAIL_FROM;
+  return (
+    <p className="text-muted-foreground">
+      {address ? t("withAddress", { address }) : t("withoutAddress")}
+    </p>
+  );
+}
