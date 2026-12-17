@@ -530,7 +530,32 @@
       "website": "Website"
     },
     "save": "Save profile",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "picture": {
+      "heading": "Profile picture",
+      "hint": "Shown in LinkTrack and on your listening pages. A square photo works best.",
+      "add": "Add a photo",
+      "change": "Change photo",
+      "remove": "Remove",
+      "removeConfirm": "Remove your profile picture? Your initials will show instead.",
+      "choose": "Choose a photo",
+      "cropHint": "Drag the photo, or use the arrow keys, to choose what shows. Zoom with the slider or the + and − keys.",
+      "preview": "Preview of your profile picture",
+      "zoom": "Zoom",
+      "save": "Save picture",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "Picture saved.",
+      "removed": "Picture removed.",
+      "errors": {
+        "not_image": "This file is not a photo. Choose a JPEG, PNG, WebP or HEIC image.",
+        "unreadable": "This photo could not be opened in your browser. Try a JPEG or PNG.",
+        "too_large": "This picture is too large. Try another photo.",
+        "empty": "The picture was empty. Try again.",
+        "not_found": "Your workspace could not be found. Reload the page and try again.",
+        "failed": "The picture could not be uploaded. Check your connection and try again."
+      }
+    }
   },
   "contacts": {
     "title": "Contacts",

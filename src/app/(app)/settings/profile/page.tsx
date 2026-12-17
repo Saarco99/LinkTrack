@@ -2,7 +2,9 @@ import { PageTitle } from "@/components/page-title";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
+import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { PictureEditor } from "./picture-editor";
 import { ProfileForm } from "./profile-form";
 
 export default async function ProfilePage() {
@@ -22,22 +24,29 @@ export default async function ProfilePage() {
 
 async function ProfileContent() {
   const { user, membership } = await requireMember();
-  const profile = await getArtistProfile(membership.workspaceId);
+  const [profile, pictureId] = await Promise.all([
+    getArtistProfile(membership.workspaceId),
+    getArtistPictureId(membership.workspaceId),
+  ]);
   const links = profile?.links ?? {};
+  // Until the profile is saved, the account name is the best guess.
+  const displayName = profile?.displayName ?? user.name;
   return (
-    <ProfileForm
-      initial={{
-        // Until the profile is saved, the account name is the best guess.
-        displayName: profile?.displayName ?? user.name,
-        bio: profile?.bio ?? "",
-        signature: profile?.signature ?? "",
-        soundcloud: links.soundcloud ?? "",
-        instagram: links.instagram ?? "",
-        spotify: links.spotify ?? "",
-        beatport: links.beatport ?? "",
-        bandcamp: links.bandcamp ?? "",
-        website: links.website ?? "",
-      }}
-    />
+    <>
+      <PictureEditor name={displayName} pictureId={pictureId} />
+      <ProfileForm
+        initial={{
+          displayName,
+          bio: profile?.bio ?? "",
+          signature: profile?.signature ?? "",
+          soundcloud: links.soundcloud ?? "",
+          instagram: links.instagram ?? "",
+          spotify: links.spotify ?? "",
+          beatport: links.beatport ?? "",
+          bandcamp: links.bandcamp ?? "",
+          website: links.website ?? "",
+        }}
+      />
+    </>
   );
 }
