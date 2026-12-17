@@ -13,50 +13,31 @@ import {
   reply,
   track,
 } from "@/server/db/schema";
+import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { MessageState } from "@/server/domain/message-state";
 
-export type ContactTimelineEntry =
-  | {
-      id: string;
-      kind: "message_state";
-      happenedAt: Date;
-      campaignName: string;
-      trackTitle: string;
-      state: MessageState;
-    }
-  | {
-      id: string;
-      kind: "opened" | "played" | "downloaded";
-      happenedAt: Date;
-      campaignName: string;
-      trackTitle: string;
-    }
-  | {
-      id: string;
-      kind: "listen_depth";
-      happenedAt: Date;
-      campaignName: string;
-      trackTitle: string;
-      depthPercent: number;
-    }
-  | {
-      id: string;
-      kind: "feedback";
-      happenedAt: Date;
-      campaignName: string;
-      trackTitle: string;
-      rating: number | null;
-      willPlay: "yes" | "maybe" | "no" | null;
-      comment: string | null;
-    }
-  | {
-      id: string;
-      kind: "replied";
-      happenedAt: Date;
-      campaignName: string;
-      trackTitle: string;
-      snippet: string | null;
-    };
+interface TimelineBase {
+  id: string;
+  happenedAt: Date;
+  campaignName: string;
+  trackTitle: string;
+  /** The same contact can get a campaign on several channels. */
+  channel: DeliveryChannel;
+}
+
+export type ContactTimelineEntry = TimelineBase &
+  (
+    | { kind: "message_state"; state: MessageState }
+    | { kind: "opened" | "played" | "downloaded" }
+    | { kind: "listen_depth"; depthPercent: number }
+    | {
+        kind: "feedback";
+        rating: number | null;
+        willPlay: "yes" | "maybe" | "no" | null;
+        comment: string | null;
+      }
+    | { kind: "replied"; snippet: string | null }
+  );
 
 const depthForEvent = (type: string): number | null => {
   switch (type) {
@@ -87,6 +68,7 @@ export async function getContactTimeline(
         state: messageTransition.toState,
         campaignName: campaign.name,
         trackTitle: track.title,
+        channel: campaignRecipient.channel,
       })
       .from(messageTransition)
       .innerJoin(
@@ -128,6 +110,7 @@ export async function getContactTimeline(
         happenedAt: listenEvent.createdAt,
         campaignName: campaign.name,
         trackTitle: track.title,
+        channel: campaignRecipient.channel,
       })
       .from(listenEvent)
       .innerJoin(
@@ -179,6 +162,7 @@ export async function getContactTimeline(
         comment: feedback.comment,
         campaignName: campaign.name,
         trackTitle: track.title,
+        channel: campaignRecipient.channel,
       })
       .from(feedback)
       .innerJoin(
@@ -215,6 +199,7 @@ export async function getContactTimeline(
         snippet: reply.snippet,
         campaignName: campaign.name,
         trackTitle: track.title,
+        channel: campaignRecipient.channel,
       })
       .from(reply)
       .innerJoin(
@@ -250,6 +235,7 @@ export async function getContactTimeline(
       happenedAt: row.happenedAt,
       campaignName: row.campaignName,
       trackTitle: row.trackTitle,
+      channel: row.channel,
       state: row.state,
     })),
     ...listenEvents.flatMap((row): ContactTimelineEntry[] => {
@@ -258,6 +244,7 @@ export async function getContactTimeline(
         happenedAt: row.happenedAt,
         campaignName: row.campaignName,
         trackTitle: row.trackTitle,
+        channel: row.channel,
       };
       if (row.type === "page_view") return [{ ...base, kind: "opened" }];
       if (row.type === "play_start") return [{ ...base, kind: "played" }];
@@ -271,6 +258,7 @@ export async function getContactTimeline(
       happenedAt: row.happenedAt,
       campaignName: row.campaignName,
       trackTitle: row.trackTitle,
+      channel: row.channel,
       rating: row.rating,
       willPlay: row.willPlay,
       comment: row.comment,
@@ -281,6 +269,7 @@ export async function getContactTimeline(
       happenedAt: row.happenedAt,
       campaignName: row.campaignName,
       trackTitle: row.trackTitle,
+      channel: row.channel,
       snippet: row.snippet,
     })),
   ];

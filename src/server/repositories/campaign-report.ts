@@ -12,6 +12,7 @@ import {
   reply,
   track,
 } from "@/server/db/schema";
+import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { MessageState } from "@/server/domain/message-state";
 
 const repliedMessage = alias(message, "replied_message");
@@ -19,6 +20,8 @@ const repliedMessage = alias(message, "replied_message");
 export interface CampaignReportMessage {
   id: string;
   recipientName: string;
+  /** A contact can be in a campaign on several channels; each has its own row and link. */
+  channel: DeliveryChannel;
   state: MessageState;
   sentAt: Date | null;
   opened: boolean;
@@ -72,6 +75,7 @@ export async function getCampaignReport(
       trackVersion: track.version,
       messageId: message.id,
       recipientName: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
+      channel: campaignRecipient.channel,
       state: message.state,
       sentAt: message.sentAt,
       firstViewedAt: listenLink.firstViewedAt,
@@ -134,10 +138,11 @@ export async function getCampaignReport(
 
   const messages: CampaignReportMessage[] = [];
   for (const row of rows) {
-    if (!row.messageId || !row.state) continue;
+    if (!row.messageId || !row.state || !row.channel) continue;
     messages.push({
       id: row.messageId,
       recipientName: row.recipientName,
+      channel: row.channel,
       state: row.state,
       sentAt: row.sentAt,
       opened: row.firstViewedAt !== null,

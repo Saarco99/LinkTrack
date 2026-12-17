@@ -75,9 +75,11 @@ export async function mergeContacts(
     // field by field, so the id never reaches the update.
     const merged = mergeContactRecords(keep, other);
 
+    // A contact is in a campaign at most once per channel, so only a
+    // recipient on the same campaign and channel as the kept one stays behind.
     const keptCampaigns = (
       await tx
-        .select({ campaignId: campaignRecipient.campaignId })
+        .select({ campaignId: campaignRecipient.campaignId, channel: campaignRecipient.channel })
         .from(campaignRecipient)
         .where(
           and(
@@ -85,9 +87,13 @@ export async function mergeContacts(
             eq(campaignRecipient.contactId, keepId),
           ),
         )
-    ).map((row) => row.campaignId);
+    ).map((row) => `${row.campaignId}:${row.channel}`);
     const otherRecipients = await tx
-      .select({ id: campaignRecipient.id, campaignId: campaignRecipient.campaignId })
+      .select({
+        id: campaignRecipient.id,
+        campaignId: campaignRecipient.campaignId,
+        channel: campaignRecipient.channel,
+      })
       .from(campaignRecipient)
       .where(
         and(
@@ -95,8 +101,10 @@ export async function mergeContacts(
           eq(campaignRecipient.contactId, otherId),
         ),
       );
-    const shared = otherRecipients.filter((row) => keptCampaigns.includes(row.campaignId));
-    const moving = otherRecipients.filter((row) => !keptCampaigns.includes(row.campaignId));
+    const isShared = (row: (typeof otherRecipients)[number]) =>
+      keptCampaigns.includes(`${row.campaignId}:${row.channel}`);
+    const shared = otherRecipients.filter(isShared);
+    const moving = otherRecipients.filter((row) => !isShared(row));
 
     if (shared.length > 0) {
       await tx

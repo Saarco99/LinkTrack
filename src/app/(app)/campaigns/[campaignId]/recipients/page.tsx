@@ -154,13 +154,17 @@ async function RecipientsStep({
 }
 
 async function RecipientList({ recipients }: { recipients: CampaignRecipientView[] }) {
-  const t = await getTranslations("campaigns");
+  const [t, tChannels] = await Promise.all([
+    getTranslations("campaigns"),
+    getTranslations("sent.channels"),
+  ]);
   return (
     <ul className="divide-y divide-border pixel-box border">
       {recipients.map((recipient) => (
         <li key={recipient.recipientId} className="flex flex-col gap-2 px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-medium">{recipient.name || t("recipients.erased")}</span>
+            <Badge variant="outline">{tChannels(recipient.channel)}</Badge>
             <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
             <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
               {t(`states.${recipient.state}`)}
@@ -174,7 +178,10 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
                   type="submit"
                   variant="ghost"
                   size="sm"
-                  aria-label={t("recipients.removeNamed", { name: recipient.name })}
+                  aria-label={t("recipients.removeNamed", {
+                    name: recipient.name,
+                    channel: tChannels(recipient.channel),
+                  })}
                 >
                   {t("recipients.remove")}
                 </Button>
@@ -185,6 +192,7 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
             <RecipientAccessForm
               recipientId={recipient.recipientId}
               name={recipient.name || t("recipients.erased")}
+              channel={tChannels(recipient.channel)}
               access={recipient.access}
             />
           ) : null}
@@ -201,10 +209,12 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
 async function RecipientAccessForm({
   recipientId,
   name,
+  channel,
   access,
 }: {
   recipientId: string;
   name: string;
+  channel: string;
   access: NonNullable<CampaignRecipientView["access"]>;
 }) {
   const t = await getTranslations("campaigns.recipients.access");
@@ -213,7 +223,7 @@ async function RecipientAccessForm({
   return (
     <form
       action={updateRecipientAccessAction.bind(null, recipientId)}
-      aria-label={t("label", { name })}
+      aria-label={t("label", { name, channel })}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
     >
       <div className="flex items-center gap-2">

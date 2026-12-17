@@ -121,9 +121,10 @@ async function ContactDetail({
 }
 
 async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry[] }) {
-  const [t, tStates, format] = await Promise.all([
+  const [t, tStates, tChannels, format] = await Promise.all([
     getTranslations("contacts.timeline"),
     getTranslations("campaigns.states"),
+    getTranslations("sent.channels"),
     getFormatter(),
   ]);
   const timelineLabel = (item: ContactTimelineEntry): string => {
@@ -162,7 +163,7 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{timelineLabel(item)}</p>
                 <p className="text-xs text-muted-foreground">
-                  {item.campaignName} · {item.trackTitle}
+                  {item.campaignName} · {item.trackTitle} · {tChannels(item.channel)}
                 </p>
                 {item.kind === "feedback" && item.comment ? (
                   <blockquote className="mt-1 text-sm text-muted-foreground">

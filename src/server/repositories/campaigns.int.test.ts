@@ -3,10 +3,18 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
-import { message, messageTransition, track, user, workspaceMember } from "@/server/db/schema";
+import {
+  listenLink,
+  message,
+  messageTransition,
+  track,
+  user,
+  workspaceMember,
+} from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
+  addRecipientChannels,
   addRecipients,
   approveMessages,
   cancelMessage,
@@ -124,7 +132,7 @@ describe("campaigns", () => {
 
     expect(
       await addRecipients(workspaceId, campaignId, [mara, quiet, soundcloudOnly, foreign], userId),
-    ).toEqual({ added: 1, skipped: 3 });
+    ).toEqual({ added: 2, skipped: 2 });
     expect(await addRecipients(workspaceId, campaignId, [mara], userId)).toEqual({
       added: 0,
       skipped: 1,
@@ -136,7 +144,8 @@ describe("campaigns", () => {
     ).toEqual({
       "Mara Example": "already_added",
       "Quiet Example": "do_not_contact",
-      "Theo Example": "no_email",
+      // Without an email address, the contact gets the campaign on SoundCloud.
+      "Theo Example": "already_added",
     });
 
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
@@ -153,6 +162,88 @@ describe("campaigns", () => {
       .from(messageTransition)
       .where(eq(messageTransition.messageId, recipient?.messageId ?? ""));
     expect(transitions).toEqual([{ from: null, to: "draft" }]);
+  });
+
+  it("adds a contact once per channel, each with its own message and link", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, {
+      name: "Mara Example",
+      email: "mara@example.com",
+      soundcloudUrl: "mara-example",
+      trackstackInboxUrl: "https://tstack.link/mara-example",
+    });
+
+    expect(
+      await addRecipientChannels(
+        workspaceId,
+        campaignId,
+        [
+          { contactId: mara, channel: "email" },
+          { contactId: mara, channel: "soundcloud" },
+          { contactId: mara, channel: "soundcloud" },
+        ],
+        userId,
+      ),
+    ).toEqual({ added: 2, skipped: 0 });
+    const [candidate] = await listRecipientCandidates(workspaceId, campaignId, {});
+    expect(candidate).toMatchObject({
+      channels: { email: "already_added", soundcloud: "already_added", trackstack: "available" },
+      defaultChannel: "trackstack",
+      block: null,
+    });
+    expect(
+      await addRecipientChannels(
+        workspaceId,
+        campaignId,
+        [
+          { contactId: mara, channel: "email" },
+          { contactId: mara, channel: "trackstack" },
+        ],
+        userId,
+      ),
+    ).toEqual({ added: 1, skipped: 1 });
+    expect((await listRecipientCandidates(workspaceId, campaignId, {}))[0]?.block).toBe(
+      "already_added",
+    );
+
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    const recipients = await listCampaignRecipients(workspaceId, campaignId);
+    const byChannel = Object.fromEntries(recipients.map((row) => [row.channel, row]));
+    expect(byChannel.email).toMatchObject({
+      toAddress: "mara@example.com",
+      subject: "New track for Mara: Night Drive (Extended Mix)",
+    });
+    // Assisted channels have no subject and never use the mail account.
+    expect(byChannel.soundcloud).toMatchObject({
+      toAddress: "https://soundcloud.com/mara-example",
+      subject: null,
+    });
+    expect(byChannel.soundcloud?.body).toContain("Hi Mara,");
+    expect(byChannel.trackstack?.toAddress).toBe("https://tstack.link/mara-example");
+    const accounts = await db()
+      .select({ channelAccountId: message.channelAccountId })
+      .from(message)
+      .where(eq(message.id, byChannel.soundcloud?.messageId ?? ""));
+    expect(accounts).toEqual([{ channelAccountId: null }]);
+    const links = await db()
+      .select({ id: listenLink.id })
+      .from(listenLink)
+      .where(eq(listenLink.workspaceId, workspaceId));
+    expect(links).toHaveLength(3);
+
+    // Approval sends email to the paced queue and the others to the send-by-hand list.
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 3 });
+    const states = Object.fromEntries(
+      (await listCampaignRecipients(workspaceId, campaignId)).map((row) => [
+        row.channel,
+        row.state,
+      ]),
+    );
+    expect(states).toEqual({
+      email: "queued",
+      soundcloud: "awaiting_manual",
+      trackstack: "awaiting_manual",
+    });
   });
 
   it("renders drafts from the template and keeps personal texts", async () => {
@@ -279,7 +370,8 @@ describe("campaigns", () => {
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 2 });
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
 
-    // Approved messages for this track keep the contact out of another campaign for it.
+    // Approved messages for this track warn about the contact in another
+    // campaign for it, but never keep them out (maintainer, 2026-12-17).
     const second = await createCampaign(
       workspaceId,
       {
@@ -293,10 +385,18 @@ describe("campaigns", () => {
     );
     if (!second.ok) throw new Error(second.field);
     const candidates = await listRecipientCandidates(workspaceId, second.id, {});
-    expect(candidates.map((candidate) => candidate.block)).toEqual([
-      "already_received_track",
-      "already_received_track",
+    expect(candidates.map(({ block, receivedTrack }) => ({ block, receivedTrack }))).toEqual([
+      { block: null, receivedTrack: { channel: "email", sentAt: null } },
+      { block: null, receivedTrack: { channel: "email", sentAt: null } },
     ]);
+    expect(
+      await addRecipients(
+        workspaceId,
+        second.id,
+        candidates.map((candidate) => candidate.contactId),
+        userId,
+      ),
+    ).toEqual({ added: 2, skipped: 0 });
 
     const draft = await contactIn(workspaceId, { name: "Zed Example", email: "zed@example.com" });
     await addRecipients(workspaceId, campaignId, [draft], userId);

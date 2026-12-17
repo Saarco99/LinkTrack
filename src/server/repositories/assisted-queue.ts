@@ -1,0 +1,381 @@
+import "server-only";
+import { and, asc, count, eq, exists, inArray, sql } from "drizzle-orm";
+import { generateListenToken } from "@/server/crypto/tokens";
+import { db } from "@/server/db/client";
+import {
+  campaign,
+  campaignRecipient,
+  contact,
+  listenLinkToken,
+  message,
+  track,
+  workspace,
+} from "@/server/db/schema";
+import {
+  assistedProfileUrl,
+  isAssistedChannel,
+  type AssistedChannel,
+} from "@/server/domain/assisted-queue";
+import type { MessageKind } from "@/server/db/schema/campaigns";
+import { workspaceOptOutLine } from "@/server/services/opt-out-line";
+import {
+  checkRecipientContactable,
+  findNotContactable,
+  type NotContactableReason,
+} from "@/server/services/suppression";
+import { followUpStillWanted } from "./follow-ups";
+import { storeListenToken } from "./listen-links";
+import { applyMessageTransition, type Executor } from "./messages";
+import { ensureListenLink, markContacted } from "./sending";
+
+/*
+ * The send-by-hand list: approved SoundCloud and Trackstack messages in
+ * `awaiting_manual` (ADR-0003 §4). Copying issues the listening token; marking
+ * as sent records the artist's word that the message went out.
+ */
+
+const ASSISTED_CHANNELS: AssistedChannel[] = ["soundcloud", "trackstack"];
+
+export interface AssistedQueueItem {
+  messageId: string;
+  campaignId: string;
+  campaignName: string;
+  trackTitle: string;
+  trackVersion: string | null;
+  contactId: string | null;
+  name: string;
+  channel: AssistedChannel;
+  kind: MessageKind;
+  /** Stored text with the `{{listen_link}}` placeholder; the page masks it. */
+  body: string | null;
+  /** Null when the contact has no usable profile or inbox link. */
+  profileUrl: string | null;
+  /** The artist copied it before; another copy adds a token and keeps the old one working. */
+  copied: boolean;
+  /** Set when the contact must not get it; copying takes it off the list. */
+  notContactable: NotContactableReason | null;
+}
+
+const recipientOfMessage = and(
+  eq(campaignRecipient.workspaceId, message.workspaceId),
+  eq(campaignRecipient.id, message.campaignRecipientId),
+);
+const campaignOfRecipient = and(
+  eq(campaign.workspaceId, campaignRecipient.workspaceId),
+  eq(campaign.id, campaignRecipient.campaignId),
+);
+const contactOfRecipient = and(
+  eq(contact.workspaceId, campaignRecipient.workspaceId),
+  eq(contact.id, campaignRecipient.contactId),
+);
+
+function waitingIn(workspaceId: string, campaignId?: string) {
+  return and(
+    eq(message.workspaceId, workspaceId),
+    eq(message.state, "awaiting_manual"),
+    inArray(campaignRecipient.channel, ASSISTED_CHANNELS),
+    campaignId === undefined ? undefined : eq(campaignRecipient.campaignId, campaignId),
+  );
+}
+
+const copiedBefore = (executor: Executor) =>
+  exists(
+    executor
+      .select({ one: sql`1` })
+      .from(listenLinkToken)
+      .where(
+        and(
+          eq(listenLinkToken.workspaceId, message.workspaceId),
+          eq(listenLinkToken.messageId, message.id),
+        ),
+      ),
+  );
+
+/** Every message waiting to be sent by hand, oldest approval first. */
+export async function listAssistedQueue(
+  workspaceId: string,
+  filter: { campaignId?: string } = {},
+): Promise<AssistedQueueItem[]> {
+  const database = db();
+  const rows = await database
+    .select({
+      messageId: message.id,
+      campaignId: campaign.id,
+      campaignName: campaign.name,
+      trackTitle: track.title,
+      trackVersion: track.version,
+      contactId: campaignRecipient.contactId,
+      name: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
+      channel: campaignRecipient.channel,
+      kind: message.kind,
+      body: message.body,
+      toAddress: message.toAddress,
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+      copied: copiedBefore(database),
+    })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .innerJoin(campaign, campaignOfRecipient)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
+    )
+    .leftJoin(contact, contactOfRecipient)
+    .where(waitingIn(workspaceId, filter.campaignId))
+    .orderBy(asc(message.queuedAt), asc(message.id))
+    .limit(500);
+  const notContactable = await findNotContactable(
+    workspaceId,
+    rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
+  );
+  return rows.flatMap(({ toAddress, soundcloudUrl, trackstackInboxUrl, channel, ...row }) => {
+    if (!isAssistedChannel(channel)) return [];
+    return [
+      {
+        ...row,
+        channel,
+        copied: Boolean(row.copied),
+        profileUrl: assistedProfileUrl(channel, {
+          current: channel === "soundcloud" ? soundcloudUrl : trackstackInboxUrl,
+          written: toAddress,
+        }),
+        notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
+      },
+    ];
+  });
+}
+
+/** How many messages wait to be sent by hand, in the workspace or one campaign. */
+export async function countAssistedQueue(
+  workspaceId: string,
+  filter: { campaignId?: string } = {},
+): Promise<number> {
+  const [row] = await db()
+    .select({ total: count() })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .where(waitingIn(workspaceId, filter.campaignId));
+  return row?.total ?? 0;
+}
+
+/** Why a message cannot be copied or marked as sent. Codes only. */
+export type AssistedQueueError =
+  /** Not in this workspace, or not a SoundCloud or Trackstack message. */
+  | "not_found"
+  /** Already sent, cancelled, or not approved. */
+  | "not_waiting"
+  /** Taken off the list: the person opted out or is marked do not contact. */
+  | "opted_out"
+  | "do_not_contact"
+  | "contact_erased"
+  /** Taken off the list: the person opened the link or replied since. */
+  | "follow_up_not_needed"
+  | "link_expired"
+  | "link_revoked"
+  /** Marked as sent before it was ever copied, so it could not carry the link. */
+  | "not_copied"
+  | "invalid_message";
+
+export type AssistedCopyGrant =
+  | {
+      ok: true;
+      channel: AssistedChannel;
+      storedBody: string;
+      /** The only copy of the raw token: hand it to the artist, never store or log it. */
+      token: string;
+      optOutLine: string;
+      profileUrl: string | null;
+    }
+  | { ok: false; error: AssistedQueueError };
+
+async function lockWaiting(executor: Executor, workspaceId: string, messageId: string) {
+  const [row] = await executor
+    .select({
+      state: message.state,
+      kind: message.kind,
+      body: message.body,
+      toAddress: message.toAddress,
+      campaignRecipientId: message.campaignRecipientId,
+      channel: campaignRecipient.channel,
+      allowDownload: campaign.allowDownload,
+      optOutLine: workspace.optOutLine,
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+    })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .innerJoin(campaign, campaignOfRecipient)
+    .innerJoin(workspace, eq(workspace.id, message.workspaceId))
+    .leftJoin(contact, contactOfRecipient)
+    .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)))
+    .for("update", { of: message });
+  if (!row || !isAssistedChannel(row.channel))
+    return { ok: false as const, error: "not_found" as const };
+  if (row.state !== "awaiting_manual") return { ok: false as const, error: "not_waiting" as const };
+  return { ok: true as const, row: { ...row, channel: row.channel } };
+}
+
+/**
+ * The opt-out check before the artist delivers (ADR-0003 §6): a message to
+ * someone who may no longer be contacted leaves the list as `cancelled`.
+ */
+async function suppressIfNotContactable(
+  executor: Executor,
+  workspaceId: string,
+  messageId: string,
+  campaignRecipientId: string,
+  now: Date,
+): Promise<AssistedQueueError | null> {
+  const contactability = await checkRecipientContactable(workspaceId, campaignRecipientId, {
+    tx: executor,
+  });
+  if (contactability.contactable) return null;
+  await applyMessageTransition(executor, {
+    workspaceId,
+    messageId,
+    event: "suppress",
+    actor: "system",
+    now,
+  });
+  return contactability.reason === "not_found" ? "not_found" : contactability.reason;
+}
+
+/**
+ * "Copy message": checks the opt-out and, for a follow-up, that it is still
+ * wanted, exactly where the send job checks for email, then issues a new
+ * listening token tied to this message. Copying again issues another token;
+ * the earlier ones keep working, and the first one started the link's expiry.
+ */
+export async function issueAssistedCopy(
+  workspaceId: string,
+  messageId: string,
+  now: Date = new Date(),
+): Promise<AssistedCopyGrant> {
+  return db().transaction(async (tx) => {
+    const locked = await lockWaiting(tx, workspaceId, messageId);
+    if (!locked.ok) return locked;
+    const { row } = locked;
+
+    const blocked = await suppressIfNotContactable(
+      tx,
+      workspaceId,
+      messageId,
+      row.campaignRecipientId,
+      now,
+    );
+    if (blocked) return { ok: false, error: blocked };
+    if (
+      row.kind === "follow_up" &&
+      !(await followUpStillWanted(tx, workspaceId, row.campaignRecipientId))
+    ) {
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId,
+        event: "suppress",
+        actor: "system",
+        set: { errorCode: "follow_up_not_needed" },
+        now,
+      });
+      return { ok: false, error: "follow_up_not_needed" };
+    }
+    if (!row.body) return { ok: false, error: "invalid_message" };
+
+    const linkId = await ensureListenLink(tx, workspaceId, row.campaignRecipientId, {
+      allowDownload: row.allowDownload,
+    });
+    const issued = generateListenToken();
+    const stored = await storeListenToken(
+      workspaceId,
+      linkId,
+      { hash: issued.hash, issuedAt: now, messageId },
+      tx,
+    );
+    if (!stored.ok) {
+      if (stored.error === "expired") return { ok: false, error: "link_expired" };
+      if (stored.error === "revoked") return { ok: false, error: "link_revoked" };
+      return { ok: false, error: "not_found" };
+    }
+    return {
+      ok: true,
+      channel: row.channel,
+      storedBody: row.body,
+      token: issued.token,
+      optOutLine: workspaceOptOutLine(row.optOutLine),
+      profileUrl: assistedProfileUrl(row.channel, {
+        current: row.channel === "soundcloud" ? row.soundcloudUrl : row.trackstackInboxUrl,
+        written: row.toAddress,
+      }),
+    };
+  });
+}
+
+export type AssistedSentResult = { ok: true } | { ok: false; error: AssistedQueueError };
+
+/**
+ * "Mark as sent": the artist sent it on the platform. The opt-out is checked
+ * again, and the message must have been copied, so what went out carried the
+ * recipient's own listening link. Whether a follow-up is still wanted is only
+ * checked at copy time: once copied, it may already be in their inbox.
+ */
+export async function markAssistedSent(
+  workspaceId: string,
+  messageId: string,
+  actorUserId: string,
+  now: Date = new Date(),
+): Promise<AssistedSentResult> {
+  return db().transaction(async (tx) => {
+    const locked = await lockWaiting(tx, workspaceId, messageId);
+    if (!locked.ok) return locked;
+
+    const blocked = await suppressIfNotContactable(
+      tx,
+      workspaceId,
+      messageId,
+      locked.row.campaignRecipientId,
+      now,
+    );
+    if (blocked) return { ok: false, error: blocked };
+
+    const [token] = await tx
+      .select({ id: listenLinkToken.id })
+      .from(listenLinkToken)
+      .where(
+        and(eq(listenLinkToken.workspaceId, workspaceId), eq(listenLinkToken.messageId, messageId)),
+      )
+      .limit(1);
+    if (!token) return { ok: false, error: "not_copied" };
+
+    const result = await applyMessageTransition(tx, {
+      workspaceId,
+      messageId,
+      event: "mark_sent",
+      actor: "user",
+      actorUserId,
+      now,
+    });
+    if (!result.ok) return { ok: false, error: "not_waiting" };
+    await markContacted(tx, workspaceId, messageId, now);
+    return { ok: true };
+  });
+}
+
+/** Takes a waiting message off the list without sending it (for example, a closed inbox). */
+export async function removeFromAssistedQueue(
+  workspaceId: string,
+  messageId: string,
+  actorUserId: string,
+): Promise<AssistedSentResult> {
+  return db().transaction(async (tx) => {
+    const locked = await lockWaiting(tx, workspaceId, messageId);
+    if (!locked.ok) return locked;
+    const result = await applyMessageTransition(tx, {
+      workspaceId,
+      messageId,
+      event: "cancel",
+      actor: "user",
+      actorUserId,
+    });
+    return result.ok ? { ok: true } : { ok: false, error: "not_waiting" };
+  });
+}

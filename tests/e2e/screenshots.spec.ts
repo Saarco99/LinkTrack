@@ -59,8 +59,8 @@ async function prepareReview(page: Page, trackTitle: string): Promise<void> {
   await page.getByRole("button", { name: "Create campaign" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
 
-  await page.getByLabel("Mara Example").check();
-  await page.getByLabel("Ines Example").check();
+  await page.getByLabel("Mara Example", { exact: true }).check();
+  await page.getByLabel("Ines Example", { exact: true }).check();
   await page.getByRole("button", { name: "Add 2 contacts" }).click();
   await page.getByRole("link", { name: "Next: write the message" }).click();
 

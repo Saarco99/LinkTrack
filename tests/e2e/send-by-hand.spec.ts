@@ -1,0 +1,217 @@
+import { randomBytes } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "./config";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+test.skip(
+  !canReachDatabase,
+  "set E2E_DATABASE_URL and E2E_AUTH_SECRET to the external instance's database and secret",
+);
+
+// Fictional people and example.com addresses only (CLAUDE.md §9). SoundCloud
+// itself is never loaded: requests to it are answered by the test.
+
+interface Seeded {
+  suffix: string;
+  trackTitle: string;
+  maraProfile: string;
+}
+
+/**
+ * Mara can be reached by email and on SoundCloud. Theo got the track by email
+ * in an earlier campaign. The mail account is written directly; nothing is
+ * sent by email here because the worker does not run in this suite.
+ */
+async function seed(workspaceId: string): Promise<Seeded> {
+  const suffix = randomBytes(4).toString("hex");
+  const trackTitle = `Tidal Lines ${suffix}`;
+  const maraProfile = `https://soundcloud.com/mara-sample-${suffix}`;
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(
+      `insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')
+       on conflict do nothing`,
+      [workspaceId],
+    );
+    const trackRow = await pool.query<{ id: string }>(
+      `insert into track (workspace_id, title) values ($1, $2) returning id`,
+      [workspaceId, trackTitle],
+    );
+    const trackId = trackRow.rows[0]?.id;
+    await pool.query(
+      `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host,
+         smtp_port, smtp_security, smtp_username, credentials_encrypted)
+       values ($1, $2, 'Nova Lights', 'nova@example.com', 'smtp.example.com', 587, 'starttls',
+         'nova@example.com', 'not-used-by-this-spec')`,
+      [workspaceId, `Studio ${suffix}`],
+    );
+    await pool.query(
+      `insert into contact (workspace_id, name, email, email_normalized, soundcloud_url,
+         soundcloud_url_normalized)
+       values ($1, $2, $3, $3, $4, $4)`,
+      [workspaceId, `Mara Sample ${suffix}`, `mara-${suffix}@example.com`, maraProfile],
+    );
+    const theo = await pool.query<{ id: string }>(
+      `insert into contact (workspace_id, name, email, email_normalized)
+       values ($1, $2, $3, $3) returning id`,
+      [workspaceId, `Theo Sample ${suffix}`, `theo-${suffix}@example.com`],
+    );
+    const earlier = await pool.query<{ id: string }>(
+      `insert into campaign (workspace_id, track_id, name, link_expiry_days, status)
+       values ($1, $2, $3, 30, 'active') returning id`,
+      [workspaceId, trackId, `First push ${suffix}`],
+    );
+    const recipient = await pool.query<{ id: string }>(
+      `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
+       values ($1, $2, $3, 'email') returning id`,
+      [workspaceId, earlier.rows[0]?.id, theo.rows[0]?.id],
+    );
+    await pool.query(
+      `insert into message (workspace_id, campaign_recipient_id, to_address, subject, body,
+         state, sent_at)
+       values ($1, $2, $3, 'Tidal Lines', 'Hi Theo', 'sent', '2026-12-03T10:00:00Z')`,
+      [workspaceId, recipient.rows[0]?.id, `theo-${suffix}@example.com`],
+    );
+  } finally {
+    await pool.end();
+  }
+  return { suffix, trackTitle, maraProfile };
+}
+
+async function stateOf(workspaceId: string, name: string, channel: string): Promise<string> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    const result = await pool.query<{ state: string }>(
+      `select m.state from message m
+       join campaign_recipient cr on cr.workspace_id = m.workspace_id
+         and cr.id = m.campaign_recipient_id
+       join contact c on c.workspace_id = cr.workspace_id and c.id = cr.contact_id
+       join campaign cp on cp.workspace_id = cr.workspace_id and cp.id = cr.campaign_id
+       where m.workspace_id = $1 and c.name = $2 and cr.channel = $3
+         and cp.name like 'Promo %'`,
+      [workspaceId, name, channel],
+    );
+    return result.rows[0]?.state ?? "missing";
+  } finally {
+    await pool.end();
+  }
+}
+
+test("an artist sends one contact the track by email and by hand on SoundCloud", async ({
+  page,
+  context,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle, maraProfile } = await seed(workspaceId);
+  const mara = `Mara Sample ${suffix}`;
+  const theo = `Theo Sample ${suffix}`;
+
+  await page.goto("/campaigns/new");
+  await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
+  await page
+    .getByLabel("Track", { exact: true })
+    .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+  await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
+  await page.getByRole("button", { name: "Create campaign" }).click();
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
+
+  // Recipients: one contact on two channels; a warning that never blocks.
+  await page.getByLabel("Search").fill(suffix);
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(
+    page.getByText("Already got this track by Email on Dec 3, 2026. You can still add them."),
+  ).toBeVisible();
+  await page.getByLabel(theo, { exact: true }).check();
+  await page.getByLabel(mara, { exact: true }).check();
+  await expect(page.getByLabel(`Email for ${mara}`)).toBeChecked();
+  await page.getByLabel(`SoundCloud for ${mara}`).check();
+  await page.getByRole("button", { name: "Add 2 contacts" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "In this campaign (3)" })).toBeVisible();
+  // Every channel Mara has is now in the campaign.
+  await expect(page.getByLabel(mara, { exact: true })).toBeDisabled();
+
+  await page.getByRole("link", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Save and write 3 messages" }).click();
+  await page.getByRole("link", { name: "Review messages" }).first().click();
+  const soundcloudCard = page.getByRole("article", { name: `${mara} · SoundCloud` });
+  await expect(soundcloudCard).toContainText("/l/••••••••");
+  await expect(soundcloudCard).not.toContainText("Subject");
+  await page.getByRole("button", { name: "Approve and send all 3 messages" }).click();
+
+  // Email joins the paced queue (the worker does not run here); SoundCloud waits for the artist.
+  await expect(
+    page.getByRole("article", { name: `${mara} · Email` }).getByText("Waiting to send", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const byHand = page.getByRole("region", { name: "Send by hand" });
+  await expect(byHand).toContainText("1 SoundCloud or Trackstack message is approved");
+  expect(await stateOf(workspaceId, mara, "email")).toBe("queued");
+  expect(await stateOf(workspaceId, mara, "soundcloud")).toBe("awaiting_manual");
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Send by hand" })).toContainText(
+    "1 message waits for you",
+  );
+  await page.getByRole("link", { name: "Open the list" }).click();
+  await expect(page).toHaveURL(/\/sent\/queue$/);
+
+  // On a phone the list fits the screen.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const item = page.getByRole("article", { name: mara });
+  await expect(item).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: test.info().outputPath("send-by-hand-phone.png"), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // Marking as sent before copying is refused: what goes out must carry the link.
+  await page.keyboard.press("s");
+  await expect(item).toContainText("Copy the message first");
+
+  // Without a clipboard, the text is shown selected to copy by hand.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+  });
+  await page.keyboard.press("c");
+  const copied = item.getByLabel("The message to send, with their private link");
+  await expect(copied).toBeFocused();
+  await expect(copied).toHaveValue(/\/l\/[A-Za-z0-9_-]{22}\n/);
+  await expect(item).toContainText("Copying didn't work here.");
+
+  // With the clipboard, the copy lands there.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.reload();
+  await expect(item).toContainText("You copied this before.");
+  await page.keyboard.press("c");
+  await expect(item).toContainText("Copied. Paste it in a SoundCloud message to them.");
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  expect(clipboard).toMatch(/\/l\/[A-Za-z0-9_-]{22}\n/);
+  expect(clipboard).toMatch(/Not for you\? Let me know here:\n.*\/l\/[A-Za-z0-9_-]{22}\/opt-out/);
+  await expect(
+    page.getByRole("status").filter({ hasText: `Message for ${mara} copied.` }),
+  ).toBeAttached();
+
+  // Open profile: a new tab on the contact's SoundCloud page, answered locally.
+  await context.route("https://soundcloud.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Profile</title>" }),
+  );
+  const popupPromise = page.waitForEvent("popup");
+  await item.getByRole("link", { name: /Open SoundCloud profile/ }).click();
+  const popup = await popupPromise;
+  expect(popup.url()).toBe(maraProfile);
+  await popup.close();
+
+  await page.keyboard.press("s");
+  await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toContain(
+    "All done.",
+  );
+  await expect(
+    page.getByRole("status").filter({ hasText: `${mara} marked as sent.` }),
+  ).toBeAttached();
+  expect(await stateOf(workspaceId, mara, "soundcloud")).toBe("sent");
+});

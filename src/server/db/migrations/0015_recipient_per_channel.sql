@@ -1,0 +1,2 @@
+ALTER TABLE "campaign_recipient" DROP CONSTRAINT "campaign_recipient_campaign_id_contact_id_key";--> statement-breakpoint
+ALTER TABLE "campaign_recipient" ADD CONSTRAINT "campaign_recipient_campaign_id_contact_id_channel_key" UNIQUE("campaign_id","contact_id","channel");

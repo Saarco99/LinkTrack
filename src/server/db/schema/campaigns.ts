@@ -118,8 +118,13 @@ export const campaignRecipient = pgTable(
   },
   (table) => [
     unique("campaign_recipient_workspace_id_id_key").on(table.workspaceId, table.id),
-    // One channel per contact per campaign, so nobody gets the same track twice.
-    unique("campaign_recipient_campaign_id_contact_id_key").on(table.campaignId, table.contactId),
+    // A contact can get the campaign once per channel (email, SoundCloud,
+    // Trackstack); each channel has its own listening link and stats.
+    unique("campaign_recipient_campaign_id_contact_id_channel_key").on(
+      table.campaignId,
+      table.contactId,
+      table.channel,
+    ),
     foreignKey({
       name: "campaign_recipient_campaign_fk",
       columns: [table.workspaceId, table.campaignId],

@@ -404,7 +404,7 @@ async function recentSends(
 }
 
 /** The recipient's listening link: created with the first send, reused after. */
-async function ensureListenLink(
+export async function ensureListenLink(
   tx: Executor,
   workspaceId: string,
   campaignRecipientId: string,
@@ -427,7 +427,8 @@ async function ensureListenLink(
   return link.id;
 }
 
-async function markContacted(
+/** Sets the contact's last-contacted time when one of their messages went out. */
+export async function markContacted(
   tx: Executor,
   workspaceId: string,
   messageId: string,

@@ -21,6 +21,8 @@ export interface HomeSummary {
   campaigns: number;
   /** Written messages the artist has not approved yet. */
   awaitingApproval: number;
+  /** Approved SoundCloud and Trackstack messages the artist still has to send by hand. */
+  awaitingManual: number;
   /** Recipients who pressed play at least once. */
   listeners: number;
   hasWrittenMessage: boolean;
@@ -46,6 +48,7 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     contacts,
     campaigns,
     awaitingApproval,
+    awaitingManual,
     listeners,
     accounts,
     writtenMessages,
@@ -59,6 +62,11 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
       and(eq(campaign.workspaceId, workspaceId), isNull(campaign.archivedAt)),
     ),
     database.$count(message, and(eq(message.workspaceId, workspaceId), eq(message.state, "draft"))),
+    // Only assisted channels ever reach this state (ADR-0003 §4).
+    database.$count(
+      message,
+      and(eq(message.workspaceId, workspaceId), eq(message.state, "awaiting_manual")),
+    ),
     database.$count(
       listenLink,
       and(eq(listenLink.workspaceId, workspaceId), gt(listenLink.plays, 0)),
@@ -92,6 +100,7 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     contacts,
     campaigns,
     awaitingApproval,
+    awaitingManual,
     listeners,
     hasWrittenMessage: writtenMessages > 0,
     hasSentMessage: sentMessages > 0,

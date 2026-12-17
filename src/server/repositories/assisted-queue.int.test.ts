@@ -1,0 +1,358 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, eq } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import {
+  deleteMessages,
+  MAILPIT_SMTP_HOST,
+  MAILPIT_SMTP_PORT,
+  waitForMessage,
+} from "@tests/support/mailpit";
+import { EmailSmtpAdapter } from "@/server/channels/email-smtp";
+import { encrypt } from "@/server/crypto/encryption";
+import { hashListenToken } from "@/server/crypto/tokens";
+import { db } from "@/server/db/client";
+import {
+  channelAccount,
+  contact,
+  listenLink,
+  listenLinkToken,
+  message,
+  messageTransition,
+  track,
+  user,
+  workspaceMember,
+} from "@/server/db/schema";
+import { parseContactInput } from "@/server/domain/contacts/contact-input";
+import { copyAssistedMessage } from "@/server/services/assisted-queue";
+import { sendNextEmail } from "@/server/services/sending";
+import { recordOptOut } from "@/server/services/suppression";
+import { saveArtistProfile } from "./artist-profile";
+import {
+  countAssistedQueue,
+  listAssistedQueue,
+  markAssistedSent,
+  removeFromAssistedQueue,
+} from "./assisted-queue";
+import {
+  addRecipientChannels,
+  approveMessages,
+  createCampaign,
+  listCampaignRecipients,
+  saveCampaignTemplate,
+} from "./campaigns";
+import { createContact } from "./contacts";
+import { createDueFollowUpDrafts } from "./follow-ups";
+import { getHomeSummary } from "./home";
+import { findListenLinkByTokenHash } from "./listen-links";
+
+// Fictional people and example.com addresses only (CLAUDE.md §9).
+
+const APP_URL = "http://localhost:3000";
+const TEMPLATE = {
+  subject: "New track for {{first_name}}",
+  body: "Hi {{first_name}},\n\n{{track}} is yours to hear first:\n{{listen_link}}\n\n{{artist}}",
+};
+const DAY_MS = 24 * 60 * 60 * 1000;
+const mailpitIds: string[] = [];
+afterAll(() => deleteMessages(mailpitIds));
+
+async function contactIn(workspaceId: string, fields: Record<string, unknown>): Promise<string> {
+  const parsed = parseContactInput(fields);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const saved = await createContact(workspaceId, parsed.contact);
+  if (!saved.ok) throw new Error(saved.error);
+  return saved.id;
+}
+
+/** A campaign with Mara on email and SoundCloud, both approved. */
+async function setup(address = "mara@example.com") {
+  const workspaceId = await createWorkspace();
+  const [owner] = await db()
+    .insert(user)
+    .values({ name: "Nova Lights", email: `owner-${randomUUID()}@example.com` })
+    .returning({ id: user.id });
+  if (!owner) throw new Error("no user");
+  await db().insert(workspaceMember).values({ workspaceId, userId: owner.id, role: "owner" });
+  await saveArtistProfile(workspaceId, {
+    displayName: "Nova Lights",
+    bio: undefined,
+    signature: undefined,
+    links: {},
+  });
+  const [trackRow] = await db()
+    .insert(track)
+    .values({ workspaceId, title: "Night Drive" })
+    .returning({ id: track.id });
+  if (!trackRow) throw new Error("no track");
+  const accountId = await createChannelAccount(
+    workspaceId,
+    encrypt("credentials", JSON.stringify({ smtpPassword: "mailpit-accepts-any-password" })),
+  );
+  const created = await createCampaign(
+    workspaceId,
+    {
+      name: "Night Drive promo",
+      trackId: trackRow.id,
+      channelAccountId: accountId,
+      linkExpiryDays: 30,
+      allowDownload: false,
+    },
+    owner.id,
+  );
+  if (!created.ok) throw new Error(created.field);
+  const campaignId = created.id;
+  const mara = await contactIn(workspaceId, {
+    name: "Mara Example",
+    email: address,
+    soundcloudUrl: "mara-example",
+  });
+  await addRecipientChannels(
+    workspaceId,
+    campaignId,
+    [
+      { contactId: mara, channel: "email" },
+      { contactId: mara, channel: "soundcloud" },
+    ],
+    owner.id,
+  );
+  await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+  await approveMessages(workspaceId, campaignId, null, owner.id);
+  const recipients = await listCampaignRecipients(workspaceId, campaignId);
+  const soundcloud = recipients.find((row) => row.channel === "soundcloud");
+  const email = recipients.find((row) => row.channel === "email");
+  if (!soundcloud || !email) throw new Error("recipients missing");
+  return { workspaceId, userId: owner.id, accountId, campaignId, mara, soundcloud, email };
+}
+
+async function stateOf(messageId: string) {
+  const [row] = await db()
+    .select({ state: message.state, sentAt: message.sentAt, errorCode: message.errorCode })
+    .from(message)
+    .where(eq(message.id, messageId));
+  return row;
+}
+
+function tokenIn(text: string): string {
+  const match = /\/l\/([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])/.exec(text);
+  if (!match?.[1]) throw new Error("no listening link in the copied text");
+  return match[1];
+}
+
+describe("assisted queue", () => {
+  it("lists only the workspace's SoundCloud and Trackstack messages waiting for the artist", async () => {
+    const { workspaceId, campaignId, mara, soundcloud } = await setup();
+
+    expect(await listAssistedQueue(workspaceId)).toEqual([
+      expect.objectContaining({
+        messageId: soundcloud.messageId,
+        campaignId,
+        contactId: mara,
+        name: "Mara Example",
+        channel: "soundcloud",
+        kind: "initial",
+        profileUrl: "https://soundcloud.com/mara-example",
+        copied: false,
+        notContactable: null,
+      }),
+    ]);
+    expect((await listAssistedQueue(workspaceId))[0]?.body).toContain("{{listen_link}}");
+    expect(await countAssistedQueue(workspaceId)).toBe(1);
+    expect(await countAssistedQueue(workspaceId, { campaignId })).toBe(1);
+    expect((await getHomeSummary(workspaceId)).awaitingManual).toBe(1);
+    expect(await countAssistedQueue(workspaceId, { campaignId: randomUUID() })).toBe(0);
+
+    const other = await createWorkspace();
+    expect(await listAssistedQueue(other)).toEqual([]);
+    expect(await countAssistedQueue(other)).toBe(0);
+    expect(await copyAssistedMessage(other, soundcloud.messageId, { appUrl: APP_URL })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  it("sends the email through the send job and leaves the SoundCloud message to the artist", async () => {
+    const address = `mara-${randomUUID()}@example.com`;
+    const { workspaceId, accountId, soundcloud, email } = await setup(address);
+    await db()
+      .update(channelAccount)
+      .set({ smtpHost: MAILPIT_SMTP_HOST, smtpPort: MAILPIT_SMTP_PORT, smtpSecurity: "none" })
+      .where(eq(channelAccount.id, accountId));
+    const deps = {
+      now: () => new Date(),
+      random: () => 0,
+      appUrl: APP_URL,
+      adapterFor: (account: ConstructorParameters<typeof EmailSmtpAdapter>[0]) =>
+        new EmailSmtpAdapter(account),
+    };
+
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    const caught = await waitForMessage(`to:"${address}"`);
+    mailpitIds.push(caught.id);
+    expect(caught.text).toContain("Hi Mara,");
+    expect(await stateOf(email.messageId)).toMatchObject({ state: "sent" });
+    // Nothing else is queued for the account: the SoundCloud message waits for the artist.
+    await db()
+      .update(channelAccount)
+      .set({ nextSendAt: null })
+      .where(eq(channelAccount.id, accountId));
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "idle" });
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "awaiting_manual" });
+  });
+
+  it("issues a token for the message on every copy and marks it sent", async () => {
+    const { workspaceId, userId, mara, soundcloud, email } = await setup();
+
+    // Without a copy, what went out could not carry the private link.
+    expect(await markAssistedSent(workspaceId, soundcloud.messageId, userId)).toEqual({
+      ok: false,
+      error: "not_copied",
+    });
+    // Email goes out through the send job, never through this list.
+    expect(await copyAssistedMessage(workspaceId, email.messageId, { appUrl: APP_URL })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+
+    const first = await copyAssistedMessage(workspaceId, soundcloud.messageId, {
+      appUrl: APP_URL,
+    });
+    if (!first.ok) throw new Error(first.error);
+    const token = tokenIn(first.text);
+    expect(first.text).toContain("Hi Mara,");
+    expect(first.text).toContain(`${APP_URL}/l/${token}\n`);
+    expect(first.text).toContain(`${APP_URL}/l/${token}/opt-out`);
+    expect(first.profileUrl).toBe("https://soundcloud.com/mara-example");
+
+    const link = await findListenLinkByTokenHash(hashListenToken(token));
+    expect(link?.campaignRecipientId).toBe(soundcloud.recipientId);
+    expect(link?.expiresAt).toBeInstanceOf(Date);
+    expect((await listAssistedQueue(workspaceId))[0]?.copied).toBe(true);
+
+    // A second copy adds a token; the first one keeps working and the expiry stays.
+    const second = await copyAssistedMessage(workspaceId, soundcloud.messageId, {
+      appUrl: APP_URL,
+    });
+    if (!second.ok) throw new Error(second.error);
+    expect(tokenIn(second.text)).not.toBe(token);
+    const tokens = await db()
+      .select({ messageId: listenLinkToken.messageId, hash: listenLinkToken.tokenHash })
+      .from(listenLinkToken)
+      .where(eq(listenLinkToken.workspaceId, workspaceId))
+      .orderBy(asc(listenLinkToken.issuedAt));
+    expect(tokens.map((row) => row.messageId)).toEqual([
+      soundcloud.messageId,
+      soundcloud.messageId,
+    ]);
+    // Only hashes are stored.
+    expect(tokens.map((row) => row.hash)).not.toContain(token);
+    expect((await findListenLinkByTokenHash(hashListenToken(token)))?.expiresAt).toEqual(
+      link?.expiresAt,
+    );
+
+    expect(await markAssistedSent(workspaceId, soundcloud.messageId, userId)).toEqual({
+      ok: true,
+    });
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "sent" });
+    expect((await stateOf(soundcloud.messageId))?.sentAt).toBeInstanceOf(Date);
+    expect(
+      await db()
+        .select({ from: messageTransition.fromState, actor: messageTransition.actorKind })
+        .from(messageTransition)
+        .where(
+          and(
+            eq(messageTransition.messageId, soundcloud.messageId),
+            eq(messageTransition.toState, "sent"),
+          ),
+        ),
+    ).toEqual([{ from: "awaiting_manual", actor: "user" }]);
+    const [contacted] = await db()
+      .select({ lastContactedAt: contact.lastContactedAt })
+      .from(contact)
+      .where(eq(contact.id, mara));
+    expect(contacted?.lastContactedAt).toBeInstanceOf(Date);
+    expect(await countAssistedQueue(workspaceId)).toBe(0);
+    expect(await markAssistedSent(workspaceId, soundcloud.messageId, userId)).toEqual({
+      ok: false,
+      error: "not_waiting",
+    });
+  });
+
+  it("takes a message off the list when the person opted out, before copy or before sent", async () => {
+    const { workspaceId, userId, mara, soundcloud } = await setup();
+    await recordOptOut(workspaceId, mara, { source: "manual", actor: { kind: "user", userId } });
+
+    expect((await listAssistedQueue(workspaceId))[0]?.notContactable).toBe("opted_out");
+    expect(
+      await copyAssistedMessage(workspaceId, soundcloud.messageId, { appUrl: APP_URL }),
+    ).toEqual({ ok: false, error: "opted_out" });
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "cancelled" });
+    expect(
+      await db()
+        .select({ id: listenLinkToken.id })
+        .from(listenLinkToken)
+        .where(eq(listenLinkToken.workspaceId, workspaceId)),
+    ).toEqual([]);
+
+    // Copied first, then the person asked to stop: marking it sent is refused.
+    const again = await setup();
+    const copied = await copyAssistedMessage(again.workspaceId, again.soundcloud.messageId, {
+      appUrl: APP_URL,
+    });
+    expect(copied.ok).toBe(true);
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, again.mara));
+    expect(
+      await markAssistedSent(again.workspaceId, again.soundcloud.messageId, again.userId),
+    ).toEqual({ ok: false, error: "do_not_contact" });
+    expect(await stateOf(again.soundcloud.messageId)).toMatchObject({ state: "cancelled" });
+  });
+
+  it("drops a follow-up on copy once the person listened", async () => {
+    const { workspaceId, userId, campaignId, soundcloud } = await setup();
+    const copied = await copyAssistedMessage(workspaceId, soundcloud.messageId, {
+      appUrl: APP_URL,
+    });
+    expect(copied.ok).toBe(true);
+    await markAssistedSent(workspaceId, soundcloud.messageId, userId);
+
+    const run = await createDueFollowUpDrafts(workspaceId, {
+      bodyTemplate: "Hi {{first_name}}, did you get a chance to listen?\n{{listen_link}}",
+      subjectPrefix: "Re: ",
+      now: new Date(Date.now() + 8 * DAY_MS),
+    });
+    expect(run.created).toBe(1);
+    const followUp = (await listCampaignRecipients(workspaceId, campaignId)).find(
+      (row) => row.kind === "follow_up",
+    );
+    if (!followUp) throw new Error("no follow-up draft");
+    expect(followUp).toMatchObject({ channel: "soundcloud", subject: null });
+    expect(await approveMessages(workspaceId, campaignId, [followUp.messageId], userId)).toEqual({
+      approved: 1,
+    });
+    expect(await stateOf(followUp.messageId)).toMatchObject({ state: "awaiting_manual" });
+
+    await db()
+      .update(listenLink)
+      .set({ firstViewedAt: new Date() })
+      .where(eq(listenLink.campaignRecipientId, soundcloud.recipientId));
+    expect(await copyAssistedMessage(workspaceId, followUp.messageId, { appUrl: APP_URL })).toEqual(
+      { ok: false, error: "follow_up_not_needed" },
+    );
+    expect(await stateOf(followUp.messageId)).toMatchObject({
+      state: "cancelled",
+      errorCode: "follow_up_not_needed",
+    });
+  });
+
+  it("removes a message from the list without sending it", async () => {
+    const { workspaceId, userId, soundcloud } = await setup();
+    expect(
+      await removeFromAssistedQueue(await createWorkspace(), soundcloud.messageId, userId),
+    ).toEqual({ ok: false, error: "not_found" });
+    expect(await removeFromAssistedQueue(workspaceId, soundcloud.messageId, userId)).toEqual({
+      ok: true,
+    });
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "cancelled" });
+    expect(await countAssistedQueue(workspaceId)).toBe(0);
+  });
+});
