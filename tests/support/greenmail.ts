@@ -31,3 +31,22 @@ export async function deliverToGreenMail(mail: {
     transport.close();
   }
 }
+
+/**
+ * Delivers a ready-made email, as a mail server's bounce report would
+ * arrive: the source goes in as it is, headers and MIME parts included.
+ */
+export async function deliverRawToGreenMail(to: string, raw: string): Promise<void> {
+  const transport = createTransport({
+    host: GREENMAIL_HOST,
+    port: GREENMAIL_SMTP_PORT,
+    secure: false,
+    ignoreTLS: true,
+  });
+  try {
+    // Bounce reports have an empty envelope sender (RFC 3464 §2).
+    await transport.sendMail({ envelope: { from: "", to: [to] }, raw });
+  } finally {
+    transport.close();
+  }
+}

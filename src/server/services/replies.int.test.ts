@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
-import { deliverToGreenMail, GREENMAIL_HOST, GREENMAIL_IMAP_PORT } from "@tests/support/greenmail";
+import {
+  deliverRawToGreenMail,
+  deliverToGreenMail,
+  GREENMAIL_HOST,
+  GREENMAIL_IMAP_PORT,
+} from "@tests/support/greenmail";
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import { channelAccount, contact, message, reply, track, user } from "@/server/db/schema";
@@ -107,6 +112,76 @@ async function setup() {
   };
 }
 
+/** A standard delivery report (RFC 3464), as a relay sends it back. */
+function bounceReport(input: {
+  to: string;
+  failed: string;
+  status: string;
+  action?: "failed" | "delayed";
+  returnedMessageId?: string;
+}): string {
+  const boundary = `dsn-${randomUUID()}`;
+  const returned = input.returnedMessageId
+    ? [
+        `--${boundary}`,
+        "Content-Type: text/rfc822-headers",
+        "",
+        `From: Nova Lights <${input.to}>`,
+        `To: ${input.failed}`,
+        "Subject: Night Drive",
+        `Message-ID: ${input.returnedMessageId}`,
+        "",
+      ]
+    : [];
+  return [
+    "From: Mail Delivery System <mailer-daemon@relay.example.com>",
+    `To: ${input.to}`,
+    "Subject: Undelivered Mail Returned to Sender",
+    `Message-ID: <dsn-${randomUUID()}@relay.example.com>`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/report; report-type=delivery-status; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=us-ascii",
+    "",
+    "Your message could not be delivered.",
+    "",
+    `--${boundary}`,
+    "Content-Type: message/delivery-status",
+    "",
+    "Reporting-MTA: dns; relay.example.com",
+    "",
+    `Final-Recipient: rfc822; ${input.failed}`,
+    `Action: ${input.action ?? "failed"}`,
+    `Status: ${input.status}`,
+    "",
+    ...returned,
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+async function bounceOf(messageId: string) {
+  const [row] = await db()
+    .select({
+      state: message.state,
+      bounceReason: message.bounceReason,
+      bounceStatus: message.bounceStatus,
+      bounced: message.bouncedAt,
+    })
+    .from(message)
+    .where(eq(message.id, messageId));
+  return row;
+}
+
+async function contactBouncedAt(email: string) {
+  const [row] = await db()
+    .select({ at: contact.emailBouncedAt })
+    .from(contact)
+    .where(eq(contact.emailNormalized, email));
+  return row?.at ?? null;
+}
+
 async function repliesFor(messageId: string) {
   return db()
     .select({ source: reply.source, snippet: reply.snippet, imapUid: reply.imapUid })
@@ -140,6 +215,7 @@ describe("reply detection over IMAP", () => {
       kind: "synced",
       read: 2,
       found: 1,
+      bounced: 0,
     });
     expect(await repliesFor(messageId)).toEqual([
       { source: "imap", snippet: "Love it, playing it Saturday!", imapUid: expect.any(Number) },
@@ -156,6 +232,7 @@ describe("reply detection over IMAP", () => {
       kind: "synced",
       read: 0,
       found: 0,
+      bounced: 0,
     });
   });
 
@@ -166,5 +243,56 @@ describe("reply detection over IMAP", () => {
     expect(await repliesFor(messageId)).toEqual([
       { source: "manual", snippet: null, imapUid: null },
     ]);
+  });
+
+  it("records a bounce report for a promo, never as a reply", async () => {
+    const { workspaceId, accountId, inbox, mara, messageId, smtpMessageId } = await setup();
+    await deliverRawToGreenMail(
+      inbox,
+      bounceReport({ to: inbox, failed: mara, status: "5.1.1", returnedMessageId: smtpMessageId }),
+    );
+
+    expect(await syncReplies(workspaceId, accountId)).toEqual({
+      kind: "synced",
+      read: 1,
+      found: 0,
+      bounced: 1,
+    });
+    expect(await bounceOf(messageId)).toEqual({
+      state: "sent",
+      bounceReason: "address_unknown",
+      bounceStatus: "5.1.1",
+      bounced: expect.any(Date),
+    });
+    expect(await repliesFor(messageId)).toEqual([]);
+    expect(await contactBouncedAt(mara)).toEqual(expect.any(Date));
+  });
+
+  it("matches a report without the Message-ID by the only promo sent to that address", async () => {
+    const { workspaceId, accountId, inbox, mara, messageId } = await setup();
+    await deliverRawToGreenMail(inbox, bounceReport({ to: inbox, failed: mara, status: "5.2.2" }));
+
+    expect(await syncReplies(workspaceId, accountId)).toMatchObject({ bounced: 1 });
+    expect(await bounceOf(messageId)).toMatchObject({ bounceReason: "mailbox_full" });
+    // A full mailbox is not an address that does not exist.
+    expect(await contactBouncedAt(mara)).toBeNull();
+  });
+
+  it("ignores a delay warning: only a final failure is a bounce", async () => {
+    const { workspaceId, accountId, inbox, mara, messageId, smtpMessageId } = await setup();
+    await deliverRawToGreenMail(
+      inbox,
+      bounceReport({
+        to: inbox,
+        failed: mara,
+        status: "4.4.7",
+        action: "delayed",
+        returnedMessageId: smtpMessageId,
+      }),
+    );
+
+    expect(await syncReplies(workspaceId, accountId)).toMatchObject({ found: 0, bounced: 0 });
+    expect(await bounceOf(messageId)).toMatchObject({ bounceReason: null, bounced: null });
+    expect(await repliesFor(messageId)).toEqual([]);
   });
 });

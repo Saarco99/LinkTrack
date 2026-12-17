@@ -1,5 +1,7 @@
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from "imapflow";
+import type { BounceHeaders } from "@/server/domain/bounces";
 import type { MailServerSettings } from "@/server/domain/email-account";
+import { parseFields } from "@/server/domain/mime";
 import { REPLY_BATCH_SIZE, type SyncPlan } from "@/server/domain/replies";
 import {
   connectionFailureOf,
@@ -74,8 +76,11 @@ const SYNC_TIMEOUTS: ImapTimeouts = {
   socketTimeout: 60_000,
 };
 
-/** The headers reply detection needs from one email. Nothing else is read. */
-export interface IncomingHeaders {
+/**
+ * The headers reply and bounce detection need from one email. Nothing else
+ * is read, and none of it is stored or logged.
+ */
+export interface IncomingHeaders extends BounceHeaders {
   uid: number;
   messageId: string | null;
   inReplyTo: string | null;
@@ -92,6 +97,8 @@ export interface ReplyMailbox {
   headers(plan: SyncPlan): Promise<IncomingHeaders[]>;
   /** The plain-text part of one email, decoded to UTF-8; null without one. */
   text(uid: number): Promise<string | null>;
+  /** The start of one email's raw source, for reading a bounce report; null when gone. */
+  source(uid: number): Promise<string | null>;
   close(): Promise<void>;
 }
 
@@ -100,6 +107,9 @@ export type OpenMailboxResult =
 
 // Only the start of a reply becomes the preview, so the rest is never fetched.
 const TEXT_MAX_BYTES = 64 * 1024;
+// A bounce report's status and returned headers come before the returned
+// message's body, which may be long; the reader copes with a cut message.
+const SOURCE_MAX_BYTES = 128 * 1024;
 
 /** Opens the mailbox read-only: reply detection never changes flags or moves mail. */
 export async function openReplyMailbox(
@@ -144,7 +154,11 @@ class ImapReplyMailbox implements ReplyMailbox {
     const rows: IncomingHeaders[] = [];
     for await (const message of this.client.fetch(
       batch.join(","),
-      { uid: true, envelope: true, headers: ["references"] },
+      {
+        uid: true,
+        envelope: true,
+        headers: ["references", "content-type", "x-failed-recipients"],
+      },
       { uid: true },
     )) {
       rows.push(headersOf(message));
@@ -171,6 +185,16 @@ class ImapReplyMailbox implements ReplyMailbox {
     return Buffer.concat(chunks).toString("utf8");
   }
 
+  async source(uid: number): Promise<string | null> {
+    const message = await this.client.fetchOne(
+      String(uid),
+      { uid: true, source: { maxLength: SOURCE_MAX_BYTES } },
+      { uid: true },
+    );
+    if (!message || !message.source) return null;
+    return message.source.toString("utf8");
+  }
+
   async close(): Promise<void> {
     try {
       await this.client.logout();
@@ -181,15 +205,17 @@ class ImapReplyMailbox implements ReplyMailbox {
 }
 
 function headersOf(message: FetchMessageObject): IncomingHeaders {
-  const raw = message.headers?.toString("utf8") ?? "";
-  // Unfold continuation lines (RFC 5322 §2.2.3) before reading the value.
-  const references = /^references:\s*(.*)$/im.exec(raw.replace(/\r?\n[ \t]+/g, " "))?.[1];
+  const fields = parseFields(message.headers?.toString("utf8") ?? "");
   return {
     uid: message.uid,
     messageId: message.envelope?.messageId ?? null,
     inReplyTo: message.envelope?.inReplyTo ?? null,
-    references: references?.trim() || null,
+    references: fields.get("references") || null,
     date: dateOf(message.envelope?.date),
+    from: message.envelope?.from?.[0]?.address ?? null,
+    subject: message.envelope?.subject ?? null,
+    contentType: fields.get("content-type") || null,
+    xFailedRecipients: fields.get("x-failed-recipients") || null,
   };
 }
 
