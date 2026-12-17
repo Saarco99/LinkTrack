@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Uploaded tracks play again when LinkTrack runs with `pnpm start`: the standalone server changed its working directory, so the default `UPLOADS_DIR` pointed inside the build and every upload looked missing. Docker was not affected.
+- Waveforms of loud, mastered tracks no longer draw as one solid block. They are computed from loudness on a decibel scale, and small changes between neighbouring bars are magnified, so phrases and drops show as curves in the pixel style. Older waveforms are redrawn once when the artist opens the track page.
+- The mini player is one slim bar that no longer covers buttons in the middle of the page, and pages leave room for it at the bottom. Its previous, next, skip and volume icons point the right way, previous and next show only with a queue, and phones get no volume bar (iOS ignores volume set by a web page).
+- `pnpm worker:dev` starts again: server code imported next-intl's React entry, which the worker cannot load.
 - "Listened to the end" and listen depth now come from the time a recipient actually heard, not from where the playhead was. Dragging the playhead to the end no longer counts; "listened to the end" needs 90 % of the track heard, and the server drops depth claims that the recorded listening time does not support.
 - Plainer results wording: "Opened the link" (the private listening link, not the email), "How much they heard" and "To the end". The Sent page hides the download count for recipients whose link does not allow downloads.
 - Opening an email confirmation link no longer signs the artist in. They sign in next, so an account with two-factor authentication is always asked for its code.
