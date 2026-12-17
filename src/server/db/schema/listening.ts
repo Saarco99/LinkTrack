@@ -42,6 +42,11 @@ export const listenLink = pgTable(
     maxDepthPercent: smallint().notNull().default(0),
     listenedMs: bigint({ mode: "number" }).notNull().default(0),
     completedAt: timestamp({ withTimezone: true }),
+    /**
+     * First press on the link to the track on SoundCloud. It counts as an open,
+     * never as a play: what happens on soundcloud.com is not visible here.
+     */
+    soundcloudOpenedAt: timestamp({ withTimezone: true }),
     downloads: integer().notNull().default(0),
     ...timestamps,
   },
@@ -139,6 +144,7 @@ export const listenEventType = pgEnum("listen_event_type", [
   "complete",
   "download",
   "feedback",
+  "soundcloud_open",
 ]);
 
 export const listenEvent = pgTable(
@@ -157,12 +163,13 @@ export const listenEvent = pgTable(
       columns: [table.workspaceId, table.listenSessionId],
       foreignColumns: [listenSession.workspaceId, listenSession.id],
     }).onDelete("cascade"),
-    // Milestones count once per session; the database drops repeats.
+    // Milestones count once per session; the database drops repeats. Written
+    // as the events that may repeat, so a new once-per-session type needs no
+    // change here: Postgres cannot use an enum value in the transaction that
+    // adds it.
     uniqueIndex("listen_event_once_per_session_key")
       .on(table.listenSessionId, table.type)
-      .where(
-        sql`${table.type} in ('page_view', 'play_start', 'progress_25', 'progress_50', 'progress_75', 'complete')`,
-      ),
+      .where(sql`${table.type} not in ('download', 'feedback')`),
     index("listen_event_listen_session_id_created_at_idx").on(
       table.listenSessionId,
       table.createdAt,

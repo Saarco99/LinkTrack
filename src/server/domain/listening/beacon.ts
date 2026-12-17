@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { DEPTH_MILESTONES, DEPTH_TOLERANCE_RATIO, reachedDepthMilestones } from "./depth";
 
-/** Events a listening page reports. Each counts once per session. */
+/**
+ * Events a listening page reports. Each counts once per session.
+ * `soundcloud_open` is a press on the link to the track on SoundCloud: an
+ * open, never a play. LinkTrack cannot see what happens on soundcloud.com.
+ */
 export const LISTEN_MILESTONES = [
   "page_view",
   "play_start",
@@ -9,8 +13,16 @@ export const LISTEN_MILESTONES = [
   "progress_50",
   "progress_75",
   "complete",
+  "soundcloud_open",
 ] as const;
 export type ListenMilestone = (typeof LISTEN_MILESTONES)[number];
+
+/** Events that mean a person opened their link: the page, or the SoundCloud link. */
+export const OPEN_EVENTS = ["page_view", "soundcloud_open"] as const satisfies ListenMilestone[];
+
+export function isOpenEvent(event: ListenMilestone): boolean {
+  return (OPEN_EVENTS as readonly ListenMilestone[]).includes(event);
+}
 
 /** A session can never report more listening than a day of wall-clock time. */
 const MAX_LISTENED_MS = 24 * 60 * 60 * 1000;
@@ -63,7 +75,8 @@ const NEEDS_PLAY: ReadonlySet<ListenMilestone> = new Set(
 
 /**
  * Decides what a beacon may record (ADR-0002 §4–§6, ADR-0003 §5):
- * - a session starts only with a page view from a visible tab;
+ * - a session starts only with an open (a page view, or a press on the
+ *   SoundCloud link) from a visible tab;
  * - milestones count once per session, and progress or completion without a
  *   play start is an impossible sequence and is dropped;
  * - listened time only goes up, is refused when it exceeds the wall-clock time
@@ -80,7 +93,7 @@ export function planBeacon(
 ): BeaconPlan {
   const requested = new Set(beacon.events);
   const createSession = !context.sessionExists;
-  if (createSession && !(beacon.visible && requested.has("page_view"))) {
+  if (createSession && !(beacon.visible && OPEN_EVENTS.some((event) => requested.has(event)))) {
     return { accepted: false };
   }
 

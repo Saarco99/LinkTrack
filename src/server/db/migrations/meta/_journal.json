@@ -113,6 +113,13 @@
       "when": 1797482468679,
       "tag": "0015_recipient_per_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797484803523,
+      "tag": "0016_soundcloud_open_event",
+      "breakpoints": true
     }
   ]
 }

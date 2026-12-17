@@ -55,6 +55,21 @@ describe("planBeacon: sessions", () => {
     });
   });
 
+  it("starts a session on a press on the SoundCloud link from a visible tab", () => {
+    expect(
+      planBeacon({ visible: true, events: ["soundcloud_open"], listenedMs: 0 }, first),
+    ).toEqual({
+      accepted: true,
+      createSession: true,
+      newEvents: ["soundcloud_open"],
+      listenedMs: 0,
+      listenedDeltaMs: 0,
+    });
+    expect(
+      planBeacon({ visible: false, events: ["soundcloud_open"], listenedMs: 0 }, first),
+    ).toEqual({ accepted: false });
+  });
+
   it("keeps recording into an existing session after the tab was hidden", () => {
     const plan = planBeacon(
       { visible: false, events: [], listenedMs: 30_000 },
@@ -182,6 +197,35 @@ describe("planBeacon: listened time", () => {
     expect(planBeacon({ visible: true, events: [], listenedMs: 900_000 }, ctx)).toMatchObject({
       listenedMs: 330_000,
     });
+  });
+});
+
+describe("planBeacon: the SoundCloud link", () => {
+  it("records a press once per session", () => {
+    const plan = planBeacon(
+      { visible: true, events: ["soundcloud_open"], listenedMs: 0 },
+      context({ recorded: new Set(["page_view", "soundcloud_open"]) }),
+    );
+    expect(plan).toMatchObject({ accepted: true, newEvents: [] });
+  });
+
+  it("never turns a press into a play, listened time or depth", () => {
+    const plan = planBeacon(
+      {
+        visible: true,
+        events: ["soundcloud_open", "progress_25", "complete"],
+        listenedMs: 50_000,
+      },
+      context({ recorded: new Set(), sessionExists: false, now: at(60), trackDurationMs: 60_000 }),
+    );
+    expect(plan).toEqual({
+      accepted: true,
+      createSession: true,
+      newEvents: ["soundcloud_open"],
+      listenedMs: 0,
+      listenedDeltaMs: 0,
+    });
+    expect(depthPercent(["soundcloud_open"])).toBe(0);
   });
 });
 

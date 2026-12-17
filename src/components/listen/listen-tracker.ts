@@ -12,7 +12,13 @@
 import { reachedDepthMilestones } from "@/server/domain/listening/depth";
 
 export type ListenMilestone =
-  "page_view" | "play_start" | "progress_25" | "progress_50" | "progress_75" | "complete";
+  | "page_view"
+  | "play_start"
+  | "progress_25"
+  | "progress_50"
+  | "progress_75"
+  | "complete"
+  | "soundcloud_open";
 
 export interface BeaconBatch {
   sid: string;

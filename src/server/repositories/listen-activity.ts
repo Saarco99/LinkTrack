@@ -12,6 +12,7 @@ import {
 } from "@/server/db/schema";
 import {
   depthPercent,
+  isOpenEvent,
   LISTEN_MILESTONES,
   planBeacon,
   type Beacon,
@@ -163,6 +164,7 @@ export async function recordBeacon(
             .returning({ type: listenEvent.type });
     const recordedEvents = inserted.map((row) => row.type as ListenMilestone);
     const added = new Set(recordedEvents);
+    const opened = recordedEvents.some(isOpenEvent);
 
     await tx
       .update(listenSession)
@@ -180,8 +182,9 @@ export async function recordBeacon(
           plays: added.has("play_start") ? sql`${listenLink.plays} + 1` : undefined,
           maxDepthPercent: sql`greatest(${listenLink.maxDepthPercent}, ${depth})`,
           listenedMs: sql`${listenLink.listenedMs} + ${plan.listenedDeltaMs}`,
-          firstViewedAt: added.has("page_view")
-            ? sql`coalesce(${listenLink.firstViewedAt}, ${now})`
+          firstViewedAt: opened ? sql`coalesce(${listenLink.firstViewedAt}, ${now})` : undefined,
+          soundcloudOpenedAt: added.has("soundcloud_open")
+            ? sql`coalesce(${listenLink.soundcloudOpenedAt}, ${now})`
             : undefined,
           completedAt: added.has("complete")
             ? sql`coalesce(${listenLink.completedAt}, ${now})`
@@ -191,7 +194,7 @@ export async function recordBeacon(
         .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
     }
     // They opened it: a follow-up drafted for them is no longer wanted.
-    if (added.has("page_view")) {
+    if (opened) {
       await discardFollowUpDrafts(tx, workspaceId, link.campaignRecipientId);
     }
     return { accepted: true, createdSession: plan.createSession, recordedEvents };
