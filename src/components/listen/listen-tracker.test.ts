@@ -105,16 +105,36 @@ describe("ListenTracker", () => {
     ]);
   });
 
-  it("counts replayed audio towards depth, as the server caps it", () => {
+  it("counts a replay as listening time but not as depth", () => {
     const tracker = new ListenTracker("sid");
     tracker.play(0, 0);
     let now = playThrough(tracker, 0, 30_000, 0);
     tracker.seek(0, now);
     now = playThrough(tracker, 0, 30_000, now);
-    expect(tracker.takeBatch(true)).toMatchObject({
-      events: ["play_start", "progress_25"],
-      listenedMs: 60_000,
-    });
+    // 60 s of listening, but only the first 30 s (15 %) of the track heard.
+    expect(tracker.takeBatch(true)).toMatchObject({ events: ["play_start"], listenedMs: 60_000 });
+  });
+
+  it("never reaches the end by hearing the first half twice", () => {
+    const tracker = new ListenTracker("sid");
+    tracker.play(0, 0);
+    let now = playThrough(tracker, 0, 100_000, 0);
+    tracker.seek(0, now);
+    now = playThrough(tracker, 0, 100_000, now);
+    const events = tracker.takeBatch(true)?.events ?? [];
+    expect(events).toContain("progress_50");
+    expect(events).not.toContain("progress_75");
+    expect(events).not.toContain("complete");
+  });
+
+  it("adds up separate parts heard, each once", () => {
+    const tracker = new ListenTracker("sid");
+    tracker.play(0, 0);
+    let now = playThrough(tracker, 0, 50_000, 0);
+    tracker.seek(100_000, now);
+    now = playThrough(tracker, 100_000, 150_000, now);
+    // 50 s + 50 s of a 200 s track: half of it heard.
+    expect(tracker.takeBatch(true)?.events).toEqual(["play_start", "progress_25", "progress_50"]);
   });
 
   it("ignores progress while paused and after a seek", () => {

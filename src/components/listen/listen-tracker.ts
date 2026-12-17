@@ -25,12 +25,20 @@ export interface BeaconBatch {
 // beyond this is a seek, and skipped audio is not listening time.
 const PLAYBACK_RATE_TOLERANCE = 1.5;
 const JITTER_MS = 1000;
+/**
+ * Depth counts each part of the track once: the track is split into slots
+ * this long, and a slot counts as heard once audio played through it.
+ * Replaying the first half twice is listening time, not "listened to the end".
+ */
+const HEARD_SLOT_MS = 250;
 
 export class ListenTracker {
   readonly #sid: string;
   readonly #confirmed = new Set<ListenMilestone>();
   readonly #pending = new Set<ListenMilestone>();
   #listenedMs = 0;
+  #heardSlots: Uint8Array = new Uint8Array(0);
+  #heardSlotCount = 0;
   #confirmedListenedMs = 0;
   #playing = false;
   #lastPositionMs: number | null = null;
@@ -59,12 +67,15 @@ export class ListenTracker {
       const elapsed = now - this.#lastTickAt;
       if (advanced > 0 && advanced <= elapsed * PLAYBACK_RATE_TOLERANCE + JITTER_MS) {
         this.#listenedMs += advanced;
+        this.#markHeard(this.#lastPositionMs, positionMs, durationMs);
       }
     }
     this.#lastPositionMs = positionMs;
     this.#lastTickAt = now;
-    // Depth follows the audio actually heard, not where the playhead is.
-    for (const milestone of reachedDepthMilestones(this.#listenedMs, durationMs)) {
+    // Depth follows the distinct parts actually heard, not where the playhead
+    // is, and not replays.
+    const heardMs = Math.min(this.#heardSlotCount * HEARD_SLOT_MS, durationMs);
+    for (const milestone of reachedDepthMilestones(heardMs, durationMs)) {
       this.#queue(milestone);
     }
   }
@@ -103,6 +114,26 @@ export class ListenTracker {
       this.#confirmed.add(event);
     }
     this.#confirmedListenedMs = Math.max(this.#confirmedListenedMs, batch.listenedMs);
+  }
+
+  #markHeard(fromMs: number, toMs: number, durationMs: number): void {
+    if (durationMs <= 0) return;
+    const slots = Math.ceil(durationMs / HEARD_SLOT_MS);
+    if (this.#heardSlots.length !== slots) {
+      // The player may learn the length late; keep what was heard so far.
+      const resized = new Uint8Array(slots);
+      resized.set(this.#heardSlots.subarray(0, slots));
+      this.#heardSlots = resized;
+      this.#heardSlotCount = resized.reduce((sum, slot) => sum + slot, 0);
+    }
+    const first = Math.max(0, Math.floor(fromMs / HEARD_SLOT_MS));
+    const last = Math.min(slots - 1, Math.floor((toMs - 1) / HEARD_SLOT_MS));
+    for (let slot = first; slot <= last; slot += 1) {
+      if (this.#heardSlots[slot] === 0) {
+        this.#heardSlots[slot] = 1;
+        this.#heardSlotCount += 1;
+      }
+    }
   }
 
   #queue(event: ListenMilestone): void {
