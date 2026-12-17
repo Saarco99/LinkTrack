@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  campaignDisplayStatus,
   campaignLimits,
   campaignSettingsSchema,
   campaignTemplateSchema,
@@ -266,5 +267,26 @@ describe("receivedTrackWarning", () => {
       channel: "trackstack",
       sentAt: null,
     });
+  });
+});
+
+describe("campaignDisplayStatus", () => {
+  it("is a draft until a message is approved", () => {
+    expect(campaignDisplayStatus("draft", {})).toBe("draft");
+    expect(campaignDisplayStatus("draft", { draft: 3, cancelled: 1 })).toBe("draft");
+  });
+
+  it("is sending while any message is on its way or waiting to be sent by hand", () => {
+    expect(campaignDisplayStatus("draft", { sent: 2, queued: 1 })).toBe("active");
+    expect(campaignDisplayStatus("draft", { sent: 1, awaiting_manual: 1 })).toBe("active");
+  });
+
+  it("is sent once every approved message went out or failed", () => {
+    expect(campaignDisplayStatus("draft", { sent: 1 })).toBe("completed");
+    expect(campaignDisplayStatus("draft", { sent: 1, failed: 1, draft: 2 })).toBe("completed");
+  });
+
+  it("stays cancelled", () => {
+    expect(campaignDisplayStatus("cancelled", { sent: 4 })).toBe("cancelled");
   });
 });

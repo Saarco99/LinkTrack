@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { requireMember } from "@/server/auth/session";
-import { getCampaign } from "@/server/repositories/campaigns";
+import { getCampaign, getCampaignDisplayStatus } from "@/server/repositories/campaigns";
 import { trackLabel } from "../labels";
 import { StepNav } from "./step-nav";
 
@@ -40,12 +40,17 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const campaign = await getCampaign(membership.workspaceId, campaignId);
   if (!campaign) notFound();
+  const status = await getCampaignDisplayStatus(
+    membership.workspaceId,
+    campaign.id,
+    campaign.status,
+  );
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle tagline="campaign">{campaign.name}</PageTitle>
-        <Badge variant="outline">{t(`status.${campaign.status}`)}</Badge>
+        <Badge variant="outline">{t(`status.${status}`)}</Badge>
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
         <div className="flex gap-1">

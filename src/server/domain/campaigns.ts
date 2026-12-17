@@ -235,3 +235,25 @@ export const campaignPresetSchema = z.object({
   autoDraftOnNewTrack: checkbox,
 });
 export type CampaignPresetInput = z.infer<typeof campaignPresetSchema>;
+
+type CampaignStatus = "draft" | "active" | "completed" | "cancelled";
+
+const IN_FLIGHT_STATES = ["approved", "queued", "sending", "awaiting_manual"] as const;
+const DONE_STATES = ["sent", "failed"] as const;
+
+/**
+ * The status the artist sees, from where the campaign's first messages are.
+ * The stored status only says whether the artist cancelled it; nothing moves
+ * it on when messages go out, so a sent campaign would read "Draft".
+ */
+export function campaignDisplayStatus(
+  stored: CampaignStatus,
+  states: Partial<Record<string, number>>,
+): CampaignStatus {
+  if (stored === "cancelled") return "cancelled";
+  const total = (list: readonly string[]) =>
+    list.reduce((sum, state) => sum + (states[state] ?? 0), 0);
+  if (total(IN_FLIGHT_STATES) > 0) return "active";
+  if (total(DONE_STATES) > 0) return "completed";
+  return "draft";
+}

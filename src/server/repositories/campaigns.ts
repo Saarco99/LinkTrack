@@ -36,6 +36,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import {
+  campaignDisplayStatus,
   channelStatuses,
   defaultChannel,
   receivedTrackWarning,
@@ -170,6 +171,41 @@ const COMMITTED_STATES: MessageState[] = [
   "awaiting_manual",
 ];
 
+/** Initial-message counts by state, per campaign. */
+async function initialStateCounts(workspaceId: string, campaignIds: string[]) {
+  return db()
+    .select({ campaignId: campaignRecipient.campaignId, state: message.state, total: count() })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.kind, "initial"),
+        inArray(campaignRecipient.campaignId, campaignIds),
+      ),
+    )
+    .groupBy(campaignRecipient.campaignId, message.state);
+}
+
+/** What the campaign header shows: draft, sending, sent or cancelled. */
+export async function getCampaignDisplayStatus(
+  workspaceId: string,
+  campaignId: string,
+  stored: CampaignStatus,
+): Promise<CampaignStatus> {
+  const counts = await initialStateCounts(workspaceId, [campaignId]);
+  return campaignDisplayStatus(
+    stored,
+    Object.fromEntries(counts.map((entry) => [entry.state, entry.total])),
+  );
+}
+
 export async function listCampaigns(workspaceId: string): Promise<CampaignSummary[]> {
   const database = db();
   const campaigns = await database
@@ -190,27 +226,10 @@ export async function listCampaigns(workspaceId: string): Promise<CampaignSummar
     .orderBy(desc(campaign.createdAt));
   if (campaigns.length === 0) return [];
 
-  const counts = await database
-    .select({ campaignId: campaignRecipient.campaignId, state: message.state, total: count() })
-    .from(message)
-    .innerJoin(
-      campaignRecipient,
-      and(
-        eq(campaignRecipient.workspaceId, message.workspaceId),
-        eq(campaignRecipient.id, message.campaignRecipientId),
-      ),
-    )
-    .where(
-      and(
-        eq(message.workspaceId, workspaceId),
-        eq(message.kind, "initial"),
-        inArray(
-          campaignRecipient.campaignId,
-          campaigns.map((row) => row.id),
-        ),
-      ),
-    )
-    .groupBy(campaignRecipient.campaignId, message.state);
+  const counts = await initialStateCounts(
+    workspaceId,
+    campaigns.map((row) => row.id),
+  );
 
   return campaigns.map((row) => {
     const states: Partial<Record<MessageState, number>> = {};
@@ -220,7 +239,7 @@ export async function listCampaigns(workspaceId: string): Promise<CampaignSummar
       states[entry.state] = entry.total;
       recipients += entry.total;
     }
-    return { ...row, recipients, states };
+    return { ...row, status: campaignDisplayStatus(row.status, states), recipients, states };
   });
 }
 
