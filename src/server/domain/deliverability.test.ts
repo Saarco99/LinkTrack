@@ -126,9 +126,29 @@ describe("checkDeliverability", () => {
     },
   );
 
+  it.each([
+    "https://link-track.duckdns.org",
+    "https://34-90-12-3.sslip.io",
+    "https://studio.tail1234.ts.net",
+  ])("flags listening links on the free shared address %s as a spam risk", (appUrl) => {
+    expect(findings({ appUrl })).toContain("shared_link_domain");
+  });
+
+  it("flags a pasted link to a free shared address", () => {
+    expect(findings({ body: "Hi Mara, also here: https://demo.duckdns.org/track" })).toContain(
+      "shared_link_domain",
+    );
+    expect(findings({ body: "Hi Mara, also https://notduckdns.org/x" })).not.toContain(
+      "shared_link_domain",
+    );
+  });
+
   it("does not flag a public HTTPS listening URL", () => {
     expect(findings({ appUrl: "https://listen.linktrack.app" })).not.toContain(
       "insecure_listen_link",
+    );
+    expect(findings({ appUrl: "https://listen.linktrack.app" })).not.toContain(
+      "shared_link_domain",
     );
   });
 

@@ -35,6 +35,11 @@ At your domain registrar, add a DNS record:
 
 It can take a few minutes to an hour to work.
 
+Use a domain you own. Free shared addresses such as `duckdns.org` or
+`sslip.io` work for a test, but spam filters distrust them: most emails that
+link to one land in spam, both account emails and promos. LinkTrack's Inbox
+check warns about this before you send.
+
 ## 3. Install LinkTrack
 
 Click **SSH** next to the VM in the console. Some images come without git, so install it first:

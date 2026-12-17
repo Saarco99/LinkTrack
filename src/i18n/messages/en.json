@@ -1454,6 +1454,10 @@
         "title": "The listening link is not on a public HTTPS site",
         "why": "Local or unencrypted listening links are not suitable for real recipients."
       },
+      "shared_link_domain": {
+        "title": "Your links use a free shared web address",
+        "why": "Free addresses such as duckdns.org or sslip.io are used heavily by spammers, so Gmail and others often send any email that links to one straight to spam, whatever it says."
+      },
       "body_link_only": {
         "title": "The body is almost only a link",
         "why": "A listening link without a personal note can look automated."
@@ -1511,6 +1515,7 @@
       "reduce_links": "Keep the one listening link and remove links that are not needed.",
       "remove_shortener": "Use the full destination link instead of a shortened URL.",
       "host_over_https": "Testing on localhost is fine; real recipients need your hosted site on HTTPS.",
+      "use_own_domain": "Put LinkTrack on a web address you own, such as promo.yourname.com (about $10 a year). Until then, send yourself a test first and check which folder it lands in.",
       "add_personal_note": "Add one short sentence about why you chose this person.",
       "shorten_body": "Keep the note short: a personal opening, one track detail and the listening link.",
       "rewrite_personally": "Replace the sales language with a simple note written to this person.",

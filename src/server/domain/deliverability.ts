@@ -16,6 +16,7 @@ export type DeliverabilityFindingId =
   | "bare_long_url"
   | "shortened_url"
   | "insecure_listen_link"
+  | "shared_link_domain"
   | "body_link_only"
   | "body_too_long"
   | "marketing_phrases"
@@ -37,6 +38,7 @@ export type DeliverabilityFix =
   | "reduce_links"
   | "remove_shortener"
   | "host_over_https"
+  | "use_own_domain"
   | "add_personal_note"
   | "shorten_body"
   | "rewrite_personally"
@@ -99,6 +101,43 @@ const SHORTENERS = new Set([
   "t.co",
   "tinyurl.com",
 ]);
+/*
+ * Free dynamic-DNS and tunnel names. Spam and phishing use them heavily, so
+ * mail filters distrust any message that links to one, whatever the
+ * message says (seen with Gmail, 2026-12-17: most account emails linking
+ * to a duckdns.org instance landed in spam).
+ */
+const SHARED_LINK_DOMAINS = [
+  "duckdns.org",
+  "sslip.io",
+  "nip.io",
+  "xip.io",
+  "ngrok.io",
+  "ngrok.app",
+  "ngrok-free.app",
+  "trycloudflare.com",
+  "ts.net",
+  "no-ip.org",
+  "no-ip.com",
+  "ddns.net",
+  "hopto.org",
+  "zapto.org",
+  "freeddns.org",
+  "dynu.net",
+  "loca.lt",
+  "serveo.net",
+];
+
+/** Whether a link points at a free shared domain that mail filters distrust. */
+export function isSharedLinkDomain(value: string): boolean {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return SHARED_LINK_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+  } catch {
+    return false;
+  }
+}
+
 const MARKETING_SUBJECT = /\b(?:free|new release|exclusive|premiere|out now|buy)\b|!!!|\[promo\]/i;
 const MARKETING_BODY = /\b(?:click here|limited time|don't miss|do not miss)\b/i;
 const MARKETING_FOOTER = /\b(?:unsubscribe|opt[ -]?out|receive messages like this|mailing list)\b/i;
@@ -231,6 +270,9 @@ export function checkDeliverability(input: DeliverabilityInput): DeliverabilityR
   }
   if (isLocalOrInsecureAppUrl(input.appUrl)) {
     add("insecure_listen_link", "low", "link", "host_over_https");
+  }
+  if (isSharedLinkDomain(input.appUrl) || urls.some((url) => isSharedLinkDomain(url))) {
+    add("shared_link_domain", "high", "link", "use_own_domain");
   }
 
   const bodyWithoutLinks = input.body

@@ -48,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The Inbox check warns, as a spam risk, when listening links or other links in a message use a free shared address such as duckdns.org or sslip.io, which mail filters distrust, and says how to fix it.
 - A public privacy policy page at `/privacy`, linked from the sign-in and sign-up pages. It explains what an instance keeps about artists and recipients, and names the instance mailbox for questions when one is set. Google needs it to publish a sign-in app.
 - Continue with Google: an optional Google button on the sign-in and sign-up pages, turned on with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (guide in `docs/DEPLOY.md`). New Google accounts follow the same sign-up rule, and accounts with two-step sign-in keep using their code.
 - "Went to SoundCloud": the new `{{soundcloud_link}}` field in messages opens the track on SoundCloud through the recipient's private link, so LinkTrack sees the press. It counts as an open, never as a play, and shows on the Sent page, the campaign report and CSV, the contact timeline, the home activity and the daily digest. Link scanners that fetch the link are not counted.
