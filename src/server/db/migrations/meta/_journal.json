@@ -134,6 +134,13 @@
       "when": 1797524382966,
       "tag": "0018_email_bounces",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797524794774,
+      "tag": "0019_member_preference",
+      "breakpoints": true
     }
   ]
 }

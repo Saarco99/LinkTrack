@@ -21,6 +21,7 @@ import {
   listenLink,
   listenLinkToken,
   listenSession,
+  memberPreference,
   message,
   messageTransition,
   reply,
@@ -92,6 +93,9 @@ export async function createFullTree(workspaceId: string) {
       .returning({ id: user.id }),
   ).id;
   await database.insert(workspaceMember).values({ workspaceId, userId: ownerId, role: "owner" });
+  await database
+    .insert(memberPreference)
+    .values({ workspaceId, userId: ownerId, sentTiles: ["opened", "wentToSoundCloud"] });
   await database.insert(artistProfile).values({ workspaceId, displayName: "Nova Lights" });
   // The row only: no file is written, so nothing needs cleaning up on disk.
   await database.insert(artistPicture).values({
@@ -207,6 +211,7 @@ export async function createFullTree(workspaceId: string) {
     .insert(auditLog)
     .values({ workspaceId, actorKind: "system", action: "fixture.created" });
   return {
+    ownerId,
     trackId,
     contactId,
     channelAccountId,
