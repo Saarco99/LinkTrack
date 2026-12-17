@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { initialQueueState, isGone, queueReducer, shortcutFor } from "./queue-state";
+
+const start = () => initialQueueState(["a", "b", "c"]);
+
+describe("queueReducer", () => {
+  it("moves focus forward and back, wrapping at the ends", () => {
+    let state = start();
+    state = queueReducer(state, { type: "next" });
+    expect(state.current).toBe(1);
+    state = queueReducer(queueReducer(state, { type: "next" }), { type: "next" });
+    expect(state.current).toBe(0);
+    expect(queueReducer(state, { type: "previous" }).current).toBe(2);
+    expect(queueReducer(state, { type: "focus", id: "c" }).current).toBe(2);
+    expect(queueReducer(state, { type: "focus", id: "missing" })).toBe(state);
+  });
+
+  it("keeps an empty list still", () => {
+    const empty = initialQueueState([]);
+    expect(queueReducer(empty, { type: "next" })).toBe(empty);
+    expect(queueReducer(empty, { type: "previous" })).toBe(empty);
+  });
+
+  it("records a copy, with or without the clipboard", () => {
+    let state = queueReducer(start(), { type: "started", id: "a", busy: "copy" });
+    expect(state.statuses.a?.busy).toBe("copy");
+    state = queueReducer(state, { type: "copied", id: "a", text: "Hi", clipboardWorked: false });
+    expect(state.statuses.a).toEqual({
+      busy: null,
+      copiedText: "Hi",
+      clipboardWorked: false,
+      error: null,
+    });
+  });
+
+  it("keeps a failure on its message and clears it on the next try", () => {
+    let state = queueReducer(start(), { type: "failed", id: "b", error: "not_copied" });
+    expect(state.statuses.b?.error).toBe("not_copied");
+    expect(
+      isGone(
+        state.statuses.b ?? { busy: null, copiedText: null, clipboardWorked: true, error: null },
+      ),
+    ).toBe(false);
+    state = queueReducer(state, { type: "started", id: "b", busy: "send" });
+    expect(state.statuses.b?.error).toBeNull();
+    state = queueReducer(state, { type: "failed", id: "b", error: "opted_out" });
+    expect(state.statuses.b && isGone(state.statuses.b)).toBe(true);
+  });
+
+  it("drops a sent message and focuses the one after it", () => {
+    let state = queueReducer(start(), { type: "focus", id: "b" });
+    state = queueReducer(state, { type: "done", id: "b" });
+    expect(state.order).toEqual(["a", "c"]);
+    expect(state.order[state.current]).toBe("c");
+    expect(state.statuses.b).toBeUndefined();
+
+    state = queueReducer(state, { type: "done", id: "c" });
+    expect(state.order[state.current]).toBe("a");
+    state = queueReducer(state, { type: "done", id: "a" });
+    expect(state).toEqual({ order: [], current: 0, statuses: {} });
+  });
+});
+
+describe("shortcutFor", () => {
+  const press = (key: string, extra: Partial<Parameters<typeof shortcutFor>[0]> = {}) =>
+    shortcutFor({
+      key,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      repeat: false,
+      inField: false,
+      ...extra,
+    });
+
+  it("maps the letter keys, in either case", () => {
+    expect(press("c")).toBe("copy");
+    expect(press("O")).toBe("open");
+    expect(press("s")).toBe("sent");
+    expect(press("j")).toBe("next");
+    expect(press("k")).toBe("previous");
+    expect(press("x")).toBeNull();
+  });
+
+  it("leaves typing, browser shortcuts and held keys alone", () => {
+    expect(press("c", { inField: true })).toBeNull();
+    expect(press("c", { metaKey: true })).toBeNull();
+    expect(press("c", { ctrlKey: true })).toBeNull();
+    expect(press("s", { altKey: true })).toBeNull();
+    expect(press("j", { repeat: true })).toBeNull();
+  });
+});

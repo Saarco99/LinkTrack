@@ -152,6 +152,11 @@
         "feedback": "left feedback",
         "replied": "replied"
       }
+    },
+    "queue": {
+      "heading": "Send by hand",
+      "count": "{count, plural, one {# message waits for you} other {# messages wait for you}} on SoundCloud or Trackstack.",
+      "open": "Open the list"
     }
   },
   "sent": {
@@ -226,6 +231,70 @@
       "range": "{start, number}–{end, number} of {total, number}",
       "previous": "Previous",
       "next": "Next"
+    },
+    "queueBanner": "{count, plural, one {# SoundCloud or Trackstack message waits for you to send it.} other {# SoundCloud or Trackstack messages wait for you to send them.}}",
+    "queueOpen": "Open the send-by-hand list"
+  },
+  "queue": {
+    "title": "Send by hand",
+    "intro": "SoundCloud and Trackstack don't let apps send messages for you, so you send these yourself. For each person: copy the message, open their profile, paste it there and send it, then mark it as sent here.",
+    "forCampaign": "Showing only {campaign}.",
+    "showAll": "Show everything waiting",
+    "backToCampaign": "Back to the campaign",
+    "erased": "Erased contact",
+    "empty": "Nothing to send by hand right now.",
+    "allDone": "All done. Nothing left to send by hand.",
+    "backToSent": "Back to Sent",
+    "count": "{count, plural, one {# message to send} other {# messages to send}}",
+    "keysHint": "Keys: <key>C</key> copy · <key>O</key> open profile · <key>S</key> mark as sent · <key>J</key> next · <key>K</key> back",
+    "listLabel": "Messages to send by hand",
+    "position": "{current, number} of {total, number}",
+    "followUp": "Follow-up",
+    "campaignLine": "{track} · {campaign}",
+    "linkOnCopy": "Their private link is added when you copy the message.",
+    "copiedBefore": "You copied this before. Copying again gives a fresh link; the old one keeps working.",
+    "copy": "Copy message",
+    "copying": "Copying…",
+    "copied": {
+      "soundcloud": "Copied. Paste it in a SoundCloud message to them.",
+      "trackstack": "Copied. Paste it in their Trackstack inbox."
+    },
+    "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
+    "copiedLabel": "The message to send, with their private link",
+    "open": {
+      "soundcloud": "Open SoundCloud profile",
+      "trackstack": "Open Trackstack inbox"
+    },
+    "opensInNewTab": "(opens in a new tab)",
+    "noProfile": {
+      "soundcloud": "No SoundCloud profile saved for this person.",
+      "trackstack": "No Trackstack inbox saved for this person."
+    },
+    "markSent": "Mark as sent",
+    "saving": "Saving…",
+    "skip": "Skip",
+    "remove": "Remove from list",
+    "notContactable": {
+      "opted_out": "They asked not to get messages. This one can't be sent.",
+      "do_not_contact": "This person is marked do not contact. This one can't be sent."
+    },
+    "errors": {
+      "not_found": "This message is gone. It may have been sent or removed.",
+      "not_waiting": "This message is no longer waiting to be sent.",
+      "opted_out": "They asked not to get messages, so this one was taken off the list.",
+      "do_not_contact": "This person is marked do not contact, so this one was taken off the list.",
+      "contact_erased": "This contact was erased, so this one was taken off the list.",
+      "follow_up_not_needed": "They listened or replied since, so this follow-up isn't needed. It was taken off the list.",
+      "link_expired": "Their private link has expired, so this can't be sent. Remove it from the list.",
+      "link_revoked": "Their private link was turned off, so this can't be sent. Remove it from the list.",
+      "not_copied": "Copy the message first, so what you send carries their private link.",
+      "invalid_message": "This message can't be prepared. Open the campaign and check its text.",
+      "unexpected": "Something went wrong. Please try again."
+    },
+    "announce": {
+      "copied": "Message for {name} copied.",
+      "sent": "{name} marked as sent. {count, plural, =0 {Nothing left.} one {# left.} other {# left.}}",
+      "removed": "{name} removed from the list. {count, plural, =0 {Nothing left.} one {# left.} other {# left.}}"
     }
   },
   "security": {
@@ -986,7 +1055,13 @@
             "no": "No"
           }
         }
-      }
+      },
+      "assisted": {
+        "heading": "Send by hand",
+        "waiting": "{count, plural, one {# SoundCloud or Trackstack message is approved and waits for you to send it.} other {# SoundCloud or Trackstack messages are approved and wait for you to send them.}}",
+        "open": "Open the send-by-hand list"
+      },
+      "sendByHand": "Send by hand"
     },
     "followUps": {
       "subjectPrefix": "Re: ",
@@ -1538,7 +1613,8 @@
     "emailVerified": "you’re in..",
     "inboxPlacement": "keep it personal..",
     "forgotPassword": "lost the key?..",
-    "resetPassword": "new key, same vault.."
+    "resetPassword": "new key, same vault..",
+    "queue": "hand-delivered.."
   },
   "accountEmails": {
     "verify": {

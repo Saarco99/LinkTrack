@@ -79,7 +79,9 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
     appUrl,
     listUnsubscribeHeader: campaign.accountListUnsubscribeHeader ?? false,
     optOutLine: campaign.optOutLine,
-    campaignMessageCount: recipients.filter((recipient) => recipient.kind === "initial").length,
+    campaignMessageCount: recipients.filter(
+      (recipient) => recipient.kind === "initial" && recipient.channel === "email",
+    ).length,
   };
   const footer = {
     line: campaign.optOutLine,
@@ -98,8 +100,14 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
       const preview = renderPreview(recipient.body, appUrl);
       return {
         recipient,
-        // The footer goes on every email at delivery; here it carries the mask too.
-        preview: preview.ok ? appendOptOutFooter(preview.body, footer) : null,
+        // The footer goes on every message at delivery; here it carries the mask
+        // too. Direct messages get the opt-out line without the postal address.
+        preview: preview.ok
+          ? appendOptOutFooter(preview.body, {
+              ...footer,
+              mailingAddress: recipient.channel === "email" ? footer.mailingAddress : null,
+            })
+          : null,
         problem: null,
       };
     }),
@@ -161,6 +169,10 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
         </form>
       </div>
       <SendingStatus campaign={campaign} recipients={recipients} />
+      <SendByHandStatus
+        campaignId={campaignId}
+        waiting={recipients.filter((recipient) => recipient.state === "awaiting_manual").length}
+      />
       <CampaignReportPanel campaignId={campaignId} messages={report.messages} />
       {/* The worker sends in the background: keep the page current until it is done. */}
       <AutoRefresh
@@ -202,9 +214,10 @@ async function MessageCard({
   template: { subject: string; body: string };
   inboxCheckSettings: InboxCheckSettings;
 }) {
-  const [t, tStates, format] = await Promise.all([
+  const [t, tStates, tChannels, format] = await Promise.all([
     getTranslations("campaigns.review"),
     getTranslations("campaigns.states"),
+    getTranslations("sent.channels"),
     getFormatter(),
   ]);
   const { recipient, preview, problem } = item;
@@ -222,7 +235,11 @@ async function MessageCard({
       <header className="flex flex-wrap items-center gap-3">
         <h2 id={headingId} className="font-medium">
           {recipient.name || t("erased")}
+          <span className="sr-only"> · {tChannels(recipient.channel)}</span>
         </h2>
+        <Badge variant="outline" aria-hidden>
+          {tChannels(recipient.channel)}
+        </Badge>
         {recipient.kind === "follow_up" ? (
           <Badge variant="secondary">{t("followUp.title")}</Badge>
         ) : null}
@@ -325,7 +342,17 @@ async function MessageCard({
             </Button>
           </form>
         ) : null}
-        {recipient.state === "approved" || recipient.state === "queued" ? (
+        {recipient.state === "awaiting_manual" ? (
+          <Link
+            href={`/sent/queue?campaign=${campaignId}`}
+            className={buttonVariants({ size: "sm" })}
+          >
+            {t("sendByHand")}
+          </Link>
+        ) : null}
+        {recipient.state === "approved" ||
+        recipient.state === "queued" ||
+        recipient.state === "awaiting_manual" ? (
           <form action={cancelMessageAction.bind(null, recipient.messageId)}>
             <Button type="submit" variant="outline" size="sm">
               {t("cancel")}
@@ -446,8 +473,8 @@ async function SendingStatus({
   recipients: readonly CampaignRecipientView[];
 }) {
   const t = await getTranslations("campaigns.review.sending");
-  // Campaigns send by email only until the assisted channels arrive.
-  const emails = recipients;
+  // SoundCloud and Trackstack messages are sent by hand (SendByHandStatus).
+  const emails = recipients.filter((recipient) => recipient.channel === "email");
   const waiting = emails.filter(
     (recipient) => recipient.state === "queued" || recipient.state === "sending",
   ).length;
@@ -492,6 +519,28 @@ async function SendingStatus({
           })}
         </p>
       ) : null}
+    </section>
+  );
+}
+
+/** Approved SoundCloud and Trackstack messages that wait for the artist. */
+async function SendByHandStatus({ campaignId, waiting }: { campaignId: string; waiting: number }) {
+  if (waiting === 0) return null;
+  const t = await getTranslations("campaigns.review.assisted");
+  return (
+    <section
+      aria-labelledby="send-by-hand-heading"
+      className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-signal bg-card p-4"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 id="send-by-hand-heading" className="font-pixel text-xl">
+          {t("heading")}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t("waiting", { count: waiting })}</p>
+      </div>
+      <Link href={`/sent/queue?campaign=${campaignId}`} className={buttonVariants()}>
+        {t("open")}
+      </Link>
     </section>
   );
 }

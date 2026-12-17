@@ -1227,19 +1227,29 @@ export async function reopenMessage(
 
 /**
  * The artist found the email in their Sent folder after a failure that may
- * have delivered it (ADR-0003 §4), or sent an assisted message by hand.
+ * have delivered it (ADR-0003 §4). SoundCloud and Trackstack messages are
+ * marked as sent from the send-by-hand list only, which checks the opt-out
+ * and that the message was copied with its private link.
  */
 export async function markMessageSent(
   workspaceId: string,
   messageId: string,
   actorUserId: string,
 ): Promise<boolean> {
-  const result = await applyMessageTransition(db(), {
-    workspaceId,
-    messageId,
-    event: "mark_sent",
-    actor: "user",
-    actorUserId,
+  return db().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ state: message.state })
+      .from(message)
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)))
+      .for("update");
+    if (row?.state !== "failed") return false;
+    const result = await applyMessageTransition(tx, {
+      workspaceId,
+      messageId,
+      event: "mark_sent",
+      actor: "user",
+      actorUserId,
+    });
+    return result.ok;
   });
-  return result.ok;
 }

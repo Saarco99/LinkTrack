@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { MESSAGE_STATES, type MessageState } from "@/server/domain/message-state";
+import { countAssistedQueue } from "@/server/repositories/assisted-queue";
 import { listDownloadEnabledMessages } from "@/server/repositories/listen-links";
 import {
   getSentFilterOptions,
@@ -81,6 +82,7 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     getSentStats(membership.workspaceId),
     getSentFilterOptions(membership.workspaceId),
   ]);
+  const waitingByHand = await countAssistedQueue(membership.workspaceId);
   const downloadsOn = await listDownloadEnabledMessages(
     membership.workspaceId,
     page.rows.map((row) => row.id),
@@ -89,6 +91,14 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   return (
     <div className="flex flex-col gap-6">
       {page.hasPending ? <AutoRefresh active /> : null}
+      {waitingByHand > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-signal bg-card p-4">
+          <p className="text-sm">{t("queueBanner", { count: waitingByHand })}</p>
+          <Link href="/sent/queue" className={buttonVariants({ size: "sm" })}>
+            {t("queueOpen")}
+          </Link>
+        </div>
+      ) : null}
       <StatsStrip stats={stats} />
       <form
         method="get"
@@ -341,6 +351,16 @@ async function SentMessageCard({
               </Button>
             </form>
           </div>
+        </div>
+      ) : null}
+      {row.state === "awaiting_manual" ? (
+        <div className="border-t border-border pt-3">
+          <Link
+            href={`/sent/queue?campaign=${row.campaignId}`}
+            className={buttonVariants({ size: "sm" })}
+          >
+            {t("queueOpen")}
+          </Link>
         </div>
       ) : null}
     </article>

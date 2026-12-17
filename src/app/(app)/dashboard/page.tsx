@@ -96,6 +96,33 @@ async function Home() {
         </div>
       </div>
 
+      {summary.awaitingManual > 0 ? (
+        <section
+          aria-labelledby="send-by-hand-heading"
+          className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-signal bg-card p-4"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden
+              className="grid min-w-9 place-items-center rounded-md bg-signal px-2 py-1 font-pixel text-lg text-signal-foreground"
+            >
+              {summary.awaitingManual}
+            </span>
+            <div className="min-w-0">
+              <h2 id="send-by-hand-heading" className="font-pixel text-lg">
+                {t("queue.heading")}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {t("queue.count", { count: summary.awaitingManual })}
+              </p>
+            </div>
+          </div>
+          <Link href="/sent/queue" className={buttonVariants()}>
+            {t("queue.open")}
+          </Link>
+        </section>
+      ) : null}
+
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ key, value, href, icon, tone }) => (
           <li key={key}>
