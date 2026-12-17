@@ -7,7 +7,7 @@ import { FormField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { campaignLimits } from "@/server/domain/campaigns";
-import { parseTemplate } from "@/server/domain/merge-fields";
+import { findUntrackedLinks, parseTemplate } from "@/server/domain/merge-fields";
 import { idleTemplateState, type TemplateState } from "../../template-state";
 import { useTemplateText } from "../../use-template-text";
 import { ProblemList } from "./problem-list";
@@ -27,6 +27,7 @@ export function MessageEditor({
   subjectEnabled,
   showInboxCheck,
   checkOwnText = false,
+  soundcloudLink,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   initial: { subject: string; body: string };
@@ -37,6 +38,8 @@ export function MessageEditor({
   showInboxCheck: boolean;
   /** A follow-up has no shared template: the inbox check reads the text being edited. */
   checkOwnText?: boolean;
+  /** The campaign's track has a SoundCloud link, so `{{soundcloud_link}}` works. */
+  soundcloudLink: boolean;
 }) {
   const t = useTranslations("campaigns.review");
   const tMessage = useTranslations("campaigns.message");
@@ -48,9 +51,10 @@ export function MessageEditor({
   const idPrefix = useId();
   const failed = state.status === "error" ? state : null;
   const issues = [
-    ...parseTemplate(values.subject, "subject").issues,
-    ...parseTemplate(values.body, "body").issues,
+    ...parseTemplate(values.subject, "subject", { soundcloudLink }).issues,
+    ...parseTemplate(values.body, "body", { soundcloudLink }).issues,
   ].map(text.issue);
+  const untrackedLink = findUntrackedLinks(values.body).length > 0;
   const code = failed?.formError;
   const formError =
     code === "not_a_draft" || code === "not_found" ? t(`errors.${code}`) : errorText(code);
@@ -133,6 +137,11 @@ export function MessageEditor({
                 <li key={`${index}-${line}`}>{line}</li>
               ))}
             </ul>
+          ) : null}
+          {untrackedLink ? (
+            <p className="text-sm text-amber-600 dark:text-amber-400" role="status">
+              {tMessage("untrackedLink")}
+            </p>
           ) : null}
           <div className="flex items-center gap-3">
             <Button type="submit" size="sm" disabled={pending || issues.length > 0}>

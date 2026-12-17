@@ -4,7 +4,9 @@ import {
   LISTEN_LINK_MASK,
   LISTEN_LINK_PLACEHOLDER,
   MERGE_FIELDS,
+  SOUNDCLOUD_LINK_PLACEHOLDER,
   deriveFirstName,
+  findUntrackedLinks,
   listenPageUrl,
   parseTemplate,
   renderForDelivery,
@@ -172,6 +174,116 @@ describe("parseTemplate", () => {
       "single_braces",
       "unclosed_braces",
     ]);
+  });
+});
+
+describe("{{soundcloud_link}}", () => {
+  const withSoundCloud = (hasSoundCloudLink: boolean | undefined): MergeData => ({
+    ...data,
+    track: { ...data.track, hasSoundCloudLink },
+  });
+
+  it("is a body-only field", () => {
+    expect(parseTemplate("{{soundcloud_link}}", "subject").issues).toEqual([
+      { code: "body_only_field", field: "soundcloud_link", start: 0, end: 19 },
+    ]);
+    expect(parseTemplate("{{soundcloud_link}}", "body")).toEqual({
+      fields: ["soundcloud_link"],
+      issues: [],
+    });
+  });
+
+  it("is an issue when the track has no SoundCloud link", () => {
+    expect(
+      parseTemplate("Or on SoundCloud: {{soundcloud_link}}", "body", { soundcloudLink: false })
+        .issues,
+    ).toEqual([{ code: "soundcloud_link_unavailable", start: 18, end: 37 }]);
+    expect(parseTemplate("{{soundcloud_link}}", "body", { soundcloudLink: true }).issues).toEqual(
+      [],
+    );
+  });
+
+  it("stays a placeholder in storage, next to the listening link", () => {
+    const result = renderForStorage(
+      { subject: null, body: "{{listen_link}}\n{{soundcloud_link}}" },
+      withSoundCloud(true),
+    );
+    expect(result).toEqual({
+      ok: true,
+      subject: null,
+      body: `${LISTEN_LINK_PLACEHOLDER}\n${SOUNDCLOUD_LINK_PLACEHOLDER}`,
+    });
+  });
+
+  it("refuses to store it for a track without a SoundCloud link", () => {
+    expect(
+      renderForStorage({ subject: null, body: "{{soundcloud_link}}" }, withSoundCloud(false)),
+    ).toEqual({
+      ok: false,
+      error: "invalid_template",
+      subjectIssues: [],
+      bodyIssues: [{ code: "soundcloud_link_unavailable", start: 0, end: 19 }],
+    });
+  });
+
+  it("is accepted when the track is not known (presets, follow-ups)", () => {
+    expect(
+      renderForStorage({ subject: null, body: "{{soundcloud_link}}" }, withSoundCloud(undefined))
+        .ok,
+    ).toBe(true);
+  });
+
+  it("is masked in the preview like the listening link", () => {
+    expect(
+      renderPreview(`${LISTEN_LINK_PLACEHOLDER} ${SOUNDCLOUD_LINK_PLACEHOLDER}`, APP_URL),
+    ).toEqual({
+      ok: true,
+      body: `${APP_URL}/l/${LISTEN_LINK_MASK} ${APP_URL}/l/${LISTEN_LINK_MASK}/soundcloud`,
+    });
+  });
+
+  it("gets the same token as the listening link at delivery", () => {
+    const { token } = generateListenToken();
+    const url = listenPageUrl(APP_URL, token);
+    expect(
+      renderForDelivery(`${LISTEN_LINK_PLACEHOLDER}\n${SOUNDCLOUD_LINK_PLACEHOLDER}`, url),
+    ).toEqual({ ok: true, body: `${url}\n${url}/soundcloud` });
+    expect(renderForDelivery(SOUNDCLOUD_LINK_PLACEHOLDER, url)).toEqual({
+      ok: true,
+      body: `${APP_URL}/l/${token}/soundcloud`,
+    });
+  });
+
+  it("reports a pasted SoundCloud hand-off link like a pasted listening link", () => {
+    const { token } = generateListenToken();
+    expect(parseTemplate(`${APP_URL}/l/${token}/soundcloud`, "body").issues).toMatchObject([
+      { code: "listen_url_in_text" },
+    ]);
+  });
+});
+
+describe("findUntrackedLinks", () => {
+  it("finds SoundCloud and Dropbox links typed by hand, with or without a scheme", () => {
+    const text = [
+      "Private: https://soundcloud.com/lumen-drift/night-harbor/s-AbCd1234",
+      "Short: on.soundcloud.com/xYz12",
+      "File: www.dropbox.com/scl/fi/abc/night.wav?rlkey=k&dl=0.",
+    ].join("\n");
+    const found = findUntrackedLinks(text).map(({ start, end }) => text.slice(start, end));
+    expect(found).toEqual([
+      "https://soundcloud.com/lumen-drift/night-harbor/s-AbCd1234",
+      "on.soundcloud.com/xYz12",
+      "www.dropbox.com/scl/fi/abc/night.wav?rlkey=k&dl=0.",
+    ]);
+  });
+
+  it("leaves the merge fields, other sites and a bare mention alone", () => {
+    expect(
+      findUntrackedLinks(
+        "{{soundcloud_link}} {{listen_link}} https://notsoundcloud.com/a find me on soundcloud.com " +
+          "mail@soundcloud.com/x https://example.com/soundcloud.com/x",
+      ),
+    ).toEqual([]);
   });
 });
 

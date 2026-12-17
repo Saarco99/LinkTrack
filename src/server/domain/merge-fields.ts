@@ -4,10 +4,13 @@
  *
  * Listening tokens exist only in delivered messages (ADR-0003 §5), so
  * rendering has two stages. `renderForStorage` fills every field except the
- * listening link, which stays as the `{{listen_link}}` placeholder in the text
- * saved on `message`. From that saved text, `renderPreview` shows the artist a
- * masked link and `renderForDelivery` puts the real one in, inside the send
- * job or the assisted queue's "Copy message".
+ * two links, which stay as the `{{listen_link}}` and `{{soundcloud_link}}`
+ * placeholders in the text saved on `message`. From that saved text,
+ * `renderPreview` shows the artist masked links and `renderForDelivery` puts
+ * the real ones in, inside the send job or the assisted queue's "Copy
+ * message". Both links carry the same token: `{{soundcloud_link}}` is the
+ * listening link's `/soundcloud` page, which records the press and then
+ * opens the track on SoundCloud.
  *
  * This module imports nothing, so the composer can also run `parseTemplate`
  * in the browser.
@@ -27,19 +30,33 @@ export const MERGE_FIELDS = [
   "best_moment",
   "signature",
   "listen_link",
+  "soundcloud_link",
 ] as const;
 
 export type MergeField = (typeof MERGE_FIELDS)[number];
-/** Fields filled when the message is saved. The link is filled at delivery. */
-export type ValueField = Exclude<MergeField, "listen_link">;
+/** Fields that become the recipient's own links, filled at delivery. */
+export type LinkField = "listen_link" | "soundcloud_link";
+/** Fields filled when the message is saved. The links are filled at delivery. */
+export type ValueField = Exclude<MergeField, LinkField>;
+
+const LINK_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>([
+  "listen_link",
+  "soundcloud_link",
+]);
 
 export const LISTEN_LINK_PLACEHOLDER = "{{listen_link}}";
+export const SOUNDCLOUD_LINK_PLACEHOLDER = "{{soundcloud_link}}";
+/** Appended to the listening URL: the page that records the press, then opens SoundCloud. */
+export const SOUNDCLOUD_LINK_PATH = "/soundcloud";
 /** Stands in for the token wherever the artist sees a message before it is sent. */
 export const LISTEN_LINK_MASK = "••••••••";
 
 // The subject is a header line. A signature has several lines, and a link
 // there would show the token in every notification and inbox list.
-const BODY_ONLY_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>(["signature", "listen_link"]);
+const BODY_ONLY_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>([
+  "signature",
+  ...LINK_FIELDS,
+]);
 const KNOWN_FIELDS: ReadonlySet<string> = new Set(MERGE_FIELDS);
 
 // The 22-character base64url listening token (128 bits, server/crypto/tokens).
@@ -72,9 +89,19 @@ export type TemplateIssue = { start: number; end: number } & (
         | "unclosed_braces"
         | "stray_closing_braces"
         | "line_break_in_subject"
-        | "listen_url_in_text";
+        | "listen_url_in_text"
+        | "soundcloud_link_unavailable";
     }
 );
+
+export interface TemplateOptions {
+  /**
+   * Whether the campaign's track has a SoundCloud link. False makes
+   * `{{soundcloud_link}}` an issue; leave it out where the track is not known
+   * yet (a preset), and the field is accepted.
+   */
+  soundcloudLink?: boolean;
+}
 
 export interface TemplateCheck {
   /** Each field once, in order of first use. */
@@ -92,7 +119,7 @@ function isMergeField(name: string): name is MergeField {
   return KNOWN_FIELDS.has(name);
 }
 
-function scan(text: string, part: TemplatePart): Scan {
+function scan(text: string, part: TemplatePart, options: TemplateOptions = {}): Scan {
   const segments: Segment[] = [];
   const fields: MergeField[] = [];
   const issues: TemplateIssue[] = [];
@@ -126,6 +153,8 @@ function scan(text: string, part: TemplatePart): Scan {
     } else {
       if (part === "subject" && BODY_ONLY_FIELDS.has(name)) {
         issues.push({ code: "body_only_field", field: name, ...span });
+      } else if (name === "soundcloud_link" && options.soundcloudLink === false) {
+        issues.push({ code: "soundcloud_link_unavailable", ...span });
       }
       if (!fields.includes(name)) fields.push(name);
       segments.push(text.slice(literalStart, open), { field: name });
@@ -174,9 +203,29 @@ function fill(segments: readonly Segment[], valueOf: (field: MergeField) => stri
 }
 
 /** Fields used and problems found, for the composer to warn before approval. */
-export function parseTemplate(text: string, part: TemplatePart): TemplateCheck {
-  const { fields, issues } = scan(text, part);
+export function parseTemplate(
+  text: string,
+  part: TemplatePart,
+  options: TemplateOptions = {},
+): TemplateCheck {
+  const { fields, issues } = scan(text, part, options);
   return { fields, issues };
+}
+
+// A SoundCloud or Dropbox address with a path, typed or pasted into the text.
+const UNTRACKED_LINK =
+  /(?<![\w.@/-])(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:soundcloud\.com|dropbox\.com)\/[^\s<>"')\]]+/gi;
+
+/**
+ * SoundCloud and Dropbox links typed into the text by hand. LinkTrack cannot
+ * see what happens behind them, so the composer warns (without blocking) and
+ * points to `{{soundcloud_link}}`. The text is never changed.
+ */
+export function findUntrackedLinks(text: string): { start: number; end: number }[] {
+  return [...text.matchAll(UNTRACKED_LINK)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
 }
 
 /** One line, with no control characters, so no CR/LF can start a new header line. */
@@ -231,6 +280,8 @@ export interface MergeData {
     musicalKey?: string | null;
     genre?: string | null;
     highlightSeconds?: number | null;
+    /** See `TemplateOptions.soundcloudLink`; unknown when left out. */
+    hasSoundCloudLink?: boolean;
   };
 }
 
@@ -310,8 +361,12 @@ export type StorageRenderResult =
  * fails with `missing_values` rather than leaving a blank in the message.
  */
 export function renderForStorage(template: MessageTemplate, data: MergeData): StorageRenderResult {
-  const subject = template.subject === null ? null : scan(template.subject, "subject");
-  const body = scan(template.body, "body");
+  const options: TemplateOptions =
+    data.track.hasSoundCloudLink === undefined
+      ? {}
+      : { soundcloudLink: data.track.hasSoundCloudLink };
+  const subject = template.subject === null ? null : scan(template.subject, "subject", options);
+  const body = scan(template.body, "body", options);
   const subjectIssues = subject?.issues ?? [];
   if (subjectIssues.length > 0 || body.issues.length > 0) {
     return { ok: false, error: "invalid_template", subjectIssues, bodyIssues: body.issues };
@@ -321,6 +376,7 @@ export function renderForStorage(template: MessageTemplate, data: MergeData): St
   const unsafe = new Set<ValueField>();
   const valueOf = (field: MergeField): string => {
     if (field === "listen_link") return LISTEN_LINK_PLACEHOLDER;
+    if (field === "soundcloud_link") return SOUNDCLOUD_LINK_PLACEHOLDER;
     const value = RESOLVERS[field](data);
     if (value === null) missing.add(field);
     else if (!isSafeValue(value)) unsafe.add(field);
@@ -338,13 +394,24 @@ export function renderForStorage(template: MessageTemplate, data: MergeData): St
 /** Segments of a stored body, or null if it is not one (unfilled fields, a live link). */
 function storedSegments(body: string): Segment[] | null {
   const { segments, fields, issues } = scan(body, "body");
-  const onlyLink = fields.every((field) => field === "listen_link");
-  return issues.length === 0 && onlyLink ? segments : null;
+  const onlyLinks = fields.every((field) => LINK_FIELDS.has(field));
+  return issues.length === 0 && onlyLinks ? segments : null;
 }
 
 /** The recipient's listening page. `appUrl` is APP_URL, with or without a trailing slash. */
 export function listenPageUrl(appUrl: string, token: string): string {
   return `${appUrl.replace(/\/+$/, "")}/l/${token}`;
+}
+
+/** The link `{{soundcloud_link}}` becomes: the listening page's SoundCloud hand-off. */
+export function soundCloudLinkUrl(listenUrl: string): string {
+  return `${listenUrl}${SOUNDCLOUD_LINK_PATH}`;
+}
+
+/** Fills both link fields from one listening URL, so they always share the token. */
+function linkValue(listenUrl: string) {
+  return (field: MergeField): string =>
+    field === "soundcloud_link" ? soundCloudLinkUrl(listenUrl) : listenUrl;
 }
 
 export type PreviewResult =
@@ -354,20 +421,22 @@ export type PreviewResult =
 export function renderPreview(storedBody: string, appUrl: string): PreviewResult {
   const segments = storedSegments(storedBody);
   if (segments === null) return { ok: false, error: "invalid_stored_body" };
-  const masked = listenPageUrl(appUrl, LISTEN_LINK_MASK);
-  return { ok: true, body: fill(segments, () => masked) };
+  return { ok: true, body: fill(segments, linkValue(listenPageUrl(appUrl, LISTEN_LINK_MASK))) };
 }
 
 export type DeliveryResult =
   | { ok: true; body: DeliverableBody }
   | { ok: false; error: "invalid_stored_body" | "invalid_listen_url" };
 
-/** Puts the freshly issued listening URL into a stored body, at the moment of delivery. */
+/**
+ * Puts the freshly issued listening URL into a stored body, at the moment of
+ * delivery; `{{soundcloud_link}}` gets the same URL's `/soundcloud` page.
+ */
 export function renderForDelivery(storedBody: string, listenUrl: string): DeliveryResult {
   if (!LISTEN_URL.test(listenUrl) || !URL.canParse(listenUrl)) {
     return { ok: false, error: "invalid_listen_url" };
   }
   const segments = storedSegments(storedBody);
   if (segments === null) return { ok: false, error: "invalid_stored_body" };
-  return { ok: true, body: fill(segments, () => listenUrl) as DeliverableBody };
+  return { ok: true, body: fill(segments, linkValue(listenUrl)) as DeliverableBody };
 }

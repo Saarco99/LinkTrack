@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
   listenLink,
   message,
   messageTransition,
   track,
+  trackAsset,
   user,
   workspaceMember,
 } from "@/server/db/schema";
@@ -244,6 +246,45 @@ describe("campaigns", () => {
       soundcloud: "awaiting_manual",
       trackstack: "awaiting_manual",
     });
+  });
+
+  it("accepts {{soundcloud_link}} only when the track has a SoundCloud link", async () => {
+    const { workspaceId, userId, trackId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara], userId);
+    const template = { subject: "{{track}}", body: "{{listen_link}}\n{{soundcloud_link}}" };
+
+    expect(await getCampaign(workspaceId, campaignId)).toMatchObject({
+      trackHasSoundCloudLink: false,
+    });
+    expect(await saveCampaignTemplate(workspaceId, campaignId, template)).toMatchObject({
+      ok: false,
+      problem: {
+        error: "invalid_template",
+        bodyIssues: [{ code: "soundcloud_link_unavailable" }],
+      },
+    });
+
+    await db()
+      .insert(trackAsset)
+      .values({
+        workspaceId,
+        trackId,
+        kind: "soundcloud_secret",
+        purpose: "stream",
+        urlEncrypted: encrypt("asset-url", "https://soundcloud.com/nova-lights/night-drive/s-Ab12"),
+        urlDisplay: "soundcloud.com/nova-lights/night-drive/s-•••••",
+        isPrimary: true,
+      });
+    expect(await getCampaign(workspaceId, campaignId)).toMatchObject({
+      trackHasSoundCloudLink: true,
+    });
+    expect(await saveCampaignTemplate(workspaceId, campaignId, template)).toMatchObject({
+      ok: true,
+      rendered: 1,
+    });
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient?.body).toBe("{{listen_link}}\n{{soundcloud_link}}");
   });
 
   it("renders drafts from the template and keeps personal texts", async () => {

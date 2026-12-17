@@ -1,11 +1,71 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { encrypt } from "@/server/crypto/encryption";
 import { db, type Database } from "@/server/db/client";
 import { track, trackAsset } from "@/server/db/schema";
 import type { TrackAssetKind, TrackAssetPurpose } from "@/server/domain/track-assets";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type Executor = Database | Transaction;
+
+/** The kinds `{{soundcloud_link}}` can open. */
+const SOUNDCLOUD_KINDS: TrackAssetKind[] = ["soundcloud_secret", "soundcloud_public"];
+
+function soundCloudAssetOf(
+  workspaceId: AnyColumn | string,
+  trackId: AnyColumn | string,
+): SQL | undefined {
+  return and(
+    eq(trackAsset.workspaceId, workspaceId),
+    eq(trackAsset.trackId, trackId),
+    inArray(trackAsset.kind, SOUNDCLOUD_KINDS),
+  );
+}
+
+/** Whether a track (given by columns of the outer query) has a SoundCloud link. */
+export function hasSoundCloudLinkSql(workspaceId: AnyColumn, trackId: AnyColumn): SQL<boolean> {
+  return sql<boolean>`${exists(
+    db()
+      .select({ one: sql`1` })
+      .from(trackAsset)
+      .where(soundCloudAssetOf(workspaceId, trackId)),
+  )}`;
+}
+
+export async function trackHasSoundCloudLink(
+  workspaceId: string,
+  trackId: string,
+  executor: Executor = db(),
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: trackAsset.id })
+    .from(trackAsset)
+    .where(soundCloudAssetOf(workspaceId, trackId))
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * The SoundCloud link `{{soundcloud_link}}` opens, still encrypted. The
+ * private (secret) link comes first, since the track is unreleased; then the
+ * primary stream, then the oldest.
+ */
+export async function getSoundCloudLinkAsset(
+  workspaceId: string,
+  trackId: string,
+): Promise<{ urlEncrypted: string } | null> {
+  const [row] = await db()
+    .select({ urlEncrypted: trackAsset.urlEncrypted })
+    .from(trackAsset)
+    .where(soundCloudAssetOf(workspaceId, trackId))
+    .orderBy(
+      sql`${trackAsset.kind} = 'soundcloud_secret' desc`,
+      desc(trackAsset.isPrimary),
+      asc(trackAsset.createdAt),
+    )
+    .limit(1);
+  return row ?? null;
+}
 
 /** What the UI may see. The URL itself never leaves the server. */
 export interface TrackAssetView {

@@ -192,6 +192,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
               timeZone={campaign.timeZone}
               template={{ subject: campaign.subjectTemplate ?? "", body: campaign.bodyTemplate }}
               inboxCheckSettings={inboxCheckSettings}
+              soundcloudLink={campaign.trackHasSoundCloudLink}
             />
           </li>
         ))}
@@ -206,6 +207,7 @@ async function MessageCard({
   timeZone,
   template,
   inboxCheckSettings,
+  soundcloudLink,
 }: {
   item: ReviewItem;
   campaignId: string;
@@ -213,6 +215,7 @@ async function MessageCard({
   /** The shared message, as the editor's start for a draft that has no text. */
   template: { subject: string; body: string };
   inboxCheckSettings: InboxCheckSettings;
+  soundcloudLink: boolean;
 }) {
   const [t, tStates, tChannels, format] = await Promise.all([
     getTranslations("campaigns.review"),
@@ -409,6 +412,7 @@ async function MessageCard({
           recipientName={recipient.name}
           subjectEnabled={recipient.channel === "email"}
           showInboxCheck={recipient.channel === "email"}
+          soundcloudLink={soundcloudLink}
           initial={
             recipient.body === null
               ? template

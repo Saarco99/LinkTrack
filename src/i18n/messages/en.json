@@ -928,6 +928,9 @@
       "body": "Message",
       "bodyHint": "Plain text. Recipients see it as a personal email, not a newsletter.",
       "noListenLink": "This message has no {field}. Recipients will have no way to listen to the track.",
+      "insertSoundCloud": "Insert SoundCloud link",
+      "soundCloudHint": "Opens your track on SoundCloud. LinkTrack sees the press, not the plays.",
+      "untrackedLink": "Plays from this link can't be tracked. Use the SoundCloud link button instead.",
       "saveAndRender": "Save and write {count, plural, one {# message} other {# messages}}",
       "save": "Save message",
       "toReview": "Review messages",
@@ -948,7 +951,8 @@
       "genre": "Genre",
       "best_moment": "Best moment (time to skip to)",
       "signature": "Your signature",
-      "listen_link": "The recipient's private listening link"
+      "listen_link": "The recipient's private listening link",
+      "soundcloud_link": "Link to the track on SoundCloud, through LinkTrack"
     },
     "problems": {
       "unknown_field": "{field} is not a merge field.",
@@ -960,7 +964,8 @@
       "stray_closing_braces": "There are closing braces without opening braces.",
       "line_break_in_subject": "The subject must be a single line.",
       "missing_values": "No value for {fields}.",
-      "unsafe_values": "These values cannot go into an email: {fields}."
+      "unsafe_values": "These values cannot go into an email: {fields}.",
+      "soundcloud_link_unavailable": "{field} needs a SoundCloud link on this track. Add one on the track's page, or remove the field."
     },
     "review": {
       "noRecipients": "This campaign has no recipients yet.",

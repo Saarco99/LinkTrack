@@ -23,6 +23,7 @@ export function ComposeForm({
   reviewHref,
   recipientCount,
   inboxCheckSettings,
+  soundcloudLink,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   initial: { subject: string; body: string };
@@ -30,6 +31,8 @@ export function ComposeForm({
   reviewHref: string;
   recipientCount: number;
   inboxCheckSettings: InboxCheckSettings;
+  /** The campaign's track has a SoundCloud link. */
+  soundcloudLink: boolean;
 }) {
   const t = useTranslations("campaigns.message");
   const errorText = useErrorText();
@@ -37,7 +40,7 @@ export function ComposeForm({
   const [state, formAction, pending] = useActionState(action, idleTemplateState);
   // Controlled, so React's reset after the action leaves the text in place.
   const [values, setValues] = useState(initial);
-  const valid = messageIsValid(values);
+  const valid = messageIsValid(values, { soundcloudLink });
   const failed = state.status === "error" ? state : null;
   const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
   function applyFix(fix: DeliverabilityFix) {
@@ -91,6 +94,7 @@ export function ComposeForm({
         values={values}
         onChange={setValues}
         errors={{ subject: fieldError("subject"), body: fieldError("body") }}
+        soundcloudLink={soundcloudLink}
       />
 
       <InboxCheckPanel

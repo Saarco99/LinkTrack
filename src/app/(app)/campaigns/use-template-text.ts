@@ -16,6 +16,8 @@ export function useTemplateText() {
         return t(item.code, { field: braces(item.field) });
       case "listen_url_in_text":
         return t(item.code, { field: braces("listen_link") });
+      case "soundcloud_link_unavailable":
+        return t(item.code, { field: braces("soundcloud_link") });
       default:
         return t(item.code);
     }

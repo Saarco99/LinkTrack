@@ -62,6 +62,7 @@ import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
+import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
 
 export type CampaignStatus = (typeof campaignStatus.enumValues)[number];
 
@@ -84,6 +85,8 @@ export interface CampaignDetails {
   trackId: string;
   trackTitle: string;
   trackVersion: string | null;
+  /** The track has a SoundCloud link, so `{{soundcloud_link}}` can be used. */
+  trackHasSoundCloudLink: boolean;
   channelAccountId: string | null;
   accountLabel: string | null;
   accountFromEmail: string | null;
@@ -256,6 +259,7 @@ export async function getCampaign(
       trackId: campaign.trackId,
       trackTitle: track.title,
       trackVersion: track.version,
+      trackHasSoundCloudLink: hasSoundCloudLinkSql(campaign.workspaceId, campaign.trackId),
       channelAccountId: campaign.channelAccountId,
       accountLabel: channelAccount.label,
       accountFromEmail: channelAccount.fromEmail,
@@ -437,12 +441,13 @@ async function renderContext(
     .from(track)
     .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
   if (!trackRow) throw new Error("campaign track not found");
+  const hasSoundCloudLink = await trackHasSoundCloudLink(workspaceId, trackId, executor);
   return {
     artist: {
       displayName: profile?.displayName ?? owner?.name ?? "",
       signature: profile?.signature ?? null,
     },
-    track: trackRow,
+    track: { ...trackRow, hasSoundCloudLink },
   };
 }
 

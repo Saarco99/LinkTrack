@@ -48,6 +48,7 @@ async function MessageStep({
         saved={campaign.subjectTemplate !== null}
         reviewHref={`/campaigns/${campaignId}/review`}
         recipientCount={recipients.length}
+        soundcloudLink={campaign.trackHasSoundCloudLink}
         inboxCheckSettings={{
           sender: {
             fromEmail: campaign.accountFromEmail ?? "",

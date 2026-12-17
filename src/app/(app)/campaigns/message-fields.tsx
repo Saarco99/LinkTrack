@@ -5,17 +5,26 @@ import { useRef, useState } from "react";
 import { FormField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { campaignLimits } from "@/server/domain/campaigns";
-import { MERGE_FIELDS, parseTemplate, type MergeField } from "@/server/domain/merge-fields";
+import {
+  MERGE_FIELDS,
+  findUntrackedLinks,
+  parseTemplate,
+  type MergeField,
+  type TemplateOptions,
+} from "@/server/domain/merge-fields";
 import { useTemplateText } from "./use-template-text";
 
 type Part = "subject" | "body";
 export type MessageValues = Record<Part, string>;
 
+// It has its own button, shown only when the track has a SoundCloud link.
+const LISTED_FIELDS = MERGE_FIELDS.filter((field) => field !== "soundcloud_link");
+
 /** Whether the text can be saved: true when neither part has a template issue. */
-export function messageIsValid(values: MessageValues): boolean {
+export function messageIsValid(values: MessageValues, options: TemplateOptions = {}): boolean {
   return (
-    parseTemplate(values.subject, "subject").issues.length === 0 &&
-    parseTemplate(values.body, "body").issues.length === 0
+    parseTemplate(values.subject, "subject", options).issues.length === 0 &&
+    parseTemplate(values.body, "body", options).issues.length === 0
   );
 }
 
@@ -27,11 +36,14 @@ export function MessageFields({
   values,
   onChange,
   errors,
+  soundcloudLink,
 }: {
   values: MessageValues;
   onChange: (values: MessageValues) => void;
   /** Already translated, from the server's validation. */
   errors?: Partial<Record<Part, string>>;
+  /** Whether the campaign's track has a SoundCloud link; left out when no track is known. */
+  soundcloudLink?: boolean;
 }) {
   const t = useTranslations("campaigns.message");
   const tFields = useTranslations("campaigns.fields");
@@ -40,9 +52,11 @@ export function MessageFields({
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [target, setTarget] = useState<Part>("body");
 
-  const subjectCheck = parseTemplate(values.subject, "subject");
-  const bodyCheck = parseTemplate(values.body, "body");
+  const options: TemplateOptions = soundcloudLink === undefined ? {} : { soundcloudLink };
+  const subjectCheck = parseTemplate(values.subject, "subject", options);
+  const bodyCheck = parseTemplate(values.body, "body", options);
   const noListenLink = values.body.trim() !== "" && !bodyCheck.fields.includes("listen_link");
+  const untrackedLink = findUntrackedLinks(values.body).length > 0;
 
   function insert(field: MergeField) {
     const element = target === "subject" ? subjectRef.current : bodyRef.current;
@@ -65,7 +79,7 @@ export function MessageFields({
           {t("insertField", { part: t(`parts.${target}`) })}
         </legend>
         <ul className="flex flex-wrap gap-2">
-          {MERGE_FIELDS.map((field) => (
+          {LISTED_FIELDS.map((field) => (
             <li key={field}>
               <Button
                 type="button"
@@ -81,6 +95,20 @@ export function MessageFields({
             </li>
           ))}
         </ul>
+        {soundcloudLink ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title={tFields("soundcloud_link")}
+              onClick={() => insert("soundcloud_link")}
+            >
+              {t("insertSoundCloud")}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t("soundCloudHint")}</p>
+          </div>
+        ) : null}
       </fieldset>
 
       <div className="flex flex-col gap-2">
@@ -113,6 +141,11 @@ export function MessageFields({
         {noListenLink ? (
           <p className="text-sm text-amber-600 dark:text-amber-400" role="status">
             {t("noListenLink", { field: "{{listen_link}}" })}
+          </p>
+        ) : null}
+        {untrackedLink ? (
+          <p className="text-sm text-amber-600 dark:text-amber-400" role="status">
+            {t("untrackedLink")}
           </p>
         ) : null}
       </div>
