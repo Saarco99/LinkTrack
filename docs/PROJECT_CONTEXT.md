@@ -161,6 +161,8 @@ Artists promote unreleased music by sending private links to DJs (for support in
 
 **SoundCloud link** (2026-12-17): `{{soundcloud_link}}` goes through a hand-off page on the listening link, so a press is counted as "Went to SoundCloud": an open, never a play. Details in ADR-0002, note of 2026-12-17.
 
+**Sent squares** (2026-12-17, maintainer request): the Sent page's squares are counted over the same messages its filters select (state, campaign, track, result), and the filters sit above them. Send volume squares count messages; outcome squares count campaign recipients once (a follow-up shares its recipient's link, feedback and replies) and show their share of the people reached, or "Nobody reached yet" instead of 0 %. "Went to SoundCloud" is its own square and is never part of "Played", which counts only plays on the listening page; "Downloaded" counts downloads through `/l/{token}/download`. "Emails left today" belongs to the email accounts and is the one square the filters do not change. Each member picks and orders their squares (`member_preference.sent_tiles`, per workspace and user, null = defaults; unknown keys are ignored so a removed square cannot break the page). Plays on soundcloud.com and bounces are not shown: LinkTrack cannot see the first and does not detect the second yet.
+
 ## 5. Outreach best practices (for templates and in-app guidance)
 
 - **Short and personal.** First line is about *them* (a recent set, release or label signing). Then one line about the track, one link, a thank-you.
