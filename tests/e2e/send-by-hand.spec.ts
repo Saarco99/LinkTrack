@@ -186,8 +186,14 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.reload();
   await expect(item).toContainText("You copied this before.");
-  await page.keyboard.press("c");
-  await expect(item).toContainText("Copied. Paste it in a SoundCloud message to them.");
+  // The reloaded page shows before its keys work: a press that early is
+  // lost, so press until one lands. Each copy only gives a fresh link.
+  await expect(async () => {
+    await page.keyboard.press("c");
+    await expect(item).toContainText("Copied. Paste it in a SoundCloud message to them.", {
+      timeout: 1_000,
+    });
+  }).toPass();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(clipboard).toMatch(/\/l\/[A-Za-z0-9_-]{22}\n/);
   expect(clipboard).toMatch(/Not for you\? Let me know here:\n.*\/l\/[A-Za-z0-9_-]{22}\/opt-out/);
