@@ -6,6 +6,7 @@ import { db } from "@/server/db/client";
 import {
   campaign,
   campaignRecipient,
+  contact,
   listenLink,
   listenLinkToken,
   message,
@@ -175,7 +176,7 @@ describe("run a campaign again", () => {
     expect(await previewCampaignRerun(workspaceId, campaignId)).toEqual({
       carried: 3,
       alreadyReceived: 1,
-      skipped: { opted_out: 1, do_not_contact: 0, removed: 0, no_address: 0 },
+      skipped: { opted_out: 1, do_not_contact: 0, removed: 0, no_address: 0, email_bounced: 0 },
     });
     const result = await runCampaignAgain(workspaceId, campaignId, {
       actorUserId: userId,
@@ -289,8 +290,20 @@ describe("run a campaign again", () => {
     expect(await previewCampaignRerun(workspaceId, campaignId)).toEqual({
       carried: 2,
       alreadyReceived: 1,
-      skipped: { opted_out: 0, do_not_contact: 1, removed: 0, no_address: 1 },
+      skipped: { opted_out: 0, do_not_contact: 1, removed: 0, no_address: 1, email_bounced: 0 },
     });
+  });
+
+  it("leaves out an email address that does not exist, and only on email", async () => {
+    const { workspaceId, campaignId, mara } = await sentCampaign();
+    const before = await previewCampaignRerun(workspaceId, campaignId);
+    await db()
+      .update(contact)
+      .set({ emailBouncedAt: new Date("2026-12-16T09:05:00Z") })
+      .where(eq(contact.id, mara));
+    const after = await previewCampaignRerun(workspaceId, campaignId);
+    expect(after?.skipped.email_bounced).toBe(1);
+    expect(after?.carried).toBe((before?.carried ?? 0) - 1);
   });
 
   it("stays inside the workspace", async () => {

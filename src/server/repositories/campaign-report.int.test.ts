@@ -90,6 +90,7 @@ describe("campaign report repository", () => {
           feedbackRating: 5,
           feedbackWillPlay: "yes",
           replied: true,
+          bounceReason: null,
         },
       ],
     });
@@ -101,6 +102,7 @@ describe("campaign report repository", () => {
       completed: 1,
       feedback: 1,
       replied: 1,
+      bounced: 0,
     });
     expect(await getCampaignReport(otherWorkspaceId, campaignRow.id)).toBeNull();
     expect(await getCampaignReport(workspaceId, randomUUID())).toBeNull();
