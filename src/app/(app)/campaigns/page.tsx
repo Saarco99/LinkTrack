@@ -42,52 +42,83 @@ async function CampaignList() {
   if (campaigns.length === 0) return <EmptyState>{t("empty")}</EmptyState>;
 
   return (
-    <div className="overflow-x-auto pixel-box border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.name")}
-            </th>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.track")}
-            </th>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.messages")}
-            </th>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.created")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {campaigns.map((campaign) => (
-            <tr key={campaign.id} className="border-t border-border align-top">
-              <td className="px-4 py-2">
-                <Link href={`/campaigns/${campaign.id}`} className="font-medium hover:underline">
-                  {campaign.name}
-                </Link>
-                <Badge variant="outline" className="ms-2">
-                  {t(`status.${campaign.status}`)}
-                </Badge>
-              </td>
-              <td className="px-4 py-2">
-                {trackLabel(campaign.trackTitle, campaign.trackVersion)}
-              </td>
-              <td className="px-4 py-2">
-                {campaign.recipients === 0 ? (
-                  <span className="text-muted-foreground">{t("noRecipients")}</span>
-                ) : (
-                  <StateCounts states={campaign.states} />
-                )}
-              </td>
-              <td className="px-4 py-2 whitespace-nowrap">
-                {format.dateTime(campaign.createdAt, { dateStyle: "medium" })}
-              </td>
+    <>
+      {/* Phones get one card per campaign: a four-column table would scroll sideways. */}
+      <ul aria-label={t("listLabel")} className="flex flex-col gap-3 md:hidden">
+        {campaigns.map((campaign) => (
+          <li key={campaign.id} className="flex flex-col gap-2 pixel-box border p-4">
+            <div className="flex items-start justify-between gap-3">
+              <Link
+                href={`/campaigns/${campaign.id}`}
+                className="min-w-0 font-medium break-words hover:underline"
+              >
+                {campaign.name}
+              </Link>
+              <Badge variant="outline" className="shrink-0">
+                {t(`status.${campaign.status}`)}
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {t("cardMeta", {
+                track: trackLabel(campaign.trackTitle, campaign.trackVersion),
+                date: format.dateTime(campaign.createdAt, { dateStyle: "medium" }),
+              })}
+            </p>
+            {campaign.recipients === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("noRecipients")}</p>
+            ) : (
+              <StateCounts states={campaign.states} />
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto pixel-box border md:block">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.name")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.track")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.messages")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.created")}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {campaigns.map((campaign) => (
+              <tr key={campaign.id} className="border-t border-border align-top">
+                <td className="px-4 py-2">
+                  <Link href={`/campaigns/${campaign.id}`} className="font-medium hover:underline">
+                    {campaign.name}
+                  </Link>
+                  <Badge variant="outline" className="ms-2">
+                    {t(`status.${campaign.status}`)}
+                  </Badge>
+                </td>
+                <td className="px-4 py-2">
+                  {trackLabel(campaign.trackTitle, campaign.trackVersion)}
+                </td>
+                <td className="px-4 py-2">
+                  {campaign.recipients === 0 ? (
+                    <span className="text-muted-foreground">{t("noRecipients")}</span>
+                  ) : (
+                    <StateCounts states={campaign.states} />
+                  )}
+                </td>
+                <td className="px-4 py-2 whitespace-nowrap">
+                  {format.dateTime(campaign.createdAt, { dateStyle: "medium" })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

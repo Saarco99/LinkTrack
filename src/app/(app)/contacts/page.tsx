@@ -250,6 +250,66 @@ async function Filters({
   );
 }
 
+/** Name, nickname and the badges next to it, shared by the phone cards and the table. */
+async function ContactName({ contact, warm }: { contact: ContactSummary; warm: boolean }) {
+  const t = await getTranslations("contacts");
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <ContactAvatar url={contact.soundcloudAvatarUrl} />
+      <div className="min-w-0 break-words">
+        <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
+          {contact.name}
+        </Link>
+        {contact.alias ? <span className="text-muted-foreground"> · {contact.alias}</span> : null}
+        {contact.tier ? (
+          <Badge variant="outline" className="ms-2">
+            {contact.tier}
+          </Badge>
+        ) : null}
+        {warm ? <WarmBadge className="ms-2" /> : null}
+        {contact.doNotContact ? (
+          <Badge variant="destructive" className="ms-2">
+            {t("doNotContactBadge")}
+          </Badge>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+async function ChannelBadges({ contact }: { contact: ContactSummary }) {
+  const t = await getTranslations("contacts");
+  return (
+    <ul className="flex flex-wrap gap-1">
+      {(
+        [
+          ["email", contact.email],
+          ["soundcloud", contact.soundcloudUrl],
+          ["trackstack", contact.trackstackInboxUrl],
+        ] as const
+      ).map(([channel, address]) =>
+        address ? (
+          <li key={channel}>
+            <Badge variant="outline">{t(`channels.${channel}`)}</Badge>
+          </li>
+        ) : null,
+      )}
+    </ul>
+  );
+}
+
+function TagBadges({ tags }: { tags: string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-1">
+      {tags.map((tag) => (
+        <li key={tag}>
+          <Badge variant="secondary">{tag}</Badge>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function ContactTable({
   contacts,
   warmth,
@@ -258,96 +318,73 @@ async function ContactTable({
   warmth: ReadonlyMap<string, Warmth>;
 }) {
   const [t, format] = await Promise.all([getTranslations("contacts"), getFormatter()]);
+  const lastContacted = (contact: ContactSummary) =>
+    contact.lastContactedAt
+      ? format.dateTime(contact.lastContactedAt, { dateStyle: "medium" })
+      : t("never");
   return (
-    <div className="overflow-x-auto pixel-box border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.name")}
-            </th>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.role")}
-            </th>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.channels")}
-            </th>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.tags")}
-            </th>
-            <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
-              {t("columns.lastContacted")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {contacts.map((contact) => (
-            <tr key={contact.id} className="border-t border-border align-top">
-              <td className="px-4 py-2">
-                <div className="flex items-start gap-3">
-                  <ContactAvatar url={contact.soundcloudAvatarUrl} />
-                  <div>
-                    <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
-                      {contact.name}
-                    </Link>
-                    {contact.alias ? (
-                      <span className="text-muted-foreground"> · {contact.alias}</span>
-                    ) : null}
-                    {contact.tier ? (
-                      <Badge variant="outline" className="ms-2">
-                        {contact.tier}
-                      </Badge>
-                    ) : null}
-                    {warmth.get(contact.id)?.warm ? <WarmBadge className="ms-2" /> : null}
-                    {contact.doNotContact ? (
-                      <Badge variant="destructive" className="ms-2">
-                        {t("doNotContactBadge")}
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
-              </td>
-              <td className="px-4 py-2">
-                {t(`roles.${contact.role}`)}
-                {contact.genres.length > 0 ? (
-                  <p className="text-xs text-muted-foreground">{contact.genres.join(", ")}</p>
-                ) : null}
-              </td>
-              <td className="px-4 py-2">
-                <ul className="flex flex-wrap gap-1">
-                  {(
-                    [
-                      ["email", contact.email],
-                      ["soundcloud", contact.soundcloudUrl],
-                      ["trackstack", contact.trackstackInboxUrl],
-                    ] as const
-                  ).map(([channel, address]) =>
-                    address ? (
-                      <li key={channel}>
-                        <Badge variant="outline">{t(`channels.${channel}`)}</Badge>
-                      </li>
-                    ) : null,
-                  )}
-                </ul>
-              </td>
-              <td className="px-4 py-2">
-                <ul className="flex flex-wrap gap-1">
-                  {contact.tags.map((tag) => (
-                    <li key={tag}>
-                      <Badge variant="secondary">{tag}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              </td>
-              <td className="px-4 py-2 whitespace-nowrap">
-                {contact.lastContactedAt
-                  ? format.dateTime(contact.lastContactedAt, { dateStyle: "medium" })
-                  : t("never")}
-              </td>
+    <>
+      {/* Phones get one card per contact: a five-column table would scroll sideways. */}
+      <ul aria-label={t("listLabel")} className="flex flex-col gap-3 md:hidden">
+        {contacts.map((contact) => (
+          <li key={contact.id} className="flex flex-col gap-2 pixel-box border p-4">
+            <ContactName contact={contact} warm={warmth.get(contact.id)?.warm ?? false} />
+            <p className="text-sm text-muted-foreground">
+              {t("cardMeta", {
+                role: t(`roles.${contact.role}`),
+                lastContacted: lastContacted(contact),
+              })}
+            </p>
+            <ChannelBadges contact={contact} />
+            {contact.tags.length > 0 ? <TagBadges tags={contact.tags} /> : null}
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto pixel-box border md:block">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.name")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.role")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.channels")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.tags")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                {t("columns.lastContacted")}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {contacts.map((contact) => (
+              <tr key={contact.id} className="border-t border-border align-top">
+                <td className="px-4 py-2">
+                  <ContactName contact={contact} warm={warmth.get(contact.id)?.warm ?? false} />
+                </td>
+                <td className="px-4 py-2">
+                  {t(`roles.${contact.role}`)}
+                  {contact.genres.length > 0 ? (
+                    <p className="text-xs text-muted-foreground">{contact.genres.join(", ")}</p>
+                  ) : null}
+                </td>
+                <td className="px-4 py-2">
+                  <ChannelBadges contact={contact} />
+                </td>
+                <td className="px-4 py-2">
+                  <TagBadges tags={contact.tags} />
+                </td>
+                <td className="px-4 py-2 whitespace-nowrap">{lastContacted(contact)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

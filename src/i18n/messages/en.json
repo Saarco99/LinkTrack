@@ -629,6 +629,8 @@
     },
     "doNotContactBadge": "Do not contact",
     "never": "Never",
+    "listLabel": "Your contacts",
+    "cardMeta": "{role} · Last contacted: {lastContacted}",
     "backToList": "All contacts",
     "archive": "Archive contact",
     "unarchive": "Restore contact",
@@ -811,6 +813,8 @@
     "backToList": "All campaigns",
     "empty": "No campaigns yet. Create one to send a track to hand-picked contacts.",
     "noRecipients": "No recipients yet",
+    "listLabel": "Your campaigns",
+    "cardMeta": "{track} · {date}",
     "columns": {
       "name": "Campaign",
       "track": "Track",
