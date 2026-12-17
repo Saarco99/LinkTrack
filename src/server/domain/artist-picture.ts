@@ -65,3 +65,32 @@ export function artistInitials(name: string): string {
   const initial = (word: string) => (Array.from(word)[0] ?? "").toLocaleUpperCase();
   return initial(first) + (last ? initial(last) : "");
 }
+
+export const pictureZoom = { min: 1, max: 4, step: 0.05 } as const;
+
+export interface CropRect {
+  x: number;
+  y: number;
+  side: number;
+}
+
+/**
+ * The square of the photo the picture shows: the largest square at zoom 1,
+ * smaller as the artist zooms in, around `center` (in the photo's pixels) but
+ * never past its edges.
+ */
+export function cropSquare(
+  image: { width: number; height: number },
+  zoom: number,
+  center: { x: number; y: number },
+): CropRect {
+  const clamped = Math.min(Math.max(zoom, pictureZoom.min), pictureZoom.max);
+  const side = Math.min(image.width, image.height) / clamped;
+  const within = (value: number, length: number) =>
+    Math.min(Math.max(value, side / 2), length - side / 2);
+  return {
+    x: within(center.x, image.width) - side / 2,
+    y: within(center.y, image.height) - side / 2,
+    side,
+  };
+}

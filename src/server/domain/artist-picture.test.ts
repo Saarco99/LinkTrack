@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   artistInitials,
   artistPicturePath,
+  cropSquare,
   isPictureId,
   pictureLimits,
   sniffPictureFormat,
@@ -81,5 +82,27 @@ describe("artistInitials", () => {
     expect(artistInitials("")).toBe("?");
     expect(artistInitials("   ")).toBe("?");
     expect(artistInitials("!!!")).toBe("?");
+  });
+});
+
+describe("cropSquare", () => {
+  const landscape = { width: 1200, height: 800 };
+
+  it("takes the largest centred square at zoom 1", () => {
+    expect(cropSquare(landscape, 1, { x: 600, y: 400 })).toEqual({ x: 200, y: 0, side: 800 });
+  });
+
+  it("shrinks the square as the artist zooms in", () => {
+    expect(cropSquare(landscape, 2, { x: 600, y: 400 })).toEqual({ x: 400, y: 200, side: 400 });
+  });
+
+  it("never goes past the photo's edges", () => {
+    expect(cropSquare(landscape, 1, { x: -500, y: 9000 })).toEqual({ x: 0, y: 0, side: 800 });
+    expect(cropSquare(landscape, 2, { x: 5000, y: 5000 })).toEqual({ x: 800, y: 400, side: 400 });
+  });
+
+  it("keeps the zoom within its limits", () => {
+    expect(cropSquare(landscape, 0.2, { x: 600, y: 400 }).side).toBe(800);
+    expect(cropSquare(landscape, 100, { x: 600, y: 400 }).side).toBe(200);
   });
 });
