@@ -214,7 +214,7 @@ export const message = pgTable(
     index("message_channel_account_id_sent_at_idx").on(table.channelAccountId, table.sentAt),
     // Reply detection matches In-Reply-To and References against this.
     index("message_smtp_message_id_idx").on(table.smtpMessageId),
-    // Home and the digest count recent bounces per workspace.
+    // The Sent page lists a workspace's bounces (the "Bounced" filter).
     index("message_workspace_id_bounced_at_idx")
       .on(table.workspaceId, table.bouncedAt)
       .where(sql`${table.bouncedAt} is not null`),
