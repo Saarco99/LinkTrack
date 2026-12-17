@@ -115,7 +115,7 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
             <option value="">{t("filters.allStates")}</option>
             {MESSAGE_STATES.map((state) => (
               <option key={state} value={state}>
-                {t(`states.${state}`)}
+                {t(`filters.stateOptions.${state}`)}
               </option>
             ))}
           </select>

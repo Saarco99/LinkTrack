@@ -185,6 +185,16 @@
       "label": "Filter messages",
       "state": "State",
       "allStates": "All states",
+      "stateOptions": {
+        "draft": "Not approved yet",
+        "approved": "Approved, about to queue",
+        "queued": "Waiting to send",
+        "sending": "Sending",
+        "sent": "Sent",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "awaiting_manual": "Waiting for you to send by hand"
+      },
       "campaign": "Campaign",
       "allCampaigns": "All campaigns",
       "track": "Track",
@@ -743,7 +753,7 @@
     "warmth": {
       "heading": "Listening",
       "badge": "Warm",
-      "badgeHint": "Usually listens to your promos all the way through",
+      "badgeHint": "Usually opens your promos and listens far in, or says they will play them",
       "none": "No promos sent to this person yet.",
       "summary": "Got {sent, plural, one {# promo} other {# promos}}, opened {opened} of the links, listened to the end of {finished}."
     },
@@ -805,8 +815,8 @@
     },
     "status": {
       "draft": "Draft",
-      "active": "Active",
-      "completed": "Completed",
+      "active": "Sending",
+      "completed": "Sent",
       "cancelled": "Cancelled"
     },
     "states": {
