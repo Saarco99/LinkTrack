@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { GeistPixelSquare } from "geist/font/pixel/square";
 import { GeistSans } from "geist/font/sans";
 import { NextIntlClientProvider } from "next-intl";
@@ -9,8 +9,15 @@ import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("metadata");
-  return { title: t("title"), description: t("description") };
+  return {
+    title: t("title"),
+    description: t("description"),
+    // iOS reads these, not the manifest, when the app is added to the home screen.
+    appleWebApp: { capable: true, title: t("title"), statusBarStyle: "black" },
+  };
 }
+
+export const viewport: Viewport = { themeColor: "#110f0d" };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
