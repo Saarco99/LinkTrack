@@ -10,6 +10,7 @@ x-app-env: &app-env
   ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
   ENCRYPTION_KEY_PREVIOUS: ${ENCRYPTION_KEY_PREVIOUS:-}
   ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+  OWNER_EMAIL: ${OWNER_EMAIL:-}
   LOG_LEVEL: ${LOG_LEVEL:-info}
 
 # The instance mailer. The web app sends account emails (address
@@ -61,6 +62,9 @@ services:
     environment:
       <<: [*app-env, *system-mail-env]
       UPLOADS_DIR: /app/data/uploads
+      # "Continue with Google" (optional); only the web app signs people in.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     volumes:
       - uploads:/app/data/uploads
     ports:

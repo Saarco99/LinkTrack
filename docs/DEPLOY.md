@@ -67,7 +67,8 @@ The script asks for your web address, then:
 5. schedules a backup every night at 03:30
 
 When it prints **"LinkTrack is running at https://…"**, open that address and
-create your account. The first account owns this LinkTrack.
+create your account with the email you gave the install. Only that address
+can create the first account, so nobody else can claim a new instance.
 
 **Save a copy of `.env`** (for example in a password manager):
 `cat ~/LinkTrack/.env`. Without its `ENCRYPTION_KEY`, saved mailbox passwords

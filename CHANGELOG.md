@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A fresh public server can no longer be claimed by whoever signs up first: the server install asks for the owner's email (`OWNER_EMAIL`), and only that address can create the first account, by email or with Google.
 - A campaign that went out no longer reads "Draft": the list and header show Sending or Sent from its messages. The campaign steps fit a phone screen, the Sent state filter no longer shows "Waiting for you" three times, and the "Warm" hint matches what makes a contact warm.
 - The browser tests can no longer send a real email through an instance mailer set in `.env`.
 - On phones, the campaign and contact lists show one card per campaign or contact instead of a table that had to be scrolled sideways.

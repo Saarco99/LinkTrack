@@ -163,8 +163,8 @@ function createAuth() {
       },
       user: {
         create: {
-          before: async () => {
-            const decision = await currentSignUpDecision();
+          before: async (newUser) => {
+            const decision = await currentSignUpDecision(newUser.email);
             if (!decision.allowed) {
               throw new APIError("FORBIDDEN", {
                 code: SIGNUP_CLOSED_CODE,

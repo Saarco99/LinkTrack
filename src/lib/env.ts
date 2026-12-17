@@ -39,6 +39,9 @@ export const envSchema = z
     ENCRYPTION_KEY: encryptionKey,
     ENCRYPTION_KEY_PREVIOUS: encryptionKeyList.default([]),
     ALLOW_SIGNUP: booleanFlag,
+    // The only address that may create the first account. Optional; the
+    // server install sets it, so nobody can claim a fresh public instance.
+    OWNER_EMAIL: z.email({ error: "must be an email address" }).optional(),
     LOG_LEVEL: logLevelSchema.default("info"),
     // Uploaded audio. Relative paths resolve from the working directory.
     UPLOADS_DIR: z.string().default("./data/uploads"),

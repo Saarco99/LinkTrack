@@ -9,9 +9,18 @@ export async function countUsers(): Promise<number> {
   return row?.value ?? 0;
 }
 
-/** Whether a new account may be created right now (see `decideSignUp`). */
-export async function currentSignUpDecision(): Promise<SignUpDecision> {
-  return decideSignUp({ existingUserCount: await countUsers(), allowSignup: env().ALLOW_SIGNUP });
+/**
+ * Whether a new account may be created right now (see `decideSignUp`); with
+ * `email`, whether that address may.
+ */
+export async function currentSignUpDecision(email?: string): Promise<SignUpDecision> {
+  const config = env();
+  return decideSignUp({
+    existingUserCount: await countUsers(),
+    allowSignup: config.ALLOW_SIGNUP,
+    ownerEmail: config.OWNER_EMAIL,
+    email,
+  });
 }
 
 export async function createOwnedWorkspace(input: { userId: string; userName: string }) {

@@ -69,6 +69,16 @@ if [ ! -f "$REPO_DIR/.env" ]; then
   domain="${domain%%/*}"
   [[ "$domain" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || fail "\"$domain\" is not a web address like promo.yourname.com"
 
+  # Only this address can create the first account, so nobody who finds the
+  # new address before you can claim the instance.
+  owner="${LINKTRACK_OWNER_EMAIL:-}"
+  if [ -z "$owner" ]; then
+    echo "Which email will you sign up with? Only this address can create the first account."
+    read -r -p "Your email: " owner
+  fi
+  owner="$(echo "$owner" | tr -d '[:space:]')"
+  [[ "$owner" =~ ^[^@]+@[^@]+\.[A-Za-z]{2,}$ ]] || fail "\"$owner\" is not an email address"
+
   umask 077
   cat >"$REPO_DIR/.env" <<ENV
 # Written by scripts/server/install.sh on $(date -u +%Y-%m-%d).
@@ -79,6 +89,8 @@ APP_URL=https://$domain
 AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 ENCRYPTION_KEY=$(openssl rand -base64 32 | tr -d '\n')
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
+# The only address that can create the first account.
+OWNER_EMAIL=$owner
 # true lets other artists create their own accounts. Set the instance mailer
 # below first, so every new account must confirm its email address.
 ALLOW_SIGNUP=false
@@ -158,7 +170,7 @@ say "Waiting for https://$domain (HTTPS certificate included)"
 for _ in $(seq 1 60); do
   if curl -fs -m 5 "https://$domain/api/health" >/dev/null; then
     say "LinkTrack is running at https://$domain"
-    echo "Open it and create your account: the first account owns this LinkTrack."
+    echo "Open it and create your account with the email you gave above."
     echo "Backups: $BACKUP_DIR, every night (sudo systemctl list-timers linktrack-backup.timer)."
     echo "Update later with: sudo ./scripts/server/update.sh"
     exit 0
