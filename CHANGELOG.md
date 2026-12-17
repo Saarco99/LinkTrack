@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A campaign that went out no longer reads "Draft": the list and header show Sending or Sent from its messages. The campaign steps fit a phone screen, the Sent state filter no longer shows "Waiting for you" three times, and the "Warm" hint matches what makes a contact warm.
 - The browser tests can no longer send a real email through an instance mailer set in `.env`.
+- On phones, the campaign and contact lists show one card per campaign or contact instead of a table that had to be scrolled sideways.
 - Uploaded tracks play again when LinkTrack runs with `pnpm start`: the standalone server changed its working directory, so the default `UPLOADS_DIR` pointed inside the build and every upload looked missing. Docker was not affected.
 - Waveforms of loud, mastered tracks no longer draw as one solid block. They are computed from loudness on a decibel scale, and small changes between neighbouring bars are magnified, so phrases and drops show as curves in the pixel style. Older waveforms are redrawn once when the artist opens the track page.
 - The mini player is one slim bar that no longer covers buttons in the middle of the page, and pages leave room for it at the bottom. Its previous, next, skip and volume icons point the right way, previous and next show only with a queue, and phones get no volume bar (iOS ignores volume set by a web page).
