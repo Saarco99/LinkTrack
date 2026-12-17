@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { ArtistAvatar } from "@/components/artist-avatar";
 import { ArtworkImage } from "@/components/listen/artwork-image";
 import { FeedbackForm } from "@/components/listen/feedback-form";
 import { ListenFooter, LinkUnavailable, ListenShell } from "@/components/listen/listen-layout";
@@ -60,7 +61,16 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         ) : null}
         <div className="flex min-w-0 flex-col gap-1">
           {content.artistName ? (
-            <p className="text-sm text-muted-foreground">{content.artistName}</p>
+            <div className="flex items-center gap-2">
+              {content.profileName ? (
+                <ArtistAvatar
+                  name={content.profileName}
+                  pictureId={content.artistPictureId}
+                  size="sm"
+                />
+              ) : null}
+              <p className="text-sm text-muted-foreground">{content.artistName}</p>
+            </div>
           ) : null}
           <h1 className="font-pixel text-4xl text-balance">
             {content.title}
@@ -203,14 +213,20 @@ const LINK_ORDER = [
 
 async function ArtistAbout({ page }: { page: ListeningPage }) {
   const t = await getTranslations("listen.artistLinks");
-  const { artistName, artistBio, artistLinks } = page.content;
+  const { artistName, artistBio, artistLinks, profileName, artistPictureId } = page.content;
   const links = LINK_ORDER.flatMap((name) => {
     const url = artistLinks[name];
     return url?.startsWith("https://") ? [{ name, url }] : [];
   });
-  if (!artistBio && links.length === 0) return null;
+  if (!artistBio && links.length === 0 && !artistPictureId) return null;
   return (
     <section className="flex flex-col gap-3 text-sm">
+      {profileName && artistPictureId ? (
+        <div className="flex items-center gap-3">
+          <ArtistAvatar name={profileName} pictureId={artistPictureId} size="lg" />
+          <p className="font-pixel text-lg">{profileName}</p>
+        </div>
+      ) : null}
       {artistBio ? <p className="whitespace-pre-line text-muted-foreground">{artistBio}</p> : null}
       {links.length > 0 ? (
         <ul
