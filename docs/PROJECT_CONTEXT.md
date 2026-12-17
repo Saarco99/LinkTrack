@@ -151,6 +151,8 @@ Artists promote unreleased music by sending private links to DJs (for support in
 
 **Play limits** (2026-12-16): `campaign.play_limit` is the default for new recipients, copied into `listen_link.play_limit`, which the artist can change per recipient at any time. One play is one listening session with a `play_start` event, so the limit counts visits that started the track. When `plays` reaches the limit, the page shows a note instead of the player and `/l/{token}/audio` refuses new sessions; it still serves a session that already recorded `play_start` (so the last allowed play can seek and finish), and always serves the artist. With a limit set, the audio URL carries the page's signed session (`?s=`). This is a soft limit: it relies on the page's beacons, and the SoundCloud widget cannot be capped at the stream, only hidden. Listening links are now created together with the campaign recipient (token still issued only on delivery), so these settings exist before sending.
 
+**SoundCloud link** (2026-12-17): `{{soundcloud_link}}` goes through a hand-off page on the listening link, so a press is counted as "Went to SoundCloud": an open, never a play. Details in ADR-0002, note of 2026-12-17.
+
 ## 5. Outreach best practices (for templates and in-app guidance)
 
 - **Short and personal.** First line is about *them* (a recent set, release or label signing). Then one line about the track, one link, a thank-you.

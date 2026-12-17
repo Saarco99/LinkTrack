@@ -39,6 +39,15 @@ Recipients are also people with rights (CLAUDE.md §2.4): tracking must be discl
 - The bot list needs maintenance. It is data, covered by tests, and easy to update in a PR.
 - The rules make the listening page a first-class, security-sensitive part of the app. Changes to it follow the checklist in CLAUDE.md §10.
 
+## Note of 2026-12-17: the SoundCloud link
+
+Some recipients prefer SoundCloud to the listening page. The merge field `{{soundcloud_link}}` therefore points at `/l/{token}/soundcloud`, a hand-off page with the same token, instead of at soundcloud.com. The same rules apply:
+
+- A GET records nothing, because link scanners fetch every link in an email. The page posts to `/l/{token}/soundcloud/open` from a visible tab, and only that answer carries the SoundCloud URL.
+- The press is stored as a `soundcloud_open` event and sets `listen_link.soundcloud_opened_at`. It counts as an open and never as a play, because LinkTrack cannot see what happens on soundcloud.com. The UI calls it "Went to SoundCloud".
+- Without JavaScript the button still leads to SoundCloud, and the press is not counted.
+- Only a stored SoundCloud track link can be a destination, so the page cannot redirect anywhere else.
+
 ## Alternatives considered
 
 - **Open pixels:** unreliable (Apple Mail Privacy Protection) and invasive. Rejected.
