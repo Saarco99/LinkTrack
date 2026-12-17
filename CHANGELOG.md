@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A campaign that went out no longer reads "Draft": the list and header show Sending or Sent from its messages. The campaign steps fit a phone screen, the Sent state filter no longer shows "Waiting for you" three times, and the "Warm" hint matches what makes a contact warm.
+- The browser tests can no longer send a real email through an instance mailer set in `.env`.
 - Uploaded tracks play again when LinkTrack runs with `pnpm start`: the standalone server changed its working directory, so the default `UPLOADS_DIR` pointed inside the build and every upload looked missing. Docker was not affected.
 - Waveforms of loud, mastered tracks no longer draw as one solid block. They are computed from loudness on a decibel scale, and small changes between neighbouring bars are magnified, so phrases and drops show as curves in the pixel style. Older waveforms are redrawn once when the artist opens the track page.
 - The mini player is one slim bar that no longer covers buttons in the middle of the page, and pages leave room for it at the bottom. Its previous, next, skip and volume icons point the right way, previous and next show only with a queue, and phones get no volume bar (iOS ignores volume set by a web page).
@@ -43,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- One-command server install for Ubuntu and Debian, such as a Google Cloud VM (`scripts/server/install.sh`, guide in `docs/DEPLOY.md`): installs Docker, serves LinkTrack over HTTPS through Caddy with a free certificate, and backs up the database and uploads every night, optionally to a Google Cloud Storage bucket. `backup.sh`, `restore.sh` and `update.sh` sit next to it.
 - A home-screen icon and app name: adding LinkTrack to an iPhone or Android home screen shows the LinkTrack logo, and the app opens without the browser bars.
 - Send by hand (Sent > Send by hand): approved SoundCloud and Trackstack messages wait in a keyboard-friendly list, one at a time. Copy the exact message with the person's private link (C), open their SoundCloud profile or Trackstack inbox in a new tab (O), mark it as sent (S), or skip (J, K to go back). If copying is blocked, the text is shown selected to copy by hand. The message ends with a short opt-out line. Opt-outs are checked before each copy and before marking as sent, and a follow-up that is no longer wanted is dropped. Home, Sent and the campaign review show how many messages wait. LinkTrack never sends on SoundCloud or Trackstack itself.
 - Follow-up drafts: one unapproved follow-up is created after seven days when an initial message was not opened or replied to. The artist can choose a later workspace-local creation time and must review and approve the draft.

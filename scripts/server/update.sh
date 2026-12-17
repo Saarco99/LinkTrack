@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Updates LinkTrack to the newest code on the current branch:
+#   sudo ./scripts/server/update.sh
+# Takes a backup, pulls, rebuilds, and restarts. Database changes are applied
+# by the migrate step before the app starts.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+require_root
+
+say "Backing up before the update"
+"$REPO_DIR/scripts/server/backup.sh"
+
+say "Getting the newest code"
+# The checkout belongs to the user who cloned it; pull as them.
+owner="$(stat -c %U "$REPO_DIR")"
+sudo -u "$owner" git -C "$REPO_DIR" pull --ff-only
+
+say "Rebuilding and restarting"
+compose up -d --build --remove-orphans
+docker image prune -f >/dev/null
+
+compose ps
+say "Updated"

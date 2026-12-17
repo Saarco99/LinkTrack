@@ -1,0 +1,8 @@
+# HTTPS in front of LinkTrack. Caddy gets and renews a Let's Encrypt
+# certificate for LINKTRACK_DOMAIN by itself; ports 80 and 443 must be open.
+{$LINKTRACK_DOMAIN} {
+	encode zstd gzip
+	# Caddy appends the visitor's address to X-Forwarded-For, which
+	# LinkTrack's rate limits read (the last hop).
+	reverse_proxy web:3000
+}

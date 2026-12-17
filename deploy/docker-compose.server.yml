@@ -1,0 +1,28 @@
+# Added on top of docker-compose.yml on a public server (scripts/server/install.sh
+# does this): Caddy serves HTTPS on ports 80 and 443, and the web app is no
+# longer reachable directly, so nobody can skip the proxy and forge their
+# address for the rate limits.
+services:
+  web:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      LINKTRACK_DOMAIN: ${LINKTRACK_DOMAIN:?set LINKTRACK_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Relative to the project directory, the one with docker-compose.yml.
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+
+volumes:
+  caddy-data:
+  caddy-config:

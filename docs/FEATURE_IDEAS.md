@@ -87,6 +87,12 @@ These finish the core loop: today you can prepare a promo but not yet send it or
 | 26 | [x] | Campaign report | Opened, played, listened to the end, gave feedback, replied, as a simple funnel, with CSV export. | Inflyte, Promoly | M | Fits |
 | 27 | [ ] | Listening heat map | Shows which part of the track people skip to or replay (the drop, the break). | (no competitor found) | M | Fits (first-party, no third-party tracker) |
 
+## H. Running it (important goal, 2026-12-17)
+
+| # | Approve | Feature | What it does | Seen in | Effort | Rules |
+|---|---|---|---|---|---|---|
+| 28 | [x] | One-command server install | `sudo ./scripts/server/install.sh` on a fresh Ubuntu or Debian VM (Google Cloud first): Docker, HTTPS through Caddy, settings with new secrets, nightly backups of the database and uploads, optional copy to a Cloud Storage bucket, plus restore and update scripts. Guide: [DEPLOY.md](DEPLOY.md). | (self-hosted apps) | M | Fits (self-hosting is a first-class goal) |
+
 ---
 
 ## Not offered, and why

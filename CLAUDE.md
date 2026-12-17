@@ -120,6 +120,8 @@ pnpm build                                     # Next.js standalone build
 pnpm start                                     # run the standalone build (reads .env)
 pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist/worker.cjs)
 docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
+sudo ./scripts/server/install.sh                # public Ubuntu/Debian server: Docker, HTTPS (Caddy), nightly backups (docs/DEPLOY.md)
+sudo ./scripts/server/backup.sh                 # back up the server's database and uploads now (restore.sh, update.sh alongside)
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack
 pnpm auth:reset-password <email>               # print a new random password for an account, sign it out everywhere (--disable-two-factor also turns 2FA off)

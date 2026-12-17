@@ -1,0 +1,113 @@
+# Put LinkTrack on a server (Google Cloud VM)
+
+This guide puts LinkTrack on its own server with HTTPS and nightly backups. It
+takes about 30 minutes, most of it waiting. The same steps work on any Ubuntu
+or Debian server with a public IP.
+
+You need:
+
+- a Google Cloud account with billing turned on
+- a web address you control, such as `promo.yourname.com` (any domain
+  registrar works; you only add one DNS record)
+
+## 1. Create the VM
+
+In the Google Cloud console, open **Compute Engine → VM instances → Create
+instance**:
+
+| Setting | Choose |
+|---|---|
+| Machine type | **e2-small** (2 GB memory) or bigger. e2-micro works but builds slowly. |
+| Boot disk | **Ubuntu 24.04 LTS**, 20 GB or more |
+| Firewall | tick **Allow HTTP traffic** and **Allow HTTPS traffic** |
+
+Create it, then note its **External IP**. To keep that IP when the VM
+restarts, make it static: **VPC network → IP addresses → Reserve** (or the
+three-dot menu next to the address).
+
+## 2. Point your web address at the VM
+
+At your domain registrar, add a DNS record:
+
+| Type | Name | Value |
+|---|---|---|
+| A | `promo` (for promo.yourname.com) | the VM's external IP |
+
+It can take a few minutes to an hour to work.
+
+## 3. Install LinkTrack
+
+Click **SSH** next to the VM in the console, then run:
+
+```bash
+git clone https://github.com/Saarco99/LinkTrack.git
+cd LinkTrack
+sudo ./scripts/server/install.sh
+```
+
+The script asks for your web address, then:
+
+1. installs Docker
+2. adds swap memory on small VMs, so the build does not run out of memory
+3. writes the settings file `.env` with new random secrets
+4. builds and starts LinkTrack with HTTPS (a free Let's Encrypt certificate)
+5. schedules a backup every night at 03:30
+
+When it prints **"LinkTrack is running at https://…"**, open that address and
+create your account. The first account owns this LinkTrack.
+
+**Save a copy of `.env`** (for example in a password manager):
+`cat ~/LinkTrack/.env`. Without its `ENCRYPTION_KEY`, saved mailbox passwords
+cannot be read after moving to a new server.
+
+## 4. Account emails (optional)
+
+For sign-up confirmation and password reset emails, add the instance mailer
+to `.env` (`nano ~/LinkTrack/.env`; the lines are already there, commented
+out) and run `sudo ./scripts/server/update.sh`. A dedicated Gmail account with
+an app password works; see `.env.example`.
+
+## Backups
+
+Every night the server saves the database and uploaded audio to
+`/var/backups/linktrack/<date>/` and keeps 14 days (`BACKUP_KEEP_DAYS` in
+`.env`).
+
+A backup on the same VM does not survive losing the VM. To copy each backup
+to Google Cloud Storage as well:
+
+1. Create a bucket: **Cloud Storage → Buckets → Create**, same region as the
+   VM, access **not public**.
+2. Give the VM access: stop the VM, **Edit → Access scopes → Set access for
+   each API → Storage: Read Write**, start it again.
+3. Add `BACKUP_GCS_BUCKET=your-bucket-name` to `.env`.
+
+Commands:
+
+```bash
+sudo ./scripts/server/backup.sh                    # back up now
+sudo systemctl list-timers linktrack-backup.timer  # when the next backup runs
+sudo ./scripts/server/restore.sh                   # list backups
+sudo ./scripts/server/restore.sh 2026-12-17T0330Z  # put one back (asks you to type RESTORE)
+```
+
+Restore replaces everything with the backup, after first taking a safety
+backup of the current state.
+
+## Updating
+
+```bash
+cd ~/LinkTrack
+sudo ./scripts/server/update.sh
+```
+
+It backs up, pulls the newest code, rebuilds and restarts. Database changes
+are applied automatically.
+
+## When something is wrong
+
+- **The address does not open:** check the VM allows HTTP and HTTPS traffic
+  (step 1) and the DNS record points at the VM's IP (step 2).
+- **Logs:** `sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml logs --tail 100 web worker caddy`
+- **Restart:** `sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml restart`
+- **Forgot your password:** `sudo docker compose run --rm migrate node dist/auth-reset-password.cjs you@example.com`

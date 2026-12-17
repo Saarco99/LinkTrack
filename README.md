@@ -39,6 +39,8 @@ These screenshots use fictional names and `example.com` addresses. They are gene
 
 ## Self-host with Docker Compose
 
+On a fresh Ubuntu or Debian server (for example a Google Cloud VM), one script installs everything with HTTPS and nightly backups: see [DEPLOY.md](docs/DEPLOY.md). The steps below are the manual way.
+
 You need Docker Engine and the Docker Compose plugin. Once the repository is published, clone it from its GitHub page:
 
 ```bash
