@@ -108,6 +108,14 @@ New Google accounts follow the same sign-up rule as everyone else
 same email only when that email was confirmed in LinkTrack. An account with
 two-step sign-in must keep using its password and code.
 
+## Storage per account
+
+Each account may upload 1 GB of audio and pictures. The track page shows how
+much is used, and an upload that would go past it is refused. To change it, set
+`STORAGE_LIMIT_MB` in `.env` (for example `2048` for 2 GB, or `0` for no limit),
+then run `sudo ./scripts/server/update.sh`. Check the VM's free disk space with
+`df -h /` before raising it.
+
 ## Backups
 
 Every night the server saves the database and uploaded audio to

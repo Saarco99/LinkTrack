@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { audioLimits, computeLevels, isLegacyWaveform, type Waveform } from "@/server/domain/audio";
 import type { TrackAudioView } from "@/server/repositories/track-audio";
+import type { StorageUsage } from "@/server/services/track-audio";
 import { removeTrackAudioAction, saveWaveformAction } from "../actions";
 
-type UploadError = "not_audio" | "too_large" | "empty" | "not_found" | "failed";
+type UploadError = "not_audio" | "too_large" | "storage_full" | "empty" | "not_found" | "failed";
 type Status =
   { kind: "idle" } | { kind: "uploading"; percent: number } | { kind: "error"; error: UploadError };
 
@@ -22,6 +23,16 @@ function looksLikeAudio(file: File): boolean {
     /\.(wav|mp3)$/i.test(file.name) ||
     ["audio/wav", "audio/x-wav", "audio/mpeg"].includes(file.type)
   );
+}
+
+const MB = 1024 * 1024;
+
+/** Sizes as the artist reads them: MB below 1 GB, GB from there. */
+function sizeLabel(bytes: number): { amount: string; unit: "MB" | "GB" } {
+  if (bytes >= 1024 * MB) {
+    return { amount: (bytes / (1024 * MB)).toFixed(1).replace(/\.0$/, ""), unit: "GB" };
+  }
+  return { amount: String(Math.ceil(bytes / MB)), unit: "MB" };
 }
 
 /**
@@ -74,12 +85,14 @@ export function AudioUpload({
   artworkUrl,
   audio,
   highlight,
+  storage,
 }: {
   trackId: string;
   trackTitle: string;
   artworkUrl: string | null;
   audio: TrackAudioView | null;
   highlight: { seconds: number; label: string } | null;
+  storage: StorageUsage;
 }) {
   const t = useTranslations("tracks.audio");
   const router = useRouter();
@@ -92,6 +105,13 @@ export function AudioUpload({
   const upload = async (file: File) => {
     if (!looksLikeAudio(file)) return setStatus({ kind: "error", error: "not_audio" });
     if (file.size > audioLimits.maxBytes) return setStatus({ kind: "error", error: "too_large" });
+    // The server checks again; this only saves waiting for an upload it would refuse.
+    if (
+      storage.limitBytes !== null &&
+      storage.usedBytes - (audio?.sizeBytes ?? 0) + file.size > storage.limitBytes
+    ) {
+      return setStatus({ kind: "error", error: "storage_full" });
+    }
     setStatus({ kind: "uploading", percent: 0 });
     const [result, waveform] = await Promise.all([
       send(trackId, file, (percent) => setStatus({ kind: "uploading", percent })),
@@ -102,6 +122,11 @@ export function AudioUpload({
     setStatus({ kind: "idle" });
     router.refresh();
   };
+
+  const used = sizeLabel(storage.usedBytes);
+  const limit = sizeLabel(storage.limitBytes ?? 0);
+  const usedText = `${used.amount} ${used.unit}`;
+  const limitText = `${limit.amount} ${limit.unit}`;
 
   const onDrop = (event: DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
@@ -242,7 +267,15 @@ export function AudioUpload({
       ) : null}
       {status.kind === "error" ? (
         <p role="alert" className="text-sm text-destructive">
-          {t(`errors.${status.error}`)}
+          {t(`errors.${status.error}`, { limit: limitText })}
+        </p>
+      ) : null}
+      {storage.limitBytes !== null ? (
+        <p className="text-sm text-muted-foreground">
+          {t("storage", {
+            used: usedText,
+            limit: limitText,
+          })}
         </p>
       ) : null}
     </div>

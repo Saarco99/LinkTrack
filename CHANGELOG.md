@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A storage limit per account: each workspace may upload 1 GB of audio and pictures by default (`STORAGE_LIMIT_MB`, 0 for no limit). The track page shows how much is used, a file that would not fit is refused before it uploads, and the server checks again while saving, one upload at a time per workspace, so two uploads at once cannot both slip in.
 - Send this message to myself: each email on the campaign review step can be sent, exactly as the recipient would get it, to the artist's own inbox through their mail account, so they can see whether it lands in the inbox, Promotions or spam. Its link opens an "unavailable" page and nothing is counted.
 - The Inbox check warns, as a spam risk, when listening links or other links in a message use a free shared address such as duckdns.org or sslip.io, which mail filters distrust, and says how to fix it.
 - Profile picture: in Settings, Profile, the artist adds a photo, drags and zooms it to a square, and can replace or remove it. It shows in the sidebar, the phone top bar, the home page and next to the artist name on listening pages; the artist's initials show when there is none. The browser re-encodes the photo to a 512 px WebP or JPEG, and the server checks its size and strips any EXIF, XMP or appended data before storing it under `UPLOADS_DIR` (migration `0017_artist_profile_picture`). The picture is served from LinkTrack's own origin at an unguessable address that changes with every upload.

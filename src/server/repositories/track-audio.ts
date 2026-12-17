@@ -1,8 +1,10 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { track, trackAudio } from "@/server/db/schema";
+import { track, trackAudio, workspace } from "@/server/db/schema";
 import type { Waveform } from "@/server/domain/audio";
+import { fitsStorage } from "@/server/domain/storage-limit";
+import { workspaceUploadBytes } from "./storage-usage";
 
 export interface TrackAudioView {
   id: string;
@@ -63,19 +65,39 @@ export async function trackExists(workspaceId: string, trackId: string): Promise
 /**
  * Records a new file for a track, replacing the old one. Returns the new row's
  * id and the old file's key, which the caller deletes once this has committed.
+ * "storage_full" when the file would take the workspace past its limit.
  */
 export async function replaceTrackAudio(
   workspaceId: string,
   trackId: string,
   file: { storageKey: string; originalName: string; contentType: string; sizeBytes: number },
-): Promise<{ id: string; replacedKey: string | null } | null> {
+  limitBytes: number | null,
+): Promise<{ id: string; replacedKey: string | null } | "storage_full" | null> {
   return db().transaction(async (tx) => {
+    // One upload at a time per workspace, so two at once cannot both fit
+    // in the room that only one of them has.
+    await tx
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+      .for("update");
     const [owner] = await tx
       .select({ id: track.id })
       .from(track)
       .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
       .for("update");
     if (!owner) return null;
+    const [current] = await tx
+      .select({ sizeBytes: trackAudio.sizeBytes })
+      .from(trackAudio)
+      .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)));
+    const fits = fitsStorage({
+      limitBytes,
+      usedBytes: await workspaceUploadBytes(workspaceId, tx),
+      replacingBytes: current?.sizeBytes ?? 0,
+      sizeBytes: file.sizeBytes,
+    });
+    if (!fits) return "storage_full";
     const [old] = await tx
       .delete(trackAudio)
       .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)))

@@ -1,4 +1,5 @@
 import "server-only";
+import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
   AUDIO_CONTENT_TYPES,
@@ -19,8 +20,11 @@ import {
   type FilePart,
 } from "@/server/domain/audio-tags";
 import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
+import { storageLimitBytes, uploadRoom } from "@/server/domain/storage-limit";
+import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import {
   deleteTrackAudio,
+  getTrackAudio,
   replaceTrackAudio,
   trackExists,
   type StoredTrackAudio,
@@ -37,8 +41,26 @@ import {
 
 const log = logger.child({ component: "track-audio" });
 
-export type UploadError = "not_found" | "empty" | "too_large" | "not_audio";
+export type UploadError = "not_found" | "empty" | "too_large" | "not_audio" | "storage_full";
 export type UploadResult = { ok: true; id: string } | { ok: false; error: UploadError };
+
+export interface StorageUsage {
+  usedBytes: number;
+  /** Null when the instance sets no limit. */
+  limitBytes: number | null;
+}
+
+/** The instance's per-workspace storage limit, from STORAGE_LIMIT_MB. */
+export function workspaceStorageLimit(): number | null {
+  return storageLimitBytes(env().STORAGE_LIMIT_MB);
+}
+
+export async function storageUsage(workspaceId: string): Promise<StorageUsage> {
+  return {
+    usedBytes: await workspaceUploadBytes(workspaceId),
+    limitBytes: workspaceStorageLimit(),
+  };
+}
 
 /** A display name only; the stored file is named by a random key. */
 export function cleanFileName(name: string | null): string {
@@ -62,13 +84,22 @@ export async function uploadTrackAudio(
   workspaceId: string,
   trackId: string,
   input: { fileName: string | null; body: ReadableStream<Uint8Array> | null },
+  limitBytes: number | null = workspaceStorageLimit(),
 ): Promise<UploadResult> {
   if (!(await trackExists(workspaceId, trackId))) return { ok: false, error: "not_found" };
   if (input.body === null) return { ok: false, error: "empty" };
 
+  const room = uploadRoom({
+    limitBytes,
+    usedBytes: await workspaceUploadBytes(workspaceId),
+    replacingBytes: (await getTrackAudio(workspaceId, trackId))?.sizeBytes ?? 0,
+    perFileMaxBytes: audioLimits.maxBytes,
+  });
+  if (room.full) return { ok: false, error: "storage_full" };
+
   const sniffed: { format: AudioFormat | null } = { format: null };
   const written = await writeUpload(input.body, {
-    maxBytes: audioLimits.maxBytes,
+    maxBytes: room.maxBytes,
     keyFor: (head) => {
       sniffed.format = sniffAudioFormat(head);
       return sniffed.format === null ? null : newStorageKey(workspaceId, sniffed.format);
@@ -76,25 +107,31 @@ export async function uploadTrackAudio(
   });
   if (!written.ok || sniffed.format === null) {
     const error = written.ok ? "not_audio" : written.error;
+    if (error === "too_large" && room.limitedByStorage) return { ok: false, error: "storage_full" };
     return { ok: false, error: error === "refused" ? "not_audio" : error };
   }
   const contentType = AUDIO_CONTENT_TYPES[sniffed.format];
 
   let saved: Awaited<ReturnType<typeof replaceTrackAudio>>;
   try {
-    saved = await replaceTrackAudio(workspaceId, trackId, {
-      storageKey: written.key,
-      originalName: cleanFileName(input.fileName),
-      contentType,
-      sizeBytes: written.sizeBytes,
-    });
+    saved = await replaceTrackAudio(
+      workspaceId,
+      trackId,
+      {
+        storageKey: written.key,
+        originalName: cleanFileName(input.fileName),
+        contentType,
+        sizeBytes: written.sizeBytes,
+      },
+      limitBytes,
+    );
   } catch (error) {
     await removeQuietly(written.key);
     throw error;
   }
-  if (saved === null) {
+  if (saved === null || saved === "storage_full") {
     await removeQuietly(written.key);
-    return { ok: false, error: "not_found" };
+    return { ok: false, error: saved === null ? "not_found" : "storage_full" };
   }
   if (saved.replacedKey !== null) await removeQuietly(saved.replacedKey);
   return { ok: true, id: saved.id };

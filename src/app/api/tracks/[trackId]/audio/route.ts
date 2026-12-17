@@ -38,7 +38,9 @@ export async function PUT(request: Request, context: RouteContext<"/api/tracks/[
     body: request.body,
   });
   if (result.ok) return answer(201, { id: result.id });
-  const status = { not_found: 404, empty: 400, too_large: 413, not_audio: 415 }[result.error];
+  const status = { not_found: 404, empty: 400, too_large: 413, storage_full: 413, not_audio: 415 }[
+    result.error
+  ];
   return answer(status, { error: result.error });
 }
 

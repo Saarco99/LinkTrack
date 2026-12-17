@@ -12,6 +12,7 @@ import { formatDuration } from "@/server/domain/tracks";
 import { listPresets } from "@/server/repositories/campaign-presets";
 import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
 import { getTrackAudio } from "@/server/repositories/track-audio";
+import { storageUsage } from "@/server/services/track-audio";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
 import {
   addTrackAssetAction,
@@ -62,11 +63,12 @@ async function TrackDetail({
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets, presets, audio] = await Promise.all([
+  const [track, assets, presets, audio, storage] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     listTrackAssets(membership.workspaceId, trackId),
     listPresets(membership.workspaceId),
     getTrackAudio(membership.workspaceId, trackId),
+    storageUsage(membership.workspaceId),
   ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
@@ -139,6 +141,7 @@ async function TrackDetail({
               ? null
               : { seconds: track.highlightSeconds, label: formatDuration(track.highlightSeconds) }
           }
+          storage={storage}
         />
       </section>
 

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createTrack, createWorkspace } from "../../../tests/integration/fixtures";
 import { audioLimits } from "@/server/domain/audio";
 import { getTrackAudio, listTrackAudio, saveWaveform } from "@/server/repositories/track-audio";
-import { audioResponse, removeTrackAudio, uploadTrackAudio } from "./track-audio";
+import { audioResponse, removeTrackAudio, storageUsage, uploadTrackAudio } from "./track-audio";
 
 const uploadsDir = process.env.UPLOADS_DIR ?? "";
 
@@ -104,6 +104,47 @@ describe("uploadTrackAudio", () => {
     // Nothing was kept, not even a partial file.
     expect(await filesOf(workspaceId)).toEqual([]);
     expect(await getTrackAudio(workspaceId, trackId)).toBeNull();
+  });
+
+  it("keeps each workspace within its storage limit", async () => {
+    const workspaceId = await createWorkspace();
+    const first = await createTrack(workspaceId);
+    const second = await createTrack(workspaceId);
+    const limit = 2 * wavBytes(1000).length;
+    const upload = (trackId: string, dataBytes: number) =>
+      uploadTrackAudio(
+        workspaceId,
+        trackId,
+        { fileName: "a.wav", body: bodyOf(wavBytes(dataBytes)) },
+        limit,
+      );
+
+    expect(await upload(first, 1000)).toMatchObject({ ok: true });
+    expect(await upload(second, 1000)).toMatchObject({ ok: true });
+    expect(await storageUsage(workspaceId)).toMatchObject({ usedBytes: limit });
+
+    // Full: a new file is refused before it is read, and nothing is kept.
+    const third = await createTrack(workspaceId);
+    expect(await upload(third, 10)).toEqual({ ok: false, error: "storage_full" });
+    expect(await getTrackAudio(workspaceId, third)).toBeNull();
+
+    // Replacing frees the old file's room, but not more than it had.
+    expect(await upload(first, 900)).toMatchObject({ ok: true });
+    expect(await upload(second, 1200)).toEqual({ ok: false, error: "storage_full" });
+    expect(await upload(second, 1100)).toMatchObject({ ok: true });
+    expect(await filesOf(workspaceId)).toHaveLength(2);
+
+    // Another workspace's files never count, and no limit means no limit.
+    const other = await createWorkspace();
+    const otherTrack = await createTrack(other);
+    expect(
+      await uploadTrackAudio(
+        other,
+        otherTrack,
+        { fileName: "a.wav", body: bodyOf(wavBytes(5000)) },
+        null,
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it("replaces the old file, keeps a late waveform off the new one, and removes", async () => {

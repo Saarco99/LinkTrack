@@ -45,6 +45,8 @@ export const envSchema = z
     LOG_LEVEL: logLevelSchema.default("info"),
     // Uploaded audio. Relative paths resolve from the working directory.
     UPLOADS_DIR: z.string().default("./data/uploads"),
+    // Storage each workspace may use for uploads, in MB. 0 means no limit.
+    STORAGE_LIMIT_MB: z.coerce.number().int().min(0).max(10_000_000).default(1024),
     // The instance's own mailbox for account emails (address confirmation,
     // password reset). Optional: without a host, those features stay off.
     SYSTEM_SMTP_HOST: z
