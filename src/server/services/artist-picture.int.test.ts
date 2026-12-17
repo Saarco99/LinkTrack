@@ -21,20 +21,37 @@ function bodyOf(...chunks: Uint8Array[]): ReadableStream<Uint8Array> {
   });
 }
 
-/** Only the header matters: the server checks bytes, it never decodes. */
-function webpBytes(payload = 64): Uint8Array {
-  const webp = Buffer.alloc(20 + payload);
-  webp.write("RIFF", 0);
-  webp.writeUInt32LE(12 + payload, 4);
-  webp.write("WEBPVP8 ", 8);
-  for (let index = 20; index < webp.length; index += 1) webp[index] = index % 251;
-  return webp;
+/**
+ * A lossy WebP whose frame header says 512×512, then filler. The server reads
+ * the container and the frame size; it never decodes the pixels.
+ */
+function webpBytes(payload = 64, size = 512): Uint8Array {
+  const frame = Buffer.alloc(10 + payload);
+  frame.set([0x10, 0x02, 0x00, 0x9d, 0x01, 0x2a], 0);
+  frame.writeUInt16LE(size, 6);
+  frame.writeUInt16LE(size, 8);
+  for (let index = 10; index < frame.length; index += 1) frame[index] = index % 251;
+  const chunk = Buffer.concat([Buffer.from("VP8 "), Buffer.alloc(4), frame]);
+  chunk.writeUInt32LE(frame.length, 4);
+  const header = Buffer.from("RIFF\0\0\0\0WEBP", "latin1");
+  header.writeUInt32LE(4 + chunk.length, 4);
+  return Buffer.concat([header, chunk]);
 }
 
-function jpegBytes(): Uint8Array {
+/** A JPEG skeleton: JFIF, optional extra segments, a 512×512 frame and a scan. */
+function jpegBytes(...extra: number[][]): Uint8Array {
   return new Uint8Array([
-    0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 2, 3, 0xff, 0xd9,
+    ...[0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0],
+    ...extra.flat(),
+    ...[0xff, 0xc0, 0, 11, 8, 0x02, 0x00, 0x02, 0x00, 1, 1, 0x11, 0],
+    ...[0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0x34, 0xff, 0xd9],
   ]);
+}
+
+/** An EXIF segment with a made-up GPS position in it. */
+function exifSegment(): number[] {
+  const payload = [...Buffer.from("Exif\0\0GPS 52.3676N 4.9041E", "latin1")];
+  return [0xff, 0xe1, 0, payload.length + 2, ...payload];
 }
 
 async function filesOf(workspaceId: string): Promise<string[]> {
@@ -107,6 +124,31 @@ describe("uploadArtistPicture", () => {
     // Nothing was kept, not even a partial file.
     expect(await filesOf(workspaceId)).toEqual([]);
     expect(await getArtistPictureId(workspaceId)).toBeNull();
+  });
+
+  it("drops EXIF data and appended bytes before storing", async () => {
+    const workspaceId = await createWorkspace();
+    const withGps = new Uint8Array([...jpegBytes(exifSegment()), ...Buffer.from("PK appended")]);
+    const result = await uploadArtistPicture(workspaceId, bodyOf(withGps));
+    if (!result.ok) throw new Error(`upload failed: ${result.error}`);
+    const stored = Buffer.from(await (await getRoute(result.pictureId)).arrayBuffer());
+    expect(stored).toEqual(Buffer.from(jpegBytes()));
+    expect(stored.toString("latin1")).not.toMatch(/GPS|PK appended/);
+  });
+
+  it("refuses a picture that is not the editor's 512 px square", async () => {
+    const workspaceId = await createWorkspace();
+    expect(await uploadArtistPicture(workspaceId, bodyOf(webpBytes(64, 4096)))).toEqual({
+      ok: false,
+      error: "not_image",
+    });
+    // Right first bytes, but no image inside.
+    const fake = Buffer.from("RIFF\x10\0\0\0WEBPnot a picture", "latin1");
+    expect(await uploadArtistPicture(workspaceId, bodyOf(fake))).toEqual({
+      ok: false,
+      error: "not_image",
+    });
+    expect(await filesOf(workspaceId)).toEqual([]);
   });
 
   it("replaces the old picture with a new URL, then removes it", async () => {

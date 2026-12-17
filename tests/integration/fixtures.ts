@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import { blindIndex } from "@/server/crypto/blind-index";
 import { encrypt } from "@/server/crypto/encryption";
@@ -6,6 +6,7 @@ import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
+  artistPicture,
   artistProfile,
   campaignPreset,
   auditLog,
@@ -92,6 +93,14 @@ export async function createFullTree(workspaceId: string) {
   ).id;
   await database.insert(workspaceMember).values({ workspaceId, userId: ownerId, role: "owner" });
   await database.insert(artistProfile).values({ workspaceId, displayName: "Nova Lights" });
+  // The row only: no file is written, so nothing needs cleaning up on disk.
+  await database.insert(artistPicture).values({
+    workspaceId,
+    publicId: randomBytes(16).toString("base64url"),
+    storageKey: `${workspaceId}/${randomUUID()}.webp`,
+    contentType: "image/webp",
+    sizeBytes: 1024,
+  });
   await database
     .insert(digestDelivery)
     .values({ workspaceId, userId: ownerId, digestDate: "2026-12-15", status: "sent" });

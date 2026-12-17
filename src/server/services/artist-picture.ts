@@ -6,9 +6,8 @@ import {
   PICTURE_CONTENT_TYPES,
   PICTURE_EXTENSIONS,
   pictureLimits,
-  sniffPictureFormat,
-  type PictureFormat,
 } from "@/server/domain/artist-picture";
+import { cleanPicture } from "@/server/domain/picture-container";
 import {
   deleteArtistPicture,
   findArtistPicture,
@@ -30,31 +29,65 @@ async function removeQuietly(key: string): Promise<void> {
   }
 }
 
+/** The whole body, or why not: a picture is small enough to hold in memory. */
+async function readCapped(
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number,
+): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; error: "empty" | "too_large" }> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return { ok: false, error: "too_large" };
+    }
+    chunks.push(value);
+  }
+  if (size === 0) return { ok: false, error: "empty" };
+  return { ok: true, bytes: Buffer.concat(chunks) };
+}
+
+function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+}
+
 /**
  * Stores the picture the artist's browser cropped and re-encoded. The server
- * does not decode it: re-encoding through a canvas already dropped the
- * photo's EXIF data (camera, GPS position), and the type is checked by bytes.
+ * does not trust that step: it checks the format by its bytes, requires the
+ * 512 px square the editor makes, and drops EXIF, XMP, comments and anything
+ * appended after the image before the file reaches the disk.
  */
 export async function uploadArtistPicture(
   workspaceId: string,
   body: ReadableStream<Uint8Array> | null,
 ): Promise<PictureUploadResult> {
   if (body === null) return { ok: false, error: "empty" };
+  const read = await readCapped(body, pictureLimits.maxBytes);
+  if (!read.ok) return read;
 
-  const sniffed: { format: PictureFormat | null } = { format: null };
-  const written = await writeUpload(body, {
-    maxBytes: pictureLimits.maxBytes,
-    keyFor: (head) => {
-      sniffed.format = sniffPictureFormat(head);
-      return sniffed.format === null
-        ? null
-        : newStorageKey(workspaceId, PICTURE_EXTENSIONS[sniffed.format]);
-    },
-  });
-  if (!written.ok || sniffed.format === null) {
-    const error = written.ok ? "not_image" : written.error;
-    return { ok: false, error: error === "refused" ? "not_image" : error };
+  const picture = cleanPicture(read.bytes);
+  if (
+    picture === null ||
+    picture.width !== pictureLimits.sizePx ||
+    picture.height !== pictureLimits.sizePx
+  ) {
+    return { ok: false, error: "not_image" };
   }
+  const written = await writeUpload(streamOf(picture.bytes), {
+    maxBytes: pictureLimits.maxBytes,
+    keyFor: () => newStorageKey(workspaceId, PICTURE_EXTENSIONS[picture.format]),
+  });
+  if (!written.ok)
+    return { ok: false, error: written.error === "too_large" ? "too_large" : "empty" };
 
   const pictureId = randomBytes(16).toString("base64url");
   let saved: Awaited<ReturnType<typeof replaceArtistPicture>>;
@@ -62,7 +95,7 @@ export async function uploadArtistPicture(
     saved = await replaceArtistPicture(workspaceId, {
       publicId: pictureId,
       storageKey: written.key,
-      contentType: PICTURE_CONTENT_TYPES[sniffed.format],
+      contentType: PICTURE_CONTENT_TYPES[picture.format],
       sizeBytes: written.sizeBytes,
     });
   } catch (error) {

@@ -1,7 +1,8 @@
 /*
  * The artist's profile picture. The artist's browser crops and re-encodes the
  * photo (see the picture editor in settings), so the server needs no image
- * library: it only checks that what arrives is a small WebP or JPEG.
+ * library: it checks that what arrives is a small 512 px WebP or JPEG and
+ * strips its metadata (see picture-container.ts).
  */
 
 export const PICTURE_FORMATS = ["webp", "jpeg"] as const;
