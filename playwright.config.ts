@@ -33,6 +33,16 @@ const serverEnv = {
   UPLOADS_DIR: E2E_UPLOADS_DIR,
   LOG_LEVEL: "warn",
   NEXT_TELEMETRY_DISABLED: "1",
+  // .env is loaded above and may hold the instance's real mailer. Blank it,
+  // so no test can send a real email; the account-emails instance below
+  // points it at Mailpit instead. The env parser treats "" as unset.
+  SYSTEM_SMTP_HOST: "",
+  SYSTEM_SMTP_PORT: "",
+  SYSTEM_SMTP_SECURITY: "",
+  SYSTEM_SMTP_USERNAME: "",
+  SYSTEM_SMTP_PASSWORD: "",
+  SYSTEM_MAIL_FROM: "",
+  SYSTEM_MAIL_FROM_NAME: "",
 };
 
 export default defineConfig({
