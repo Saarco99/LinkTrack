@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { ArtistAvatar } from "@/components/artist-avatar";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { PageTitle } from "@/components/page-title";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
+import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getHomeSummary, listLatestActivity } from "@/server/repositories/home";
 
@@ -20,9 +22,10 @@ export default async function HomePage() {
 
 async function Home() {
   const { user, membership } = await requireMember();
-  const [summary, profile, activity, t, format] = await Promise.all([
+  const [summary, profile, pictureId, activity, t, format] = await Promise.all([
     getHomeSummary(membership.workspaceId),
     getArtistProfile(membership.workspaceId),
+    getArtistPictureId(membership.workspaceId),
     listLatestActivity(membership.workspaceId),
     getTranslations("dashboard"),
     getFormatter(),
@@ -78,12 +81,15 @@ async function Home() {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageTitle tagline="dashboard" size="lg">
-          {t("greeting", { name })}
-          <span aria-hidden className="animate-cursor neon-text text-success">
-            _
-          </span>
-        </PageTitle>
+        <div className="flex min-w-0 items-center gap-4">
+          <ArtistAvatar name={name} pictureId={pictureId} size="lg" className="max-sm:size-12" />
+          <PageTitle tagline="dashboard" size="lg">
+            {t("greeting", { name })}
+            <span aria-hidden className="animate-cursor neon-text text-success">
+              _
+            </span>
+          </PageTitle>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/tracks/new" className={buttonVariants({ variant: "secondary" })}>
             <PixelIcon name="plus" />

@@ -2,12 +2,16 @@ import { Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
 import { PlayerProvider } from "@/components/audio/player-provider";
 import { requireMember } from "@/server/auth/session";
+import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 
 async function NavForMember() {
   const { user, membership } = await requireMember();
-  const profile = await getArtistProfile(membership.workspaceId);
-  return <AppNav userName={profile?.displayName ?? user.name} />;
+  const [profile, pictureId] = await Promise.all([
+    getArtistProfile(membership.workspaceId),
+    getArtistPictureId(membership.workspaceId),
+  ]);
+  return <AppNav userName={profile?.displayName ?? user.name} pictureId={pictureId} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {

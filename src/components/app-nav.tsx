@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { ArtistAvatar } from "@/components/artist-avatar";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { authClient } from "@/lib/auth-client";
@@ -68,7 +69,7 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
 }
 
 /** The left sidebar on wide screens; on phones, a top bar and a bottom tab bar. */
-export function AppNav({ userName }: { userName: string }) {
+export function AppNav({ userName, pictureId }: { userName: string; pictureId: string | null }) {
   const t = useTranslations("nav");
   const isActive = useIsActive();
   const inSettings = isActive("/settings");
@@ -105,13 +106,13 @@ export function AppNav({ userName }: { userName: string }) {
           </div>
         </nav>
         <div className="flex items-center gap-2 border-t border-sidebar-border px-3 pt-4">
-          <span
-            aria-hidden
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold"
+          <Link
+            href="/settings/profile"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            {userName.trim().charAt(0).toUpperCase() || "?"}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm">{userName}</span>
+            <ArtistAvatar name={userName} pictureId={pictureId} size="sm" />
+            <span className="min-w-0 flex-1 truncate text-sm">{userName}</span>
+          </Link>
           <button
             type="button"
             onClick={signOut}
@@ -133,16 +134,25 @@ export function AppNav({ userName }: { userName: string }) {
           >
             <Logo />
           </Link>
-          <button
-            type="button"
-            onClick={signOut}
-            disabled={pending}
-            aria-label={t("signOut")}
-            title={t("signOut")}
-            className="grid size-10 place-items-center text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
-          >
-            <PixelIcon name="logout" />
-          </button>
+          <div className="flex items-center gap-1">
+            <Link
+              href="/settings/profile"
+              title={userName}
+              className="grid size-10 place-items-center focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <ArtistAvatar name={userName} pictureId={pictureId} size="sm" />
+            </Link>
+            <button
+              type="button"
+              onClick={signOut}
+              disabled={pending}
+              aria-label={t("signOut")}
+              title={t("signOut")}
+              className="grid size-10 place-items-center text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
+            >
+              <PixelIcon name="logout" />
+            </button>
+          </div>
         </div>
         {inSettings ? (
           <nav aria-label={t("settings")} className="px-4 pb-3">
