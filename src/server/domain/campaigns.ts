@@ -106,9 +106,7 @@ export type RecipientBlock =
   /** No email address, SoundCloud profile or Trackstack inbox. */
   | "no_channel"
   /** Every channel the contact can be reached on is already in the campaign. */
-  | "already_added"
-  /** PROJECT_CONTEXT §5: never send the same track twice to the same person. */
-  | "already_received_track";
+  | "already_added";
 
 /** Whether one channel of a contact can be ticked in the recipient picker. */
 export type ChannelStatus = "available" | "no_address" | "already_added";
@@ -156,7 +154,6 @@ export function defaultChannel(
 export function recipientBlock(candidate: {
   optedOut: boolean;
   doNotContact: boolean;
-  receivedTrack: boolean;
   statuses: Record<RecipientChannel, ChannelStatus>;
 }): RecipientBlock | null {
   const values = Object.values(candidate.statuses);
@@ -164,8 +161,30 @@ export function recipientBlock(candidate: {
   if (candidate.doNotContact) return "do_not_contact";
   if (values.every((status) => status === "no_address")) return "no_channel";
   if (!values.includes("available")) return "already_added";
-  if (candidate.receivedTrack) return "already_received_track";
   return null;
+}
+
+/** One earlier message of the same track to a contact, approved or sent. */
+export interface TrackDelivery {
+  channel: RecipientChannel;
+  /** Null while it waits to go out (approved, queued or waiting to be sent by hand). */
+  sentAt: Date | null;
+}
+
+/**
+ * The warning shown when a contact already got this track (maintainer
+ * decision, 2026-12-17: warn, never block). The latest sent message wins;
+ * without one, a message still on its way.
+ */
+export function receivedTrackWarning(deliveries: readonly TrackDelivery[]): TrackDelivery | null {
+  let latest: TrackDelivery | null = null;
+  for (const delivery of deliveries) {
+    if (latest === null) latest = delivery;
+    else if (delivery.sentAt !== null) {
+      if (latest.sentAt === null || delivery.sentAt > latest.sentAt) latest = delivery;
+    }
+  }
+  return latest;
 }
 
 /** One ticked channel of one contact, as the picker submits it: `<contactId>:<channel>`. */

@@ -38,8 +38,10 @@ import {
 import {
   channelStatuses,
   defaultChannel,
+  receivedTrackWarning,
   recipientBlock,
   type ChannelStatus,
+  type TrackDelivery,
   type RecipientChannel,
   type CampaignSettings,
   type CampaignTemplate,
@@ -155,6 +157,8 @@ export interface RecipientCandidate {
   /** Ticked when the artist picks the contact; null when no channel is left. */
   defaultChannel: RecipientChannel | null;
   block: RecipientBlock | null;
+  /** They already got this track: a warning, never a block. */
+  receivedTrack: TrackDelivery | null;
 }
 
 /** States in which a message has left, or will leave, without further approval. */
@@ -473,16 +477,23 @@ async function addedChannelsOf(
   return added;
 }
 
-/** Contacts who already got, or are about to get, this track in another campaign. */
+/**
+ * What each contact already got of this track, in any campaign, this one
+ * included (another channel): approved, waiting or sent messages.
+ */
 async function receivedTrackOf(
   executor: Executor,
   workspaceId: string,
-  target: { campaignId: string; trackId: string },
+  trackId: string,
   contactIds: readonly string[],
-): Promise<Set<string>> {
-  if (contactIds.length === 0) return new Set();
+): Promise<Map<string, TrackDelivery>> {
+  if (contactIds.length === 0) return new Map();
   const rows = await executor
-    .selectDistinct({ contactId: campaignRecipient.contactId })
+    .select({
+      contactId: campaignRecipient.contactId,
+      channel: campaignRecipient.channel,
+      sentAt: message.sentAt,
+    })
     .from(campaignRecipient)
     .innerJoin(
       campaign,
@@ -502,12 +513,21 @@ async function receivedTrackOf(
       and(
         eq(campaignRecipient.workspaceId, workspaceId),
         inArray(campaignRecipient.contactId, [...contactIds]),
-        eq(campaign.trackId, target.trackId),
-        ne(campaign.id, target.campaignId),
+        eq(campaign.trackId, trackId),
         inArray(message.state, COMMITTED_STATES),
       ),
     );
-  return new Set(rows.flatMap((row) => (row.contactId ? [row.contactId] : [])));
+  const byContact = new Map<string, TrackDelivery[]>();
+  for (const { contactId, ...delivery } of rows) {
+    if (contactId === null) continue;
+    byContact.set(contactId, [...(byContact.get(contactId) ?? []), delivery]);
+  }
+  const warnings = new Map<string, TrackDelivery>();
+  for (const [contactId, deliveries] of byContact) {
+    const warning = receivedTrackWarning(deliveries);
+    if (warning) warnings.set(contactId, warning);
+  }
+  return warnings;
 }
 
 async function selectCandidates(
@@ -536,7 +556,7 @@ async function selectCandidates(
   // One after the other: the executor may be a transaction, which runs one query at a time.
   const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });
   const added = await addedChannelsOf(executor, workspaceId, target.campaignId, ids);
-  const received = await receivedTrackOf(executor, workspaceId, target, ids);
+  const received = await receivedTrackOf(executor, workspaceId, target.trackId, ids);
   return rows.map(({ doNotContact, preferredChannel, ...row }) => {
     const channels = channelStatuses({ ...row, addedChannels: added.get(row.contactId) ?? [] });
     return {
@@ -546,9 +566,9 @@ async function selectCandidates(
       block: recipientBlock({
         optedOut: notContactable.get(row.contactId) === "opted_out",
         doNotContact,
-        receivedTrack: received.has(row.contactId),
         statuses: channels,
       }),
+      receivedTrack: received.get(row.contactId) ?? null,
     };
   });
 }

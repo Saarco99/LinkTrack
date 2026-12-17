@@ -818,9 +818,10 @@
         "no_channel": "No email, SoundCloud or Trackstack yet",
         "opted_out": "Opted out",
         "do_not_contact": "Do not contact",
-        "already_added": "Already in this campaign",
-        "already_received_track": "Already received this track"
+        "already_added": "Already in this campaign"
       },
+      "receivedWarning": "Already got this track by {channel} on {date}. You can still add them.",
+      "onItsWayWarning": "This track is already on its way to them by {channel}. You can still add them.",
       "access": {
         "label": "Listening link for {name} by {channel}",
         "download": "Download",

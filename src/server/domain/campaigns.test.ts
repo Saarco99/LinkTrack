@@ -7,6 +7,7 @@ import {
   defaultChannel,
   recipientAccessSchema,
   recipientBlock,
+  receivedTrackWarning,
   recipientPickSchema,
 } from "./campaigns";
 
@@ -191,7 +192,6 @@ describe("recipientBlock", () => {
   const free = {
     optedOut: false,
     doNotContact: false,
-    receivedTrack: false,
     statuses: { email: "available", soundcloud: "no_address", trackstack: "no_address" },
   } as const;
 
@@ -214,10 +214,7 @@ describe("recipientBlock", () => {
     const added = { ...none, email: "already_added" } as const;
     expect(recipientBlock({ ...free, statuses: none })).toBe("no_channel");
     expect(recipientBlock({ ...free, statuses: added })).toBe("already_added");
-    expect(recipientBlock({ ...free, receivedTrack: true })).toBe("already_received_track");
-    expect(recipientBlock({ ...free, receivedTrack: true, doNotContact: true })).toBe(
-      "do_not_contact",
-    );
+    expect(recipientBlock({ ...free, doNotContact: true })).toBe("do_not_contact");
     expect(recipientBlock({ ...free, doNotContact: true, optedOut: true, statuses: added })).toBe(
       "opted_out",
     );
@@ -243,5 +240,31 @@ describe("recipientPickSchema", () => {
     ]) {
       expect(recipientPickSchema.safeParse(value).success).toBe(false);
     }
+  });
+});
+
+describe("receivedTrackWarning", () => {
+  const early = new Date("2026-12-01T10:00:00Z");
+  const late = new Date("2026-12-10T10:00:00Z");
+
+  it("is null when the contact never got the track", () => {
+    expect(receivedTrackWarning([])).toBeNull();
+  });
+
+  it("names the latest sent message", () => {
+    expect(
+      receivedTrackWarning([
+        { channel: "email", sentAt: early },
+        { channel: "trackstack", sentAt: null },
+        { channel: "soundcloud", sentAt: late },
+      ]),
+    ).toEqual({ channel: "soundcloud", sentAt: late });
+  });
+
+  it("falls back to a message that is still on its way", () => {
+    expect(receivedTrackWarning([{ channel: "trackstack", sentAt: null }])).toEqual({
+      channel: "trackstack",
+      sentAt: null,
+    });
   });
 });

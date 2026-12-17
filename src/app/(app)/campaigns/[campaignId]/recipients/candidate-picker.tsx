@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ export function CandidatePicker({
 }) {
   const t = useTranslations("campaigns.recipients");
   const tChannels = useTranslations("sent.channels");
+  const format = useFormatter();
   const addable = candidates.filter(
     (candidate) => candidate.block === null && candidate.defaultChannel !== null,
   );
@@ -142,6 +143,20 @@ export function CandidatePicker({
                   </span>
                 ) : null}
               </div>
+              {candidate.receivedTrack && !blocked ? (
+                <p className="ps-7 text-sm font-medium text-signal">
+                  {candidate.receivedTrack.sentAt
+                    ? t("receivedWarning", {
+                        channel: tChannels(candidate.receivedTrack.channel),
+                        date: format.dateTime(candidate.receivedTrack.sentAt, {
+                          dateStyle: "medium",
+                        }),
+                      })
+                    : t("onItsWayWarning", {
+                        channel: tChannels(candidate.receivedTrack.channel),
+                      })}
+                </p>
+              ) : null}
               {!blocked && shown.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 ps-7 text-sm">
                   <span className="text-muted-foreground">{t("sendBy")}</span>

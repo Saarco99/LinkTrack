@@ -159,6 +159,7 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - **One follow-up draft at most**, after seven days by default, and only if there was no open or reply. Never a chain; it always needs approval.
 - **Timing:** recipient's local weekday morning. Avoid weekends and big festival or conference weeks for labels.
 - **Never** mass-CC, send the same track twice to the same person within the cooldown, or keep sending after an opt-out.
+- **Same track again: warn, do not block (maintainer decision, 2026-12-17).** The recipient picker used to refuse a contact who already got the track. It now shows a warning on that contact ("Already got this track by Email on 3 Dec 2026", or "already on its way" while the message waits) and still lets the artist add them, for example to send it again on another channel. Opt-outs, "do not contact" and "already in this campaign" (now per channel) still block.
 
 ## 6. Data model (draft)
 

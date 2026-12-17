@@ -370,7 +370,8 @@ describe("campaigns", () => {
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 2 });
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
 
-    // Approved messages for this track keep the contact out of another campaign for it.
+    // Approved messages for this track warn about the contact in another
+    // campaign for it, but never keep them out (maintainer, 2026-12-17).
     const second = await createCampaign(
       workspaceId,
       {
@@ -384,10 +385,18 @@ describe("campaigns", () => {
     );
     if (!second.ok) throw new Error(second.field);
     const candidates = await listRecipientCandidates(workspaceId, second.id, {});
-    expect(candidates.map((candidate) => candidate.block)).toEqual([
-      "already_received_track",
-      "already_received_track",
+    expect(candidates.map(({ block, receivedTrack }) => ({ block, receivedTrack }))).toEqual([
+      { block: null, receivedTrack: { channel: "email", sentAt: null } },
+      { block: null, receivedTrack: { channel: "email", sentAt: null } },
     ]);
+    expect(
+      await addRecipients(
+        workspaceId,
+        second.id,
+        candidates.map((candidate) => candidate.contactId),
+        userId,
+      ),
+    ).toEqual({ added: 2, skipped: 0 });
 
     const draft = await contactIn(workspaceId, { name: "Zed Example", email: "zed@example.com" });
     await addRecipients(workspaceId, campaignId, [draft], userId);
