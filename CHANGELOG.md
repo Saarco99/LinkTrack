@@ -28,12 +28,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A contact can be in one campaign once per channel: by email, on SoundCloud and on Trackstack. The recipient picker shows a box for each channel the contact can be reached on (their preferred channel, else email, else SoundCloud, else Trackstack, is ticked first). Each channel gets its own message, private link and stats; the campaign report, its CSV and the contact timeline name the channel (migration `0015_recipient_per_channel`).
+- A preset that drafts a campaign from a list now adds each contact on their default channel, so list members without an email address get the campaign on SoundCloud or Trackstack.
+- A contact who already got the track is no longer blocked from a new campaign for it. The picker shows "Already got this track by Email on Dec 3, 2026" (or that it is still on its way) and the contact can still be added. Opt-outs and "do not contact" still block.
+- "It's in my Sent folder" on a failed email no longer applies to SoundCloud or Trackstack messages; those are marked as sent from the send-by-hand list.
 - New uploads store over five times more waveform peaks, with finer pixel bars and clearer quiet passages. Existing 800-sample waveforms remain supported.
 - Updated the project landing page and documentation index to describe implemented features, local testing and maintainer decisions accurately.
 - One-click unsubscribe headers are now optional and off by default per email account; the required visible opt-out footer remains on every campaign email.
 
 ### Added
 
+- Send by hand (Sent > Send by hand): approved SoundCloud and Trackstack messages wait in a keyboard-friendly list, one at a time. Copy the exact message with the person's private link (C), open their SoundCloud profile or Trackstack inbox in a new tab (O), mark it as sent (S), or skip (J, K to go back). If copying is blocked, the text is shown selected to copy by hand. The message ends with a short opt-out line. Opt-outs are checked before each copy and before marking as sent, and a follow-up that is no longer wanted is dropped. Home, Sent and the campaign review show how many messages wait. LinkTrack never sends on SoundCloud or Trackstack itself.
 - Follow-up drafts: one unapproved follow-up is created after seven days when an initial message was not opened or replied to. The artist can choose a later workspace-local creation time and must review and approve the draft.
 - Home's first-send guide tracks the artist's track, email, contact, message and first-send progress, and hides after the first message is sent. `{{artist}}` now falls back to the workspace owner's account name when no artist profile is saved.
 - Reply tracking. Every five minutes the worker reads the headers of new emails in your connected inbox (read-only, nothing is marked as read). An email that answers one of your promos is saved with a short preview of the recipient's own words; other mail is never stored. The campaign page shows a green "Replied" badge, and you can mark a reply by hand when it came in somewhere else.

@@ -31,7 +31,7 @@ These finish the core loop: today you can prepare a promo but not yet send it or
 |---|---|---|---|---|---|---|
 | 1 | [ ] | Real email sending | Approved emails go out one at a time from your own address, with random gaps and a daily cap, never twice. | All of them | M | Fits (§2.1, §2.6) |
 | 2 | [ ] | Reply tracking | LinkTrack reads your inbox and marks the recipient as "replied" when an answer to a promo arrives. You can also mark a reply by hand. | Promoly, Haulix | M | Fits (only matches replies to promos, nothing else is stored) |
-| 3 | [ ] | SoundCloud and Trackstack send queue | A keyboard-friendly list: copy the message, open the profile, mark as sent. | (LinkTrack's own design) | M | Fits (§2.2: no bots) |
+| 3 | [x] | SoundCloud and Trackstack send queue | A keyboard-friendly list: copy the message, open the profile, mark as sent. | (LinkTrack's own design) | M | Fits (§2.2: no bots) |
 | 4 | [ ] | "Send your first track" guide | A step-by-step walkthrough on Home: upload, pick a person, write, approve, send. | Inflyte onboarding | S | Fits |
 | 5 | [ ] | Contact timeline | One page per contact: every promo sent, opened, played, how far, feedback, replies. | Promoly, Inflyte | M | Fits |
 

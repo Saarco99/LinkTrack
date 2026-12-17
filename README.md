@@ -10,7 +10,8 @@ LinkTrack is built for independent artists who want personal outreach without lo
 
 - **Track library:** WAV and MP3 uploads with a waveform player; private SoundCloud and Dropbox links; SoundCloud details filled from its official oEmbed endpoint.
 - **Contacts:** CSV import, lists, genres, tags, duplicate review and merge, SoundCloud profile pictures, and warmth based on first-party listening activity.
-- **Email campaigns:** reusable presets, merge fields, a personal message for each recipient, a preview, and explicit approval before sending.
+- **Campaigns:** reusable presets, merge fields, a personal message for each recipient, a preview, and explicit approval before sending. One contact can get the same campaign by email, on SoundCloud and on Trackstack, each with its own private link; a contact who already got the track shows a warning instead of being blocked.
+- **Send by hand for SoundCloud and Trackstack:** these platforms have no way for apps to send messages, so approved messages wait in a keyboard-friendly list: copy the message with its private link, open the profile or inbox, send it there, mark it as sent. LinkTrack never automates either site.
 - **Careful email delivery:** messages send one at a time from the artist's SMTP account, with pacing, a daily cap and retry protection. Replies are detected through IMAP or can be marked by hand.
 - **Daily digest:** artists can opt in to one plain-text email with the previous day's first-party opens, plays, feedback and replies. It uses the instance mailer when configured and is off by default.
 - **Campaign reports:** a per-campaign funnel shows sent, opened, played, completed, feedback and replies, with a CSV export of recipient outcomes.
@@ -20,7 +21,7 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
 
-Email is the only delivery channel currently implemented. SoundCloud and Trackstack assisted sending are still planned. Sent includes the contact timeline, and each campaign review includes its results and CSV export. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.
+Email is sent automatically; SoundCloud and Trackstack messages are sent by the artist from the send-by-hand list. Sent includes the contact timeline, and each campaign review includes its results and CSV export. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.
 
 ## Screenshots
 

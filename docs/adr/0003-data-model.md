@@ -128,7 +128,7 @@ Replies and opt-outs are recorded separately (`reply`, `suppression`) and never 
 ### 6. Opt-out and suppression
 
 - One-click unsubscribe (`List-Unsubscribe`, `List-Unsubscribe-Post`) and the opt-out link on the listening page write a `suppression` row for that contact's identifiers on every channel where they are known (email, SoundCloud URL, Trackstack inbox). This honours "opt-outs apply on every channel".
-- Suppression is checked when recipients are selected (an opted-out contact cannot be added), at approval, and again inside the send job just before delivery. That last check catches opt-outs that arrive while a campaign is queued.
+- Suppression is checked when recipients are selected (an opted-out contact cannot be added), at approval, and again inside the send job just before delivery. That last check catches opt-outs that arrive while a campaign is queued. For SoundCloud and Trackstack, the send-by-hand list checks again when the artist copies a message and when they mark it as sent (2026-12-17).
 - Suppression rows hold the identifier encrypted plus its blind index. They are **kept when the contact is erased**, because keeping someone's objection is the minimum needed to honour it. They are only usable for matching, never shown as a list of emails.
 
 ### 7. Erasure, export and retention
