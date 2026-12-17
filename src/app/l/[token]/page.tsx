@@ -115,6 +115,19 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             <p className="text-xs text-muted-foreground">{t("download.hint")}</p>
           </div>
         ) : null}
+        {page.soundcloudLink ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href={`/l/${token}/soundcloud?${new URLSearchParams({ s: page.sessionId })}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("openInSoundCloud.button")}
+            </a>
+            <p className="text-xs text-muted-foreground">{t("openInSoundCloud.hint")}</p>
+          </div>
+        ) : null}
         {page.download === "needs_feedback" ? (
           <p className="text-sm text-muted-foreground">
             {t("download.locked")}{" "}

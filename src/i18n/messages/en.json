@@ -1527,6 +1527,18 @@
       "lockedLink": "Go to feedback",
       "tagComment": "Unreleased promo. Please do not share."
     },
+    "openInSoundCloud": {
+      "button": "Open in SoundCloud",
+      "hint": "Opens in a new tab."
+    },
+    "soundcloud": {
+      "metaTitle": "Opening SoundCloud",
+      "title": "Opening SoundCloud…",
+      "description": "You are being taken to this track on SoundCloud.",
+      "continue": "Continue to SoundCloud",
+      "failed": "SoundCloud could not be opened. This link may no longer be available.",
+      "noScriptDescription": "Press the link below to open the track on SoundCloud."
+    },
     "feedback": {
       "heading": "Your feedback",
       "description": "Only the artist sees what you send here. You can change it later.",

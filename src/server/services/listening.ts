@@ -24,9 +24,13 @@ import {
   playLimitReached,
   type DownloadState,
 } from "@/server/domain/listening/access";
-import { beaconSchema } from "@/server/domain/listening/beacon";
+import { beaconSchema, type Beacon } from "@/server/domain/listening/beacon";
 import type { FeedbackInput, WillPlay } from "@/server/domain/listening/feedback";
 import { isListenLinkOpen } from "@/server/domain/listening/links";
+import {
+  soundCloudDestination,
+  type SoundCloudOpenRequest,
+} from "@/server/domain/listening/soundcloud";
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
@@ -45,6 +49,7 @@ import {
   type FeedbackView,
   type ListenPageContent,
 } from "@/server/repositories/listen-links";
+import { getSoundCloudLinkAsset } from "@/server/repositories/track-assets";
 import { getTrackAudio } from "@/server/repositories/track-audio";
 import { isWorkspaceMember } from "./workspaces";
 
@@ -169,6 +174,8 @@ export interface ListeningPage {
   feedback: FeedbackView | null;
   /** A workspace member is looking: nothing is counted and feedback is off. */
   artistPreview: boolean;
+  /** The track has a SoundCloud link: the page offers "Open in SoundCloud". */
+  soundcloudLink: boolean;
 }
 
 function playerFor(
@@ -211,10 +218,11 @@ export async function loadListeningPage(
     isArtistVisitor(headers, link.workspaceId),
   ]);
   if (!content) return null;
-  const [upload, streamAsset, download] = await Promise.all([
+  const [upload, streamAsset, download, soundcloudUrl] = await Promise.all([
     getTrackAudio(link.workspaceId, content.trackId),
     getStreamAsset(link.workspaceId, content.trackId),
     downloadStateOf(link, content.trackId, feedback),
+    soundCloudUrlOf(link.workspaceId, content.trackId),
   ]);
   const { recipient, ...publicContent } = content;
   const sessionId = signListenSession(link.id, now);
@@ -240,6 +248,7 @@ export async function loadListeningPage(
     download,
     feedback,
     artistPreview,
+    soundcloudLink: soundcloudUrl !== null,
   };
 }
 
@@ -255,10 +264,34 @@ export async function loadPrivacyNotice(
 export type BeaconResult = "recorded" | "ignored";
 
 /**
- * Checks a beacon against every filter (ADR-0002 §5): an open link, a valid
- * session id signed for it, a browser that is not a known bot or scanner,
+ * Checks a beacon against every filter (ADR-0002 §5): a valid session id
+ * signed for the open link, a browser that is not a known bot or scanner,
  * and a visitor who is not the artist. Then the tracking rules apply.
  */
+async function recordFromBrowser(
+  link: OpenListenLink,
+  beacon: Beacon,
+  headers: Headers,
+  now: Date,
+): Promise<BeaconResult> {
+  const claim = verifyListenSession(beacon.sid, link.id, now);
+  if (!claim) return "ignored";
+  const agent = classifyUserAgent(headers.get("user-agent"));
+  if (agent.isBot) return "ignored";
+  if (await isArtistVisitor(headers, link.workspaceId)) return "ignored";
+
+  const ip = clientIpFrom(headers);
+  const outcome = await recordBeacon(link.workspaceId, link.id, {
+    claim,
+    beacon,
+    uaClass: agent.uaClass,
+    ipHash: ip === null ? null : hashIp(ip, now),
+    now,
+  });
+  return outcome.accepted ? "recorded" : "ignored";
+}
+
+/** A listening page's beacon, for an open link only. */
 export async function acceptBeacon(input: {
   token: string;
   body: unknown;
@@ -270,21 +303,91 @@ export async function acceptBeacon(input: {
   if (!link) return "ignored";
   const parsed = beaconSchema.safeParse(input.body);
   if (!parsed.success) return "ignored";
-  const claim = verifyListenSession(parsed.data.sid, link.id, now);
-  if (!claim) return "ignored";
-  const agent = classifyUserAgent(input.headers.get("user-agent"));
-  if (agent.isBot) return "ignored";
-  if (await isArtistVisitor(input.headers, link.workspaceId)) return "ignored";
+  return recordFromBrowser(link, parsed.data, input.headers, now);
+}
 
-  const ip = clientIpFrom(input.headers);
-  const outcome = await recordBeacon(link.workspaceId, link.id, {
-    claim,
-    beacon: parsed.data,
-    uaClass: agent.uaClass,
-    ipHash: ip === null ? null : hashIp(ip, now),
-    now,
-  });
-  return outcome.accepted ? "recorded" : "ignored";
+/**
+ * The SoundCloud address `{{soundcloud_link}}` leads to, decrypted, or null
+ * when the track has none. A secret: never log it, and hand it out only in
+ * the hand-off's POST answer.
+ */
+async function soundCloudUrlOf(workspaceId: string, trackId: string): Promise<string | null> {
+  const asset = await getSoundCloudLinkAsset(workspaceId, trackId);
+  if (!asset) return null;
+  try {
+    return soundCloudDestination(decrypt("asset-url", asset.urlEncrypted));
+  } catch (error) {
+    log.warn("could not decrypt a SoundCloud link", { error });
+    return null;
+  }
+}
+
+/** An open link whose track has a SoundCloud link, with that link. */
+async function openSoundCloudLink(
+  token: string,
+  now: Date,
+): Promise<{ link: OpenListenLink; url: string } | null> {
+  const link = await openListenLink(token, now);
+  if (!link) return null;
+  const linkTrack = await getLinkTrack(link.workspaceId, link.id);
+  if (!linkTrack) return null;
+  const url = await soundCloudUrlOf(link.workspaceId, linkTrack.trackId);
+  return url === null ? null : { link, url };
+}
+
+/**
+ * The hand-off page `/l/{token}/soundcloud`, or null for a closed link or a
+ * track without a SoundCloud link (the same "not available" page). It renders
+ * a signed session and nothing else: no SoundCloud URL, and nothing recorded,
+ * because link scanners fetch it too. A session id the listening page passed
+ * along (`?s=`) is reused, so its "Open in SoundCloud" button counts in the
+ * visit it was pressed in.
+ */
+export async function loadSoundCloudHandoff(
+  token: string,
+  passedSessionId: string | null,
+  now: Date = new Date(),
+): Promise<{ sessionId: string } | null> {
+  const opened = await openSoundCloudLink(token, now);
+  if (!opened) return null;
+  const reuse =
+    passedSessionId !== null && verifyListenSession(passedSessionId, opened.link.id, now) !== null;
+  return { sessionId: reuse ? passedSessionId : signListenSession(opened.link.id, now) };
+}
+
+export type SoundCloudOpenResult = { ok: true; url: string; recorded: boolean } | { ok: false };
+
+/**
+ * The press on the SoundCloud link: records `soundcloud_open` through the
+ * same filters as every beacon (a visible tab, a session signed for this
+ * link, no bot, not the artist), then returns where to go. The URL comes back
+ * whether or not the press counted, so the artist's own preview still works.
+ * `request` is null for the no-JavaScript button, which counts nothing.
+ */
+export async function openSoundCloud(input: {
+  token: string;
+  request: SoundCloudOpenRequest | null;
+  headers: Headers;
+  now?: Date;
+}): Promise<SoundCloudOpenResult> {
+  const now = input.now ?? new Date();
+  const opened = await openSoundCloudLink(input.token, now);
+  if (!opened) return { ok: false };
+  const recorded =
+    input.request === null
+      ? "ignored"
+      : await recordFromBrowser(
+          opened.link,
+          {
+            sid: input.request.sid,
+            visible: input.request.visible,
+            events: ["soundcloud_open"],
+            listenedMs: 0,
+          },
+          input.headers,
+          now,
+        );
+  return { ok: true, url: opened.url, recorded: recorded === "recorded" };
 }
 
 export type FeedbackResult =

@@ -20,6 +20,7 @@ import {
   message,
   messageTransition,
   track,
+  trackAsset,
   user,
   workspaceMember,
 } from "@/server/db/schema";
@@ -66,7 +67,10 @@ async function contactIn(workspaceId: string, fields: Record<string, unknown>): 
 }
 
 /** A campaign with Mara on email and SoundCloud, both approved. */
-async function setup(address = "mara@example.com") {
+async function setup(
+  address = "mara@example.com",
+  options: { template?: typeof TEMPLATE; soundcloudLink?: boolean } = {},
+) {
   const workspaceId = await createWorkspace();
   const [owner] = await db()
     .insert(user)
@@ -85,6 +89,19 @@ async function setup(address = "mara@example.com") {
     .values({ workspaceId, title: "Night Drive" })
     .returning({ id: track.id });
   if (!trackRow) throw new Error("no track");
+  if (options.soundcloudLink) {
+    await db()
+      .insert(trackAsset)
+      .values({
+        workspaceId,
+        trackId: trackRow.id,
+        kind: "soundcloud_secret",
+        purpose: "stream",
+        urlEncrypted: encrypt("asset-url", "https://soundcloud.com/nova-lights/night-drive/s-Ab12"),
+        urlDisplay: "soundcloud.com/nova-lights/night-drive/s-•••••",
+        isPrimary: true,
+      });
+  }
   const accountId = await createChannelAccount(
     workspaceId,
     encrypt("credentials", JSON.stringify({ smtpPassword: "mailpit-accepts-any-password" })),
@@ -116,7 +133,8 @@ async function setup(address = "mara@example.com") {
     ],
     owner.id,
   );
-  await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+  const saved = await saveCampaignTemplate(workspaceId, campaignId, options.template ?? TEMPLATE);
+  if (!saved.ok) throw new Error(saved.error);
   await approveMessages(workspaceId, campaignId, null, owner.id);
   const recipients = await listCampaignRecipients(workspaceId, campaignId);
   const soundcloud = recipients.find((row) => row.channel === "soundcloud");
@@ -276,6 +294,53 @@ describe("assisted queue", () => {
       ok: false,
       error: "not_waiting",
     });
+  });
+
+  it("gives {{listen_link}} and {{soundcloud_link}} one token, by email and by copy", async () => {
+    const address = `mara-${randomUUID()}@example.com`;
+    const { workspaceId, accountId, soundcloud, email } = await setup(address, {
+      soundcloudLink: true,
+      template: {
+        subject: "New track for {{first_name}}",
+        body: "Hi {{first_name}},\n\n{{listen_link}}\nOr on SoundCloud: {{soundcloud_link}}",
+      },
+    });
+    const tokensOf = async (messageId: string) =>
+      db()
+        .select({ hash: listenLinkToken.tokenHash })
+        .from(listenLinkToken)
+        .where(eq(listenLinkToken.messageId, messageId));
+
+    const copied = await copyAssistedMessage(workspaceId, soundcloud.messageId, {
+      appUrl: APP_URL,
+    });
+    if (!copied.ok) throw new Error(copied.error);
+    const copyToken = tokenIn(copied.text);
+    expect(copied.text).toContain(
+      `${APP_URL}/l/${copyToken}\nOr on SoundCloud: ${APP_URL}/l/${copyToken}/soundcloud`,
+    );
+    expect(copied.text).not.toContain("soundcloud.com/nova-lights");
+    expect(await tokensOf(soundcloud.messageId)).toEqual([{ hash: hashListenToken(copyToken) }]);
+
+    await db()
+      .update(channelAccount)
+      .set({ smtpHost: MAILPIT_SMTP_HOST, smtpPort: MAILPIT_SMTP_PORT, smtpSecurity: "none" })
+      .where(eq(channelAccount.id, accountId));
+    expect(
+      await sendNextEmail(workspaceId, accountId, {
+        now: () => new Date(),
+        random: () => 0,
+        appUrl: APP_URL,
+        adapterFor: (account: ConstructorParameters<typeof EmailSmtpAdapter>[0]) =>
+          new EmailSmtpAdapter(account),
+      }),
+    ).toMatchObject({ kind: "sent" });
+    const caught = await waitForMessage(`to:"${address}"`);
+    mailpitIds.push(caught.id);
+    const emailToken = tokenIn(caught.text);
+    expect(caught.text).toContain(`${APP_URL}/l/${emailToken}/soundcloud`);
+    expect(caught.text).not.toContain("soundcloud.com/nova-lights");
+    expect(await tokensOf(email.messageId)).toEqual([{ hash: hashListenToken(emailToken) }]);
   });
 
   it("takes a message off the list when the person opted out, before copy or before sent", async () => {
