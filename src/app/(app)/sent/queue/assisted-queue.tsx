@@ -50,11 +50,12 @@ function inField(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
+/** A letter-key hint inside a button; phones have no keyboard, so it is hidden there. */
 function Key({ children }: { children: ReactNode }) {
   return (
     <kbd
       aria-hidden
-      className="ms-1 rounded border border-current/40 px-1 font-sans text-[0.7rem] leading-4 opacity-80"
+      className="ms-1 hidden rounded border border-current/40 px-1 font-sans text-[0.7rem] leading-4 opacity-80 sm:inline-block"
     >
       {children}
     </kbd>
