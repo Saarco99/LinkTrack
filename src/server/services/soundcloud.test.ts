@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  expandSoundCloudLink,
   lookupSoundCloudDetails,
   lookupSoundCloudProfile,
   resolveSoundCloudTrackId,
@@ -157,5 +158,53 @@ describe("lookupSoundCloudProfile", () => {
       ok: false,
       error: "soundcloud_not_found",
     });
+  });
+});
+
+describe("expandSoundCloudLink", () => {
+  const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
+
+  it("opens a short link shared from the SoundCloud app, without following it blindly", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(redirect(`${SECRET_LINK}?si=abc&utm_source=clipboard`));
+    expect(
+      await expandSoundCloudLink(
+        "Listen to Night Drive by Nova Lights on #SoundCloud https://on.soundcloud.com/AbC123",
+        fetchImpl,
+      ),
+    ).toBe(`${SECRET_LINK}?si=abc&utm_source=clipboard`);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://on.soundcloud.com/AbC123",
+      expect.objectContaining({ redirect: "manual" }),
+    );
+  });
+
+  it("refuses a redirect that leaves SoundCloud, and keeps the input", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(redirect("https://evil.example/steal"));
+    expect(await expandSoundCloudLink("https://on.soundcloud.com/AbC123", fetchImpl)).toBe(
+      "https://on.soundcloud.com/AbC123",
+    );
+  });
+
+  it("keeps the input when SoundCloud does not redirect or cannot be reached", async () => {
+    const notFound = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
+    expect(await expandSoundCloudLink("https://on.soundcloud.com/zz", notFound)).toBe(
+      "https://on.soundcloud.com/zz",
+    );
+    const down = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+    expect(await expandSoundCloudLink("https://on.soundcloud.com/zz", down)).toBe(
+      "https://on.soundcloud.com/zz",
+    );
+  });
+
+  it("never fetches a full link", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    expect(await expandSoundCloudLink(" https://soundcloud.com/nova/night-drive ", fetchImpl)).toBe(
+      "https://soundcloud.com/nova/night-drive",
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

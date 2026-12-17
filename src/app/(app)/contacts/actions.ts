@@ -25,7 +25,7 @@ import {
 } from "@/server/repositories/contacts";
 import { importContacts, previewContactImport } from "@/server/services/contact-import";
 import { mergeContacts } from "@/server/services/contact-merge";
-import { lookupSoundCloudProfile } from "@/server/services/soundcloud";
+import { expandSoundCloudLink, lookupSoundCloudProfile } from "@/server/services/soundcloud";
 import type { ImportState } from "./import/state";
 
 // Bound ids come back from the browser, so they are checked like any input.
@@ -62,13 +62,20 @@ function avatarFrom(formData: FormData): string | null {
   return typeof value === "string" ? soundCloudAvatarUrl(value) : null;
 }
 
+/** A link shared from the SoundCloud app becomes the full profile link first. */
+async function withExpandedSoundCloud<T extends Record<string, unknown>>(input: T): Promise<T> {
+  const value = input.soundcloudUrl;
+  if (typeof value !== "string" || value.trim() === "") return input;
+  return { ...input, soundcloudUrl: await expandSoundCloudLink(value) };
+}
+
 export async function createContactAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const { membership } = await requireMember();
   const { values, input } = readForm(formData, contactFields);
-  const parsed = parseContactInput(input);
+  const parsed = parseContactInput(await withExpandedSoundCloud(input));
   if (!parsed.ok) return invalid(values, parsed.errors);
   const saved = await createContact(membership.workspaceId, {
     ...parsed.contact,
@@ -88,7 +95,7 @@ export async function updateContactAction(
   if (!idSchema.safeParse(contactId).success) {
     return { status: "error", values, fieldErrors: {}, formError: "not_found" };
   }
-  const parsed = parseContactInput(input);
+  const parsed = parseContactInput(await withExpandedSoundCloud(input));
   if (!parsed.ok) return invalid(values, parsed.errors);
   const saved = await updateContact(membership.workspaceId, contactId, {
     ...parsed.contact,

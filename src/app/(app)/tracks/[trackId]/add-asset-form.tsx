@@ -36,7 +36,9 @@ export function AddAssetForm({
           hint={t("add.urlHint")}
           error={urlError}
           defaultValue={values.url ?? ""}
-          type="url"
+          // Text, not url: the SoundCloud app shares a sentence with the link in it.
+          type="text"
+          inputMode="url"
           autoComplete="off"
           spellCheck={false}
           required

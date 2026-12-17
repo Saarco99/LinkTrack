@@ -6,7 +6,11 @@ import {
   type TrackAssetPurpose,
 } from "@/server/domain/track-assets";
 import { insertTrackAsset } from "@/server/repositories/track-assets";
-import { resolveSoundCloudTrackId, type SoundCloudLookupError } from "./soundcloud";
+import {
+  expandSoundCloudLink,
+  resolveSoundCloudTrackId,
+  type SoundCloudLookupError,
+} from "./soundcloud";
 
 export type AddTrackAssetError = AssetLinkError | SoundCloudLookupError | "track_not_found";
 
@@ -20,8 +24,9 @@ export async function addTrackAssetFromLink(
   trackId: string,
   input: { url: string; purpose: TrackAssetPurpose },
   lookup: typeof resolveSoundCloudTrackId = resolveSoundCloudTrackId,
+  expand: (url: string) => Promise<string> = expandSoundCloudLink,
 ): Promise<{ ok: true } | { ok: false; error: AddTrackAssetError }> {
-  const parsed = parseAssetLink(input.url);
+  const parsed = parseAssetLink(await expand(input.url));
   if (!parsed.ok) return parsed;
   const purposeCheck = checkAssetPurpose(parsed.link, input.purpose);
   if (!purposeCheck.ok) return purposeCheck;

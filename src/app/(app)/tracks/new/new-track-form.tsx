@@ -89,7 +89,8 @@ export function NewTrackForm() {
             <Label htmlFor={inputId}>{t("label")}</Label>
             <Input
               id={inputId}
-              type="url"
+              // Text, not url: the SoundCloud app shares a sentence with the link in it.
+              type="text"
               inputMode="url"
               placeholder="https://soundcloud.com/…"
               value={link}

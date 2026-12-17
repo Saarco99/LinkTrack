@@ -444,7 +444,7 @@
       "errors": {
         "invalid_url": "That does not look like a link.",
         "unsupported_link": "Only SoundCloud track links and Dropbox file links are supported.",
-        "soundcloud_short_link": "Short on.soundcloud.com links are not supported. Open the track and copy the full link from the address bar or the Share dialog.",
+        "soundcloud_short_link": "This short SoundCloud link could not be opened. Check that it is complete, or copy the full link from soundcloud.com.",
         "soundcloud_not_a_track": "This SoundCloud link does not point to a single track.",
         "dropbox_folder": "This is a Dropbox folder. Share the audio file itself.",
         "dropbox_missing_rlkey": "This Dropbox link is missing its rlkey part. Copy the whole link again.",
@@ -498,7 +498,7 @@
       "errors": {
         "invalid_url": "That does not look like a link.",
         "unsupported_link": "Only SoundCloud track links and Dropbox file links are supported.",
-        "soundcloud_short_link": "Short on.soundcloud.com links are not supported. Open the track and copy the full link from the address bar or the Share dialog.",
+        "soundcloud_short_link": "This short SoundCloud link could not be opened. Check that it is complete, or copy the full link from soundcloud.com.",
         "soundcloud_not_a_track": "This SoundCloud link does not point to a single track.",
         "dropbox_folder": "This is a Dropbox folder. Share the audio file itself.",
         "dropbox_missing_rlkey": "This Dropbox link is missing its rlkey part. Copy the whole link again.",
@@ -694,7 +694,7 @@
       "invalid_email": "Enter a valid email address.",
       "invalid_url": "Enter a full link that starts with https://.",
       "invalid_host": "This link is from a different site than the field expects.",
-      "short_link": "Short on.soundcloud.com links are not supported. Open the profile and copy the full link.",
+      "short_link": "This short SoundCloud link could not be opened. Check that it is complete, or copy the full profile link from soundcloud.com.",
       "not_a_profile": "Use the link to their profile, not to a track, playlist or other page.",
       "not_an_inbox": "Use the link to their Trackstack inbox.",
       "invalid_username": "This SoundCloud profile name is not valid.",

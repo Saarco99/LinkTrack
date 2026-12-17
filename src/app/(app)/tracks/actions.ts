@@ -13,7 +13,7 @@ import { TRACK_FIELDS, trackInputSchema } from "@/server/domain/tracks";
 import { deleteTrackAsset, makePrimaryTrackAsset } from "@/server/repositories/track-assets";
 import { createTrack, setTrackArchived, updateTrack } from "@/server/repositories/tracks";
 import { saveWaveform } from "@/server/repositories/track-audio";
-import { lookupSoundCloudDetails } from "@/server/services/soundcloud";
+import { expandSoundCloudLink, lookupSoundCloudDetails } from "@/server/services/soundcloud";
 import { addTrackAssetFromLink, type AddTrackAssetError } from "@/server/services/track-assets";
 import { removeTrackAudio } from "@/server/services/track-audio";
 
@@ -136,7 +136,7 @@ export type SoundCloudImportResult =
 export async function lookupSoundCloudAction(url: unknown): Promise<SoundCloudImportResult> {
   await requireMember();
   if (typeof url !== "string" || url.length > 2000) return { ok: false, error: "invalid_url" };
-  const parsed = parseAssetLink(url);
+  const parsed = parseAssetLink(await expandSoundCloudLink(url));
   if (!parsed.ok) return parsed;
   if (parsed.link.kind === "dropbox") return { ok: false, error: "not_soundcloud" };
   const found = await lookupSoundCloudDetails(parsed.link.url);

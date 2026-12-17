@@ -13,6 +13,12 @@ import {
   type ImportedTrackDetails,
 } from "@/server/domain/soundcloud-import";
 
+import {
+  isAllowedSoundCloudRedirect,
+  isSoundCloudShortLink,
+  pickSoundCloudLink,
+} from "@/server/domain/soundcloud-share";
+
 const log = logger.child({ component: "soundcloud" });
 
 const OEMBED_ENDPOINT = "https://soundcloud.com/oembed";
@@ -133,10 +139,53 @@ export async function lookupSoundCloudProfile(
   input: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<SoundCloudProfileLookup> {
-  const url = normalizeSoundCloudUrl(input);
+  const url = normalizeSoundCloudUrl(await expandSoundCloudLink(input, fetchImpl));
   if (!url.ok) return url;
   const fetched = await fetchOEmbed(url.value, fetchImpl);
   if (!fetched.ok) return fetched;
   const profile = profileFromOEmbed(fetched.body, url.value);
   return profile ? { ok: true, profile } : { ok: false, error: "soundcloud_not_found" };
+}
+
+const SHORT_LINK_HOPS = 3;
+const SHORT_LINK_TIMEOUT_MS = 5000;
+
+/**
+ * Turns what the artist pasted into a full SoundCloud link: picks the link out
+ * of shared text and opens an `on.soundcloud.com` short link. Redirects are
+ * followed by hand and only while they stay on SoundCloud over https, so a
+ * pasted link can never make the server fetch another host. When the short
+ * link cannot be opened, the input comes back as it was and the usual
+ * validation says so.
+ */
+export async function expandSoundCloudLink(
+  input: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const picked = pickSoundCloudLink(input);
+  if (!isSoundCloudShortLink(picked) || !isAllowedSoundCloudRedirect(picked)) return picked;
+  let current = picked;
+  for (let hop = 0; hop < SHORT_LINK_HOPS; hop += 1) {
+    let response: Response;
+    try {
+      response = await fetchImpl(current, {
+        method: "GET",
+        redirect: "manual",
+        signal: AbortSignal.timeout(SHORT_LINK_TIMEOUT_MS),
+      });
+    } catch (error) {
+      log.warn("short link request failed", { error });
+      return picked;
+    }
+    const location = response.headers.get("location");
+    if (response.status < 300 || response.status >= 400 || !location) return picked;
+    const next = new URL(location, current).toString();
+    if (!isAllowedSoundCloudRedirect(next)) {
+      log.warn("short link redirected off SoundCloud");
+      return picked;
+    }
+    if (!isSoundCloudShortLink(next)) return next;
+    current = next;
+  }
+  return picked;
 }
