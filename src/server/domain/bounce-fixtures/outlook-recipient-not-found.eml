@@ -1,0 +1,85 @@
+Received: from AM0PR01MB1234.eurprd01.prod.example.com (2603:10a6:208::1) by
+ AM0PR01MB5678.eurprd01.prod.example.com with HTTPS; Thu, 17 Dec 2026 18:20:11 +0000
+MIME-Version: 1.0
+From: Microsoft Outlook <postmaster@example.com>
+To: <nova.lights@example.com>
+Date: Thu, 17 Dec 2026 18:20:11 +0000
+Content-Type: multipart/report; report-type=delivery-status;
+	boundary="1c9b2a3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+X-MS-Exchange-Message-Is-Ndr:
+Content-Language: en-US
+Message-ID: <a3c5e7f9-1b2d-4f6a-8c0e-2a4c6e8f0a1b@AM0PR01MB1234.eurprd01.prod.example.com>
+In-Reply-To: <7d2e9c41-8a3b-4f5c-b6d7-e8f9a0b1c2d3@example.com>
+References: <7d2e9c41-8a3b-4f5c-b6d7-e8f9a0b1c2d3@example.com>
+Thread-Topic: Night Drive (unreleased) for you
+Subject: Undeliverable: Night Drive (unreleased) for you
+Auto-Submitted: auto-replied
+
+--1c9b2a3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+Content-Type: multipart/alternative; differences=Content-Type;
+	boundary="5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9"
+
+--5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9
+Content-Type: text/plain; charset="us-ascii"
+Content-Transfer-Encoding: quoted-printable
+
+Your message to kai.berndt@example.com couldn't be delivered.
+
+kai.berndt wasn't found at example.com.
+
+nova.lights        Office 365        kai.berndt
+Action Required                      Recipient
+
+Unknown To address
+
+How to Fix It
+The address may be misspelled or may not exist. Try one or more of the fol=
+lowing:
+- Retype the recipient's address, then resend the message.
+
+Diagnostic information for administrators:
+
+Generating server: AM0PR01MB1234.eurprd01.prod.example.com
+
+kai.berndt@example.com
+Remote Server returned '550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient=
+ not found by SMTP address lookup'
+
+--5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9
+Content-Type: text/html; charset="us-ascii"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Your message to kai.berndt@example.com couldn't be delivered.</p></body></html>
+
+--5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9--
+
+--1c9b2a3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns;AM0PR01MB1234.eurprd01.prod.example.com
+Received-From-MTA: dns;mail.example.com
+Arrival-Date: Thu, 17 Dec 2026 18:20:10 +0000
+
+Final-Recipient: rfc822;kai.berndt@example.com
+Action: failed
+Status: 5.1.10
+Diagnostic-Code: smtp;550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient not
+ found by SMTP address lookup
+
+--1c9b2a3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+Content-Type: text/rfc822-headers
+
+Return-Path: <nova.lights@example.com>
+Received: from mail.example.com (192.0.2.5) by
+ AM0PR01MB1234.eurprd01.prod.example.com with Microsoft SMTP Server; Thu, 17 Dec 2026
+ 18:20:10 +0000
+From: Nova Lights <nova.lights@example.com>
+To: Kai Berndt <kai.berndt@example.com>
+Subject: Night Drive (unreleased) for you
+Message-ID:
+ <7d2e9c41-8a3b-4f5c-b6d7-e8f9a0b1c2d3@example.com>
+Date: Thu, 17 Dec 2026 18:20:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+--1c9b2a3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d--

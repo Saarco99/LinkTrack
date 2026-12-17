@@ -1,0 +1,27 @@
+Return-Path: <>
+From: MAILER-DAEMON@mx.example.com
+To: nova.lights@example.com
+Subject: failure notice
+Date: 17 Dec 2026 21:10:00 -0000
+Message-ID: <20261217211000.12345.qmail@mx.example.com>
+
+Hi. This is the qmail-send program at mx.example.com.
+I'm afraid I wasn't able to deliver your message to the following addresses.
+This is a permanent error; I've given up. Sorry it didn't work out.
+
+<ivy.chen@example.com>:
+192.0.2.40 does not like recipient.
+Remote host said: 550 sorry, no mailbox here by that name. (#5.1.1)
+Giving up on 192.0.2.40.
+
+--- Below this line is a copy of the message.
+
+Return-Path: <nova.lights@example.com>
+From: Nova Lights <nova.lights@example.com>
+To: Ivy Chen <ivy.chen@example.com>
+Subject: Night Drive (unreleased) for you
+Message-ID: <3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f@example.com>
+Date: Thu, 17 Dec 2026 21:09:58 +0000
+
+Hi Ivy,
+Here is Night Drive.

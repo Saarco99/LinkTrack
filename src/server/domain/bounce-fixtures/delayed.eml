@@ -1,0 +1,44 @@
+Return-Path: <>
+From: MAILER-DAEMON@mail.example.com (Mail Delivery System)
+Subject: Delayed Mail (still being retried)
+To: nova.lights@example.com
+Date: Thu, 17 Dec 2026 23:01:42 +0100 (CET)
+Auto-Submitted: auto-replied
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=delivery-status;
+	boundary="9F1E22B0C4.1797544902/mail.example.com"
+
+--9F1E22B0C4.1797544902/mail.example.com
+Content-Type: text/plain; charset=utf-8
+
+This is the mail system at host mail.example.com.
+
+####################################################################
+# THIS IS A WARNING ONLY.  YOU DO NOT NEED TO RESEND YOUR MESSAGE. #
+####################################################################
+
+<theo.marsh@example.com>: connect to mx.example.com[192.0.2.30]:25: Connection
+    timed out
+
+--9F1E22B0C4.1797544902/mail.example.com
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns; mail.example.com
+X-Postfix-Queue-ID: 9F1E22B0C4
+
+Final-Recipient: rfc822; theo.marsh@example.com
+Action: delayed
+Status: 4.4.1
+Diagnostic-Code: X-Postfix; connect to mx.example.com[192.0.2.30]:25: Connection
+    timed out
+Will-Retry-Until: Thu, 24 Dec 2026 19:01:40 +0100 (CET)
+
+--9F1E22B0C4.1797544902/mail.example.com
+Content-Type: text/rfc822-headers
+
+From: Nova Lights <nova.lights@example.com>
+To: Theo Marsh <theo.marsh@example.com>
+Subject: Night Drive (unreleased) for you
+Message-ID: <1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d@example.com>
+
+--9F1E22B0C4.1797544902/mail.example.com--

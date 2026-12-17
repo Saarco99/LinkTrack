@@ -1,0 +1,49 @@
+Return-Path: <>
+From: Mail Delivery System <mailer-daemon@relay.example.com>
+To: nova.lights@example.com
+Subject: Returned mail: see transcript for details
+Date: Thu, 17 Dec 2026 20:00:00 +0000
+Message-ID: <dsn.20261217200000.77@relay.example.com>
+Auto-Submitted: auto-replied (failed)
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type="delivery-status"; boundary="=_dsn_boundary_77"
+
+--=_dsn_boundary_77
+Content-Type: text/plain; charset=us-ascii
+
+The original message was received at Thu, 17 Dec 2026 19:59:58 +0000
+from [198.51.100.7]
+
+   ----- The following addresses had permanent fatal errors -----
+<juno.reyes@example.com>
+    (reason: 550 5.7.1 Message rejected as spam by content filter)
+
+--=_dsn_boundary_77
+Content-Type: message/delivery-status
+Content-Transfer-Encoding: base64
+
+UmVwb3J0aW5nLU1UQTogZG5zOyByZWxheS5leGFtcGxlLmNvbQpBcnJpdmFsLURhdGU6IFRodSwg
+MTcgRGVjIDIwMjYgMTk6NTk6NTggKzAwMDAKCkZpbmFsLVJlY2lwaWVudDogUkZDODIyOyBqdW5v
+LnJleWVzQGV4YW1wbGUuY29tCkFjdGlvbjogZmFpbGVkClN0YXR1czogNS43LjEKUmVtb3RlLU1U
+QTogRE5TOyBteC5leGFtcGxlLmNvbQpEaWFnbm9zdGljLUNvZGU6IFNNVFA7IDU1MCA1LjcuMSBN
+ZXNzYWdlIHJlamVjdGVkIGFzIHNwYW0gYnkgY29udGVudCBmaWx0ZXIKTGFzdC1BdHRlbXB0LURh
+dGU6IFRodSwgMTcgRGVjIDIwMjYgMjA6MDA6MDAgKzAwMDAK
+
+--=_dsn_boundary_77
+Content-Type: message/rfc822
+
+From: Nova Lights <nova.lights@example.com>
+To: Juno Reyes <juno.reyes@example.com>
+Subject: Night Drive (unreleased) for you
+Message-ID: <9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d@example.com>
+Date: Thu, 17 Dec 2026 19:59:57 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hi Juno,
+
+Here is Night Drive. The user unknown remix comes later.
+
+Nova
+
+--=_dsn_boundary_77--
