@@ -116,6 +116,7 @@ describe("sent repository", () => {
       willPlay: 0,
       replied: 1,
       needsAttention: 1,
+      bounced: 0,
       emailsLeftToday: 49,
     });
   });
@@ -350,6 +351,16 @@ describe("sent repository", () => {
       downloaded: 0,
       needsAttention: 0,
     });
+
+    // A bounced email still went out, and it needs attention.
+    await db()
+      .update(message)
+      .set({ bouncedAt: new Date(), bounceReason: "address_unknown", bounceStatus: "5.1.1" })
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, tree.messageId)));
+    const bounced = await getSentTileCounts(workspaceId, { result: "bounced" });
+    expect(bounced).toMatchObject({ sentMessages: 1, bounced: 1, needsAttention: 1 });
+    expect((await getSentTileCounts(workspaceId, {})).bounced).toBe(1);
+    expect((await getSentTileCounts(otherWorkspaceId, {})).bounced).toBe(0);
   });
 
   it("shows message transitions and first-party events newest first on the contact timeline", async () => {

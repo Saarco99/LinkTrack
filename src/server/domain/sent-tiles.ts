@@ -19,6 +19,7 @@ export const SENT_TILE_KEYS = [
   "willPlay",
   "replied",
   "needsAttention",
+  "bounced",
   "emailsLeft",
 ] as const;
 export type SentTileKey = (typeof SENT_TILE_KEYS)[number];
@@ -99,8 +100,10 @@ export interface SentTileCounts {
   feedback: number;
   willPlay: number;
   replied: number;
-  /** Messages that failed or may not have arrived. */
+  /** Messages that failed or may not have arrived, bounced ones included. */
   needsAttention: number;
+  /** Emails that came back undelivered. */
+  bounced: number;
   /** Across every active email account; the filters do not apply. */
   emailsLeftToday: number;
 }
@@ -145,6 +148,8 @@ function countOf(counts: SentTileCounts, key: SentTileKey): number {
       return counts.replied;
     case "needsAttention":
       return counts.needsAttention;
+    case "bounced":
+      return counts.bounced;
     case "emailsLeft":
       return counts.emailsLeftToday;
   }

@@ -351,6 +351,10 @@ export async function getSentTileCounts(
       repliedCount: recipientsWhere(recipientReplied()),
       needsAttention: sql<number>`count(distinct ${message.id}) filter (
         where ${message.state} = 'failed' or ${message.errorCode} = 'delivery_unknown'
+          or ${message.bouncedAt} is not null
+      )::int`,
+      bounced: sql<number>`count(distinct ${message.id}) filter (
+        where ${message.bouncedAt} is not null
       )::int`,
     })
     .from(message)
@@ -415,6 +419,7 @@ export async function getSentTileCounts(
     willPlay: outcomes?.willPlay ?? 0,
     replied: outcomes?.repliedCount ?? 0,
     needsAttention: outcomes?.needsAttention ?? 0,
+    bounced: outcomes?.bounced ?? 0,
     emailsLeftToday: emailsLeftToday(accounts),
   };
 }

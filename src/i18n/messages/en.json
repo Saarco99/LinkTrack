@@ -244,6 +244,7 @@
         "willPlay": "Will play it",
         "replied": "Replied",
         "needsAttention": "Needs attention",
+        "bounced": "Bounced",
         "emailsLeft": "Emails left today"
       },
       "hints": {
@@ -259,7 +260,8 @@
         "feedback": "Sent a rating or a comment.",
         "willPlay": "Answered “Yes” to “Will you play it?”.",
         "replied": "Answered your message.",
-        "needsAttention": "Messages that failed, or that may not have arrived.",
+        "needsAttention": "Messages that failed, came back, or may not have arrived.",
+        "bounced": "Emails that came back undelivered, for example because the address does not exist.",
         "emailsLeft": "How many more emails your accounts can send today. Filters don’t change it."
       },
       "editor": {

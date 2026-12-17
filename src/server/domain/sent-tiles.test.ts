@@ -25,6 +25,7 @@ const counts: SentTileCounts = {
   willPlay: 1,
   replied: 1,
   needsAttention: 2,
+  bounced: 1,
   emailsLeftToday: 38,
 };
 
@@ -62,6 +63,7 @@ describe("computeSentTiles", () => {
       willPlay: 1,
       replied: 1,
       needsAttention: 2,
+      bounced: 1,
       emailsLeft: 38,
     });
   });
