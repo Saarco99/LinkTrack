@@ -39,6 +39,35 @@ export const artistProfile = pgTable("artist_profile", {
   ...timestamps,
 });
 
+/**
+ * The artist's profile picture, one per workspace like the profile itself. A
+ * table of its own so a picture can be added before the profile is saved.
+ * `publicId` is random and new for every upload: it names the picture in its
+ * public URL, which therefore reveals neither the workspace nor the file.
+ */
+export const artistPicture = pgTable(
+  "artist_picture",
+  {
+    workspaceId: uuid()
+      .primaryKey()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    publicId: text().notNull(),
+    storageKey: text().notNull(),
+    contentType: text().notNull(),
+    sizeBytes: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("artist_picture_public_id_key").on(table.publicId),
+    unique("artist_picture_storage_key_key").on(table.storageKey),
+    check(
+      "artist_picture_content_type_check",
+      sql`${table.contentType} in ('image/webp', 'image/jpeg')`,
+    ),
+    check("artist_picture_size_check", sql`${table.sizeBytes} > 0`),
+  ],
+);
+
 export const trackStatus = pgEnum("track_status", ["unreleased", "scheduled", "released"]);
 
 export const track = pgTable(

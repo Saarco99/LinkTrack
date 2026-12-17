@@ -120,6 +120,13 @@
       "when": 1797484803523,
       "tag": "0016_soundcloud_open_event",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797521959503,
+      "tag": "0017_artist_profile_picture",
+      "breakpoints": true
     }
   ]
 }
