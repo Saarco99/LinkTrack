@@ -90,7 +90,10 @@ export async function syncReplies(
         const source = await mailbox.source(mail.uid);
         const report = parseBounce(source ?? "");
         if (report.kind === "hard_bounce") {
-          const target = await bouncedMessageOf(workspaceId, accountId, report, mail.date ?? now);
+          const target = await bouncedMessageOf(workspaceId, accountId, report, {
+            receivedAt: mail.date ?? now,
+            now,
+          });
           if (
             target &&
             (await saveDetectedBounce(workspaceId, {
@@ -142,21 +145,20 @@ export async function syncReplies(
 /**
  * The promo a hard bounce is about: by the Message-ID the report returns,
  * as replies are matched, or else by the failed address, but only when this
- * account sent exactly one promo there in the lookback window.
+ * account sent exactly one promo there in the lookback window. The window
+ * ends now, not at the report's Date header: that has whole seconds and the
+ * remote server's clock, so it can read earlier than the send it reports on.
  */
 async function bouncedMessageOf(
   workspaceId: string,
   accountId: string,
   report: Extract<BounceReport, { kind: "hard_bounce" }>,
-  receivedAt: Date,
+  { receivedAt, now }: { receivedAt: Date; now: Date },
 ): Promise<string | null> {
   const matches = await matchSentMessages(workspaceId, accountId, report.originalMessageIds);
   const byId = report.originalMessageIds.map((id) => matches.get(id)).find(Boolean);
   if (byId) return byId;
   if (report.originalMessageIds.length > 0 || !report.finalRecipient) return null;
   const from = new Date(receivedAt.getTime() - REPLY_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
-  return findOnlySentTo(workspaceId, accountId, report.finalRecipient, {
-    from,
-    to: receivedAt,
-  });
+  return findOnlySentTo(workspaceId, accountId, report.finalRecipient, { from, to: now });
 }
