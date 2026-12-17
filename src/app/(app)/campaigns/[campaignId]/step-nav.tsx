@@ -11,20 +11,20 @@ export function StepNav({ campaignId }: { campaignId: string }) {
   const t = useTranslations("campaigns.steps");
   const pathname = usePathname();
   return (
-    <nav aria-label={t("label")} className="mt-2 overflow-x-auto">
-      {/* The line sits on the list, so scrolling on phones never clips the
-          current step's underline. */}
-      <ol className="flex min-w-max gap-1 border-b border-border">
+    <nav aria-label={t("label")} className="mt-2">
+      {/* Three equal columns whose labels wrap, so a phone shows every step
+          without scrolling sideways. */}
+      <ol className="grid grid-cols-3 gap-1 border-b border-border">
         {STEPS.map((step, index) => {
           const href = `/campaigns/${campaignId}/${step}`;
           const current = pathname === href;
           return (
-            <li key={step}>
+            <li key={step} className="flex">
               <Link
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "-mb-px inline-block border-b-2 px-3 py-2 text-sm whitespace-nowrap",
+                  "-mb-px block w-full border-b-2 px-2 py-2 text-sm sm:px-3",
                   current
                     ? "border-primary font-medium text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground",
