@@ -5,6 +5,7 @@ import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import { ARTIST_PROFILE_FIELDS, artistProfileInputSchema } from "@/server/domain/artist-profile";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
+import { removeArtistPicture } from "@/server/services/artist-picture";
 
 export async function saveProfileAction(
   _previous: FormState,
@@ -17,4 +18,12 @@ export async function saveProfileAction(
   await saveArtistProfile(membership.workspaceId, parsed.data);
   refresh();
   return { status: "saved" };
+}
+
+/** Uploads go through PUT /api/profile/picture; removing needs no body. */
+export async function removePictureAction(): Promise<{ removed: boolean }> {
+  const { membership } = await requireMember();
+  const removed = await removeArtistPicture(membership.workspaceId);
+  refresh();
+  return { removed };
 }

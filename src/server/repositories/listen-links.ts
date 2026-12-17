@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, type Database } from "@/server/db/client";
 import {
+  artistPicture,
   artistProfile,
   campaign,
   campaignRecipient,
@@ -187,6 +188,10 @@ export interface ListenPageContent {
   artistName: string | null;
   artistBio: string | null;
   artistLinks: ArtistLinks;
+  /** The profile's own name, which the picture belongs to. */
+  profileName: string | null;
+  /** The profile picture's public id, when the artist added one. */
+  artistPictureId: string | null;
   /** Null once the contact has been erased. */
   recipient: { name: string; alias: string | null } | null;
 }
@@ -210,6 +215,7 @@ export async function getListenPageContent(
       profileName: artistProfile.displayName,
       artistBio: artistProfile.bio,
       artistLinks: artistProfile.links,
+      artistPictureId: artistPicture.publicId,
       contactName: contact.name,
       contactAlias: contact.alias,
     })
@@ -225,6 +231,7 @@ export async function getListenPageContent(
       ),
     )
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, listenLink.workspaceId))
+    .leftJoin(artistPicture, eq(artistPicture.workspaceId, listenLink.workspaceId))
     .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
   if (!row) return null;
   return {
@@ -240,6 +247,8 @@ export async function getListenPageContent(
     artistName: row.artistDisplay ?? row.profileName,
     artistBio: row.artistBio,
     artistLinks: row.artistLinks ?? {},
+    profileName: row.profileName,
+    artistPictureId: row.artistPictureId,
     recipient: row.contactName === null ? null : { name: row.contactName, alias: row.contactAlias },
   };
 }
