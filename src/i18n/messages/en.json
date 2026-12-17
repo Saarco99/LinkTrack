@@ -792,7 +792,7 @@
       "review": "Review and approve"
     },
     "recipients": {
-      "addedNotice": "{added, plural, =0 {No contacts added} one {# contact added} other {# contacts added}}{skipped, plural, =0 {.} one {, # skipped because they cannot receive this track.} other {, # skipped because they cannot receive this track.}}",
+      "addedNotice": "{added, plural, =0 {Nothing added} one {# message added} other {# messages added}}{skipped, plural, =0 {.} one {, # skipped because it cannot be sent.} other {, # skipped because they cannot be sent.}}",
       "current": "In this campaign ({count, number})",
       "next": "Next: write the message",
       "none": "No recipients yet. Pick contacts below.",
@@ -807,18 +807,22 @@
       "noContacts": "You have no contacts yet. Add or import contacts first.",
       "erased": "Erased contact",
       "remove": "Remove",
-      "removeNamed": "Remove {name}",
+      "removeNamed": "Remove {name} ({channel})",
       "selectAll": "Select all that can be added ({count, number})",
       "addSelected": "{count, plural, =0 {Add selected} one {Add # contact} other {Add # contacts}}",
+      "channelsHint": "Tick how each person gets the track. You can pick more than one: each way gets its own private link, so you see where they listened.",
+      "sendBy": "Send by:",
+      "channelFor": "{channel} for {name}",
+      "channelAdded": "{channel} (added)",
       "blocks": {
-        "no_email": "No email address",
+        "no_channel": "No email, SoundCloud or Trackstack yet",
         "opted_out": "Opted out",
         "do_not_contact": "Do not contact",
         "already_added": "Already in this campaign",
         "already_received_track": "Already received this track"
       },
       "access": {
-        "label": "Listening link for {name}",
+        "label": "Listening link for {name} by {channel}",
         "download": "Download",
         "plays": "Plays",
         "noLimit": "No limit",
@@ -972,6 +976,7 @@
           "rating": "Rating",
           "willPlay": "Will play",
           "replied": "Replied",
+          "channel": "Sent by",
           "yes": "Yes",
           "no": "No",
           "willPlayOptions": {

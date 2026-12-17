@@ -12,9 +12,10 @@ import {
   campaignTemplateSchema,
   messageTextSchema,
   recipientAccessSchema,
+  recipientPickSchema,
 } from "@/server/domain/campaigns";
 import {
-  addRecipients,
+  addRecipientChannels,
   approveMessages,
   cancelMessage,
   createCampaign,
@@ -33,6 +34,7 @@ import type { TemplateState } from "./template-state";
 // The repositories scope every query to the member's workspace on top of this.
 const idSchema = z.uuid();
 const idListSchema = z.array(z.uuid()).max(1_000);
+const pickListSchema = z.array(recipientPickSchema).max(1_500);
 const TEMPLATE_FIELDS = ["subject", "body"] as const;
 
 export async function createCampaignAction(
@@ -52,14 +54,15 @@ export async function createCampaignAction(
   redirect(`/campaigns/${created.id}/recipients`);
 }
 
+/** Adds the ticked channels: one message per contact and channel. */
 export async function addRecipientsAction(campaignId: string, formData: FormData): Promise<void> {
   const { user, membership } = await requireMember();
-  const contactIds = idListSchema.safeParse(formData.getAll("contactId"));
-  if (!idSchema.safeParse(campaignId).success || !contactIds.success) return;
-  const { added, skipped } = await addRecipients(
+  const picks = pickListSchema.safeParse(formData.getAll("recipient"));
+  if (!idSchema.safeParse(campaignId).success || !picks.success) return;
+  const { added, skipped } = await addRecipientChannels(
     membership.workspaceId,
     campaignId,
-    contactIds.data,
+    picks.data,
     user.id,
   );
   redirect(`/campaigns/${campaignId}/recipients?added=${added}&skipped=${skipped}`);

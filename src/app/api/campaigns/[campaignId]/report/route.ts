@@ -22,9 +22,10 @@ export async function GET(
   const report = await getCampaignReport(member.membership.workspaceId, parsed.data);
   if (!report) return answer(404);
 
-  const [t, tStates] = await Promise.all([
+  const [t, tStates, tChannels] = await Promise.all([
     getTranslations("campaigns.review.report.csv"),
     getTranslations("campaigns.states"),
+    getTranslations("sent.channels"),
   ]);
   const headers = [
     t("campaign"),
@@ -40,6 +41,7 @@ export async function GET(
     t("rating"),
     t("willPlay"),
     t("replied"),
+    t("channel"),
   ];
   const rows = report.messages.map((message) => [
     report.name,
@@ -55,6 +57,7 @@ export async function GET(
     message.feedbackRating === null ? "" : String(message.feedbackRating),
     message.feedbackWillPlay ? t(`willPlayOptions.${message.feedbackWillPlay}`) : "",
     message.replied ? t("yes") : t("no"),
+    tChannels(message.channel),
   ]);
   const csv = campaignReportCsv(headers, rows);
   return new Response(csv, {

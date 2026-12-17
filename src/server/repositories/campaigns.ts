@@ -36,7 +36,11 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import {
+  channelStatuses,
+  defaultChannel,
   recipientBlock,
+  type ChannelStatus,
+  type RecipientChannel,
   type CampaignSettings,
   type CampaignTemplate,
   type MessageText,
@@ -50,7 +54,7 @@ import {
   type StorageRenderResult,
   type ValueField,
 } from "@/server/domain/merge-fields";
-import { creationRecord, type MessageState } from "@/server/domain/message-state";
+import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { followUpStillWanted } from "./follow-ups";
@@ -143,7 +147,13 @@ export interface RecipientCandidate {
   name: string;
   alias: string | null;
   email: string | null;
+  soundcloudUrl: string | null;
+  trackstackInboxUrl: string | null;
   tags: string[];
+  /** Which channels can still be ticked for this contact. */
+  channels: Record<RecipientChannel, ChannelStatus>;
+  /** Ticked when the artist picks the contact; null when no channel is left. */
+  defaultChannel: RecipientChannel | null;
   block: RecipientBlock | null;
 }
 
@@ -414,12 +424,21 @@ async function renderContext(
 }
 
 function render(
-  template: CampaignTemplate | null,
+  template: MessageTemplate | null,
   recipient: { name: string; alias: string | null },
   context: RenderContext,
 ): StorageRenderResult | null {
   if (template === null) return null;
   return renderForStorage(template, { recipient, ...context });
+}
+
+/** SoundCloud and Trackstack messages have no subject line. */
+function templateFor(
+  channel: RecipientChannel,
+  template: CampaignTemplate | null,
+): MessageTemplate | null {
+  if (template === null) return null;
+  return channel === "email" ? template : { subject: null, body: template.body };
 }
 
 function templateOf(row: { subjectTemplate: string | null; bodyTemplate: string }) {
@@ -428,25 +447,42 @@ function templateOf(row: { subjectTemplate: string | null; bodyTemplate: string 
     : null;
 }
 
-/**
- * A contact as a candidate recipient of one campaign, with what decides
- * whether they may be added (RecipientBlock).
- */
-function candidateFields(executor: Executor, campaignId: string, trackId: string) {
-  // Built with the query builder, not raw SQL: a single-table select drops
-  // table names from columns in raw fields, which makes workspace_id ambiguous.
-  const added = executor
-    .select({ one: sql`1` })
+/** The channels each contact already has in the campaign. */
+async function addedChannelsOf(
+  executor: Executor,
+  workspaceId: string,
+  campaignId: string,
+  contactIds: readonly string[],
+): Promise<Map<string, RecipientChannel[]>> {
+  const added = new Map<string, RecipientChannel[]>();
+  if (contactIds.length === 0) return added;
+  const rows = await executor
+    .select({ contactId: campaignRecipient.contactId, channel: campaignRecipient.channel })
     .from(campaignRecipient)
     .where(
       and(
-        eq(campaignRecipient.workspaceId, contact.workspaceId),
+        eq(campaignRecipient.workspaceId, workspaceId),
         eq(campaignRecipient.campaignId, campaignId),
-        eq(campaignRecipient.contactId, contact.id),
+        inArray(campaignRecipient.contactId, [...contactIds]),
       ),
     );
-  const received = executor
-    .select({ one: sql`1` })
+  for (const row of rows) {
+    if (row.contactId === null) continue;
+    added.set(row.contactId, [...(added.get(row.contactId) ?? []), row.channel]);
+  }
+  return added;
+}
+
+/** Contacts who already got, or are about to get, this track in another campaign. */
+async function receivedTrackOf(
+  executor: Executor,
+  workspaceId: string,
+  target: { campaignId: string; trackId: string },
+  contactIds: readonly string[],
+): Promise<Set<string>> {
+  if (contactIds.length === 0) return new Set();
+  const rows = await executor
+    .selectDistinct({ contactId: campaignRecipient.contactId })
     .from(campaignRecipient)
     .innerJoin(
       campaign,
@@ -464,23 +500,14 @@ function candidateFields(executor: Executor, campaignId: string, trackId: string
     )
     .where(
       and(
-        eq(campaignRecipient.workspaceId, contact.workspaceId),
-        eq(campaignRecipient.contactId, contact.id),
-        eq(campaign.trackId, trackId),
-        ne(campaign.id, campaignId),
+        eq(campaignRecipient.workspaceId, workspaceId),
+        inArray(campaignRecipient.contactId, [...contactIds]),
+        eq(campaign.trackId, target.trackId),
+        ne(campaign.id, target.campaignId),
         inArray(message.state, COMMITTED_STATES),
       ),
     );
-  return {
-    contactId: contact.id,
-    name: contact.name,
-    alias: contact.alias,
-    email: contact.email,
-    tags: contact.tags,
-    doNotContact: contact.doNotContact,
-    alreadyAdded: sql<boolean>`${exists(added)}`,
-    receivedTrack: sql<boolean>`${exists(received)}`,
-  };
+  return new Set(rows.flatMap((row) => (row.contactId ? [row.contactId] : [])));
 }
 
 async function selectCandidates(
@@ -490,26 +517,40 @@ async function selectCandidates(
   where: (SQL | undefined)[],
 ): Promise<RecipientCandidate[]> {
   const rows = await executor
-    .select(candidateFields(executor, target.campaignId, target.trackId))
+    .select({
+      contactId: contact.id,
+      name: contact.name,
+      alias: contact.alias,
+      email: contact.email,
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+      preferredChannel: contact.preferredChannel,
+      tags: contact.tags,
+      doNotContact: contact.doNotContact,
+    })
     .from(contact)
     .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt), ...where))
     .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
     .limit(500);
-  const notContactable = await findNotContactable(
-    workspaceId,
-    rows.map((row) => row.contactId),
-    { tx: executor },
-  );
-  return rows.map(({ doNotContact, alreadyAdded, receivedTrack, ...row }) => ({
-    ...row,
-    block: recipientBlock({
-      email: row.email,
-      optedOut: notContactable.get(row.contactId) === "opted_out",
-      doNotContact,
-      alreadyAdded,
-      receivedTrack,
-    }),
-  }));
+  const ids = rows.map((row) => row.contactId);
+  // One after the other: the executor may be a transaction, which runs one query at a time.
+  const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });
+  const added = await addedChannelsOf(executor, workspaceId, target.campaignId, ids);
+  const received = await receivedTrackOf(executor, workspaceId, target, ids);
+  return rows.map(({ doNotContact, preferredChannel, ...row }) => {
+    const channels = channelStatuses({ ...row, addedChannels: added.get(row.contactId) ?? [] });
+    return {
+      ...row,
+      channels,
+      defaultChannel: defaultChannel(channels, preferredChannel),
+      block: recipientBlock({
+        optedOut: notContactable.get(row.contactId) === "opted_out",
+        doNotContact,
+        receivedTrack: received.has(row.contactId),
+        statuses: channels,
+      }),
+    };
+  });
 }
 
 /** The candidates for a campaign: active contacts, with the reason any cannot be added. */
@@ -542,10 +583,21 @@ export async function listRecipientCandidates(
   return selectCandidates(database, workspaceId, { campaignId, ...campaignRow }, where);
 }
 
+/** The address a message on this channel goes to; assisted channels open it for the artist. */
+function addressFor(candidate: RecipientCandidate, channel: RecipientChannel): string | null {
+  switch (channel) {
+    case "email":
+      return candidate.email;
+    case "soundcloud":
+      return candidate.soundcloudUrl;
+    case "trackstack":
+      return candidate.trackstackInboxUrl;
+  }
+}
+
 /**
- * Adds contacts as email recipients, each with a draft message rendered from
- * the shared template when there is one. The rules are checked again here:
- * ids come from the browser.
+ * Adds contacts on their default channel (see `defaultChannel`): what ticking a
+ * contact in the picker does, and how a preset adds its list.
  */
 export async function addRecipients(
   workspaceId: string,
@@ -553,7 +605,29 @@ export async function addRecipients(
   contactIds: readonly string[],
   actorUserId: string,
 ): Promise<{ added: number; skipped: number }> {
-  const unique = [...new Set(contactIds)];
+  return addRecipientChannels(
+    workspaceId,
+    campaignId,
+    [...new Set(contactIds)].map((contactId) => ({ contactId, channel: null })),
+    actorUserId,
+  );
+}
+
+/**
+ * Adds contacts as recipients, each on the channels the artist ticked (null:
+ * the contact's default channel), each with a draft message rendered from the
+ * shared template when there is one. The rules are checked again here: ids
+ * come from the browser.
+ */
+export async function addRecipientChannels(
+  workspaceId: string,
+  campaignId: string,
+  picks: readonly { contactId: string; channel: RecipientChannel | null }[],
+  actorUserId: string,
+): Promise<{ added: number; skipped: number }> {
+  const unique = [
+    ...new Map(picks.map((pick) => [`${pick.contactId}:${pick.channel}`, pick])).values(),
+  ];
   if (unique.length === 0) return { added: 0, skipped: 0 };
   return db().transaction(async (tx) => {
     const [campaignRow] = await tx
@@ -570,30 +644,38 @@ export async function addRecipients(
       .for("update");
     if (!campaignRow) return { added: 0, skipped: unique.length };
 
-    const candidates = await selectCandidates(
-      tx,
-      workspaceId,
-      { campaignId, trackId: campaignRow.trackId },
-      [inArray(contact.id, unique)],
+    const candidates = new Map(
+      (
+        await selectCandidates(tx, workspaceId, { campaignId, trackId: campaignRow.trackId }, [
+          inArray(contact.id, [...new Set(unique.map((pick) => pick.contactId))]),
+        ])
+      ).map((candidate) => [candidate.contactId, candidate]),
     );
     const context = await renderContext(tx, workspaceId, campaignRow.trackId);
     const template = templateOf(campaignRow);
 
     let added = 0;
-    for (const candidate of candidates) {
-      if (candidate.block !== null || candidate.email === null) continue;
+    for (const pick of unique) {
+      const candidate = candidates.get(pick.contactId);
+      if (!candidate || candidate.block !== null) continue;
+      const channel = pick.channel ?? candidate.defaultChannel;
+      if (channel === null || candidate.channels[channel] !== "available") continue;
+      const address = addressFor(candidate, channel);
+      if (address === null) continue;
       const [recipient] = await tx
         .insert(campaignRecipient)
         .values({
           workspaceId,
           campaignId,
           contactId: candidate.contactId,
-          channel: "email",
+          channel,
           displayNameSnapshot: candidate.name,
         })
         .onConflictDoNothing()
         .returning({ id: campaignRecipient.id });
       if (!recipient) continue;
+      // Each channel marks itself taken, so a repeated pick is skipped.
+      candidate.channels = { ...candidate.channels, [channel]: "already_added" };
       // The link exists from the start, so downloads and the play limit can
       // be set per recipient; its token is issued only on delivery.
       await tx.insert(listenLink).values({
@@ -602,14 +684,17 @@ export async function addRecipients(
         allowDownload: campaignRow.allowDownload,
         playLimit: campaignRow.playLimit,
       });
-      const rendered = render(template, candidate, context);
+      const rendered = render(templateFor(channel, template), candidate, context);
       const [created] = await tx
         .insert(message)
         .values({
           workspaceId,
           campaignRecipientId: recipient.id,
-          channelAccountId: campaignRow.channelAccountId,
-          toAddress: candidate.email,
+          // Assisted messages never use the mail account, so they never count
+          // against its pace or daily cap.
+          channelAccountId:
+            deliveryModeOf(channel) === "automatic" ? campaignRow.channelAccountId : null,
+          toAddress: address,
           subject: rendered?.ok ? rendered.subject : null,
           body: rendered?.ok ? rendered.body : null,
         })
@@ -825,6 +910,7 @@ export async function saveCampaignTemplate(
     const drafts = await tx
       .select({
         messageId: message.id,
+        channel: campaignRecipient.channel,
         subject: message.subject,
         body: message.body,
         name: contact.name,
@@ -860,7 +946,7 @@ export async function saveCampaignTemplate(
     let unrendered = 0;
     for (const draft of drafts) {
       const recipient = { name: draft.name, alias: draft.alias };
-      const before = render(previous, recipient, context);
+      const before = render(templateFor(draft.channel, previous), recipient, context);
       const untouched =
         draft.body === null ||
         (before?.ok === true && before.subject === draft.subject && before.body === draft.body);
@@ -868,7 +954,10 @@ export async function saveCampaignTemplate(
         personal += 1;
         continue;
       }
-      const after = renderForStorage(template, { recipient, ...context });
+      const after = renderForStorage(templateFor(draft.channel, template) ?? template, {
+        recipient,
+        ...context,
+      });
       if (!after.ok) unrendered += 1;
       await tx
         .update(message)
@@ -896,6 +985,7 @@ async function draftWithContext(executor: Executor, workspaceId: string, message
       bodyTemplate: campaign.bodyTemplate,
       name: contact.name,
       alias: contact.alias,
+      channel: campaignRecipient.channel,
       kind: message.kind,
       state: message.state,
     })
@@ -945,7 +1035,9 @@ export async function saveMessageText(
     if (!draft) return { ok: false, error: "not_found" };
     if (draft.state !== "draft") return { ok: false, error: "not_a_draft" };
     const context = await renderContext(tx, workspaceId, draft.trackId);
-    const result = renderForStorage(text satisfies MessageTemplate, {
+    // SoundCloud and Trackstack messages have no subject line.
+    const own: MessageTemplate = draft.channel === "email" ? text : { ...text, subject: null };
+    const result = renderForStorage(own, {
       recipient: draft,
       ...context,
     });
@@ -964,7 +1056,7 @@ export async function resetMessageText(workspaceId: string, messageId: string): 
     const draft = await draftWithContext(tx, workspaceId, messageId);
     if (!draft || draft.state !== "draft" || draft.kind !== "initial") return false;
     const context = await renderContext(tx, workspaceId, draft.trackId);
-    const rendered = render(templateOf(draft), draft, context);
+    const rendered = render(templateFor(draft.channel, templateOf(draft)), draft, context);
     await tx
       .update(message)
       .set({
@@ -987,7 +1079,11 @@ export async function renderProblemFor(
   if (!draft) return null;
   const template = templateOf(draft);
   if (template === null) return null;
-  const result = render(template, draft, await renderContext(database, workspaceId, draft.trackId));
+  const result = render(
+    templateFor(draft.channel, template),
+    draft,
+    await renderContext(database, workspaceId, draft.trackId),
+  );
   return result === null || result.ok ? null : result;
 }
 

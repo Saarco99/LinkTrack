@@ -94,30 +94,95 @@ export const messageTextSchema = z.object({
 });
 export type MessageText = z.infer<typeof messageTextSchema>;
 
-/** Why a contact cannot be added to a campaign. */
+/** The channels a campaign can reach a contact on, in the default order of preference. */
+export const RECIPIENT_CHANNELS = ["email", "soundcloud", "trackstack"] as const;
+export type RecipientChannel = (typeof RECIPIENT_CHANNELS)[number];
+
+/** Why a contact cannot be added to a campaign on any channel. */
 export type RecipientBlock =
-  | "no_email"
   /** The contact opted out on some channel; it applies to every channel. */
   | "opted_out"
   | "do_not_contact"
+  /** No email address, SoundCloud profile or Trackstack inbox. */
+  | "no_channel"
+  /** Every channel the contact can be reached on is already in the campaign. */
   | "already_added"
   /** PROJECT_CONTEXT §5: never send the same track twice to the same person. */
   | "already_received_track";
 
-export function recipientBlock(candidate: {
+/** Whether one channel of a contact can be ticked in the recipient picker. */
+export type ChannelStatus = "available" | "no_address" | "already_added";
+
+export interface RecipientChannelCandidate {
   email: string | null;
+  soundcloudUrl: string | null;
+  trackstackInboxUrl: string | null;
+  /** Channels this contact already has in the campaign. */
+  addedChannels: readonly RecipientChannel[];
+}
+
+/** What the picker shows for each channel of a contact, in the default order. */
+export function channelStatuses(
+  candidate: RecipientChannelCandidate,
+): Record<RecipientChannel, ChannelStatus> {
+  const addresses: Record<RecipientChannel, string | null> = {
+    email: candidate.email,
+    soundcloud: candidate.soundcloudUrl,
+    trackstack: candidate.trackstackInboxUrl,
+  };
+  const statusOf = (channel: RecipientChannel): ChannelStatus => {
+    if (candidate.addedChannels.includes(channel)) return "already_added";
+    return addresses[channel] ? "available" : "no_address";
+  };
+  return {
+    email: statusOf("email"),
+    soundcloud: statusOf("soundcloud"),
+    trackstack: statusOf("trackstack"),
+  };
+}
+
+/**
+ * The channel ticked when the artist picks a contact: the contact's preferred
+ * channel when it can be used, else email, else SoundCloud, else Trackstack.
+ */
+export function defaultChannel(
+  statuses: Record<RecipientChannel, ChannelStatus>,
+  preferred: RecipientChannel | null = null,
+): RecipientChannel | null {
+  if (preferred !== null && statuses[preferred] === "available") return preferred;
+  return RECIPIENT_CHANNELS.find((channel) => statuses[channel] === "available") ?? null;
+}
+
+export function recipientBlock(candidate: {
   optedOut: boolean;
   doNotContact: boolean;
-  alreadyAdded: boolean;
   receivedTrack: boolean;
+  statuses: Record<RecipientChannel, ChannelStatus>;
 }): RecipientBlock | null {
-  if (candidate.alreadyAdded) return "already_added";
+  const values = Object.values(candidate.statuses);
   if (candidate.optedOut) return "opted_out";
   if (candidate.doNotContact) return "do_not_contact";
+  if (values.every((status) => status === "no_address")) return "no_channel";
+  if (!values.includes("available")) return "already_added";
   if (candidate.receivedTrack) return "already_received_track";
-  if (candidate.email === null) return "no_email";
   return null;
 }
+
+/** One ticked channel of one contact, as the picker submits it: `<contactId>:<channel>`. */
+export const recipientPickSchema = z
+  .string()
+  .max(80)
+  .transform((value, ctx) => {
+    const [contactId = "", channel = "", ...rest] = value.split(":");
+    const parsedId = z.uuid().safeParse(contactId);
+    const parsedChannel = z.enum(RECIPIENT_CHANNELS).safeParse(channel);
+    if (rest.length > 0 || !parsedId.success || !parsedChannel.success) {
+      ctx.addIssue({ code: "custom", message: "invalidChoice" });
+      return z.NEVER;
+    }
+    return { contactId: parsedId.data, channel: parsedChannel.data };
+  });
+export type RecipientPick = z.output<typeof recipientPickSchema>;
 
 /** Fields of the preset form, in form order. */
 export const PRESET_FIELDS = [

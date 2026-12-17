@@ -3,8 +3,11 @@ import {
   campaignLimits,
   campaignSettingsSchema,
   campaignTemplateSchema,
+  channelStatuses,
+  defaultChannel,
   recipientAccessSchema,
   recipientBlock,
+  recipientPickSchema,
 } from "./campaigns";
 
 const trackId = "0b8f0a3e-6d55-4c7e-9a43-6f2d1b0c9e11";
@@ -132,28 +135,113 @@ describe("campaignTemplateSchema", () => {
   });
 });
 
-describe("recipientBlock", () => {
-  const free = {
+describe("channelStatuses", () => {
+  const contact = {
     email: "mara@example.com",
-    optedOut: false,
-    doNotContact: false,
-    alreadyAdded: false,
-    receivedTrack: false,
+    soundcloudUrl: "https://soundcloud.com/mara-example",
+    trackstackInboxUrl: null,
+    addedChannels: [],
   };
 
-  it("allows a contact with an email address and no other block", () => {
+  it("offers each channel the contact has an address for", () => {
+    expect(channelStatuses(contact)).toEqual({
+      email: "available",
+      soundcloud: "available",
+      trackstack: "no_address",
+    });
+  });
+
+  it("marks channels already in the campaign, one by one", () => {
+    expect(channelStatuses({ ...contact, addedChannels: ["email"] })).toEqual({
+      email: "already_added",
+      soundcloud: "available",
+      trackstack: "no_address",
+    });
+  });
+});
+
+describe("defaultChannel", () => {
+  const all = { email: "available", soundcloud: "available", trackstack: "available" } as const;
+
+  it("prefers email, then SoundCloud, then Trackstack", () => {
+    expect(defaultChannel(all)).toBe("email");
+    expect(defaultChannel({ ...all, email: "no_address" })).toBe("soundcloud");
+    expect(defaultChannel({ ...all, email: "already_added", soundcloud: "no_address" })).toBe(
+      "trackstack",
+    );
+  });
+
+  it("uses the contact's preferred channel when it is free", () => {
+    expect(defaultChannel(all, "trackstack")).toBe("trackstack");
+    expect(defaultChannel({ ...all, trackstack: "already_added" }, "trackstack")).toBe("email");
+  });
+
+  it("is null when no channel is left", () => {
+    expect(
+      defaultChannel({
+        email: "already_added",
+        soundcloud: "no_address",
+        trackstack: "no_address",
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("recipientBlock", () => {
+  const free = {
+    optedOut: false,
+    doNotContact: false,
+    receivedTrack: false,
+    statuses: { email: "available", soundcloud: "no_address", trackstack: "no_address" },
+  } as const;
+
+  it("allows a contact with a free channel and no other block", () => {
     expect(recipientBlock(free)).toBeNull();
+    expect(
+      recipientBlock({
+        ...free,
+        statuses: { email: "already_added", soundcloud: "available", trackstack: "no_address" },
+      }),
+    ).toBeNull();
   });
 
   it("names the most useful reason first", () => {
-    expect(recipientBlock({ ...free, email: null })).toBe("no_email");
-    expect(recipientBlock({ ...free, email: null, receivedTrack: true })).toBe(
-      "already_received_track",
-    );
+    const none = {
+      email: "no_address",
+      soundcloud: "no_address",
+      trackstack: "no_address",
+    } as const;
+    const added = { ...none, email: "already_added" } as const;
+    expect(recipientBlock({ ...free, statuses: none })).toBe("no_channel");
+    expect(recipientBlock({ ...free, statuses: added })).toBe("already_added");
+    expect(recipientBlock({ ...free, receivedTrack: true })).toBe("already_received_track");
     expect(recipientBlock({ ...free, receivedTrack: true, doNotContact: true })).toBe(
       "do_not_contact",
     );
-    expect(recipientBlock({ ...free, doNotContact: true, optedOut: true })).toBe("opted_out");
-    expect(recipientBlock({ ...free, optedOut: true, alreadyAdded: true })).toBe("already_added");
+    expect(recipientBlock({ ...free, doNotContact: true, optedOut: true, statuses: added })).toBe(
+      "opted_out",
+    );
+  });
+});
+
+describe("recipientPickSchema", () => {
+  const contactId = "0b8f0a3e-6d55-4c7e-9a43-6f2d1b0c9e11";
+
+  it("reads a contact id and a channel", () => {
+    expect(recipientPickSchema.parse(`${contactId}:soundcloud`)).toEqual({
+      contactId,
+      channel: "soundcloud",
+    });
+  });
+
+  it("rejects anything else", () => {
+    for (const value of [
+      contactId,
+      `${contactId}:instagram`,
+      `${contactId}:email:extra`,
+      "not-an-id:email",
+    ]) {
+      expect(recipientPickSchema.safeParse(value).success).toBe(false);
+    }
   });
 });
