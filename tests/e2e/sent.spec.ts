@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
-import { seedSentDashboard } from "./support/sent";
+import { seedSentDashboard, seedSoundCloudPress } from "./support/sent";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -19,7 +19,10 @@ test("Sent shows campaign results, filters, failure actions and contact activity
 
   await page.goto("/sent");
   await expect(page.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
-  await expect(page.getByText("Sent · 7 days").locator("..")).toContainText("2");
+  const squares = page.getByRole("list", { name: "Your squares" });
+  await expect(squares.getByRole("listitem").filter({ hasText: "Sent · 7 days" })).toContainText(
+    "2",
+  );
   await expect(page.getByText("Opened the link").last()).toBeVisible();
   await page.getByLabel("Campaign").selectOption({ label: "Night Drive promo" });
   await page.getByLabel("Track").selectOption({ label: "Night Drive" });
@@ -67,4 +70,97 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await expect(page.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
   await expect(page.getByLabel("Result")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(3);
+});
+
+test("Sent squares follow the filters and each member chooses and orders them", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  await seedSoundCloudPress(workspaceId);
+
+  await page.goto("/sent");
+  const filters = page.getByRole("form", { name: "Filter messages" });
+  const overview = page.getByRole("region", { name: "Overview" });
+  const squares = page.getByRole("list", { name: "Your squares" });
+  const square = (label: string) =>
+    squares.getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) });
+  const labels = squares.locator(":scope > li > span:first-child");
+
+  await expect(overview).toContainText("Counting all your messages.");
+  // The filters come first, then the squares they change.
+  const filtersBox = await filters.boundingBox();
+  const overviewBox = await overview.boundingBox();
+  expect(filtersBox && overviewBox && filtersBox.y < overviewBox.y).toBe(true);
+  await expect(square("Played")).toContainText("1");
+  await expect(square("Played")).toContainText("33% of 3 people reached");
+  await expect(square("Opened the link")).toContainText("2");
+  await expect(square("Went to SoundCloud")).toHaveCount(0);
+
+  await filters.getByLabel("Result").selectOption("played");
+  await filters.getByRole("button", { name: "Apply" }).click();
+  await expect(overview.getByText("Filtered", { exact: true })).toBeVisible();
+  await expect(overview).toContainText("Counting only the messages that match these filters.");
+  await expect(square("Played")).toContainText("100% of 1 person reached");
+  await expect(square("Emails left today")).toContainText("filters don’t apply");
+
+  await filters.getByLabel("Result").selectOption("");
+  await filters.getByLabel("State").selectOption("failed");
+  await filters.getByRole("button", { name: "Apply" }).click();
+  await expect(square("Played")).toContainText("Nobody reached yet");
+
+  await page.goto("/sent");
+  await overview.getByText("Choose squares").click();
+  await page.getByRole("checkbox", { name: "Went to SoundCloud" }).check();
+  await page.getByRole("checkbox", { name: "Downloaded" }).check();
+  await page.getByRole("checkbox", { name: "Sent · 30 days" }).uncheck();
+  // Ordering works from the keyboard: focus stays on the arrow as the row moves.
+  const moveUp = page.getByRole("button", { name: "Move Went to SoundCloud up" });
+  await moveUp.focus();
+  for (let step = 0; step < 7; step += 1) await page.keyboard.press("Enter");
+  await expect(moveUp).toBeFocused();
+  await expect(overview.getByText("Went to SoundCloud is now number 4.")).toBeAttached();
+  await page.getByRole("button", { name: "Save squares" }).click();
+  await expect(overview.getByRole("status")).toHaveText("Saved.");
+
+  await page.reload();
+  // Ticked squares keep their place in the list: Downloaded comes last.
+  await expect(labels).toHaveText([
+    "Sent · 7 days",
+    "Opened the link",
+    "Went to SoundCloud",
+    "Played",
+    "Listened to the end",
+    "Gave feedback",
+    "Replied",
+    "Emails left today",
+    "Downloaded",
+  ]);
+  await expect(square("Went to SoundCloud")).toContainText("1");
+  await expect(square("Went to SoundCloud")).toContainText("Not counted as a play");
+  // Pressing the SoundCloud link is never a play.
+  await expect(square("Played")).toContainText("1");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await overview.getByText("Choose squares").click();
+  await expect(page.getByRole("button", { name: "Move Played down" })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Back to default" }).click();
+  await page.getByRole("button", { name: "Save squares" }).click();
+  await expect(overview.getByRole("status")).toHaveText("Saved.");
+  await page.reload();
+  await expect(labels).toHaveText([
+    "Sent · 7 days",
+    "Sent · 30 days",
+    "Opened the link",
+    "Played",
+    "Listened to the end",
+    "Gave feedback",
+    "Replied",
+    "Emails left today",
+  ]);
 });

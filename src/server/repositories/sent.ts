@@ -17,7 +17,7 @@ import {
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
 import type { MessageState } from "@/server/domain/message-state";
-import { computeSentStats, type SentStats } from "@/server/domain/sent-stats";
+import { emailsLeftToday, type SentTileCounts } from "@/server/domain/sent-tiles";
 
 export const SENT_PAGE_SIZE = 50;
 
@@ -312,34 +312,46 @@ export async function listSentMessages(
   };
 }
 
-export async function getSentStats(
+/**
+ * The Sent page's squares, counted over the same messages the list shows for
+ * these filters. Send volume counts messages; outcomes count recipients,
+ * because a follow-up shares the listen link, feedback and replies of its
+ * recipient. Only the email cap ignores the filters: it belongs to the accounts.
+ */
+export async function getSentTileCounts(
   workspaceId: string,
+  filters: Omit<SentFilters, "page">,
   now: Date = new Date(),
-): Promise<SentStats> {
+): Promise<SentTileCounts> {
   const database = db();
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  // Send volume counts messages; outcome rates count recipients, because a
-  // follow-up shares the listen link, feedback and replies of its recipient.
   const recipientsWhere = (condition: SQL) =>
     sql<number>`count(distinct ${campaignRecipient.id}) filter (
       where ${message.state} = 'sent' and ${condition}
     )::int`;
+  const sentMessagesWhere = (condition: SQL) =>
+    sql<number>`count(distinct ${message.id}) filter (
+      where ${message.state} = 'sent' and ${condition}
+    )::int`;
   const [outcomes] = await database
     .select({
+      sentMessages: sentMessagesWhere(sql`true`),
+      sentLast7Days: sentMessagesWhere(sql`${message.sentAt} >= ${sevenDaysAgo}`),
+      sentLast30Days: sentMessagesWhere(sql`${message.sentAt} >= ${thirtyDaysAgo}`),
       sentRecipients: recipientsWhere(sql`true`),
-      sentLast7Days: sql<number>`count(distinct ${message.id}) filter (
-        where ${message.state} = 'sent' and ${message.sentAt} >= ${sevenDaysAgo}
-      )::int`,
-      sentLast30Days: sql<number>`count(distinct ${message.id}) filter (
-        where ${message.state} = 'sent' and ${message.sentAt} >= ${thirtyDaysAgo}
-      )::int`,
       opened: recipientsWhere(sql`${listenLink.firstViewedAt} is not null`),
+      wentToSoundCloud: recipientsWhere(sql`${listenLink.soundcloudOpenedAt} is not null`),
       played: recipientsWhere(sql`${listenLink.plays} > 0`),
       completed: recipientsWhere(sql`${listenLink.completedAt} is not null`),
+      downloaded: recipientsWhere(sql`${listenLink.downloads} > 0`),
       feedbackCount: recipientsWhere(sql`${feedback.id} is not null`),
+      willPlay: recipientsWhere(sql`${feedback.willPlay} = 'yes'`),
       repliedCount: recipientsWhere(recipientReplied()),
+      needsAttention: sql<number>`count(distinct ${message.id}) filter (
+        where ${message.state} = 'failed' or ${message.errorCode} = 'delivery_unknown'
+      )::int`,
     })
     .from(message)
     .innerJoin(
@@ -347,6 +359,13 @@ export async function getSentStats(
       and(
         eq(campaignRecipient.workspaceId, message.workspaceId),
         eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
       ),
     )
     .leftJoin(
@@ -363,7 +382,7 @@ export async function getSentStats(
         eq(feedback.listenLinkId, listenLink.id),
       ),
     )
-    .where(eq(message.workspaceId, workspaceId));
+    .where(and(...messageConditions(workspaceId, filters)));
 
   const accounts = await database
     .select({
@@ -382,17 +401,22 @@ export async function getSentStats(
     .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.status, "active")))
     .groupBy(channelAccount.id, channelAccount.dailyCap);
 
-  return computeSentStats({
+  return {
+    sentMessages: outcomes?.sentMessages ?? 0,
     sentLast7Days: outcomes?.sentLast7Days ?? 0,
     sentLast30Days: outcomes?.sentLast30Days ?? 0,
     sentRecipients: outcomes?.sentRecipients ?? 0,
     opened: outcomes?.opened ?? 0,
+    wentToSoundCloud: outcomes?.wentToSoundCloud ?? 0,
     played: outcomes?.played ?? 0,
     completed: outcomes?.completed ?? 0,
+    downloaded: outcomes?.downloaded ?? 0,
     feedback: outcomes?.feedbackCount ?? 0,
+    willPlay: outcomes?.willPlay ?? 0,
     replied: outcomes?.repliedCount ?? 0,
-    accounts,
-  });
+    needsAttention: outcomes?.needsAttention ?? 0,
+    emailsLeftToday: emailsLeftToday(accounts),
+  };
 }
 
 export async function getSentFilterOptions(workspaceId: string): Promise<SentFilterOptions> {

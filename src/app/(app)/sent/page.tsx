@@ -12,17 +12,20 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { MESSAGE_STATES, type MessageState } from "@/server/domain/message-state";
+import { computeSentTiles, type SentTile, type SentTileKey } from "@/server/domain/sent-tiles";
 import { countAssistedQueue } from "@/server/repositories/assisted-queue";
 import { listDownloadEnabledMessages } from "@/server/repositories/listen-links";
+import { getSentTilesChoice } from "@/server/repositories/member-preferences";
 import {
   getSentFilterOptions,
-  getSentStats,
+  getSentTileCounts,
   listSentMessages,
   SENT_PAGE_SIZE,
   type SentFilters,
   type SentMessageRow,
 } from "@/server/repositories/sent";
 import { markMessageSentAction, reopenMessageAction } from "../campaigns/actions";
+import { SentTilesEditor } from "./sent-tiles-editor";
 
 const stateSchema = z.enum(MESSAGE_STATES);
 const resultSchema = z.enum(["not_opened", "played", "replied", "needs_attention", "bounced"]);
@@ -62,7 +65,7 @@ export default async function SentPage({ searchParams }: PageProps<"/sent">) {
 }
 
 async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchParams">) {
-  const [query, { membership }, t] = await Promise.all([
+  const [query, { user, membership }, t] = await Promise.all([
     searchParams,
     requireMember(),
     getTranslations("sent"),
@@ -78,11 +81,15 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     ...(track && z.uuid().safeParse(track).success ? { trackId: track } : {}),
     ...(parsedResult.success ? { result: parsedResult.data } : {}),
   };
-  const [page, stats, options] = await Promise.all([
+  const [page, counts, tileChoice, options] = await Promise.all([
     listSentMessages(membership.workspaceId, filters),
-    getSentStats(membership.workspaceId),
+    getSentTileCounts(membership.workspaceId, filters),
+    getSentTilesChoice(membership.workspaceId, user.id),
     getSentFilterOptions(membership.workspaceId),
   ]);
+  const filtered = Boolean(
+    filters.state || filters.campaignId || filters.trackId || filters.result,
+  );
   const waitingByHand = await countAssistedQueue(membership.workspaceId);
   const downloadsOn = await listDownloadEnabledMessages(
     membership.workspaceId,
@@ -92,15 +99,6 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   return (
     <div className="flex flex-col gap-6">
       {page.hasPending ? <AutoRefresh active /> : null}
-      {waitingByHand > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-signal bg-card p-4">
-          <p className="text-sm">{t("queueBanner", { count: waitingByHand })}</p>
-          <Link href="/sent/queue" className={buttonVariants({ size: "sm" })}>
-            {t("queueOpen")}
-          </Link>
-        </div>
-      ) : null}
-      <StatsStrip stats={stats} />
       <form
         method="get"
         className="flex flex-wrap items-end gap-3 pixel-box border bg-card p-4"
@@ -176,6 +174,19 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
           </Link>
         ) : null}
       </form>
+      <SentTiles
+        tiles={computeSentTiles(counts, tileChoice)}
+        choice={tileChoice}
+        filtered={filtered}
+      />
+      {waitingByHand > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-signal bg-card p-4">
+          <p className="text-sm">{t("queueBanner", { count: waitingByHand })}</p>
+          <Link href="/sent/queue" className={buttonVariants({ size: "sm" })}>
+            {t("queueOpen")}
+          </Link>
+        </div>
+      ) : null}
 
       {page.rows.length === 0 ? (
         <p className="pixel-box border p-6 text-muted-foreground">{t("empty")}</p>
@@ -224,30 +235,59 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   );
 }
 
-async function StatsStrip({ stats }: { stats: Awaited<ReturnType<typeof getSentStats>> }) {
-  const t = await getTranslations("sent.stats");
-  const items = [
-    { key: "sent7", value: stats.sentLast7Days },
-    { key: "sent30", value: stats.sentLast30Days },
-    { key: "openRate", value: `${stats.openRate}%` },
-    { key: "playRate", value: `${stats.playRate}%` },
-    { key: "completionRate", value: `${stats.completionRate}%` },
-    { key: "feedbackRate", value: `${stats.feedbackRate}%` },
-    { key: "replyRate", value: `${stats.replyRate}%` },
-    { key: "emailsLeft", value: stats.emailsLeftToday },
-  ] as const;
+async function SentTiles({
+  tiles,
+  choice,
+  filtered,
+}: {
+  tiles: SentTile[];
+  choice: SentTileKey[];
+  filtered: boolean;
+}) {
+  const [t, format] = await Promise.all([getTranslations("sent.tiles"), getFormatter()]);
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {items.map(({ key, value }) => (
-        <li
-          key={key}
-          className="pixel-box flex min-h-24 flex-col justify-between border bg-card p-3"
-        >
-          <span className="font-pixel text-xs text-muted-foreground">{t(key)}</span>
-          <span className="font-pixel text-3xl">{value}</span>
-        </li>
-      ))}
-    </ul>
+    <section aria-labelledby="sent-tiles-heading" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="sent-tiles-heading" className="font-pixel text-lg">
+          {t("heading")}
+        </h2>
+        {filtered ? <Badge>{t("filteredBadge")}</Badge> : null}
+        <p className="text-sm text-muted-foreground">
+          {filtered ? t("scopeFiltered") : t("scopeAll")}
+        </p>
+      </div>
+      {tiles.length === 0 ? (
+        <p className="pixel-box border p-4 text-sm text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <ul aria-label={t("listLabel")} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {tiles.map((tile) => (
+            <li
+              key={tile.key}
+              className="pixel-box flex min-h-24 flex-col justify-between gap-1 border bg-card p-3"
+            >
+              <span className="font-pixel text-xs text-muted-foreground">
+                {t(`labels.${tile.key}`)}
+              </span>
+              <span className="font-pixel text-3xl">{format.number(tile.value)}</span>
+              {tile.kind === "share" ? (
+                <span className="text-xs text-muted-foreground">
+                  {tile.percent === null
+                    ? t("nobodyReached")
+                    : t("share", { percent: tile.percent, total: tile.total })}
+                </span>
+              ) : null}
+              {tile.key === "wentToSoundCloud" ? (
+                <span className="text-xs text-muted-foreground">{t("notAPlay")}</span>
+              ) : null}
+              {!tile.filtered ? (
+                <span className="text-xs text-muted-foreground">{t("notFiltered")}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <SentTilesEditor selected={choice} />
+    </section>
   );
 }
 

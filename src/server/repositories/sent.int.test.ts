@@ -1,12 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createFullTree, createWorkspace } from "@tests/integration/fixtures";
+import { createFullTree, createTrack, createWorkspace } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
-import { campaignRecipient, contact, listenLink, message, reply } from "@/server/db/schema";
+import {
+  campaign,
+  campaignRecipient,
+  contact,
+  feedback,
+  listenLink,
+  message,
+  reply,
+} from "@/server/db/schema";
 import { getContactTimeline } from "./contact-timeline";
 import { listLatestActivity } from "./home";
-import { getSentStats, listSentMessages } from "./sent";
+import { getSentTileCounts, listSentMessages } from "./sent";
 
 describe("sent repository", () => {
   it("joins results, filters and paginates within one workspace", async () => {
@@ -94,15 +102,20 @@ describe("sent repository", () => {
       (await listSentMessages(otherWorkspaceId, { page: 1 })).rows.map((row) => row.id),
     ).toEqual([otherTree.messageId]);
 
-    const stats = await getSentStats(workspaceId);
-    expect(stats).toMatchObject({
+    expect(await getSentTileCounts(workspaceId, {})).toEqual({
+      sentMessages: 1,
       sentLast7Days: 1,
       sentLast30Days: 1,
-      openRate: 100,
-      playRate: 100,
-      completionRate: 0,
-      feedbackRate: 100,
-      replyRate: 100,
+      sentRecipients: 1,
+      opened: 1,
+      wentToSoundCloud: 0,
+      played: 1,
+      completed: 0,
+      downloaded: 1,
+      feedback: 1,
+      willPlay: 0,
+      replied: 1,
+      needsAttention: 1,
       emailsLeftToday: 49,
     });
   });
@@ -192,14 +205,150 @@ describe("sent repository", () => {
       "Will play it Friday",
     ]);
 
-    expect(await getSentStats(workspaceId)).toMatchObject({
+    expect(await getSentTileCounts(workspaceId, {})).toMatchObject({
+      sentMessages: 5,
       sentLast7Days: 2,
       sentLast30Days: 5,
-      openRate: 33,
-      playRate: 33,
-      completionRate: 0,
-      feedbackRate: 33,
-      replyRate: 67,
+      sentRecipients: 3,
+      opened: 1,
+      played: 1,
+      completed: 0,
+      feedback: 1,
+      replied: 2,
+    });
+    // The "replied" filter lists each recipient's latest message once.
+    expect(await getSentTileCounts(workspaceId, { result: "replied" })).toMatchObject({
+      sentMessages: 2,
+      sentRecipients: 2,
+      replied: 2,
+    });
+  });
+
+  it("counts the squares over the messages the filters select, in one workspace", async () => {
+    const workspaceId = await createWorkspace();
+    const otherWorkspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const otherTree = await createFullTree(otherWorkspaceId);
+    const sentAt = new Date(Date.now() - 60 * 60 * 1000);
+    for (const [scope, messageId] of [
+      [workspaceId, tree.messageId],
+      [otherWorkspaceId, otherTree.messageId],
+    ] as const) {
+      await db()
+        .update(message)
+        .set({ state: "sent", sentAt })
+        .where(and(eq(message.workspaceId, scope), eq(message.id, messageId)));
+    }
+    // Pressed the SoundCloud link only: an open, never a play.
+    await db()
+      .update(listenLink)
+      .set({ firstViewedAt: sentAt, soundcloudOpenedAt: sentAt })
+      .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, tree.linkId)));
+    await db()
+      .update(feedback)
+      .set({ willPlay: "yes" })
+      .where(and(eq(feedback.workspaceId, workspaceId), eq(feedback.listenLinkId, tree.linkId)));
+    await db()
+      .update(listenLink)
+      .set({ firstViewedAt: sentAt, plays: 3 })
+      .where(
+        and(eq(listenLink.workspaceId, otherWorkspaceId), eq(listenLink.id, otherTree.linkId)),
+      );
+
+    const secondTrackId = await createTrack(workspaceId, "Cold Water");
+    const [secondCampaign] = await db()
+      .insert(campaign)
+      .values({ workspaceId, trackId: secondTrackId, name: "Cold Water promo", linkExpiryDays: 30 })
+      .returning({ id: campaign.id });
+    if (!secondCampaign) throw new Error("campaign fixture insert failed");
+    const recipients = await db()
+      .insert(campaignRecipient)
+      .values(
+        ["Kai Example", "Noor Example"].map((name) => ({
+          workspaceId,
+          campaignId: secondCampaign.id,
+          channel: "email" as const,
+          displayNameSnapshot: name,
+        })),
+      )
+      .returning({ id: campaignRecipient.id });
+    const [kai, noor] = recipients;
+    if (!kai || !noor) throw new Error("recipient fixture insert failed");
+    await db().insert(listenLink).values({
+      workspaceId,
+      campaignRecipientId: kai.id,
+      firstViewedAt: sentAt,
+      plays: 2,
+      maxDepthPercent: 100,
+      completedAt: sentAt,
+      downloads: 2,
+    });
+    await db()
+      .insert(message)
+      .values([
+        { workspaceId, campaignRecipientId: kai.id, state: "sent" as const, sentAt },
+        { workspaceId, campaignRecipientId: noor.id, state: "failed" as const },
+      ]);
+
+    const all = await getSentTileCounts(workspaceId, {});
+    expect(all).toMatchObject({
+      sentMessages: 2,
+      sentRecipients: 2,
+      opened: 2,
+      wentToSoundCloud: 1,
+      played: 1,
+      completed: 1,
+      downloaded: 1,
+      feedback: 1,
+      willPlay: 1,
+      replied: 1,
+      needsAttention: 1,
+    });
+
+    expect(await getSentTileCounts(workspaceId, { campaignId: secondCampaign.id })).toMatchObject({
+      sentMessages: 1,
+      sentRecipients: 1,
+      opened: 1,
+      wentToSoundCloud: 0,
+      played: 1,
+      completed: 1,
+      downloaded: 1,
+      feedback: 0,
+      willPlay: 0,
+      replied: 0,
+      needsAttention: 1,
+    });
+    expect(await getSentTileCounts(workspaceId, { trackId: tree.trackId })).toMatchObject({
+      sentRecipients: 1,
+      opened: 1,
+      wentToSoundCloud: 1,
+      played: 0,
+      downloaded: 0,
+      willPlay: 1,
+      needsAttention: 0,
+    });
+
+    const played = await getSentTileCounts(workspaceId, { result: "played" });
+    expect(played).toMatchObject({ sentRecipients: 1, played: 1, wentToSoundCloud: 0 });
+    expect((await listSentMessages(workspaceId, { page: 1, result: "played" })).total).toBe(
+      played.sentMessages,
+    );
+
+    const failed = await getSentTileCounts(workspaceId, { state: "failed" });
+    expect(failed).toMatchObject({ sentMessages: 0, sentRecipients: 0, needsAttention: 1 });
+    // The cap belongs to the email accounts, so the filters leave it alone.
+    expect(failed.emailsLeftToday).toBe(all.emailsLeftToday);
+
+    // Another workspace's campaign id selects nothing here, and nothing leaks across.
+    expect(
+      await getSentTileCounts(otherWorkspaceId, { campaignId: secondCampaign.id }),
+    ).toMatchObject({ sentMessages: 0, sentRecipients: 0, played: 0, needsAttention: 0 });
+    expect(await getSentTileCounts(otherWorkspaceId, {})).toMatchObject({
+      sentRecipients: 1,
+      played: 1,
+      wentToSoundCloud: 0,
+      downloaded: 0,
+      needsAttention: 0,
     });
   });
 
