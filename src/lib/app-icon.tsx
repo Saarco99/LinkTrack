@@ -1,45 +1,16 @@
 import { ImageResponse } from "next/og";
+import { KICK_BASELINE, KICK_PATH, MARK_ACCENT, MARK_INK, MARK_VIEWBOX } from "./brand-mark";
 
-// The same mark as app/icon.svg (four orange-on-dark level bars), drawn on a
-// 32-unit grid. Home-screen icons are full-bleed squares: iOS and Android
-// round the corners themselves.
-const BARS = [
-  { x: 7, y: 13, height: 6 },
-  { x: 12, y: 8, height: 16 },
-  { x: 17, y: 11, height: 10 },
-  { x: 22, y: 6, height: 20 },
-] as const;
-const BAR_WIDTH = 3;
-const ACCENT = "#f2711c";
-const INK = "#1c0f05";
-
+// The same mark as app/icon.svg, drawn as vectors at the requested size.
+// Home-screen icons are full-bleed squares: iOS and Android round the corners
+// themselves.
 export function appIcon(size: number): ImageResponse {
-  const unit = size / 32;
   return new ImageResponse(
-    <div
-      style={{
-        display: "flex",
-        position: "relative",
-        width: "100%",
-        height: "100%",
-        background: ACCENT,
-      }}
-    >
-      {BARS.map((bar) => (
-        <div
-          key={bar.x}
-          style={{
-            position: "absolute",
-            left: bar.x * unit,
-            top: bar.y * unit,
-            width: BAR_WIDTH * unit,
-            height: bar.height * unit,
-            borderRadius: (BAR_WIDTH / 2) * unit,
-            background: INK,
-          }}
-        />
-      ))}
-    </div>,
+    <svg width={size} height={size} viewBox={MARK_VIEWBOX} xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill={MARK_ACCENT} />
+      <path d={KICK_PATH} fill={MARK_INK} />
+      <rect {...KICK_BASELINE} rx={KICK_BASELINE.height / 2} fill={MARK_INK} />
+    </svg>,
     { width: size, height: size },
   );
 }

@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- New logo: an electronic kick drum's waveform, drawn as vector shapes so it stays sharp on the site, in browser tabs and as the iPhone and Android home-screen icon.
 - A contact can be in one campaign once per channel: by email, on SoundCloud and on Trackstack. The recipient picker shows a box for each channel the contact can be reached on (their preferred channel, else email, else SoundCloud, else Trackstack, is ticked first). Each channel gets its own message, private link and stats; the campaign report, its CSV and the contact timeline name the channel (migration `0015_recipient_per_channel`).
 - A preset that drafts a campaign from a list now adds each contact on their default channel, so list members without an email address get the campaign on SoundCloud or Trackstack.
 - A contact who already got the track is no longer blocked from a new campaign for it. The picker shows "Already got this track by Email on Dec 3, 2026" (or that it is still on its way) and the contact can still be added. Opt-outs and "do not contact" still block.
