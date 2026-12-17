@@ -31,6 +31,8 @@ import {
 import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
 import { runCampaignAgain } from "@/server/services/campaign-rerun";
 import { rerunNoticeParams } from "@/server/domain/campaign-rerun";
+import { sendMessageToSelf } from "@/server/services/message-self-test";
+import type { SelfTestState } from "./self-test-state";
 import type { RunAgainState } from "./run-again-state";
 import type { TemplateState } from "./template-state";
 
@@ -252,4 +254,26 @@ export async function runCampaignAgainAction(campaignId: string): Promise<RunAga
   });
   if (!result.ok) return { status: "error", reason: result.error };
   redirect(`/campaigns/${result.id}/review?${rerunNoticeParams(result)}`);
+}
+
+/**
+ * Sends this exact message to the signed-in artist's own address, through the
+ * campaign's mail account, so they can see which folder it lands in. The
+ * recipient gets nothing and nothing is counted.
+ */
+export async function sendMessageToSelfAction(messageId: string): Promise<SelfTestState> {
+  const { user, membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return { status: "error", error: "not_found" };
+  const result = await sendMessageToSelf(
+    membership.workspaceId,
+    { userId: user.id, email: user.email, name: user.name },
+    messageId,
+  );
+  if (result.ok) return { status: "sent" };
+  if (result.error !== "not_sent") return { status: "error", error: result.error };
+  return {
+    status: "failed",
+    code: result.outcome.code,
+    mayHaveArrived: result.outcome.kind === "unknown",
+  };
 }

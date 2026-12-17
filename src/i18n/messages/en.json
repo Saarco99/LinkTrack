@@ -1126,7 +1126,20 @@
         "waiting": "{count, plural, one {# SoundCloud or Trackstack message is approved and waits for you to send it.} other {# SoundCloud or Trackstack messages are approved and wait for you to send them.}}",
         "open": "Open the send-by-hand list"
       },
-      "sendByHand": "Send by hand"
+      "sendByHand": "Send by hand",
+      "selfTest": {
+        "button": "Send this message to myself",
+        "sending": "Sending…",
+        "hint": "The exact email, through your mail account, to {address}. See if it lands in your inbox, Promotions or spam. Its link opens an \"unavailable\" page, and nothing is counted.",
+        "sent": "Sent to {address}. Open that inbox: if it is in Promotions or spam, check the Inbox check above for what to change.",
+        "errors": {
+          "not_found": "This message could not be found. Reload the page and try again.",
+          "not_email": "Only email messages can be sent to yourself.",
+          "no_account": "Connect your email account in Email settings first.",
+          "credentials_unreadable": "Your saved mail password cannot be read. Enter it again in Email settings.",
+          "too_soon": "Wait half a minute between test emails."
+        }
+      }
     },
     "followUps": {
       "subjectPrefix": "Re: ",

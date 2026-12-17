@@ -48,6 +48,7 @@ import {
   saveMessageTextAction,
 } from "../../actions";
 import { MessageEditor } from "./message-editor";
+import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
 import { ProblemList } from "./problem-list";
 import { CampaignReportPanel } from "./campaign-report-panel";
@@ -60,7 +61,7 @@ interface ReviewItem {
 }
 
 async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campaignId]/review">) {
-  const [{ campaignId }, query, { membership }, t] = await Promise.all([
+  const [{ campaignId }, query, { user, membership }, t] = await Promise.all([
     params,
     searchParams,
     requireMember(),
@@ -207,6 +208,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
               template={{ subject: campaign.subjectTemplate ?? "", body: campaign.bodyTemplate }}
               inboxCheckSettings={inboxCheckSettings}
               soundcloudLink={campaign.trackHasSoundCloudLink}
+              ownAddress={user.email}
             />
           </li>
         ))}
@@ -223,6 +225,7 @@ async function MessageCard({
   template,
   inboxCheckSettings,
   soundcloudLink,
+  ownAddress,
 }: {
   item: ReviewItem;
   /** What this contact already got of the track, shown as a warning on a draft. */
@@ -233,6 +236,8 @@ async function MessageCard({
   template: { subject: string; body: string };
   inboxCheckSettings: InboxCheckSettings;
   soundcloudLink: boolean;
+  /** The signed-in artist's address, where "Send this message to myself" goes. */
+  ownAddress: string;
 }) {
   const [t, tStates, tChannels, format] = await Promise.all([
     getTranslations("campaigns.review"),
@@ -341,6 +346,11 @@ async function MessageCard({
           recipientName={recipient.name}
           readOnly
         />
+      ) : null}
+      {recipient.channel === "email" &&
+      recipient.body !== null &&
+      recipient.state !== "cancelled" ? (
+        <SendToMyself messageId={recipient.messageId} ownAddress={ownAddress} />
       ) : null}
 
       {recipient.kind === "initial" &&

@@ -48,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Send this message to myself: each email on the campaign review step can be sent, exactly as the recipient would get it, to the artist's own inbox through their mail account, so they can see whether it lands in the inbox, Promotions or spam. Its link opens an "unavailable" page and nothing is counted.
 - The Inbox check warns, as a spam risk, when listening links or other links in a message use a free shared address such as duckdns.org or sslip.io, which mail filters distrust, and says how to fix it.
 - A public privacy policy page at `/privacy`, linked from the sign-in and sign-up pages. It explains what an instance keeps about artists and recipients, and names the instance mailbox for questions when one is set. Google needs it to publish a sign-in app.
 - Continue with Google: an optional Google button on the sign-in and sign-up pages, turned on with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (guide in `docs/DEPLOY.md`). New Google accounts follow the same sign-up rule, and accounts with two-step sign-in keep using their code.

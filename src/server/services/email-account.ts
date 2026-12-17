@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { checkImapConnection } from "@/server/channels/email-imap";
 import { checkSmtpConnection, EmailSmtpAdapter } from "@/server/channels/email-smtp";
 import type { ConnectionCheck } from "@/server/channels/mail-failures";
-import type { SendOutcome } from "@/server/channels/types";
+import type { OutgoingMessage, SendOutcome } from "@/server/channels/types";
 import { DecryptionError } from "@/server/crypto/encryption";
 import {
   getEmailAccount,
@@ -85,6 +85,7 @@ export async function sendTestEmail(
   }) => {
     subject: string;
     body: string;
+    headers?: OutgoingMessage["headers"];
   },
   now: Date = new Date(),
 ): Promise<TestEmailResult> {
