@@ -55,14 +55,16 @@ const defaultDueAt = sql`to_timestamp(
 
 /**
  * Everything SQL can rule out, so recipients that will never get a draft (a
- * revoked link, an archived, erased or do-not-contact contact, no name) do
- * not come back on every sweep. Opt-outs are matched by keyed hash, so
+ * bounced email or an address that bounced before, a revoked link, an
+ * archived, erased or do-not-contact contact, no name) do not come back on
+ * every sweep. Opt-outs are matched by keyed hash, so
  * `checkRecipientContactable` checks them per candidate.
  */
 const eligibleToDraft = (executor: Executor, now: Date) =>
   and(
     eq(message.kind, "initial"),
     eq(message.state, "sent"),
+    isNull(message.bouncedAt),
     isNotNull(message.sentAt),
     gte(message.sentAt, followUpSentAfter(now)),
     isNull(listenLink.firstViewedAt),
@@ -73,6 +75,7 @@ const eligibleToDraft = (executor: Executor, now: Date) =>
     isNull(campaign.archivedAt),
     isNull(contact.archivedAt),
     eq(contact.doNotContact, false),
+    isNull(contact.emailBouncedAt),
     sql`btrim(${contact.name}) <> ''`,
     sql`not ${hasReply(executor)}`,
     sql`not ${hasFollowUp(executor)}`,
@@ -281,6 +284,7 @@ export async function setFollowUpSchedule(
         kind: message.kind,
         state: message.state,
         sentAt: message.sentAt,
+        bouncedAt: message.bouncedAt,
         recipientId: campaignRecipient.id,
         firstViewedAt: listenLink.firstViewedAt,
         timeZone: workspace.timezone,
@@ -318,6 +322,7 @@ export async function setFollowUpSchedule(
       row.kind !== "initial" ||
       row.state !== "sent" ||
       row.sentAt === null ||
+      row.bouncedAt !== null ||
       row.sentAt < followUpSentAfter(now) ||
       row.firstViewedAt !== null ||
       row.campaignStatus === "cancelled" ||
@@ -370,9 +375,10 @@ async function hasExistingFollowUp(
 
 /**
  * Whether a follow-up to this recipient still makes sense: they have not
- * opened the link or replied to any message, the link is not revoked and the
- * campaign is live. Drafting checks this once; approval and the send job check
- * it again, because the recipient may have answered in between. Contactability
+ * opened the link or replied to any message, no message to them bounced, the
+ * link is not revoked and the campaign is live. Drafting checks this once;
+ * approval and the send job check it again, because the recipient may have
+ * answered (or a bounce come back) in between. Contactability
  * is checked separately by both callers.
  */
 export async function followUpStillWanted(
@@ -386,6 +392,18 @@ export async function followUpStillWanted(
       revokedAt: listenLink.revokedAt,
       campaignStatus: campaign.status,
       archivedAt: campaign.archivedAt,
+      bounced: exists(
+        executor
+          .select({ one: sql`1` })
+          .from(followUpMessage)
+          .where(
+            and(
+              eq(followUpMessage.workspaceId, campaignRecipient.workspaceId),
+              eq(followUpMessage.campaignRecipientId, campaignRecipient.id),
+              isNotNull(followUpMessage.bouncedAt),
+            ),
+          ),
+      ),
       replied: exists(
         executor
           .select({ one: sql`1` })
@@ -432,6 +450,7 @@ export async function followUpStillWanted(
     row.revokedAt === null &&
     row.campaignStatus !== "cancelled" &&
     row.archivedAt === null &&
+    !row.bounced &&
     !row.replied
   );
 }

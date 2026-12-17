@@ -56,6 +56,11 @@ export const contact = pgTable(
     /** The artist's own flag. Recipient opt-outs live in `suppression`. */
     doNotContact: boolean().notNull().default(false),
     lastContactedAt: timestamp({ withTimezone: true }),
+    /**
+     * When an email to this address last bounced because the address does
+     * not exist. Campaigns warn about it; it clears when the email changes.
+     */
+    emailBouncedAt: timestamp({ withTimezone: true }),
     archivedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
@@ -74,6 +79,10 @@ export const contact = pgTable(
     check(
       "contact_email_normalized_check",
       sql`(${table.email} is null) = (${table.emailNormalized} is null)`,
+    ),
+    check(
+      "contact_email_bounced_at_check",
+      sql`${table.emailBouncedAt} is null or ${table.email} is not null`,
     ),
     check(
       "contact_soundcloud_url_normalized_check",

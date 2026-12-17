@@ -1,4 +1,5 @@
 import type { DeliveryFailureCode, SendOutcome } from "@/server/channels/types";
+import type { Bounce } from "./bounces";
 
 /** Attempts per message, the first one included, before it fails for good. */
 export const MAX_SEND_ATTEMPTS = 5;
@@ -43,6 +44,8 @@ export type AttemptResolution =
       event: "fail";
       code: DeliveryFailureCode | "delivery_unknown";
       pauseAccount: boolean;
+      /** The server refused the recipient for good: recorded as a bounce too. */
+      bounce?: Bounce;
     };
 
 /**
@@ -66,6 +69,7 @@ export function resolveAttempt(
         event: "fail",
         code: outcome.code,
         pauseAccount: needsArtistAttention(outcome.code),
+        ...(outcome.bounce ? { bounce: outcome.bounce } : {}),
       };
     case "not_delivered":
     case "temporary": {

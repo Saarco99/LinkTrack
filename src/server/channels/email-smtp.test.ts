@@ -261,6 +261,17 @@ describe("EmailSmtpAdapter", () => {
         code: "message_refused",
         replyCode: 554,
         enhancedStatus: "5.7.1",
+        bounce: { reason: "blocked", status: "5.7.1" },
+      });
+    });
+
+    it("an unknown recipient (5xx) is a hard bounce", async () => {
+      expect(await send({ reply: { RCPT: "550 5.1.1 No such user here" } })).toEqual({
+        kind: "rejected",
+        code: "recipient_refused",
+        replyCode: 550,
+        enhancedStatus: "5.1.1",
+        bounce: { reason: "address_unknown", status: "5.1.1" },
       });
     });
   });

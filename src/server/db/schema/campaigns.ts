@@ -13,6 +13,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { BOUNCE_REASONS } from "../../domain/bounces";
 import { MESSAGE_STATES, TRANSITION_ACTORS } from "../../domain/message-state";
 import { user } from "./auth";
 import { channelAccount } from "./channels";
@@ -156,6 +157,9 @@ export type MessageKind = (typeof messageKind.enumValues)[number];
 export const messageState = pgEnum("message_state", MESSAGE_STATES);
 export type MessageState = (typeof messageState.enumValues)[number];
 
+/** Why an email bounced, in plain categories (see `src/server/domain/bounces.ts`). */
+export const bounceReason = pgEnum("bounce_reason", BOUNCE_REASONS);
+
 export const message = pgTable(
   "message",
   {
@@ -180,6 +184,16 @@ export const message = pgTable(
     /** Redacted before it is stored. */
     errorMessage: text(),
     smtpMessageId: text(),
+    /**
+     * A hard bounce, tracked apart from the send state like replies and
+     * opt-outs (ADR-0003 §4): a refusal at send time (the message is
+     * `failed`) or a bounce report that came back later (it stays `sent`).
+     * Only the category and status code are kept, never the report.
+     */
+    bouncedAt: timestamp({ withTimezone: true }),
+    bounceReason: bounceReason(),
+    /** The RFC 3463 enhanced status code, such as "5.1.1". */
+    bounceStatus: text(),
     ...timestamps,
   },
   (table) => [
@@ -200,7 +214,15 @@ export const message = pgTable(
     index("message_channel_account_id_sent_at_idx").on(table.channelAccountId, table.sentAt),
     // Reply detection matches In-Reply-To and References against this.
     index("message_smtp_message_id_idx").on(table.smtpMessageId),
+    // Home and the digest count recent bounces per workspace.
+    index("message_workspace_id_bounced_at_idx")
+      .on(table.workspaceId, table.bouncedAt)
+      .where(sql`${table.bouncedAt} is not null`),
     check("message_attempts_check", sql`${table.attempts} >= 0`),
+    check(
+      "message_bounce_check",
+      sql`(${table.bouncedAt} is null) = (${table.bounceReason} is null) and (${table.bounceStatus} is null or (${table.bouncedAt} is not null and ${table.bounceStatus} ~ '^[245]\\.[0-9]{1,3}\\.[0-9]{1,3}$'))`,
+    ),
   ],
 );
 

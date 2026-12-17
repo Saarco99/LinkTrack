@@ -18,6 +18,7 @@ const mergeColumns = {
   role: contact.role,
   email: contact.email,
   emailNormalized: contact.emailNormalized,
+  emailBouncedAt: contact.emailBouncedAt,
   soundcloudUrl: contact.soundcloudUrl,
   soundcloudUrlNormalized: contact.soundcloudUrlNormalized,
   soundcloudAvatarUrl: contact.soundcloudAvatarUrl,

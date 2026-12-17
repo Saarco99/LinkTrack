@@ -15,6 +15,7 @@ import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable } from "@/server/services/suppression";
+import { recordBounce } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { storeListenToken } from "./listen-links";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -287,6 +288,9 @@ export async function recordAttempt(
       }
       case "fail": {
         await failClaimed(tx, workspaceId, messageId, resolution.code, now);
+        if (resolution.bounce) {
+          await recordBounce(tx, workspaceId, messageId, resolution.bounce, now);
+        }
         if (resolution.pauseAccount) {
           await tx
             .update(channelAccount)

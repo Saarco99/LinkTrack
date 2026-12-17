@@ -4,6 +4,8 @@ import { contactLimits, type ContactInput } from "./contact-input";
 export interface MergeableContact extends ContactInput {
   soundcloudAvatarUrl: string | null;
   lastContactedAt: Date | null;
+  /** Belongs to the email address, so it moves with it. */
+  emailBouncedAt?: Date | null;
 }
 
 export type MergedContact = MergeableContact;
@@ -13,8 +15,8 @@ const TIER_RANK = { A: 0, B: 1, C: 2 } as const;
 /**
  * Folds `other` into `keep`. The contact the artist keeps wins every field
  * it has; its blanks are filled from the other one. Each identifier moves
- * with its normalized key, and the SoundCloud picture with the profile it
- * belongs to. Lists and genres are combined, notes are kept from both, and
+ * with its normalized key (an email with its bounce flag), and the
+ * SoundCloud picture with the profile it belongs to. Lists and genres are combined, notes are kept from both, and
  * the stricter choice wins where it matters: "do not contact" stays on if
  * either had it, and the higher tier is kept. Opt-outs are not columns here;
  * the merge service carries them over (see mergeContacts).
@@ -31,6 +33,7 @@ export function mergeContactRecords(
     role: keep.role === "other" ? other.role : keep.role,
     email: emailFrom.email,
     emailNormalized: emailFrom.emailNormalized,
+    emailBouncedAt: emailFrom.emailBouncedAt ?? null,
     soundcloudUrl: soundcloudFrom.soundcloudUrl,
     soundcloudUrlNormalized: soundcloudFrom.soundcloudUrlNormalized,
     soundcloudAvatarUrl: soundcloudFrom.soundcloudAvatarUrl,

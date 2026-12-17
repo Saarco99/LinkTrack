@@ -1,4 +1,5 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
+import type { Bounce } from "@/server/domain/bounces";
 import type { DeliveryMode } from "@/server/domain/message-state";
 
 /**
@@ -50,6 +51,11 @@ export interface DeliveryFailure {
   replyCode?: number;
   /** The RFC 3463 enhanced status, such as "5.4.5" (Gmail's daily quota). */
   enhancedStatus?: string;
+  /**
+   * Set when a permanent refusal means the recipient cannot get the email
+   * (an unknown address, a full mailbox, a block): a hard bounce.
+   */
+  bounce?: Bounce;
 }
 
 /**

@@ -35,6 +35,13 @@ describe("resolveAttempt", () => {
     });
   });
 
+  it("carries a bounce along with the failure", () => {
+    const bounce = { reason: "address_unknown", status: "5.1.1" } as const;
+    expect(resolveAttempt({ kind: "rejected", code: "recipient_refused", bounce }, 1, now)).toEqual(
+      { event: "fail", code: "recipient_refused", pauseAccount: false, bounce },
+    );
+  });
+
   it("requeues a temporary failure with a backoff", () => {
     const result = resolveAttempt({ kind: "temporary", code: "message_refused" }, 2, now);
     expect(result).toEqual({

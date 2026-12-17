@@ -127,6 +127,13 @@
       "when": 1797521959503,
       "tag": "0017_artist_profile_picture",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797524382966,
+      "tag": "0018_email_bounces",
+      "breakpoints": true
     }
   ]
 }

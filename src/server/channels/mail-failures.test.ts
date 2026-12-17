@@ -227,6 +227,44 @@ describe("classifySendFailure", () => {
     expect(JSON.stringify(outcome)).not.toContain("example.com");
   });
 
+  it("marks a permanently refused recipient as a bounce, with a plain reason", () => {
+    const unknown = smtpError({
+      code: "EENVELOPE",
+      command: "RCPT TO",
+      response: "550 5.1.1 <avery@example.com> unknown user",
+    });
+    expect(classifySendFailure("envelope", unknown)).toEqual({
+      kind: "rejected",
+      code: "recipient_refused",
+      replyCode: 550,
+      enhancedStatus: "5.1.1",
+      bounce: { reason: "address_unknown", status: "5.1.1" },
+    });
+    const spam = smtpError({
+      code: "EMESSAGE",
+      command: "DATA",
+      response: "554 5.7.1 Message rejected as spam",
+    });
+    expect(classifySendFailure("content", spam)).toMatchObject({
+      bounce: { reason: "blocked", status: "5.7.1" },
+    });
+  });
+
+  it("never marks a temporary refusal or the artist's own quota as a bounce", () => {
+    const full = smtpError({
+      code: "EENVELOPE",
+      command: "RCPT TO",
+      response: "452 4.2.2 Mailbox full",
+    });
+    expect(classifySendFailure("envelope", full)).not.toHaveProperty("bounce");
+    const quota = smtpError({
+      code: "EENVELOPE",
+      command: "RCPT TO",
+      response: "550 5.4.5 Daily user sending limit exceeded",
+    });
+    expect(classifySendFailure("envelope", quota)).not.toHaveProperty("bounce");
+  });
+
   it("keeps the enhanced status that tells a quota apart from other refusals", () => {
     const quota = smtpError({
       code: "EENVELOPE",

@@ -50,6 +50,8 @@ export interface ContactDetails extends Omit<
   id: string;
   soundcloudAvatarUrl: string | null;
   lastContactedAt: Date | null;
+  /** The last email to this address bounced: it does not exist. */
+  emailBouncedAt: Date | null;
   archivedAt: Date | null;
   createdAt: Date;
 }
@@ -248,6 +250,7 @@ export async function getContact(
       notes: contact.notes,
       doNotContact: contact.doNotContact,
       lastContactedAt: contact.lastContactedAt,
+      emailBouncedAt: contact.emailBouncedAt,
       archivedAt: contact.archivedAt,
       createdAt: contact.createdAt,
     })
@@ -282,7 +285,12 @@ export async function updateContact(
   try {
     const [row] = await db()
       .update(contact)
-      .set({ ...columnsFrom(input), updatedAt: new Date() })
+      .set({
+        ...columnsFrom(input),
+        // The bounce warning is about the old address: a new one starts clean.
+        emailBouncedAt: sql`case when ${contact.emailNormalized} is not distinct from ${input.emailNormalized} then ${contact.emailBouncedAt} end`,
+        updatedAt: new Date(),
+      })
       .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
       .returning({ id: contact.id });
     return row ? { ok: true, id: row.id } : { ok: false, error: "not_found" };

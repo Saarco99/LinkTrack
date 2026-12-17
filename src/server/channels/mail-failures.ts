@@ -1,3 +1,4 @@
+import { smtpRejectionBounce } from "@/server/domain/bounces";
 import type { DeliveryFailureCode, SendOutcome } from "./types";
 
 /** Codes a connection test can report, for SMTP and IMAP alike. */
@@ -157,7 +158,12 @@ export function classifySendFailure(phase: SmtpPhase, error: unknown): SendFailu
     const code =
       (fields.command === undefined ? undefined : REFUSAL_CODES[fields.command]) ??
       connectionFailureOf(error);
-    return { kind, code, ...reply };
+    // The reply text helps sort the bounce, and is dropped right after.
+    const bounce =
+      kind === "rejected"
+        ? smtpRejectionBounce({ code, ...reply, response: fields.response })
+        : null;
+    return { kind, code, ...reply, ...(bounce ? { bounce } : {}) };
   }
 
   // Nodemailer refused the envelope or message itself, before sending any of

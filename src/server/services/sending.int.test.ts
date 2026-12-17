@@ -435,6 +435,57 @@ describe("sending approved email", () => {
     expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "paused" });
   });
 
+  it("records a refused unknown address as a bounce and flags the contact", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const { deps } = fakeDeps(
+      () => ({
+        kind: "rejected",
+        code: "recipient_refused",
+        replyCode: 550,
+        enhancedStatus: "5.1.1",
+        bounce: { reason: "address_unknown", status: "5.1.1" },
+      }),
+      new Date("2026-12-16T09:00:00Z"),
+    );
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "failed" });
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
+      state: "failed",
+      bouncedAt: new Date("2026-12-16T09:00:00Z"),
+      bounceReason: "address_unknown",
+      bounceStatus: "5.1.1",
+    });
+    const [person] = await db()
+      .select({ emailBouncedAt: contact.emailBouncedAt })
+      .from(contact)
+      .where(eq(contact.id, contactIds[0] ?? ""));
+    expect(person?.emailBouncedAt).toEqual(new Date("2026-12-16T09:00:00Z"));
+  });
+
+  it("does not flag the contact when a mailbox is full", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup();
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const { deps } = fakeDeps(
+      () => ({
+        kind: "rejected",
+        code: "recipient_refused",
+        bounce: { reason: "mailbox_full", status: "5.2.2" },
+      }),
+      new Date("2026-12-16T09:00:00Z"),
+    );
+    await sendNextEmail(workspaceId, accountId, deps);
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
+      bounceReason: "mailbox_full",
+    });
+    const [person] = await db()
+      .select({ emailBouncedAt: contact.emailBouncedAt })
+      .from(contact)
+      .where(eq(contact.id, contactIds[0] ?? ""));
+    expect(person?.emailBouncedAt).toBeNull();
+  });
+
   it("never sends again when it cannot know whether the email went out", async () => {
     const { workspaceId, accountId, campaignId, userId } = await setup();
     await approveMessages(workspaceId, campaignId, null, userId);

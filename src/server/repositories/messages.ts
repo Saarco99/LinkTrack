@@ -17,6 +17,10 @@ export type MessageTransitionResult =
   | { ok: true; from: MessageState; to: MessageState }
   | { ok: false; reason: TransitionRejection | "not_found" | "state_changed" };
 
+// The bounce belongs to the attempt that bounced, not to a new one. The
+// contact's flag stays until the artist changes the address.
+const NO_BOUNCE = { bouncedAt: null, bounceReason: null, bounceStatus: null } as const;
+
 /** Columns a transition sets on top of the state, so the row explains itself. */
 function stampsFor(to: MessageState, actorUserId: string | null, now: Date) {
   switch (to) {
@@ -26,12 +30,13 @@ function stampsFor(to: MessageState, actorUserId: string | null, now: Date) {
     case "awaiting_manual":
       return { queuedAt: now };
     case "sent":
-      return { sentAt: now };
+      // A message sent again after a bounce, or found in the Sent folder.
+      return { sentAt: now, ...NO_BOUNCE };
     case "failed":
       return { failedAt: now };
     case "draft":
       // Reopened: the old approval no longer covers the text it will carry.
-      return { approvedAt: null, approvedBy: null, queuedAt: null };
+      return { approvedAt: null, approvedBy: null, queuedAt: null, ...NO_BOUNCE };
     default:
       return {};
   }
