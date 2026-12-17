@@ -1,3 +1,4 @@
+import type { BounceReason } from "./bounces";
 import type { MessageState } from "./message-state";
 
 export interface CampaignReportOutcome {
@@ -9,6 +10,7 @@ export interface CampaignReportOutcome {
   completed: boolean;
   gaveFeedback: boolean;
   replied: boolean;
+  bounceReason: BounceReason | null;
 }
 
 export interface CampaignReportSummary {
@@ -19,6 +21,11 @@ export interface CampaignReportSummary {
   completed: number;
   feedback: number;
   replied: number;
+  /**
+   * Emails that came back undelivered, refused at once (failed) or reported
+   * later (still counted as sent: they did leave).
+   */
+  bounced: number;
 }
 
 export function summarizeCampaignReport(
@@ -33,6 +40,7 @@ export function summarizeCampaignReport(
     completed: sent.filter((message) => message.completed).length,
     feedback: sent.filter((message) => message.gaveFeedback).length,
     replied: sent.filter((message) => message.replied).length,
+    bounced: messages.filter((message) => message.bounceReason !== null).length,
   };
 }
 

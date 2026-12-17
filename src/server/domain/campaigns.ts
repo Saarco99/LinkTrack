@@ -106,13 +106,22 @@ export type RecipientBlock =
   /** No email address, SoundCloud profile or Trackstack inbox. */
   | "no_channel"
   /** Every channel the contact can be reached on is already in the campaign. */
-  | "already_added";
+  | "already_added"
+  /** Email is their only way in, and an earlier email showed the address does not exist. */
+  | "email_bounced";
 
-/** Whether one channel of a contact can be ticked in the recipient picker. */
-export type ChannelStatus = "available" | "no_address" | "already_added";
+/**
+ * Whether one channel of a contact can be ticked in the recipient picker.
+ * `address_bounced`: an earlier email came back because the address does
+ * not exist (a hard bounce), so LinkTrack does not email it again until the
+ * artist changes it. Other bounces (a full mailbox, a block) only warn.
+ */
+export type ChannelStatus = "available" | "no_address" | "already_added" | "address_bounced";
 
 export interface RecipientChannelCandidate {
   email: string | null;
+  /** The email address does not exist: an earlier email to it bounced. */
+  emailBounced?: boolean;
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
   /** Channels this contact already has in the campaign. */
@@ -130,7 +139,8 @@ export function channelStatuses(
   };
   const statusOf = (channel: RecipientChannel): ChannelStatus => {
     if (candidate.addedChannels.includes(channel)) return "already_added";
-    return addresses[channel] ? "available" : "no_address";
+    if (!addresses[channel]) return "no_address";
+    return channel === "email" && candidate.emailBounced ? "address_bounced" : "available";
   };
   return {
     email: statusOf("email"),
@@ -160,8 +170,8 @@ export function recipientBlock(candidate: {
   if (candidate.optedOut) return "opted_out";
   if (candidate.doNotContact) return "do_not_contact";
   if (values.every((status) => status === "no_address")) return "no_channel";
-  if (!values.includes("available")) return "already_added";
-  return null;
+  if (values.includes("available")) return null;
+  return candidate.statuses.email === "address_bounced" ? "email_bounced" : "already_added";
 }
 
 /** One earlier message of the same track to a contact, approved or sent. */

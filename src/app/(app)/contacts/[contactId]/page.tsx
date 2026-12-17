@@ -58,11 +58,12 @@ async function ContactDetail({
   params,
   searchParams,
 }: Pick<PageProps<"/contacts/[contactId]">, "params" | "searchParams">) {
-  const [{ contactId }, query, { membership }, t] = await Promise.all([
+  const [{ contactId }, query, { membership }, t, format] = await Promise.all([
     params,
     searchParams,
     requireMember(),
     getTranslations("contacts"),
+    getFormatter(),
   ]);
   if (!z.uuid().safeParse(contactId).success) notFound();
   const [contact, warmth, timeline] = await Promise.all([
@@ -106,6 +107,16 @@ async function ContactDetail({
           <AlertDescription>{t("archivedNotice")}</AlertDescription>
         </Alert>
       ) : null}
+      {contact.emailBouncedAt && contact.email ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t("emailBouncedNotice", {
+              email: contact.email,
+              date: format.dateTime(contact.emailBouncedAt, { dateStyle: "medium" }),
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <ListeningSummary warmth={warmth.get(contact.id) ?? NO_WARMTH} />
       <ContactTimeline items={timeline} />
       <ContactForm
@@ -121,10 +132,11 @@ async function ContactDetail({
 }
 
 async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry[] }) {
-  const [t, tStates, tChannels, format] = await Promise.all([
+  const [t, tStates, tChannels, tBounces, format] = await Promise.all([
     getTranslations("contacts.timeline"),
     getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
+    getTranslations("bounces.short"),
     getFormatter(),
   ]);
   const timelineLabel = (item: ContactTimelineEntry): string => {
@@ -142,6 +154,8 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
         return item.depthPercent === 100
           ? t("listenedToEnd")
           : t("listenDepth", { percent: item.depthPercent });
+      case "bounced":
+        return t("bounced", { reason: tBounces(item.reason) });
       case "feedback":
         return item.rating === null
           ? t("feedback")
@@ -163,7 +177,13 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
               className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
             >
               <div className="min-w-0 flex-1">
-                <p className="font-medium">{timelineLabel(item)}</p>
+                <p
+                  className={
+                    item.kind === "bounced" ? "font-medium text-destructive" : "font-medium"
+                  }
+                >
+                  {timelineLabel(item)}
+                </p>
                 <p className="text-xs text-muted-foreground">
                   {item.campaignName} · {item.trackTitle} · {tChannels(item.channel)}
                 </p>

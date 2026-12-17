@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -14,6 +14,7 @@ import {
   track,
 } from "@/server/db/schema";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
+import type { BounceReason } from "@/server/domain/bounces";
 import type { MessageState } from "@/server/domain/message-state";
 
 interface TimelineBase {
@@ -37,6 +38,7 @@ export type ContactTimelineEntry = TimelineBase &
         comment: string | null;
       }
     | { kind: "replied"; snippet: string | null }
+    | { kind: "bounced"; reason: BounceReason }
   );
 
 const depthForEvent = (type: string): number | null => {
@@ -60,7 +62,7 @@ export async function getContactTimeline(
   contactId: string,
 ): Promise<ContactTimelineEntry[]> {
   const database = db();
-  const [transitions, listenEvents, feedbackRows, replies] = await Promise.all([
+  const [transitions, listenEvents, feedbackRows, replies, bounces] = await Promise.all([
     database
       .select({
         id: messageTransition.id,
@@ -226,6 +228,41 @@ export async function getContactTimeline(
       )
       .where(and(eq(reply.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)))
       .orderBy(desc(reply.receivedAt)),
+    database
+      .select({
+        id: message.id,
+        happenedAt: message.bouncedAt,
+        reason: message.bounceReason,
+        campaignName: campaign.name,
+        trackTitle: track.title,
+        channel: campaignRecipient.channel,
+      })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .innerJoin(
+        track,
+        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
+      )
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(campaignRecipient.contactId, contactId),
+          isNotNull(message.bouncedAt),
+        ),
+      ),
   ]);
 
   const entries: ContactTimelineEntry[] = [
@@ -273,6 +310,21 @@ export async function getContactTimeline(
       channel: row.channel,
       snippet: row.snippet,
     })),
+    ...bounces.flatMap((row): ContactTimelineEntry[] =>
+      row.happenedAt && row.reason
+        ? [
+            {
+              id: `bounce-${row.id}`,
+              kind: "bounced",
+              happenedAt: row.happenedAt,
+              campaignName: row.campaignName,
+              trackTitle: row.trackTitle,
+              channel: row.channel,
+              reason: row.reason,
+            },
+          ]
+        : [],
+    ),
   ];
   return entries.sort((a, b) => b.happenedAt.getTime() - a.happenedAt.getTime());
 }

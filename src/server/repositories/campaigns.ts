@@ -35,6 +35,7 @@ import {
   workspace,
   workspaceMember,
 } from "@/server/db/schema";
+import type { BounceReason } from "@/server/domain/bounces";
 import {
   campaignDisplayStatus,
   channelStatuses,
@@ -60,6 +61,7 @@ import {
 import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
+import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
@@ -144,6 +146,13 @@ export interface CampaignRecipientView {
   reply: { receivedAt: Date; snippet: string | null; source: "imap" | "manual" } | null;
   /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
   notContactable: NotContactableReason | null;
+  /** The email came back undelivered (ADR-0003 §4: tracked apart from the state). */
+  bounce: { at: Date; reason: BounceReason } | null;
+  /**
+   * An email draft to an address that an earlier email showed does not
+   * exist: it is not approved or sent until the artist changes the address.
+   */
+  addressBounced: boolean;
   /** The recipient's listening link: what it allows, and how often it was played. */
   access: { allowDownload: boolean; playLimit: number | null; plays: number } | null;
 }
@@ -571,6 +580,7 @@ async function selectCandidates(
       preferredChannel: contact.preferredChannel,
       tags: contact.tags,
       doNotContact: contact.doNotContact,
+      emailBounced: sql<boolean>`${contact.emailBouncedAt} is not null`,
     })
     .from(contact)
     .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt), ...where))
@@ -581,8 +591,12 @@ async function selectCandidates(
   const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });
   const added = await addedChannelsOf(executor, workspaceId, target.campaignId, ids);
   const received = await receivedTrackOf(executor, workspaceId, target.trackId, ids);
-  return rows.map(({ doNotContact, preferredChannel, ...row }) => {
-    const channels = channelStatuses({ ...row, addedChannels: added.get(row.contactId) ?? [] });
+  return rows.map(({ doNotContact, preferredChannel, emailBounced, ...row }) => {
+    const channels = channelStatuses({
+      ...row,
+      emailBounced,
+      addedChannels: added.get(row.contactId) ?? [],
+    });
     return {
       ...row,
       channels,
@@ -783,6 +797,9 @@ export async function listCampaignRecipients(
       linkAllowDownload: listenLink.allowDownload,
       linkPlayLimit: listenLink.playLimit,
       linkPlays: listenLink.plays,
+      bouncedAt: message.bouncedAt,
+      bounceReason: message.bounceReason,
+      addressBounced: addressBounced(),
     })
     .from(campaignRecipient)
     .innerJoin(
@@ -827,16 +844,19 @@ export async function listCampaignRecipients(
     workspaceId,
     rows.map((row) => row.messageId),
   );
-  return rows.map(({ linkAllowDownload, linkPlayLimit, linkPlays, ...row }) => ({
-    ...row,
-    followUpExists: followUpRecipients.has(row.recipientId),
-    reply: replies.get(row.messageId) ?? null,
-    notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
-    access:
-      linkAllowDownload === null || linkPlays === null
-        ? null
-        : { allowDownload: linkAllowDownload, playLimit: linkPlayLimit, plays: linkPlays },
-  }));
+  return rows.map(
+    ({ linkAllowDownload, linkPlayLimit, linkPlays, bouncedAt, bounceReason, ...row }) => ({
+      ...row,
+      bounce: bouncedAt && bounceReason ? { at: bouncedAt, reason: bounceReason } : null,
+      followUpExists: followUpRecipients.has(row.recipientId),
+      reply: replies.get(row.messageId) ?? null,
+      notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
+      access:
+        linkAllowDownload === null || linkPlays === null
+          ? null
+          : { allowDownload: linkAllowDownload, playLimit: linkPlayLimit, plays: linkPlays },
+    }),
+  );
 }
 
 /**
@@ -1196,6 +1216,7 @@ export async function approveMessages(
         channel: campaignRecipient.channel,
         subject: message.subject,
         toAddress: message.toAddress,
+        addressBounced: addressBounced(),
       })
       .from(message)
       .innerJoin(
@@ -1203,6 +1224,13 @@ export async function approveMessages(
         and(
           eq(campaignRecipient.workspaceId, message.workspaceId),
           eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .leftJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
         ),
       )
       .where(and(...conditions));
@@ -1216,7 +1244,8 @@ export async function approveMessages(
       (draft) =>
         draft.contactId &&
         !blocked.has(draft.contactId) &&
-        (draft.channel !== "email" || (draft.subject !== null && draft.toAddress !== null)),
+        (draft.channel !== "email" ||
+          (draft.subject !== null && draft.toAddress !== null && !draft.addressBounced)),
     );
 
     let approved = 0;

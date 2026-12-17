@@ -13,6 +13,7 @@ import {
   track,
 } from "@/server/db/schema";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
+import type { BounceReason } from "@/server/domain/bounces";
 import type { MessageState } from "@/server/domain/message-state";
 
 const repliedMessage = alias(message, "replied_message");
@@ -33,6 +34,8 @@ export interface CampaignReportMessage {
   feedbackRating: number | null;
   feedbackWillPlay: "yes" | "maybe" | "no" | null;
   replied: boolean;
+  /** Why the email came back undelivered; null when it did not. */
+  bounceReason: BounceReason | null;
 }
 
 export interface CampaignReport {
@@ -88,6 +91,7 @@ export async function getCampaignReport(
       feedbackRating: feedback.rating,
       feedbackWillPlay: feedback.willPlay,
       replied: hasReply,
+      bounceReason: message.bounceReason,
     })
     .from(campaign)
     .innerJoin(
@@ -156,6 +160,7 @@ export async function getCampaignReport(
       feedbackRating: row.feedbackRating,
       feedbackWillPlay: row.feedbackWillPlay,
       replied: Boolean(row.replied),
+      bounceReason: row.bounceReason,
     });
   }
   return {

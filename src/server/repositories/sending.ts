@@ -15,7 +15,7 @@ import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable } from "@/server/services/suppression";
-import { recordBounce } from "./bounces";
+import { addressBounced, recordBounce } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { storeListenToken } from "./listen-links";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -112,6 +112,7 @@ export async function claimNextEmail(
         allowDownload: campaign.allowDownload,
         mailingAddress: workspace.mailingAddress,
         optOutLine: workspace.optOutLine,
+        addressBounced: addressBounced(),
       })
       .from(message)
       .innerJoin(
@@ -129,6 +130,13 @@ export async function claimNextEmail(
         ),
       )
       .innerJoin(workspace, eq(workspace.id, message.workspaceId))
+      .leftJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
       .where(
         and(
           eq(message.workspaceId, workspaceId),
@@ -165,6 +173,19 @@ export async function claimNextEmail(
         messageId: next.id,
         event: "suppress",
         actor: "worker",
+        now,
+      });
+      return { kind: "skipped" };
+    }
+    // The address bounced as unknown after this was approved: sending
+    // again would only bounce again and hurt the account's reputation.
+    if (next.addressBounced) {
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId: next.id,
+        event: "suppress",
+        actor: "worker",
+        set: { errorCode: "address_bounced" },
         now,
       });
       return { kind: "skipped" };

@@ -22,10 +22,11 @@ export async function GET(
   const report = await getCampaignReport(member.membership.workspaceId, parsed.data);
   if (!report) return answer(404);
 
-  const [t, tStates, tChannels] = await Promise.all([
+  const [t, tStates, tChannels, tBounces] = await Promise.all([
     getTranslations("campaigns.review.report.csv"),
     getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
+    getTranslations("bounces.short"),
   ]);
   const headers = [
     t("campaign"),
@@ -43,6 +44,7 @@ export async function GET(
     t("replied"),
     t("channel"),
     t("wentToSoundCloud"),
+    t("bounced"),
   ];
   const rows = report.messages.map((message) => [
     report.name,
@@ -60,6 +62,7 @@ export async function GET(
     message.replied ? t("yes") : t("no"),
     tChannels(message.channel),
     message.wentToSoundCloud ? t("yes") : t("no"),
+    message.bounceReason ? tBounces(message.bounceReason) : "",
   ]);
   const csv = campaignReportCsv(headers, rows);
   return new Response(csv, {

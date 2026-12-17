@@ -160,6 +160,16 @@ describe("channelStatuses", () => {
       trackstack: "no_address",
     });
   });
+
+  it("keeps an email address that does not exist out, and only email", () => {
+    const statuses = channelStatuses({ ...contact, emailBounced: true });
+    expect(statuses).toEqual({
+      email: "address_bounced",
+      soundcloud: "available",
+      trackstack: "no_address",
+    });
+    expect(defaultChannel(statuses)).toBe("soundcloud");
+  });
 });
 
 describe("defaultChannel", () => {
@@ -219,6 +229,18 @@ describe("recipientBlock", () => {
     expect(recipientBlock({ ...free, doNotContact: true, optedOut: true, statuses: added })).toBe(
       "opted_out",
     );
+  });
+
+  it("says why when email was the only way in and the address does not exist", () => {
+    const bounced = {
+      email: "address_bounced",
+      soundcloud: "no_address",
+      trackstack: "no_address",
+    } as const;
+    expect(recipientBlock({ ...free, statuses: bounced })).toBe("email_bounced");
+    expect(
+      recipientBlock({ ...free, statuses: { ...bounced, soundcloud: "available" } }),
+    ).toBeNull();
   });
 });
 

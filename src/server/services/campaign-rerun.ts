@@ -90,6 +90,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       contactArchivedAt: contact.archivedAt,
       doNotContact: contact.doNotContact,
       email: contact.email,
+      emailBouncedAt: contact.emailBouncedAt,
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       linkAllowDownload: listenLink.allowDownload,
@@ -156,6 +157,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
               doNotContact: row.doNotContact ?? false,
               optedOut: notContactable.get(row.contactId) === "opted_out",
               address: addresses[row.channel],
+              addressBounced: row.emailBouncedAt !== null,
             },
     };
   });

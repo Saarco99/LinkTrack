@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, exists, gt, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
@@ -15,6 +15,7 @@ import {
   workspace,
 } from "@/server/db/schema";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
+import type { BounceReason } from "@/server/domain/bounces";
 import type { MessageState } from "@/server/domain/message-state";
 import { computeSentStats, type SentStats } from "@/server/domain/sent-stats";
 
@@ -64,7 +65,7 @@ function latestSentMessage(): SQL | undefined {
   );
 }
 
-export type SentResultFilter = "not_opened" | "played" | "replied" | "needs_attention";
+export type SentResultFilter = "not_opened" | "played" | "replied" | "needs_attention" | "bounced";
 
 export interface SentFilters {
   page: number;
@@ -99,6 +100,8 @@ export interface SentMessageRow {
   replyReceivedAt: Date | null;
   replySnippet: string | null;
   errorCode: string | null;
+  /** The email came back undelivered, and why; tracked apart from the state. */
+  bounceReason: BounceReason | null;
 }
 
 export interface SentPage {
@@ -136,7 +139,16 @@ function messageConditions(
       conditions.push(and(latestSentMessage(), recipientReplied()));
       break;
     case "needs_attention":
-      conditions.push(or(eq(message.state, "failed"), eq(message.errorCode, "delivery_unknown")));
+      conditions.push(
+        or(
+          eq(message.state, "failed"),
+          eq(message.errorCode, "delivery_unknown"),
+          isNotNull(message.bouncedAt),
+        ),
+      );
+      break;
+    case "bounced":
+      conditions.push(isNotNull(message.bouncedAt));
       break;
   }
   return conditions;
@@ -226,6 +238,7 @@ export async function listSentMessages(
       replyReceivedAt: latestReply.receivedAt,
       replySnippet: latestReply.snippet,
       errorCode: message.errorCode,
+      bounceReason: message.bounceReason,
     })
     .from(message)
     .innerJoin(

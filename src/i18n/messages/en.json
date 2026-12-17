@@ -216,7 +216,8 @@
       "not_opened": "Link not opened",
       "played": "Played",
       "replied": "Replied",
-      "needs_attention": "Needs attention"
+      "needs_attention": "Needs attention",
+      "bounced": "Bounced"
     },
     "stats": {
       "sent7": "Sent · 7 days",
@@ -811,7 +812,8 @@
         "maybe": "They might play it",
         "no": "They will not play it"
       },
-      "wentToSoundCloud": "Went to SoundCloud"
+      "wentToSoundCloud": "Went to SoundCloud",
+      "bounced": "Email came back: {reason}"
     },
     "duplicates": {
       "title": "Possible duplicates",
@@ -837,7 +839,8 @@
       "merging": "Merging…",
       "dismiss": "Not the same person",
       "mergedNotice": "Contacts merged. Check the details below."
-    }
+    },
+    "emailBouncedNotice": "An email to {email} came back on {date} because this address does not exist. LinkTrack will not email it again until you change it below."
   },
   "campaigns": {
     "title": "Campaigns",
@@ -937,7 +940,8 @@
         "no_channel": "No email, SoundCloud or Trackstack yet",
         "opted_out": "Opted out",
         "do_not_contact": "Do not contact",
-        "already_added": "Already in this campaign"
+        "already_added": "Already in this campaign",
+        "email_bounced": "Email address does not exist"
       },
       "receivedWarning": "Already got this track by {channel} on {date}. You can still add them.",
       "onItsWayWarning": "This track is already on its way to them by {channel}. You can still add them.",
@@ -952,7 +956,8 @@
         "save": "Save"
       },
       "genre": "Genre",
-      "allGenres": "All genres"
+      "allGenres": "All genres",
+      "channelBounced": "{channel} (address does not exist)"
     },
     "message": {
       "defaultSubject": "{track}: new music before release",
@@ -1016,7 +1021,8 @@
         "opted_out": "{count, plural, one {# person is left out: they opted out.} other {# people are left out: they opted out.}}",
         "do_not_contact": "{count, plural, one {# person is left out: marked do not contact.} other {# people are left out: marked do not contact.}}",
         "removed": "{count, plural, one {# person is left out: no longer in your contacts.} other {# people are left out: no longer in your contacts.}}",
-        "no_address": "{count, plural, one {# person is left out: their address for that channel was removed.} other {# people are left out: their address for that channel was removed.}}"
+        "no_address": "{count, plural, one {# person is left out: their address for that channel was removed.} other {# people are left out: their address for that channel was removed.}}",
+        "email_bounced": "{count, plural, one {# person is left out: an email to their address came back because it does not exist.} other {# people are left out: emails to their addresses came back because they do not exist.}}"
       },
       "nothingSent": "Nothing is sent now. You will check all {count, plural, one {# message} other {# messages}} and approve them first.",
       "nobodyLeft": "Nobody on this campaign can get it again, so there is nothing to copy.",
@@ -1084,7 +1090,8 @@
         "link_expired": "Its listening link has expired, so it was not sent.",
         "follow_up_not_needed": "Not sent: they opened your track, replied or lost access before this follow-up went out.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
-        "generic": "It was not sent: {reason}"
+        "generic": "It was not sent: {reason}",
+        "address_bounced": "Not sent: an earlier email to this address came back because it does not exist. Change the address on the contact page."
       },
       "replied": "Replied {date}",
       "repliedByHand": "Marked as replied {date}",
@@ -1142,9 +1149,12 @@
             "maybe": "Maybe",
             "no": "No"
           },
-          "wentToSoundCloud": "Went to SoundCloud"
+          "wentToSoundCloud": "Went to SoundCloud",
+          "bounced": "Bounced"
         },
-        "wentToSoundCloud": "Went to SoundCloud: {count}"
+        "wentToSoundCloud": "Went to SoundCloud: {count}",
+        "bounced": "{count, plural, one {# email came back undelivered.} other {# emails came back undelivered.}}",
+        "seeBounced": "See which and why"
       },
       "assisted": {
         "heading": "Send by hand",
@@ -1164,7 +1174,8 @@
           "credentials_unreadable": "Your saved mail password cannot be read. Enter it again in Email settings.",
           "too_soon": "Wait half a minute between test emails."
         }
-      }
+      },
+      "addressBounced": "An earlier email to this address came back because it does not exist, so this one cannot be approved. Change the address on the contact page."
     },
     "followUps": {
       "subjectPrefix": "Re: ",
@@ -1787,5 +1798,23 @@
       "withAddress": "Write to {address}.",
       "withoutAddress": "Contact the person who runs this LinkTrack."
     }
+  },
+  "bounces": {
+    "badge": "Bounced",
+    "badgeHint": "The email came back undelivered. The mail server said why.",
+    "reasons": {
+      "address_unknown": "The email came back: this address does not exist.",
+      "mailbox_full": "The email came back: their mailbox is full. You can try again later.",
+      "blocked": "The email came back: their mail server blocked it, maybe as spam.",
+      "other": "The email came back: their mail server would not take it."
+    },
+    "short": {
+      "address_unknown": "Address does not exist",
+      "mailbox_full": "Mailbox full",
+      "blocked": "Blocked by their mail server",
+      "other": "Not accepted by their mail server"
+    },
+    "fixAddress": "Change the address",
+    "notEmailedAgain": "LinkTrack will not email this address again until you change it."
   }
 }

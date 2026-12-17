@@ -2,6 +2,24 @@ import { describe, expect, it } from "vitest";
 import { campaignReportCsv, summarizeCampaignReport } from "./campaign-report";
 
 describe("summarizeCampaignReport", () => {
+  it("counts bounces whether the server refused at once or reported later", () => {
+    const outcome = {
+      opened: false,
+      wentToSoundCloud: false,
+      plays: 0,
+      completed: false,
+      gaveFeedback: false,
+      replied: false,
+    };
+    expect(
+      summarizeCampaignReport([
+        { ...outcome, state: "sent", bounceReason: "mailbox_full" },
+        { ...outcome, state: "failed", bounceReason: "address_unknown" },
+        { ...outcome, state: "sent", bounceReason: null },
+      ]),
+    ).toMatchObject({ sent: 2, bounced: 2 });
+  });
+
   it("counts a press on the SoundCloud link as an open, never as a play", () => {
     expect(
       summarizeCampaignReport([
@@ -13,6 +31,7 @@ describe("summarizeCampaignReport", () => {
           completed: false,
           gaveFeedback: false,
           replied: false,
+          bounceReason: null,
         },
       ]),
     ).toEqual({
@@ -23,6 +42,7 @@ describe("summarizeCampaignReport", () => {
       completed: 0,
       feedback: 0,
       replied: 0,
+      bounced: 0,
     });
   });
 
@@ -37,6 +57,7 @@ describe("summarizeCampaignReport", () => {
           completed: true,
           gaveFeedback: true,
           replied: false,
+          bounceReason: null,
         },
         {
           state: "sent",
@@ -46,6 +67,7 @@ describe("summarizeCampaignReport", () => {
           completed: false,
           gaveFeedback: false,
           replied: true,
+          bounceReason: null,
         },
         {
           state: "failed",
@@ -55,6 +77,7 @@ describe("summarizeCampaignReport", () => {
           completed: true,
           gaveFeedback: true,
           replied: true,
+          bounceReason: null,
         },
       ]),
     ).toEqual({
@@ -65,6 +88,7 @@ describe("summarizeCampaignReport", () => {
       completed: 1,
       feedback: 1,
       replied: 1,
+      bounced: 0,
     });
   });
 
@@ -77,6 +101,7 @@ describe("summarizeCampaignReport", () => {
       completed: 0,
       feedback: 0,
       replied: 0,
+      bounced: 0,
     });
   });
 });

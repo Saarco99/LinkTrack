@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { PageTitle } from "@/components/page-title";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +25,7 @@ import {
 import { markMessageSentAction, reopenMessageAction } from "../campaigns/actions";
 
 const stateSchema = z.enum(MESSAGE_STATES);
-const resultSchema = z.enum(["not_opened", "played", "replied", "needs_attention"]);
+const resultSchema = z.enum(["not_opened", "played", "replied", "needs_attention", "bounced"]);
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -158,11 +159,13 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
             className="h-10 border bg-background px-2"
           >
             <option value="">{t("filters.allResults")}</option>
-            {(["not_opened", "played", "replied", "needs_attention"] as const).map((result) => (
-              <option key={result} value={result}>
-                {t(`results.${result}`)}
-              </option>
-            ))}
+            {(["not_opened", "played", "replied", "needs_attention", "bounced"] as const).map(
+              (result) => (
+                <option key={result} value={result}>
+                  {t(`results.${result}`)}
+                </option>
+              ),
+            )}
           </select>
         </label>
         <input type="hidden" name="page" value="1" />
@@ -295,11 +298,17 @@ async function SentMessageCard({
             {t(`channels.${row.channel}`)}
           </p>
         </div>
-        <Badge
-          variant={needsAttention ? "destructive" : row.state === "sent" ? "success" : "secondary"}
-        >
-          {t(`states.${stateKey}`)}
-        </Badge>
+        {row.bounceReason ? (
+          <BounceBadge />
+        ) : (
+          <Badge
+            variant={
+              needsAttention ? "destructive" : row.state === "sent" ? "success" : "secondary"
+            }
+          >
+            {t(`states.${stateKey}`)}
+          </Badge>
+        )}
         <span className="text-sm text-muted-foreground">
           {row.sentAt
             ? format.dateTime(row.sentAt, { dateStyle: "medium", timeStyle: "short" })
@@ -341,11 +350,18 @@ async function SentMessageCard({
         </Result>
       </dl>
 
+      {row.bounceReason ? (
+        <div className="border-t border-border pt-3">
+          <BounceReasonText reason={row.bounceReason} contactId={row.contactId} />
+        </div>
+      ) : null}
       {needsAttention ? (
         <div className="flex flex-col gap-2 border-t border-border pt-3">
-          <p className="text-sm text-destructive">
-            <FailureReason code={row.errorCode} />
-          </p>
+          {row.bounceReason ? null : (
+            <p className="text-sm text-destructive">
+              <FailureReason code={row.errorCode} />
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {row.errorCode === "delivery_unknown" ? (
               <form action={markMessageSentAction.bind(null, row.id)}>

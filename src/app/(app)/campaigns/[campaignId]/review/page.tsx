@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import type { DeliveryFailureCode } from "@/server/channels/types";
@@ -131,6 +132,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       item.recipient.state === "draft" &&
       item.preview !== null &&
       item.recipient.notContactable === null &&
+      !item.recipient.addressBounced &&
       (item.recipient.channel !== "email" ||
         (item.recipient.subject !== null && item.recipient.toAddress !== null)),
   );
@@ -274,6 +276,7 @@ async function MessageCard({
         <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
           {tStates(recipient.state)}
         </Badge>
+        {recipient.bounce ? <BounceBadge /> : null}
         {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
         {recipient.sentAt ? (
           <span className="text-sm text-muted-foreground">
@@ -301,6 +304,12 @@ async function MessageCard({
           ) : null}
         </div>
       ) : null}
+      {recipient.bounce ? (
+        <BounceReasonText reason={recipient.bounce.reason} contactId={recipient.contactId} />
+      ) : null}
+      {recipient.addressBounced && isDraft ? (
+        <p className="text-sm text-destructive">{t("addressBounced")}</p>
+      ) : null}
       {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
         <p className="text-sm text-destructive">
           {t(`notContactable.${recipient.notContactable}`)}
@@ -317,7 +326,7 @@ async function MessageCard({
         </p>
       ) : null}
       {problem ? <ProblemList problem={problem} /> : null}
-      {recipient.errorCode && recipient.state !== "sent" ? (
+      {recipient.errorCode && recipient.state !== "sent" && !recipient.bounce ? (
         <p className="text-sm text-destructive">
           <FailureText code={recipient.errorCode} />
         </p>
@@ -370,7 +379,10 @@ async function MessageCard({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        {isDraft && preview !== null && recipient.notContactable === null ? (
+        {isDraft &&
+        preview !== null &&
+        recipient.notContactable === null &&
+        !recipient.addressBounced ? (
           <form action={approveMessagesAction.bind(null, campaignId)}>
             <input type="hidden" name="messageId" value={recipient.messageId} />
             <Button
@@ -493,6 +505,7 @@ const DELIVERY_FAILURES = new Set<string>([
   "unexpected",
 ] satisfies DeliveryFailureCode[]);
 const OWN_FAILURES = new Set([
+  "address_bounced",
   "delivery_unknown",
   "link_revoked",
   "link_expired",
@@ -509,6 +522,7 @@ async function FailureText({ code }: { code: string }) {
   if (OWN_FAILURES.has(code)) {
     return t(
       code as
+        | "address_bounced"
         | "delivery_unknown"
         | "link_revoked"
         | "link_expired"

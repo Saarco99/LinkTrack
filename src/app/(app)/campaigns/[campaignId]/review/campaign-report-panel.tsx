@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -15,7 +16,7 @@ export async function CampaignReportPanel({
   messages: readonly CampaignReportOutcome[];
 }) {
   const counts = summarizeCampaignReport(messages);
-  if (counts.sent === 0) return null;
+  if (counts.sent === 0 && counts.bounced === 0) return null;
   const t = await getTranslations("campaigns.review.report");
 
   return (
@@ -38,35 +39,48 @@ export async function CampaignReportPanel({
           {t("downloadCsv")}
         </a>
       </header>
-      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {STAGES.map((stage) => {
-          const value = counts[stage];
-          const percent = Math.round((value / counts.sent) * 100);
-          return (
-            <li key={stage} className="pixel-box flex flex-col gap-2 border p-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm">{t(`stages.${stage}`)}</span>
-                <span className="font-pixel text-lg">
-                  {value} <span className="text-xs text-muted-foreground">({percent}%)</span>
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label={t(`stages.${stage}`)}
-                aria-valuemin={0}
-                aria-valuemax={counts.sent}
-                aria-valuenow={value}
-                className="h-2 overflow-hidden bg-muted"
-              >
+      {counts.bounced > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-destructive">
+          {t("bounced", { count: counts.bounced })}
+          <Link
+            href={`/sent?campaign=${campaignId}&result=bounced`}
+            className="font-medium underline underline-offset-4"
+          >
+            {t("seeBounced")}
+          </Link>
+        </p>
+      ) : null}
+      {counts.sent === 0 ? null : (
+        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {STAGES.map((stage) => {
+            const value = counts[stage];
+            const percent = Math.round((value / counts.sent) * 100);
+            return (
+              <li key={stage} className="pixel-box flex flex-col gap-2 border p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm">{t(`stages.${stage}`)}</span>
+                  <span className="font-pixel text-lg">
+                    {value} <span className="text-xs text-muted-foreground">({percent}%)</span>
+                  </span>
+                </div>
                 <div
-                  className="h-full bg-signal transition-[width]"
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                  role="progressbar"
+                  aria-label={t(`stages.${stage}`)}
+                  aria-valuemin={0}
+                  aria-valuemax={counts.sent}
+                  aria-valuenow={value}
+                  className="h-2 overflow-hidden bg-muted"
+                >
+                  <div
+                    className="h-full bg-signal transition-[width]"
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {counts.wentToSoundCloud > 0 ? (
         <p className="text-sm text-muted-foreground">
           {t("wentToSoundCloud", { count: counts.wentToSoundCloud })}

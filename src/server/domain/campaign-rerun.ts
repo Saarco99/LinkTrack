@@ -17,6 +17,8 @@ export const RERUN_SKIP_REASONS = [
   "removed",
   /** The contact no longer has an address on that channel. */
   "no_address",
+  /** An email to the contact's address came back: it does not exist. */
+  "email_bounced",
 ] as const;
 export type RerunSkipReason = (typeof RERUN_SKIP_REASONS)[number];
 
@@ -36,6 +38,8 @@ export interface RerunSourceRecipient {
     optedOut: boolean;
     /** The contact's current address on this recipient's channel. */
     address: string | null;
+    /** Email only: an earlier email showed this address does not exist. */
+    addressBounced?: boolean;
   } | null;
 }
 
@@ -63,7 +67,7 @@ const RECEIVED_STATES: ReadonlySet<MessageState> = new Set([
 ]);
 
 export function emptySkipCounts(): RerunSkipCounts {
-  return { opted_out: 0, do_not_contact: 0, removed: 0, no_address: 0 };
+  return { opted_out: 0, do_not_contact: 0, removed: 0, no_address: 0, email_bounced: 0 };
 }
 
 function skipReason(recipient: RerunSourceRecipient): RerunSkipReason | null {
@@ -73,6 +77,7 @@ function skipReason(recipient: RerunSourceRecipient): RerunSkipReason | null {
   if (contact.optedOut) return "opted_out";
   if (contact.doNotContact) return "do_not_contact";
   if (!contact.address) return "no_address";
+  if (recipient.channel === "email" && contact.addressBounced) return "email_bounced";
   return null;
 }
 
@@ -133,6 +138,7 @@ const SKIP_PARAMS: Record<RerunSkipReason, string> = {
   do_not_contact: "doNotContact",
   removed: "removed",
   no_address: "noAddress",
+  email_bounced: "emailBounced",
 };
 
 export function rerunNoticeParams(notice: RerunNotice): string {

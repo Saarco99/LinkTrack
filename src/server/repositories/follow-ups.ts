@@ -75,7 +75,8 @@ const eligibleToDraft = (executor: Executor, now: Date) =>
     isNull(campaign.archivedAt),
     isNull(contact.archivedAt),
     eq(contact.doNotContact, false),
-    isNull(contact.emailBouncedAt),
+    // Only email is held back by an address that does not exist.
+    sql`not (${campaignRecipient.channel} = 'email' and ${contact.emailBouncedAt} is not null)`,
     sql`btrim(${contact.name}) <> ''`,
     sql`not ${hasReply(executor)}`,
     sql`not ${hasFollowUp(executor)}`,

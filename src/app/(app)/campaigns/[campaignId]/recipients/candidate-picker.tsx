@@ -162,6 +162,7 @@ export function CandidatePicker({
                   <span className="text-muted-foreground">{t("sendBy")}</span>
                   {shown.map((channel) => {
                     const added = candidate.channels[channel] === "already_added";
+                    const bounced = candidate.channels[channel] === "address_bounced";
                     const channelId = `${id}-${channel}`;
                     return (
                       <span key={channel} className="flex items-center gap-1.5">
@@ -171,20 +172,24 @@ export function CandidatePicker({
                           name="recipient"
                           value={`${candidate.contactId}:${channel}`}
                           className="size-4 accent-primary"
-                          disabled={added}
-                          checked={added || picks.includes(channel)}
+                          disabled={added || bounced}
+                          checked={added || (!bounced && picks.includes(channel))}
                           onChange={(event) =>
                             toggleChannel(candidate.contactId, channel, event.target.checked)
                           }
                           aria-label={t("channelFor", {
-                            channel: tChannels(channel),
+                            channel: bounced
+                              ? t("channelBounced", { channel: tChannels(channel) })
+                              : tChannels(channel),
                             name: candidate.name,
                           })}
                         />
                         <label htmlFor={channelId} aria-hidden>
                           {added
                             ? t("channelAdded", { channel: tChannels(channel) })
-                            : tChannels(channel)}
+                            : bounced
+                              ? t("channelBounced", { channel: tChannels(channel) })
+                              : tChannels(channel)}
                         </label>
                       </span>
                     );

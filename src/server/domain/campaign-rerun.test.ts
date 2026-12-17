@@ -55,7 +55,13 @@ describe("planCampaignRerun", () => {
         address: "https://soundcloud.com/ines-example",
       },
     ]);
-    expect(plan.skipped).toEqual({ opted_out: 0, do_not_contact: 0, removed: 0, no_address: 0 });
+    expect(plan.skipped).toEqual({
+      opted_out: 0,
+      do_not_contact: 0,
+      removed: 0,
+      no_address: 0,
+      email_bounced: 0,
+    });
   });
 
   it("skips opted-out, do-not-contact, removed and unreachable recipients, with the reason", () => {
@@ -71,9 +77,23 @@ describe("planCampaignRerun", () => {
       recipient({ recipientId: "e", contactId: "e", contact: { archived: true } }),
       recipient({ recipientId: "f", contactId: "f", contact: { address: null } }),
       recipient({ recipientId: "g", contactId: "g" }),
+      recipient({ recipientId: "h", contactId: "h", contact: { addressBounced: true } }),
+      // A bounced email address does not hold back another channel.
+      recipient({
+        recipientId: "i",
+        contactId: "h",
+        channel: "soundcloud",
+        contact: { address: "https://soundcloud.com/kai-example", addressBounced: true },
+      }),
     ]);
-    expect(plan.carried.map((entry) => entry.recipientId)).toEqual(["g"]);
-    expect(plan.skipped).toEqual({ opted_out: 2, do_not_contact: 1, removed: 2, no_address: 1 });
+    expect(plan.carried.map((entry) => entry.recipientId)).toEqual(["g", "i"]);
+    expect(plan.skipped).toEqual({
+      opted_out: 2,
+      do_not_contact: 1,
+      removed: 2,
+      no_address: 1,
+      email_bounced: 1,
+    });
   });
 
   it("counts each contact who already got the track once, across channels", () => {
@@ -130,10 +150,10 @@ describe("rerun notice", () => {
   it("round-trips through the URL, leaving out empty reasons", () => {
     const notice = {
       copied: 3,
-      skipped: { opted_out: 1, do_not_contact: 0, removed: 2, no_address: 0 },
+      skipped: { opted_out: 1, do_not_contact: 0, removed: 2, no_address: 0, email_bounced: 1 },
     };
     const query = rerunNoticeParams(notice);
-    expect(query).toBe("again=3&optedOut=1&removed=2");
+    expect(query).toBe("again=3&optedOut=1&removed=2&emailBounced=1");
     expect(parseRerunNotice(Object.fromEntries(new URLSearchParams(query)))).toEqual(notice);
   });
 
@@ -143,7 +163,7 @@ describe("rerun notice", () => {
     expect(parseRerunNotice({ again: "2", optedOut: "-1" })).toBeNull();
     expect(parseRerunNotice({ again: ["2", "9"] })).toEqual({
       copied: 2,
-      skipped: { opted_out: 0, do_not_contact: 0, removed: 0, no_address: 0 },
+      skipped: { opted_out: 0, do_not_contact: 0, removed: 0, no_address: 0, email_bounced: 0 },
     });
   });
 });

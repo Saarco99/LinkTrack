@@ -1,10 +1,25 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { campaignRecipient, contact, message } from "@/server/db/schema";
 import type { Bounce } from "@/server/domain/bounces";
 import { discardFollowUpDrafts } from "./follow-ups";
 import type { Executor } from "./messages";
+
+/**
+ * Whether an email message goes to the contact's address while that address
+ * is flagged as not existing (an earlier hard bounce). The query must join
+ * `message`, `campaignRecipient` and (left) `contact`. A changed address
+ * clears the flag, so only the address that bounced is held back.
+ */
+export function addressBounced(): SQL<boolean> {
+  return sql<boolean>`coalesce(
+    ${campaignRecipient.channel} = 'email'
+      and ${contact.emailBouncedAt} is not null
+      and ${contact.emailNormalized} = lower(${message.toAddress}),
+    false
+  )`;
+}
 
 /**
  * Records a hard bounce on a message, apart from its send state (ADR-0003
