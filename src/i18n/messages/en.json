@@ -975,7 +975,40 @@
       "unsafe_values": "These values cannot go into an email: {fields}.",
       "soundcloud_link_unavailable": "{field} needs a SoundCloud link on this track. Add one on the track's page, or remove the field."
     },
+    "runAgain": {
+      "button": "Run again",
+      "title": "Run this campaign again?",
+      "whatHappens": "This makes a new copy of “{name}” with the same track, message and people, on the same channels. Everyone gets a new private link.",
+      "alreadyReceived": "{count, plural, one {# person on it already got this track.} other {# people on it already got this track.}} Their messages will say so when you review them.",
+      "skipped": {
+        "opted_out": "{count, plural, one {# person is left out: they opted out.} other {# people are left out: they opted out.}}",
+        "do_not_contact": "{count, plural, one {# person is left out: marked do not contact.} other {# people are left out: marked do not contact.}}",
+        "removed": "{count, plural, one {# person is left out: no longer in your contacts.} other {# people are left out: no longer in your contacts.}}",
+        "no_address": "{count, plural, one {# person is left out: their address for that channel was removed.} other {# people are left out: their address for that channel was removed.}}"
+      },
+      "nothingSent": "Nothing is sent now. You will check all {count, plural, one {# message} other {# messages}} and approve them first.",
+      "nobodyLeft": "Nobody on this campaign can get it again, so there is nothing to copy.",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "confirmTitle": "Are you sure?",
+      "confirmText": "Make a new draft copy of “{name}” for {count, plural, one {# person} other {# people}}? Nothing is sent until you approve it.",
+      "confirm": "Yes, make the copy",
+      "making": "Making the copy…",
+      "copyName": "{name} (again)",
+      "errors": {
+        "not_found": "This campaign no longer exists.",
+        "not_sent": "Nothing from this campaign was sent yet, so there is nothing to run again.",
+        "track_archived": "The track of this campaign is archived. Restore it first.",
+        "nobody_left": "Nobody on this campaign can get it again."
+      },
+      "notice": {
+        "title": "This is a new copy. Nothing has been sent.",
+        "copied": "{count, plural, one {# message is waiting for you.} other {# messages are waiting for you.}} Check each one, then approve it when you are ready."
+      }
+    },
     "review": {
+      "receivedWarning": "Already got this track by {channel} on {date}.",
+      "onItsWayWarning": "This track is already on its way to them by {channel}.",
       "noRecipients": "This campaign has no recipients yet.",
       "addRecipients": "Add recipients",
       "noMessage": "The message is not written yet.",

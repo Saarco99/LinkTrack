@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -14,6 +14,12 @@ import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
 import { inboxCheckTemplate } from "@/server/domain/deliverability";
 import { detectProvider } from "@/server/domain/email-providers";
+import {
+  parseRerunNotice,
+  RERUN_SKIP_REASONS,
+  type RerunNotice,
+} from "@/server/domain/campaign-rerun";
+import type { TrackDelivery } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
@@ -26,6 +32,7 @@ import {
   type CampaignDetails,
   getCampaign,
   listCampaignRecipients,
+  listReceivedTrack,
   renderProblemFor,
   type CampaignRecipientView,
   type RenderProblem,
@@ -52,19 +59,22 @@ interface ReviewItem {
   problem: RenderProblem | null;
 }
 
-async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/review">, "params">) {
-  const [{ campaignId }, { membership }, t] = await Promise.all([
+async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campaignId]/review">) {
+  const [{ campaignId }, query, { membership }, t] = await Promise.all([
     params,
+    searchParams,
     requireMember(),
     getTranslations("campaigns.review"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const workspaceId = membership.workspaceId;
-  const [campaign, recipients, report] = await Promise.all([
+  const [campaign, recipients, report, received] = await Promise.all([
     getCampaign(workspaceId, campaignId),
     listCampaignRecipients(workspaceId, campaignId),
     getCampaignReport(workspaceId, campaignId),
+    listReceivedTrack(workspaceId, campaignId),
   ]);
+  const rerunNotice = parseRerunNotice(query);
   if (!campaign || !report) notFound();
 
   const appUrl = env().APP_URL;
@@ -150,6 +160,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
 
   return (
     <div className="flex flex-col gap-6">
+      {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-4 pixel-box border p-4">
         <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
         {/* Only the messages shown on this page are approved, never drafts
@@ -188,6 +199,9 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
           <li key={item.recipient.messageId}>
             <MessageCard
               item={item}
+              received={
+                item.recipient.contactId ? (received.get(item.recipient.contactId) ?? null) : null
+              }
               campaignId={campaignId}
               timeZone={campaign.timeZone}
               template={{ subject: campaign.subjectTemplate ?? "", body: campaign.bodyTemplate }}
@@ -203,6 +217,7 @@ async function ReviewStep({ params }: Pick<PageProps<"/campaigns/[campaignId]/re
 
 async function MessageCard({
   item,
+  received,
   campaignId,
   timeZone,
   template,
@@ -210,6 +225,8 @@ async function MessageCard({
   soundcloudLink,
 }: {
   item: ReviewItem;
+  /** What this contact already got of the track, shown as a warning on a draft. */
+  received: TrackDelivery | null;
   campaignId: string;
   timeZone: string;
   /** The shared message, as the editor's start for a draft that has no text. */
@@ -282,6 +299,16 @@ async function MessageCard({
       {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
         <p className="text-sm text-destructive">
           {t(`notContactable.${recipient.notContactable}`)}
+        </p>
+      ) : null}
+      {isDraft && received ? (
+        <p className="text-sm font-medium text-signal">
+          {received.sentAt
+            ? t("receivedWarning", {
+                channel: tChannels(received.channel),
+                date: format.dateTime(received.sentAt, { dateStyle: "medium" }),
+              })
+            : t("onItsWayWarning", { channel: tChannels(received.channel) })}
         </p>
       ) : null}
       {problem ? <ProblemList problem={problem} /> : null}
@@ -424,6 +451,23 @@ async function MessageCard({
   );
 }
 
+/** Shown on the review step of a campaign that "Run again" just made. */
+async function RerunNoticeBox({ notice }: { notice: RerunNotice }) {
+  const t = await getTranslations("campaigns.runAgain");
+  const skipped = RERUN_SKIP_REASONS.filter((reason) => notice.skipped[reason] > 0);
+  return (
+    <Alert role="status" className="border-2 border-signal">
+      <AlertTitle className="font-pixel text-base">{t("notice.title")}</AlertTitle>
+      <AlertDescription className="flex flex-col gap-1">
+        <span>{t("notice.copied", { count: notice.copied })}</span>
+        {skipped.map((reason) => (
+          <span key={reason}>{t(`skipped.${reason}`, { count: notice.skipped[reason] })}</span>
+        ))}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 const DELIVERY_FAILURES = new Set<string>([
   "host_not_found",
   "unreachable",
@@ -560,11 +604,14 @@ async function accountProblem(code: string | null): Promise<string> {
   );
 }
 
-export default async function ReviewPage({ params }: PageProps<"/campaigns/[campaignId]/review">) {
+export default async function ReviewPage({
+  params,
+  searchParams,
+}: PageProps<"/campaigns/[campaignId]/review">) {
   const t = await getTranslations("common");
   return (
     <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
-      <ReviewStep params={params} />
+      <ReviewStep params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

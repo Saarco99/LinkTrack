@@ -839,6 +839,38 @@ export async function listCampaignRecipients(
   }));
 }
 
+/**
+ * What each recipient of a campaign already got of its track: a warning on
+ * their drafts in review, such as in a campaign that was run again.
+ */
+export async function listReceivedTrack(
+  workspaceId: string,
+  campaignId: string,
+): Promise<Map<string, TrackDelivery>> {
+  const database = db();
+  const [campaignRow] = await database
+    .select({ trackId: campaign.trackId })
+    .from(campaign)
+    .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+  if (!campaignRow) return new Map();
+  const recipients = await database
+    .selectDistinct({ contactId: campaignRecipient.contactId })
+    .from(campaignRecipient)
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaignRecipient.campaignId, campaignId),
+        isNotNull(campaignRecipient.contactId),
+      ),
+    );
+  return receivedTrackOf(
+    database,
+    workspaceId,
+    campaignRow.trackId,
+    recipients.flatMap((row) => (row.contactId ? [row.contactId] : [])),
+  );
+}
+
 async function latestReplies(
   workspaceId: string,
   messageIds: readonly string[],

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
@@ -28,6 +29,9 @@ import {
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
+import { runCampaignAgain } from "@/server/services/campaign-rerun";
+import { rerunNoticeParams } from "@/server/domain/campaign-rerun";
+import type { RunAgainState } from "./run-again-state";
 import type { TemplateState } from "./template-state";
 
 // Bound ids come back from the browser, so they are checked like any input.
@@ -232,4 +236,20 @@ export async function markRepliedAction(messageId: string): Promise<void> {
   if (!idSchema.safeParse(messageId).success) return;
   await recordManualReply(membership.workspaceId, messageId);
   refresh();
+}
+
+/**
+ * "Run again", after the artist confirmed twice: makes a new draft copy and
+ * opens its review step. Nothing is sent; every message needs approval.
+ */
+export async function runCampaignAgainAction(campaignId: string): Promise<RunAgainState> {
+  const { user, membership } = await requireMember();
+  if (!idSchema.safeParse(campaignId).success) return { status: "error", reason: "not_found" };
+  const t = await getTranslations("campaigns.runAgain");
+  const result = await runCampaignAgain(membership.workspaceId, campaignId, {
+    actorUserId: user.id,
+    formatName: (name) => t("copyName", { name }),
+  });
+  if (!result.ok) return { status: "error", reason: result.error };
+  redirect(`/campaigns/${result.id}/review?${rerunNoticeParams(result)}`);
 }
