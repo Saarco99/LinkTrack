@@ -1764,7 +1764,7 @@
     },
     "content": {
       "heading": "What you add",
-      "body": "Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them."
+      "body": "Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them. Your artist profile (name, picture, bio and links) also shows on the listening pages you send. A profile picture is stored without the camera details or location a photo can carry."
     },
     "recipients": {
       "heading": "People you send music to",
