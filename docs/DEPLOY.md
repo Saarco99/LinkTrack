@@ -37,7 +37,20 @@ It can take a few minutes to an hour to work.
 
 ## 3. Install LinkTrack
 
-Click **SSH** next to the VM in the console, then run:
+Click **SSH** next to the VM in the console. Some images come without git, so install it first:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git
+```
+
+If the repository is **private**, give the VM a read-only deploy key: run the two lines below, copy the line that starts with `ssh-ed25519`, and add it on GitHub under the repository's **Settings → Deploy keys → Add deploy key** (leave **Allow write access** unticked).
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -C linktrack-vm
+cat ~/.ssh/id_ed25519.pub
+```
+
+Then download LinkTrack and install it. For a private repository use `git@github.com:Saarco99/LinkTrack.git` as the address, and answer `yes` when SSH asks about github.com.
 
 ```bash
 git clone https://github.com/Saarco99/LinkTrack.git
