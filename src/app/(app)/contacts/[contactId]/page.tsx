@@ -136,6 +136,8 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
       case "downloaded":
       case "replied":
         return t(item.kind);
+      case "went_to_soundcloud":
+        return t("wentToSoundCloud");
       case "listen_depth":
         return item.depthPercent === 100
           ? t("listenedToEnd")

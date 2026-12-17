@@ -85,12 +85,17 @@ describe("daily digest repository", () => {
       listenLinkId: link.id,
       startedAt: eventAt,
     });
-    await db().insert(listenEvent).values({
-      workspaceId,
-      listenSessionId: returnSessionId,
-      type: "page_view",
-      createdAt: eventAt,
-    });
+    await db()
+      .insert(listenEvent)
+      .values([
+        { workspaceId, listenSessionId: returnSessionId, type: "page_view", createdAt: eventAt },
+        {
+          workspaceId,
+          listenSessionId: returnSessionId,
+          type: "soundcloud_open",
+          createdAt: eventAt,
+        },
+      ]);
     // Feedback given the day before and only edited in the window is not new.
     await db()
       .insert(feedback)
@@ -132,6 +137,30 @@ describe("daily digest repository", () => {
       createdAt: eventAt,
       updatedAt: eventAt,
     });
+    // A press on the SoundCloud link alone is an open, never a play.
+    const [thirdRecipient] = await db()
+      .insert(campaignRecipient)
+      .values({ workspaceId, campaignId: campaignRow.id, channel: "email" })
+      .returning({ id: campaignRecipient.id });
+    if (!thirdRecipient) throw new Error("recipient insert returned no row");
+    const [thirdLink] = await db()
+      .insert(listenLink)
+      .values({ workspaceId, campaignRecipientId: thirdRecipient.id })
+      .returning({ id: listenLink.id });
+    if (!thirdLink) throw new Error("listen link insert returned no row");
+    const thirdSessionId = randomUUID();
+    await db().insert(listenSession).values({
+      id: thirdSessionId,
+      workspaceId,
+      listenLinkId: thirdLink.id,
+      startedAt: eventAt,
+    });
+    await db().insert(listenEvent).values({
+      workspaceId,
+      listenSessionId: thirdSessionId,
+      type: "soundcloud_open",
+      createdAt: eventAt,
+    });
     const [sentMessage] = await db()
       .insert(message)
       .values({
@@ -150,13 +179,15 @@ describe("daily digest repository", () => {
     });
 
     await expect(getDailyDigestActivity(workspaceId, start, end)).resolves.toEqual({
-      opens: 2,
+      opens: 3,
+      soundcloud: 2,
       plays: 1,
       feedback: 1,
       replies: 1,
     });
     await expect(getDailyDigestActivity(otherWorkspaceId, start, end)).resolves.toEqual({
       opens: 0,
+      soundcloud: 0,
       plays: 0,
       feedback: 0,
       replies: 0,

@@ -36,7 +36,7 @@ export interface HomeActivity {
   messageId: string;
   contactName: string | null;
   trackTitle: string;
-  type: "opened" | "played" | "feedback" | "replied";
+  type: "opened" | "played" | "soundcloud" | "feedback" | "replied";
   happenedAt: Date;
 }
 
@@ -109,6 +109,19 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
   };
 }
 
+function activityType(event: string): HomeActivity["type"] {
+  switch (event) {
+    case "page_view":
+      return "opened";
+    case "play_start":
+      return "played";
+    case "soundcloud_open":
+      return "soundcloud";
+    default:
+      return "feedback";
+  }
+}
+
 /** The five most recent first-party listening events and replies in a workspace. */
 export async function listLatestActivity(workspaceId: string): Promise<HomeActivity[]> {
   const database = db();
@@ -175,7 +188,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
       .where(
         and(
           eq(listenEvent.workspaceId, workspaceId),
-          inArray(listenEvent.type, ["page_view", "play_start"]),
+          inArray(listenEvent.type, ["page_view", "play_start", "soundcloud_open"]),
         ),
       )
       .orderBy(desc(listenEvent.createdAt), desc(listenEvent.id))
@@ -283,12 +296,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
       messageId: row.messageId,
       contactName: row.contactName ?? row.snapshot,
       trackTitle: row.trackTitle,
-      type:
-        row.event === "page_view"
-          ? ("opened" as const)
-          : row.event === "play_start"
-            ? ("played" as const)
-            : ("feedback" as const),
+      type: activityType(row.event),
       happenedAt: row.happenedAt,
     })),
     ...feedbackRows.map((row) => ({

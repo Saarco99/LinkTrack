@@ -3,6 +3,8 @@ import type { MessageState } from "./message-state";
 export interface CampaignReportOutcome {
   state: MessageState;
   opened: boolean;
+  /** Pressed the SoundCloud link: part of "opened", never of "played". */
+  wentToSoundCloud: boolean;
   plays: number;
   completed: boolean;
   gaveFeedback: boolean;
@@ -12,6 +14,7 @@ export interface CampaignReportOutcome {
 export interface CampaignReportSummary {
   sent: number;
   opened: number;
+  wentToSoundCloud: number;
   played: number;
   completed: number;
   feedback: number;
@@ -25,6 +28,7 @@ export function summarizeCampaignReport(
   return {
     sent: sent.length,
     opened: sent.filter((message) => message.opened).length,
+    wentToSoundCloud: sent.filter((message) => message.wentToSoundCloud).length,
     played: sent.filter((message) => message.plays > 0).length,
     completed: sent.filter((message) => message.completed).length,
     feedback: sent.filter((message) => message.gaveFeedback).length,

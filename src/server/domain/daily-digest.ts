@@ -22,6 +22,8 @@ export function decideDailyDigestChange(input: {
 
 export interface DailyDigestActivity {
   opens: number;
+  /** Links whose SoundCloud link was pressed; these are opens too, never plays. */
+  soundcloud: number;
   plays: number;
   feedback: number;
   replies: number;

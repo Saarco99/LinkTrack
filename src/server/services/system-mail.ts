@@ -49,6 +49,8 @@ export interface DailyDigestEmail {
   name: string;
   date: string;
   opens: number;
+  /** Left out of the email when zero, so a digest without it reads as before. */
+  soundcloud: number;
   plays: number;
   feedback: number;
   replies: number;
@@ -99,6 +101,7 @@ export function composeDailyDigestEmail(email: DailyDigestEmail): {
       t("intro", { date }),
       "",
       t("opens", { count: email.opens }),
+      ...(email.soundcloud > 0 ? [t("soundcloud", { count: email.soundcloud })] : []),
       t("plays", { count: email.plays }),
       t("feedback", { count: email.feedback }),
       t("replies", { count: email.replies }),

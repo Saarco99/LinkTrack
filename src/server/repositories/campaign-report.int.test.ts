@@ -82,6 +82,7 @@ describe("campaign report repository", () => {
           state: "sent",
           sentAt,
           opened: true,
+          wentToSoundCloud: false,
           plays: 2,
           maxDepthPercent: 100,
           completed: true,
@@ -95,6 +96,7 @@ describe("campaign report repository", () => {
     expect(summarizeCampaignReport(report?.messages ?? [])).toEqual({
       sent: 1,
       opened: 1,
+      wentToSoundCloud: 0,
       played: 1,
       completed: 1,
       feedback: 1,

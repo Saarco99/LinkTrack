@@ -28,7 +28,7 @@ interface TimelineBase {
 export type ContactTimelineEntry = TimelineBase &
   (
     | { kind: "message_state"; state: MessageState }
-    | { kind: "opened" | "played" | "downloaded" }
+    | { kind: "opened" | "played" | "downloaded" | "went_to_soundcloud" }
     | { kind: "listen_depth"; depthPercent: number }
     | {
         kind: "feedback";
@@ -249,6 +249,7 @@ export async function getContactTimeline(
       if (row.type === "page_view") return [{ ...base, kind: "opened" }];
       if (row.type === "play_start") return [{ ...base, kind: "played" }];
       if (row.type === "download") return [{ ...base, kind: "downloaded" }];
+      if (row.type === "soundcloud_open") return [{ ...base, kind: "went_to_soundcloud" }];
       const depthPercent = depthForEvent(row.type);
       return depthPercent === null ? [] : [{ ...base, kind: "listen_depth", depthPercent }];
     }),

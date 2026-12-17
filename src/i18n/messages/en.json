@@ -150,7 +150,8 @@
         "opened": "opened their private link",
         "played": "played the track",
         "feedback": "left feedback",
-        "replied": "replied"
+        "replied": "replied",
+        "soundcloud": "went to SoundCloud"
       }
     },
     "queue": {
@@ -229,7 +230,9 @@
       "feedback": "Feedback",
       "reply": "Reply",
       "replied": "Replied",
-      "no": "—"
+      "no": "—",
+      "wentToSoundCloud": "Went to SoundCloud",
+      "wentToSoundCloudHint": "They pressed the SoundCloud link. Plays on SoundCloud are not counted here."
     },
     "willPlay": {
       "yes": "Will play",
@@ -773,7 +776,8 @@
         "yes": "They said they will play it",
         "maybe": "They might play it",
         "no": "They will not play it"
-      }
+      },
+      "wentToSoundCloud": "Went to SoundCloud"
     },
     "duplicates": {
       "title": "Possible duplicates",
@@ -1068,8 +1072,10 @@
             "yes": "Yes",
             "maybe": "Maybe",
             "no": "No"
-          }
-        }
+          },
+          "wentToSoundCloud": "Went to SoundCloud"
+        },
+        "wentToSoundCloud": "Went to SoundCloud: {count}"
       },
       "assisted": {
         "heading": "Send by hand",
@@ -1328,6 +1334,7 @@
     "greeting": "Hi {name},",
     "intro": "Here's what happened on your listening pages yesterday ({date}):",
     "opens": "Link opens: {count}",
+    "soundcloud": "Went to SoundCloud: {count}",
     "plays": "Plays: {count}",
     "feedback": "Feedback: {count}",
     "replies": "Replies: {count}",

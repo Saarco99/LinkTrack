@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, countDistinct, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, countDistinct, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   auditLog,
@@ -131,8 +131,9 @@ export async function finishDailyDigest(
  * The digest passes one whole UTC day (midnight to midnight UTC, whatever the
  * workspace's timezone), so the totals match the date the email names.
  *
- * - opens: listening links opened that day, each link once however often
- *   the recipient came back;
+ * - opens: listening links opened that day (the page, or the SoundCloud
+ *   link), each link once however often the recipient came back;
+ * - soundcloud: links whose SoundCloud link was pressed that day, each once;
  * - plays: listening sessions that started playing (one per session);
  * - feedback: feedback first given that day (a later edit is not new);
  * - replies: replies received that day.
@@ -143,7 +144,7 @@ export async function getDailyDigestActivity(
   end: Date,
 ): Promise<DailyDigestActivity> {
   const database = db();
-  const [[opened], plays, feedbackCount, replies] = await Promise.all([
+  const linksWith = (types: ("page_view" | "soundcloud_open")[]) =>
     database
       .select({ links: countDistinct(listenSession.listenLinkId) })
       .from(listenEvent)
@@ -157,11 +158,14 @@ export async function getDailyDigestActivity(
       .where(
         and(
           eq(listenEvent.workspaceId, workspaceId),
-          eq(listenEvent.type, "page_view"),
+          inArray(listenEvent.type, types),
           gte(listenEvent.createdAt, start),
           lt(listenEvent.createdAt, end),
         ),
-      ),
+      );
+  const [[opened], [soundcloud], plays, feedbackCount, replies] = await Promise.all([
+    linksWith(["page_view", "soundcloud_open"]),
+    linksWith(["soundcloud_open"]),
     database.$count(
       listenEvent,
       and(
@@ -188,5 +192,11 @@ export async function getDailyDigestActivity(
       ),
     ),
   ]);
-  return { opens: opened?.links ?? 0, plays, feedback: feedbackCount, replies };
+  return {
+    opens: opened?.links ?? 0,
+    soundcloud: soundcloud?.links ?? 0,
+    plays,
+    feedback: feedbackCount,
+    replies,
+  };
 }

@@ -88,6 +88,8 @@ export interface SentMessageRow {
   state: MessageState;
   sentAt: Date | null;
   firstViewedAt: Date | null;
+  /** First press on the SoundCloud link: an open, never a play. */
+  soundcloudOpenedAt: Date | null;
   plays: number;
   maxDepthPercent: number;
   completedAt: Date | null;
@@ -214,6 +216,7 @@ export async function listSentMessages(
       state: message.state,
       sentAt: message.sentAt,
       firstViewedAt: listenLink.firstViewedAt,
+      soundcloudOpenedAt: listenLink.soundcloudOpenedAt,
       plays: sql<number>`coalesce(${listenLink.plays}, 0)`,
       maxDepthPercent: sql<number>`coalesce(${listenLink.maxDepthPercent}, 0)`,
       completedAt: listenLink.completedAt,

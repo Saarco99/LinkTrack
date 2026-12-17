@@ -11,7 +11,18 @@ import { encrypt } from "@/server/crypto/encryption";
 import { signListenSession } from "@/server/crypto/listening";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
-import { listenEvent, listenLink, listenSession, trackAsset } from "@/server/db/schema";
+import {
+  campaignRecipient,
+  listenEvent,
+  listenLink,
+  listenSession,
+  message,
+  trackAsset,
+} from "@/server/db/schema";
+import { getCampaignReport } from "@/server/repositories/campaign-report";
+import { getContactTimeline } from "@/server/repositories/contact-timeline";
+import { listLatestActivity } from "@/server/repositories/home";
+import { listSentMessages } from "@/server/repositories/sent";
 import {
   acceptBeacon,
   loadListeningPage,
@@ -199,5 +210,47 @@ describe("the SoundCloud hand-off", () => {
         urlDisplay: "redacted",
       });
     expect(await press(fixture.token, sid)).toMatchObject({ url: SOUNDCLOUD_SECRET_URL });
+  });
+
+  it('shows as "Went to SoundCloud" with no play on every screen', async () => {
+    const fixture = await createListenFixture(SOUNDCLOUD);
+    const { workspaceId } = fixture;
+    const [recipient] = await db()
+      .select({ contactId: campaignRecipient.contactId })
+      .from(campaignRecipient)
+      .where(eq(campaignRecipient.id, fixture.recipientId));
+    if (!recipient?.contactId) throw new Error("fixture has no contact");
+    await db()
+      .insert(message)
+      .values({
+        workspaceId,
+        campaignRecipientId: fixture.recipientId,
+        state: "sent",
+        sentAt: new Date(Date.now() - 60_000),
+      });
+    const sid = signListenSession(fixture.linkId, new Date(Date.now() - 1000));
+    expect(await press(fixture.token, sid)).toMatchObject({ recorded: true });
+
+    const { rows } = await listSentMessages(workspaceId, { page: 1 });
+    expect(rows[0]).toMatchObject({ plays: 0, maxDepthPercent: 0, completedAt: null });
+    expect(rows[0]?.firstViewedAt).toBeInstanceOf(Date);
+    expect(rows[0]?.soundcloudOpenedAt).toBeInstanceOf(Date);
+
+    const report = await getCampaignReport(workspaceId, fixture.campaignId);
+    expect(report?.messages[0]).toMatchObject({
+      opened: true,
+      wentToSoundCloud: true,
+      plays: 0,
+      maxDepthPercent: 0,
+      completed: false,
+    });
+
+    const timeline = await getContactTimeline(workspaceId, recipient.contactId);
+    expect(
+      timeline.filter((item) => item.kind !== "message_state").map((item) => item.kind),
+    ).toEqual(["went_to_soundcloud"]);
+    expect((await listLatestActivity(workspaceId)).map((item) => item.type)).toEqual([
+      "soundcloud",
+    ]);
   });
 });

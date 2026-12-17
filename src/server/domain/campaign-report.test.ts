@@ -2,12 +2,37 @@ import { describe, expect, it } from "vitest";
 import { campaignReportCsv, summarizeCampaignReport } from "./campaign-report";
 
 describe("summarizeCampaignReport", () => {
+  it("counts a press on the SoundCloud link as an open, never as a play", () => {
+    expect(
+      summarizeCampaignReport([
+        {
+          state: "sent",
+          opened: true,
+          wentToSoundCloud: true,
+          plays: 0,
+          completed: false,
+          gaveFeedback: false,
+          replied: false,
+        },
+      ]),
+    ).toEqual({
+      sent: 1,
+      opened: 1,
+      wentToSoundCloud: 1,
+      played: 0,
+      completed: 0,
+      feedback: 0,
+      replied: 0,
+    });
+  });
+
   it("counts each sent message at the funnel stages it reached", () => {
     expect(
       summarizeCampaignReport([
         {
           state: "sent",
           opened: true,
+          wentToSoundCloud: false,
           plays: 2,
           completed: true,
           gaveFeedback: true,
@@ -16,6 +41,7 @@ describe("summarizeCampaignReport", () => {
         {
           state: "sent",
           opened: true,
+          wentToSoundCloud: false,
           plays: 0,
           completed: false,
           gaveFeedback: false,
@@ -24,6 +50,7 @@ describe("summarizeCampaignReport", () => {
         {
           state: "failed",
           opened: true,
+          wentToSoundCloud: false,
           plays: 1,
           completed: true,
           gaveFeedback: true,
@@ -33,6 +60,7 @@ describe("summarizeCampaignReport", () => {
     ).toEqual({
       sent: 2,
       opened: 2,
+      wentToSoundCloud: 0,
       played: 1,
       completed: 1,
       feedback: 1,
@@ -44,6 +72,7 @@ describe("summarizeCampaignReport", () => {
     expect(summarizeCampaignReport([])).toEqual({
       sent: 0,
       opened: 0,
+      wentToSoundCloud: 0,
       played: 0,
       completed: 0,
       feedback: 0,

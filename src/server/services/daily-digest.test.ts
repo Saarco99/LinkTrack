@@ -41,6 +41,7 @@ describe("sendDailyDigests", () => {
     ]);
     vi.mocked(getDailyDigestActivity).mockResolvedValue({
       opens: 3,
+      soundcloud: 0,
       plays: 2,
       feedback: 1,
       replies: 4,

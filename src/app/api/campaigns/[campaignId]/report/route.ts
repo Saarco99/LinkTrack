@@ -42,6 +42,7 @@ export async function GET(
     t("willPlay"),
     t("replied"),
     t("channel"),
+    t("wentToSoundCloud"),
   ];
   const rows = report.messages.map((message) => [
     report.name,
@@ -58,6 +59,7 @@ export async function GET(
     message.feedbackWillPlay ? t(`willPlayOptions.${message.feedbackWillPlay}`) : "",
     message.replied ? t("yes") : t("no"),
     tChannels(message.channel),
+    message.wentToSoundCloud ? t("yes") : t("no"),
   ]);
   const csv = campaignReportCsv(headers, rows);
   return new Response(csv, {

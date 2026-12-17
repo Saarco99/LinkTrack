@@ -25,6 +25,7 @@ export interface CampaignReportMessage {
   state: MessageState;
   sentAt: Date | null;
   opened: boolean;
+  wentToSoundCloud: boolean;
   plays: number;
   maxDepthPercent: number;
   completed: boolean;
@@ -79,6 +80,7 @@ export async function getCampaignReport(
       state: message.state,
       sentAt: message.sentAt,
       firstViewedAt: listenLink.firstViewedAt,
+      soundcloudOpenedAt: listenLink.soundcloudOpenedAt,
       plays: sql<number>`coalesce(${listenLink.plays}, 0)`,
       maxDepthPercent: sql<number>`coalesce(${listenLink.maxDepthPercent}, 0)`,
       completedAt: listenLink.completedAt,
@@ -146,6 +148,7 @@ export async function getCampaignReport(
       state: row.state,
       sentAt: row.sentAt,
       opened: row.firstViewedAt !== null,
+      wentToSoundCloud: row.soundcloudOpenedAt !== null,
       plays: row.plays,
       maxDepthPercent: row.maxDepthPercent,
       completed: row.completedAt !== null,

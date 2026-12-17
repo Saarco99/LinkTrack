@@ -184,6 +184,7 @@ describe("daily digest email", () => {
       name: "Nova",
       date: "2026-12-15",
       opens: 3,
+      soundcloud: 0,
       plays: 2,
       feedback: 1,
       replies: 4,
@@ -197,6 +198,20 @@ describe("daily digest email", () => {
     expect(email.body).toContain("Replies: 4");
     expect(email.body).not.toContain("http");
     expect(email.body).not.toContain("<");
+    expect(email.body).not.toContain("SoundCloud");
+  });
+
+  it("names presses on the SoundCloud link apart from plays, when there are any", () => {
+    const email = composeDailyDigestEmail({
+      name: "Nova",
+      date: "2026-12-15",
+      opens: 3,
+      soundcloud: 2,
+      plays: 0,
+      feedback: 0,
+      replies: 0,
+    });
+    expect(email.body).toContain("Link opens: 3\nWent to SoundCloud: 2\nPlays: 0");
   });
 
   it("sends through the instance adapter with a sanitized display name", async () => {

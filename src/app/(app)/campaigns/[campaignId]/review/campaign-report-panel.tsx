@@ -67,6 +67,11 @@ export async function CampaignReportPanel({
           );
         })}
       </ol>
+      {counts.wentToSoundCloud > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t("wentToSoundCloud", { count: counts.wentToSoundCloud })}
+        </p>
+      ) : null}
     </section>
   );
 }

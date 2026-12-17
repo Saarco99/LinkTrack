@@ -312,6 +312,15 @@ async function SentMessageCard({
           {row.firstViewedAt
             ? format.dateTime(row.firstViewedAt, { dateStyle: "medium" })
             : t("outcomes.no")}
+          {row.soundcloudOpenedAt ? (
+            <Badge
+              variant="secondary"
+              className="mt-1 block w-fit"
+              title={t("outcomes.wentToSoundCloudHint")}
+            >
+              {t("outcomes.wentToSoundCloud")}
+            </Badge>
+          ) : null}
         </Result>
         <Result label={t("outcomes.plays")}>{row.plays}</Result>
         <Result label={t("outcomes.depth")}>
