@@ -9,6 +9,370 @@
     "signIn": "Sign in",
     "signUp": "Create account"
   },
+  "publicSite": {
+    "navLabel": "Main",
+    "homeLink": "LinkTrack home",
+    "features": "What it does",
+    "guide": "How to use it",
+    "plans": "Plans",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "footerLabel": "More about LinkTrack",
+    "privacy": "Privacy policy",
+    "openSource": "LinkTrack is open source: anyone can run their own copy on their own server."
+  },
+  "landing": {
+    "capabilitiesHeading": "What LinkTrack can do",
+    "capabilitiesIntro": "Everything you need to get an unreleased track to the right people, and to know what they thought of it.",
+    "capabilities": {
+      "privateLinks": {
+        "title": "A private link for every person",
+        "body": "Each DJ, producer or label gets their own listening page. Links expire, can be turned off any time, and downloads are off unless you allow them."
+      },
+      "stats": {
+        "title": "See who really listened",
+        "body": "Who opened the link, who pressed play, how much of the track they heard, their feedback and their reply. Skipping ahead never counts as listening."
+      },
+      "ownEmail": {
+        "title": "Sent from your own email",
+        "body": "Promos go out from your own address, one at a time, so they arrive like a personal message from you, not a newsletter."
+      },
+      "approval": {
+        "title": "Nothing goes out without you",
+        "body": "You see every message exactly as it will be delivered, and nothing is sent until you approve it."
+      },
+      "byHand": {
+        "title": "SoundCloud and Trackstack too",
+        "body": "A send-by-hand list gets each message ready with its private link: copy, paste, done. No bots, no tricks."
+      },
+      "respect": {
+        "title": "Respect for your contacts",
+        "body": "Every listening page has a do-not-contact link, opt-outs work on every channel, and listening pages run no outside trackers."
+      }
+    },
+    "learnHeading": "Find out more",
+    "learn": {
+      "guide": {
+        "title": "How to use LinkTrack",
+        "body": "A step-by-step guide, from your first track to your first reply."
+      },
+      "features": {
+        "title": "Everything it can do",
+        "body": "Every feature, and what makes LinkTrack different from a promo service."
+      },
+      "plans": {
+        "title": "Plans",
+        "body": "What you get on Free, Pro and Max."
+      }
+    }
+  },
+  "guide": {
+    "metaTitle": "How to use LinkTrack",
+    "title": "How to use LinkTrack",
+    "intro": "This guide walks you through LinkTrack from start to finish: from creating your account to seeing who listened to your track. Follow it in order the first time, then come back to any part when you need it.",
+    "tocLabel": "In this guide",
+    "stepsLabel": "Steps",
+    "backToContents": "Back to the contents",
+    "sections": {
+      "account": {
+        "title": "Create your account",
+        "intro": "Your account comes with its own private space for your tracks, contacts and campaigns. Nobody else can see them.",
+        "steps": [
+          "Press Create account and enter your name, your email address and a password of at least 12 characters.",
+          "If LinkTrack sends you an email to confirm your address, open it and press the link.",
+          "If the sign-up page shows Continue with Google, you can use your Google account instead.",
+          "For extra safety, open Settings, then Security, and turn on two-factor authentication. You then enter a code from an authenticator app on your phone each time you sign in. Keep the backup codes somewhere safe.",
+          "After you sign in, Home shows a short checklist called Send your first track, with a button for each of the next steps."
+        ]
+      },
+      "profile": {
+        "title": "Set up your artist profile",
+        "intro": "Your profile is what people see on their listening page, so take a minute to make it yours.",
+        "steps": [
+          "Open Settings, then Profile.",
+          "Fill in your artist name, a short bio and a signature. The bio shows on listening pages, and the signature can go at the end of your messages.",
+          "Add your links: SoundCloud, Instagram, Spotify, Beatport, Bandcamp and your website. They show on every listening page.",
+          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
+        ]
+      },
+      "email": {
+        "title": "Connect your email",
+        "intro": "LinkTrack sends your promos from your own email address, one at a time, so they arrive like a personal message from you. You only connect your email once.",
+        "steps": [
+          "Open Settings, then Email. Type your artist name and your email address, and pick where your email is: Gmail, iCloud Mail or Yahoo Mail.",
+          "Create an app password. It is a special password that lets LinkTrack send email for you without knowing your real password, and you can delete it at any time to disconnect. LinkTrack shows the steps for your provider, with a button that opens the right page.",
+          "Gmail: make sure 2-Step Verification is on for your Google Account, open Google’s app password page, type LinkTrack as the name and press Create. Copy the 16-letter password Google shows.",
+          "iCloud Mail: sign in to your Apple Account, open Sign-In and Security, then App-Specific Passwords, and create one called LinkTrack.",
+          "Yahoo Mail: open Yahoo’s account security page, choose Generate app password, type LinkTrack and press Generate.",
+          "Paste the app password into LinkTrack and press Connect email. Your password is stored encrypted and never shown again.",
+          "Press Send a test email. It goes to your own inbox, so you can check that everything works.",
+          "With this simple setup, LinkTrack also notices when someone replies to one of your promos.",
+          "Outlook and Hotmail addresses can’t be connected yet. For another provider, choose Use other email settings (advanced) and copy in the details your provider gives you."
+        ]
+      },
+      "tracks": {
+        "title": "Add a track",
+        "intro": "Your tracks live in a private library. Each track needs something to play: an audio file you upload, or a private SoundCloud or Dropbox link.",
+        "steps": [
+          "Open Tracks and press New track.",
+          "The quickest way: paste the track’s SoundCloud link under Start from SoundCloud and press Fill in details. LinkTrack fills in the title, version, artist, artwork and description, and saves the link. Private (secret) links work too.",
+          "On your phone: in the SoundCloud app, press Share, then Copy link, and paste what you copied. You can paste the whole text, like “Listen to … on #SoundCloud”: LinkTrack finds the link in it.",
+          "Check the details, like the BPM, key, genre, length and release date, and press Create track. Under Highlight you can enter the best moment, like 2:15, so listeners can jump straight to it.",
+          "To upload the music itself, open the track and press Add audio. Choose a WAV or MP3 file of up to 300 MB. It plays with a waveform, here and on each person’s listening page.",
+          "To add a link instead, paste a SoundCloud track link or a Dropbox file link under Audio links. A Dropbox link can also be used for downloads.",
+          "Good to know: uploaded files count toward your storage, shown under the upload box. A SoundCloud secret link can’t be taken back from one person, and Dropbox pauses a shared link for 24 hours if it is played too much in one day."
+        ]
+      },
+      "contacts": {
+        "title": "Add the people you send to",
+        "intro": "Contacts are the DJs, producers and labels you send to. Each person needs at least one way to reach them: an email address, a SoundCloud profile or a Trackstack inbox.",
+        "steps": [
+          "One by one: open Contacts, press New contact, enter their name and at least one way to reach them, and press Create contact.",
+          "Paste a SoundCloud profile and press Check: LinkTrack shows their name and picture, so you can see it’s the right person.",
+          "Add more if you like: their role (DJ, producer, label or press), genres, country, time zone, nickname and private notes. The nickname can be used to greet them in your message.",
+          "Many at once: press Import CSV and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile or a Trackstack inbox. You see what will be added before anything is saved, and people already in your contacts are not added twice.",
+          "Press Lists to group people, like “Techno DJs” or “Labels”. A person can be on several lists, and you can pick a whole list when you send.",
+          "If two contacts look like the same person, LinkTrack shows them under Possible duplicates so you can merge them.",
+          "People who usually open your promos and listen far in get a Warm badge, so you can find them first next time."
+        ]
+      },
+      "campaign": {
+        "title": "Create a campaign",
+        "intro": "A campaign sends one track to the people you pick.",
+        "steps": [
+          "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track and the email account to send from.",
+          "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
+          "Next, pick the recipients. Search, or filter by list or genre, and tick the people you want. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link.",
+          "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
+          "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it."
+        ]
+      },
+      "message": {
+        "title": "Write your message",
+        "intro": "You write one message, and LinkTrack fills in the details for each person. It goes out as plain text, like a personal email, not a newsletter.",
+        "steps": [
+          "Write a subject and your message. LinkTrack starts you off with a short example that you can change.",
+          "Use the insert buttons to add merge fields: the person’s first name, nickname or full name, your artist name, the track title, BPM, key, genre, the best moment, your signature and the private listening link. Each one is filled in with the right value for each person.",
+          "Always include the private listening link. It gives every person their own link, which is how LinkTrack sees who listened. Don’t paste a listening link by hand.",
+          "Insert SoundCloud link adds a link that opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
+          "Press Save and write messages. If a merge field has no value for someone, LinkTrack tells you what to fill in."
+        ]
+      },
+      "review": {
+        "title": "Review and approve",
+        "intro": "Nothing is ever sent until you approve it. The review step shows every message exactly as each person will get it.",
+        "steps": [
+          "Read through the messages. To change the message for one person, press Edit this message, then Save this message. Use the shared message puts the shared one back.",
+          "Look at the Inbox check. It rates your message as Looks personal, Might land in Promotions or Risk of spam, explains why, and offers fixes. It is a checklist of known signals, not a promise.",
+          "Press Send this message to myself to see the exact email in your own inbox first.",
+          "Press Approve and send on one message, or Approve and send all to approve every message at once."
+        ]
+      },
+      "sending": {
+        "title": "Sending",
+        "intro": "Approved emails go out one at a time from your own address, with a random gap between them and a daily limit. That way they look and arrive like personal email.",
+        "steps": [
+          "To start with, LinkTrack sends one email every 30 to 90 seconds, and at most 50 in 24 hours. You can change both in Settings, then Email.",
+          "The campaign shows how many emails are sent and how many are waiting. If sending pauses, for example because your email password changed, it tells you why, and sending picks up again once you fix it.",
+          "If an email comes back because the address does not exist, LinkTrack marks it and won’t email that address again until you change it on the contact.",
+          "Want to follow up? On a sent message, pick a date for a follow-up draft. LinkTrack waits at least a few days, then writes the draft for you to review and approve. It never sends a follow-up by itself, and drops it if the person already opened your track or replied."
+        ]
+      },
+      "byHand": {
+        "title": "Send by hand on SoundCloud and Trackstack",
+        "intro": "SoundCloud and Trackstack don’t let apps send messages for you, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
+        "steps": [
+          "After you approve them, SoundCloud and Trackstack messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
+          "For each person, press Copy message. The copied text includes their own private link.",
+          "Press Open SoundCloud profile or Open Trackstack inbox, paste the message there and send it.",
+          "Back in LinkTrack, press Mark as sent, and the next person comes up.",
+          "On a computer it’s even faster with the keyboard: C copies, O opens the profile, S marks as sent, J goes to the next person and K goes back."
+        ]
+      },
+      "results": {
+        "title": "See who listened",
+        "intro": "Every person’s private link records what they did, so you know who really listened. LinkTrack only counts what it can see: when someone presses a SoundCloud link, it shows Went to SoundCloud, but never counts it as a play.",
+        "steps": [
+          "Home shows your numbers at a glance and the latest activity: who opened their link, played the track, left feedback or replied.",
+          "Sent lists every message with its result: link opened, plays, how much of the track they heard, downloads, feedback and replies. Filter by campaign, track, state or result.",
+          "The squares at the top of Sent count things like People reached, Played, Listened to the end, Will play it and Replied. Press Choose squares to pick the ones you care about and put them in order.",
+          "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
+          "Each campaign shows its results, from sent to replied, and you can press Download CSV to open them in a spreadsheet.",
+          "Each contact’s page has a timeline of everything they did with your tracks.",
+          "If this server sends account emails, you can turn on the Daily digest in Settings, then Email, to get yesterday’s activity in one email each day."
+        ]
+      },
+      "replies": {
+        "title": "Replies",
+        "intro": "Replies come straight to your own inbox, like any other email.",
+        "steps": [
+          "If you connected Gmail, iCloud Mail or Yahoo Mail with the simple setup, LinkTrack notices replies to your promos and marks them as Replied.",
+          "If not, or if someone answered another way, press Mark as replied on the campaign’s review step.",
+          "Replies show on Home, in Sent and in the contact’s timeline, and follow-up drafts skip people who replied."
+        ]
+      },
+      "optOuts": {
+        "title": "Opt-outs and do not contact",
+        "intro": "The people you send to can always ask you to stop, and LinkTrack makes sure their wish is respected.",
+        "steps": [
+          "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Settings, then Email.",
+          "Every listening page has a Do not contact me again link, even when the line in the email is off.",
+          "Once someone opts out, LinkTrack won’t send them anything again: not by email, not on SoundCloud and not on Trackstack.",
+          "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it erases their personal data for good."
+        ]
+      },
+      "emailSettings": {
+        "title": "Email settings and the inbox",
+        "intro": "Settings, then Email, has a few more tools that help your promos land in the inbox.",
+        "steps": [
+          "Under Deliverability you see your current sending limits.",
+          "End messages with an opt-out line is on to start with. You can change the wording (keep the link field in it), or switch the line off.",
+          "Add the one-click unsubscribe header is off to start with, because it can make a personal email look like a newsletter.",
+          "Sending from your own domain, like you@yourname.com? Press Check domain records to see whether its SPF, DKIM and DMARC records are found. Your email or domain provider can set them up for you.",
+          "The next part of this guide explains, in plain words, what decides whether an email lands in the inbox."
+        ]
+      }
+    }
+  },
+  "features": {
+    "metaTitle": "What LinkTrack can do",
+    "title": "What LinkTrack can do",
+    "intro": "LinkTrack helps independent artists send unreleased music personally to DJs, producers and labels, and shows who really listened. Here is everything it does today.",
+    "sections": {
+      "privateLinks": {
+        "title": "A private link for every person",
+        "points": [
+          "Each person you send to gets their own listening page, made just for them.",
+          "Links are impossible to guess, belong to one person and expire after the number of days you choose.",
+          "You can turn off anyone’s link at any time.",
+          "Downloads are off by default. Allow them per person, or only after they leave feedback.",
+          "Limit how many times each person can play the track.",
+          "Listeners can rate the track, leave a comment and say whether they will play it."
+        ]
+      },
+      "honestStats": {
+        "title": "Honest listening stats",
+        "points": [
+          "See who opened their link, who pressed play and how much of the track they heard.",
+          "Listened to the end means they really heard almost all of it. Skipping ahead doesn’t count.",
+          "A press of a SoundCloud link shows as Went to SoundCloud and is never counted as a play, because LinkTrack can’t see plays on SoundCloud.",
+          "Feedback, “will play it” answers, downloads and replies, for each person and each campaign.",
+          "Your own visits to a listening page are not counted.",
+          "Download a campaign’s results as a CSV file."
+        ]
+      },
+      "ownEmail": {
+        "title": "Sent from your own email",
+        "points": [
+          "Promos go out from your own address, one at a time, with a random gap and a daily limit.",
+          "Plain text, with no newsletter template and no tracking pixel.",
+          "Guided setup for Gmail, iCloud Mail and Yahoo Mail, with a test email to check it works.",
+          "Replies are noticed in your inbox, or you mark them by hand."
+        ]
+      },
+      "deliverability": {
+        "title": "Help getting into the inbox",
+        "points": [
+          "The Inbox check reads your message before you send it, flags what makes it look like an ad or spam, and offers fixes.",
+          "Send the exact message to yourself first.",
+          "Check your own domain’s sender records.",
+          "A plain-words guide to Promotions, spam and inbox placement.",
+          "Emails that come back are flagged, and LinkTrack stops emailing addresses that don’t exist."
+        ]
+      },
+      "approval": {
+        "title": "Nothing is sent without your approval",
+        "points": [
+          "You see every message exactly as it will be delivered, and approve it yourself.",
+          "Presets and follow-ups only write drafts. You still approve each one.",
+          "No automatic sending, ever."
+        ]
+      },
+      "noTrackers": {
+        "title": "No outside trackers",
+        "points": [
+          "Listening pages run no analytics or advertising services. All tracking is LinkTrack’s own.",
+          "Every listening page has a short notice that says what it records.",
+          "Your audio links and private links are kept out of logs."
+        ]
+      },
+      "respect": {
+        "title": "Respect for the people you send to",
+        "points": [
+          "Every listening page has a do-not-contact link, and every email has an opt-out line unless you turn it off.",
+          "An opt-out applies everywhere: email, SoundCloud and Trackstack.",
+          "LinkTrack is not a bulk mailer: it paces sending and limits how many emails go out each day."
+        ]
+      },
+      "byHand": {
+        "title": "SoundCloud and Trackstack, the honest way",
+        "points": [
+          "SoundCloud and Trackstack don’t let apps send messages, so LinkTrack never uses bots or tricks.",
+          "Instead, a send-by-hand list gets each message ready with its private link: copy, open their profile, paste, mark as sent."
+        ]
+      },
+      "artists": {
+        "title": "Built for artists, not agencies",
+        "points": [
+          "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
+          "Upload WAV or MP3 files and play them with a waveform player.",
+          "Import contacts from a CSV file, group them in lists and merge duplicates.",
+          "Warm contacts: people who listen to the end show up first next time.",
+          "Presets for one-click sends to the people you send to most.",
+          "Works on your phone."
+        ]
+      },
+      "yours": {
+        "title": "Your contacts stay yours",
+        "points": [
+          "No shared DJ pool: your contacts are never sold or reused.",
+          "LinkTrack is open source. Anyone can run their own copy on their own server.",
+          "Two-factor authentication keeps your account safe."
+        ]
+      }
+    },
+    "notYetHeading": "What it doesn’t do (yet)",
+    "notYet": [
+      "No DJ pool: LinkTrack helps you reach the people you know. It doesn’t give you contacts.",
+      "No hidden watermark in the audio to trace leaks."
+    ]
+  },
+  "plans": {
+    "metaTitle": "Plans",
+    "title": "Plans",
+    "intro": "Every plan gets every LinkTrack feature. The only difference today is how much room you have for the audio files you upload.",
+    "soon": "Paid plans open soon",
+    "cardSoon": "Opens soon",
+    "soonNote": "Paid plans are not on sale yet, so there is nothing to buy. Create a free account and start sending.",
+    "listLabel": "Plans",
+    "storage": "Upload storage",
+    "storageHint": "For the WAV and MP3 files you upload, and your profile picture. SoundCloud and Dropbox links don’t use storage.",
+    "free": {
+      "name": "Free",
+      "storage": "1 GB",
+      "blurb": "For your first promos."
+    },
+    "pro": {
+      "name": "Pro",
+      "storage": "10 GB",
+      "blurb": "For a growing catalogue of tracks."
+    },
+    "max": {
+      "name": "Max",
+      "storage": "50 GB",
+      "blurb": "For artists who send lots of WAV files."
+    },
+    "startFree": "Create a free account",
+    "includedHeading": "Included on every plan",
+    "included": [
+      "Every feature: private listening links, listening stats, campaigns, contacts, the Inbox check and the send-by-hand list.",
+      "The same sending limits on every plan. They protect your inbox placement, so paying more never means sending faster.",
+      "Nothing is ever sent without your approval."
+    ],
+    "comingHeading": "Coming later",
+    "coming": "Ready-made lists of label demo addresses, your own colours and logo on listening pages, and team seats. They will show here once they are ready.",
+    "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: you set the storage limit yourself."
+  },
   "common": {
     "loading": "Loading…"
   },
@@ -118,7 +482,8 @@
     "security": "Security",
     "signOut": "Sign out",
     "settings": "Settings",
-    "admin": "Admin"
+    "admin": "Admin",
+    "help": "Help"
   },
   "dashboard": {
     "title": "Home",
@@ -1804,7 +2169,10 @@
     "forgotPassword": "lost the key?..",
     "resetPassword": "new key, same vault..",
     "queue": "hand-delivered..",
-    "admin": "behind the decks.."
+    "admin": "behind the decks..",
+    "guide": "read the manual..",
+    "features": "what’s in the box..",
+    "plans": "pick your size.."
   },
   "accountEmails": {
     "verify": {

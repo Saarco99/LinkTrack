@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
+import { Logo } from "@/components/brand/logo";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export type PublicPage = "home" | "features" | "guide" | "plans";
+
+const PAGES = [
+  { key: "features", href: "/features" },
+  { key: "guide", href: "/guide" },
+  { key: "plans", href: "/plans" },
+] as const;
+
+const FOCUS = "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+
+/** Header, footer and page width shared by the signed-out pages. */
+export async function PublicShell({
+  current,
+  children,
+}: {
+  current: PublicPage;
+  children: ReactNode;
+}) {
+  const t = await getTranslations("publicSite");
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="border-b border-border">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 md:px-10">
+          <Link href="/" aria-label={t("homeLink")} className={cn("rounded-lg", FOCUS)}>
+            <Logo />
+          </Link>
+          <Link
+            href="/sign-in"
+            className={cn(buttonVariants({ variant: "secondary" }), "md:order-last")}
+          >
+            {t("signIn")}
+          </Link>
+          <nav aria-label={t("navLabel")} className="w-full md:ms-auto md:w-auto">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+              {PAGES.map((page) => (
+                <li key={page.key}>
+                  <Link
+                    href={page.href}
+                    aria-current={current === page.key ? "page" : undefined}
+                    className={cn(
+                      "font-pixel text-sm",
+                      FOCUS,
+                      current === page.key
+                        ? "text-primary"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t(page.key)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-10 px-5 py-10 md:px-10">
+        {children}
+      </main>
+      <footer className="border-t border-border">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-5 py-8 md:px-10">
+          <nav aria-label={t("footerLabel")}>
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              {PAGES.map((page) => (
+                <li key={page.key}>
+                  <Link
+                    href={page.href}
+                    className={cn("text-muted-foreground hover:text-foreground", FOCUS)}
+                  >
+                    {t(page.key)}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link
+                  href="/privacy"
+                  className={cn("text-muted-foreground hover:text-foreground", FOCUS)}
+                >
+                  {t("privacy")}
+                </Link>
+              </li>
+            </ul>
+          </nav>
+          <p className="text-sm text-muted-foreground">{t("openSource")}</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
