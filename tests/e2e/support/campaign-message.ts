@@ -1,0 +1,88 @@
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "../config";
+
+// Fictional people and example.com addresses only (CLAUDE.md §9).
+
+export interface Person {
+  name: string;
+  channel?: "email" | "soundcloud";
+}
+
+export async function query<Row>(text: string, values: unknown[]): Promise<Row[]> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    return (await pool.query(text, values)).rows as Row[];
+  } finally {
+    await pool.end();
+  }
+}
+
+async function insert(text: string, values: unknown[]): Promise<string> {
+  const [row] = await query<{ id: string }>(`${text} returning id`, values);
+  if (!row) throw new Error("insert returned no row");
+  return row.id;
+}
+
+export interface SeedOptions {
+  /** Gives the track a private SoundCloud link. */
+  soundcloudLink?: boolean;
+}
+
+/** A draft campaign with no message yet, and a draft for each person. */
+export async function seedCampaign(
+  workspaceId: string,
+  people: readonly Person[],
+  { soundcloudLink = false }: SeedOptions = {},
+): Promise<string> {
+  await query(
+    `insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')`,
+    [workspaceId],
+  );
+  // No BPM, so a message that uses it cannot be written.
+  const trackId = await insert(
+    `insert into track (workspace_id, title, version) values ($1, 'Night Drive', 'Extended Mix')`,
+    [workspaceId],
+  );
+  if (soundcloudLink) {
+    // The message screen only asks whether there is a link; it never reads it.
+    await insert(
+      `insert into track_asset (workspace_id, track_id, kind, purpose, url_encrypted, url_display)
+       values ($1, $2, 'soundcloud_secret', 'stream', 'not-read-by-this-spec',
+         'soundcloud.com/example')`,
+      [workspaceId, trackId],
+    );
+  }
+  const accountId = await insert(
+    `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host, smtp_port,
+       smtp_security, smtp_username, credentials_encrypted)
+     values ($1, 'Studio', 'Nova Lights', 'nova@example.com', 'smtp.example.com', 587, 'starttls',
+       'nova@example.com', 'not-used-by-this-spec')`,
+    [workspaceId],
+  );
+  const campaignId = await insert(
+    `insert into campaign (workspace_id, name, track_id, channel_account_id, body_template,
+       link_expiry_days)
+     values ($1, 'Night Drive promo', $2, $3, '', 30)`,
+    [workspaceId, trackId, accountId],
+  );
+  for (const { name, channel = "email" } of people) {
+    const email = `${name.split(" ")[0]?.toLowerCase()}@example.com`;
+    const contactId = await insert(
+      `insert into contact (workspace_id, name, email, email_normalized) values ($1, $2, $3, $3)`,
+      [workspaceId, name, email],
+    );
+    const recipientId = await insert(
+      `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel,
+         display_name_snapshot) values ($1, $2, $3, $4, $5)`,
+      [workspaceId, campaignId, contactId, channel, name],
+    );
+    await insert(
+      `insert into message (workspace_id, campaign_recipient_id, channel_account_id, to_address)
+       values ($1, $2, $3, $4)`,
+      channel === "email"
+        ? [workspaceId, recipientId, accountId, email]
+        : [workspaceId, recipientId, null, "https://soundcloud.com/example"],
+    );
+  }
+  return campaignId;
+}

@@ -64,11 +64,13 @@ async function prepareReview(page: Page, trackTitle: string): Promise<void> {
   await page.getByRole("button", { name: "Add 2 contacts" }).click();
   await page.getByRole("link", { name: "Next: write the message" }).click();
 
-  await page.getByLabel("Subject").fill("A new one for your sets, {{first_name}}");
   await page
-    .getByLabel("Message")
+    .getByRole("textbox", { name: "Subject" })
+    .fill("A new one for your sets, {{first_name}}");
+  await page
+    .getByRole("textbox", { name: "Message" })
     .fill("Hi {{first_name}},\n\nI thought this might fit your sets:\n{{listen_link}}\n\n— Nova");
-  await page.getByRole("button", { name: "Save and write 2 messages" }).click();
+  await page.getByRole("button", { name: "Save and check all 2" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Saved. 2 drafts updated." }),
   ).toBeVisible();

@@ -5,7 +5,8 @@ import { getTranslations } from "next-intl/server";
 import { requireMember } from "@/server/auth/session";
 import { env } from "@/lib/env";
 import { detectProvider } from "@/server/domain/email-providers";
-import { getCampaign, listCampaignRecipients } from "@/server/repositories/campaigns";
+import { normalizeLineBreaks } from "@/server/domain/message-compose";
+import { getCampaign, getPreviewData } from "@/server/repositories/campaigns";
 import { saveTemplateAction } from "../../actions";
 import { ComposeForm } from "./compose-form";
 
@@ -18,37 +19,37 @@ async function MessageStep({
     getTranslations("campaigns.message"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
-  const campaign = await getCampaign(membership.workspaceId, campaignId);
-  if (!campaign) notFound();
-  const recipients = (await listCampaignRecipients(membership.workspaceId, campaignId)).filter(
-    (recipient) => recipient.kind === "initial",
-  );
-
-  // A starting point the artist rewrites; merge fields are passed in as values
-  // because braces are syntax in translated messages.
-  const initial =
+  const [campaign, preview] = await Promise.all([
+    getCampaign(membership.workspaceId, campaignId),
+    getPreviewData(membership.workspaceId, campaignId),
+  ]);
+  if (!campaign || !preview) notFound();
+  const saved =
     campaign.subjectTemplate === null
-      ? {
-          subject: t("defaultSubject", { track: "{{track}}" }),
-          body: t("defaultBody", {
-            firstName: "{{first_name}}",
-            track: "{{track}}",
-            listenLink: "{{listen_link}}",
-            artist: "{{artist}}",
-          }),
-        }
-      : { subject: campaign.subjectTemplate, body: campaign.bodyTemplate };
+      ? null
+      : {
+          subject: normalizeLineBreaks(campaign.subjectTemplate),
+          body: normalizeLineBreaks(campaign.bodyTemplate),
+        };
+  const appUrl = env().APP_URL;
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-pixel text-2xl">{t("title")}</h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
+      </div>
       <ComposeForm
         action={saveTemplateAction.bind(null, campaignId)}
-        initial={initial}
-        saved={campaign.subjectTemplate !== null}
+        saved={saved}
         reviewHref={`/campaigns/${campaignId}/review`}
-        recipientCount={recipients.length}
-        soundcloudLink={campaign.trackHasSoundCloudLink}
+        recipientsHref={`/campaigns/${campaignId}/recipients`}
+        preview={preview}
+        previewSettings={{
+          appUrl,
+          optOutLine: campaign.optOutLine,
+          mailingAddress: campaign.mailingAddress,
+        }}
         inboxCheckSettings={{
           sender: {
             fromEmail: campaign.accountFromEmail ?? "",
@@ -57,10 +58,10 @@ async function MessageStep({
             paceMinSeconds: campaign.accountPace?.minSeconds ?? 30,
             newlyConnected: campaign.accountNewlyConnected,
           },
-          appUrl: env().APP_URL,
+          appUrl,
           listUnsubscribeHeader: campaign.accountListUnsubscribeHeader ?? false,
           optOutLine: campaign.optOutLine,
-          campaignMessageCount: recipients.length,
+          campaignMessageCount: preview.recipients.length,
         }}
       />
     </div>

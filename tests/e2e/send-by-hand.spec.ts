@@ -133,7 +133,7 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   await expect(page.getByLabel(mara, { exact: true })).toBeDisabled();
 
   await page.getByRole("link", { name: "Next: write the message" }).click();
-  await page.getByRole("button", { name: "Save and write 3 messages" }).click();
+  await page.getByRole("button", { name: "Save and check all 3" }).click();
   await page.getByRole("link", { name: "Review messages" }).first().click();
   const soundcloudCard = page.getByRole("article", { name: `${mara} · SoundCloud` });
   await expect(soundcloudCard).toContainText("/l/••••••••");

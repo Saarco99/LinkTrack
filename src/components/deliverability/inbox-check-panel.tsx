@@ -9,6 +9,7 @@ import type {
   DeliverabilityInput,
 } from "@/server/domain/deliverability";
 import { checkDeliverability } from "@/server/domain/deliverability";
+import { TaggedText } from "@/components/message-editor/tagged-text";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -175,8 +176,11 @@ function PreviewPart({
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-sm bg-muted/40 p-2">
       <span className="font-pixel text-xs text-muted-foreground">{label}</span>
-      <p className="break-words whitespace-pre-wrap text-sm">
-        {relevant.length > 0 ? <HighlightedText text={text} findings={relevant} /> : text}
+      <p className="break-words whitespace-pre-wrap text-sm leading-6">
+        <TaggedText
+          text={text}
+          renderText={(words) => <HighlightedText text={words} findings={relevant} />}
+        />
       </p>
     </div>
   );
@@ -216,8 +220,6 @@ function patternFor(id: DeliverabilityFinding["id"]): RegExp | null {
     case "long_subject":
     case "same_subject":
       return /.+/u;
-    case "no_personalization":
-      return /\{\{\s*(?:first_name|name|nickname)\s*\}\}/iu;
     case "too_many_links":
     case "bare_long_url":
     case "shortened_url":

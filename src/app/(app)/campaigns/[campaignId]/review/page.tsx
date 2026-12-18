@@ -22,6 +22,7 @@ import {
 } from "@/server/domain/campaign-rerun";
 import type { TrackDelivery } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
+import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import { previewStoredBody } from "@/server/domain/message-preview";
 import {
   InboxCheckPanel,
@@ -198,7 +199,10 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
               }
               campaignId={campaignId}
               timeZone={campaign.timeZone}
-              template={{ subject: campaign.subjectTemplate ?? "", body: campaign.bodyTemplate }}
+              template={{
+                subject: normalizeLineBreaks(campaign.subjectTemplate ?? ""),
+                body: normalizeLineBreaks(campaign.bodyTemplate),
+              }}
               inboxCheckSettings={inboxCheckSettings}
               soundcloudLink={campaign.trackHasSoundCloudLink}
               ownAddress={user.email}

@@ -1,6 +1,6 @@
 import { parseTemplate, type MergeField } from "./merge-fields";
 
-export interface MessageText {
+export interface MessageValues {
   subject: string;
   body: string;
 }
@@ -30,7 +30,7 @@ export interface MessageParts {
 }
 
 /** The three things a good message has, for the check line under the preview. */
-export function messageParts(text: MessageText, trackTitle: string): MessageParts {
+export function messageParts(text: MessageValues, trackTitle: string): MessageParts {
   const body = parseTemplate(text.body, "body").fields;
   const used = [...parseTemplate(text.subject, "subject").fields, ...body];
   const title = trackTitle.trim().toLowerCase();
@@ -48,10 +48,10 @@ export function messageParts(text: MessageText, trackTitle: string): MessagePart
 /** The texts offered under "Start from". */
 export const START_KEYS = ["friend", "dj", "label"] as const;
 export type StartKey = (typeof START_KEYS)[number];
-export type StartTexts = Record<StartKey, MessageText>;
+export type StartTexts = Record<StartKey, MessageValues>;
 
 /** The starting text the message still is, word for word; null once it is the artist's own. */
-export function chosenStart(text: MessageText, starts: StartTexts): StartKey | null {
+export function chosenStart(text: MessageValues, starts: StartTexts): StartKey | null {
   const subject = normalizeLineBreaks(text.subject);
   const body = normalizeLineBreaks(text.body);
   return (
@@ -60,7 +60,7 @@ export function chosenStart(text: MessageText, starts: StartTexts): StartKey | n
 }
 
 /** Whether replacing the message would lose words the artist wrote. */
-export function hasArtistText(text: MessageText, starts: StartTexts): boolean {
+export function hasArtistText(text: MessageValues, starts: StartTexts): boolean {
   const empty = text.subject.trim() === "" && text.body.trim() === "";
   return !empty && chosenStart(text, starts) === null;
 }

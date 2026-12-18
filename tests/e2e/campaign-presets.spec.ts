@@ -56,7 +56,9 @@ test("a preset drafts a whole campaign for every new track", async ({ page }) =>
 
   await page.getByLabel("Preset name").fill("Techno DJs");
   await page.getByLabel("Send to").selectOption("techno djs");
-  await page.getByLabel("Subject").fill("{{track}} for {{nickname}}");
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  await subject.fill("{{track}} for {{nickname}}");
+  await expect(subject).toHaveText("Track for Nickname");
   await page.getByLabel("Draft a campaign automatically for every new track").check();
   await page.getByRole("button", { name: "Save preset" }).click();
   await expect(page.getByText("Preset saved.")).toBeVisible();

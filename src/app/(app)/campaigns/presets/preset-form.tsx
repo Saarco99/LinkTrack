@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { idleFormState, type FormState } from "@/lib/form";
 import { campaignLimits } from "@/server/domain/campaigns";
-import { MessageFields, messageIsValid, type MessageValues } from "../message-fields";
+import { normalizeLineBreaks, type MessageValues } from "@/server/domain/message-compose";
+import { MessageFields, messageIsValid } from "../message-fields";
 
 type Option = { value: string; label: string };
 
@@ -42,7 +43,7 @@ export function PresetForm({
   const error = (name: string) => errorText(failed?.fieldErrors[name]);
   const [message, setMessage] = useState<MessageValues>({
     subject: value("subject"),
-    body: value("body"),
+    body: normalizeLineBreaks(value("body")),
   });
 
   return (

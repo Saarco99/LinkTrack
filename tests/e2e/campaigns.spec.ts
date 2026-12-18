@@ -114,21 +114,21 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
 
   // Message: live checks before anything is saved.
   await page.getByRole("link", { name: "Next: write the message" }).click();
-  const subject = page.getByLabel("Subject");
+  const subject = page.getByRole("textbox", { name: "Subject" });
   await subject.fill("EXCLUSIVE PREMIERE!!!");
   await expect(page.getByText("Subject has promotional wording or styling")).toBeVisible();
   await expect(page.getByText("Might land in Promotions")).toBeVisible();
   await page.getByRole("button", { name: "Use this" }).first().click();
-  await expect(subject).toHaveValue("{{first_name}}, a track for you");
+  await expect(subject).toHaveText("Name, a track for you");
   await expect(page.getByText("Looks personal")).toBeVisible();
 
   await subject.fill("{{nope}} for {{first_name}}");
-  await expect(page.getByText("{{nope}} is not a merge field.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save and write 2 messages" })).toBeDisabled();
+  await expect(page.getByText("LinkTrack can't fill in “nope”.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save and check all 2" })).toBeDisabled();
   await subject.fill("{{track}} for ");
-  await page.getByRole("button", { name: "Insert Recipient's first name" }).click();
-  await expect(subject).toHaveValue("{{track}} for {{first_name}}");
-  await page.getByRole("button", { name: "Save and write 2 messages" }).click();
+  await page.getByRole("button", { name: "Add Name" }).click();
+  await expect(subject).toHaveText("Track for Name");
+  await page.getByRole("button", { name: "Save and check all 2" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Saved. 2 drafts updated." }),
   ).toBeVisible();
@@ -137,7 +137,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await page.getByRole("link", { name: "Review messages" }).first().click();
   const wren = page.getByRole("article", { name: `Wren Sample ${suffix}` });
   await expect(wren).toContainText(`${trackTitle} (Extended Mix) for Wren`);
-  await expect(wren).toContainText("Hi Wren,");
+  await expect(wren).toContainText("Hey Wren,");
   await expect(wren).toContainText("/l/••••••••");
   await expect(wren).toContainText("Not for you? Let me know here:");
   await expect(wren).toContainText("/l/••••••••/opt-out");

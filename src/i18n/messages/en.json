@@ -151,11 +151,12 @@
         "title": "Write your message",
         "intro": "You write one message, and LinkTrack fills in the details for each person. It goes out as plain text, like a personal email, not a newsletter.",
         "steps": [
-          "Write a subject and your message. LinkTrack starts you off with a short example that you can change.",
-          "Use the insert buttons to add merge fields: the person’s first name, nickname or full name, your artist name, the track title, BPM, key, genre, the best moment, your signature and the private listening link. Each one is filled in with the right value for each person.",
+          "Pick a starting text under Start from (a friend, a DJ you don’t know, or a label), or write your own subject and message. You can change every word.",
+          "Use the buttons under the message to add a name, the track or the listening link. More has the rest: nickname, full name, your artist name, BPM, key, genre, the best moment and your signature. Each one shows as a coloured tag, and every person gets their own value.",
           "Always include the private listening link. It gives every person their own link, which is how LinkTrack sees who listened. Don’t paste a listening link by hand.",
-          "Insert SoundCloud link adds a link that opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
-          "Press Save and write messages. If a merge field has no value for someone, LinkTrack tells you what to fill in."
+          "If the track has a SoundCloud link, More also has SoundCloud link, which opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
+          "The preview shows the message as each person gets it. Use the arrows to go from person to person. If something has no value for someone, such as a missing BPM, the preview says so.",
+          "Press Save and check all. Nothing is sent: you read and approve the messages on the next step."
         ]
       },
       "review": {
@@ -1405,22 +1406,79 @@
     "message": {
       "defaultSubject": "{track}: new music before release",
       "defaultBody": "Hi {firstName},\n\nI wanted you to hear {track} before it comes out. Here is your private link:\n{listenLink}\n\nI would love to know what you think.\n\n{artist}",
-      "intro": "Write one message for everyone. Merge fields are filled in for each recipient, and each person gets their own listening link. You can still change any single message on the review step.",
-      "insertField": "Insert a merge field into the {part}",
-      "parts": {
-        "subject": "subject",
-        "body": "body"
-      },
-      "insertNamed": "Insert {field}",
+      "title": "Write your message",
+      "intro": "Write it once. Everyone gets their own name and their own link. You can still change the message for one person on the next step.",
       "subject": "Subject",
       "body": "Message",
       "bodyHint": "Plain text. Recipients see it as a personal email, not a newsletter.",
-      "noListenLink": "This message has no {field}. Recipients will have no way to listen to the track.",
-      "insertSoundCloud": "Insert SoundCloud link",
-      "soundCloudHint": "Opens your track on SoundCloud. LinkTrack sees the press, not the plays.",
-      "untrackedLink": "Plays from this link can't be tracked. Use the SoundCloud link button instead.",
-      "saveAndRender": "Save and write {count, plural, one {# message} other {# messages}}",
+      "startFrom": "Start from",
+      "starts": {
+        "friend": {
+          "label": "A friend",
+          "subject": "{firstName}, a new one before it's out",
+          "body": "Hey {firstName},\n\nThis is {track}. It isn't out yet, and I'd like you to hear it.\n\n{listenLink}\n\nTell me honestly what you think.\n\n{artist}"
+        },
+        "dj": {
+          "label": "A DJ I don't know",
+          "subject": "{firstName}, a track that isn't out yet",
+          "body": "Hi {firstName},\n\nWe haven't met. I'm {artist}, and I make music.\n\nI have a track called {track} that isn't out yet, and I thought of you for it. This is your own private link:\n\n{listenLink}\n\nIf it's not for you, no problem. A short reply helps me either way.\n\n{artist}"
+        },
+        "label": {
+          "label": "A label",
+          "subject": "{firstName}, a demo from {artist}",
+          "body": "Hi {firstName},\n\nI'm {artist}, and I'd like to send you a demo: {track}. It isn't out yet.\n\nYou can listen here:\n\n{listenLink}\n\nIf you think it could fit your label, I'd be glad to hear from you. A short no is fine too.\n\n{artist}"
+        }
+      },
+      "replace": {
+        "title": "Replace your text?",
+        "description": "“{name}” comes with its own subject and message. They take the place of what you wrote.",
+        "confirm": "Replace my text",
+        "cancel": "Keep my text"
+      },
+      "addTo": "{part, select, subject {Add to the subject} other {Add to the message}}",
+      "addNamed": "Add {field}",
+      "more": "More…",
+      "overLimit": "This is {count, plural, one {# character} other {# characters}} too long. Make it shorter to save it.",
+      "noListenLink": "This message has no listening link. People will have no way to listen to the track.",
+      "untrackedLink": "Plays from this link can't be tracked. Remove it and add the SoundCloud link from the buttons instead.",
+      "check": {
+        "complete": "Has a name, a track and a listening link",
+        "missing": "Still missing: {parts}",
+        "name": "a name",
+        "track": "a track",
+        "listenLink": "a listening link"
+      },
+      "preview": {
+        "title": "What {name} gets",
+        "sampleTitle": "Example of what people get",
+        "sampleName": "Sam Example",
+        "sampleNotice": "Nobody is in this campaign yet, so this shows a made-up person called {name}.",
+        "addPeople": "Add people",
+        "previous": "Previous person",
+        "next": "Next person",
+        "position": "{current} of {total}",
+        "byEmail": "From {from}, to {to}",
+        "direct": "To {to}, on {channel}",
+        "noSubject": "No subject yet",
+        "missing": "{fields} {count, plural, one {has} other {have}} no value for {name}, so this message can't be written yet. Fill it in on the contact, the track or your artist profile, or take it out of the message.",
+        "unsafe": "This message can't be written for {name}, because of what is saved as {fields}. Change it on the contact, the track or your artist profile.",
+        "invalid": "Fix the problem shown under your text to see the message.",
+        "noText": "This message has no text.",
+        "kept": {
+          "personal": "You wrote {name} a message of their own. Saving this one doesn't change it.",
+          "approved": "You already approved this message. Saving doesn't change it.",
+          "sent": "{name} already got this message. Saving doesn't change it.",
+          "not_sent": "This message was not sent. Saving doesn't change it."
+        },
+        "blocked": {
+          "opted_out": "{name} opted out, so nothing is sent to them.",
+          "do_not_contact": "{name} is marked do not contact, so nothing is sent to them.",
+          "address_bounced": "An earlier email to {name} came back because the address does not exist, so nothing is sent until you change it."
+        }
+      },
+      "saveAndCheck": "{count, plural, one {Save and check the message} other {Save and check all #}}",
       "save": "Save message",
+      "nothingSent": "Nothing is sent yet. You approve on the next step.",
       "toReview": "Review messages",
       "savedNotice": "Saved. {rendered, plural, =0 {No drafts changed} one {# draft updated} other {# drafts updated}}{personal, plural, =0 {.} one {; # personal message kept.} other {; # personal messages kept.}}",
       "missingForAll": "{fields} has no value yet. Fill it in on the track or in your artist profile, or remove it from the message.",
@@ -1443,33 +1501,33 @@
       "soundcloud_link": "SoundCloud link"
     },
     "fields": {
-      "first_name": "Recipient's first name",
-      "nickname": "Recipient's nickname (or first name)",
-      "name": "Recipient's full name",
+      "first_name": "Their first name",
+      "nickname": "Their nickname, or first name",
+      "name": "Their full name",
       "artist": "Your artist name",
-      "track": "Track title and version",
-      "track_title": "Track title",
-      "track_version": "Track version",
-      "bpm": "BPM",
-      "key": "Musical key",
-      "genre": "Genre",
-      "best_moment": "Best moment (time to skip to)",
-      "signature": "Your signature",
-      "listen_link": "The recipient's private listening link",
-      "soundcloud_link": "Link to the track on SoundCloud, through LinkTrack"
+      "track": "Title and version",
+      "track_title": "Title without the version",
+      "track_version": "Such as Extended Mix",
+      "bpm": "The tempo",
+      "key": "The musical key",
+      "genre": "The genre",
+      "best_moment": "The time to skip to",
+      "signature": "From your artist profile",
+      "listen_link": "Their own private link",
+      "soundcloud_link": "Opens your track on SoundCloud. LinkTrack sees the press, not the plays."
     },
     "problems": {
-      "unknown_field": "{field} is not a merge field.",
-      "single_braces": "Use double braces: {field}.",
-      "body_only_field": "{field} can only go in the message, not the subject.",
-      "listen_url_in_text": "Remove the pasted listening link and use {field} instead.",
-      "empty_field": "A merge field has no name between its braces.",
-      "unclosed_braces": "A merge field is missing its closing braces.",
-      "stray_closing_braces": "There are closing braces without opening braces.",
+      "unknown_field": "LinkTrack can't fill in “{field}”. Delete it, or use the buttons to add a name, a track or a link.",
+      "single_braces": "“{field}” is not filled in when you type it with single braces. Delete it and use the {field} button.",
+      "body_only_field": "“{field}” can only go in the message, not the subject.",
+      "listen_url_in_text": "Remove the pasted listening link and add “{field}” from the buttons instead.",
+      "empty_field": "There is a pair of double braces with nothing in it. Delete it.",
+      "unclosed_braces": "There are two opening braces without closing ones. Delete them.",
+      "stray_closing_braces": "There are two closing braces without opening ones. Delete them.",
       "line_break_in_subject": "The subject must be a single line.",
       "missing_values": "No value for {fields}.",
       "unsafe_values": "These values cannot go into an email: {fields}.",
-      "soundcloud_link_unavailable": "{field} needs a SoundCloud link on this track. Add one on the track's page, or remove the field."
+      "soundcloud_link_unavailable": "“{field}” needs a SoundCloud link on this track. Add one on the track's page, or take it out."
     },
     "runAgain": {
       "button": "Run again",
