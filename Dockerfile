@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Two runtime images from one build: `web` (Next.js) and `worker` (pg-boss jobs
 # and the migration runner). docker-compose.yml picks the target per service.
+# `marks-check` is a test: it marks and reads real files with the programs that
+# the web image ships.
 
 ARG NODE_VERSION=26
 
@@ -20,7 +22,59 @@ FROM deps AS build
 COPY . .
 RUN pnpm build && pnpm worker:build
 
-FROM node:${NODE_VERSION}-alpine AS web
+# audiowmark hides and finds the marks in downloads. It is not packaged for
+# Alpine, so it is built here with the one library it needs that is missing.
+# Both are programs of their own with their own licences: see THIRD_PARTY.md.
+FROM node:${NODE_VERSION}-alpine AS audiowmark
+ARG ZITA_RESAMPLER_VERSION=1.11.2
+ARG ZITA_RESAMPLER_SHA256=aa5c54e696069af26f3f1fed4a963113cc1237cddfd57ae5842abcb1acd5492c
+ARG AUDIOWMARK_VERSION=0.6.5
+ARG AUDIOWMARK_SHA256=12dd0232e47f29521c91d9d642183b3ca4145be61d353c4dc6d1c6cd7c388a4b
+RUN apk add --no-cache build-base fftw-dev libgcrypt-dev libsndfile-dev mpg123-dev pkgconf xz zstd
+WORKDIR /src
+# The author's site is a small one; Debian keeps the same file. The checksum
+# decides which download is good, wherever it came from.
+RUN for url in \
+      "https://kokkinizita.linuxaudio.org/linuxaudio/downloads/zita-resampler-${ZITA_RESAMPLER_VERSION}.tar.xz" \
+      "https://deb.debian.org/debian/pool/main/z/zita-resampler/zita-resampler_${ZITA_RESAMPLER_VERSION}.orig.tar.xz"; \
+    do wget -q -T 30 -O zita.tar.xz "$url" \
+      && echo "${ZITA_RESAMPLER_SHA256}  zita.tar.xz" | sha256sum -c - && break; \
+      rm -f zita.tar.xz; \
+    done \
+    && mkdir zita && tar -xJf zita.tar.xz -C zita --strip-components=1 \
+    # Built for any machine of this kind, not only for the one building it, and
+    # with the code for its processor: the Makefile assumes Intel or AMD.
+    && sed -i 's/-march=native//; s/ldconfig/true/' zita/source/Makefile \
+    && if [ "$(uname -m)" = aarch64 ]; then \
+         sed -i 's/-DENABLE_SSE2/-DENABLE_NEON/' zita/source/Makefile; \
+       fi \
+    && make -C zita/source -j"$(nproc)" \
+    && make -C zita/source install PREFIX=/usr LIBDIR=/usr/lib
+RUN wget -q -T 60 -O audiowmark.tar.zst \
+      "https://github.com/swesterfeld/audiowmark/releases/download/${AUDIOWMARK_VERSION}/audiowmark-${AUDIOWMARK_VERSION}.tar.zst" \
+    && echo "${AUDIOWMARK_SHA256}  audiowmark.tar.zst" | sha256sum -c - \
+    && mkdir audiowmark && zstd -dc audiowmark.tar.zst | tar -x -C audiowmark --strip-components=1 \
+    && cd audiowmark && ./configure --prefix=/usr && make -j"$(nproc)" \
+    && make install-strip DESTDIR=/out \
+    && mkdir -p /out/usr/lib && cp -L /usr/lib/libzita-resampler.so.1 /out/usr/lib/ \
+    && strip --strip-unneeded /out/usr/lib/libzita-resampler.so.1
+
+FROM node:${NODE_VERSION}-alpine AS marking
+RUN apk add --no-cache fftw-single-libs lame libgcrypt libsndfile libstdc++ mpg123-libs
+COPY --from=audiowmark /out/usr/bin/audiowmark /usr/bin/
+COPY --from=audiowmark /out/usr/lib/libzita-resampler.so.1 /usr/lib/
+# Fails the build when a library is missing, instead of the first download.
+RUN audiowmark --version && lame --version
+
+FROM marking AS marks-check
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json tsconfig.json vitest.marks.config.ts ./
+COPY src ./src
+COPY tests/marks ./tests/marks
+RUN node_modules/.bin/vitest run --config vitest.marks.config.ts
+
+FROM marking AS web
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

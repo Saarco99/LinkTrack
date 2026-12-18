@@ -149,6 +149,14 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Marks, converts, cuts and reads back real files with the image's programs.
+      - name: Check the marks in downloads
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: marks-check
+          push: false
+          cache-from: type=gha
       - name: Build worker image
         uses: docker/build-push-action@v7
         with:
