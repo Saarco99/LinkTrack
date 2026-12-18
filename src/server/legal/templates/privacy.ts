@@ -23,6 +23,10 @@ Your tracks, links, contacts, messages and settings. They belong to your workspa
 
 For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much was heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off.
 
+## Marks in downloads
+
+[[Keep this part only if this server marks downloads: the listening pages say so beside the download button.]] Each download carries an inaudible mark that is unique to the recipient's link. LinkTrack keeps the mark, which link and track it belongs to, and when that copy was first and last downloaded, so that the artist can see whose copy a leaked file is. The mark itself is random and holds no name. It is deleted when the link, the track or the contact is deleted. A file an artist checks for a mark is deleted as soon as the check ends.
+
 ## Email
 
 Your promos leave from your own email account, with the server details you enter. Your mail password is stored encrypted and is never shown again.

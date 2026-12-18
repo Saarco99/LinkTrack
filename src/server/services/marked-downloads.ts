@@ -8,7 +8,7 @@ import { AUDIO_CONTENT_TYPES, type AudioFormat } from "@/server/domain/audio";
 import { markedFormatFor } from "@/server/domain/leaks/marking";
 import { fileNameFromUrl } from "@/server/domain/listening/http";
 import { ensureDownloadMark, ensureWatermarkKey } from "@/server/repositories/download-marks";
-import { getDownloadAsset } from "@/server/repositories/listen-links";
+import { campaignHasDownloadLinks, getDownloadAsset } from "@/server/repositories/listen-links";
 import { getTrackAudio } from "@/server/repositories/track-audio";
 import { fileSize, saveStream } from "@/server/storage/files";
 import { markedCopies, type MarkedCopyStore } from "@/server/storage/marked-copies";
@@ -87,6 +87,22 @@ export async function loadDownloadSource(
     file: { path: uploadPath(upload.storageKey), format },
     markedFormat: format,
   };
+}
+
+/**
+ * Whether people in this campaign can download a file that cannot be marked,
+ * such as a stems archive: the artist should know that a leak of it cannot be
+ * traced. Never true on a server that marks nothing.
+ */
+export async function campaignDownloadIsUnmarkable(
+  workspaceId: string,
+  campaign: { id: string; trackId: string; allowDownload: boolean },
+  deps: MarkingDeps = {},
+): Promise<boolean> {
+  if (!(await marksAreOn(deps))) return false;
+  const source = await loadDownloadSource(workspaceId, campaign.trackId);
+  if (source === null || source.markedFormat !== null) return false;
+  return campaign.allowDownload || campaignHasDownloadLinks(workspaceId, campaign.id);
 }
 
 export type PreparedDownload =

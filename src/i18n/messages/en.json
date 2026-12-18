@@ -22,6 +22,36 @@
     "openSource": "LinkTrack is open source: anyone can run their own copy on their own server."
   },
   "landing": {
+    "leaks": {
+      "heading": "Leaked? Find out whose copy.",
+      "intro": "Every WAV and MP3 download carries a hidden mark that is different for each person. When your unreleased track turns up online, LinkTrack shows whose copy it was.",
+      "steps": {
+        "send": {
+          "title": "Send it",
+          "body": "Each person gets their own private link. You choose who may download."
+        },
+        "mark": {
+          "title": "Every download gets a hidden mark",
+          "body": "You can’t hear it, and no two people get the same one. WAV stays WAV, and MP3 stays MP3."
+        },
+        "drop": {
+          "title": "Drop the leaked file in",
+          "body": "LinkTrack reads the mark and names the copy. It usually works even after the file was saved as another MP3 or cut to a clip."
+        }
+      },
+      "honest": "The mark names the copy, not the person who leaked it. It covers downloads, not recordings of the stream.",
+      "more": "How it works",
+      "picture": {
+        "label": "Three copies of the same track, each with a different mark. The leaked file has the same mark as Lena Okafor’s copy.",
+        "names": {
+          "first": "Tom Varga’s copy",
+          "second": "Lena Okafor’s copy",
+          "third": "Nadia Cruz’s copy"
+        },
+        "match": "Match",
+        "leaked": "leaked-track.mp3"
+      }
+    },
     "capabilitiesHeading": "What LinkTrack can do",
     "capabilitiesIntro": "Everything you need to get an unreleased track to the right people, and to know what they thought of it.",
     "capabilities": {
@@ -212,6 +242,18 @@
           "Replies show on Home, in Sent and in the contact’s timeline, and follow-up drafts skip people who replied."
         ]
       },
+      "leaks": {
+        "title": "Find out whose copy leaked",
+        "intro": "Every WAV or MP3 downloaded from a listening page carries an inaudible mark that is unique to one person’s link. If your unreleased track turns up online, you can see whose copy it was.",
+        "steps": [
+          "There is nothing to turn on. WAV downloads stay WAV and MP3 downloads stay MP3, and listeners are told about the mark beside the download button.",
+          "Download the leaked file. A whole track works best; a clip needs at least 15 to 30 seconds.",
+          "Open Tracks, press Find the leak and drop the file there: WAV, MP3, FLAC or OGG. The check can take a few minutes, and the file is deleted afterwards.",
+          "If there is a match, you see whose copy it was and when it was first downloaded. The link may have been forwarded, so ask before you accuse.",
+          "No mark found? The file may be a recording of the stream, heavily edited, from before marks existed, or from outside LinkTrack.",
+          "Stems in a ZIP archive, M4A and AAC files can’t be marked. The campaign page tells you when a download goes out without a mark."
+        ]
+      },
       "optOuts": {
         "title": "Opt-outs and do not contact",
         "intro": "The people you send to can always ask you to stop, and LinkTrack makes sure their wish is respected.",
@@ -249,6 +291,16 @@
           "Downloads are off by default. Allow them per person, or only after they leave feedback.",
           "Limit how many times each person can play the track.",
           "Listeners can rate the track, leave a comment and say whether they will play it."
+        ]
+      },
+      "leaks": {
+        "title": "Find out whose copy leaked",
+        "points": [
+          "Every WAV and MP3 download carries an inaudible mark that is unique to one person’s link. WAV stays WAV and MP3 stays MP3.",
+          "Found your track online? Drop the file on the Find the leak page to see whose copy it was.",
+          "The mark usually survives being saved as another MP3 or cut to a clip. Heavy editing can remove it.",
+          "It names the copy, not the person who leaked it: links get forwarded. It covers downloads, not recordings of the stream.",
+          "Listeners are told about the mark before they download."
         ]
       },
       "honestStats": {
@@ -334,9 +386,9 @@
     },
     "notYetHeading": "What it doesn’t do (yet)",
     "notYet": [
-      "No DJ pool: LinkTrack helps you reach the people you know. It doesn’t give you contacts.",
-      "No hidden watermark in the audio to trace leaks."
-    ]
+      "No DJ pool: LinkTrack helps you reach the people you know. It doesn’t give you contacts."
+    ],
+    "notYetMarks": "No hidden mark in downloads to trace leaks on this server."
   },
   "plans": {
     "metaTitle": "Plans",
@@ -960,7 +1012,7 @@
   "leaks": {
     "title": "Find the leak",
     "back": "All tracks",
-    "intro": "Found your unreleased track online? Drop the file here to see whose copy it was. Every download from a listening page carries an inaudible mark that is unique to one person’s link.",
+    "intro": "Found your unreleased track online? Drop the file here to see whose copy it was. Every WAV or MP3 downloaded from a listening page carries an inaudible mark that is unique to one person’s link.",
     "drop": "Choose the leaked file or drop it here",
     "formats": "WAV, MP3, FLAC or OGG, up to 300 MB. At least 30 seconds works best.",
     "uploading": "Upload progress",
@@ -1385,6 +1437,10 @@
       "noPlayLimit": "No limit",
       "playLimitOption": "{count, plural, one {# play} other {# plays}}",
       "create": "Create campaign"
+    },
+    "unmarkable": {
+      "title": "This file can’t be marked",
+      "description": "People can download it, but a leaked copy can’t be traced to anyone. To get marked downloads, use a WAV or MP3 for this track’s download."
     },
     "header": {
       "track": "Track:",
@@ -2199,6 +2255,7 @@
       "locked": "Rate the track and leave a comment to unlock the download.",
       "lockedLink": "Go to feedback",
       "tagComment": "Unreleased promo. Please do not share.",
+      "marked": "Your download carries an inaudible mark that is unique to you. Getting your copy ready can take up to a minute.",
       "retryTitle": "Your download is not ready",
       "retryDescription": "Your copy could not be prepared just now. Please try again in a minute.",
       "retryBack": "Back to the track"
@@ -2250,6 +2307,7 @@
       "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
       "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened, downloads and the feedback you send. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
+      "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
     },
     "willPlay": {
@@ -2289,7 +2347,7 @@
     "dashboard": "your next promo starts here..",
     "tracks": "your vault..",
     "trackNew": "fresh from the studio..",
-    "leaks": "who let it out?..",
+    "leaks": "whose copy was it..",
     "track": "in the vault..",
     "contacts": "your crew..",
     "contactNew": "new name on the guest list..",
@@ -2356,6 +2414,10 @@
     "recipients": {
       "heading": "People you send music to",
       "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much was heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off."
+    },
+    "marks": {
+      "heading": "Marks in downloads",
+      "body": "Each download of an audio file can carry an inaudible mark that is unique to the recipient’s link, and the listening page says so. LinkTrack keeps the mark, which link and track it belongs to, and when that copy was first and last downloaded, so that the artist can see whose copy a leaked file is. The mark itself is random and holds no name. It is deleted when the link, the track or the contact is deleted. A file an artist checks for a mark is deleted as soon as the check ends."
     },
     "email": {
       "heading": "Email",

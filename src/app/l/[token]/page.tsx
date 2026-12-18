@@ -123,6 +123,9 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
               {t("download.button")}
             </a>
             <p className="text-xs text-muted-foreground">{t("download.hint")}</p>
+            {page.downloadIsMarked ? (
+              <p className="w-full text-sm">{t("download.marked")}</p>
+            ) : null}
           </div>
         ) : null}
         {page.soundcloudLink ? (

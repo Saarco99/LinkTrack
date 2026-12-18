@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { requireMember } from "@/server/auth/session";
 import { getCampaign, getCampaignDisplayStatus } from "@/server/repositories/campaigns";
 import { previewCampaignRerun } from "@/server/services/campaign-rerun";
+import { campaignDownloadIsUnmarkable } from "@/server/services/marked-downloads";
 import { trackLabel } from "../labels";
 import { RunAgain } from "./run-again";
 import { StepNav } from "./step-nav";
@@ -45,11 +47,10 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
     previewCampaignRerun(membership.workspaceId, campaignId),
   ]);
   if (!campaign) notFound();
-  const status = await getCampaignDisplayStatus(
-    membership.workspaceId,
-    campaign.id,
-    campaign.status,
-  );
+  const [status, unmarkable] = await Promise.all([
+    getCampaignDisplayStatus(membership.workspaceId, campaign.id, campaign.status),
+    campaignDownloadIsUnmarkable(membership.workspaceId, campaign),
+  ]);
 
   return (
     <>
@@ -95,6 +96,12 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
           </dd>
         </div>
       </dl>
+      {unmarkable ? (
+        <Alert role="note">
+          <AlertTitle>{t("unmarkable.title")}</AlertTitle>
+          <AlertDescription>{t("unmarkable.description")}</AlertDescription>
+        </Alert>
+      ) : null}
       <StepNav campaignId={campaign.id} />
     </>
   );

@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { LegalPage } from "@/components/legal/legal-page";
 import { env } from "@/lib/env";
 import { getPublishedLegalPage } from "@/server/repositories/legal-pages";
+import { marksAreOn } from "@/server/services/marked-downloads";
 
 // Waits for the database, so a published page never flashes the built-in text.
 export const instant = false;
@@ -21,6 +22,7 @@ const SECTIONS = [
   "google",
   "content",
   "recipients",
+  "marks",
   "email",
   "noThirdParties",
   "keeping",
@@ -40,6 +42,8 @@ export default async function PrivacyPolicyPage() {
 /** Shown until an admin publishes a privacy page of their own. */
 async function BuiltInPrivacyPolicy() {
   const t = await getTranslations("privacyPolicy");
+  const marks = await marksAreOn();
+  const sections = marks ? SECTIONS : SECTIONS.filter((section) => section !== "marks");
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">
       <Link href="/" className="self-start">
@@ -48,7 +52,7 @@ async function BuiltInPrivacyPolicy() {
       <article className="flex flex-col gap-6">
         <h1 className="font-pixel text-4xl">{t("title")}</h1>
         <p>{t("intro")}</p>
-        {SECTIONS.map((section) => (
+        {sections.map((section) => (
           <section key={section} className="flex flex-col gap-2">
             <h2 className="text-lg font-semibold">{t(`${section}.heading`)}</h2>
             <p className="text-muted-foreground">{t(`${section}.body`)}</p>

@@ -14,8 +14,9 @@ import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/su
 import { signDownload, signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { downloadMark, listenLink } from "@/server/db/schema";
-import { acceptBeacon, loadListeningPage, startDownload } from "./listening";
+import { acceptBeacon, loadListeningPage, loadPrivacyNotice, startDownload } from "./listening";
 import { streamDownloadFile, type Fetch } from "./listening-media";
+import { campaignDownloadIsUnmarkable } from "./marked-downloads";
 import { uploadTrackAudio } from "./track-audio";
 
 const uploads = process.env.UPLOADS_DIR ?? "";
@@ -309,5 +310,40 @@ describe("what the listening page tells", () => {
 
     const noDownload = await createListenFixture();
     expect(await marked(noDownload, tool)).toBe(false);
+  });
+});
+
+it("the privacy notice speaks of marks only where they are made", async () => {
+  const { token } = await createListenFixture();
+  const tells = async (using: FakeMarkingTool | null) =>
+    (await loadPrivacyNotice(token, new Date(), { tool: using }))?.tellsAboutMarks;
+  expect(await tells(tool)).toBe(true);
+  expect(await tells(null)).toBe(false);
+});
+
+describe("the artist's warning about a file that cannot be marked", () => {
+  const warned = async (
+    options: { name: string; linkAllows: boolean; campaignAllows: boolean },
+    using: FakeMarkingTool | null = tool,
+  ) => {
+    const fixture = await createListenFixture({
+      allowDownload: options.linkAllows,
+      downloadUrl: `https://www.dropbox.com/scl/fi/x/${options.name}?rlkey=secret&raw=1`,
+    });
+    const campaign = {
+      id: fixture.campaignId,
+      trackId: fixture.trackId,
+      allowDownload: options.campaignAllows,
+    };
+    return campaignDownloadIsUnmarkable(fixture.workspaceId, campaign, { tool: using });
+  };
+
+  it("shows when someone can download the file", async () => {
+    const zip = { name: "stems.zip", linkAllows: false, campaignAllows: true };
+    expect(await warned(zip)).toBe(true);
+    expect(await warned({ ...zip, linkAllows: true, campaignAllows: false })).toBe(true);
+    expect(await warned({ ...zip, campaignAllows: false })).toBe(false);
+    expect(await warned({ ...zip, name: "night.wav" })).toBe(false);
+    expect(await warned(zip, null)).toBe(false);
   });
 });

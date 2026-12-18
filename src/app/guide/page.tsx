@@ -4,6 +4,9 @@ import { GuideContent } from "@/components/guide/guide-content";
 import { PageTitle } from "@/components/page-title";
 import { PublicShell } from "@/components/public/public-shell";
 
+// Waits for the whole guide, so links to one of its parts land there.
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("guide");
   return { title: t("metaTitle") };

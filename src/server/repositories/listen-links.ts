@@ -507,3 +507,23 @@ async function recordFeedbackEvent(
     .set({ lastActivityAt: options.now })
     .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
 }
+
+/** Whether anyone in the campaign has a link that allows downloads. */
+export async function campaignHasDownloadLinks(
+  workspaceId: string,
+  campaignId: string,
+): Promise<boolean> {
+  const [row] = await db()
+    .select({ id: listenLink.id })
+    .from(listenLink)
+    .innerJoin(campaignRecipient, recipientOfLink)
+    .where(
+      and(
+        eq(listenLink.workspaceId, workspaceId),
+        eq(campaignRecipient.campaignId, campaignId),
+        eq(listenLink.allowDownload, true),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}

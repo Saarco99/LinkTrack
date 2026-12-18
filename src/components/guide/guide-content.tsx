@@ -1,5 +1,7 @@
 import { getTranslations } from "next-intl/server";
+import { connection } from "next/server";
 import { messageList } from "@/lib/message-list";
+import { marksAreOn } from "@/server/services/marked-downloads";
 
 /** The order a new artist goes through LinkTrack, first sign-up to first reply. */
 const SECTIONS = [
@@ -15,6 +17,7 @@ const SECTIONS = [
   "byHand",
   "results",
   "replies",
+  "leaks",
   "optOuts",
   "emailSettings",
 ] as const;
@@ -36,13 +39,17 @@ function anchor(section: (typeof SECTIONS)[number]): string {
 /**
  * The user manual. One copy, shown signed out at /guide and inside the app at
  * /help, so the two never drift apart. The last part reuses the inbox
- * placement help that the email settings link to.
+ * placement help that the email settings link to. The leak finder's part is
+ * there only on servers that mark downloads.
  */
 export async function GuideContent() {
   const t = await getTranslations("guide");
   const inbox = await getTranslations("help.inboxPlacement");
+  await connection();
+  const marks = await marksAreOn();
+  const sections = marks ? SECTIONS : SECTIONS.filter((section) => section !== "leaks");
   const contents = [
-    ...SECTIONS.map((section) => ({ id: anchor(section), title: t(`sections.${section}.title`) })),
+    ...sections.map((section) => ({ id: anchor(section), title: t(`sections.${section}.title`) })),
     { id: INBOX_ID, title: inbox("title") },
   ];
 
@@ -71,7 +78,7 @@ export async function GuideContent() {
         </ol>
       </nav>
 
-      {SECTIONS.map((section, index) => {
+      {sections.map((section, index) => {
         const id = anchor(section);
         return (
           <section

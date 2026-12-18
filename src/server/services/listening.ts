@@ -274,13 +274,18 @@ export async function loadListeningPage(
   };
 }
 
-/** The workspace's privacy text for a link, or undefined for a closed link. */
+/** What the privacy page of an open link says; null for a closed link. */
 export async function loadPrivacyNotice(
   token: string,
   now: Date = new Date(),
-): Promise<string | null | undefined> {
+  deps: MarkingDeps = {},
+): Promise<{ notice: string | null; tellsAboutMarks: boolean } | null> {
   const link = await openListenLink(token, now);
-  return link ? getPrivacyNotice(link.workspaceId) : undefined;
+  if (!link) return null;
+  return {
+    notice: await getPrivacyNotice(link.workspaceId),
+    tellsAboutMarks: await marksAreOn(deps),
+  };
 }
 
 export type BeaconResult = "recorded" | "ignored";

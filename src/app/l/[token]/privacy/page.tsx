@@ -33,8 +33,9 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/l/[token]/privacy">, "
   const { token } = await params;
   // Whether the link is still open depends on the clock.
   await io();
-  const notice = await loadPrivacyNotice(token);
-  if (notice === undefined) return <LinkUnavailable />;
+  const privacy = await loadPrivacyNotice(token);
+  if (!privacy) return <LinkUnavailable />;
+  const { notice, tellsAboutMarks } = privacy;
   const t = await getTranslations("listen.privacy");
   return (
     <ListenShell>
@@ -56,6 +57,8 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/l/[token]/privacy">, "
             <p>{t("defaultOptOut")}</p>
           </>
         )}
+        {/* Also under the artist's own text, which may not know about marks. */}
+        {tellsAboutMarks ? <p>{t("marks")}</p> : null}
       </article>
     </ListenShell>
   );

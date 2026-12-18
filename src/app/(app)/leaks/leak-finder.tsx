@@ -178,8 +178,8 @@ function CheckResult({ check, timeZone }: { check: Check; timeZone: string }) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 pixel-box border bg-card p-5",
-        check.state === "done" && check.matches.length > 0 && "border-primary",
+        "flex flex-col gap-3 bg-card p-5",
+        check.state === "done" && check.matches.length > 0 ? "pixel-box-lit" : "pixel-box border",
       )}
     >
       <p className="min-w-0 truncate text-sm text-muted-foreground" dir="auto">

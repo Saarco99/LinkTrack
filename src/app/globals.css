@@ -84,6 +84,24 @@
     var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
     var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
+/* The same box lit up, for the one thing on a page that must stand out. */
+@utility pixel-box-lit {
+  border-radius: 0;
+  box-shadow:
+    0 -2px 0 0 var(--primary),
+    0 2px 0 0 var(--primary),
+    -2px 0 0 0 var(--primary),
+    2px 0 0 0 var(--primary),
+    8px 8px 0 0 var(--signal);
+}
+@utility pixel-box-match {
+  border-radius: 0;
+  box-shadow:
+    0 -2px 0 0 var(--success),
+    0 2px 0 0 var(--success),
+    -2px 0 0 0 var(--success),
+    2px 0 0 0 var(--success);
+}
 /* Clickable cards lift and cast a hard purple shadow, like an old arcade menu. */
 @utility pop-hover {
   transition:

@@ -1,7 +1,9 @@
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 import { LogoMark } from "@/components/brand/logo";
+import { LeakFinderSection } from "@/components/landing/leak-finder-section";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
@@ -41,6 +43,10 @@ export default async function HomePage() {
           </Link>
         </div>
       </section>
+
+      <Suspense fallback={null}>
+        <LeakFinderSection />
+      </Suspense>
 
       <section aria-labelledby="capabilities-title" className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
