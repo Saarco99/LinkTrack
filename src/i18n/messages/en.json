@@ -756,6 +756,18 @@
       "disable": "Turn off two-factor authentication",
       "disabling": "Turning off…",
       "disabledMessage": "Two-factor authentication is off."
+    },
+    "createPassword": {
+      "heading": "Create a password first",
+      "description": "You signed up with Google, so your account has no password yet. Two-factor authentication needs one: once it is on, you sign in with {email}, this password and a code, not with the Google button.",
+      "submit": "Create password",
+      "pending": "Saving…",
+      "errors": {
+        "passwordLength": "Use a password of 12 to 128 characters.",
+        "mismatch": "The two passwords are not the same.",
+        "signInAgain": "For your safety, this needs a recent sign-in. Sign out, sign in with Google again, then come back to this page.",
+        "alreadySet": "This account already has a password. Reload the page to continue."
+      }
     }
   },
   "noWorkspace": {

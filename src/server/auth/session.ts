@@ -9,6 +9,8 @@ export interface CurrentMember {
   membership: Membership;
   /** The session's id (not its token): safe to log. */
   sessionId: string;
+  /** When this session began, for actions that need a recent sign-in. */
+  signedInAt: Date;
 }
 
 async function loadMember(): Promise<CurrentMember | "signed_out" | "no_workspace"> {
@@ -30,6 +32,7 @@ async function loadMember(): Promise<CurrentMember | "signed_out" | "no_workspac
     },
     membership,
     sessionId: session.session.id,
+    signedInAt: session.session.createdAt,
   };
 }
 
