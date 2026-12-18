@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { EmailPasswordLink } from "./email-password-link";
 
 interface Setup {
   totpURI: string;
@@ -21,7 +22,14 @@ function setupKeyFrom(totpURI: string): string {
   return new URL(totpURI).searchParams.get("secret") ?? "";
 }
 
-export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
+export function TwoFactorSettings({
+  enabled,
+  resetEmail,
+}: {
+  enabled: boolean;
+  /** Where a password link can go; null when this instance cannot send email. */
+  resetEmail: string | null;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -150,6 +158,7 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
             </Button>
           </form>
         )}
+        {!setup && resetEmail ? <EmailPasswordLink email={resetEmail} /> : null}
       </CardContent>
     </Card>
   );

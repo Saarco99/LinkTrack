@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import * as OTPAuth from "otpauth";
 import { deleteMessages, waitForMessage, type CaughtMessage } from "../support/mailpit";
 
 // Runs against the second instance (playwright.config.ts), whose mailer points
@@ -10,6 +11,7 @@ const artist = {
   email: `echo-${Date.now()}@example.com`,
   password: "first-long-password-123",
   newPassword: "second-long-password-456",
+  chosenPassword: "third-long-password-789",
 };
 const caught: string[] = [];
 let usedConfirmationLink = "";
@@ -155,4 +157,29 @@ test("a forgotten password is reset through the emailed link", async ({ page }) 
   await expect(page.getByText("Daily digest is on.")).toBeVisible();
   await page.getByRole("button", { name: "Turn daily digest off" }).click();
   await expect(page.getByText("Daily digest is off.")).toBeVisible();
+
+  // Someone who uses the Google button may have a password they do not know.
+  // The Security page emails them a link, so two-factor is still within reach.
+  await deleteMessages([message.id]);
+  await page.goto("/settings/security");
+  await expect(page.getByLabel("Confirm your password")).toBeVisible();
+  await page.getByRole("button", { name: "Email me a link to set a new password" }).click();
+  await expect(page.getByText(`A link is on its way to ${artist.email}.`)).toBeVisible();
+  const fromSettings = await catchMessage(artist.email, "Reset your LinkTrack password");
+  await page.goto(linkIn(fromSettings));
+  await page.getByLabel("New password", { exact: true }).fill(artist.chosenPassword);
+  await page.getByLabel("Repeat the new password").fill(artist.chosenPassword);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByText("Your password is changed. Sign in with the new one.")).toBeVisible();
+
+  await signIn(page, artist.email, artist.chosenPassword);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/settings/security");
+  await page.getByLabel("Confirm your password").fill(artist.chosenPassword);
+  await page.getByRole("button", { name: "Set up two-factor authentication" }).click();
+  const secret = (await page.getByTestId("totp-setup-key").textContent())?.trim() ?? "";
+  const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
+  await page.getByLabel("Enter the 6-digit code to finish").fill(totp.generate());
+  await page.getByRole("button", { name: "Turn on two-factor authentication" }).click();
+  await expect(page.getByText("Two-factor authentication is on.")).toBeVisible();
 });

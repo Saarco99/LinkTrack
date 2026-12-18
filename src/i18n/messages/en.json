@@ -763,6 +763,12 @@
       "disabling": "Turning off…",
       "disabledMessage": "Two-factor authentication is off."
     },
+    "unknownPassword": {
+      "prompt": "This is your LinkTrack password, not your Google one. Signed up with Google, or don't know it?",
+      "send": "Email me a link to set a new password",
+      "sending": "Sending…",
+      "sent": "A link is on its way to {email}. It works for 30 minutes. If you don't see it, look in Spam. After you choose a password you are signed out everywhere: sign in with your email and the new password, then come back to this page."
+    },
     "createPassword": {
       "heading": "Create a password first",
       "description": "You signed up with Google, so your account has no password yet. Two-factor authentication needs one: once it is on, you sign in with {email}, this password and a code, not with the Google button.",

@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
 import { hasPassword } from "@/server/services/first-password";
+import { systemMailEnabled } from "@/server/services/system-mail";
 import { CreatePasswordForm } from "./create-password-form";
 import { TwoFactorSettings } from "./two-factor-settings";
 
@@ -21,5 +22,10 @@ export default async function SecurityPage() {
 async function SecurityContent() {
   const { user } = await requireMember();
   if (!(await hasPassword(user.id))) return <CreatePasswordForm email={user.email} />;
-  return <TwoFactorSettings enabled={user.twoFactorEnabled} />;
+  return (
+    <TwoFactorSettings
+      enabled={user.twoFactorEnabled}
+      resetEmail={systemMailEnabled() ? user.email : null}
+    />
+  );
 }
