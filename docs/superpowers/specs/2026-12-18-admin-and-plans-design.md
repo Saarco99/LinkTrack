@@ -9,7 +9,7 @@ The maintainer runs one hosted LinkTrack that artists sign up to
 
 1. **Run the site from one admin area:** see how it is doing, manage
    accounts, give plans away, suspend abusers, see sales.
-2. **Charge for plans:** Free, Pro and Max, where higher plans get more of
+2. **Charge for plans:** Basic, Pro and Max, where higher plans get more of
    what costs money to provide (storage first) and extra features later.
 
 Paid contact lists (selling curated label lists, with the addresses hidden
@@ -146,7 +146,7 @@ rejects UPDATE and DELETE. This is a platform table, so it has no
 
 ### 6.1 Plans and limits (prices set by the maintainer in the provider)
 
-| Entitlement | Free | Pro | Max |
+| Entitlement | Basic | Pro | Max |
 |---|---|---|---|
 | Upload storage | 1 GB | 10 GB | 50 GB |
 | Paid-list credits per month (later) | 0 | 1 | 3 |
@@ -174,10 +174,10 @@ the legal seller (Managed Payments).
 | **Cost** | **$3.05** | **$10.40** |
 | **Profit** | **$3.95 (56%)** | **$8.60 (45%)** |
 
-- A Free workspace costs about $0.35 a month (1 GB disk, about 2 GB
+- A Basic workspace costs about $0.35 a month (1 GB disk, about 2 GB
   streamed).
 - Fixed cost: the server, about $15–25 a month. About 7 Pro workspaces
-  cover it. Every 10 Free workspaces cost about the profit of one Pro.
+  cover it. Every 10 Basic workspaces cost about the profit of one Pro.
 - Most workspaces will not fill their storage, so real margins are higher.
   The risk is streaming: uploaded WAV files are large, so a busy workspace
   that sends WAVs can stream far more than 30 GB. The health screen's "audio
@@ -277,7 +277,7 @@ publish is an audit event.
   route, Zod at every boundary, no PII or tokens in logs, next-intl for copy,
   migrations committed, tests for new logic.
 - **Existing accounts:** the hosted instance is live with a few artists on
-  the default 1 GB `STORAGE_LIMIT_MB`, the same as Free, so turning billing
+  the default 1 GB `STORAGE_LIMIT_MB`, the same as Basic, so turning billing
   on takes nothing away. The Users screen marks any workspace above its plan
   limit, so the admin can give it a plan if needed.
 - **Disk:** plans can promise more storage in total than the server's disk

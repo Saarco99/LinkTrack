@@ -78,11 +78,13 @@ test("the guide has a table of contents whose links jump to each part", async ({
   }
 });
 
-test("the plans page shows Free, Pro and Max with their storage and no price", async ({ page }) => {
+test("the plans page shows Basic, Pro and Max with their storage and no price", async ({
+  page,
+}) => {
   await page.goto("/plans");
   const plans = page.getByRole("list", { name: "Plans" }).getByRole("listitem");
   await expect(plans).toHaveCount(3);
-  await expect(plans.nth(0)).toContainText("Free");
+  await expect(plans.nth(0)).toContainText("Basic");
   await expect(plans.nth(0)).toContainText("1 GB");
   await expect(plans.nth(1)).toContainText("Pro");
   await expect(plans.nth(1)).toContainText("10 GB");

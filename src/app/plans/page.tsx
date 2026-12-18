@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * §6.1. Paid plans are not on sale, so this page names no price and has no
  * buy button; prices will come from the payment provider, never from here.
  */
-const PLANS = ["free", "pro", "max"] as const;
+const PLANS = ["basic", "pro", "max"] as const;
 
 export default async function PlansPage() {
   const t = await getTranslations("plans");
@@ -43,14 +43,14 @@ export default async function PlansPage() {
               <h2 id={`plan-${plan}`} className="font-pixel text-2xl">
                 {t(`${plan}.name`)}
               </h2>
-              {plan === "free" ? null : <Badge variant="secondary">{t("cardSoon")}</Badge>}
+              {plan === "basic" ? null : <Badge variant="secondary">{t("cardSoon")}</Badge>}
             </div>
             <p className="text-sm text-muted-foreground">{t(`${plan}.blurb`)}</p>
             <div className="flex flex-col gap-1">
               <span className="text-sm text-muted-foreground">{t("storage")}</span>
               <span className="font-pixel text-4xl text-primary">{t(`${plan}.storage`)}</span>
             </div>
-            {plan === "free" ? (
+            {plan === "basic" ? (
               <Link href="/sign-up" className={buttonVariants({ className: "mt-auto self-start" })}>
                 {t("startFree")}
               </Link>

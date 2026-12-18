@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A platform admin area at `/admin` (overview, system health, users,
-billing, audit log) and Free / Pro / Max plans sold through Stripe hosted
+billing, audit log) and Basic / Pro / Max plans sold through Stripe hosted
 Checkout, with billing off on self-hosted copies.
 
 **Architecture:** Two phases on one branch each. Phase A (tasks 1–7) is the
@@ -31,7 +31,7 @@ pg-boss, next-intl, Vitest, Playwright. One new dependency in Phase B:
 - Nothing is ever deleted because of a plan change or failed payment.
 - Billing off (no provider env) ⇒ every feature unlocked, storage limit from
   `STORAGE_LIMIT_MB` exactly as today, `/pricing` returns 404.
-- Storage limits: Free 1024 MB, Pro 10240 MB, Max 51200 MB. Grace for
+- Storage limits: Basic 1024 MB, Pro 10240 MB, Max 51200 MB. Grace for
   `past_due`: 7 days after `currentPeriodEnd`.
 - No tokens, emails, card data or audio URLs in logs or audit details.
 - Migrations generated with `pnpm db:generate --name <name>`; next number is
@@ -62,7 +62,7 @@ extra endpoints. Task 16 updates spec §5.1 and §8 to say so.
    not cached admin pages. Pinned in tasks 2 and 7.
 3. **A suspended artist had emails already queued:** none is delivered while
    suspended, none is lost, they resume after unsuspend. Pinned in task 4.
-4. **A workspace drops from Max to Free while holding 6 GB:** uploads are
+4. **A workspace drops from Max to Basic while holding 6 GB:** uploads are
    refused with the upgrade message, every existing track still plays and
    downloads. Pinned in task 9.
 5. **A webhook names a workspace that no longer exists, or an unknown price
@@ -270,7 +270,7 @@ extra endpoints. Task 16 updates spec §5.1 and §8 to say so.
 - Create: `src/server/domain/plans.ts`, `src/server/domain/plans.test.ts`
 
 **Interfaces:**
-- Produces: `PLAN_IDS = ["free","pro","max"] as const`, `type PlanId`, `type EffectivePlan = PlanId | "unlimited"`.
+- Produces: `PLAN_IDS = ["basic","pro","max"] as const`, `type PlanId`, `type EffectivePlan = PlanId | "unlimited"`.
 - Produces: `entitlementsFor(plan: EffectivePlan): { storageMb: number | null; listCreditsPerMonth: number; customBranding: boolean; teamSeats: number }` —
   free `{1024,0,false,1}`, pro `{10240,1,true,1}`, max `{51200,3,true,3}`, unlimited `{null, Number.MAX_SAFE_INTEGER, true, Number.MAX_SAFE_INTEGER}`; for `unlimited` (`storageMb: null`) the caller uses `STORAGE_LIMIT_MB`.
 - Produces: `PAST_DUE_GRACE_DAYS = 7`, `resolvePlan(input: { billingEnabled: boolean; subscription: { plan: PlanId; status: "active"|"trialing"|"past_due"|"canceled"|"incomplete"; currentPeriodEnd: Date } | null; grant: { plan: PlanId; endsAt: Date | null } | null; now: Date }): EffectivePlan`.
@@ -332,7 +332,7 @@ extra endpoints. Task 16 updates spec §5.1 and §8 to say so.
     | { kind: "ignored"; eventId: string; type: string };
   export interface BillingProvider {
     readonly name: "stripe";
-    createCheckout(input: { workspaceId: string; email: string; customerId: string | null; plan: Exclude<PlanId, "free">; interval: BillingInterval; successUrl: string; cancelUrl: string }): Promise<{ url: string }>;
+    createCheckout(input: { workspaceId: string; email: string; customerId: string | null; plan: Exclude<PlanId, "basic">; interval: BillingInterval; successUrl: string; cancelUrl: string }): Promise<{ url: string }>;
     createPortal(input: { customerId: string; returnUrl: string }): Promise<{ url: string }>;
     parseWebhook(rawBody: string, signature: string | null): Promise<BillingEvent | { kind: "invalid_signature" }>;
     cancelAtPeriodEnd(subscriptionId: string): Promise<{ ok: true } | { ok: false; code: "provider_error" }>;
@@ -415,7 +415,7 @@ extra endpoints. Task 16 updates spec §5.1 and §8 to say so.
 
 **Files:**
 - Create: `src/app/(app)/admin/billing/page.tsx`
-- Modify: `admin/users/[userId]/page.tsx` + `actions.ts` (give / remove plan), `src/server/services/admin-users.ts` (`suspendUser` billing step), `src/server/repositories/admin-stats.ts` (paying counts, monthly income), `admin-users.ts` repo (`AdminUserRow` gains `plan: EffectivePlan; planSource: "paid" | "given" | "free" | "unlimited"; overLimit: boolean`)
+- Modify: `admin/users/[userId]/page.tsx` + `actions.ts` (give / remove plan), `src/server/services/admin-users.ts` (`suspendUser` billing step), `src/server/repositories/admin-stats.ts` (paying counts, monthly income), `admin-users.ts` repo (`AdminUserRow` gains `plan: EffectivePlan; planSource: "paid" | "given" | "basic" | "unlimited"; overLimit: boolean`)
 - Test: `src/server/services/admin-users.int.test.ts`, `tests/e2e/admin.spec.ts`
 
 **Interfaces:**
@@ -432,7 +432,7 @@ extra endpoints. Task 16 updates spec §5.1 and §8 to say so.
   last 50 payments, link to the Stripe dashboard. Hidden sections with a
   "Billing is off" line when not configured.
 
-- [ ] **Step 1: Tests:** integration — suspend with an injected provider whose `cancelAtPeriodEnd` fails ⇒ suspended, `billingStopped:false`, audit row `billing_cancel_failed`; succeeds ⇒ `billingStopped:true`; monthly income: one pro monthly at 700 USD-minor and one max yearly at 19000 ⇒ `{ USD: 700 + 1583 }` (yearly ÷ 12, rounded). e2e (billing off there) — admin gives Pro with a note and an end date ⇒ the Users row shows "Pro · given" and the audit page lists `plan_granted` with the note; removing it shows "Free". The 10 GB effect itself is covered by task 9's integration test.
+- [ ] **Step 1: Tests:** integration — suspend with an injected provider whose `cancelAtPeriodEnd` fails ⇒ suspended, `billingStopped:false`, audit row `billing_cancel_failed`; succeeds ⇒ `billingStopped:true`; monthly income: one pro monthly at 700 USD-minor and one max yearly at 19000 ⇒ `{ USD: 700 + 1583 }` (yearly ÷ 12, rounded). e2e (billing off there) — admin gives Pro with a note and an end date ⇒ the Users row shows "Pro · given" and the audit page lists `plan_granted` with the note; removing it shows "Basic". The 10 GB effect itself is covered by task 9's integration test.
 - [ ] **Step 2: FAIL. Step 3: implement. Step 4: PASS.**
 - [ ] **Step 5: Commit** `feat(billing): let the admin give plans and see sales`
 

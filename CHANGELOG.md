@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - An admin area for the person running a hosted LinkTrack, at /admin: site numbers, a system health screen (database, background worker, disk, audio served, mail connections, last backup, version), a users list, account suspension (signed out everywhere, queued email waits, links already sent keep working) and a log of every admin action that cannot be edited. Only accounts given the role with `pnpm admin:grant` on the server can open it, and only with two-step sign-in on. The admin sees account facts and counts, never an artist's contacts, messages or tracks.
 
+### Changed
+
+- The free plan is now called Basic.
+
 ### Fixed
 
 - App pages now tell browsers not to guess file types, not to show the site inside another site's frame, and to send only the site name to other sites. The server's HTTPS proxy asks browsers to use HTTPS only, for a year.

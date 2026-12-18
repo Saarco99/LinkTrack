@@ -62,7 +62,7 @@
       },
       "plans": {
         "title": "Plans",
-        "body": "What you get on Free, Pro and Max."
+        "body": "What you get on Basic, Pro and Max."
       }
     }
   },
@@ -347,8 +347,8 @@
     "listLabel": "Plans",
     "storage": "Upload storage",
     "storageHint": "For the WAV and MP3 files you upload, and your profile picture. SoundCloud and Dropbox links don’t use storage.",
-    "free": {
-      "name": "Free",
+    "basic": {
+      "name": "Basic",
       "storage": "1 GB",
       "blurb": "For your first promos."
     },
