@@ -219,7 +219,7 @@ extra endpoints. Task 16 updates spec §5.1 and §8 to say so.
 - Produces: `adminOverview(now: Date): Promise<{ signUps7d: number; signUps30d: number; activeWorkspaces30d: number; emailsSentToday: number; emailsSent7d: number; bouncedAddresses7d: number; complaintOptOuts7d: number; uploadsBytes: number }>` (paying counts and income are added in task 15).
 - Produces: `systemHealth(now: Date): Promise<HealthLine[]>` where
   `HealthLine = { key: "database" | "migrations" | "worker" | "jobs_failed" | "disk" | "audio_served" | "mail_accounts" | "backup" | "version"; status: "ok" | "warn" | "bad" | "hidden"; value: Record<string, string | number> }`.
-- Produces: pure `diskStatus(usedRatio: number): "ok" | "warn" | "bad"` (warn ≥ 0.8, bad ≥ 0.95), `workerStatus(lastHeartbeat: Date | null, now: Date): …` (ok ≤ 10 min, warn ≤ 30 min, bad otherwise or null), `backupStatus(newest: Date | null, now: Date)` (ok ≤ 26 h, warn ≤ 50 h, bad otherwise).
+- Produces: pure `diskStatus(usedRatio: number): "ok" | "warn" | "bad"` (warn ≥ 0.8, bad ≥ 0.95), `workerStatus(lastHeartbeat: Date | null, now: Date): "ok" | "warn" | "bad"` (ok ≤ 10 min, warn ≤ 30 min, bad otherwise or null), `backupStatus(newest: Date | null, now: Date): "ok" | "warn" | "bad"` (ok ≤ 26 h, warn ≤ 50 h, bad otherwise).
 - Sources: worker heartbeat = newest completed `system.health` job in pg-boss's job table; failed jobs = pg-boss `failed` state in 24 h; DB size `pg_database_size(current_database())`; newest migration from drizzle's migrations table; disk via `fs.statfs(UPLOADS_DIR)`; backup = newest entry mtime in `BACKUP_DIR` (`hidden` when unset or unreadable); mail accounts failing = email accounts currently paused.
 
 - [ ] **Step 1: Unit tests for the three status functions** with exact
