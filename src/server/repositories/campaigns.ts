@@ -58,6 +58,7 @@ import {
   type StorageRenderResult,
   type ValueField,
 } from "@/server/domain/merge-fields";
+import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
 import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
@@ -471,13 +472,28 @@ function render(
   return renderForStorage(template, { recipient, ...context });
 }
 
-/** SoundCloud and Trackstack messages have no subject line. */
 function templateFor(
   channel: RecipientChannel,
   template: CampaignTemplate | null,
 ): MessageTemplate | null {
-  if (template === null) return null;
-  return channel === "email" ? template : { subject: null, body: template.body };
+  return template === null ? null : templateForChannel(channel, template);
+}
+
+/** Whether a draft holds other words than the shared message gave it. */
+function hasOwnText(
+  draft: {
+    channel: RecipientChannel;
+    name: string;
+    alias: string | null;
+    subject: string | null;
+    body: string | null;
+  },
+  template: CampaignTemplate | null,
+  context: RenderContext,
+): boolean {
+  if (draft.body === null) return false;
+  const shared = render(templateFor(draft.channel, template), draft, context);
+  return !(shared?.ok === true && shared.subject === draft.subject && shared.body === draft.body);
 }
 
 function templateOf(row: { subjectTemplate: string | null; bodyTemplate: string }) {
@@ -1046,17 +1062,12 @@ export async function saveCampaignTemplate(
     let personal = 0;
     let unrendered = 0;
     for (const draft of drafts) {
-      const recipient = { name: draft.name, alias: draft.alias };
-      const before = render(templateFor(draft.channel, previous), recipient, context);
-      const untouched =
-        draft.body === null ||
-        (before?.ok === true && before.subject === draft.subject && before.body === draft.body);
-      if (!untouched) {
+      if (hasOwnText(draft, previous, context)) {
         personal += 1;
         continue;
       }
-      const after = renderForStorage(templateFor(draft.channel, template) ?? template, {
-        recipient,
+      const after = renderForStorage(templateForChannel(draft.channel, template), {
+        recipient: { name: draft.name, alias: draft.alias },
         ...context,
       });
       if (!after.ok) unrendered += 1;
@@ -1075,6 +1086,112 @@ export async function saveCampaignTemplate(
     const missing = !sample.ok && sample.error === "missing_values" ? sample.fields : [];
     return { ok: true, rendered, personal, unrendered, missing };
   });
+}
+
+/** One person in the composer's preview: only what writing their message needs. */
+export interface PreviewRecipient {
+  messageId: string;
+  name: string;
+  alias: string | null;
+  channel: RecipientChannel;
+  /** Their saved text, when saving the shared message will not change it. */
+  kept: { reason: KeptReason; subject: string | null; body: string | null } | null;
+  /** Nothing goes out to them, whatever the message says. */
+  notContactable: NotContactableReason | null;
+  addressBounced: boolean;
+}
+
+export interface PreviewData extends RenderContext {
+  /** The sender name on the mail account, as the email's From line shows it. */
+  fromName: string | null;
+  recipients: PreviewRecipient[];
+}
+
+/**
+ * What the composer needs to show each recipient's message while the artist
+ * types. Saved texts hold link placeholders, so no listening token can reach
+ * the browser, and addresses stay on the server.
+ */
+export async function getPreviewData(
+  workspaceId: string,
+  campaignId: string,
+): Promise<PreviewData | null> {
+  const database = db();
+  const [campaignRow] = await database
+    .select({
+      trackId: campaign.trackId,
+      subjectTemplate: campaign.subjectTemplate,
+      bodyTemplate: campaign.bodyTemplate,
+      fromName: channelAccount.fromName,
+    })
+    .from(campaign)
+    .leftJoin(
+      channelAccount,
+      and(
+        eq(channelAccount.workspaceId, campaign.workspaceId),
+        eq(channelAccount.id, campaign.channelAccountId),
+      ),
+    )
+    .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+  if (!campaignRow) return null;
+  const context = await renderContext(database, workspaceId, campaignRow.trackId);
+  const rows = await database
+    .select({
+      messageId: message.id,
+      contactId: contact.id,
+      name: contact.name,
+      alias: contact.alias,
+      channel: campaignRecipient.channel,
+      state: message.state,
+      subject: message.subject,
+      body: message.body,
+      addressBounced: addressBounced(),
+    })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      contact,
+      and(
+        eq(contact.workspaceId, campaignRecipient.workspaceId),
+        eq(contact.id, campaignRecipient.contactId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(campaignRecipient.campaignId, campaignId),
+        eq(message.kind, "initial"),
+      ),
+    )
+    // The review step lists people in the same order.
+    .orderBy(asc(sql`lower(${contact.name})`), asc(message.id));
+  const notContactable = await findNotContactable(
+    workspaceId,
+    rows.map((row) => row.contactId),
+  );
+  const template = templateOf(campaignRow);
+  return {
+    ...context,
+    fromName: campaignRow.fromName,
+    recipients: rows.map((row) => {
+      const reason = keptReason(row.state, hasOwnText(row, template, context));
+      return {
+        messageId: row.messageId,
+        name: row.name,
+        alias: row.alias,
+        channel: row.channel,
+        kept: reason === null ? null : { reason, subject: row.subject, body: row.body },
+        notContactable: notContactable.get(row.contactId) ?? null,
+        addressBounced: row.addressBounced,
+      };
+    }),
+  };
 }
 
 async function draftWithContext(executor: Executor, workspaceId: string, messageId: string) {

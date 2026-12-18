@@ -109,10 +109,11 @@ export interface TemplateCheck {
   issues: TemplateIssue[];
 }
 
-type Segment = string | { field: MergeField };
+/** Literal text, or a known field with the exact text it was written as. */
+export type TemplateSegment = string | { field: MergeField; raw: string };
 
 interface Scan extends TemplateCheck {
-  segments: Segment[];
+  segments: TemplateSegment[];
 }
 
 function isMergeField(name: string): name is MergeField {
@@ -120,7 +121,7 @@ function isMergeField(name: string): name is MergeField {
 }
 
 function scan(text: string, part: TemplatePart, options: TemplateOptions = {}): Scan {
-  const segments: Segment[] = [];
+  const segments: TemplateSegment[] = [];
   const fields: MergeField[] = [];
   const issues: TemplateIssue[] = [];
   let literalStart = 0;
@@ -157,7 +158,10 @@ function scan(text: string, part: TemplatePart, options: TemplateOptions = {}): 
         issues.push({ code: "soundcloud_link_unavailable", ...span });
       }
       if (!fields.includes(name)) fields.push(name);
-      segments.push(text.slice(literalStart, open), { field: name });
+      segments.push(text.slice(literalStart, open), {
+        field: name,
+        raw: text.slice(open, span.end),
+      });
       literalStart = span.end;
     }
     cursor = span.end;
@@ -198,7 +202,10 @@ function scan(text: string, part: TemplatePart, options: TemplateOptions = {}): 
   return { segments, fields, issues };
 }
 
-function fill(segments: readonly Segment[], valueOf: (field: MergeField) => string): string {
+function fill(
+  segments: readonly TemplateSegment[],
+  valueOf: (field: MergeField) => string,
+): string {
   return segments.map((s) => (typeof s === "string" ? s : valueOf(s.field))).join("");
 }
 
@@ -210,6 +217,20 @@ export function parseTemplate(
 ): TemplateCheck {
   const { fields, issues } = scan(text, part, options);
   return { fields, issues };
+}
+
+/**
+ * The text as the message editor shows it: literal parts and known fields.
+ * Anything else in braces stays literal, so joining the parts (`raw` for a
+ * field) always gives the same text back.
+ */
+export function templateSegments(text: string): TemplateSegment[] {
+  return scan(text, "body").segments.filter((segment) => segment !== "");
+}
+
+/** Whether a field can only go in the message, not in the subject. */
+export function isBodyOnlyField(field: MergeField): boolean {
+  return BODY_ONLY_FIELDS.has(field);
 }
 
 // A SoundCloud or Dropbox address with a path, typed or pasted into the text.
@@ -392,7 +413,7 @@ export function renderForStorage(template: MessageTemplate, data: MergeData): St
 }
 
 /** Segments of a stored body, or null if it is not one (unfilled fields, a live link). */
-function storedSegments(body: string): Segment[] | null {
+function storedSegments(body: string): TemplateSegment[] | null {
   const { segments, fields, issues } = scan(body, "body");
   const onlyLinks = fields.every((field) => LINK_FIELDS.has(field));
   return issues.length === 0 && onlyLinks ? segments : null;

@@ -22,8 +22,7 @@ import {
 } from "@/server/domain/campaign-rerun";
 import type { TrackDelivery } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
-import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
-import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
+import { previewStoredBody } from "@/server/domain/message-preview";
 import {
   InboxCheckPanel,
   type InboxCheckSettings,
@@ -95,9 +94,9 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       (recipient) => recipient.kind === "initial" && recipient.channel === "email",
     ).length,
   };
-  const footer = {
-    line: campaign.optOutLine,
-    url: optOutPageUrl(appUrl, LISTEN_LINK_MASK),
+  const previewSettings = {
+    appUrl,
+    optOutLine: campaign.optOutLine,
     mailingAddress: campaign.mailingAddress,
   };
   const items: ReviewItem[] = await Promise.all(
@@ -109,17 +108,9 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
             : null;
         return { recipient, preview: null, problem };
       }
-      const preview = renderPreview(recipient.body, appUrl);
       return {
         recipient,
-        // The footer goes on every message at delivery; here it carries the mask
-        // too. Direct messages get the opt-out line without the postal address.
-        preview: preview.ok
-          ? appendOptOutFooter(preview.body, {
-              ...footer,
-              mailingAddress: recipient.channel === "email" ? footer.mailingAddress : null,
-            })
-          : null,
+        preview: previewStoredBody(recipient.body, recipient.channel, previewSettings),
         problem: null,
       };
     }),

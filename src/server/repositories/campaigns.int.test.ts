@@ -13,6 +13,7 @@ import {
   user,
   workspaceMember,
 } from "@/server/db/schema";
+import { previewMessage, previewStoredBody } from "@/server/domain/message-preview";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
@@ -22,6 +23,7 @@ import {
   cancelMessage,
   createCampaign,
   getCampaign,
+  getPreviewData,
   listCampaignRecipients,
   listCampaigns,
   listRecipientCandidates,
@@ -501,5 +503,94 @@ describe("campaigns", () => {
         actor: "user",
       }),
     ).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("the composer's preview", () => {
+  const settings = {
+    appUrl: "https://music.example.com",
+    optOutLine: "Not for you?\n{{unsubscribe_url}}",
+    mailingAddress: "1 Sample Street",
+  };
+
+  it("shows each recipient exactly the message that saving writes", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, {
+      name: "Mara Example",
+      alias: "DJ Mara",
+      email: "mara@example.com",
+    });
+    const theo = await contactIn(workspaceId, {
+      name: "Theo Example",
+      soundcloudUrl: "theo-example",
+    });
+    await addRecipients(workspaceId, campaignId, [mara, theo], userId);
+    const data = await getPreviewData(workspaceId, campaignId);
+    if (!data) throw new Error("no preview data");
+    expect(data.recipients).toEqual([
+      expect.objectContaining({ name: "Mara Example", alias: "DJ Mara", channel: "email" }),
+      expect.objectContaining({ name: "Theo Example", alias: null, channel: "soundcloud" }),
+    ]);
+
+    const template = { ...TEMPLATE, subject: "For {{nickname}}" };
+    await saveCampaignTemplate(workspaceId, campaignId, template);
+    const saved = await listCampaignRecipients(workspaceId, campaignId);
+    for (const recipient of data.recipients) {
+      const stored = saved.find((row) => row.messageId === recipient.messageId);
+      expect(
+        previewMessage(
+          template,
+          recipient.channel,
+          { recipient, artist: data.artist, track: data.track },
+          settings,
+        ),
+      ).toEqual({
+        ok: true,
+        subject: stored?.subject,
+        body: previewStoredBody(stored?.body ?? "", recipient.channel, settings),
+      });
+    }
+  });
+
+  it("keeps the text of messages that saving leaves alone, and never sends an address", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const contacts = await Promise.all(
+      ["Ava", "Ben", "Cleo"].map((name) =>
+        contactIn(workspaceId, {
+          name: `${name} Example`,
+          email: `${name.toLowerCase()}@example.com`,
+        }),
+      ),
+    );
+    await addRecipients(workspaceId, campaignId, contacts, userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    const [ava, ben, cleo] = await listCampaignRecipients(workspaceId, campaignId);
+    if (!ava || !ben || !cleo) throw new Error("expected three recipients");
+    await saveMessageText(workspaceId, ava.messageId, {
+      subject: "Only for Ava",
+      body: "Hi Ava\n{{listen_link}}",
+    });
+    await approveMessages(workspaceId, campaignId, [ben.messageId], userId);
+    await recordOptOut(workspaceId, cleo.contactId ?? "", {
+      source: "manual",
+      actor: { kind: "user", userId },
+    });
+
+    const data = await getPreviewData(workspaceId, campaignId);
+    expect(data?.recipients.map((row) => [row.name, row.kept, row.notContactable])).toEqual([
+      [
+        "Ava Example",
+        { reason: "personal", subject: "Only for Ava", body: "Hi Ava\n{{listen_link}}" },
+        null,
+      ],
+      ["Ben Example", { reason: "approved", subject: ben.subject, body: ben.body }, null],
+      ["Cleo Example", null, "opted_out"],
+    ]);
+    expect(JSON.stringify(data)).not.toContain("@example.com");
+  });
+
+  it("is scoped to the workspace", async () => {
+    const { campaignId } = await setup();
+    expect(await getPreviewData(await createWorkspace(), campaignId)).toBeNull();
   });
 });

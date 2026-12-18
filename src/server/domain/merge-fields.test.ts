@@ -7,11 +7,13 @@ import {
   SOUNDCLOUD_LINK_PLACEHOLDER,
   deriveFirstName,
   findUntrackedLinks,
+  isBodyOnlyField,
   listenPageUrl,
   parseTemplate,
   renderForDelivery,
   renderForStorage,
   renderPreview,
+  templateSegments,
   type DeliverableBody,
   type MergeData,
   type StoredBody,
@@ -630,4 +632,47 @@ describe("the nickname field", () => {
     const rendered = renderForStorage(template, { ...base, recipient: { name: "Mara Example" } });
     expect(rendered.ok && rendered.body).toBe("Hey Mara! {{listen_link}}");
   });
+});
+
+describe("templateSegments", () => {
+  const join = (text: string) =>
+    templateSegments(text)
+      .map((segment) => (typeof segment === "string" ? segment : segment.raw))
+      .join("");
+
+  it("splits text into literal parts and known fields", () => {
+    expect(templateSegments("Hey {{first_name}},\n{{ listen_link }}")).toEqual([
+      "Hey ",
+      { field: "first_name", raw: "{{first_name}}" },
+      ",\n",
+      { field: "listen_link", raw: "{{ listen_link }}" },
+    ]);
+  });
+
+  it("leaves unknown fields and stray braces as text", () => {
+    expect(templateSegments("{{nope}} {first_name} }} {{")).toEqual([
+      "{{nope}} {first_name} }} {{",
+    ]);
+    expect(templateSegments("")).toEqual([]);
+  });
+
+  it.each([
+    "",
+    "No fields at all",
+    "{{first_name}}{{track}}{{listen_link}}",
+    "Hi {{ first_name }},\n\n\n{{track}}\n{{listen_link}}\n",
+    "{{nope}} and {{first_name}} and {{}}",
+    "{ {{first_name}} } }} {{ {{{track}}} {a: 1}",
+    "{{first_name",
+  ])("puts %j back together unchanged", (text) => {
+    expect(join(text)).toBe(text);
+  });
+});
+
+it("isBodyOnlyField names the fields a subject cannot hold", () => {
+  expect(MERGE_FIELDS.filter(isBodyOnlyField)).toEqual([
+    "signature",
+    "listen_link",
+    "soundcloud_link",
+  ]);
 });
