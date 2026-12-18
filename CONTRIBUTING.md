@@ -37,7 +37,10 @@ pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest unit tests
 pnpm test:integration  # Vitest against Postgres (needs the dev Postgres; uses its own database)
 pnpm test:e2e     # Playwright (needs the dev Postgres running; uses its own database)
+docker build --target marks-check .  # Marks and reads real files with the programs in the web image
 ```
+
+The other tests use a stand-in for audiowmark and LAME, so you don't need them installed. `docker build --target marks-check .` is the check with the real programs; run it when you change `src/server/audio/`, `tests/marks/` or the Dockerfile. `pnpm test:marks` is the same check without Docker and fails when the programs are missing.
 
 Integration and E2E tests recreate their own databases. Use `INTEGRATION_DATABASE_URL` and `E2E_DATABASE_URL` to give them dedicated database names; never point them at your development database. The E2E suite also uses Mailpit and starts a second app instance for account-email tests. See the test-only variables in [`.env.example`](.env.example).
 

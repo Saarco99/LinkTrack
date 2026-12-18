@@ -19,6 +19,7 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Inbox check:** a live checklist points out known promotion and spam signals and suggests personal fixes. Providers keep their exact rules private, so it is not a placement guarantee.
 - **Private listening pages:** a unique link per recipient, first-party open and playback activity, listening depth, feedback and "Will you play it?" choices. Links can expire or be revoked; play limits and feedback-before-download are available.
 - **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
+- **Leak finder:** every WAV and MP3 download carries an inaudible mark that is unique to one recipient's link, and recipients are told so. Drop a leaked file on the Find the leak page to see whose copy it was. It names the copy, not the person who leaked it, and does not cover recordings of the stream. Included in the Docker image; from source it needs [audiowmark](https://github.com/swesterfeld/audiowmark) and LAME on the `PATH`.
 - **Artist profile:** name, bio, links and a profile picture (cropped in the browser, metadata stripped), shown in the app and on listening pages.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
 
@@ -133,4 +134,4 @@ See [FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md) for proposed work. It is a candida
 
 ## Documentation
 
-Start at the [documentation index](docs/README.md). Security reports must be private; see [SECURITY.md](SECURITY.md). The project does not yet have a LICENSE file; the maintainer's license decision is tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+Start at the [documentation index](docs/README.md). The separate programs in the Docker image and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). The project does not yet have a LICENSE file; the maintainer's license decision is tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).

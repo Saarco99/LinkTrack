@@ -110,6 +110,13 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - **How the listening page uses it (2026-12-15).** The server streams the file through `/l/{token}/audio`: it follows Dropbox's redirects, accepts only Dropbox hosts as the final host, refuses `text/html` answers, and passes the browser's `Range` header on. The browser never sees the Dropbox URL, and the CSP needs no audio host. The proxy is tested against a mocked Dropbox only; the real-file spike above still has to confirm `Range` support. Every byte the recipient plays now also passes through the LinkTrack server, and bytes served are not counted yet.
 - Future: self-hosted upload to S3-compatible storage (MinIO for self-hosters) with signed short-lived URLs. This is better for leak control and per-recipient watermarking.
 
+### 3.4a audiowmark and LAME (checked 2026-12-18 with audiowmark 0.6.5 and LAME 3.100)
+- audiowmark reads WAV, FLAC, AIFF, OGG, Opus and MP3, told apart by content, and **always writes WAV**. WAV keeps its sample rate and depth (16, 24 and 32-bit float tried). MP3 and OGG come out as 24-bit WAV, so LAME writes the marked MP3. It cannot read M4A, AAC or archives.
+- Marks and keys are 128 bits. The key is passed in a file; the mark is an argument. The same input, key and mark give the same file.
+- **An unmarked file also prints patterns**, all random, with exit code 0. Never trust a score: only a pattern that equals a stored mark counts.
+- A mark survived MP3 at 96 kbit/s, AAC at 128, a 15-second clip, a volume change and resampling. A changed speed needs `--detect-speed`, which takes about three times as long. A file of 8 seconds could not be read back; 12 seconds could.
+- `get` reads a file in parts. `--chunk-size 10` (minutes, the smallest it takes) keeps memory bounded for long files. Not tried: heavy edits, a mix with another track, re-recording through the air.
+
 ### 3.5 Toolchain facts (checked 2026-12-15)
 - **Node.js 26** is the active LTS. Node 25+ **no longer bundles corepack**: install pnpm with `npm install -g pnpm@<version>` (also in the Dockerfile).
 - **pnpm 12** blocks dependency install scripts unless `pnpm-workspace.yaml#allowBuilds` decides each one, and by default refuses versions published **less than 24 hours ago** (`minimumReleaseAge`). When a fresh version is refused, pin an older one; do not add a `minimumReleaseAgeExclude` entry without a reason.
@@ -203,6 +210,8 @@ ListenLink(id, campaignRecipientId, tokenHash, expiresAt, revokedAt, allowDownlo
 ListenEvent(id, listenLinkId, type, value, sessionId, uaClass, ipHash, createdAt)
 Feedback(id, listenLinkId, rating, willPlay, preferredVersion, comment, publicCredit, createdAt)
 Reply(id, messageId, receivedAt, snippet, source[imap|gmail|manual])
+DownloadMark(id, workspaceId, listenLinkId, trackId, mark(random, unique), firstDownloadedAt, lastDownloadedAt)   # leak finder, 2026-12-18
+WatermarkKey(id, workspaceId, keyEncrypted)   # one per workspace
 AuditLog(id, workspaceId, actor, action, entity, entityId, meta, createdAt)
 ```
 Store only a **hash** of the listening token, as with password-reset tokens. The plain token exists only in the sent message.
@@ -215,6 +224,7 @@ Store only a **hash** of the listening token, as with password-reset tokens. The
 - Retention setting: delete raw `ListenEvent`s after N months and keep the aggregates.
 - **Google sign-in** (2026-12-17, maintainer request): optional, off unless `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Scopes `openid email profile` only. Google learns that the artist signs in to this instance; recipients are never involved. New Google accounts pass the same sign-up rule; linking to an existing account needs the email confirmed on both sides (Better Auth defaults); an account with two-factor sign-in cannot get a session through Google. Sign in with Apple was left out for now: it needs a paid Apple Developer account.
 - **Profile picture** (2026-12-17, maintainer request): one per workspace, shown in the app and on listening pages. The browser crops and re-encodes it, which drops EXIF data such as the GPS position; the server strips metadata again and keeps only a 512 px WebP or JPEG. It is served from the instance's own origin (allowed by the listening page CSP's `img-src 'self'`), so no third party sees a recipient's visit. Removing it deletes the file.
+- **Marks in downloads** (2026-12-18, maintainer request): a download through a listening page carries an inaudible mark that is unique to the link. Stored: the random mark, the link and track it belongs to, and the first and last counted download. The file itself holds no name or id. The listening page says so beside the download button, and so do the privacy notice and the privacy policy. Deleting the contact, link or track deletes the mark. A file an artist checks is deleted when the check ends, and the result is kept in memory for an hour. A published `/privacy` page must carry the same part; the template has it.
 - **Legal pages** (2026-12-18): terms, privacy and refund pages are written and published in the admin area from templates (`src/server/legal/templates`), which need a person's review. The draft and the published text are stored apart (`legal_page`). `/privacy` falls back to the built-in text, which names no payment company; before payments are turned on, the published privacy page must.
 
 ## 8. Roadmap and acceptance criteria
@@ -237,7 +247,9 @@ SoundCloud and Trackstack assisted queues (keyboard-driven, built) · AI draft o
 *Built (2026-12-17):* **One contact, several channels.** `campaign_recipient` is unique per `(campaign_id, contact_id, channel)` (migration `0015_recipient_per_channel`), replacing "one channel per contact per campaign" (ADR-0003 decision 4). Each channel is its own recipient with its own message, listening link and stats, so the Sent rates, campaign report and contact timeline count per channel; the report CSV and the timeline name the channel.
 
 **Phase 3 — Protection and scale**
-Self-hosted audio upload (S3/MinIO) with signed URLs · optional per-recipient audio watermark · Gmail API adapter · multi-user workspaces (label mode) · Instagram assisted channel · advanced analytics (channel and template performance).
+Self-hosted audio upload (S3/MinIO) with signed URLs · per-recipient audio watermark (built) · Gmail API adapter · multi-user workspaces (label mode) · Instagram assisted channel · advanced analytics (channel and template performance).
+
+*Built (2026-12-18):* **Leak finder** ([design](superpowers/specs/2026-12-18-leak-finder-design.md)). `src/server/services/marked-downloads.ts` decides for every download: a WAV or MP3 upload, or a Dropbox download link to a WAV, MP3, FLAC, AIFF, OGG or Opus file, goes out as the recipient's own marked copy, or not at all (the recipient is asked to try again in a minute). FLAC and AIFF leave as WAV, OGG and Opus as MP3 320. Other files go out unmarked and the campaign page warns the artist. Copies are kept in `UPLOADS_DIR/.marked/` for a day after their last use, up to 2 GB, and the web process cleans them up because the worker has no uploads volume. At most two files are marked at once, each with 60 seconds. `/leaks` checks one file at a time for the whole server, in the background. Both programs must be on the server's `PATH` (they are in the `web` image); without them downloads work as before and no screen mentions marks. `pnpm test:marks` tests the real programs and runs in the image's `marks-check` stage.
 
 ## 9. Environment variables
 

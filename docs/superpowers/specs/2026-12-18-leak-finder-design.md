@@ -1,6 +1,6 @@
 # Leak finder: design
 
-Date: 2026-12-18. Roadmap #13. Status: in progress. Approach A (audiowmark) chosen by the
+Date: 2026-12-18. Roadmap #13. Status: built. Approach A (audiowmark) chosen by the
 maintainer, with "WAV no matter what". Built before plans and payments.
 
 ## Why

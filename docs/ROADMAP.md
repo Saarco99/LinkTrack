@@ -33,6 +33,7 @@ Everything from the feature menu that exists in the code today.
 | 10 | Play limits per link | Plays and expiry, plus revoke |
 | 11 | Download per recipient | Per link |
 | 12 | Tagged downloads | ID3 for MP3, tag chunk for WAV |
+| 13 | Leak finder | Every WAV and MP3 download carries a mark unique to the link; "Find the leak" names whose copy a file was ([design](superpowers/specs/2026-12-18-leak-finder-design.md)). Built 2026-12-18. Not for the stream, SoundCloud-hosted tracks or archives |
 | 14 | Follow-up drafts | Drafts only; the artist approves |
 | 18 | SoundCloud profile lookup | Official oEmbed |
 | 19 | Warm contacts | First-party data only |
@@ -134,7 +135,6 @@ from these with the pilot's feedback.
 | new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs the domain and a sending service | L |
 | 16 | EP and album promos | Needs a design decision first (it changes the data model) | M |
 | 27 | Listening heat map | Which part of the track people replay | M |
-| 13 | **Next, before payments (maintainer, 2026-12-18).** Leak watermark and "Find the leak" page, with audiowmark; WAV downloads must be marked too | Each person's copy carries a hidden mark. The artist drops a leaked file on a page and LinkTrack names whose copy it was. Works only for audio LinkTrack serves (uploads, Dropbox), not SoundCloud-hosted tracks. Survives MP3 re-encoding, not heavy edits. Needs an audio tool on the server (FFmpeg): ask first | L |
 | new | Compressed copy for streaming | Cuts the biggest running cost (WAV streaming) | M |
 | new | Object storage for uploads | Needed once plans promise more storage than the disk holds | M |
 

@@ -61,11 +61,11 @@ This protects your reputation with the people who matter most to your career.
 - Contact lists and saved "one-click" sends.
 - Warm contacts: people who listen to the end show up first next time.
 - A duplicate finder.
+- The leak finder: each person's WAV or MP3 download carries its own inaudible mark, and a leaked file dropped on a page names whose copy it was. It names the copy, not who leaked it, and it does not cover recordings of the stream.
 
 ## What it does not do (yet)
 
 - **No DJ pool.** LinkTrack doesn't give you contacts. It helps you reach the ones you have. Sharing DJs between friends is being reconsidered (see the [roadmap](ROADMAP.md)).
-- **No hidden audio watermarking** to trace leaks. This is on the list, but not built.
 - **No direct DJ-software integration** such as rekordbox. That needs partner deals.
 - **No report to share with others yet.** The Sent page shows your own results; a shareable support log is on the [roadmap](ROADMAP.md).
 

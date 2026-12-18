@@ -139,6 +139,23 @@ much is used, and an upload that would go past it is refused. To change it, set
 then run `sudo ./scripts/server/update.sh`. Check the VM's free disk space with
 `df -h /` before raising it.
 
+## Marked downloads and finding a leak
+
+Each WAV or MP3 that someone downloads from a listening page carries an
+inaudible mark of its own, and **Tracks → Find the leak** shows whose copy a
+leaked file was. There is nothing to set up: the programs it needs are built
+into the web image. The first build after this update therefore takes a few
+minutes longer.
+
+- The first download by each person takes a few seconds to a minute, while
+  their copy is made. The copy is then kept for a day.
+- Those copies use up to 2 GB of disk beside the uploads. They do not count
+  toward anyone's storage and are not in the backups. When less than 500 MB of
+  disk is free, downloads stop with "try again in a minute", so keep an eye on
+  `df -h /`.
+- Looking for a mark keeps one processor core busy for a minute or more. The
+  server checks one file at a time.
+
 ## Backups
 
 Every night the server saves the database and uploaded audio to
@@ -214,6 +231,9 @@ any time, but not taken down from the admin area.
 
 ## When something is wrong
 
+- **People see "Your download is not ready":** the marked copy could not be
+  made, and LinkTrack never sends an unmarked one instead. Check free space with
+  `df -h /` and look for `marked copy` in the web logs.
 - **The address does not open:** check the VM allows HTTP and HTTPS traffic
   (step 1) and the DNS record points at the VM's IP (step 2).
 - **Logs:** `sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml logs --tail 100 web worker caddy`

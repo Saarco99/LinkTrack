@@ -54,7 +54,7 @@ These finished the core loop. All five are built (2026-12-18).
 | 10 | [ ] | Play limits per link | Stop a link after N full plays or N days, on top of revoke and expiry. | Haulix stream limits | S | Fits (§2.3) |
 | 11 | [ ] | Stream-only or download per recipient | Let one trusted DJ download while everyone else only streams. | Haulix duplicate promos | S | Fits |
 | 12 | [ ] | Tagged downloads | Downloaded files carry correct artist, title, label, BPM and key tags, so they land tidy in DJ software. | Inflyte, PromoBox | S | Fits |
-| 13 | [ ] | Leak watermark | Each downloaded file carries a hidden mark that names the recipient, so a leak can be traced. Needs an audio-processing tool on the server. | Haulix | L | Fits; needs a new dependency (ask first) |
+| 13 | [x] | Leak watermark | Each downloaded file carries a hidden mark that names the recipient, so a leak can be traced. Needs an audio-processing tool on the server. | Haulix | L | Built 2026-12-18 with audiowmark |
 
 ## D. Sending smarter
 
