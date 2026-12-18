@@ -31,6 +31,7 @@ const GLOBAL_TABLES = new Set([
   "rate_limit",
   "account_email_limit",
   "workspace",
+  "admin_audit_event",
 ]);
 
 async function domainTables(): Promise<string[]> {

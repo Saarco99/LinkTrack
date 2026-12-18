@@ -29,6 +29,12 @@ export const user = pgTable("user", {
   emailVerified: boolean().notNull().default(false),
   image: text(),
   twoFactorEnabled: boolean().default(false),
+  // LinkTrack's own columns, not declared to Better Auth, so no auth endpoint
+  // can read or change them. Set only from the server (admin:grant, /admin).
+  /** "admin" for a platform admin; null for everyone else. */
+  platformRole: text(),
+  suspendedAt: timestamp({ withTimezone: true }),
+  suspendReason: text(),
   ...timestamps,
 });
 
