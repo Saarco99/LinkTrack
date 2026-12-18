@@ -124,6 +124,8 @@ sudo ./scripts/server/install.sh                # public Ubuntu/Debian server: D
 sudo ./scripts/server/backup.sh                 # back up the server's database and uploads now (restore.sh, update.sh alongside)
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack
+                                               # (on a public server, put `-f docker-compose.yml -f deploy/docker-compose.server.yml`
+                                               # after `docker compose` in every `run --rm migrate` command)
 pnpm auth:reset-password <email>               # print a new random password for an account, sign it out everywhere (--disable-two-factor also turns 2FA off)
 docker compose run --rm migrate node dist/auth-reset-password.cjs <email>  # same, in the Docker stack
 pnpm admin:grant <email>                       # make an account a platform admin (--revoke removes it); /admin needs two-step sign-in

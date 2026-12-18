@@ -55,7 +55,7 @@ In place today:
   1. Back up the database and `.env`.
   2. Generate a new key with `openssl rand -base64 32`.
   3. In `.env`, set `ENCRYPTION_KEY_PREVIOUS` to the old key and `ENCRYPTION_KEY` to the new one, then restart (`docker compose up -d`). New data now uses the new key, and old data stays readable.
-  4. Re-encrypt everything: `docker compose run --rm migrate node dist/keys-rotate.cjs` (from source: `pnpm keys:rotate`). It prints a summary, writes an audit entry per workspace, and is safe to run again.
+  4. Re-encrypt everything: `docker compose run --rm migrate node dist/keys-rotate.cjs` (from source: `pnpm keys:rotate`), with `-f docker-compose.yml -f deploy/docker-compose.server.yml` after `docker compose` on a public server. It prints a summary, writes an audit entry per workspace, and is safe to run again.
   5. When it reports `"failed":0`, remove `ENCRYPTION_KEY_PREVIOUS` and restart.
 
   If it reports `unknown_key`, some values were written with a key that is not configured: add that key to `ENCRYPTION_KEY_PREVIOUS` (comma-separated) and run it again. `malformed` or `authentication_failed` means the stored value is damaged; restore it from a backup.

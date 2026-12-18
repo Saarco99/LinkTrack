@@ -159,11 +159,12 @@ Make your own account the site admin (once, on the server):
 
 ```bash
 cd ~/LinkTrack
-sudo docker compose run --rm migrate node dist/admin-grant.cjs you@example.com
+sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml run --rm migrate node dist/admin-grant.cjs you@example.com
 ```
 
 Then turn on two-step sign-in under **Settings → Security**, and an
-**Admin** link appears in the menu. Nobody can become an admin from the
+**Admin** link appears in the menu. If you signed up with Google, that page
+asks you to create a password first. Nobody can become an admin from the
 website itself. To take the role away, add `--revoke` to the same command.
 
 ## When something is wrong
@@ -172,4 +173,4 @@ website itself. To take the role away, add `--revoke` to the same command.
   (step 1) and the DNS record points at the VM's IP (step 2).
 - **Logs:** `sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml logs --tail 100 web worker caddy`
 - **Restart:** `sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml restart`
-- **Forgot your password:** `sudo docker compose run --rm migrate node dist/auth-reset-password.cjs you@example.com`
+- **Forgot your password:** `sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml run --rm migrate node dist/auth-reset-password.cjs you@example.com`
