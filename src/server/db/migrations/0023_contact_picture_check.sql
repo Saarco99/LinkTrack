@@ -1,0 +1,1 @@
+ALTER TABLE "contact" ADD COLUMN "soundcloud_avatar_checked_at" timestamp with time zone;

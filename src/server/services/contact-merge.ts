@@ -147,7 +147,8 @@ export async function mergeContacts(
       .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, otherId)));
     await tx
       .update(contact)
-      .set({ ...merged, updatedAt: new Date() })
+      // The profile may now be the other contact's: a missing picture is worth a new look.
+      .set({ ...merged, soundcloudAvatarCheckedAt: null, updatedAt: new Date() })
       .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, keepId)));
 
     if (optedOut) {

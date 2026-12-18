@@ -36,6 +36,8 @@ export const contact = pgTable(
     soundcloudUrlNormalized: text(),
     /** The profile picture SoundCloud's oEmbed named, 100×100, on sndcdn.com only. */
     soundcloudAvatarUrl: text(),
+    /** When the worker last looked for a missing picture; null means it still should. */
+    soundcloudAvatarCheckedAt: timestamp({ withTimezone: true }),
     trackstackInboxUrl: text(),
     instagramHandle: text(),
     /** ISO 3166-1 alpha-2. */

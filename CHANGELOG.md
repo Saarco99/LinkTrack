@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Contacts added from a CSV file now get their SoundCloud profile picture, and so do contacts saved before the picture check finished. The worker looks missing pictures up about 30 a minute through SoundCloud's official oEmbed, including for contacts you already have.
 - Long lists of people come in pages with Previous and Next: Contacts, the people picker for contact lists, and the people step of a campaign. The contact list picker used to cut off inside a small box and left out everyone after the first 500 contacts. People picked on one page stay picked on the others.
 - Artists who signed up with Google can turn on two-factor authentication: the Security page first asks them to create a password. Before, it asked them to confirm a password they never had.
 - App pages now tell browsers not to guess file types, not to show the site inside another site's frame, and to send only the site name to other sites. The server's HTTPS proxy asks browsers to use HTTPS only, for a year.

@@ -2,11 +2,17 @@ import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
+import { fillContactPictures } from "@/server/services/contact-pictures";
 import { sendDailyDigests } from "@/server/services/daily-digest";
 import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
 import { systemMailEnabled } from "@/server/services/system-mail";
+import {
+  CONTACT_PICTURE_QUEUE,
+  CONTACT_PICTURE_SCHEDULE,
+  runContactPictureSweep,
+} from "./contact-pictures";
 import {
   DAILY_DIGEST_QUEUE,
   DAILY_DIGEST_QUEUE_OPTIONS,
@@ -69,6 +75,16 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
       createDrafts: draftDueFollowUps,
       now: () => new Date(),
       logger: deps.logger.child({ job: FOLLOW_UP_DRAFT_QUEUE, jobId: job.id }),
+    });
+  });
+  // `stately`: a slow run never has a second one beside it.
+  await boss.createQueue(CONTACT_PICTURE_QUEUE, { policy: "stately" });
+  await boss.schedule(CONTACT_PICTURE_QUEUE, CONTACT_PICTURE_SCHEDULE, {});
+  await boss.work(CONTACT_PICTURE_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runContactPictureSweep({
+      fill: () => fillContactPictures(),
+      logger: deps.logger.child({ job: CONTACT_PICTURE_QUEUE, jobId: job.id }),
     });
   });
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);

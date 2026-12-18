@@ -110,6 +110,8 @@ function columnsFrom(input: ContactRecord) {
         : { soundcloudAvatarUrl: input.soundcloudAvatarUrl };
   return {
     ...avatar,
+    // Saved again, perhaps with another profile: a missing picture is worth a new look.
+    soundcloudAvatarCheckedAt: null,
     name: input.name,
     alias: input.alias,
     role: input.role,
