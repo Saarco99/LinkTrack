@@ -108,6 +108,29 @@ New Google accounts follow the same sign-up rule as everyone else
 same email only when that email was confirmed in LinkTrack. An account with
 two-step sign-in must keep using its password and code.
 
+## Change the web address
+
+To move a running site, for example from a free test address to your own domain:
+
+1. At your domain registrar, add an **A** record for the new address with the
+   VM's external IP. At Cloudflare, set it to **DNS only** (grey cloud), so
+   the server can get its own HTTPS certificate.
+2. If you use Google sign-in, add the new address next to the old one in
+   Google Cloud: the authorized domain, the JavaScript origin and the redirect
+   URI (section 5).
+3. On the server:
+
+   ```bash
+   cd ~/LinkTrack
+   sudo ./scripts/server/move-domain.sh linktrack.example.com
+   ```
+
+It checks that the new address points at this server before it changes
+anything, and keeps a copy of the old `.env`. Everyone signs in again once.
+
+Keep the old address pointing at the server. Listening links that were already
+sent use it, and they open on the new address by themselves.
+
 ## Storage per account
 
 Each account may upload 1 GB of audio and pictures. The track page shows how

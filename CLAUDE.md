@@ -122,6 +122,7 @@ pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist
 docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
 sudo ./scripts/server/install.sh                # public Ubuntu/Debian server: Docker, HTTPS (Caddy), nightly backups (docs/DEPLOY.md)
 sudo ./scripts/server/backup.sh                 # back up the server's database and uploads now (restore.sh, update.sh alongside)
+sudo ./scripts/server/move-domain.sh <address>  # move a running server to a new web address; links already sent keep working
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack
                                                # (on a public server, put `-f docker-compose.yml -f deploy/docker-compose.server.yml`

@@ -8,3 +8,14 @@
 	# LinkTrack's rate limits read (the last hop).
 	reverse_proxy web:3000
 }
+
+# The address before scripts/server/move-domain.sh, so links that were already
+# sent keep working. Pages move to the new address; anything a page or a mail
+# program posts (one-click opt-out, for one) must not be redirected, so it is
+# answered here.
+{$LINKTRACK_OLD_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	@pages method GET HEAD
+	redir @pages https://{$LINKTRACK_DOMAIN}{uri} 308
+	reverse_proxy web:3000
+}

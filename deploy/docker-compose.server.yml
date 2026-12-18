@@ -17,6 +17,8 @@ services:
     restart: unless-stopped
     environment:
       LINKTRACK_DOMAIN: ${LINKTRACK_DOMAIN:?set LINKTRACK_DOMAIN in .env}
+      # Without an old address, a name that can never resolve keeps the Caddyfile valid.
+      LINKTRACK_OLD_DOMAIN: ${LINKTRACK_OLD_DOMAIN:-http://unused.invalid}
     ports:
       - "80:80"
       - "443:443"

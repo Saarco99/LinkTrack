@@ -292,7 +292,7 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 
 ### 10.2 Still open
 
-1. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch.
+1. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch. Found 2026-12-18: a Shopify link-tracking app is also called LinkTrack, and LinkTrackr is a link-cloaking product. `linktrack.app` had no registration record that day; the maintainer wants it.
 2. **License.** Choose the project license and contribution terms before publishing a `LICENSE` file or describing the project as open source.
 3. **Code of Conduct contact.** `CODE_OF_CONDUCT.md` needs a contact method for reports before public launch.
 4. **Repository publication.** The checkout has no public repository URL yet. After publication, add the GitHub Actions status badge and replace the clone URL placeholder in the README.
