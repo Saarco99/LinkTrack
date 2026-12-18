@@ -220,22 +220,60 @@ describe("audio served per workspace", () => {
   const servedFor = (workspaceId: string) =>
     servedBytesFor(workspaceId, new Date(Date.now() - 86_400_000));
 
+  /** Reads the whole answer, as a browser that plays to the end does. */
+  const sent = async (answer: Promise<Response>) => (await answer).arrayBuffer();
+
+  /** A 1,000-byte file that arrives in two pieces of 400 and 600 bytes. */
+  const inTwoPieces = () =>
+    upstream({
+      status: 200,
+      headers: { "content-type": "audio/mpeg", "content-length": "1000" },
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(400));
+          controller.enqueue(new Uint8Array(600));
+          controller.close();
+        },
+      }),
+    });
+
+  // A seek asks for "bytes=N-", the rest of the file, then drops the answer
+  // after a few pieces; a HEAD request sends no body at all. Counting the
+  // declared length would count the rest of the file for each.
+  it("counts only what reached the listener when they stop early", async () => {
+    const fixture = await createListenFixture();
+    const answer = await streamAudio({ token: fixture.token, range: null }, inTwoPieces());
+    const reader = answer.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(await servedFor(fixture.workspaceId)).toBe(400);
+  });
+
+  it("counts nothing for an answer whose body is never read", async () => {
+    const fixture = await createListenFixture();
+    const answer = await streamAudio({ token: fixture.token, range: null }, inTwoPieces());
+    await answer.body!.cancel();
+    expect(await servedFor(fixture.workspaceId)).toBe(0);
+  });
+
   it("counts the bytes of each answer, ranges included, per workspace", async () => {
     const first = await createListenFixture();
     const second = await createListenFixture();
 
     // A 206 for bytes 0-4: five bytes.
-    await streamAudio({ token: first.token, range: "bytes=0-4" }, upstream());
+    await sent(streamAudio({ token: first.token, range: "bytes=0-4" }, upstream()));
     // A whole 1,000-byte answer.
-    await streamAudio(
-      { token: first.token, range: null },
-      upstream({
-        status: 200,
-        headers: { "content-type": "audio/mpeg", "content-length": "1000" },
-        body: new Uint8Array(1000),
-      }),
+    await sent(
+      streamAudio(
+        { token: first.token, range: null },
+        upstream({
+          status: 200,
+          headers: { "content-type": "audio/mpeg", "content-length": "1000" },
+          body: new Uint8Array(1000),
+        }),
+      ),
     );
-    await streamAudio({ token: second.token, range: "bytes=0-4" }, upstream());
+    await sent(streamAudio({ token: second.token, range: "bytes=0-4" }, upstream()));
 
     expect(await servedFor(first.workspaceId)).toBe(1005);
     expect(await servedFor(second.workspaceId)).toBe(5);
@@ -244,18 +282,20 @@ describe("audio served per workspace", () => {
   it("counts downloads and nothing for refused requests", async () => {
     const fixture = await createListenFixture({ allowDownload: true });
     const grant = signDownload(fixture.linkId);
-    await streamDownloadFile(
-      {
-        token: fixture.token,
-        expires: String(grant.expires),
-        signature: grant.signature,
-        range: null,
-      },
-      upstream({
-        status: 200,
-        headers: { "content-type": "audio/wav", "content-length": "300" },
-        body: new Uint8Array(300),
-      }),
+    await sent(
+      streamDownloadFile(
+        {
+          token: fixture.token,
+          expires: String(grant.expires),
+          signature: grant.signature,
+          range: null,
+        },
+        upstream({
+          status: 200,
+          headers: { "content-type": "audio/wav", "content-length": "300" },
+          body: new Uint8Array(300),
+        }),
+      ),
     );
     await streamDownloadFile(
       { token: fixture.token, expires: String(grant.expires), signature: "forged", range: null },

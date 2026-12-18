@@ -142,18 +142,51 @@ async function relayAsset(
 }
 
 /**
- * Counts what an answer will send, for the admin's traffic figure (the
- * biggest running cost). Never breaks playback: a failed count is logged.
+ * Counts what an answer really sends, for the admin's traffic figure (the
+ * biggest running cost). The declared length would over-count: a seek asks
+ * for the rest of the file and drops it after a few pieces, and a HEAD
+ * request sends no body. So the bytes are counted as the listener reads
+ * them, and recorded once when the answer ends or is dropped. Never breaks
+ * playback: a failed count is logged.
  */
-async function counted(workspaceId: string, response: Response): Promise<Response> {
-  if (response.status !== 200 && response.status !== 206) return response;
-  const length = Number(response.headers.get("content-length"));
-  if (length > 0) {
-    await addServedBytes(workspaceId, length, new Date()).catch((error: unknown) => {
+function counted(workspaceId: string, response: Response): Response {
+  if (!response.body || (response.status !== 200 && response.status !== 206)) return response;
+  const source = response.body.getReader();
+  let bytes = 0;
+  let recorded = false;
+  const record = async () => {
+    if (recorded || bytes === 0) return;
+    recorded = true;
+    await addServedBytes(workspaceId, bytes, new Date()).catch((error: unknown) => {
       log.warn("could not count served audio", { error });
     });
-  }
-  return response;
+  };
+  const body = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        try {
+          const chunk = await source.read();
+          if (chunk.done) {
+            await record();
+            controller.close();
+            return;
+          }
+          bytes += chunk.value.byteLength;
+          controller.enqueue(chunk.value);
+        } catch (error) {
+          await record();
+          controller.error(error);
+        }
+      },
+      async cancel(reason) {
+        await record();
+        await source.cancel(reason);
+      },
+      // No read-ahead: a piece is fetched only when the listener asks for it.
+    },
+    { highWaterMark: 0 },
+  );
+  return new Response(body, { status: response.status, headers: response.headers });
 }
 
 /**
