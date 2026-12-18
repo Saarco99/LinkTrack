@@ -48,7 +48,7 @@ That turns "I sent it to 80 people" into "12 listened to the end, 5 will play it
 
 - Every email has an opt-out line by default, every listening page has one, and an opt-out applies on every channel.
 - LinkTrack is deliberately **not** a bulk mailer: it paces sending and caps the daily volume.
-- It never automates SoundCloud, Instagram or Trackstack against their rules. Assisted sending for SoundCloud and Trackstack is planned, not implemented yet.
+- It never automates SoundCloud, Instagram or Trackstack against their rules. SoundCloud and Trackstack go through an assisted queue: LinkTrack prepares each message, you paste and send it yourself.
 
 This protects your reputation with the people who matter most to your career.
 
@@ -64,10 +64,10 @@ This protects your reputation with the people who matter most to your career.
 
 ## What it does not do (yet)
 
-- **No DJ pool.** LinkTrack doesn't give you contacts. It helps you reach the ones you have.
+- **No DJ pool.** LinkTrack doesn't give you contacts. It helps you reach the ones you have. Sharing DJs between friends is being reconsidered (see the [roadmap](ROADMAP.md)).
 - **No hidden audio watermarking** to trace leaks. This is on the list, but not built.
 - **No direct DJ-software integration** such as rekordbox. That needs partner deals.
-- **No reports to share yet.** Campaign reports and a support log are planned (see [`FEATURE_IDEAS.md`](FEATURE_IDEAS.md)).
+- **No report to share with others yet.** The Sent page shows your own results; a shareable support log is on the [roadmap](ROADMAP.md).
 
 ## In one sentence
 

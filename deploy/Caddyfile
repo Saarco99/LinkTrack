@@ -2,6 +2,8 @@
 # certificate for LINKTRACK_DOMAIN by itself; ports 80 and 443 must be open.
 {$LINKTRACK_DOMAIN} {
 	encode zstd gzip
+	# Browsers that saw the site once refuse plain HTTP for a year.
+	header Strict-Transport-Security "max-age=31536000"
 	# Caddy appends the visitor's address to X-Forwarded-For, which
 	# LinkTrack's rate limits read (the last hop).
 	reverse_proxy web:3000

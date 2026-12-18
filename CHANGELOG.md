@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- App pages now tell browsers not to guess file types, not to show the site inside another site's frame, and to send only the site name to other sites. The server's HTTPS proxy asks browsers to use HTTPS only, for a year.
 - On phones, the logo tile in the top bar shows again (it shared a gradient with the hidden desktop sidebar), and Sent cards no longer squeeze the track and campaign line to one word per line.
 - SoundCloud links shared from the SoundCloud phone app are now recognised everywhere a SoundCloud link is asked for. The shared text ("Listen to … on #SoundCloud https://on.soundcloud.com/…") can be pasted as it is: LinkTrack picks out the link and opens the short on.soundcloud.com link to find the full one, following only redirects that stay on SoundCloud.
 - A fresh public server can no longer be claimed by whoever signs up first: the server install asks for the owner's email (`OWNER_EMAIL`), and only that address can create the first account, by email or with Google.
