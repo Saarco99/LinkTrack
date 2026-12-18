@@ -3,15 +3,11 @@ import { logger } from "@/lib/logger";
 import { isPublicHostname } from "@/lib/public-host";
 import { decrypt } from "@/server/crypto/encryption";
 import { verifyDownload, verifyListenSession } from "@/server/crypto/listening";
-import {
-  attachmentDisposition,
-  fileNameFromUrl,
-  singleByteRange,
-} from "@/server/domain/listening/http";
+import { markedFileName } from "@/server/domain/leaks/marking";
+import { attachmentDisposition, singleByteRange } from "@/server/domain/listening/http";
 import { mayStream } from "@/server/domain/listening/access";
 import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
-  getDownloadAsset,
   getDownloadTrackDetails,
   getLinkTrack,
   getStreamAsset,
@@ -19,22 +15,20 @@ import {
 } from "@/server/repositories/listen-links";
 import { getTrackAudio } from "@/server/repositories/track-audio";
 import { addServedBytes } from "@/server/repositories/traffic";
+import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, type OpenListenLink } from "./listening";
-import { audioResponse, taggedDownloadResponse } from "./track-audio";
+import { loadDownloadSource, prepareDownload, type MarkingDeps } from "./marked-downloads";
+import { audioResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
 
 const log = logger.child({ component: "listening-media" });
 
-export type Fetch = typeof fetch;
+export type { Fetch } from "./dropbox";
 
-/** Waiting longer for the first byte than this means the host is not answering. */
-const UPSTREAM_HEADERS_TIMEOUT_MS = 15_000;
 const ARTWORK_TIMEOUT_MS = 8000;
 const ARTWORK_MAX_BYTES = 5 * 1024 * 1024;
 const ARTWORK_MAX_REDIRECTS = 3;
 // SVG can carry scripts, so it is not served from this origin.
 const ARTWORK_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
-// Dropbox answers raw=1 with a redirect to its content host (PROJECT_CONTEXT §3.4).
-const DROPBOX_HOST = /(?:^|\.)(?:dropbox\.com|dropboxusercontent\.com)$/i;
 const PASSED_HEADERS = [
   "content-type",
   "content-length",
@@ -56,52 +50,6 @@ function upstreamFailed(): Response {
   return new Response(null, { status: 502, headers: { "Cache-Control": "no-store" } });
 }
 
-type UpstreamFailure = "unreachable" | "status" | "not_audio" | "foreign_host";
-
-/**
- * Fetches a Dropbox file with the browser's Range, following Dropbox's
- * redirects. A dead or wrong link answers `200 text/html` (spike 2026-12-15),
- * so the content type decides, not the status. The timeout covers the headers
- * only; the body may take as long as the listener's connection needs.
- */
-async function fetchDropbox(
-  url: string,
-  range: string | null,
-  signal: AbortSignal | undefined,
-  fetchImpl: Fetch,
-): Promise<{ ok: true; response: Response } | { ok: false; failure: UpstreamFailure }> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  signal?.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(abort, UPSTREAM_HEADERS_TIMEOUT_MS);
-  let response: Response;
-  try {
-    response = await fetchImpl(url, {
-      headers: range ? { range } : {},
-      redirect: "follow",
-      signal: controller.signal,
-    });
-  } catch {
-    return { ok: false, failure: "unreachable" };
-  } finally {
-    clearTimeout(timer);
-  }
-
-  const failure = ((): UpstreamFailure | null => {
-    if (!DROPBOX_HOST.test(new URL(response.url || url).hostname)) return "foreign_host";
-    if (response.status !== 200 && response.status !== 206 && response.status !== 416) {
-      return "status";
-    }
-    const type = response.headers.get("content-type")?.toLowerCase() ?? "";
-    return type.startsWith("text/html") ? "not_audio" : null;
-  })();
-  if (failure) {
-    await response.body?.cancel().catch(() => undefined);
-    return { ok: false, failure };
-  }
-  return { ok: true, response };
-}
-
 async function relayAsset(
   asset: StoredAsset | null,
   request: { range: string | null; signal?: AbortSignal },
@@ -116,6 +64,15 @@ async function relayAsset(
     log.warn("could not decrypt an audio link", { error });
     return upstreamFailed();
   }
+  return relayDropbox(url, request, disposition, fetchImpl);
+}
+
+async function relayDropbox(
+  url: string,
+  request: { range: string | null; signal?: AbortSignal },
+  disposition: (url: string) => string,
+  fetchImpl: Fetch,
+): Promise<Response> {
   const upstream = await fetchDropbox(
     url,
     singleByteRange(request.range),
@@ -243,6 +200,28 @@ async function mayStreamNow(
   return input.headers ? isArtistVisitor(input.headers, link.workspaceId) : false;
 }
 
+/**
+ * The answer when a recipient's own copy could not be made. Someone who
+ * pressed the button gets a page that says so; a program resuming a download
+ * gets a 503. Neither ever gets the unmarked file.
+ */
+export function notPreparedResponse(
+  token: string,
+  request: { range: string | null; headers?: Headers },
+): Response {
+  const pressed =
+    request.range === null && (request.headers?.get("accept") ?? "").includes("text/html");
+  return pressed
+    ? new Response(null, {
+        status: 303,
+        headers: { Location: `/l/${token}/download/retry`, "Cache-Control": "no-store" },
+      })
+    : new Response(null, {
+        status: 503,
+        headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+      });
+}
+
 /** The file behind a download grant that /download handed out. */
 export async function streamDownloadFile(
   input: {
@@ -252,37 +231,48 @@ export async function streamDownloadFile(
     range: string | null;
     /** Written into the file's comment tag, in the recipient's language. */
     tagComment?: string;
+    headers?: Headers;
     signal?: AbortSignal;
     now?: Date;
   },
-  fetchImpl: Fetch = fetch,
+  deps: MarkingDeps = {},
 ): Promise<Response> {
   const link = await openListenLink(input.token, input.now);
   if (!link?.allowDownload) return unavailableResponse();
   if (!verifyDownload(link.id, input, input.now)) return unavailableResponse();
   const details = await getDownloadTrackDetails(link.workspaceId, link.id);
   if (!details) return unavailableResponse();
-  // A download link the artist added on purpose wins over the uploaded file.
-  const asset = await getDownloadAsset(link.workspaceId, details.trackId);
-  if (asset) {
-    return counted(
+  const source = await loadDownloadSource(link.workspaceId, details.trackId);
+  if (!source) return unavailableResponse();
+
+  const prepared = await prepareDownload(
+    { workspaceId: link.workspaceId, linkId: link.id, trackId: details.trackId, source },
+    deps,
+  );
+  if (prepared.kind === "failed") return notPreparedResponse(input.token, input);
+  const sendFile = async (file: DownloadFile, fileName?: string) =>
+    counted(
       link.workspaceId,
-      await relayAsset(
-        asset,
-        input,
-        (url) => attachmentDisposition(fileNameFromUrl(url) ?? "download"),
-        fetchImpl,
+      await taggedDownloadResponse(
+        file,
+        { ...details, label: null, comment: input.tagComment ?? null },
+        input.range,
+        fileName,
       ),
     );
+  if (prepared.kind === "marked") {
+    return source.kind === "dropbox"
+      ? sendFile(prepared.file, markedFileName(source.fileName, prepared.file.format))
+      : sendFile(prepared.file);
   }
-  const upload = await getTrackAudio(link.workspaceId, details.trackId);
-  if (!upload) return unavailableResponse();
+  if (source.kind === "upload") return sendFile(source.file);
   return counted(
     link.workspaceId,
-    await taggedDownloadResponse(
-      upload,
-      { ...details, label: null, comment: input.tagComment ?? null },
-      input.range,
+    await relayDropbox(
+      source.url,
+      input,
+      () => attachmentDisposition(source.fileName),
+      deps.fetchImpl ?? fetch,
     ),
   );
 }

@@ -33,6 +33,7 @@ import {
 } from "@/server/domain/listening/soundcloud";
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
+import { recordMarkedDownload } from "@/server/repositories/download-marks";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
 import {
   findListenLinkByTokenHash,
@@ -51,6 +52,12 @@ import {
 } from "@/server/repositories/listen-links";
 import { getSoundCloudLinkAsset } from "@/server/repositories/track-assets";
 import { getTrackAudio } from "@/server/repositories/track-audio";
+import {
+  loadDownloadSource,
+  marksAreOn,
+  prepareDownload,
+  type MarkingDeps,
+} from "./marked-downloads";
 import { isWorkspaceMember } from "./workspaces";
 
 const log = logger.child({ component: "listening" });
@@ -145,6 +152,16 @@ async function downloadStateOf(
   });
 }
 
+async function downloadWillBeMarked(
+  workspaceId: string,
+  trackId: string,
+  deps: MarkingDeps,
+): Promise<boolean> {
+  if (!(await marksAreOn(deps))) return false;
+  const source = await loadDownloadSource(workspaceId, trackId);
+  return source !== null && source.markedFormat !== null;
+}
+
 /**
  * The artist (any member of the link's workspace) looking at a recipient's
  * page. Their visits are never counted (ADR-0002 §5). Only requests with a
@@ -171,6 +188,8 @@ export interface ListeningPage {
   content: Omit<ListenPageContent, "recipient">;
   player: ListenPlayer;
   download: DownloadState;
+  /** The file will carry a mark unique to this recipient: the page says so. */
+  downloadIsMarked: boolean;
   feedback: FeedbackView | null;
   /** A workspace member is looking: nothing is counted and feedback is off. */
   artistPreview: boolean;
@@ -209,6 +228,7 @@ export async function loadListeningPage(
   token: string,
   headers: Headers,
   now: Date = new Date(),
+  deps: MarkingDeps = {},
 ): Promise<ListeningPage | null> {
   const link = await openListenLink(token, now);
   if (!link) return null;
@@ -246,6 +266,8 @@ export async function loadListeningPage(
     content: publicContent,
     player,
     download,
+    downloadIsMarked:
+      download !== "off" && (await downloadWillBeMarked(link.workspaceId, content.trackId, deps)),
     feedback,
     artistPreview,
     soundcloudLink: soundcloudUrl !== null,
@@ -446,30 +468,46 @@ export async function submitWillPlay(input: {
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }
 
-export type DownloadStart = { ok: true; location: string; counted: boolean } | { ok: false };
+export type DownloadStart =
+  | { ok: true; location: string; counted: boolean }
+  /** `not_prepared`: the recipient's own copy could not be made just now. */
+  | { ok: false; reason: "unavailable" | "not_prepared" };
+
+const UNAVAILABLE = { ok: false, reason: "unavailable" } as const;
 
 /**
  * Logs the download, then hands out a short-lived URL for the file itself
  * (CLAUDE.md §10). Downloads are off unless the link allows them, the track
  * has a file to give, and any feedback the campaign asks for first is in.
  * Only a session a beacon created can count a download, so scanners that
- * follow the button's link count nothing.
+ * follow the button's link count nothing. The recipient's marked copy is made
+ * before anything is counted, so a download that cannot start leaves no trace.
  */
-export async function startDownload(input: {
-  token: string;
-  signedSessionId: string | null;
-  headers: Headers;
-  now?: Date;
-}): Promise<DownloadStart> {
+export async function startDownload(
+  input: {
+    token: string;
+    signedSessionId: string | null;
+    headers: Headers;
+    now?: Date;
+  },
+  deps: MarkingDeps = {},
+): Promise<DownloadStart> {
   const now = input.now ?? new Date();
   const link = await openListenLink(input.token, now);
-  if (!link?.allowDownload) return { ok: false };
+  if (!link?.allowDownload) return UNAVAILABLE;
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
-  if (!linkTrack) return { ok: false };
+  if (!linkTrack) return UNAVAILABLE;
   const feedback = link.feedbackBeforeDownload
     ? await getFeedback(link.workspaceId, link.id)
     : null;
-  if ((await downloadStateOf(link, linkTrack.trackId, feedback)) !== "ready") return { ok: false };
+  if ((await downloadStateOf(link, linkTrack.trackId, feedback)) !== "ready") return UNAVAILABLE;
+  const source = await loadDownloadSource(link.workspaceId, linkTrack.trackId);
+  if (!source) return UNAVAILABLE;
+  const prepared = await prepareDownload(
+    { workspaceId: link.workspaceId, linkId: link.id, trackId: linkTrack.trackId, source },
+    deps,
+  );
+  if (prepared.kind === "failed") return { ok: false, reason: "not_prepared" };
 
   let counted = false;
   const claim =
@@ -482,6 +520,9 @@ export async function startDownload(input: {
     !(await isArtistVisitor(input.headers, link.workspaceId))
   ) {
     counted = await recordDownload(link.workspaceId, link.id, claim.sessionId, now);
+    if (counted && prepared.kind === "marked") {
+      await recordMarkedDownload(link.workspaceId, prepared.markId, now);
+    }
   }
 
   const grant = signDownload(link.id, now);

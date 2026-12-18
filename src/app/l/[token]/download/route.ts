@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { unavailableResponse } from "@/server/services/listening-media";
+import { notPreparedResponse, unavailableResponse } from "@/server/services/listening-media";
 import { startDownload } from "@/server/services/listening";
 
 /**
@@ -13,7 +13,11 @@ export async function GET(request: NextRequest, context: RouteContext<"/l/[token
     signedSessionId: request.nextUrl.searchParams.get("s"),
     headers: request.headers,
   });
-  if (!started.ok) return unavailableResponse();
+  if (!started.ok) {
+    return started.reason === "not_prepared"
+      ? notPreparedResponse(token, { range: null, headers: request.headers })
+      : unavailableResponse();
+  }
   return new Response(null, {
     status: 303,
     headers: { Location: started.location, "Cache-Control": "no-store" },

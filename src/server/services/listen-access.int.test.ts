@@ -100,7 +100,7 @@ describe("feedback before download", () => {
       startDownload({ token: fixture.token, signedSessionId: null, headers: browserHeaders() });
 
     expect((await page())?.download).toBe("needs_feedback");
-    expect(await download()).toEqual({ ok: false });
+    expect(await download()).toEqual({ ok: false, reason: "unavailable" });
 
     await submitFeedback({
       token: fixture.token,
@@ -342,7 +342,7 @@ describe("downloads of uploaded files", () => {
         signature: location.searchParams.get("signature"),
         range: null,
       },
-      fetchMock,
+      { fetchImpl: fetchMock, tool: null },
     );
     expect(fetchMock).toHaveBeenCalledOnce();
   });
@@ -360,7 +360,7 @@ describe("downloads of uploaded files", () => {
         signedSessionId: null,
         headers: browserHeaders(),
       }),
-    ).toEqual({ ok: false });
+    ).toEqual({ ok: false, reason: "unavailable" });
   });
 });
 

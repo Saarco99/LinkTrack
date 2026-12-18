@@ -28,15 +28,8 @@ import {
   trackExists,
   type StoredTrackAudio,
 } from "@/server/repositories/track-audio";
-import {
-  deleteUpload,
-  newStorageKey,
-  openUpload,
-  readUploadBytes,
-  streamUploadParts,
-  uploadSize,
-  writeUpload,
-} from "@/server/storage/uploads";
+import { deleteUpload, newStorageKey, openUpload, writeUpload } from "@/server/storage/uploads";
+import { fileSize, readFileBytes, streamFileParts } from "@/server/storage/files";
 import { effectivePlan, planStorageLimit } from "./plans";
 
 const log = logger.child({ component: "track-audio" });
@@ -186,40 +179,47 @@ export async function audioResponse(
   return new Response(opened.body, { status: range ? 206 : 200, headers });
 }
 
-/** The download's bytes: the stored file with the track's tag in it. */
+/** A finished WAV or MP3 on disk: the upload itself, or a recipient's marked copy. */
+export interface DownloadFile {
+  path: string;
+  format: AudioFormat;
+}
+
+/** The download's bytes: the file with the track's tag in it. */
 async function taggedParts(
-  audio: Pick<StoredTrackAudio, "storageKey" | "contentType">,
-  fileSize: number,
+  audio: DownloadFile,
+  size: number,
   tag: Uint8Array,
 ): Promise<FilePart[]> {
-  const read = (offset: number, length: number) =>
-    readUploadBytes(audio.storageKey, offset, length);
-  if (audio.contentType === AUDIO_CONTENT_TYPES.mp3) {
-    return taggedMp3Parts(fileSize, leadingId3Size(await read(0, 10)), tag);
+  const read = (offset: number, length: number) => readFileBytes(audio.path, offset, length);
+  if (audio.format === "mp3") {
+    return taggedMp3Parts(size, leadingId3Size(await read(0, 10)), tag);
   }
-  const chunks = await readRiffChunks(fileSize, read);
-  // A WAVE file LinkTrack cannot safely re-chunk goes out exactly as uploaded.
+  const chunks = await readRiffChunks(size, read);
+  // A WAVE file LinkTrack cannot safely re-chunk goes out exactly as it is.
   return chunks === null
-    ? [{ kind: "file", start: 0, end: fileSize }]
-    : taggedWavParts(fileSize, chunks, tag);
+    ? [{ kind: "file", start: 0, end: size }]
+    : taggedWavParts(size, chunks, tag);
 }
 
 /**
- * An uploaded file as a download, tagged with the track's details and named
- * after it, so it lands tidy in a DJ's library. The stored file never
- * changes; ranges are served from the tagged whole, so resumed downloads fit.
+ * A file as a download, tagged with the track's details and named after it
+ * (unless it has a name of its own), so it lands tidy in a DJ's library. The
+ * file on disk never changes; ranges are served from the tagged whole, so
+ * resumed downloads fit.
  */
 export async function taggedDownloadResponse(
-  audio: Pick<StoredTrackAudio, "storageKey" | "contentType">,
+  audio: DownloadFile,
   track: AudioTagFields & { version: string | null },
   rangeHeader: string | null,
+  fileName: string = downloadFileName(track, audio.format),
 ): Promise<Response> {
-  const fileSize = await uploadSize(audio.storageKey);
-  if (fileSize === null) {
-    log.warn("an uploaded file is missing from storage");
+  const size = await fileSize(audio.path);
+  if (size === null) {
+    log.warn("a file to download is missing from storage");
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  const parts = await taggedParts(audio, fileSize, id3v2Tag(track));
+  const parts = await taggedParts(audio, size, id3v2Tag(track));
   const total = partsSize(parts);
   const base = {
     "Accept-Ranges": "bytes",
@@ -233,14 +233,13 @@ export async function taggedDownloadResponse(
       headers: { ...base, "Content-Range": `bytes */${total}` },
     });
   }
-  const extension = audio.contentType === AUDIO_CONTENT_TYPES.mp3 ? "mp3" : "wav";
   const headers = new Headers({
     ...base,
-    "Content-Type": audio.contentType,
-    "Content-Disposition": attachmentDisposition(downloadFileName(track, extension)),
+    "Content-Type": AUDIO_CONTENT_TYPES[audio.format],
+    "Content-Disposition": attachmentDisposition(fileName),
     "Content-Length": String(range ? range.end - range.start + 1 : total),
   });
   if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${total}`);
-  const body = streamUploadParts(audio.storageKey, range ? sliceParts(parts, range) : parts);
+  const body = streamFileParts(audio.path, range ? sliceParts(parts, range) : parts);
   return new Response(body, { status: range ? 206 : 200, headers });
 }

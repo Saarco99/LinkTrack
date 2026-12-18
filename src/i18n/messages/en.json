@@ -2151,7 +2151,10 @@
       "hint": "The artist allows you to download this track.",
       "locked": "Rate the track and leave a comment to unlock the download.",
       "lockedLink": "Go to feedback",
-      "tagComment": "Unreleased promo. Please do not share."
+      "tagComment": "Unreleased promo. Please do not share.",
+      "retryTitle": "Your download is not ready",
+      "retryDescription": "Your copy could not be prepared just now. Please try again in a minute.",
+      "retryBack": "Back to the track"
     },
     "openInSoundCloud": {
       "button": "Open in SoundCloud",

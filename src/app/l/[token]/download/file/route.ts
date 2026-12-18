@@ -16,6 +16,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/l/[token
     signature: query.get("signature"),
     range: request.headers.get("range"),
     tagComment: t("tagComment"),
+    headers: request.headers,
     signal: request.signal,
   });
 }

@@ -1,5 +1,6 @@
 import { EnvError, env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { startMarkedCopyCleanUp } from "@/server/services/marked-copies-clean-up";
 
 try {
   env();
@@ -11,3 +12,7 @@ try {
   });
   process.exit(1);
 }
+
+// Marked copies live in the uploads folder, which only the web app can reach,
+// so it clears them itself instead of the worker.
+startMarkedCopyCleanUp();

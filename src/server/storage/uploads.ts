@@ -5,7 +5,6 @@ import { mkdir, open, rename, rm, stat, type FileHandle } from "node:fs/promises
 import path from "node:path";
 import { Readable } from "node:stream";
 import { env } from "@/lib/env";
-import type { FilePart } from "@/server/domain/audio-tags";
 import type { ByteRange } from "@/server/domain/listening/http";
 
 /*
@@ -122,57 +121,9 @@ export async function openUpload(
   };
 }
 
-/** The stored file's size, or null when it is missing. */
-export async function uploadSize(key: string, root?: string): Promise<number | null> {
-  try {
-    return (await stat(filePath(key, root))).size;
-  } catch {
-    return null;
-  }
-}
-
-/** Up to `length` bytes of a stored file from `offset`; fewer at its end. */
-export async function readUploadBytes(
-  key: string,
-  offset: number,
-  length: number,
-  root?: string,
-): Promise<Uint8Array> {
-  const file = await open(filePath(key, root), "r");
-  try {
-    const buffer = new Uint8Array(length);
-    const { bytesRead } = await file.read(buffer, 0, length, offset);
-    return buffer.subarray(0, bytesRead);
-  } finally {
-    await file.close();
-  }
-}
-
-/**
- * Streams literal bytes and spans of a stored file one after the other, such
- * as a tag followed by the audio. Spans are read only when their turn comes.
- */
-export function streamUploadParts(
-  key: string,
-  parts: readonly FilePart[],
-  root?: string,
-): ReadableStream<Uint8Array> {
-  const file = filePath(key, root);
-  async function* chunks(): AsyncGenerator<Uint8Array> {
-    for (const part of parts) {
-      if (part.kind === "bytes") {
-        if (part.data.byteLength > 0) yield part.data;
-      } else if (part.end > part.start) {
-        for await (const chunk of createReadStream(file, {
-          start: part.start,
-          end: part.end - 1,
-        })) {
-          yield chunk as Uint8Array;
-        }
-      }
-    }
-  }
-  return Readable.toWeb(Readable.from(chunks())) as unknown as ReadableStream<Uint8Array>;
+/** Where a stored file is on disk, for the code that marks and tags downloads. */
+export function uploadPath(key: string, root?: string): string {
+  return filePath(key, root);
 }
 
 export async function deleteUpload(key: string, root?: string): Promise<void> {

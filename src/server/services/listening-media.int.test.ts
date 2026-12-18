@@ -130,7 +130,7 @@ describe("streamDownloadFile", () => {
         signature: grant.signature,
         range: null,
       },
-      fetchMock,
+      { fetchImpl: fetchMock, tool: null },
     );
     expect(requestedUrl(fetchMock)).toBe(DROPBOX_DOWNLOAD_URL);
     expect(response.status).toBe(200);
@@ -164,7 +164,10 @@ describe("streamDownloadFile", () => {
       })(),
     ];
     for (const input of cases) {
-      expect((await streamDownloadFile({ ...input, range: null }, fetchMock)).status).toBe(404);
+      expect(
+        (await streamDownloadFile({ ...input, range: null }, { fetchImpl: fetchMock, tool: null }))
+          .status,
+      ).toBe(404);
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -290,16 +293,19 @@ describe("audio served per workspace", () => {
           signature: grant.signature,
           range: null,
         },
-        upstream({
-          status: 200,
-          headers: { "content-type": "audio/wav", "content-length": "300" },
-          body: new Uint8Array(300),
-        }),
+        {
+          fetchImpl: upstream({
+            status: 200,
+            headers: { "content-type": "audio/wav", "content-length": "300" },
+            body: new Uint8Array(300),
+          }),
+          tool: null,
+        },
       ),
     );
     await streamDownloadFile(
       { token: fixture.token, expires: String(grant.expires), signature: "forged", range: null },
-      upstream(),
+      { fetchImpl: upstream(), tool: null },
     );
     expect(await servedFor(fixture.workspaceId)).toBe(300);
   });

@@ -1,0 +1,313 @@
+import { randomUUID } from "node:crypto";
+import { readdir, rm } from "node:fs/promises";
+import path from "node:path";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  browserHeaders,
+  createListenFixture,
+  DROPBOX_DOWNLOAD_URL,
+  memberHeaders,
+  type ListenFixture,
+} from "@tests/integration/listening-fixtures";
+import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
+import { signDownload, signListenSession } from "@/server/crypto/listening";
+import { db } from "@/server/db/client";
+import { downloadMark, listenLink } from "@/server/db/schema";
+import { acceptBeacon, loadListeningPage, startDownload } from "./listening";
+import { streamDownloadFile, type Fetch } from "./listening-media";
+import { uploadTrackAudio } from "./track-audio";
+
+const uploads = process.env.UPLOADS_DIR ?? "";
+const copiesDir = path.join(uploads, ".marked");
+
+let tool: FakeMarkingTool;
+beforeEach(() => {
+  tool = createFakeMarkingTool();
+});
+afterAll(() => rm(uploads, { recursive: true, force: true }));
+
+async function uploaded(name: string, bytes: Buffer): Promise<ListenFixture> {
+  const fixture = await createListenFixture({ allowDownload: true, downloadUrl: null });
+  const result = await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+    fileName: name,
+    body: new Blob([new Uint8Array(bytes)]).stream(),
+  });
+  if (!result.ok) throw new Error(result.error);
+  return fixture;
+}
+
+async function visit(fixture: ListenFixture): Promise<string> {
+  const now = new Date();
+  const sid = signListenSession(fixture.linkId, now);
+  await acceptBeacon({
+    token: fixture.token,
+    body: { sid, visible: true, events: ["page_view"], listenedMs: 0 },
+    headers: browserHeaders(),
+    now,
+  });
+  return sid;
+}
+
+const noFetch = vi.fn<Fetch>(() => Promise.reject(new Error("nothing to fetch")));
+
+const start = async (
+  fixture: ListenFixture,
+  headers = browserHeaders(),
+  fetchImpl: Fetch = noFetch,
+) =>
+  startDownload(
+    { token: fixture.token, signedSessionId: await visit(fixture), headers },
+    { tool, fetchImpl },
+  );
+
+function file(fixture: ListenFixture, range: string | null = null, fetchImpl: Fetch = noFetch) {
+  const grant = signDownload(fixture.linkId);
+  return streamDownloadFile(
+    {
+      token: fixture.token,
+      expires: String(grant.expires),
+      signature: grant.signature,
+      range,
+    },
+    { tool, fetchImpl },
+  );
+}
+
+const bytesOf = async (response: Response) => Buffer.from(await response.arrayBuffer());
+
+const markOf = async (fixture: ListenFixture) => {
+  const [row] = await db()
+    .select()
+    .from(downloadMark)
+    .where(eq(downloadMark.listenLinkId, fixture.linkId));
+  return row;
+};
+
+const downloadsOf = async (fixture: ListenFixture) => {
+  const [row] = await db()
+    .select({ downloads: listenLink.downloads })
+    .from(listenLink)
+    .where(eq(listenLink.id, fixture.linkId));
+  return row?.downloads;
+};
+
+/** Files the marking work left behind, finished copies not counted. */
+async function leftovers(): Promise<string[]> {
+  return readdir(path.join(copiesDir, "work")).catch(() => []);
+}
+
+describe("downloads of an uploaded file", () => {
+  it("carry the recipient's own mark, tagged and named like before", async () => {
+    const fixture = await uploaded("night.wav", quietWav());
+    const started = await start(fixture);
+    expect(started).toMatchObject({ ok: true, counted: true });
+
+    const response = await file(fixture);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("audio/wav");
+    expect(response.headers.get("content-disposition")).toContain(
+      'filename="Nova Lights - Night Drive (Extended Mix).wav"',
+    );
+    const mark = await markOf(fixture);
+    const bytes = await bytesOf(response);
+    expect(bytes.includes(mark!.mark)).toBe(true);
+    expect(bytes.includes("id3 ")).toBe(true);
+    expect(bytes.readUInt32LE(4)).toBe(bytes.length - 8);
+    expect(mark!.firstDownloadedAt).not.toBeNull();
+    expect(mark!.lastDownloadedAt).not.toBeNull();
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("give every link its own mark", async () => {
+    const first = await uploaded("night.wav", quietWav());
+    const second = await uploaded("night.wav", quietWav());
+    await start(first);
+    await start(second);
+    expect((await markOf(first))!.mark).not.toBe((await markOf(second))!.mark);
+    expect((await bytesOf(await file(second))).includes((await markOf(first))!.mark)).toBe(false);
+  });
+
+  it("resume with the same bytes from one marking run", async () => {
+    const fixture = await uploaded("night.wav", quietWav());
+    await start(fixture);
+    const whole = await bytesOf(await file(fixture));
+    const part = await file(fixture, "bytes=50-499");
+    expect(part.status).toBe(206);
+    expect(await bytesOf(part)).toEqual(whole.subarray(50, 500));
+    const rest = await bytesOf(await file(fixture, "bytes=500-"));
+    expect(rest).toEqual(whole.subarray(500));
+    expect(tool.added).toHaveLength(1);
+  });
+
+  it("make one run for requests that arrive together", async () => {
+    tool = createFakeMarkingTool({ delayMs: 50 });
+    const fixture = await uploaded("night.wav", quietWav());
+    const answers = await Promise.all([file(fixture), file(fixture), file(fixture)]);
+    const bodies = await Promise.all(answers.map(bytesOf));
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[2]).toEqual(bodies[0]);
+    expect(tool.added).toHaveLength(1);
+  });
+
+  it("run the marking again after the artist replaced the file, with the same mark", async () => {
+    const fixture = await uploaded("night.wav", quietWav());
+    const before = await bytesOf(await file(fixture));
+    await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+      fileName: "v2.wav",
+      body: new Blob([new Uint8Array(quietWav(2))]).stream(),
+    });
+    const after = await bytesOf(await file(fixture));
+    expect(after.length).toBeGreaterThan(before.length);
+    expect(tool.added.map((run) => run.mark)).toEqual([
+      (await markOf(fixture))!.mark,
+      (await markOf(fixture))!.mark,
+    ]);
+  });
+
+  it("keep an MP3 an MP3", async () => {
+    const mp3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(2000)]);
+    const fixture = await uploaded("night.mp3", mp3);
+    const response = await file(fixture);
+    expect(response.headers.get("content-type")).toBe("audio/mpeg");
+    expect(response.headers.get("content-disposition")).toContain(".mp3");
+    expect(tool.added[0]!.format).toBe("mp3");
+    expect((await bytesOf(response)).subarray(0, 3).toString()).toBe("ID3");
+  });
+});
+
+describe("when marking fails", () => {
+  it("sends no file, counts no download and says to try again", async () => {
+    const fixture = await uploaded("night.wav", quietWav());
+    tool.broken = true;
+    expect(await start(fixture)).toEqual({ ok: false, reason: "not_prepared" });
+    expect(await downloadsOf(fixture)).toBe(0);
+    expect((await markOf(fixture))!.firstDownloadedAt).toBeNull();
+
+    const response = await file(fixture);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect((await bytesOf(response)).includes("RIFF")).toBe(false);
+    expect(await leftovers()).toEqual([]);
+
+    // The next try works, so one bad moment never blocks a person for good.
+    tool.broken = false;
+    expect(await start(fixture)).toMatchObject({ ok: true, counted: true });
+    expect(await downloadsOf(fixture)).toBe(1);
+  });
+});
+
+describe("the artist on a recipient's page", () => {
+  it("gets that person's marked copy without a first download being recorded", async () => {
+    const fixture = await uploaded("night.wav", quietWav());
+    const headers = await memberHeaders(fixture.workspaceId);
+    expect(await start(fixture, headers)).toMatchObject({ ok: true, counted: false });
+    const mark = await markOf(fixture);
+    expect((await bytesOf(await file(fixture))).includes(mark!.mark)).toBe(true);
+    expect(mark!.firstDownloadedAt).toBeNull();
+  });
+});
+
+/** Dropbox answering with a whole file. */
+function dropbox(bytes: Buffer, type = "application/binary") {
+  return vi.fn<Fetch>(async () => {
+    const response = new Response(new Uint8Array(bytes), { headers: { "content-type": type } });
+    Object.defineProperty(response, "url", { value: "https://uc1.dl.dropboxusercontent.com/x" });
+    return response;
+  });
+}
+
+describe("downloads from a Dropbox link", () => {
+  const fixtureFor = (name: string) =>
+    createListenFixture({
+      allowDownload: true,
+      downloadUrl: `https://www.dropbox.com/scl/fi/${randomUUID()}/${name}?rlkey=secret-rlkey&raw=1`,
+    });
+
+  it("are fetched once and marked, under the file's own name", async () => {
+    const fixture = await createListenFixture({ allowDownload: true });
+    const fetchImpl = dropbox(quietWav());
+    expect(await start(fixture, browserHeaders(), fetchImpl)).toMatchObject({ ok: true });
+    const response = await file(fixture, null, fetchImpl);
+    expect(response.headers.get("content-disposition")).toContain("Night Drive (Extended).wav");
+    expect((await bytesOf(response)).includes((await markOf(fixture))!.mark)).toBe(true);
+    expect(await (await file(fixture, "bytes=0-3", fetchImpl)).text()).toBe("RIFF");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(DROPBOX_DOWNLOAD_URL);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("leave as WAV when the linked file is another lossless format", async () => {
+    const fixture = await fixtureFor("master.flac");
+    const response = await file(fixture, null, dropbox(quietWav()));
+    expect(response.headers.get("content-disposition")).toContain("master.wav");
+    expect(tool.added[0]!.format).toBe("wav");
+  });
+
+  it("send an archive as it is, without a mark", async () => {
+    const fixture = await fixtureFor("stems.zip");
+    const zip = Buffer.from("PK archive");
+    const fetchImpl = dropbox(zip);
+    expect(await start(fixture, browserHeaders(), fetchImpl)).toMatchObject({ ok: true });
+    expect(await bytesOf(await file(fixture, null, fetchImpl))).toEqual(zip);
+    expect(tool.added).toEqual([]);
+    expect(await markOf(fixture)).toBeUndefined();
+  });
+
+  it("fail when Dropbox does not give the file, rather than going out unmarked", async () => {
+    const fixture = await createListenFixture({ allowDownload: true });
+    const deadLink = dropbox(Buffer.from("<html>"), "text/html");
+    expect(await start(fixture, browserHeaders(), deadLink)).toEqual({
+      ok: false,
+      reason: "not_prepared",
+    });
+    expect((await file(fixture, null, deadLink)).status).toBe(503);
+    expect(tool.added).toEqual([]);
+    expect(await leftovers()).toEqual([]);
+  });
+});
+
+describe("a server without the marking programs", () => {
+  it("sends the upload as before and makes no mark", async () => {
+    const fixture = await uploaded("night.wav", quietWav());
+    const grant = signDownload(fixture.linkId);
+    expect(
+      await startDownload(
+        { token: fixture.token, signedSessionId: await visit(fixture), headers: browserHeaders() },
+        { tool: null },
+      ),
+    ).toMatchObject({ ok: true, counted: true });
+    const response = await streamDownloadFile(
+      {
+        token: fixture.token,
+        expires: String(grant.expires),
+        signature: grant.signature,
+        range: null,
+      },
+      { tool: null },
+    );
+    expect((await bytesOf(response)).subarray(12, 60)).toEqual(quietWav().subarray(12, 60));
+    expect(await markOf(fixture)).toBeUndefined();
+  });
+});
+
+describe("what the listening page tells", () => {
+  const marked = async (fixture: ListenFixture, using: FakeMarkingTool | null) =>
+    (await loadListeningPage(fixture.token, browserHeaders(), new Date(), { tool: using }))
+      ?.downloadIsMarked;
+
+  it("claims a mark only when the download will carry one", async () => {
+    const wav = await uploaded("night.wav", quietWav());
+    expect(await marked(wav, tool)).toBe(true);
+    expect(await marked(wav, null)).toBe(false);
+
+    const zip = await createListenFixture({
+      allowDownload: true,
+      downloadUrl: "https://www.dropbox.com/scl/fi/x/stems.zip?rlkey=secret&raw=1",
+    });
+    expect(await marked(zip, tool)).toBe(false);
+
+    const noDownload = await createListenFixture();
+    expect(await marked(noDownload, tool)).toBe(false);
+  });
+});

@@ -311,6 +311,7 @@ export async function getDownloadTrackDetails(
 }
 
 export interface StoredAsset {
+  id: string;
   kind: TrackAssetKind;
   /** Decrypt with purpose "asset-url"; never send it to the browser. */
   urlEncrypted: string;
@@ -324,6 +325,7 @@ export async function getStreamAsset(
 ): Promise<StoredAsset | null> {
   const [row] = await db()
     .select({
+      id: trackAsset.id,
       kind: trackAsset.kind,
       urlEncrypted: trackAsset.urlEncrypted,
       soundcloudTrackId: trackAsset.soundcloudTrackId,
@@ -347,6 +349,7 @@ export async function getDownloadAsset(
 ): Promise<StoredAsset | null> {
   const [row] = await db()
     .select({
+      id: trackAsset.id,
       kind: trackAsset.kind,
       urlEncrypted: trackAsset.urlEncrypted,
       soundcloudTrackId: trackAsset.soundcloudTrackId,

@@ -178,7 +178,7 @@ describe("closed links", () => {
       ).toEqual({ ok: false, error: "unavailable" });
       expect(
         await startDownload({ token, signedSessionId: null, headers: browserHeaders() }),
-      ).toEqual({ ok: false });
+      ).toEqual({ ok: false, reason: "unavailable" });
     }
   });
 });
@@ -499,7 +499,7 @@ describe("startDownload", () => {
         signedSessionId: sid,
         headers: browserHeaders(),
       }),
-    ).toEqual({ ok: false });
+    ).toEqual({ ok: false, reason: "unavailable" });
   });
 
   it("needs a download file even when the link allows downloads", async () => {
@@ -510,7 +510,7 @@ describe("startDownload", () => {
         signedSessionId: null,
         headers: browserHeaders(),
       }),
-    ).toEqual({ ok: false });
+    ).toEqual({ ok: false, reason: "unavailable" });
   });
 
   it("logs the download in the visitor's session, then redirects to a short-lived URL", async () => {
