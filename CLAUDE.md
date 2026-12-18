@@ -126,6 +126,8 @@ pnpm keys:rotate                               # re-encrypt stored secrets after
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack
 pnpm auth:reset-password <email>               # print a new random password for an account, sign it out everywhere (--disable-two-factor also turns 2FA off)
 docker compose run --rm migrate node dist/auth-reset-password.cjs <email>  # same, in the Docker stack
+pnpm admin:grant <email>                       # make an account a platform admin (--revoke removes it); /admin needs two-step sign-in
+docker compose run --rm migrate node dist/admin-grant.cjs <email>  # same, in the Docker stack
 ```
 
 There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.

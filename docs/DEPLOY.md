@@ -153,6 +153,19 @@ sudo ./scripts/server/update.sh
 It backs up, pulls the newest code, rebuilds and restarts. Database changes
 are applied automatically.
 
+## Admin area
+
+Make your own account the site admin (once, on the server):
+
+```bash
+cd ~/LinkTrack
+sudo docker compose run --rm migrate node dist/admin-grant.cjs you@example.com
+```
+
+Then turn on two-step sign-in under **Settings → Security**, and an
+**Admin** link appears in the menu. Nobody can become an admin from the
+website itself. To take the role away, add `--revoke` to the same command.
+
 ## When something is wrong
 
 - **The address does not open:** check the VM allows HTTP and HTTPS traffic
