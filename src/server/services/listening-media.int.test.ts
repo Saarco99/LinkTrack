@@ -6,6 +6,7 @@ import {
   SOUNDCLOUD_SECRET_URL,
 } from "@tests/integration/listening-fixtures";
 import { signDownload } from "@/server/crypto/listening";
+import { addServedBytes, servedBytesFor, servedBytesSince } from "@/server/repositories/traffic";
 import { streamArtwork, streamAudio, streamDownloadFile, type Fetch } from "./listening-media";
 
 const AUDIO = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00]);
@@ -210,5 +211,81 @@ describe("streamArtwork", () => {
     const fetchMock = upstream();
     expect((await streamArtwork({ token: fixture.token }, fetchMock)).status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("audio served per workspace", () => {
+  const today = () => new Date();
+
+  const servedFor = (workspaceId: string) =>
+    servedBytesFor(workspaceId, new Date(Date.now() - 86_400_000));
+
+  it("counts the bytes of each answer, ranges included, per workspace", async () => {
+    const first = await createListenFixture();
+    const second = await createListenFixture();
+
+    // A 206 for bytes 0-4: five bytes.
+    await streamAudio({ token: first.token, range: "bytes=0-4" }, upstream());
+    // A whole 1,000-byte answer.
+    await streamAudio(
+      { token: first.token, range: null },
+      upstream({
+        status: 200,
+        headers: { "content-type": "audio/mpeg", "content-length": "1000" },
+        body: new Uint8Array(1000),
+      }),
+    );
+    await streamAudio({ token: second.token, range: "bytes=0-4" }, upstream());
+
+    expect(await servedFor(first.workspaceId)).toBe(1005);
+    expect(await servedFor(second.workspaceId)).toBe(5);
+  });
+
+  it("counts downloads and nothing for refused requests", async () => {
+    const fixture = await createListenFixture({ allowDownload: true });
+    const grant = signDownload(fixture.linkId);
+    await streamDownloadFile(
+      {
+        token: fixture.token,
+        expires: String(grant.expires),
+        signature: grant.signature,
+        range: null,
+      },
+      upstream({
+        status: 200,
+        headers: { "content-type": "audio/wav", "content-length": "300" },
+        body: new Uint8Array(300),
+      }),
+    );
+    await streamDownloadFile(
+      { token: fixture.token, expires: String(grant.expires), signature: "forged", range: null },
+      upstream(),
+    );
+    expect(await servedFor(fixture.workspaceId)).toBe(300);
+  });
+
+  it("adds into one row per workspace and day", async () => {
+    const fixture = await createListenFixture();
+    await addServedBytes(fixture.workspaceId, 10, today());
+    await addServedBytes(fixture.workspaceId, 15, today());
+    expect(await servedFor(fixture.workspaceId)).toBe(25);
+  });
+});
+
+describe("servedBytesSince", () => {
+  it("sums every workspace and lists the five biggest, biggest first", async () => {
+    const since = new Date(Date.now() - 86_400_000);
+    const before = await servedBytesSince(since);
+    const fixture = await createListenFixture();
+    await addServedBytes(fixture.workspaceId, 10 ** 12, new Date());
+
+    const after = await servedBytesSince(since);
+    expect(after.total).toBe(before.total + 10 ** 12);
+    expect(after.top[0]).toEqual({
+      workspaceId: fixture.workspaceId,
+      workspaceName: "Listening fixture",
+      bytes: 10 ** 12,
+    });
+    expect(after.top.length).toBeLessThanOrEqual(5);
   });
 });

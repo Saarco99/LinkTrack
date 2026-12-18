@@ -1,5 +1,17 @@
-import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  date,
+  index,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { workspaceIdColumn } from "./columns";
 
 export const adminAuditAction = pgEnum("admin_audit_action", [
   "admin_granted",
@@ -38,4 +50,19 @@ export const adminAuditEvent = pgTable(
     index("admin_audit_event_created_at_idx").on(table.createdAt.desc()),
     index("admin_audit_event_target_idx").on(table.targetType, table.targetId),
   ],
+);
+
+/**
+ * Audio bytes this instance served for a workspace, per UTC day: streams
+ * and downloads. Internet traffic is the biggest running cost, so the admin
+ * health screen watches it. Counts only, nothing about who listened.
+ */
+export const workspaceTrafficDaily = pgTable(
+  "workspace_traffic_daily",
+  {
+    workspaceId: workspaceIdColumn(),
+    day: date({ mode: "string" }).notNull(),
+    bytesServed: bigint({ mode: "number" }).notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.day] })],
 );

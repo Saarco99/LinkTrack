@@ -18,6 +18,7 @@ import {
   type StoredAsset,
 } from "@/server/repositories/listen-links";
 import { getTrackAudio } from "@/server/repositories/track-audio";
+import { addServedBytes } from "@/server/repositories/traffic";
 import { isArtistVisitor, openListenLink, type OpenListenLink } from "./listening";
 import { audioResponse, taggedDownloadResponse } from "./track-audio";
 
@@ -141,6 +142,21 @@ async function relayAsset(
 }
 
 /**
+ * Counts what an answer will send, for the admin's traffic figure (the
+ * biggest running cost). Never breaks playback: a failed count is logged.
+ */
+async function counted(workspaceId: string, response: Response): Promise<Response> {
+  if (response.status !== 200 && response.status !== 206) return response;
+  const length = Number(response.headers.get("content-length"));
+  if (length > 0) {
+    await addServedBytes(workspaceId, length, new Date()).catch((error: unknown) => {
+      log.warn("could not count served audio", { error });
+    });
+  }
+  return response;
+}
+
+/**
  * Streams a Dropbox-hosted track through this instance (ADR-0003, decision 1):
  * the Dropbox link never reaches the browser, and revoking the listening link
  * really stops playback. SoundCloud tracks play in the widget instead.
@@ -164,12 +180,15 @@ export async function streamAudio(
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
   if (!linkTrack) return unavailableResponse();
   const upload = await getTrackAudio(link.workspaceId, linkTrack.trackId);
-  if (upload) return audioResponse(upload, input.range);
-  return relayAsset(
-    await getStreamAsset(link.workspaceId, linkTrack.trackId),
-    input,
-    () => "inline",
-    fetchImpl,
+  if (upload) return counted(link.workspaceId, await audioResponse(upload, input.range));
+  return counted(
+    link.workspaceId,
+    await relayAsset(
+      await getStreamAsset(link.workspaceId, linkTrack.trackId),
+      input,
+      () => "inline",
+      fetchImpl,
+    ),
   );
 }
 
@@ -213,19 +232,25 @@ export async function streamDownloadFile(
   // A download link the artist added on purpose wins over the uploaded file.
   const asset = await getDownloadAsset(link.workspaceId, details.trackId);
   if (asset) {
-    return relayAsset(
-      asset,
-      input,
-      (url) => attachmentDisposition(fileNameFromUrl(url) ?? "download"),
-      fetchImpl,
+    return counted(
+      link.workspaceId,
+      await relayAsset(
+        asset,
+        input,
+        (url) => attachmentDisposition(fileNameFromUrl(url) ?? "download"),
+        fetchImpl,
+      ),
     );
   }
   const upload = await getTrackAudio(link.workspaceId, details.trackId);
   if (!upload) return unavailableResponse();
-  return taggedDownloadResponse(
-    upload,
-    { ...details, label: null, comment: input.tagComment ?? null },
-    input.range,
+  return counted(
+    link.workspaceId,
+    await taggedDownloadResponse(
+      upload,
+      { ...details, label: null, comment: input.tagComment ?? null },
+      input.range,
+    ),
   );
 }
 

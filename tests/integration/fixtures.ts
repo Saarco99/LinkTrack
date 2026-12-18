@@ -32,6 +32,7 @@ import {
   user,
   workspace,
   workspaceMember,
+  workspaceTrafficDaily,
 } from "@/server/db/schema";
 import { suppressionIndexInput } from "@/server/domain/suppression";
 
@@ -210,6 +211,9 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(auditLog)
     .values({ workspaceId, actorKind: "system", action: "fixture.created" });
+  await database
+    .insert(workspaceTrafficDaily)
+    .values({ workspaceId, day: "2026-12-18", bytesServed: 1 });
   return {
     ownerId,
     trackId,
