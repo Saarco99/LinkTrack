@@ -111,16 +111,22 @@ export function formatPlayTime(ms: number): string {
 /** Bars compared with this many neighbours on each side to find the local level. */
 const DETAIL_NEIGHBOURS = 3;
 /** How much a bar's difference from its neighbours is magnified. */
-const DETAIL_GAIN = 4;
+const DETAIL_GAIN = 3;
+/**
+ * Spreads the loud end of the scale. A club master keeps most of its levels
+ * in the top third, which drew as a nearly solid block without this.
+ */
+const LOUD_CONTRAST = 3;
 /** The lowest and highest bar, as a share of the height: never invisible, never maxed out. */
 const MIN_BAR = 0.08;
 const MAX_BAR = 0.92;
 
 /**
  * Bar heights for a waveform drawn `count` bars wide. Each bar is the average
- * level of its share. A mastered track varies by only a decibel or two inside
- * a section, so each bar's difference from its neighbours is magnified: the
- * overall shape stays true, and the phrases and drops show as curves.
+ * level of its share, with the loud end spread out. A mastered track varies
+ * by only a decibel or two inside a section, so each bar's difference from
+ * its neighbours is magnified: the overall shape stays true, and the phrases
+ * and drops show as curves.
  * Older peak waveforms keep a gentle curve that lifts quiet passages.
  * Without peaks (not computed yet, or audio from a link), a flat line keeps
  * the player usable as a seek bar.
@@ -139,7 +145,7 @@ export function barHeights(peaks: readonly number[] | null, count: number): numb
       max = Math.max(max, value);
       sum += value;
     }
-    return legacy ? Math.max(0.04, Math.sqrt(max)) : sum / (end - start);
+    return legacy ? Math.max(0.04, Math.sqrt(max)) : (sum / (end - start)) ** LOUD_CONTRAST;
   });
   if (legacy) return averages;
   return averages.map((average, bar) => {

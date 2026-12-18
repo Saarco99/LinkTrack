@@ -116,6 +116,14 @@ describe("barHeights", () => {
     expect(dip).toBeGreaterThanOrEqual(0.08);
   });
 
+  it("leaves headroom on a loud master, so it does not draw as a solid block", () => {
+    // Levels of a real club master: most of the track sits within 8 dB of its loudest part.
+    const heights = barHeights(levels([0.66]), 10).concat(barHeights(levels([0.88]), 10));
+    expect(heights[5]).toBeLessThan(0.4);
+    expect(heights[15]).toBeLessThan(0.7);
+    expect(heights[15]).toBeGreaterThan(0.5);
+  });
+
   it("keeps the gentle curve for older peak waveforms", () => {
     expect(barHeights([0.1, 0.9, 0.3, 0.2], 2)[0]).toBeCloseTo(Math.sqrt(0.9));
     expect(barHeights([0.04, 0.25, 1], 3)).toEqual([0.2, 0.5, 1]);
