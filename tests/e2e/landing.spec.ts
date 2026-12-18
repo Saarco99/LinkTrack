@@ -1,0 +1,137 @@
+import { expect, test, type Page } from "@playwright/test";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+const PUBLIC_PAGES = ["/", "/features", "/guide", "/plans"] as const;
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 900 };
+
+/** How far the page sticks out past the right edge of the screen, in pixels. */
+async function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+}
+
+function screenshotName(path: string, device: string): string {
+  return `${path === "/" ? "landing" : path.slice(1)}-${device}.png`;
+}
+
+test("signed out, the landing page shows what LinkTrack can do and links to the guide, features and plans", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/$/);
+
+  const capabilities = page.getByRole("region", { name: "What LinkTrack can do" });
+  await expect(capabilities).toBeVisible();
+  await expect(capabilities.getByRole("heading", { level: 3 })).toHaveCount(6);
+  await expect(
+    capabilities.getByRole("heading", { name: "A private link for every person" }),
+  ).toBeVisible();
+
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+  await expect(main.getByRole("link", { name: "Create account" })).toHaveAttribute(
+    "href",
+    "/sign-up",
+  );
+
+  await main.getByRole("link", { name: /How to use LinkTrack/ }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  await expect(page.getByRole("heading", { level: 1, name: "How to use LinkTrack" })).toBeVisible();
+
+  await page.goBack();
+  await main.getByRole("link", { name: /Everything it can do/ }).click();
+  await expect(page).toHaveURL(/\/features$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "What LinkTrack can do" }),
+  ).toBeVisible();
+
+  await page.goBack();
+  await main.getByRole("link", { name: /^Plans/ }).click();
+  await expect(page).toHaveURL(/\/plans$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Plans" })).toBeVisible();
+
+  // The header and footer link the pages to each other.
+  const header = page.getByRole("navigation", { name: "Main" });
+  await header.getByRole("link", { name: "How to use it" }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  const footer = page.getByRole("navigation", { name: "More about LinkTrack" });
+  await footer.getByRole("link", { name: "What it does" }).click();
+  await expect(page).toHaveURL(/\/features$/);
+});
+
+test("the guide has a table of contents whose links jump to each part", async ({ page }) => {
+  await page.goto("/guide");
+  const contents = page.getByRole("navigation", { name: "In this guide" });
+  const entries = contents.getByRole("link");
+  await expect(entries).toHaveCount(15);
+
+  for (const [name, id] of [
+    ["Connect your email", "email"],
+    ["Send by hand on SoundCloud and Trackstack", "by-hand"],
+    ["Inbox placement, in plain words", "inbox-placement"],
+  ] as const) {
+    const link = contents.getByRole("link", { name });
+    await expect(link).toHaveAttribute("href", `#${id}`);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    await expect(page.getByRole("region", { name: new RegExp(name) })).toBeInViewport();
+  }
+});
+
+test("the plans page shows Free, Pro and Max with their storage and no price", async ({ page }) => {
+  await page.goto("/plans");
+  const plans = page.getByRole("list", { name: "Plans" }).getByRole("listitem");
+  await expect(plans).toHaveCount(3);
+  await expect(plans.nth(0)).toContainText("Free");
+  await expect(plans.nth(0)).toContainText("1 GB");
+  await expect(plans.nth(1)).toContainText("Pro");
+  await expect(plans.nth(1)).toContainText("10 GB");
+  await expect(plans.nth(2)).toContainText("Max");
+  await expect(plans.nth(2)).toContainText("50 GB");
+  await expect(page.getByText("Paid plans open soon", { exact: false }).first()).toBeVisible();
+
+  const text = await page.getByRole("main").innerText();
+  expect(text).not.toMatch(/[$€£]|\/\s*mo\b|per month|a month|upgrade|checkout/i);
+  await expect(plans.nth(1).getByRole("link")).toHaveCount(0);
+  await expect(plans.nth(2).getByRole("link")).toHaveCount(0);
+});
+
+for (const [device, viewport] of [
+  ["phone", PHONE],
+  ["desktop", DESKTOP],
+] as const) {
+  test(`the public pages fit a ${device} screen without scrolling sideways`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    for (const path of PUBLIC_PAGES) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await sidewaysOverflow(page), `${path} scrolls sideways`).toBeLessThanOrEqual(0);
+      await page.screenshot({
+        path: testInfo.outputPath(screenshotName(path, device)),
+        fullPage: true,
+      });
+    }
+  });
+}
+
+test.describe("signed in", () => {
+  test.skip(
+    !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
+    "needs the suite's isolated database to sign in",
+  );
+
+  test("the same guide is one click away inside the app", async ({ page }) => {
+    await signInAsNewMember(page, { ownWorkspace: true });
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "Help" }).first().click();
+    await expect(page).toHaveURL(/\/help$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "How to use LinkTrack" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "In this guide" }).getByRole("link"),
+    ).toHaveCount(15);
+  });
+});

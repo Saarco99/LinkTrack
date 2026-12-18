@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { GuideContent } from "@/components/guide/guide-content";
+import { PageTitle } from "@/components/page-title";
+import { PublicShell } from "@/components/public/public-shell";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("guide");
+  return { title: t("metaTitle") };
+}
+
+/** The user manual, public so artists can read it before they sign up. */
+export default async function GuidePage() {
+  const t = await getTranslations("guide");
+  return (
+    <PublicShell current="guide">
+      <div className="flex flex-col gap-4">
+        <PageTitle tagline="guide">{t("title")}</PageTitle>
+        <p className="max-w-3xl text-muted-foreground">{t("intro")}</p>
+      </div>
+      <GuideContent />
+    </PublicShell>
+  );
+}

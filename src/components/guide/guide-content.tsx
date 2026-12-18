@@ -1,0 +1,131 @@
+import { getTranslations } from "next-intl/server";
+import { messageList } from "@/lib/message-list";
+
+/** The order a new artist goes through LinkTrack, first sign-up to first reply. */
+const SECTIONS = [
+  "account",
+  "profile",
+  "email",
+  "tracks",
+  "contacts",
+  "campaign",
+  "message",
+  "review",
+  "sending",
+  "byHand",
+  "results",
+  "replies",
+  "optOuts",
+  "emailSettings",
+] as const;
+
+const INBOX_PARTS = [
+  ["promotionsHeading", "promotions"],
+  ["alreadyHeading", "already"],
+  ["checklistHeading", "checklist"],
+  ["dnsHeading", "dns"],
+] as const;
+
+const INBOX_ID = "inbox-placement";
+const CONTENTS_ID = "contents";
+
+function anchor(section: (typeof SECTIONS)[number]): string {
+  return section.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+/**
+ * The user manual. One copy, shown signed out at /guide and inside the app at
+ * /help, so the two never drift apart. The last part reuses the inbox
+ * placement help that the email settings link to.
+ */
+export async function GuideContent() {
+  const t = await getTranslations("guide");
+  const inbox = await getTranslations("help.inboxPlacement");
+  const contents = [
+    ...SECTIONS.map((section) => ({ id: anchor(section), title: t(`sections.${section}.title`) })),
+    { id: INBOX_ID, title: inbox("title") },
+  ];
+
+  return (
+    <div className="flex flex-col gap-10">
+      <nav
+        id={CONTENTS_ID}
+        aria-label={t("tocLabel")}
+        className="scroll-mt-6 pixel-box flex flex-col gap-3 border p-5"
+      >
+        <h2 className="font-pixel text-lg text-signal">{t("tocLabel")}</h2>
+        <ol className="grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
+          {contents.map((item, index) => (
+            <li key={item.id} className="flex gap-2">
+              <span className="w-6 shrink-0 font-pixel text-muted-foreground tabular-nums">
+                {index + 1}.
+              </span>
+              <a
+                href={`#${item.id}`}
+                className="text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {item.title}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {SECTIONS.map((section, index) => {
+        const id = anchor(section);
+        return (
+          <section
+            key={section}
+            id={id}
+            aria-labelledby={`${id}-title`}
+            className="flex scroll-mt-6 flex-col gap-3"
+          >
+            <h2 id={`${id}-title`} className="font-pixel text-2xl text-balance">
+              <span className="text-primary">{index + 1}.</span> {t(`sections.${section}.title`)}
+            </h2>
+            <p className="max-w-3xl text-muted-foreground">{t(`sections.${section}.intro`)}</p>
+            <ol aria-label={t("stepsLabel")} className="flex max-w-3xl flex-col gap-2">
+              {messageList(t.raw(`sections.${section}.steps`)).map((step, stepIndex) => (
+                <li key={stepIndex} className="flex gap-3">
+                  <span
+                    aria-hidden
+                    className="grid size-6 shrink-0 place-items-center bg-secondary font-pixel text-xs text-signal"
+                  >
+                    {stepIndex + 1}
+                  </span>
+                  <span className="min-w-0">{step}</span>
+                </li>
+              ))}
+            </ol>
+            <a
+              href={`#${CONTENTS_ID}`}
+              className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {t("backToContents")}
+            </a>
+          </section>
+        );
+      })}
+
+      <section
+        id={INBOX_ID}
+        aria-labelledby={`${INBOX_ID}-title`}
+        className="flex scroll-mt-6 flex-col gap-4"
+      >
+        <h2 id={`${INBOX_ID}-title`} className="font-pixel text-2xl text-balance">
+          <span className="text-primary">{contents.length}.</span> {inbox("title")}
+        </h2>
+        <p className="max-w-3xl text-muted-foreground">{inbox("intro")}</p>
+        <div className="grid gap-4">
+          {INBOX_PARTS.map(([heading, copy]) => (
+            <div key={heading} className="pixel-box flex flex-col gap-2 border p-4">
+              <h3 className="font-pixel text-lg text-signal">{inbox(heading)}</h3>
+              <p className="max-w-3xl text-sm text-muted-foreground">{inbox(copy)}</p>
+            </div>
+          ))}
+        </div>
+        <p className="max-w-3xl text-sm text-muted-foreground">{inbox("lastWord")}</p>
+      </section>
+    </div>
+  );
+}

@@ -11,7 +11,15 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 type NavKey =
-  "dashboard" | "tracks" | "campaigns" | "sent" | "contacts" | "profile" | "email" | "security";
+  | "dashboard"
+  | "tracks"
+  | "campaigns"
+  | "sent"
+  | "contacts"
+  | "profile"
+  | "email"
+  | "security"
+  | "help";
 
 const MAIN: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "dashboard", href: "/dashboard", icon: "home" },
@@ -25,6 +33,7 @@ const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "email", href: "/settings/email", icon: "mail" },
   { key: "security", href: "/settings/security", icon: "shield" },
 ];
+const HELP = { key: "help", href: "/help", icon: "help" } as const satisfies (typeof MAIN)[number];
 
 const TABS: { key: NavKey | "settings"; href: string; icon: PixelIconName }[] = [
   ...MAIN,
@@ -104,6 +113,7 @@ export function AppNav({ userName, pictureId }: { userName: string; pictureId: s
               ))}
             </ul>
           </div>
+          <SidebarLink item={HELP} active={isActive(HELP.href)} />
         </nav>
         <div className="flex items-center gap-2 border-t border-sidebar-border px-3 pt-4">
           <Link
@@ -135,6 +145,18 @@ export function AppNav({ userName, pictureId }: { userName: string; pictureId: s
             <Logo />
           </Link>
           <div className="flex items-center gap-1">
+            <Link
+              href={HELP.href}
+              aria-label={t("help")}
+              title={t("help")}
+              aria-current={isActive(HELP.href) ? "page" : undefined}
+              className={cn(
+                "grid size-10 place-items-center hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                isActive(HELP.href) ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              <PixelIcon name="help" />
+            </Link>
             <Link
               href="/settings/profile"
               title={userName}
