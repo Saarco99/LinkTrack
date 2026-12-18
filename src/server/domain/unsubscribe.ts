@@ -65,8 +65,12 @@ export function listUnsubscribeHeaders(
 }
 
 export interface OptOutFooter {
-  /** Validated workspace wording containing one unsubscribe URL placeholder. */
-  line: string;
+  /**
+   * Validated workspace wording containing one unsubscribe URL placeholder, or
+   * null when the artist turned the line off (the listening page keeps its own
+   * opt-out link).
+   */
+  line: string | null;
   /** From `optOutPageUrl`: the real token at delivery, `LISTEN_LINK_MASK` in previews. */
   url: string;
   /** The workspace's `mailing_address`, added when set (CAN-SPAM, PROJECT_CONTEXT §7). */
@@ -81,7 +85,8 @@ export interface OptOutFooter {
 export function appendOptOutFooter(body: DeliverableBody, footer: OptOutFooter): DeliverableBody;
 export function appendOptOutFooter(body: string, footer: OptOutFooter): string;
 export function appendOptOutFooter(body: string, footer: OptOutFooter): string {
-  const placeholders = footer.line.split(UNSUBSCRIBE_URL_PLACEHOLDER).length - 1;
+  const placeholders =
+    footer.line === null ? 1 : footer.line.split(UNSUBSCRIBE_URL_PLACEHOLDER).length - 1;
   if (placeholders !== 1) {
     throw new Error("opt-out wording must contain exactly one unsubscribe link placeholder");
   }
@@ -90,8 +95,9 @@ export function appendOptOutFooter(body: string, footer: OptOutFooter): string {
     .map((line) => line.trim())
     .filter((line) => line !== "");
   const footerLines = [
-    footer.line.replace(UNSUBSCRIBE_URL_PLACEHOLDER, footer.url),
+    ...(footer.line === null ? [] : [footer.line.replace(UNSUBSCRIBE_URL_PLACEHOLDER, footer.url)]),
     ...addressLines,
   ];
+  if (footerLines.length === 0) return body.trimEnd();
   return `${body.trimEnd()}\n\n${footerLines.join("\n")}`;
 }

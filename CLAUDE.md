@@ -27,7 +27,7 @@ These override any feature request. If a task conflicts with one, stop and expla
 1. **Nothing is sent without explicit approval.** No auto-send, no auto follow-ups. AI writes drafts only.
 2. **No automation that breaks a platform's terms of service.** Never build bots, headless browsers or reverse-engineered private APIs for SoundCloud, Trackstack, Instagram or any other platform. Use official APIs, or the assisted-queue pattern.
 3. **Unreleased audio is confidential.** Listening links are unguessable, per-recipient, revocable and expirable. Downloads are off by default. Never put audio URLs or secret tokens in logs, analytics or error reports.
-4. **Recipients are people with rights.** Every email includes an opt-out. Opt-outs and "do not contact" are enforced on every channel. Store as little personal data as possible (see `docs/PROJECT_CONTEXT.md` §7).
+4. **Recipients are people with rights.** Every email includes an opt-out line by default; the artist may turn the line off in Email settings (maintainer decision, 2026-12-18), but every listening page keeps its own opt-out link. Opt-outs and "do not contact" are enforced on every channel. Store as little personal data as possible (see `docs/PROJECT_CONTEXT.md` §7).
 5. **No third-party trackers** on listening pages. All tracking is first-party and disclosed in a short notice on the page.
 6. **Deliverability before volume.** Paced sending, daily caps and plain personal emails. LinkTrack is not a bulk mailer and must never become one.
 

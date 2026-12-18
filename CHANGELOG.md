@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The opt-out line can be turned off: Email settings has "End messages with an opt-out line", on by default. Turned off, messages go out without it, with a warning that many countries require an opt-out in promo emails. Every listening page keeps its own opt-out link, and opt-outs are still enforced on every channel.
 - A storage limit per account: each workspace may upload 1 GB of audio and pictures by default (`STORAGE_LIMIT_MB`, 0 for no limit). The track page shows how much is used, a file that would not fit is refused before it uploads, and the server checks again while saving, one upload at a time per workspace, so two uploads at once cannot both slip in.
 - Send this message to myself: each email on the campaign review step can be sent, exactly as the recipient would get it, to the artist's own inbox through their mail account, so they can see whether it lands in the inbox, Promotions or spam. Its link opens an "unavailable" page and nothing is counted.
 - The Inbox check warns, as a spam risk, when listening links or other links in a message use a free shared address such as duckdns.org or sslip.io, which mail filters distrust, and says how to fix it.

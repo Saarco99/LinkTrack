@@ -76,7 +76,8 @@ export interface DeliverabilityInput {
   };
   appUrl: string;
   listUnsubscribeHeader: boolean;
-  optOutLine: string;
+  /** Null when the artist turned the opt-out line off. */
+  optOutLine: string | null;
   campaignMessageCount: number;
   recipientName?: string;
   dnsRecords?: SenderDnsRecords;
@@ -225,7 +226,7 @@ export function checkDeliverability(input: DeliverabilityInput): DeliverabilityR
     add("unsubscribe_header", "medium", "sender", "turn_off_header");
   }
 
-  const footerText = input.optOutLine.replace(/\{\{\s*unsubscribe_url\s*\}\}/gi, "");
+  const footerText = (input.optOutLine ?? "").replace(/\{\{\s*unsubscribe_url\s*\}\}/gi, "");
   if (MARKETING_FOOTER.test(footerText)) {
     add("footer_wording", "medium", "footer", "soften_footer");
   }

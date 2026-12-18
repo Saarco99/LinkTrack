@@ -1,0 +1,1 @@
+ALTER TABLE "workspace" ADD COLUMN "opt_out_line_enabled" boolean DEFAULT true NOT NULL;

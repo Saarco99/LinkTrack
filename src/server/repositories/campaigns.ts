@@ -107,8 +107,8 @@ export interface CampaignDetails {
   createdAt: Date;
   /** The workspace's postal address for the opt-out footer, when set. */
   mailingAddress: string | null;
-  /** The workspace's validated opt-out wording, including its link placeholder. */
-  optOutLine: string;
+  /** The workspace's validated opt-out wording with its link placeholder, or null when turned off. */
+  optOutLine: string | null;
 }
 
 export interface TrackChoice {
@@ -291,6 +291,7 @@ export async function getCampaign(
       createdAt: campaign.createdAt,
       mailingAddress: workspace.mailingAddress,
       optOutLine: workspace.optOutLine,
+      optOutLineEnabled: workspace.optOutLineEnabled,
     })
     .from(campaign)
     .innerJoin(workspace, eq(workspace.id, campaign.workspaceId))
@@ -313,10 +314,11 @@ export async function getCampaign(
       ),
     );
   if (!row) return null;
-  const { paceMinSeconds, paceMaxSeconds, dailyCap, optOutLine, ...details } = row;
+  const { paceMinSeconds, paceMaxSeconds, dailyCap, optOutLine, optOutLineEnabled, ...details } =
+    row;
   return {
     ...details,
-    optOutLine: workspaceOptOutLine(optOutLine),
+    optOutLine: workspaceOptOutLine(optOutLine, optOutLineEnabled),
     accountPace:
       paceMinSeconds === null || paceMaxSeconds === null || dailyCap === null
         ? null

@@ -22,6 +22,7 @@ import {
   messageTransition,
   track,
   user,
+  workspace,
 } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { STUCK_SENDING_MS } from "@/server/domain/sending";
@@ -221,6 +222,22 @@ describe("sending approved email", () => {
     );
     expect(outgoing?.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     expect(outgoing?.body).toContain("/opt-out");
+  });
+
+  it("leaves the opt-out line out when the artist turned it off, and still sends the link", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup();
+    await db()
+      .update(workspace)
+      .set({ optOutLineEnabled: false })
+      .where(eq(workspace.id, workspaceId));
+    await approveMessages(workspaceId, campaignId, null, userId);
+
+    const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    const outgoing = sent[0];
+    expect(outgoing?.body).toMatch(/\/l\/[A-Za-z0-9_-]{22}/);
+    expect(outgoing?.body).not.toContain("Not for you? Let me know here:");
+    expect(outgoing?.body).not.toContain("/opt-out");
   });
 
   it("waits for the pace gap between two emails", async () => {

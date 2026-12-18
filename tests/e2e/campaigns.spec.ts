@@ -212,7 +212,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(unsubscribeHeader).not.toBeChecked();
   await unsubscribeHeader.check();
   await page
-    .getByLabel("Opt-out line")
+    .getByLabel("Opt-out line", { exact: true })
     .fill("If you would rather not hear from me:\n{{unsubscribe_url}}");
   await page.getByRole("button", { name: "Save deliverability settings" }).click();
   await expect(
@@ -220,7 +220,23 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   ).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Add the one-click unsubscribe header")).toBeChecked();
-  await expect(page.getByLabel("Opt-out line")).toHaveValue(
+  await expect(page.getByLabel("Opt-out line", { exact: true })).toHaveValue(
+    "If you would rather not hear from me:\n{{unsubscribe_url}}",
+  );
+
+  // The artist may leave the line out; the setting says what that means.
+  const lineSwitch = page.getByLabel("End messages with an opt-out line");
+  await expect(lineSwitch).toBeChecked();
+  await lineSwitch.uncheck();
+  await expect(page.getByRole("note")).toContainText("People can still stop your messages");
+  await page.getByRole("button", { name: "Save deliverability settings" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Deliverability settings saved." }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("End messages with an opt-out line")).not.toBeChecked();
+  // The wording is kept for turning the line back on.
+  await expect(page.getByLabel("Opt-out line", { exact: true })).toHaveValue(
     "If you would rather not hear from me:\n{{unsubscribe_url}}",
   );
 });

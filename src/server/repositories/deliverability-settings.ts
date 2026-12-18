@@ -6,15 +6,25 @@ import {
   optOutLineToStore,
   type DeliverabilitySettings,
 } from "@/server/domain/deliverability-settings";
-import { defaultOptOutLine, workspaceOptOutLine } from "@/server/services/opt-out-line";
+import { defaultOptOutLine, workspaceOptOutWording } from "@/server/services/opt-out-line";
 
-/** The wording the workspace's emails carry; null only when the workspace is missing. */
-export async function getWorkspaceOptOutLine(workspaceId: string): Promise<string | null> {
+export interface WorkspaceOptOut {
+  /** The saved wording, or the translated default; kept while the line is off. */
+  wording: string;
+  enabled: boolean;
+  /** What messages end with: the wording, or null when it is off. */
+  line: string | null;
+}
+
+/** The workspace's opt-out line setting; null only when the workspace is missing. */
+export async function getWorkspaceOptOut(workspaceId: string): Promise<WorkspaceOptOut | null> {
   const [row] = await db()
-    .select({ optOutLine: workspace.optOutLine })
+    .select({ optOutLine: workspace.optOutLine, enabled: workspace.optOutLineEnabled })
     .from(workspace)
     .where(eq(workspace.id, workspaceId));
-  return row ? workspaceOptOutLine(row.optOutLine) : null;
+  if (!row) return null;
+  const wording = workspaceOptOutWording(row.optOutLine);
+  return { wording, enabled: row.enabled, line: row.enabled ? wording : null };
 }
 
 /**
@@ -42,7 +52,10 @@ export async function saveDeliverabilitySettings(
       .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, account.id)));
     await tx
       .update(workspace)
-      .set({ optOutLine: optOutLineToStore(input.optOutLine, defaultOptOutLine()) })
+      .set({
+        optOutLine: optOutLineToStore(input.optOutLine, defaultOptOutLine()),
+        optOutLineEnabled: input.optOutLineEnabled,
+      })
       .where(eq(workspace.id, workspaceId));
     await tx.insert(auditLog).values({
       workspaceId,

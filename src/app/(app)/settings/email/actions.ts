@@ -154,12 +154,14 @@ export async function sendTestEmailAction(): Promise<TestEmailState> {
           fromName: account.fromName,
           fromEmail: account.fromEmail,
         }),
-        t("footerPreview", {
-          line: account.optOutLine.replace(
-            UNSUBSCRIBE_URL_PLACEHOLDER,
-            t("privateLinkPlaceholder"),
-          ),
-        }),
+        account.optOutLine === null
+          ? t("footerOff")
+          : t("footerPreview", {
+              line: account.optOutLine.replace(
+                UNSUBSCRIBE_URL_PLACEHOLDER,
+                t("privateLinkPlaceholder"),
+              ),
+            }),
         account.listUnsubscribeHeader ? t("headerEnabled") : t("headerDisabled"),
       ].join("\n\n"),
     }),
@@ -181,6 +183,7 @@ export async function saveDeliverabilitySettingsAction(
   const { values, input } = readForm(formData, ["optOutLine"] as const);
   const parsed = deliverabilitySettingsSchema.safeParse({
     listUnsubscribeHeader: formData.get("listUnsubscribeHeader") === "on",
+    optOutLineEnabled: formData.get("optOutLineEnabled") === "on",
     optOutLine: input.optOutLine,
   });
   if (!parsed.success) {

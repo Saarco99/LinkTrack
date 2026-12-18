@@ -46,7 +46,7 @@ That turns "I sent it to 80 people" into "12 listened to the end, 5 will play it
 
 ### 4. It respects the people you send to
 
-- Every email has an opt-out, and an opt-out applies on every channel.
+- Every email has an opt-out line by default, every listening page has one, and an opt-out applies on every channel.
 - LinkTrack is deliberately **not** a bulk mailer: it paces sending and caps the daily volume.
 - It never automates SoundCloud, Instagram or Trackstack against their rules. Assisted sending for SoundCloud and Trackstack is planned, not implemented yet.
 

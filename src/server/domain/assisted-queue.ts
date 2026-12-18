@@ -50,7 +50,8 @@ export function renderAssistedText(input: {
   storedBody: string;
   appUrl: string;
   token: string;
-  optOutLine: string;
+  /** Null when the artist turned the opt-out line off. */
+  optOutLine: string | null;
 }): AssistedTextResult {
   const rendered = renderForDelivery(input.storedBody, listenPageUrl(input.appUrl, input.token));
   if (!rendered.ok) return { ok: false, error: "invalid_message" };

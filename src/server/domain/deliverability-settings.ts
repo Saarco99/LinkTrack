@@ -39,6 +39,8 @@ export const optOutLineSchema = z.preprocess(
 
 export const deliverabilitySettingsSchema = z.object({
   listUnsubscribeHeader: z.boolean(),
+  /** Off leaves the line out of messages; the wording is kept for turning it back on. */
+  optOutLineEnabled: z.boolean(),
   optOutLine: optOutLineSchema,
 });
 

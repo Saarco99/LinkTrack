@@ -184,7 +184,8 @@ export type AssistedCopyGrant =
       storedBody: string;
       /** The only copy of the raw token: hand it to the artist, never store or log it. */
       token: string;
-      optOutLine: string;
+      /** Null when the artist turned the opt-out line off. */
+      optOutLine: string | null;
       profileUrl: string | null;
     }
   | { ok: false; error: AssistedQueueError };
@@ -200,6 +201,7 @@ async function lockWaiting(executor: Executor, workspaceId: string, messageId: s
       channel: campaignRecipient.channel,
       allowDownload: campaign.allowDownload,
       optOutLine: workspace.optOutLine,
+      optOutLineEnabled: workspace.optOutLineEnabled,
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
     })
@@ -301,7 +303,7 @@ export async function issueAssistedCopy(
       channel: row.channel,
       storedBody: row.body,
       token: issued.token,
-      optOutLine: workspaceOptOutLine(row.optOutLine),
+      optOutLine: workspaceOptOutLine(row.optOutLine, row.optOutLineEnabled),
       profileUrl: assistedProfileUrl(row.channel, {
         current: row.channel === "soundcloud" ? row.soundcloudUrl : row.trackstackInboxUrl,
         written: row.toAddress,

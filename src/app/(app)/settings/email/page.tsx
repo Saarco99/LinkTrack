@@ -12,7 +12,10 @@ import { getEmailAccount, type EmailAccountView } from "@/server/repositories/ch
 import { AccountChecks } from "./account-checks";
 import { EmailAccountForm, type EmailAccountFormValues } from "./email-account-form";
 import { GuidedEmailForm } from "./guided-email-form";
-import { getWorkspaceOptOutLine } from "@/server/repositories/deliverability-settings";
+import {
+  getWorkspaceOptOut,
+  type WorkspaceOptOut,
+} from "@/server/repositories/deliverability-settings";
 import { DeliverabilitySettingsForm } from "./deliverability-settings-form";
 import { getDailyDigestPreference } from "@/server/repositories/daily-digest";
 import { systemMailEnabled } from "@/server/services/system-mail";
@@ -59,9 +62,9 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
     searchParams,
     getTranslations("emailAccount.guided"),
   ]);
-  const [account, optOutLine, dailyDigestEnabled] = await Promise.all([
+  const [account, optOut, dailyDigestEnabled] = await Promise.all([
     getEmailAccount(membership.workspaceId),
-    getWorkspaceOptOutLine(membership.workspaceId),
+    getWorkspaceOptOut(membership.workspaceId),
     getDailyDigestPreference(membership.workspaceId),
   ]);
   if (dailyDigestEnabled === null) throw new Error("workspace daily digest setting is missing");
@@ -73,14 +76,14 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
   const setup = typeof params.setup === "string" ? params.setup : null;
   // A saved account shows as a card until the artist chooses to change it.
   if (account && setup === null) {
-    if (optOutLine === null) throw new Error("workspace opt-out wording is missing");
+    if (optOut === null) throw new Error("workspace opt-out wording is missing");
     return (
       <>
         <ConnectedEmail
           account={account}
           provider={preset}
           ownAddress={user.email}
-          optOutLine={optOutLine}
+          optOut={optOut}
         />
         {digestSettings}
       </>
@@ -134,12 +137,12 @@ async function ConnectedEmail({
   account,
   provider,
   ownAddress,
-  optOutLine,
+  optOut,
 }: {
   account: EmailAccountView;
   provider: GuidedProvider | null;
   ownAddress: string;
-  optOutLine: string;
+  optOut: WorkspaceOptOut;
 }) {
   const t = await getTranslations("emailAccount");
   const state =
@@ -186,7 +189,11 @@ async function ConnectedEmail({
         </div>
       </div>
       <AccountChecks ownAddress={ownAddress} />
-      <DeliverabilitySettingsForm account={account} optOutLine={optOutLine} />
+      <DeliverabilitySettingsForm
+        account={account}
+        optOutLine={optOut.wording}
+        optOutLineEnabled={optOut.enabled}
+      />
       <Link
         href="/settings/email?setup=edit"
         className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"

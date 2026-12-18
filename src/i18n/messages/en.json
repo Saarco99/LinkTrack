@@ -1362,6 +1362,7 @@
       "subject": "LinkTrack test email",
       "body": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through {host} as {fromName} ({fromEmail}).\n\nThere is nothing else to do. You can delete this message.",
       "footerPreview": "Campaign emails will end with this opt-out line:\n{line}",
+      "footerOff": "Campaign emails will have no opt-out line. Turn it back on in Email settings.",
       "privateLinkPlaceholder": "[a private opt-out link for each recipient]",
       "headerEnabled": "The optional one-click header is enabled for campaign emails; test messages do not include campaign headers.",
       "headerDisabled": "The one-click header is off. Campaign emails still include the visible opt-out link above."
@@ -1433,7 +1434,10 @@
       "help": "Inbox placement guide",
       "paceSummary": "Current sending limits: up to {cap} emails a day, spaced {min}–{max} seconds apart.",
       "headerLabel": "Add the one-click unsubscribe header",
-      "headerHint": "Off by default for personal-volume sending. The visible opt-out link stays in every campaign email.",
+      "headerHint": "Off by default for personal-volume sending. It does not change the opt-out line below.",
+      "footerEnabledLabel": "End messages with an opt-out line",
+      "footerEnabledHint": "On by default. A short line with each person's own link to stop getting your tracks.",
+      "footerOffWarning": "Messages will go out without the line. People can still stop your messages from their listening page, and LinkTrack still blocks anyone who opted out. In many countries promo emails must offer a way to opt out: you are responsible for following the rules where you and they are.",
       "footerLabel": "Opt-out line",
       "footerHint": "Keep {linkField} in the text. LinkTrack replaces it with the recipient's own opt-out link.",
       "save": "Save deliverability settings",
@@ -1608,8 +1612,8 @@
       }
     },
     "fixes": {
-      "turn_off_header": "Turn off this optional header in Email settings. The visible opt-out link will remain.",
-      "soften_footer": "Use softer wording in Email settings. The visible opt-out link cannot be removed.",
+      "turn_off_header": "Turn off this optional header in Email settings. The opt-out line in the message stays as you set it.",
+      "soften_footer": "Use softer wording in Email settings, for example \"Rather not get tracks from me? Tell me here:\".",
       "personal_subject": "Try a short subject that addresses the recipient by name.",
       "add_greeting": "Add a greeting with the recipient's name.",
       "reduce_links": "Keep the one listening link and remove links that are not needed.",
@@ -1635,7 +1639,7 @@
       "promotionsHeading": "Promotions and spam are different",
       "promotions": "Promotions is a sorting tab some inboxes use for offers and newsletters. Spam is where a provider puts messages it thinks are unwanted. A personal promo can land in either one, and LinkTrack cannot control that decision.",
       "alreadyHeading": "What LinkTrack already does",
-      "already": "LinkTrack sends plain-text messages one recipient at a time from your own address, with a paced queue, a daily cap and no tracking pixel. Every campaign email keeps a visible opt-out link.",
+      "already": "LinkTrack sends plain-text messages one recipient at a time from your own address, with a paced queue, a daily cap and no tracking pixel. Campaign emails carry a visible opt-out link unless you turn it off, and every listening page has one.",
       "checklistHeading": "A personal-email checklist",
       "checklist": "Keep the subject short and personal. Write a brief note to the recipient, include one listening link, avoid sales language and repeated exclamation marks, and send slowly. For a custom domain, ask your email or domain provider to configure SPF, DKIM and DMARC. Start with a small group of people who know you and invite a real reply.",
       "dnsHeading": "About domain records",
@@ -1830,7 +1834,7 @@
     },
     "recipients": {
       "heading": "People you send music to",
-      "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much was heard, downloads, feedback and replies. Each listening page shows a short notice about this, and every email includes an opt-out."
+      "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much was heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off."
     },
     "email": {
       "heading": "Email",

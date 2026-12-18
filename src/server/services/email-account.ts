@@ -14,7 +14,7 @@ import {
   recordTestEmail,
   type EmailAccountCredentials,
 } from "@/server/repositories/channel-accounts";
-import { getWorkspaceOptOutLine } from "@/server/repositories/deliverability-settings";
+import { getWorkspaceOptOut } from "@/server/repositories/deliverability-settings";
 
 const log = logger.child({ component: "email-account" });
 
@@ -81,7 +81,8 @@ export async function sendTestEmail(
     fromEmail: string;
     host: string;
     listUnsubscribeHeader: boolean;
-    optOutLine: string;
+    /** Null when the artist turned the opt-out line off. */
+    optOutLine: string | null;
   }) => {
     subject: string;
     body: string;
@@ -97,8 +98,9 @@ export async function sendTestEmail(
   if (last && now.getTime() - last.getTime() < TEST_EMAIL_INTERVAL_MS) {
     return { ok: false, error: "too_soon" };
   }
-  const optOutLine = await getWorkspaceOptOutLine(workspaceId);
-  if (optOutLine === null) throw new Error("workspace opt-out wording is missing");
+  const optOut = await getWorkspaceOptOut(workspaceId);
+  if (optOut === null) throw new Error("workspace opt-out wording is missing");
+  const optOutLine = optOut.line;
 
   const outcome = await new EmailSmtpAdapter(account).send({
     messageId: randomUUID(),

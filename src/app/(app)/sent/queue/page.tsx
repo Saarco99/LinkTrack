@@ -9,7 +9,7 @@ import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import { listAssistedQueue } from "@/server/repositories/assisted-queue";
 import { getCampaign } from "@/server/repositories/campaigns";
-import { getWorkspaceOptOutLine } from "@/server/repositories/deliverability-settings";
+import { getWorkspaceOptOut } from "@/server/repositories/deliverability-settings";
 import { defaultOptOutLine } from "@/server/services/opt-out-line";
 import { AssistedQueue, type QueueItemView } from "./assisted-queue";
 
@@ -38,17 +38,17 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
   const workspaceId = membership.workspaceId;
   const requested = first(query.campaign);
   const campaignId = requested && z.uuid().safeParse(requested).success ? requested : undefined;
-  const [items, campaign, optOutLine] = await Promise.all([
+  const [items, campaign, optOut] = await Promise.all([
     listAssistedQueue(workspaceId, campaignId ? { campaignId } : {}),
     campaignId ? getCampaign(workspaceId, campaignId) : null,
-    getWorkspaceOptOutLine(workspaceId),
+    getWorkspaceOptOut(workspaceId),
   ]);
 
   // The artist sees each message as it will read, with the private link masked
   // until they copy it.
   const appUrl = env().APP_URL;
   const footer = {
-    line: optOutLine ?? defaultOptOutLine(),
+    line: optOut ? optOut.line : defaultOptOutLine(),
     url: optOutPageUrl(appUrl, LISTEN_LINK_MASK),
     mailingAddress: null,
   };

@@ -20,9 +20,11 @@ const idleDnsState: SenderDnsState = { status: "idle" };
 export function DeliverabilitySettingsForm({
   account,
   optOutLine,
+  optOutLineEnabled,
 }: {
   account: EmailAccountView;
   optOutLine: string;
+  optOutLineEnabled: boolean;
 }) {
   const t = useTranslations("emailAccount.deliverability");
   const errorText = useErrorText();
@@ -33,6 +35,7 @@ export function DeliverabilitySettingsForm({
   const [dns, checkDnsAction, checkingDns] = useActionState(checkSenderDnsAction, idleDnsState);
   const [line, setLine] = useState(optOutLine);
   const [headerEnabled, setHeaderEnabled] = useState(account.listUnsubscribeHeader);
+  const [lineEnabled, setLineEnabled] = useState(optOutLineEnabled);
   const lineError =
     values.status === "error" ? errorText(values.fieldErrors.optOutLine) : undefined;
   const formError =
@@ -78,6 +81,18 @@ export function DeliverabilitySettingsForm({
           checked={headerEnabled}
           onChange={(event) => setHeaderEnabled(event.currentTarget.checked)}
         />
+        <CheckboxField
+          id="optOutLineEnabled"
+          label={t("footerEnabledLabel")}
+          hint={t("footerEnabledHint")}
+          checked={lineEnabled}
+          onChange={(event) => setLineEnabled(event.currentTarget.checked)}
+        />
+        {lineEnabled ? null : (
+          <p role="note" className="border-s-2 border-signal ps-3 text-sm text-muted-foreground">
+            {t("footerOffWarning")}
+          </p>
+        )}
         <TextareaField
           id="optOutLine"
           label={t("footerLabel")}

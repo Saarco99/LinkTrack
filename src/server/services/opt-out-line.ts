@@ -14,6 +14,11 @@ export function defaultOptOutLine(): string {
 }
 
 /** The wording a workspace's emails carry: its own, or the translated default. */
-export function workspaceOptOutLine(stored: string | null): string {
+export function workspaceOptOutWording(stored: string | null): string {
   return resolveOptOutLine(stored, defaultOptOutLine());
+}
+
+/** The line messages end with, or null when the artist turned it off. */
+export function workspaceOptOutLine(stored: string | null, enabled: boolean): string | null {
+  return enabled ? workspaceOptOutWording(stored) : null;
 }

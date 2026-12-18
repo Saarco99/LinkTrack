@@ -6,7 +6,7 @@ import { db } from "@/server/db/client";
 import { channelAccount, user, workspace } from "@/server/db/schema";
 import { UNSUBSCRIBE_URL_PLACEHOLDER } from "@/server/domain/deliverability-settings";
 import { defaultOptOutLine } from "@/server/services/opt-out-line";
-import { getWorkspaceOptOutLine, saveDeliverabilitySettings } from "./deliverability-settings";
+import { getWorkspaceOptOut, saveDeliverabilitySettings } from "./deliverability-settings";
 
 async function createActor(): Promise<string> {
   const [row] = await db()
@@ -26,10 +26,11 @@ describe("deliverability settings repository", () => {
     const otherAccountId = await createChannelAccount(otherWorkspaceId, "unused-in-these-tests");
     const optOutLine = `A different note:\n${UNSUBSCRIBE_URL_PLACEHOLDER}`;
 
-    expect(await getWorkspaceOptOutLine(workspaceId)).toBe(defaultOptOutLine());
+    expect((await getWorkspaceOptOut(workspaceId))?.line).toBe(defaultOptOutLine());
     expect(
       await saveDeliverabilitySettings(workspaceId, actorUserId, {
         listUnsubscribeHeader: true,
+        optOutLineEnabled: true,
         optOutLine,
       }),
     ).toBe(true);
@@ -55,8 +56,8 @@ describe("deliverability settings repository", () => {
     expect(otherAccount?.listUnsubscribeHeader).toBe(false);
     expect(workspaceRow?.optOutLine).toBe(optOutLine);
     expect(otherWorkspace?.optOutLine).toBeNull();
-    expect(await getWorkspaceOptOutLine(otherWorkspaceId)).toBe(defaultOptOutLine());
-    expect(await getWorkspaceOptOutLine(randomUUID())).toBeNull();
+    expect((await getWorkspaceOptOut(otherWorkspaceId))?.line).toBe(defaultOptOutLine());
+    expect(await getWorkspaceOptOut(randomUUID())).toBeNull();
   });
 
   it("stores the translated default as null and keeps it following the translation", async () => {
@@ -71,6 +72,7 @@ describe("deliverability settings repository", () => {
     expect(
       await saveDeliverabilitySettings(workspaceId, actorUserId, {
         listUnsubscribeHeader: false,
+        optOutLineEnabled: true,
         optOutLine: defaultOptOutLine(),
       }),
     ).toBe(true);
@@ -79,13 +81,40 @@ describe("deliverability settings repository", () => {
       .from(workspace)
       .where(eq(workspace.id, workspaceId));
     expect(row?.optOutLine).toBeNull();
-    expect(await getWorkspaceOptOutLine(workspaceId)).toBe(defaultOptOutLine());
+    expect((await getWorkspaceOptOut(workspaceId))?.line).toBe(defaultOptOutLine());
+  });
+
+  it("turns the opt-out line off and keeps its wording for turning it back on", async () => {
+    const workspaceId = await createWorkspace();
+    await createChannelAccount(workspaceId, "unused-in-these-tests");
+    const actorUserId = await createActor();
+    const optOutLine = `Rather not?\n${UNSUBSCRIBE_URL_PLACEHOLDER}`;
+    expect((await getWorkspaceOptOut(workspaceId))?.enabled).toBe(true);
+
+    await saveDeliverabilitySettings(workspaceId, actorUserId, {
+      listUnsubscribeHeader: false,
+      optOutLineEnabled: false,
+      optOutLine,
+    });
+    expect(await getWorkspaceOptOut(workspaceId)).toEqual({
+      wording: optOutLine,
+      enabled: false,
+      line: null,
+    });
+
+    await saveDeliverabilitySettings(workspaceId, actorUserId, {
+      listUnsubscribeHeader: false,
+      optOutLineEnabled: true,
+      optOutLine,
+    });
+    expect((await getWorkspaceOptOut(workspaceId))?.line).toBe(optOutLine);
   });
 
   it("does not save settings when the workspace has no email account", async () => {
     expect(
       await saveDeliverabilitySettings(await createWorkspace(), await createActor(), {
         listUnsubscribeHeader: true,
+        optOutLineEnabled: true,
         optOutLine: defaultOptOutLine(),
       }),
     ).toBe(false);

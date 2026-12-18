@@ -59,12 +59,12 @@ const compose = (account: {
   fromEmail: string;
   host: string;
   listUnsubscribeHeader: boolean;
-  optOutLine: string;
+  optOutLine: string | null;
 }) => ({
   subject: "LinkTrack test email",
   body: [
     `Sent as ${account.fromName} <${account.fromEmail}> through ${account.host}.`,
-    `Campaign opt-out line: ${account.optOutLine}`,
+    `Campaign opt-out line: ${account.optOutLine ?? "off"}`,
     `Campaign one-click header: ${account.listUnsubscribeHeader ? "on" : "off"}.`,
   ].join("\n\n"),
 });

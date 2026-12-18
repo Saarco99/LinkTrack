@@ -33,6 +33,11 @@ export const workspace = pgTable(
      * the translated default, so it follows the instance language.
      */
     optOutLine: text(),
+    /**
+     * Whether messages carry the opt-out line. The artist may turn it off;
+     * the listening page keeps its own opt-out link either way.
+     */
+    optOutLineEnabled: boolean().notNull().default(true),
     dailyDigestEnabled: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })

@@ -13,9 +13,14 @@ describe("defaultOptOutLine", () => {
   });
 
   it("is what a workspace without its own wording uses", () => {
-    expect(workspaceOptOutLine(null)).toBe(defaultOptOutLine());
-    expect(workspaceOptOutLine("Rather not?\n{{unsubscribe_url}}")).toBe(
+    expect(workspaceOptOutLine(null, true)).toBe(defaultOptOutLine());
+    expect(workspaceOptOutLine("Rather not?\n{{unsubscribe_url}}", true)).toBe(
       "Rather not?\n{{unsubscribe_url}}",
     );
+  });
+
+  it("is left out when the artist turned the line off", () => {
+    expect(workspaceOptOutLine(null, false)).toBeNull();
+    expect(workspaceOptOutLine("Rather not?\n{{unsubscribe_url}}", false)).toBeNull();
   });
 });

@@ -50,7 +50,8 @@ export interface ClaimedEmail {
   body: string;
   token: string;
   mailingAddress: string | null;
-  optOutLine: string;
+  /** Null when the artist turned the opt-out line off. */
+  optOutLine: string | null;
 }
 
 export type ClaimResult =
@@ -112,6 +113,7 @@ export async function claimNextEmail(
         allowDownload: campaign.allowDownload,
         mailingAddress: workspace.mailingAddress,
         optOutLine: workspace.optOutLine,
+        optOutLineEnabled: workspace.optOutLineEnabled,
         addressBounced: addressBounced(),
       })
       .from(message)
@@ -254,7 +256,7 @@ export async function claimNextEmail(
         body: next.body,
         token: issued.token,
         mailingAddress: next.mailingAddress,
-        optOutLine: workspaceOptOutLine(next.optOutLine),
+        optOutLine: workspaceOptOutLine(next.optOutLine, next.optOutLineEnabled),
       },
     };
   });

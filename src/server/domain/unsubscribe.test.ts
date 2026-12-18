@@ -103,6 +103,15 @@ describe("appendOptOutFooter", () => {
     );
   });
 
+  it("leaves the line out when the artist turned it off, keeping the mailing address", () => {
+    expect(
+      appendOptOutFooter("Hi Avery,\n\nNova\n\n", { line: null, url, mailingAddress: null }),
+    ).toBe("Hi Avery,\n\nNova");
+    expect(appendOptOutFooter("Hi", { line: null, url, mailingAddress: "Nova Lights Music" })).toBe(
+      "Hi\n\nNova Lights Music",
+    );
+  });
+
   it("refuses footer wording that no longer contains one mandatory link placeholder", () => {
     expect(() =>
       appendOptOutFooter("Hi", {
