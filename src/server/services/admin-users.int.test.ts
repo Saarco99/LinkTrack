@@ -120,9 +120,10 @@ describe("suspension", () => {
       ok: true,
     });
     expect(await sessionCount(artist.id)).toBe(0);
+    // Its own code, so the sign-in page can say why (Google sends it back as ?error=).
     await expect(
       getAuth().api.signInEmail({ body: { email: artist.email, password: PASSWORD } }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ body: { code: "ACCOUNT_SUSPENDED" } });
     expect(await sessionCount(artist.id)).toBe(0);
     expect(
       await suspendUser({ actorUserId: admin.id, userId: artist.id, reason: "Again" }),

@@ -60,7 +60,8 @@
       "emailNotVerified": "Confirm your email address first. We sent you a new link.",
       "invalidToken": "This link has expired or was already used.",
       "googleNotLinked": "An account with this email already exists. Sign in with your email and password. Google sign-in joins it only after you confirmed that email in LinkTrack.",
-      "googleTwoFactor": "This account uses two-step sign-in. Sign in with your email, password and code instead."
+      "googleTwoFactor": "This account uses two-step sign-in. Sign in with your email, password and code instead.",
+      "accountSuspended": "This account is suspended. Contact the person who runs this LinkTrack site."
     },
     "google": {
       "continue": "Continue with Google",

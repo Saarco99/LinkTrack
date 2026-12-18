@@ -20,6 +20,7 @@ describe("authErrorKey", () => {
     ["TOKEN_EXPIRED", "invalidToken"],
     ["account_not_linked", "googleNotLinked"],
     ["unable_to_create_session", "googleTwoFactor"],
+    ["ACCOUNT_SUSPENDED", "accountSuspended"],
   ])("maps %s to %s", (code, key) => {
     expect(authErrorKey({ status: 400, code })).toBe(key);
   });

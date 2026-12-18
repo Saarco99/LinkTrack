@@ -11,6 +11,7 @@ export type AuthErrorKey =
   | "invalidToken"
   | "googleNotLinked"
   | "googleTwoFactor"
+  | "accountSuspended"
   | "generic";
 
 const BY_CODE: Record<string, AuthErrorKey> = {
@@ -33,6 +34,7 @@ const BY_CODE: Record<string, AuthErrorKey> = {
   // Codes Better Auth puts in `?error=` after Google sends the person back.
   account_not_linked: "googleNotLinked",
   unable_to_create_session: "googleTwoFactor",
+  ACCOUNT_SUSPENDED: "accountSuspended",
 };
 
 /** Maps a Better Auth client error to a message key under "auth.errors". */

@@ -5,7 +5,11 @@ import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { env } from "@/lib/env";
-import { AUTH_COOKIE_PREFIX, SIGNUP_CLOSED_CODE } from "@/server/auth/constants";
+import {
+  ACCOUNT_SUSPENDED_CODE,
+  AUTH_COOKIE_PREFIX,
+  SIGNUP_CLOSED_CODE,
+} from "@/server/auth/constants";
 import {
   hashPassword,
   PASSWORD_MAX_LENGTH,
@@ -155,8 +159,15 @@ function createAuth() {
               })
               .from(schema.user)
               .where(eq(schema.user.id, session.userId));
-            // A suspended account gets no session by any sign-in method.
-            if (owner?.suspendedAt) return false;
+            // A suspended account gets no session by any sign-in method, and its
+            // own code so the sign-in page says why (Google passes it back as
+            // ?error=). The reason stays with the admin.
+            if (owner?.suspendedAt) {
+              throw new APIError("FORBIDDEN", {
+                code: ACCOUNT_SUSPENDED_CODE,
+                message: "This account is suspended.",
+              });
+            }
             if (!google) return;
             const refused = refusesProviderSession({
               path: context?.path,
