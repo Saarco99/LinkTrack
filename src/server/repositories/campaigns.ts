@@ -565,6 +565,9 @@ async function receivedTrackOf(
   return warnings;
 }
 
+/** At most this many contacts are offered at once; a search or a list reaches the rest. */
+export const CANDIDATE_LIMIT = 500;
+
 async function selectCandidates(
   executor: Executor,
   workspaceId: string,
@@ -587,7 +590,7 @@ async function selectCandidates(
     .from(contact)
     .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt), ...where))
     .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
-    .limit(500);
+    .limit(CANDIDATE_LIMIT);
   const ids = rows.map((row) => row.contactId);
   // One after the other: the executor may be a transaction, which runs one query at a time.
   const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });

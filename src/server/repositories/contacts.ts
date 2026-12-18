@@ -13,6 +13,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "@/server/db/client";
+import { pageWindow, type PageWindow } from "@/lib/pages";
 import { pgConstraintName, pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
 import {
   auditLog,
@@ -73,10 +74,11 @@ export interface ContactListFilter {
   ids?: readonly string[];
   /** These contacts first, in this order, then the rest by name. */
   rankedIds?: readonly string[];
+  /** One page of the list. Left out, everyone is returned. */
+  page?: number;
 }
 
-/** A page lists this many at most; a search narrows the rest down. */
-export const CONTACT_LIST_LIMIT = 500;
+export const CONTACTS_PAGE_SIZE = 50;
 
 /** Field whose unique key a save broke: the workspace already has that contact. */
 export type DuplicateField = "email" | "soundcloudUrl";
@@ -137,7 +139,7 @@ function containsPattern(query: string): string {
 export async function listContacts(
   workspaceId: string,
   filter: ContactListFilter,
-): Promise<{ contacts: ContactSummary[]; truncated: boolean }> {
+): Promise<{ contacts: ContactSummary[]; pages: PageWindow }> {
   const conditions: (SQL | undefined)[] = [
     eq(contact.workspaceId, workspaceId),
     filter.archived ? isNotNull(contact.archivedAt) : isNull(contact.archivedAt),
@@ -161,7 +163,8 @@ export async function listContacts(
   if (filter.genre) conditions.push(arrayContains(contact.genres, [filter.genre.toLowerCase()]));
   if (filter.role) conditions.push(eq(contact.role, filter.role));
   if (filter.ids !== undefined) {
-    if (filter.ids.length === 0) return { contacts: [], truncated: false };
+    if (filter.ids.length === 0)
+      return { contacts: [], pages: pageWindow(0, 1, CONTACTS_PAGE_SIZE) };
     conditions.push(inArray(contact.id, [...filter.ids]));
   }
   // One text parameter however long the ranking is; the ids are uuids from
@@ -175,7 +178,11 @@ export async function listContacts(
         ]
       : [];
 
-  const rows = await db()
+  const pages =
+    filter.page === undefined
+      ? null
+      : pageWindow(await db().$count(contact, and(...conditions)), filter.page, CONTACTS_PAGE_SIZE);
+  const select = db()
     .select({
       id: contact.id,
       name: contact.name,
@@ -195,12 +202,11 @@ export async function listContacts(
     .where(and(...conditions))
     // array_position is null for unranked contacts, and ascending order puts nulls last.
     .orderBy(...ranked, asc(sql`lower(${contact.name})`), asc(contact.id))
-    .limit(CONTACT_LIST_LIMIT + 1);
-
-  return {
-    contacts: rows.slice(0, CONTACT_LIST_LIMIT),
-    truncated: rows.length > CONTACT_LIST_LIMIT,
-  };
+    .$dynamic();
+  if (pages)
+    return { contacts: await select.limit(CONTACTS_PAGE_SIZE).offset(pages.offset), pages };
+  const contacts = await select;
+  return { contacts, pages: pageWindow(contacts.length, 1, Math.max(1, contacts.length)) };
 }
 
 /** Tags in use on active contacts, for the list filter. */

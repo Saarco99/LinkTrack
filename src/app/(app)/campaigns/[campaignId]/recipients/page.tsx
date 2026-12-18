@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { requireMember } from "@/server/auth/session";
 import {
+  CANDIDATE_LIMIT,
   listCampaignRecipients,
   listRecipientCandidates,
   type CampaignRecipientView,
@@ -148,6 +149,11 @@ async function RecipientsStep({
             warmIds={warmContactIds(warmth)}
           />
         )}
+        {candidates.length === CANDIDATE_LIMIT ? (
+          <p className="text-sm text-muted-foreground">
+            {t("firstOnly", { count: CANDIDATE_LIMIT })}
+          </p>
+        ) : null}
       </section>
     </div>
   );

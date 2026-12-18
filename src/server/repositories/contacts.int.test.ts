@@ -164,6 +164,33 @@ describe("contacts repository", () => {
     expect(await listContactTags(workspaceId)).toEqual(["house", "techno"]);
   });
 
+  it("returns one page at a time, or everyone when no page is asked for", async () => {
+    const workspaceId = await createWorkspace();
+    await db()
+      .insert(contact)
+      .values(
+        Array.from({ length: 510 }, (_, index) => ({
+          workspaceId,
+          name: `Dj ${String(index + 1).padStart(3, "0")}`,
+        })),
+      );
+    const first = await listContacts(workspaceId, { archived: false, page: 1 });
+    expect(first.contacts).toHaveLength(50);
+    expect(first.contacts[0]?.name).toBe("Dj 001");
+    expect(first.pages).toMatchObject({ page: 1, pageCount: 11, from: 1, to: 50, total: 510 });
+
+    const last = await listContacts(workspaceId, { archived: false, page: 99 });
+    expect(last.contacts.map((row) => row.name)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `Dj ${501 + index}`),
+    );
+    expect(
+      (await listContacts(workspaceId, { archived: false, query: "dj 00", page: 1 })).pages.total,
+    ).toBe(9);
+
+    // The list maker needs all of them: nobody may be missing without a word.
+    expect((await listContacts(workspaceId, { archived: false })).contacts).toHaveLength(510);
+  });
+
   it("archives and restores", async () => {
     const workspaceId = await createWorkspace();
     const id = await create(workspaceId, { name: "Mara Example", email: "mara@example.com" });

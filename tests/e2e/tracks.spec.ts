@@ -12,6 +12,9 @@ const DROPBOX_LINK =
 test("an artist adds a track and a private Dropbox link", async ({ page }) => {
   await signInAsNewMember(page, { ownWorkspace: true });
   await page.getByRole("link", { name: "Tracks", exact: true }).click();
+  // The list arriving replaces the page's first paint, and a click aimed at the
+  // old "New track" button would wait for it forever.
+  await expect(page.getByText("No tracks yet.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "New track" }).click();
 
   // Error states: the server refuses a missing title, then a highlight past the

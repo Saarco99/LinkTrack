@@ -2,11 +2,15 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ListPager } from "@/components/list-pager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
+import { pageWindow } from "@/lib/pages";
 import { RECIPIENT_CHANNELS, type RecipientChannel } from "@/server/domain/campaigns";
 import type { RecipientCandidate } from "@/server/repositories/campaigns";
+
+const PAGE_SIZE = 20;
 
 type Selection = ReadonlyMap<string, ReadonlySet<RecipientChannel>>;
 
@@ -48,6 +52,10 @@ export function CandidatePicker({
         )
       : [];
   const chosen = addable.filter((candidate) => picksOf(candidate).length > 0).length;
+  const [page, setPage] = useState(1);
+  const pages = pageWindow(candidates.length, page, PAGE_SIZE);
+  const onPage = candidates.slice(pages.offset, pages.offset + PAGE_SIZE);
+  const onPageIds = new Set(onPage.map((candidate) => candidate.contactId));
   const allSelected = addable.length > 0 && chosen === addable.length;
 
   const toggleContact = (candidate: RecipientCandidate, checked: boolean) =>
@@ -102,8 +110,21 @@ export function CandidatePicker({
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">{t("channelsHint")}</p>
+      {/* Picks on another page stay in the form. */}
+      {candidates
+        .filter((candidate) => !onPageIds.has(candidate.contactId))
+        .flatMap((candidate) =>
+          picksOf(candidate).map((channel) => (
+            <input
+              key={`${candidate.contactId}:${channel}`}
+              type="hidden"
+              name="recipient"
+              value={`${candidate.contactId}:${channel}`}
+            />
+          )),
+        )}
       <ul className="divide-y divide-border pixel-box border">
-        {candidates.map((candidate) => {
+        {onPage.map((candidate) => {
           const id = `candidate-${candidate.contactId}`;
           const blocked = candidate.block !== null;
           const picks = picksOf(candidate);
@@ -200,6 +221,7 @@ export function CandidatePicker({
           );
         })}
       </ul>
+      <ListPager window={pages} onPage={setPage} />
     </form>
   );
 }

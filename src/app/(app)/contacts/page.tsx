@@ -6,6 +6,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { FormField, SelectField } from "@/components/form-field";
+import { ListPager } from "@/components/list-pager";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,7 +17,6 @@ import { rankByWarmth, warmContactIds, type Warmth } from "@/server/domain/conta
 import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import {
-  CONTACT_LIST_LIMIT,
   listContactGenres,
   listContacts,
   listContactTags,
@@ -77,7 +77,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
     listContactGenres(membership.workspaceId),
     showArchived ? 0 : countContactDuplicates(membership.workspaceId),
   ]);
-  const { contacts, truncated } = await listContacts(membership.workspaceId, {
+  const { contacts, pages } = await listContacts(membership.workspaceId, {
     archived: showArchived,
     query,
     tag,
@@ -85,7 +85,19 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
     role: isRole(role) ? role : undefined,
     ids: warmOnly ? warmContactIds(warmth) : undefined,
     rankedIds: warmestFirst ? rankByWarmth(warmth) : undefined,
+    page: Number(first(params.page) ?? 1),
   });
+
+  // The same filters on every page; a filter change starts again at page 1.
+  const hrefFor = (page: number) => {
+    const search = new URLSearchParams();
+    for (const key of ["archived", "q", "tag", "genre", "role", "warm", "sort"]) {
+      const value = first(params[key]);
+      if (value) search.set(key, value);
+    }
+    search.set("page", String(page));
+    return `/contacts?${search}`;
+  };
 
   return (
     <section
@@ -131,11 +143,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
       ) : (
         <ContactTable contacts={contacts} warmth={warmth} />
       )}
-      {truncated ? (
-        <p className="text-sm text-muted-foreground">
-          {t("truncated", { count: CONTACT_LIST_LIMIT })}
-        </p>
-      ) : null}
+      <ListPager window={pages} hrefFor={hrefFor} />
       <Link
         href={showArchived ? "/contacts" : "/contacts?archived=1"}
         className="self-start text-sm text-muted-foreground hover:text-foreground"

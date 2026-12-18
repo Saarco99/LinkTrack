@@ -374,7 +374,13 @@
     "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: you set the storage limit yourself."
   },
   "common": {
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "pages": {
+      "label": "Pages",
+      "range": "{from, number}–{to, number} of {total, number}",
+      "previous": "Previous",
+      "next": "Next"
+    }
   },
   "auth": {
     "fields": {
@@ -1051,7 +1057,6 @@
     "showArchived": "Show archived contacts",
     "showActive": "Show active contacts",
     "archivedHeading": "Archived contacts",
-    "truncated": "Showing the first {count} contacts. Search to narrow the list.",
     "erased": "The contact and their personal data were deleted.",
     "filters": {
       "label": "Filter contacts",
@@ -1199,7 +1204,8 @@
       "addSelected": "Add selected to list",
       "picker": {
         "search": "Search people",
-        "selectShown": "Select all shown ({count, number})",
+        "selectAll": "Select all ({count, number})",
+        "picked": "{count, number} picked",
         "nobody": "Nobody matches."
       },
       "errors": {
@@ -1362,6 +1368,7 @@
       "removeNamed": "Remove {name} ({channel})",
       "selectAll": "Select all that can be added ({count, number})",
       "addSelected": "{count, plural, =0 {Add selected} one {Add # contact} other {Add # contacts}}",
+      "firstOnly": "Only the first {count, number} contacts are listed here. Search or choose a list to find the others.",
       "channelsHint": "Tick how each person gets the track. You can pick more than one: each way gets its own private link, so you see where they listened.",
       "sendBy": "Send by:",
       "channelFor": "{channel} for {name}",

@@ -2,7 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { ListPager } from "@/components/list-pager";
 import { Input } from "@/components/ui/input";
+import { pageWindow } from "@/lib/pages";
+
+const PAGE_SIZE = 20;
 
 export interface Person {
   id: string;
@@ -12,13 +16,14 @@ export interface Person {
 }
 
 /**
- * Checkboxes named `contactId`, with a search box and "select all shown".
+ * Checkboxes named `contactId`, in pages, with a search box and "select all".
  * Renders inside the caller's form, so it works for create, add and remove.
  */
 export function PeoplePicker({ people, label }: { people: Person[]; label: string }) {
   const t = useTranslations("contacts.lists.picker");
   const id = useId();
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const needle = query.trim().toLowerCase();
   const shown = people.filter((person) =>
@@ -26,6 +31,13 @@ export function PeoplePicker({ people, label }: { people: Person[]; label: strin
       value?.toLowerCase().includes(needle),
     ),
   );
+  const pages = pageWindow(shown.length, page, PAGE_SIZE);
+  const onPage = shown.slice(pages.offset, pages.offset + PAGE_SIZE);
+  const onPageIds = new Set(onPage.map((person) => person.id));
+  const pickedElsewhere = people.filter(
+    (person) => selected.has(person.id) && !onPageIds.has(person.id),
+  );
+  const picked = people.filter((person) => selected.has(person.id)).length;
   const allShown = shown.length > 0 && shown.every((person) => selected.has(person.id));
 
   const set = (ids: string[], checked: boolean) =>
@@ -47,7 +59,10 @@ export function PeoplePicker({ people, label }: { people: Person[]; label: strin
           aria-label={t("search")}
           placeholder={t("search")}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(1);
+          }}
           className="max-w-xs"
         />
         <label className="flex items-center gap-2 text-sm">
@@ -63,23 +78,26 @@ export function PeoplePicker({ people, label }: { people: Person[]; label: strin
               )
             }
           />
-          {t("selectShown", { count: shown.length })}
+          {t("selectAll", { count: shown.length })}
         </label>
+        {picked > 0 ? (
+          <span className="text-sm text-muted-foreground" role="status">
+            {t("picked", { count: picked })}
+          </span>
+        ) : null}
       </div>
+      {/* People picked on another page, or hidden by the search, stay in the form. */}
+      {pickedElsewhere.map((person) => (
+        <input key={person.id} type="hidden" name="contactId" value={person.id} />
+      ))}
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("nobody")}</p>
       ) : (
-        <ul className="max-h-96 divide-y divide-border overflow-y-auto pixel-box border">
-          {people.map((person) => {
-            // Hidden people stay in the form, so a search never drops a choice.
-            const hidden = !shown.includes(person);
+        <ul className="divide-y divide-border pixel-box border">
+          {onPage.map((person) => {
             const boxId = `${id}-${person.id}`;
             return (
-              <li
-                key={person.id}
-                hidden={hidden}
-                className="flex flex-wrap items-center gap-3 px-4 py-2"
-              >
+              <li key={person.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
                 <input
                   type="checkbox"
                   id={boxId}
@@ -103,6 +121,7 @@ export function PeoplePicker({ people, label }: { people: Person[]; label: strin
           })}
         </ul>
       )}
+      <ListPager window={pages} onPage={setPage} />
     </fieldset>
   );
 }

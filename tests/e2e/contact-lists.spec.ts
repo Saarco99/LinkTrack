@@ -69,3 +69,34 @@ test("an artist groups contacts in lists", async ({ page }) => {
   await page.getByRole("button", { name: "Delete list" }).click();
   await expect(page.getByText("List deleted.", { exact: false })).toBeVisible();
 });
+
+test("long lists of people come in pages, and choices survive a page change", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const names = Array.from(
+    { length: 55 },
+    (_, index) => `Dj${String(index + 1).padStart(2, "0")} Example`,
+  );
+  await seedContacts(workspaceId, names);
+
+  await page.goto("/contacts");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(page.getByRole("link", { name: "Dj50 Example" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dj51 Example" })).toHaveCount(0);
+  await expect(pages).toContainText("1–50 of 55");
+  await pages.getByRole("link", { name: "Next" }).click();
+  await expect(page.getByRole("link", { name: "Dj51 Example" })).toBeVisible();
+  await expect(pages).toContainText("51–55 of 55");
+
+  await page.goto("/contacts/lists/new");
+  await page.getByLabel("List name").fill("Openers");
+  await page.getByLabel("Dj01 Example").check();
+  await expect(page.getByLabel("Dj21 Example")).toHaveCount(0);
+  await pages.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Dj21 Example").check();
+  await expect(page.getByText("2 picked")).toBeVisible();
+  // Searching from a later page still finds people on an earlier one.
+  await page.getByLabel("Search people").fill("dj02");
+  await page.getByLabel("Dj02 Example").check();
+  await page.getByRole("button", { name: "Create list" }).click();
+  await expect(page.getByText("On this list (3)")).toBeVisible();
+});
