@@ -70,6 +70,27 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await expect(page.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
   await expect(page.getByLabel("Result")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(3);
+  // The card's track and campaign line keeps its width: the badge and date
+  // wrap below it rather than squeezing it to one word per line.
+  const cardLine = page
+    .getByRole("article")
+    .filter({ hasText: "Mara Example" })
+    .getByRole("paragraph")
+    .filter({ hasText: "Night Drive promo" });
+  expect((await cardLine.boundingBox())?.width).toBeGreaterThan(180);
+  // The phone header's logo tile paints from a gradient that is not inside
+  // the hidden desktop sidebar.
+  const tilePaints = await page
+    .getByRole("banner")
+    .locator("svg rect")
+    .first()
+    .evaluate((rect) => {
+      const id = /url\(#(.+)\)/.exec(rect.getAttribute("fill") ?? "")?.[1];
+      const gradient = id ? document.getElementById(id) : null;
+      return gradient?.closest("svg")?.checkVisibility() === true;
+    });
+  expect(tilePaints).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("sent-phone.png") });
 });
 
 test("Sent squares follow the filters and each member chooses and orders them", async ({

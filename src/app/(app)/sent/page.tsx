@@ -314,7 +314,9 @@ async function SentMessageCard({
     <article id={row.id} className="flex flex-col gap-3 pixel-box border bg-card p-4">
       <header className="flex flex-wrap items-center gap-3">
         <ContactAvatar url={row.avatarUrl} />
-        <div className="min-w-0 flex-1">
+        {/* A floor on the width: on a phone the badge and date wrap below
+            instead of squeezing these lines to one word each. */}
+        <div className="min-w-0 flex-1 basis-48">
           {row.contactId ? (
             <Link href={`/contacts/${row.contactId}`} className="font-medium hover:underline">
               {name}
