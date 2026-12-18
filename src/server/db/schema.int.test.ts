@@ -33,6 +33,7 @@ const GLOBAL_TABLES = new Set([
   "workspace",
   "admin_audit_event",
   "billing_event",
+  "legal_page",
 ]);
 
 async function domainTables(): Promise<string[]> {

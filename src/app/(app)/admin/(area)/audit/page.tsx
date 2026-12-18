@@ -3,11 +3,14 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/server/auth/admin";
-import { listAuditEvents } from "@/server/repositories/admin-users";
+import { LEGAL_PAGE_SLUGS } from "@/server/domain/legal-pages";
+import { listAuditEvents, type AdminAuditRow } from "@/server/repositories/admin-users";
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
+
+const legalSlugSchema = z.enum(LEGAL_PAGE_SLUGS);
 
 export const instant = false;
 
@@ -17,8 +20,9 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
   const target = z.uuid().safeParse(first(params.target));
   const pageNumber = Number(first(params.page));
   const page = Number.isInteger(pageNumber) && pageNumber > 0 ? Math.min(pageNumber, 10_000) : 1;
-  const [t, format, result] = await Promise.all([
+  const [t, legalTitles, format, result] = await Promise.all([
     getTranslations("admin.audit"),
+    getTranslations("legalPages.titles"),
     getFormatter(),
     listAuditEvents({ targetId: target.success ? target.data : undefined, page }),
   ]);
@@ -28,6 +32,11 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
     if (next > 1) query.set("page", String(next));
     const search = query.toString();
     return search ? `/admin/audit?${search}` : "/admin/audit";
+  };
+
+  const targetOf = (row: AdminAuditRow): string | null => {
+    const slug = legalSlugSchema.safeParse(row.targetType === "legal_page" ? row.targetId : null);
+    return slug.success ? legalTitles(slug.data) : row.targetEmail;
   };
 
   return (
@@ -42,9 +51,9 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
         <ol className="flex flex-col gap-2">
           {result.rows.map((row) => (
             <li key={row.id} className="flex min-w-0 flex-col gap-1 pixel-box border bg-card p-3">
-              <p className="text-sm">
+              <p className="text-sm break-words">
                 <span className="font-medium">{t(`actions.${row.action}`)}</span>
-                {row.targetEmail ? ` · ${row.targetEmail}` : null}
+                {targetOf(row) ? ` · ${targetOf(row)}` : null}
               </p>
               <p className="text-xs break-words text-muted-foreground">
                 {t("by", {

@@ -38,3 +38,8 @@ export async function emailOf(userId: string): Promise<string> {
     return email;
   });
 }
+
+/** The site's legal pages are shared by every spec, so a spec leaves none behind. */
+export async function clearLegalPages(): Promise<void> {
+  await withPool((pool) => pool.query("delete from legal_page"));
+}

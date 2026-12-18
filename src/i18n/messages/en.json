@@ -2250,6 +2250,14 @@
       "withoutAddress": "Contact the person who runs this LinkTrack."
     }
   },
+  "legalPages": {
+    "titles": {
+      "terms": "Terms of service",
+      "privacy": "Privacy policy",
+      "refunds": "Refund policy"
+    },
+    "updated": "Last updated {date}"
+  },
   "bounces": {
     "badge": "Bounced",
     "badgeHint": "The email came back undelivered. The mail server said why.",
@@ -2275,6 +2283,7 @@
       "overview": "Overview",
       "health": "System health",
       "users": "Users",
+      "legal": "Legal pages",
       "audit": "Log"
     },
     "overview": {
@@ -2367,6 +2376,37 @@
         "self": "You cannot suspend your own account.",
         "already": "This account is already suspended.",
         "not_found": "This account no longer exists.",
+        "unknown": "Something went wrong. Try again."
+      }
+    },
+    "legal": {
+      "heading": "Legal pages",
+      "explain": "The terms, privacy policy and refund policy of this site. Each starts from a template. The templates are not legal advice: read them, change them, and have a lawyer review them. Visitors see a page only after you publish it.",
+      "published": "Published",
+      "notPublished": "Not published",
+      "draft": "Unpublished draft",
+      "publishedOn": "Published {date}.",
+      "unpublished": {
+        "terms": "Visitors get “page not found” at /terms.",
+        "privacy": "Visitors see LinkTrack’s built-in privacy policy at /privacy.",
+        "refunds": "Visitors get “page not found” at /refunds."
+      },
+      "edit": "Edit",
+      "editLabel": "Edit: {page}",
+      "back": "All legal pages",
+      "view": "See the page",
+      "template": "This is the template. Fill in every part in [[double brackets]] and delete the review note at the top before you publish.",
+      "text": "Page text",
+      "textHint": "Start a line with # for the title or ## for a heading. Leave an empty line between paragraphs. Everything else shows as plain text.",
+      "saveDraft": "Save draft",
+      "publish": "Publish",
+      "draftSaved": "Draft saved. Visitors don’t see it yet.",
+      "publishedNow": "Published. Visitors see this text now.",
+      "publishHint": "Publishing puts the text above on the site straight away and adds a line to the log. You can publish a new version at any time, but a published page cannot be taken down here.",
+      "errors": {
+        "empty": "Write the page text first.",
+        "too_long": "Keep the text under 50,000 characters.",
+        "unfinished": "Not published: the text still has parts in [[double brackets]]. Fill them in and delete the review note, then publish.",
         "unknown": "Something went wrong. Try again."
       }
     },

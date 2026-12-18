@@ -190,6 +190,21 @@ Then turn on two-step sign-in under **Settings → Security**, and an
 asks you to create a password first. Nobody can become an admin from the
 website itself. To take the role away, add `--revoke` to the same command.
 
+### Legal pages
+
+**Admin → Legal pages** holds the site's terms, privacy policy and refund
+policy. Each starts from a template. The templates are not legal advice: read
+them, change them, and have a lawyer review them before you take money.
+
+1. Open a page and fill in every part in `[[double brackets]]`.
+2. Delete the review note at the top.
+3. Press **Publish**. **Save draft** keeps your work without showing it.
+
+Terms and refunds open at `/terms` and `/refunds` once published, and the
+sign-in and sign-up pages then link to them. `/privacy` shows LinkTrack's
+built-in text until you publish your own. A published page can be replaced at
+any time, but not taken down from the admin area.
+
 ## When something is wrong
 
 - **The address does not open:** check the VM allows HTTP and HTTPS traffic

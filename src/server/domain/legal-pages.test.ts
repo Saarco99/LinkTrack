@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { LEGAL_TEMPLATES } from "@/server/legal/templates";
+import { LEGAL_BODY_MAX, LEGAL_PAGE_SLUGS, hasUnfinishedParts } from "./legal-pages";
+import { parsePlainTextDoc } from "./plain-text-doc";
+
+describe("hasUnfinishedParts", () => {
+  it("finds parts still in double brackets", () => {
+    expect(hasUnfinishedParts("Write to [[your support address]].")).toBe(true);
+    expect(hasUnfinishedParts("Write to hello@example.com.")).toBe(false);
+    expect(hasUnfinishedParts("Single [brackets] are ordinary text.")).toBe(false);
+  });
+});
+
+describe("legal page templates", () => {
+  it.each(LEGAL_PAGE_SLUGS)("%s opens with a review note and cannot go out as it is", (slug) => {
+    const template = LEGAL_TEMPLATES[slug];
+    const [title, note] = parsePlainTextDoc(template);
+    expect(title?.kind).toBe("h1");
+    expect(note?.text).toMatch(/review/i);
+    expect(note?.text).toMatch(/not legal advice/i);
+    expect(hasUnfinishedParts(template)).toBe(true);
+    expect(template.length).toBeLessThan(LEGAL_BODY_MAX);
+  });
+
+  it("names no company, person or address", () => {
+    const all = LEGAL_PAGE_SLUGS.map((slug) => LEGAL_TEMPLATES[slug]).join("\n");
+    expect(all).not.toMatch(/google|stripe|paddle|paypal|lemon|dropbox|soundcloud|trackstack/i);
+    expect(all).not.toMatch(/@|https?:/);
+  });
+});

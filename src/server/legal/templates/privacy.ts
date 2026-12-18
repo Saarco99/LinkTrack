@@ -1,0 +1,51 @@
+import { REVIEW_NOTE } from "./review-note";
+
+/** Based on the built-in page (`privacyPolicy` in the messages), plus payments. */
+export const privacyTemplate = `# Privacy policy
+
+${REVIEW_NOTE}
+
+LinkTrack helps artists send unreleased music privately and see who listened. This page explains what this LinkTrack keeps, and why. [[Your legal name or business name, and address]] runs it and is responsible for the data on it.
+
+## Your account
+
+Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset.
+
+## Signing in with another account
+
+[[Keep this part only if your sign-in page offers it, and name the company.]] If you choose to sign in with an account you have elsewhere, that company shares your name, email address and account ID with LinkTrack. We use them only to sign you in. LinkTrack never sees that account's password and asks for nothing else from it.
+
+## What you add
+
+Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them. The person who runs this LinkTrack sees account facts such as your email address, plan and storage used, but the admin screens never show your contacts, messages or tracks. Your artist profile (name, picture, bio and links) also shows on the listening pages you send. A profile picture is stored without the camera details or location a photo can carry.
+
+## People you send music to
+
+For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much was heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off.
+
+## Email
+
+Your promos leave from your own email account, with the server details you enter. Your mail password is stored encrypted and is never shown again.
+
+## Payments
+
+If you buy a plan, [[name of the payment company]] handles the payment on its own pages. It gets your email address, an ID for your workspace and what you enter there. We never see or store your card details. We keep which plan you have, when it renews, and the amount, date and status of each payment.
+
+## Selling, ads and trackers
+
+LinkTrack does not sell your data, shows no ads, and uses no third-party analytics or trackers. Data is shared only with the companies named on this page, for the reason given.
+
+[[Name any other company that handles data for you, such as the one that hosts your server or keeps your backups.]]
+
+## Keeping and deleting
+
+Data stays until you delete it or ask for your account to be deleted. Backups are kept for [[number]] days and then removed. Payment records are kept as long as tax law asks for.
+
+## Your rights
+
+You can ask for a copy of your data, to have it corrected, or to have it deleted. [[Add the rights and the data protection authority for the countries you serve.]]
+
+## Contact
+
+Questions and deletion requests: [[your support email address]].
+`;

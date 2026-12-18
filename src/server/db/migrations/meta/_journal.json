@@ -176,6 +176,13 @@
       "when": 1797603222140,
       "tag": "0024_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797603593903,
+      "tag": "0025_legal_pages",
+      "breakpoints": true
     }
   ]
 }

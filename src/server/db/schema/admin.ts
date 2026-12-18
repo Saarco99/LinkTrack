@@ -29,8 +29,8 @@ export type AdminAuditAction = (typeof adminAuditAction.enumValues)[number];
 
 /**
  * Every platform admin action. A platform table, so it has no workspaceId
- * (the one stated exception to the multi-tenancy rule). Append-only: a
- * trigger in the migration rejects UPDATE and DELETE.
+ * (like billing_event and legal_page, the exceptions to the multi-tenancy
+ * rule). Append-only: a trigger in the migration rejects UPDATE and DELETE.
  */
 export const adminAuditEvent = pgTable(
   "admin_audit_event",

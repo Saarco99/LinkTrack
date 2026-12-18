@@ -4,7 +4,12 @@ import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { LegalPage } from "@/components/legal/legal-page";
 import { env } from "@/lib/env";
+import { getPublishedLegalPage } from "@/server/repositories/legal-pages";
+
+// Waits for the database, so a published page never flashes the built-in text.
+export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("privacyPolicy");
@@ -27,6 +32,13 @@ const SECTIONS = [
  * Recipients get their own notice on each listening page.
  */
 export default async function PrivacyPolicyPage() {
+  await connection();
+  const page = await getPublishedLegalPage("privacy");
+  return page ? <LegalPage slug="privacy" page={page} /> : <BuiltInPrivacyPolicy />;
+}
+
+/** Shown until an admin publishes a privacy page of their own. */
+async function BuiltInPrivacyPolicy() {
   const t = await getTranslations("privacyPolicy");
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">
