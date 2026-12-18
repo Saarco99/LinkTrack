@@ -14,6 +14,21 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   poweredByHeader: false,
+  // Defence in depth for every app page (docs/security-assessment-2026-12-18.md).
+  // Listening pages are skipped: src/proxy.ts sends their stricter set, and a
+  // header set twice would reach the browser twice. HSTS comes from Caddy.
+  async headers() {
+    return [
+      {
+        source: "/((?!l/).*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   // The dev badge sat on top of the sidebar logo.
   devIndicators: { position: "bottom-right" },
   // ImapFlow requires pino, which Next.js always keeps external. pnpm does not
