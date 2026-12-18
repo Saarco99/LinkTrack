@@ -1,0 +1,192 @@
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createMarkingTool, findMarkingPrograms, MarkingError } from "./marking-tool";
+
+const KEY = "0b0fa6bff50d4a1ea784bc557aeb8efb";
+const MARK = "0123456789abcdef0011223344556677";
+
+// Small scripts stand in for audiowmark and LAME: they record how they were
+// started. The real programs are tested in marking-tool.marks.test.ts.
+let dir: string;
+let bin: string;
+let scratch: string;
+
+async function program(name: string, body: string) {
+  const file = path.join(bin, name);
+  await writeFile(file, `#!${process.execPath}\n${body}`);
+  await chmod(file, 0o755);
+  return file;
+}
+
+const START = `
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+`;
+
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), "linktrack-tool-test-"));
+  bin = path.join(dir, "bin");
+  scratch = path.join(dir, "scratch");
+  await mkdir(bin);
+  await mkdir(scratch);
+  await writeFile(path.join(dir, "in.wav"), "SOUND");
+});
+
+afterEach(() => rm(dir, { recursive: true, force: true }));
+
+/** An audiowmark that writes what it saw next to its output. */
+const recordingAudiowmark = () =>
+  program(
+    "audiowmark",
+    `${START}
+const key = args[args.indexOf("--key") + 1];
+const seen = { args, env: process.env, key: fs.readFileSync(key, "utf8"), mode: fs.statSync(key).mode & 0o777 };
+fs.writeFileSync(${JSON.stringify(path.join(dir, "seen.json"))}, JSON.stringify(seen));
+if (args.includes("add")) {
+  const [input, output] = args.slice(-3);
+  const sound = fs.readFileSync(input, "utf8") + "+marked";
+  if (output === "-") process.stdout.write(sound); else fs.writeFileSync(output, sound);
+} else {
+  fs.writeFileSync(args[args.indexOf("--json") + 1], JSON.stringify({ matches: [{ bits: ${JSON.stringify(MARK)} }] }));
+}
+`,
+  );
+
+const copyingLame = () =>
+  program(
+    "lame",
+    `${START}
+const chunks = [];
+process.stdin.on("data", (chunk) => chunks.push(chunk));
+process.stdin.on("end", () => fs.writeFileSync(args.at(-1), "mp3:" + Buffer.concat(chunks)));
+`,
+  );
+
+async function seen() {
+  return JSON.parse(await readFile(path.join(dir, "seen.json"), "utf8")) as {
+    args: string[];
+    env: Record<string, string>;
+    key: string;
+    mode: number;
+  };
+}
+
+async function tool(options: { timeoutMs?: number } = {}) {
+  return createMarkingTool({
+    audiowmark: path.join(bin, "audiowmark"),
+    lame: path.join(bin, "lame"),
+    scratchDir: scratch,
+    ...options,
+  });
+}
+
+const job = (format: "wav" | "mp3") => ({
+  input: path.join(dir, "in.wav"),
+  output: path.join(dir, `out.${format}`),
+  format,
+  key: KEY,
+  mark: MARK,
+});
+
+describe("add", () => {
+  it("writes a WAV and hands the key over in a private file that is gone afterwards", async () => {
+    await recordingAudiowmark();
+    await (await tool()).add(job("wav"));
+    expect(await readFile(path.join(dir, "out.wav"), "utf8")).toBe("SOUND+marked");
+    const call = await seen();
+    expect(call.key).toContain(`key ${KEY}`);
+    expect(call.mode).toBe(0o600);
+    expect(call.args.join(" ")).not.toContain(KEY);
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("starts the program without the app's secrets in its environment", async () => {
+    await recordingAudiowmark();
+    process.env.MARKING_TEST_SECRET = "do-not-pass-on";
+    try {
+      await (await tool()).add(job("wav"));
+    } finally {
+      delete process.env.MARKING_TEST_SECRET;
+    }
+    expect((await seen()).env).not.toHaveProperty("MARKING_TEST_SECRET");
+  });
+
+  it("pipes the marked sound through LAME for an MP3", async () => {
+    await recordingAudiowmark();
+    await copyingLame();
+    await (await tool()).add(job("mp3"));
+    expect(await readFile(path.join(dir, "out.mp3"), "utf8")).toBe("mp3:SOUND+marked");
+  });
+
+  it("fails when either program fails, and still removes the key", async () => {
+    await program("audiowmark", 'process.stdout.write("half"); process.exitCode = 1;');
+    await copyingLame();
+    await expect((await tool()).add(job("wav"))).rejects.toMatchObject({ reason: "failed" });
+    await expect((await tool()).add(job("mp3"))).rejects.toMatchObject({ reason: "failed" });
+
+    await recordingAudiowmark();
+    await program("lame", "process.exitCode = 1;");
+    await expect((await tool()).add(job("mp3"))).rejects.toMatchObject({ reason: "failed" });
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("stops a program that takes too long", async () => {
+    await program("audiowmark", "setInterval(() => {}, 1000);");
+    const started = Date.now();
+    await expect((await tool({ timeoutMs: 300 })).add(job("wav"))).rejects.toMatchObject({
+      reason: "timeout",
+    });
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("says nothing about the file, key or mark in its errors", async () => {
+    await program("audiowmark", "process.exitCode = 1;");
+    const error: unknown = await (await tool()).add(job("wav")).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MarkingError);
+    const text = JSON.stringify({ ...(error as MarkingError), message: String(error) });
+    for (const secret of [KEY, MARK, dir]) expect(text).not.toContain(secret);
+  });
+});
+
+describe("find", () => {
+  it("returns the patterns, and asks for speed detection only when told to", async () => {
+    await recordingAudiowmark();
+    const search = { input: path.join(dir, "in.wav"), key: KEY };
+    expect(await (await tool()).find({ ...search, detectSpeed: false })).toEqual([MARK]);
+    expect((await seen()).args).not.toContain("--detect-speed");
+    await (await tool()).find({ ...search, detectSpeed: true });
+    expect((await seen()).args).toContain("--detect-speed");
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("fails on an answer it cannot read, instead of saying there is no mark", async () => {
+    await program("audiowmark", "process.exitCode = 0;");
+    await expect(
+      (await tool()).find({ input: path.join(dir, "in.wav"), key: KEY, detectSpeed: false }),
+    ).rejects.toMatchObject({ reason: "failed" });
+  });
+});
+
+describe("findMarkingPrograms", () => {
+  it("needs both programs on the path", async () => {
+    expect(await findMarkingPrograms(bin)).toBeNull();
+    await recordingAudiowmark();
+    expect(await findMarkingPrograms(bin)).toBeNull();
+    await copyingLame();
+    expect(await findMarkingPrograms(`/nonexistent:${bin}`)).toEqual({
+      audiowmark: path.join(bin, "audiowmark"),
+      lame: path.join(bin, "lame"),
+    });
+    expect(await findMarkingPrograms(undefined)).toBeNull();
+  });
+
+  it("ignores a file that cannot be run", async () => {
+    await writeFile(path.join(bin, "audiowmark"), "");
+    await writeFile(path.join(bin, "lame"), "");
+    expect((await stat(path.join(bin, "lame"))).mode & 0o111).toBe(0);
+    expect(await findMarkingPrograms(bin)).toBeNull();
+  });
+});

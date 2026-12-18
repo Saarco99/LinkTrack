@@ -1,0 +1,74 @@
+import { z } from "zod";
+import { sniffAudioFormat, type AudioFormat } from "../audio";
+
+/*
+ * Rules for the inaudible mark in downloads. The program that writes and reads
+ * marks (audiowmark) reads many formats but writes only WAV; LAME turns that
+ * into an MP3. So every file leaves as one of those two, or unmarked when the
+ * program cannot read it at all.
+ */
+
+const MARKED_FORMAT: Readonly<Record<string, AudioFormat>> = {
+  wav: "wav",
+  flac: "wav",
+  aif: "wav",
+  aiff: "wav",
+  mp3: "mp3",
+  ogg: "mp3",
+  opus: "mp3",
+};
+
+function extensionOf(fileName: string): string | null {
+  const dot = fileName.lastIndexOf(".");
+  return dot > 0 ? fileName.slice(dot + 1).toLowerCase() : null;
+}
+
+/**
+ * The format a marked copy leaves in, or null for a file that cannot be
+ * marked, such as a stems archive. Decided from the name, because the campaign
+ * screen warns the artist long before anyone downloads the file, and the
+ * warning and the download must never disagree.
+ */
+export function markedFormatFor(fileName: string): AudioFormat | null {
+  const extension = extensionOf(fileName);
+  return extension !== null && Object.hasOwn(MARKED_FORMAT, extension)
+    ? (MARKED_FORMAT[extension] ?? null)
+    : null;
+}
+
+/** The download's name, with the ending of the format it really has. */
+export function markedFileName(fileName: string, format: AudioFormat): string {
+  const extension = extensionOf(fileName);
+  if (extension === null) return `${fileName}.${format}`;
+  return extension === format
+    ? fileName
+    : `${fileName.slice(0, fileName.lastIndexOf("."))}.${format}`;
+}
+
+const answerSchema = z.object({ matches: z.array(z.object({ bits: z.string() })) });
+const MARK = /^[0-9a-f]{32}$/;
+
+/**
+ * The patterns in audiowmark's JSON answer, each once; null when the answer
+ * cannot be read. A file without a mark also gives patterns, all random, so a
+ * pattern means nothing until it equals a stored mark. Scores are left out on
+ * purpose: they must never decide a match.
+ */
+export function marksFrom(answer: unknown): string[] | null {
+  const parsed = answerSchema.safeParse(answer);
+  if (!parsed.success) return null;
+  const marks = parsed.data.matches.map((match) => match.bits.toLowerCase());
+  return [...new Set(marks)].filter((mark) => MARK.test(mark));
+}
+
+export const LEAK_FORMATS = ["wav", "mp3", "flac", "ogg"] as const;
+export type LeakFormat = (typeof LEAK_FORMATS)[number];
+
+/** What a file dropped on the leak page is, from its first bytes. */
+export function sniffLeakFormat(head: Uint8Array): LeakFormat | null {
+  const audio = sniffAudioFormat(head);
+  if (audio !== null) return audio;
+  const magic = String.fromCharCode(...head.subarray(0, 4));
+  if (magic === "fLaC") return "flac";
+  return magic === "OggS" ? "ogg" : null;
+}
