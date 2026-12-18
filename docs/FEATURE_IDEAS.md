@@ -5,6 +5,9 @@ A menu of features LinkTrack could add next, drawn from what similar promo tools
 Nothing here is approved. Tick the box of each one you want built, or write "yes 3, 7, 12"
 in the chat.
 
+> **Status lives in [`ROADMAP.md`](ROADMAP.md).** This file is the original menu from
+> 2026-12-16 and is kept as the research record. The boxes below are not updated.
+
 Researched on 2026-12-16. Competitor details come from their own sites, so they are claims,
 not tested facts.
 
@@ -15,7 +18,7 @@ not tested facts.
 
 ## Recommended first five
 
-These finish the core loop: today you can prepare a promo but not yet send it or see answers.
+These finished the core loop. All five are built (2026-12-18).
 
 1. **#1 Real email sending.** Without it nothing leaves the app.
 2. **#2 Reply tracking.** Answers the question "who wrote back?".
