@@ -11,7 +11,15 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 type NavKey =
-  "dashboard" | "tracks" | "campaigns" | "sent" | "contacts" | "profile" | "email" | "security";
+  | "dashboard"
+  | "tracks"
+  | "campaigns"
+  | "sent"
+  | "contacts"
+  | "profile"
+  | "email"
+  | "security"
+  | "admin";
 
 const MAIN: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "dashboard", href: "/dashboard", icon: "home" },
@@ -25,6 +33,12 @@ const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "email", href: "/settings/email", icon: "mail" },
   { key: "security", href: "/settings/security", icon: "shield" },
 ];
+// Shown only to platform admins; /admin checks access itself on every request.
+const ADMIN = { key: "admin", href: "/admin", icon: "shield" } as const satisfies {
+  key: NavKey;
+  href: string;
+  icon: PixelIconName;
+};
 
 const TABS: { key: NavKey | "settings"; href: string; icon: PixelIconName }[] = [
   ...MAIN,
@@ -69,10 +83,19 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
 }
 
 /** The left sidebar on wide screens; on phones, a top bar and a bottom tab bar. */
-export function AppNav({ userName, pictureId }: { userName: string; pictureId: string | null }) {
+export function AppNav({
+  userName,
+  pictureId,
+  showAdmin = false,
+}: {
+  userName: string;
+  pictureId: string | null;
+  showAdmin?: boolean;
+}) {
   const t = useTranslations("nav");
   const isActive = useIsActive();
-  const inSettings = isActive("/settings");
+  const inSettings = isActive("/settings") || isActive("/admin");
+  const settingsItems = showAdmin ? [...SETTINGS, ADMIN] : SETTINGS;
   const { signOut, pending } = useSignOut();
 
   return (
@@ -97,7 +120,7 @@ export function AppNav({ userName, pictureId }: { userName: string; pictureId: s
               {t("settings")}
             </p>
             <ul className="flex flex-col gap-1">
-              {SETTINGS.map((item) => (
+              {settingsItems.map((item) => (
                 <li key={item.key}>
                   <SidebarLink item={item} active={isActive(item.href)} />
                 </li>
@@ -156,8 +179,8 @@ export function AppNav({ userName, pictureId }: { userName: string; pictureId: s
         </div>
         {inSettings ? (
           <nav aria-label={t("settings")} className="px-4 pb-3">
-            <ul className="grid grid-cols-3 gap-2">
-              {SETTINGS.map((item) => {
+            <ul className={cn("grid gap-2", showAdmin ? "grid-cols-4" : "grid-cols-3")}>
+              {settingsItems.map((item) => {
                 const active = isActive(item.href);
                 return (
                   <li key={item.key}>

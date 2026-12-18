@@ -1,0 +1,177 @@
+import "server-only";
+import { aliasedTable, and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { db } from "@/server/db/client";
+import {
+  adminAuditEvent,
+  artistPicture,
+  session,
+  trackAudio,
+  user,
+  workspaceMember,
+  type AdminAuditAction,
+} from "@/server/db/schema";
+
+export const ADMIN_PAGE_SIZE = 25;
+
+export interface AdminUserRow {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: Date;
+  lastSignInAt: Date | null;
+  twoFactorEnabled: boolean;
+  suspendedAt: Date | null;
+  workspaceId: string | null;
+  storageBytes: number;
+}
+
+export interface AdminUserDetail extends AdminUserRow {
+  platformRole: string | null;
+  suspendReason: string | null;
+  activeSessions: number;
+}
+
+/** The user's own (oldest) workspace, as getActiveMembership picks it. */
+const ownWorkspace = sql<string | null>`(
+  select ${workspaceMember.workspaceId} from ${workspaceMember}
+  where ${workspaceMember.userId} = ${user.id}
+  order by ${workspaceMember.createdAt} limit 1
+)`;
+
+const storageOf = (workspaceId: SQL) => sql<string>`(
+  coalesce((select sum(${trackAudio.sizeBytes}) from ${trackAudio} where ${trackAudio.workspaceId} = ${workspaceId}), 0)
+  + coalesce((select sum(${artistPicture.sizeBytes}) from ${artistPicture} where ${artistPicture.workspaceId} = ${workspaceId}), 0)
+)::bigint`;
+
+// Sessions are deleted at sign-out and expiry, so this is the newest one still known.
+const lastSignIn = sql<Date | string | null>`(
+  select max(${session.createdAt}) from ${session} where ${session.userId} = ${user.id}
+)`;
+
+const rowColumns = {
+  id: user.id,
+  email: user.email,
+  name: user.name,
+  createdAt: user.createdAt,
+  lastSignInAt: lastSignIn,
+  twoFactorEnabled: user.twoFactorEnabled,
+  suspendedAt: user.suspendedAt,
+  workspaceId: ownWorkspace,
+  storageBytes: storageOf(ownWorkspace),
+};
+
+type RawRow = {
+  [K in keyof typeof rowColumns]: unknown;
+};
+
+function toRow(raw: RawRow): AdminUserRow {
+  return {
+    id: raw.id as string,
+    email: raw.email as string,
+    name: raw.name as string,
+    createdAt: raw.createdAt as Date,
+    lastSignInAt: raw.lastSignInAt ? new Date(raw.lastSignInAt as string) : null,
+    twoFactorEnabled: raw.twoFactorEnabled === true,
+    suspendedAt: (raw.suspendedAt as Date | null) ?? null,
+    workspaceId: (raw.workspaceId as string | null) ?? null,
+    storageBytes: Number(raw.storageBytes ?? 0),
+  };
+}
+
+/** Escapes LIKE wildcards so a search for "a_b" matches only that text. */
+function likePattern(query: string): string {
+  return `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+export async function searchUsers(input: {
+  query?: string;
+  page: number;
+}): Promise<{ rows: AdminUserRow[]; hasMore: boolean }> {
+  const query = input.query?.trim();
+  const where = query
+    ? or(ilike(user.email, likePattern(query)), ilike(user.name, likePattern(query)))
+    : undefined;
+  const raw = await db()
+    .select(rowColumns)
+    .from(user)
+    .where(where)
+    .orderBy(desc(user.createdAt), user.id)
+    .limit(ADMIN_PAGE_SIZE + 1)
+    .offset((input.page - 1) * ADMIN_PAGE_SIZE);
+  return {
+    rows: raw.slice(0, ADMIN_PAGE_SIZE).map(toRow),
+    hasMore: raw.length > ADMIN_PAGE_SIZE,
+  };
+}
+
+export async function getUserForAdmin(userId: string): Promise<AdminUserDetail | null> {
+  const [raw] = await db()
+    .select({
+      ...rowColumns,
+      platformRole: user.platformRole,
+      suspendReason: user.suspendReason,
+      activeSessions: sql<number>`(
+        select count(*)::int from ${session}
+        where ${session.userId} = ${user.id} and ${session.expiresAt} > now()
+      )`,
+    })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!raw) return null;
+  return {
+    ...toRow(raw),
+    platformRole: raw.platformRole,
+    suspendReason: raw.suspendReason,
+    activeSessions: Number(raw.activeSessions ?? 0),
+  };
+}
+
+export interface AdminAuditRow {
+  id: string;
+  createdAt: Date;
+  action: AdminAuditAction;
+  actorEmail: string | null;
+  targetType: string;
+  targetId: string | null;
+  targetEmail: string | null;
+  note: string | null;
+}
+
+export async function listAuditEvents(input: {
+  actorUserId?: string;
+  targetId?: string;
+  page: number;
+}): Promise<{ rows: AdminAuditRow[]; hasMore: boolean }> {
+  const actor = aliasedTable(user, "actor");
+  const target = aliasedTable(user, "target");
+  const rows = await db()
+    .select({
+      id: adminAuditEvent.id,
+      createdAt: adminAuditEvent.createdAt,
+      action: adminAuditEvent.action,
+      actorEmail: actor.email,
+      targetType: adminAuditEvent.targetType,
+      targetId: adminAuditEvent.targetId,
+      targetEmail: target.email,
+      note: adminAuditEvent.note,
+    })
+    .from(adminAuditEvent)
+    .leftJoin(actor, eq(actor.id, adminAuditEvent.actorUserId))
+    .leftJoin(
+      target,
+      and(
+        eq(adminAuditEvent.targetType, "user"),
+        eq(sql`${target.id}::text`, adminAuditEvent.targetId),
+      ),
+    )
+    .where(
+      and(
+        input.actorUserId ? eq(adminAuditEvent.actorUserId, input.actorUserId) : undefined,
+        input.targetId ? eq(adminAuditEvent.targetId, input.targetId) : undefined,
+      ),
+    )
+    .orderBy(desc(adminAuditEvent.createdAt), desc(adminAuditEvent.id))
+    .limit(ADMIN_PAGE_SIZE + 1)
+    .offset((input.page - 1) * ADMIN_PAGE_SIZE);
+  return { rows: rows.slice(0, ADMIN_PAGE_SIZE), hasMore: rows.length > ADMIN_PAGE_SIZE };
+}

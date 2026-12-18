@@ -1,0 +1,112 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { byteSizeLabel } from "@/lib/byte-size";
+import { requireAdmin } from "@/server/auth/admin";
+import { getUserForAdmin } from "@/server/repositories/admin-users";
+import { servedBytesFor } from "@/server/repositories/traffic";
+import { signOutEverywhereAction, unsuspendUserAction } from "../actions";
+import { SuspendForm } from "./suspend-form";
+
+const DAY = 86_400_000;
+
+async function servedLast30Days(workspaceId: string | null): Promise<number> {
+  return workspaceId ? servedBytesFor(workspaceId, new Date(Date.now() - 30 * DAY)) : 0;
+}
+
+export const instant = false;
+
+export default async function AdminUserPage({ params }: PageProps<"/admin/users/[userId]">) {
+  const { user: admin } = await requireAdmin();
+  const { userId } = await params;
+  const id = z.uuid().safeParse(userId);
+  if (!id.success) notFound();
+  const target = await getUserForAdmin(id.data);
+  if (!target) notFound();
+  const [t, format, served30d] = await Promise.all([
+    getTranslations("admin.user"),
+    getFormatter(),
+    servedLast30Days(target.workspaceId),
+  ]);
+  const date = (value: Date | null) =>
+    value ? format.dateTime(value, { dateStyle: "medium", timeStyle: "short" }) : t("never");
+  const isSelf = target.id === admin.id;
+
+  const facts: [string, string][] = [
+    [t("name"), target.name],
+    [t("joined"), date(target.createdAt)],
+    [t("lastSignIn"), date(target.lastSignInAt)],
+    [t("sessions"), format.number(target.activeSessions)],
+    [t("twoFactor"), target.twoFactorEnabled ? t("on") : t("off")],
+    [t("storage"), byteSizeLabel(target.storageBytes)],
+    [t("served30d"), byteSizeLabel(served30d)],
+    [t("role"), target.platformRole === "admin" ? t("roleAdmin") : t("roleArtist")],
+  ];
+
+  return (
+    <section aria-labelledby="user-heading" className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <Link
+          href="/admin/users"
+          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
+          {t("back")}
+        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="user-heading" className="min-w-0 font-pixel text-xl break-all">
+            {target.email}
+          </h2>
+          {target.suspendedAt ? <Badge variant="destructive">{t("suspended")}</Badge> : null}
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 pixel-box border bg-card p-4 sm:grid-cols-2">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex min-w-0 flex-col">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-muted-foreground">{t("privacy")}</p>
+
+      {target.suspendedAt ? (
+        <div className="flex flex-col gap-3">
+          <p>
+            {t("suspendedSince", { when: date(target.suspendedAt) })}{" "}
+            {target.suspendReason ? t("reasonWas", { reason: target.suspendReason }) : null}
+          </p>
+          <form action={unsuspendUserAction.bind(null, target.id)}>
+            <Button type="submit">{t("unsuspend")}</Button>
+          </form>
+        </div>
+      ) : isSelf ? (
+        <p className="text-muted-foreground">{t("cannotSuspendSelf")}</p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <h3 className="font-pixel text-base">{t("suspendHeading")}</h3>
+          <p className="text-sm text-muted-foreground">{t("suspendExplain")}</p>
+          <SuspendForm userId={target.id} />
+        </div>
+      )}
+
+      {target.activeSessions > 0 && !isSelf ? (
+        <form action={signOutEverywhereAction.bind(null, target.id)}>
+          <Button type="submit" variant="outline">
+            {t("signOutEverywhere")}
+          </Button>
+        </form>
+      ) : null}
+
+      <Link
+        href={`/admin/audit?target=${target.id}`}
+        className="text-sm underline-offset-4 hover:underline"
+      >
+        {t("history")}
+      </Link>
+    </section>
+  );
+}

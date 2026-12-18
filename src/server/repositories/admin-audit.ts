@@ -1,4 +1,5 @@
 import "server-only";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { adminAuditEvent, type AdminAuditAction } from "@/server/db/schema";
 
@@ -25,5 +26,35 @@ export async function recordAdminAudit(event: AdminAuditInput, executor: Executo
     targetId: event.targetId ?? null,
     note: event.note ?? null,
     details: event.details ?? {},
+  });
+}
+
+/** One "admin signed in" event per admin session, not one per page view. */
+export async function recordAdminSessionOnce(userId: string, sessionId: string): Promise<void> {
+  await db().transaction(async (tx) => {
+    // Serialises concurrent first page loads of the same session.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${sessionId}))`);
+    const [seen] = await tx
+      .select({ id: adminAuditEvent.id })
+      .from(adminAuditEvent)
+      .where(
+        and(
+          eq(adminAuditEvent.actorUserId, userId),
+          eq(adminAuditEvent.action, "admin_signed_in"),
+          sql`${adminAuditEvent.details}->>'sessionId' = ${sessionId}`,
+        ),
+      )
+      .limit(1);
+    if (seen) return;
+    await recordAdminAudit(
+      {
+        actorUserId: userId,
+        action: "admin_signed_in",
+        targetType: "user",
+        targetId: userId,
+        details: { sessionId },
+      },
+      tx,
+    );
   });
 }

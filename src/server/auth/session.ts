@@ -7,6 +7,8 @@ import { getActiveMembership, type Membership } from "@/server/services/workspac
 export interface CurrentMember {
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   membership: Membership;
+  /** The session's id (not its token): safe to log. */
+  sessionId: string;
 }
 
 async function loadMember(): Promise<CurrentMember | "signed_out" | "no_workspace"> {
@@ -27,6 +29,7 @@ async function loadMember(): Promise<CurrentMember | "signed_out" | "no_workspac
       twoFactorEnabled: session.user.twoFactorEnabled === true,
     },
     membership,
+    sessionId: session.session.id,
   };
 }
 

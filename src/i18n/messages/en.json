@@ -116,7 +116,8 @@
     "email": "Email",
     "security": "Security",
     "signOut": "Sign out",
-    "settings": "Settings"
+    "settings": "Settings",
+    "admin": "Admin"
   },
   "dashboard": {
     "title": "Home",
@@ -1801,7 +1802,8 @@
     "inboxPlacement": "keep it personal..",
     "forgotPassword": "lost the key?..",
     "resetPassword": "new key, same vault..",
-    "queue": "hand-delivered.."
+    "queue": "hand-delivered..",
+    "admin": "behind the decks.."
   },
   "accountEmails": {
     "verify": {
@@ -1871,5 +1873,134 @@
     },
     "fixAddress": "Change the address",
     "notEmailedAgain": "LinkTrack will not email this address again until you change it."
+  },
+  "admin": {
+    "title": "Admin",
+    "tabs": {
+      "label": "Admin sections",
+      "overview": "Overview",
+      "health": "System health",
+      "users": "Users",
+      "audit": "Log"
+    },
+    "overview": {
+      "heading": "How the site is doing",
+      "signUps7d": "Sign-ups, last 7 days",
+      "signUps30d": "Sign-ups, last 30 days",
+      "activeWorkspaces30d": "Active artists, last 30 days",
+      "activeHint": "Signed in or sent email.",
+      "emailsSentToday": "Emails sent today",
+      "emailsSent7d": "Emails sent, last 7 days",
+      "bounced7d": "Bounced emails, last 7 days",
+      "complaints7d": "Spam complaints, last 7 days",
+      "optOuts7d": "Opt-outs, last 7 days",
+      "uploads": "Uploads stored"
+    },
+    "health": {
+      "heading": "System health",
+      "lines": {
+        "database": "Database",
+        "migrations": "Database updates",
+        "worker": "Background worker",
+        "jobs_failed": "Failed background jobs",
+        "disk": "Disk",
+        "audio_served": "Audio served this month",
+        "mail_accounts": "Artists' mail connections",
+        "backup": "Last backup",
+        "version": "Version"
+      },
+      "status": {
+        "ok": "OK",
+        "warn": "Check soon",
+        "bad": "Needs attention"
+      },
+      "databaseDetail": "{size}, answered in {ms} ms.",
+      "migrationsDetail": "{count, plural, one {# update applied.} other {# updates applied.}}",
+      "workerDetail": "Last check-in {when}.",
+      "jobsFailedDetail": "{count, plural, =0 {None in the last 24 hours.} one {# in the last 24 hours.} other {# in the last 24 hours.}}",
+      "diskDetail": "{free} free of {total}. Plans can promise more storage than the disk holds, so add space before this fills up.",
+      "diskUnknown": "The uploads disk could not be read.",
+      "audioDetail": "{total} streamed or downloaded. Biggest: {top}. This is the main running cost.",
+      "nobody": "nobody yet",
+      "mailDetail": "{count, plural, =0 {Every connection works.} one {# connection is paused or failing.} other {# connections are paused or failing.}}",
+      "backupDetail": "Finished {when}.",
+      "versionDetail": "Running {version}.",
+      "never": "never",
+      "countsOnly": "Counts only: the admin area never shows artists' contacts, messages or tracks."
+    },
+    "users": {
+      "heading": "Users",
+      "search": "Search by email or name",
+      "searchButton": "Search",
+      "none": "No accounts match.",
+      "rowLine": "{name} · joined {joined} · {storage} stored",
+      "suspended": "Suspended",
+      "twoFactor": "2-step on",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "user": {
+      "back": "All users",
+      "name": "Name",
+      "joined": "Joined",
+      "lastSignIn": "Last sign-in",
+      "sessions": "Signed-in devices",
+      "twoFactor": "Two-step sign-in",
+      "on": "On",
+      "off": "Off",
+      "storage": "Storage used",
+      "served30d": "Audio served, last 30 days",
+      "role": "Role",
+      "roleAdmin": "Admin",
+      "roleArtist": "Artist",
+      "never": "Never",
+      "suspended": "Suspended",
+      "privacy": "You see account facts only. The artist's contacts, messages and tracks stay private.",
+      "suspendedSince": "Suspended since {when}.",
+      "reasonWas": "Reason: {reason}",
+      "unsuspend": "Lift suspension",
+      "cannotSuspendSelf": "This is your own account, so it cannot be suspended here.",
+      "suspendHeading": "Suspend this account",
+      "suspendExplain": "They are signed out everywhere and cannot sign in. Their queued emails wait instead of going out. Links they already sent keep working.",
+      "reason": "Reason",
+      "reasonHint": "Kept in the log. The artist does not see it.",
+      "suspend": "Suspend account",
+      "signOutEverywhere": "Sign out everywhere",
+      "history": "See this account's history in the log",
+      "errors": {
+        "reason_required": "Write a reason (at least 3 characters).",
+        "reason_too_long": "Keep the reason under 500 characters.",
+        "self": "You cannot suspend your own account.",
+        "already": "This account is already suspended.",
+        "not_found": "This account no longer exists.",
+        "unknown": "Something went wrong. Try again."
+      }
+    },
+    "audit": {
+      "heading": "Log",
+      "explain": "Every admin action, newest first. It cannot be edited.",
+      "none": "Nothing yet.",
+      "by": "{who} · {when}",
+      "serverCommand": "Server command",
+      "newer": "Newer",
+      "older": "Older",
+      "actions": {
+        "admin_granted": "Admin role given",
+        "admin_revoked": "Admin role removed",
+        "admin_signed_in": "Opened the admin area",
+        "user_suspended": "Account suspended",
+        "user_unsuspended": "Suspension lifted",
+        "user_signed_out": "Signed out everywhere",
+        "plan_granted": "Plan given",
+        "plan_grant_revoked": "Given plan removed",
+        "legal_page_published": "Legal page published",
+        "billing_cancel_failed": "Billing could not be stopped"
+      }
+    },
+    "twoFactor": {
+      "title": "Turn on two-step sign-in",
+      "explain": "The admin area can suspend accounts, so it only opens when your account uses two-step sign-in. Turn it on, then come back.",
+      "action": "Turn on two-step sign-in"
+    }
   }
 }

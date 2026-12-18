@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- An admin area for the person running a hosted LinkTrack, at /admin: site numbers, a system health screen (database, background worker, disk, audio served, mail connections, last backup, version), a users list, account suspension (signed out everywhere, queued email waits, links already sent keep working) and a log of every admin action that cannot be edited. Only accounts given the role with `pnpm admin:grant` on the server can open it, and only with two-step sign-in on. The admin sees account facts and counts, never an artist's contacts, messages or tracks.
+
 ### Fixed
 
 - On phones, the logo tile in the top bar shows again (it shared a gradient with the hidden desktop sidebar), and Sent cards no longer squeeze the track and campaign line to one word per line.

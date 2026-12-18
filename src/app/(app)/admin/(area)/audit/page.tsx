@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { z } from "zod";
+import { buttonVariants } from "@/components/ui/button";
+import { requireAdmin } from "@/server/auth/admin";
+import { listAuditEvents } from "@/server/repositories/admin-users";
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export const instant = false;
+
+export default async function AdminAuditPage({ searchParams }: PageProps<"/admin/audit">) {
+  await requireAdmin();
+  const params = await searchParams;
+  const target = z.uuid().safeParse(first(params.target));
+  const pageNumber = Number(first(params.page));
+  const page = Number.isInteger(pageNumber) && pageNumber > 0 ? Math.min(pageNumber, 10_000) : 1;
+  const [t, format, result] = await Promise.all([
+    getTranslations("admin.audit"),
+    getFormatter(),
+    listAuditEvents({ targetId: target.success ? target.data : undefined, page }),
+  ]);
+  const pageHref = (next: number) => {
+    const query = new URLSearchParams();
+    if (target.success) query.set("target", target.data);
+    if (next > 1) query.set("page", String(next));
+    const search = query.toString();
+    return search ? `/admin/audit?${search}` : "/admin/audit";
+  };
+
+  return (
+    <section aria-labelledby="audit-heading" className="flex flex-col gap-4">
+      <h2 id="audit-heading" className="font-pixel text-xl">
+        {t("heading")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("explain")}</p>
+      {result.rows.length === 0 ? (
+        <p className="text-muted-foreground">{t("none")}</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {result.rows.map((row) => (
+            <li key={row.id} className="flex min-w-0 flex-col gap-1 pixel-box border bg-card p-3">
+              <p className="text-sm">
+                <span className="font-medium">{t(`actions.${row.action}`)}</span>
+                {row.targetEmail ? ` · ${row.targetEmail}` : null}
+              </p>
+              <p className="text-xs break-words text-muted-foreground">
+                {t("by", {
+                  who: row.actorEmail ?? t("serverCommand"),
+                  when: format.dateTime(row.createdAt, { dateStyle: "medium", timeStyle: "short" }),
+                })}
+              </p>
+              {row.note && row.note !== "cli" ? (
+                <p className="text-sm break-words">{row.note}</p>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="flex gap-2">
+        {page > 1 ? (
+          <Link href={pageHref(page - 1)} className={buttonVariants({ variant: "outline" })}>
+            {t("newer")}
+          </Link>
+        ) : null}
+        {result.hasMore ? (
+          <Link href={pageHref(page + 1)} className={buttonVariants({ variant: "outline" })}>
+            {t("older")}
+          </Link>
+        ) : null}
+      </div>
+    </section>
+  );
+}

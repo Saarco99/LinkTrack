@@ -22,7 +22,7 @@ import { E2E_AUTH_SECRET, E2E_BASE_URL, E2E_DATABASE_URL } from "../config";
 export async function signInAsNewMember(
   page: Page,
   options: { ownWorkspace?: boolean } = {},
-): Promise<{ workspaceId: string }> {
+): Promise<{ workspaceId: string; userId: string }> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
   let member: { userId: string; workspaceId: string };
   try {
@@ -47,7 +47,7 @@ export async function signInAsNewMember(
 
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard$/);
-  return { workspaceId: member.workspaceId };
+  return { workspaceId: member.workspaceId, userId: member.userId };
 }
 
 /**

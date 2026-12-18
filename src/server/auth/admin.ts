@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { adminAccess } from "@/server/domain/admin-access";
+import { recordAdminSessionOnce } from "@/server/repositories/admin-audit";
 import { getPlatformAccess } from "@/server/repositories/platform-access";
 import { requireMember, type CurrentMember } from "./session";
 
@@ -20,8 +21,10 @@ export async function requireAdmin(
   const access = await getPlatformAccess(member.user.id);
   const decision = access ? adminAccess(access) : "not_found";
   if (decision === "not_found") notFound();
-  if (decision === "needs_two_factor" && !options.allowWithoutTwoFactor) {
-    redirect("/admin/two-factor");
+  if (decision === "needs_two_factor") {
+    if (!options.allowWithoutTwoFactor) redirect("/admin/two-factor");
+  } else {
+    await recordAdminSessionOnce(member.user.id, member.sessionId);
   }
   return { user: member.user };
 }
