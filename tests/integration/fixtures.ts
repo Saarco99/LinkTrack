@@ -16,6 +16,7 @@ import {
   contact,
   contactDuplicateDismissal,
   digestDelivery,
+  downloadMark,
   feedback,
   listenEvent,
   listenLink,
@@ -30,6 +31,7 @@ import {
   trackAsset,
   trackAudio,
   user,
+  watermarkKey,
   workspace,
   workspaceMember,
   workspacePlanGrant,
@@ -222,6 +224,16 @@ export async function createFullTree(workspaceId: string) {
     tokenHash: generateListenToken().hash,
     messageId,
     issuedAt: new Date(),
+  });
+  await database.insert(downloadMark).values({
+    workspaceId,
+    listenLinkId: linkId,
+    trackId,
+    mark: randomBytes(16).toString("hex"),
+  });
+  await database.insert(watermarkKey).values({
+    workspaceId,
+    keyEncrypted: encrypt("watermark-key", randomBytes(16).toString("hex")),
   });
   const sessionId = randomUUID();
   await database.insert(listenSession).values({ id: sessionId, workspaceId, listenLinkId: linkId });

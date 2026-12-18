@@ -11,7 +11,13 @@ import {
 import { keyring, type Keyring } from "@/server/crypto/keyring";
 import { db, type Database } from "@/server/db/client";
 import { pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
-import { auditLog, channelAccount, suppression, trackAsset } from "@/server/db/schema";
+import {
+  auditLog,
+  channelAccount,
+  suppression,
+  trackAsset,
+  watermarkKey,
+} from "@/server/db/schema";
 import { suppressionIndexInput } from "@/server/domain/suppression";
 
 export interface RotationCounts {
@@ -172,6 +178,35 @@ export async function rotateEncryptionKey(
           and(eq(channelAccount.id, row.id), eq(channelAccount.credentialsEncrypted, row.value)),
         )
         .returning({ id: channelAccount.id });
+      return updated.length > 0 ? "reEncrypted" : "skipped";
+    },
+  });
+
+  await rotateRows({
+    tally,
+    batchSize,
+    nextBatch: (afterId) =>
+      database
+        .select({
+          id: watermarkKey.id,
+          workspaceId: watermarkKey.workspaceId,
+          value: watermarkKey.keyEncrypted,
+        })
+        .from(watermarkKey)
+        .where(
+          and(
+            gt(watermarkKey.id, afterId),
+            sql`not starts_with(${watermarkKey.keyEncrypted}, ${prefix})`,
+          ),
+        )
+        .orderBy(asc(watermarkKey.id))
+        .limit(batchSize),
+    rotate: async (row) => {
+      const updated = await database
+        .update(watermarkKey)
+        .set({ keyEncrypted: reEncrypt("watermark-key", row.value) })
+        .where(and(eq(watermarkKey.id, row.id), eq(watermarkKey.keyEncrypted, row.value)))
+        .returning({ id: watermarkKey.id });
       return updated.length > 0 ? "reEncrypted" : "skipped";
     },
   });

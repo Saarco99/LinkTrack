@@ -5,7 +5,13 @@ import { blindIndex } from "@/server/crypto/blind-index";
 import { decrypt, encrypt, usesCurrentKey } from "@/server/crypto/encryption";
 import { createKeyring, type Keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
-import { auditLog, channelAccount, suppression, trackAsset } from "@/server/db/schema";
+import {
+  auditLog,
+  channelAccount,
+  suppression,
+  trackAsset,
+  watermarkKey,
+} from "@/server/db/schema";
 import { suppressionIndexInput } from "@/server/domain/suppression";
 import { rotateEncryptionKey } from "./key-rotation";
 
@@ -60,11 +66,15 @@ describe("rotateEncryptionKey", () => {
       encrypt("credentials", '{"smtpPassword":"fixture"}', oldRing),
     );
     await insertSuppression(workspaceId, "former-fan@example.com", oldRing);
+    const markKey = "0b0fa6bff50d4a1ea784bc557aeb8efb";
+    await db()
+      .insert(watermarkKey)
+      .values({ workspaceId, keyEncrypted: encrypt("watermark-key", markKey, oldRing) });
 
     // A small batch size makes the run page through the tables.
     const report = await rotateEncryptionKey({ ring: rotatingRing, batchSize: 2 });
     expect(report.keyId).toBe(newRing.current.id);
-    expect(report.byWorkspace.get(workspaceId)).toEqual({ reEncrypted: 3, merged: 0, failed: 0 });
+    expect(report.byWorkspace.get(workspaceId)).toEqual({ reEncrypted: 4, merged: 0, failed: 0 });
 
     const [assetRow] = await db()
       .select({ url: trackAsset.urlEncrypted, updatedAt: trackAsset.updatedAt })
@@ -95,6 +105,12 @@ describe("rotateEncryptionKey", () => {
       ),
     );
 
+    const [keyRow] = await db()
+      .select({ key: watermarkKey.keyEncrypted })
+      .from(watermarkKey)
+      .where(eq(watermarkKey.workspaceId, workspaceId));
+    expect(decrypt("watermark-key", keyRow!.key, newRing)).toBe(markKey);
+
     const audit = await db()
       .select({ action: auditLog.action, meta: auditLog.meta })
       .from(auditLog)
@@ -102,7 +118,7 @@ describe("rotateEncryptionKey", () => {
     expect(audit).toEqual([
       {
         action: "encryption_key.rotated",
-        meta: { keyId: newRing.current.id, reEncrypted: 3, merged: 0, failed: 0 },
+        meta: { keyId: newRing.current.id, reEncrypted: 4, merged: 0, failed: 0 },
       },
     ]);
 

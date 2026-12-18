@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { keyring, type Keyring } from "./keyring";
 
 /** What a value is encrypted for. Each purpose has its own derived key. */
-export type EncryptionPurpose = "credentials" | "asset-url" | "suppression";
+export type EncryptionPurpose = "credentials" | "asset-url" | "suppression" | "watermark-key";
 
 const FORMAT_VERSION = "v1";
 const IV_BYTES = 12;

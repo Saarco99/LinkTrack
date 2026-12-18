@@ -19,6 +19,7 @@ import {
   auditLog,
   campaignRecipient,
   contact,
+  downloadMark,
   feedback,
   listenLink,
   listenSession,
@@ -404,6 +405,16 @@ export async function eraseContact(
           .set({ comment: null, creditName: null, publicCredit: false, updatedAt: new Date() })
           .where(
             and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
+          );
+        // The anonymous link stays, so its marks would still trace a leaked
+        // copy back to this person's download.
+        await tx
+          .delete(downloadMark)
+          .where(
+            and(
+              eq(downloadMark.workspaceId, workspaceId),
+              inArray(downloadMark.listenLinkId, linkIds),
+            ),
           );
         // Listening events go with their sessions (ON DELETE CASCADE).
         await tx
