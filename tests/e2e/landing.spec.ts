@@ -27,6 +27,14 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
     capabilities.getByRole("heading", { name: "A private link for every person" }),
   ).toBeVisible();
 
+  // High on the page, above everything else it can do.
+  const leaks = page.getByRole("region", { name: "Leaked? Find out whose copy." });
+  await expect(leaks.getByRole("heading", { level: 3 })).toHaveCount(3);
+  await expect(leaks.getByRole("img")).toHaveAccessibleName(/Lena Okafor’s copy/);
+  await expect(leaks).toContainText("names the copy, not the person who leaked it");
+  const top = async (region: typeof leaks) => (await region.boundingBox())?.y ?? Number.NaN;
+  expect(await top(leaks)).toBeLessThan(await top(capabilities));
+
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
   await expect(main.getByRole("link", { name: "Create account" })).toHaveAttribute(
@@ -63,11 +71,12 @@ test("the guide has a table of contents whose links jump to each part", async ({
   await page.goto("/guide");
   const contents = page.getByRole("navigation", { name: "In this guide" });
   const entries = contents.getByRole("link");
-  await expect(entries).toHaveCount(15);
+  await expect(entries).toHaveCount(16);
 
   for (const [name, id] of [
     ["Connect your email", "email"],
     ["Send by hand on SoundCloud and Trackstack", "by-hand"],
+    ["Find out whose copy leaked", "leaks"],
     ["Inbox placement, in plain words", "inbox-placement"],
   ] as const) {
     const link = contents.getByRole("link", { name });
@@ -134,6 +143,6 @@ test.describe("signed in", () => {
     ).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "In this guide" }).getByRole("link"),
-    ).toHaveCount(15);
+    ).toHaveCount(16);
   });
 });

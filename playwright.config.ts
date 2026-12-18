@@ -1,4 +1,6 @@
 import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 // Picks up DEV_POSTGRES_PORT and friends for local runs. CI sets env directly.
@@ -21,9 +23,13 @@ const { MAILPIT_SMTP_HOST, MAILPIT_SMTP_PORT } = await import("./tests/support/m
 // `docker compose up`. Its database must be empty: the suite signs up the owner.
 const external = process.env.E2E_EXTERNAL_BASE_URL;
 
-// The account email specs need a second instance with a mailer; they run only
-// against the instances this config starts.
-const ACCOUNT_EMAIL_SPECS = /account-emails\.spec\.ts/;
+// These specs need the second instance: one with a mailer, and without the
+// programs that mark downloads. They run only against the instances this
+// config starts.
+const SECOND_INSTANCE_SPECS = /(?:account-emails|without-marks)\.spec\.ts/;
+
+// Stand-ins for audiowmark and LAME, found like the real ones.
+const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));
 
 // Fixed, test-only secrets: these databases are thrown away after every run.
 const serverEnv = {
@@ -60,7 +66,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: ACCOUNT_EMAIL_SPECS,
+      testIgnore: SECOND_INSTANCE_SPECS,
       use: { ...devices["Desktop Chrome"] },
     },
     ...(external
@@ -68,7 +74,7 @@ export default defineConfig({
       : [
           {
             name: "account-emails",
-            testMatch: ACCOUNT_EMAIL_SPECS,
+            testMatch: SECOND_INSTANCE_SPECS,
             use: { ...devices["Desktop Chrome"], baseURL: E2E_MAIL_BASE_URL },
             // Starts after the main server, which builds, and after global
             // setup, which creates this instance's database.
@@ -107,6 +113,7 @@ export default defineConfig({
         timeout: 240_000,
         env: {
           ...serverEnv,
+          PATH: [FAKE_PROGRAMS, process.env.PATH].join(path.delimiter),
           PORT: String(E2E_PORT),
           DATABASE_URL: E2E_DATABASE_URL,
           APP_URL: E2E_BASE_URL,

@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+/*
+ * Stands in for audiowmark on the suite's own server: the mark and a piece of
+ * the key go into the sound as plain text. It tests the app around the
+ * program; tests/marks tests the program itself.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const option = (name) => args[args.indexOf(name) + 1];
+const key = readFileSync(option("--key"), "utf8").trim().slice(4, 12);
+const OFFSET = 64;
+
+function soundOf(file) {
+  const sound = readFileSync(file);
+  // Lets a spec see what people are told when the program cannot do its work.
+  if (sound.includes("BROKEN-SOUND")) process.exit(1);
+  return sound;
+}
+
+if (args[0] === "add") {
+  const [input, output, mark] = args.slice(-3);
+  const sound = soundOf(input);
+  sound.write(`{{${key}:${mark}}}`, OFFSET);
+  if (output === "-") process.stdout.write(sound);
+  else writeFileSync(output, sound);
+} else {
+  const text = soundOf(args.at(-1)).toString("latin1");
+  const found = [...text.matchAll(/\{\{([0-9a-f]{8}):([0-9a-f]{32})\}\}/g)]
+    .filter((match) => match[1] === key)
+    .map((match) => match[2]);
+  // The real program prints random patterns for clean files as well.
+  const bits = [...found, "c887c2d03d223e65c30f4e50d8f96677"];
+  writeFileSync(
+    option("--json"),
+    JSON.stringify({ matches: bits.map((value) => ({ bits: value })) }),
+  );
+}
