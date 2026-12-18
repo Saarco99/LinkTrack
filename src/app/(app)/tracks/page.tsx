@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
+import { connection } from "next/server";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
@@ -11,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { listTrackAudio } from "@/server/repositories/track-audio";
 import { listTracks } from "@/server/repositories/tracks";
+import { marksAreOn } from "@/server/services/marked-downloads";
 
 export default async function TracksPage({ searchParams }: PageProps<"/tracks">) {
   const t = await getTranslations();
@@ -18,14 +20,31 @@ export default async function TracksPage({ searchParams }: PageProps<"/tracks">)
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="tracks">{t("tracks.title")}</PageTitle>
-        <Link href="/tracks/new" className={buttonVariants()}>
-          {t("tracks.new")}
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Suspense fallback={null}>
+            <FindLeakLink />
+          </Suspense>
+          <Link href="/tracks/new" className={buttonVariants()}>
+            {t("tracks.new")}
+          </Link>
+        </div>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <TrackList searchParams={searchParams} />
       </Suspense>
     </>
+  );
+}
+
+/** Only where downloads are marked, which a server knows and a build does not. */
+async function FindLeakLink() {
+  await connection();
+  if (!(await marksAreOn())) return null;
+  const t = await getTranslations("tracks");
+  return (
+    <Link href="/leaks" className={buttonVariants({ variant: "outline" })}>
+      {t("findLeak")}
+    </Link>
   );
 }
 

@@ -1,0 +1,268 @@
+"use client";
+
+import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
+import { PixelEqualizer } from "@/components/pixel/equalizer";
+import { PixelIcon } from "@/components/pixel/icons";
+import { cn } from "@/lib/utils";
+import { audioLimits } from "@/server/domain/audio";
+import type { MarkMatch } from "@/server/repositories/download-marks";
+import type { LeakCheck, LeakStartError } from "@/server/services/leak-checks";
+
+/** A match as it arrives in JSON. */
+type Match = Omit<MarkMatch, "firstDownloadedAt"> & { firstDownloadedAt: string | null };
+type Check =
+  | Exclude<LeakCheck, { state: "done" }>
+  | (Omit<Extract<LeakCheck, { state: "done" }>, "matches"> & { matches: Match[] });
+
+type Problem = LeakStartError | "failed" | "interrupted";
+type Status =
+  | { kind: "idle" }
+  | { kind: "uploading"; percent: number }
+  | { kind: "check"; check: Check }
+  | { kind: "refused"; error: Problem };
+
+const ACCEPT = ".wav,.mp3,.flac,.ogg,audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg";
+const POLL_MS = 2000;
+
+function send(
+  file: File,
+  onProgress: (percent: number) => void,
+): Promise<{ ok: true; check: Check } | { ok: false; error: Problem }> {
+  return new Promise((resolve) => {
+    // XHR rather than fetch: it reports upload progress.
+    const request = new XMLHttpRequest();
+    request.open("PUT", "/api/leaks");
+    request.setRequestHeader("x-file-name", encodeURIComponent(file.name));
+    request.responseType = "json";
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      const body = (request.response ?? {}) as { check?: Check; error?: Problem };
+      if (request.status === 202 && body.check) resolve({ ok: true, check: body.check });
+      else resolve({ ok: false, error: body.error ?? "failed" });
+    };
+    request.onerror = () => resolve({ ok: false, error: "failed" });
+    request.send(file);
+  });
+}
+
+async function fetchLatest(): Promise<{ check: Check | null; timeZone: string } | null> {
+  try {
+    const response = await fetch("/api/leaks", { cache: "no-store" });
+    return response.ok
+      ? ((await response.json()) as { check: Check | null; timeZone: string })
+      : null;
+  } catch {
+    // Offline for a moment: the next look tries again.
+    return null;
+  }
+}
+
+/** What the server's answer changes; it never hides an upload or an error. */
+function withLatest(current: Status, latest: Check | null): Status {
+  if (current.kind === "uploading" || current.kind === "refused") return current;
+  if (latest) return { kind: "check", check: latest };
+  // The server forgets a running check only when it is restarted.
+  return current.kind === "check" && current.check.state === "checking"
+    ? { kind: "refused", error: "interrupted" }
+    : current;
+}
+
+export function LeakFinder() {
+  const t = useTranslations("leaks");
+  const inputId = useId();
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [timeZone, setTimeZone] = useState("UTC");
+  const [dragging, setDragging] = useState(false);
+  const checking = status.kind === "check" && status.check.state === "checking";
+  const busy = status.kind === "uploading" || checking;
+
+  // A check goes on without this page, so coming back shows where it is.
+  useEffect(() => {
+    let left = false;
+    const look = async () => {
+      const latest = await fetchLatest();
+      if (left || !latest) return;
+      setTimeZone(latest.timeZone);
+      setStatus((current) => withLatest(current, latest.check));
+    };
+    void look();
+    const timer = checking ? setInterval(() => void look(), POLL_MS) : undefined;
+    return () => {
+      left = true;
+      clearInterval(timer);
+    };
+  }, [checking]);
+
+  const start = async (file: File) => {
+    if (busy) return;
+    if (file.size > audioLimits.maxBytes) return setStatus({ kind: "refused", error: "too_large" });
+    setStatus({ kind: "uploading", percent: 0 });
+    const result = await send(file, (percent) => setStatus({ kind: "uploading", percent }));
+    setStatus(
+      result.ok ? { kind: "check", check: result.check } : { kind: "refused", error: result.error },
+    );
+  };
+
+  const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (file) void start(file);
+  };
+
+  return (
+    <section className="flex flex-col gap-4" aria-label={t("title")}>
+      <label
+        htmlFor={inputId}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(!busy);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={cn(
+          "flex flex-col items-center gap-2 border-2 border-dashed border-border px-4 py-10 text-center transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+          busy ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-accent/50",
+          dragging && "border-waveform-played bg-accent/50",
+        )}
+      >
+        <PixelIcon name="upload" className="size-6 text-signal" />
+        <span className="font-medium">{t("drop")}</span>
+        <span className="text-sm text-muted-foreground">{t("formats")}</span>
+        <input
+          id={inputId}
+          type="file"
+          accept={ACCEPT}
+          disabled={busy}
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void start(file);
+          }}
+        />
+      </label>
+
+      {status.kind === "uploading" ? (
+        <div className="flex flex-col gap-1" role="status">
+          <progress
+            value={status.percent}
+            max={100}
+            aria-label={t("uploading")}
+            className="h-2 w-full overflow-hidden rounded-full accent-waveform-played"
+          />
+          <span className="text-sm text-muted-foreground">
+            {t("progress", { percent: status.percent })}
+          </span>
+        </div>
+      ) : null}
+      {status.kind === "refused" ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`errors.${status.error}`)}
+        </p>
+      ) : null}
+      {/* Always there, so screen readers announce what appears in it. */}
+      <div aria-live="polite">
+        {status.kind === "check" ? <CheckResult check={status.check} timeZone={timeZone} /> : null}
+      </div>
+    </section>
+  );
+}
+
+function CheckResult({ check, timeZone }: { check: Check; timeZone: string }) {
+  const t = useTranslations("leaks");
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-3 pixel-box border bg-card p-5",
+        check.state === "done" && check.matches.length > 0 && "border-primary",
+      )}
+    >
+      <p className="min-w-0 truncate text-sm text-muted-foreground" dir="auto">
+        {check.fileName}
+      </p>
+      {check.state === "checking" ? (
+        <>
+          <p className="flex items-center gap-3 font-pixel text-xl">
+            <PixelEqualizer />
+            {t("checking")}
+          </p>
+          <p className="text-sm text-muted-foreground">{t("checkingHint")}</p>
+        </>
+      ) : null}
+      {check.state === "failed" ? (
+        <p className="text-destructive">{t(`failures.${check.error}`)}</p>
+      ) : null}
+      {check.state === "done" && check.matches.length === 0 ? (
+        <>
+          <h2 className="font-pixel text-2xl">{t("noMatch.title")}</h2>
+          <p className="text-muted-foreground">{t("noMatch.description")}</p>
+        </>
+      ) : null}
+      {check.state === "done" && check.matches.length > 0 ? (
+        <Matches matches={check.matches} timeZone={timeZone} />
+      ) : null}
+    </div>
+  );
+}
+
+function Matches({ matches, timeZone }: { matches: Match[]; timeZone: string }) {
+  const t = useTranslations("leaks.match");
+  const [only] = matches;
+  return (
+    <>
+      <h2 className="font-pixel text-2xl text-primary">{t("title", { count: matches.length })}</h2>
+      {matches.length === 1 && only ? (
+        <MatchText match={only} timeZone={timeZone} />
+      ) : (
+        <>
+          <p>{t("several")}</p>
+          <ul className="flex list-disc flex-col gap-2 ps-5">
+            {matches.map((match, index) => (
+              <li key={index}>
+                <MatchText match={match} timeZone={timeZone} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="text-sm text-muted-foreground">{t("askFirst")}</p>
+    </>
+  );
+}
+
+function Person({ match }: { match: Match }) {
+  const t = useTranslations("leaks.match");
+  if (match.recipientName === null) return t("unknownPerson");
+  if (match.contactId === null) return <strong>{match.recipientName}</strong>;
+  return (
+    <Link href={`/contacts/${match.contactId}`} className="font-bold underline underline-offset-4">
+      {match.recipientName}
+    </Link>
+  );
+}
+
+function MatchText({ match, timeZone }: { match: Match; timeZone: string }) {
+  const t = useTranslations("leaks.match");
+  const format = useFormatter();
+  const parts = {
+    track: match.trackVersion ? `${match.trackTitle} (${match.trackVersion})` : match.trackTitle,
+    em: (chunks: ReactNode) => <em>{chunks}</em>,
+    person: () => <Person match={match} />,
+  };
+  if (match.firstDownloadedAt === null) return <p>{t.rich("withoutDownload", parts)}</p>;
+  const at = new Date(match.firstDownloadedAt);
+  return (
+    <p>
+      {t.rich("withDownload", {
+        ...parts,
+        date: format.dateTime(at, { dateStyle: "medium", timeZone }),
+        time: format.dateTime(at, { timeStyle: "short", timeZone }),
+      })}
+    </p>
+  );
+}

@@ -810,6 +810,7 @@
   "tracks": {
     "title": "Tracks",
     "new": "New track",
+    "findLeak": "Find the leak",
     "empty": "No tracks yet. Add one to start a campaign.",
     "emptyArchived": "No archived tracks.",
     "showArchived": "Show archived tracks",
@@ -955,6 +956,52 @@
       }
     },
     "releaseUnknown": "Release date not set"
+  },
+  "leaks": {
+    "title": "Find the leak",
+    "back": "All tracks",
+    "intro": "Found your unreleased track online? Drop the file here to see whose copy it was. Every download from a listening page carries an inaudible mark that is unique to one person’s link.",
+    "drop": "Choose the leaked file or drop it here",
+    "formats": "WAV, MP3, FLAC or OGG, up to 300 MB. At least 30 seconds works best.",
+    "uploading": "Upload progress",
+    "progress": "Uploading… {percent}%",
+    "checking": "Looking for a mark…",
+    "checkingHint": "This can take a few minutes. You can leave this page and come back.",
+    "match": {
+      "title": "{count, plural, one {Match found} other {# matches found}}",
+      "withDownload": "This file came from <person></person>’s copy of <em>{track}</em>, first downloaded on {date} at {time}.",
+      "withoutDownload": "This file came from <person></person>’s copy of <em>{track}</em>. LinkTrack counted no download on that link, so you may have downloaded this copy yourself.",
+      "unknownPerson": "a deleted contact",
+      "several": "This file carries the marks of more than one copy:",
+      "askFirst": "The link may have been forwarded, so ask before you accuse."
+    },
+    "noMatch": {
+      "title": "No mark found",
+      "description": "The file may be a recording of the stream, heavily edited, from before marks existed, or from outside LinkTrack."
+    },
+    "failures": {
+      "unreadable": "This file could not be read, so there is no answer. Try another copy of it, or save it as a WAV or MP3 first.",
+      "took_too_long": "The check took too long and was stopped, so there is no answer. Try a shorter part of the file, about a minute long.",
+      "busy": "Other checks are still running, so this one did not start. Please try again later.",
+      "failed": "Something went wrong, so there is no answer. Please try again."
+    },
+    "errors": {
+      "not_available": "This server cannot look for marks right now.",
+      "running": "A check is already running. Wait for its result, then try again.",
+      "too_many": "You have used your 10 checks for this hour. Please try again later.",
+      "empty": "The file is empty. Choose the file again.",
+      "too_large": "This file is larger than 300 MB. Try an MP3, or a shorter part of it.",
+      "not_audio": "This file is not a WAV, MP3, FLAC or OGG. Save it as one of those and try again.",
+      "storage_full": "The server has no room for this file right now. Please try again later, or use a smaller file.",
+      "failed": "The upload did not finish. Check your connection and try again.",
+      "interrupted": "The check was interrupted. Please start it again."
+    },
+    "limits": {
+      "heading": "What a mark can and can’t tell you",
+      "downloadsOnly": "It is in downloads from listening pages, not in the stream. Someone who records the stream leaves no mark.",
+      "copyNotPerson": "It names the copy, not the person who put it online. Links get forwarded and computers get shared.",
+      "fileDeleted": "The file you drop here is deleted as soon as the check ends."
+    }
   },
   "profile": {
     "title": "Artist profile",
@@ -2242,6 +2289,7 @@
     "dashboard": "your next promo starts here..",
     "tracks": "your vault..",
     "trackNew": "fresh from the studio..",
+    "leaks": "who let it out?..",
     "track": "in the vault..",
     "contacts": "your crew..",
     "contactNew": "new name on the guest list..",

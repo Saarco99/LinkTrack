@@ -1,3 +1,11 @@
+/** The work never started, because others held every place for too long. */
+export class NoFreePlaceError extends Error {
+  constructor() {
+    super("waited too long for a free place");
+    this.name = "NoFreePlaceError";
+  }
+}
+
 export interface RunLimit {
   run<T>(work: () => Promise<T>): Promise<T>;
 }
@@ -25,7 +33,7 @@ export function createRunLimit(max: number, options: { maxWaitMs?: number } = {}
       if (options.maxWaitMs !== undefined) {
         timer = setTimeout(() => {
           waiting.splice(waiting.indexOf(start), 1);
-          reject(new Error("waited too long for a free place"));
+          reject(new NoFreePlaceError());
         }, options.maxWaitMs);
       }
     });

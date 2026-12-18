@@ -10,6 +10,7 @@ import {
   listenLink,
   track,
   watermarkKey,
+  workspace,
 } from "@/server/db/schema";
 
 /** The size audiowmark fixes for both its marks and its keys: 128 bits. */
@@ -153,4 +154,13 @@ export async function findMarkMatches(
     )
     .where(and(eq(downloadMark.workspaceId, workspaceId), inArray(downloadMark.mark, [...marks])))
     .orderBy(asc(downloadMark.createdAt));
+}
+
+/** The artist's time zone, to show when a copy was first downloaded. */
+export async function getWorkspaceTimeZone(workspaceId: string): Promise<string> {
+  const [row] = await db()
+    .select({ timeZone: workspace.timezone })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId));
+  return row?.timeZone ?? "UTC";
 }

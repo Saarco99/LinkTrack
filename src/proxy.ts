@@ -65,6 +65,7 @@ export const config = {
     "/tracks/:path*",
     "/contacts/:path*",
     "/campaigns/:path*",
+    "/leaks/:path*",
     "/l/:path*",
   ],
 };

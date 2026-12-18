@@ -33,11 +33,13 @@ export interface MarkingDeps {
   fetchImpl?: Fetch;
 }
 
-const toolOf = async (deps: MarkingDeps) => (deps.tool === undefined ? markingTool() : deps.tool);
+/** The tool to work with, or null where nothing is marked. */
+export const markingToolFor = async (deps: MarkingDeps) =>
+  deps.tool === undefined ? markingTool() : deps.tool;
 
 /** Whether this server marks downloads. No screen may mention marks without it. */
 export async function marksAreOn(deps: MarkingDeps = {}): Promise<boolean> {
-  return (await toolOf(deps)) !== null;
+  return (await markingToolFor(deps)) !== null;
 }
 
 /** The file a recipient downloads, and the format its marked copy leaves in. */
@@ -159,7 +161,7 @@ export async function prepareDownload(
   deps: MarkingDeps = {},
 ): Promise<PreparedDownload> {
   const { source } = job;
-  const tool = await toolOf(deps);
+  const tool = await markingToolFor(deps);
   if (tool === null || source.markedFormat === null) {
     return { kind: "unmarked" };
   }
