@@ -228,6 +228,11 @@ export function templateSegments(text: string): TemplateSegment[] {
   return scan(text, "body").segments.filter((segment) => segment !== "");
 }
 
+/** Whether a field is one of the recipient's own links. */
+export function isLinkField(field: MergeField): field is LinkField {
+  return LINK_FIELDS.has(field);
+}
+
 /** Whether a field can only go in the message, not in the subject. */
 export function isBodyOnlyField(field: MergeField): boolean {
   return BODY_ONLY_FIELDS.has(field);

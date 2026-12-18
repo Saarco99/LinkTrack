@@ -1426,6 +1426,22 @@
       "missingForAll": "{fields} has no value yet. Fill it in on the track or in your artist profile, or remove it from the message.",
       "unrendered": "{count, plural, one {# message could not be written.} other {# messages could not be written.}}"
     },
+    "tags": {
+      "first_name": "Name",
+      "nickname": "Nickname",
+      "name": "Full name",
+      "artist": "My name",
+      "track": "Track",
+      "track_title": "Track title",
+      "track_version": "Track version",
+      "bpm": "BPM",
+      "key": "Key",
+      "genre": "Genre",
+      "best_moment": "Best moment",
+      "signature": "My signature",
+      "listen_link": "Listening link",
+      "soundcloud_link": "SoundCloud link"
+    },
     "fields": {
       "first_name": "Recipient's first name",
       "nickname": "Recipient's nickname (or first name)",

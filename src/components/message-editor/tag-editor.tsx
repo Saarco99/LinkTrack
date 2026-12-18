@@ -1,0 +1,243 @@
+"use client";
+
+import { createEmptyHistoryState, registerHistory } from "@lexical/history";
+import { registerPlainText } from "@lexical/plain-text";
+import {
+  $getNearestNodeFromDOMNode,
+  $selectAll,
+  $setSelection,
+  COMMAND_PRIORITY_LOW,
+  createEditor,
+  HISTORY_MERGE_TAG,
+  HISTORY_PUSH_TAG,
+  INSERT_LINE_BREAK_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
+  mergeRegister,
+  SKIP_DOM_SELECTION_TAG,
+  type LexicalEditor,
+} from "lexical";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useSyncExternalStore,
+  type ComponentProps,
+  type Ref,
+} from "react";
+import { cn } from "@/lib/utils";
+import type { MergeField } from "@/server/domain/merge-fields";
+import {
+  $insertField,
+  $isFieldNode,
+  $readTemplate,
+  $writeTemplate,
+  FieldNode,
+  registerFieldTags,
+} from "./tag-text";
+import { useFieldLabels } from "./use-field-labels";
+
+export interface TagEditorHandle {
+  focus(): void;
+  /** Adds a field as a tag at the caret and returns there. */
+  insert(field: MergeField): void;
+}
+
+const noSubscription = () => () => {};
+
+/** Typing in one burst is one step for undo. */
+const UNDO_STEP_MS = 300;
+
+/**
+ * "Select all" from a phone's menu puts the selection on the field itself.
+ * Lexical 0.54 reads the end of that as "after the first piece" when the text
+ * ends with a tag, so it is turned into the editor's own "everything". Tools
+ * that fill in text may select and insert before the browser reports the new
+ * selection, so it is also checked right before any input.
+ */
+function registerNativeSelectAll(editor: LexicalEditor, root: HTMLElement): () => void {
+  const takeOverSelectAll = () => {
+    const selection = document.getSelection();
+    if (selection === null || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    if (
+      range.startContainer === root &&
+      range.endContainer === root &&
+      range.startOffset === 0 &&
+      range.endOffset === root.childNodes.length
+    ) {
+      editor.update(
+        () => {
+          $selectAll();
+        },
+        { discrete: true },
+      );
+    }
+  };
+  document.addEventListener("selectionchange", takeOverSelectAll);
+  // Capture: before Lexical's own listener on the same element.
+  root.addEventListener("beforeinput", takeOverSelectAll, { capture: true });
+  return () => {
+    document.removeEventListener("selectionchange", takeOverSelectAll);
+    root.removeEventListener("beforeinput", takeOverSelectAll, { capture: true });
+  };
+}
+
+/**
+ * A tag is one piece, so browsers put no caret anywhere when it is clicked.
+ * The caret goes to the nearest side of the tag instead.
+ */
+function registerTagClicks(editor: LexicalEditor, root: HTMLElement): () => void {
+  const onMouseDown = (event: MouseEvent) => {
+    const tag = event.target instanceof Element ? event.target.closest("[data-field]") : null;
+    if (tag === null || event.button !== 0) return;
+    event.preventDefault();
+    const box = tag.getBoundingClientRect();
+    const leftHalf = event.clientX < box.left + box.width / 2;
+    const rtl = getComputedStyle(tag.parentElement ?? root).direction === "rtl";
+    editor.update(
+      () => {
+        const node = $getNearestNodeFromDOMNode(tag);
+        if (!$isFieldNode(node)) return;
+        if (leftHalf !== rtl) node.selectPrevious();
+        else node.selectNext(0, 0);
+      },
+      { onUpdate: () => editor.focus() },
+    );
+  };
+  root.addEventListener("mousedown", onMouseDown);
+  return () => root.removeEventListener("mousedown", onMouseDown);
+}
+
+/**
+ * A plain-text field that shows `{{fields}}` as named tags. `value` and
+ * `onChange` carry the stored format with LF line breaks. Built on Lexical,
+ * because a hand-made contenteditable breaks undo, phone keyboards and input
+ * methods.
+ */
+export function TagEditor({
+  ref,
+  value,
+  onChange,
+  singleLine = false,
+  className,
+  ...props
+}: {
+  ref?: Ref<TagEditorHandle>;
+  value: string;
+  onChange: (value: string) => void;
+  singleLine?: boolean;
+} & Omit<ComponentProps<"div">, "ref" | "onChange" | "children" | "contentEditable">) {
+  const labels = useFieldLabels();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<LexicalEditor | null>(null);
+  const onChangeRef = useRef(onChange);
+  // What the parent has, or will have once it renders the last changes. A
+  // `value` that is not in here came from somewhere else, such as a button.
+  const ownValues = useRef([value]);
+  // The server's HTML cannot be typed in: text entered before the editor
+  // starts would be lost.
+  const ready = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    const editor = createEditor({
+      namespace: "message",
+      nodes: [FieldNode],
+      theme: { fieldLabels: labels },
+      onError: (error) => {
+        throw error;
+      },
+    });
+    editorRef.current = editor;
+    const last = () => ownValues.current.at(-1) ?? "";
+    const initial = last();
+    editor.setRootElement(root);
+    const unregister = mergeRegister(
+      registerPlainText(editor),
+      registerNativeSelectAll(editor, root),
+      registerTagClicks(editor, root),
+      registerFieldTags(editor, { singleLine }),
+      registerHistory(editor, createEmptyHistoryState(), UNDO_STEP_MS),
+      ...(singleLine
+        ? [
+            editor.registerCommand(INSERT_LINE_BREAK_COMMAND, () => true, COMMAND_PRIORITY_LOW),
+            editor.registerCommand(INSERT_PARAGRAPH_COMMAND, () => true, COMMAND_PRIORITY_LOW),
+          ]
+        : []),
+      editor.registerUpdateListener(({ editorState }) => {
+        const text = editorState.read($readTemplate);
+        if (text === last()) return;
+        ownValues.current.push(text);
+        onChangeRef.current(text);
+      }),
+    );
+    editor.update(() => $writeTemplate(initial), {
+      discrete: true,
+      tag: [HISTORY_MERGE_TAG, SKIP_DOM_SELECTION_TAG],
+    });
+    return () => {
+      unregister();
+      editor.setRootElement(null);
+      editorRef.current = null;
+    };
+  }, [labels, singleLine]);
+
+  useEffect(() => {
+    const known = ownValues.current.lastIndexOf(value);
+    if (known !== -1) {
+      ownValues.current.splice(0, known);
+      return;
+    }
+    ownValues.current = [value];
+    editorRef.current?.update(
+      () => {
+        $setSelection(null);
+        $writeTemplate(value);
+      },
+      { tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG] },
+    );
+  }, [value]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => editorRef.current?.focus(),
+      insert: (field) => {
+        const editor = editorRef.current;
+        editor?.update(() => $insertField(field), {
+          tag: HISTORY_PUSH_TAG,
+          onUpdate: () => editor.focus(),
+        });
+      },
+    }),
+    [],
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      role="textbox"
+      tabIndex={0}
+      aria-multiline={!singleLine}
+      aria-readonly={ready ? undefined : true}
+      contentEditable={ready}
+      suppressContentEditableWarning
+      spellCheck
+      dir="auto"
+      className={cn(
+        "pixel-box w-full min-w-0 border bg-transparent px-2.5 py-2 text-base leading-7 break-words whitespace-pre-wrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm md:leading-7 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
