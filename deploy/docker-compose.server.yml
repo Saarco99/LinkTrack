@@ -5,6 +5,12 @@
 services:
   web:
     ports: !reset []
+    # Only the "last backup" time that scripts/server/backup.sh writes, for
+    # the admin health screen; the backups themselves stay out of reach.
+    environment:
+      BACKUP_STATUS_FILE: /backup-status/last-backup
+    volumes:
+      - /var/lib/linktrack:/backup-status:ro
 
   caddy:
     image: caddy:2-alpine

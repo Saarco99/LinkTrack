@@ -12,6 +12,8 @@ x-app-env: &app-env
   ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
   OWNER_EMAIL: ${OWNER_EMAIL:-}
   STORAGE_LIMIT_MB: ${STORAGE_LIMIT_MB:-1024}
+  # Shown on the admin health screen; scripts/server/update.sh sets it.
+  APP_VERSION: ${APP_VERSION:-}
   LOG_LEVEL: ${LOG_LEVEL:-info}
 
 # The instance mailer. The web app sends account emails (address

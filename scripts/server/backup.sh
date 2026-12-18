@@ -49,5 +49,12 @@ fi
 say "Removing local backups older than $keep_days days"
 find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -exec rm -rf {} +
 
+# When the last backup finished, readable by the web app for the admin health
+# screen (deploy/docker-compose.server.yml mounts only this folder, never the
+# backups, which hold personal data and the .env copy).
+install -d -m 755 /var/lib/linktrack
+date -u +%Y-%m-%dT%H:%M:%SZ >/var/lib/linktrack/last-backup
+chmod 644 /var/lib/linktrack/last-backup
+
 du -sh "$target"
 say "Backup done: $target"

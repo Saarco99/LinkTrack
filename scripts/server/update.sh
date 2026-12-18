@@ -16,6 +16,9 @@ owner="$(stat -c %U "$REPO_DIR")"
 sudo -u "$owner" git -C "$REPO_DIR" pull --ff-only
 
 say "Rebuilding and restarting"
+# The admin health screen shows which code is running.
+APP_VERSION="$(sudo -u "$owner" git -C "$REPO_DIR" rev-parse --short HEAD)"
+export APP_VERSION
 compose up -d --build --remove-orphans
 docker image prune -f >/dev/null
 

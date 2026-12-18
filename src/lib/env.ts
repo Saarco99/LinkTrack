@@ -47,6 +47,10 @@ export const envSchema = z
     UPLOADS_DIR: z.string().default("./data/uploads"),
     // Storage each workspace may use for uploads, in MB. 0 means no limit.
     STORAGE_LIMIT_MB: z.coerce.number().int().min(0).max(10_000_000).default(1024),
+    // Optional, for the admin health screen: the file scripts/server/backup.sh
+    // touches after each backup, and the running code's version.
+    BACKUP_STATUS_FILE: z.string().optional(),
+    APP_VERSION: oneLine.optional(),
     // The instance's own mailbox for account emails (address confirmation,
     // password reset). Optional: without a host, those features stay off.
     SYSTEM_SMTP_HOST: z
