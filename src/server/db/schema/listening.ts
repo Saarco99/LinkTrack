@@ -17,6 +17,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { campaignRecipient, message } from "./campaigns";
 import { timestamps, workspaceIdColumn } from "./columns";
+import { track } from "./library";
+import { workspace } from "./workspace";
 
 export const listenLink = pgTable(
   "listen_link",
@@ -205,4 +207,55 @@ export const feedback = pgTable(
     check("feedback_rating_check", sql`${table.rating} between 1 and 5`),
     check("feedback_comment_length_check", sql`char_length(${table.comment}) <= 2000`),
   ],
+);
+
+/**
+ * The inaudible mark in one person's downloads of one track. It is random, so
+ * a leaked file tells a stranger nothing; only this row says whose copy it
+ * was, and it goes with the link.
+ */
+export const downloadMark = pgTable(
+  "download_mark",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    trackId: uuid().notNull(),
+    /** 16 random bytes as lowercase hex, the form audiowmark takes and gives. */
+    mark: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Null until someone other than the artist downloads the file. */
+    firstDownloadedAt: timestamp({ withTimezone: true }),
+    lastDownloadedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    unique("download_mark_mark_key").on(table.mark),
+    unique("download_mark_listen_link_id_track_id_key").on(table.listenLinkId, table.trackId),
+    foreignKey({
+      name: "download_mark_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "download_mark_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    index("download_mark_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
+    check("download_mark_mark_check", sql`${table.mark} ~ '^[0-9a-f]{32}$'`),
+  ],
+);
+
+/** The secret that hides and reads a workspace's marks, encrypted like other secrets. */
+export const watermarkKey = pgTable(
+  "watermark_key",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    keyEncrypted: text().notNull(),
+    ...timestamps,
+  },
+  (table) => [unique("watermark_key_workspace_id_key").on(table.workspaceId)],
 );
