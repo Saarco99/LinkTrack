@@ -32,6 +32,8 @@ import {
   user,
   workspace,
   workspaceMember,
+  workspacePlanGrant,
+  workspaceSubscription,
   workspaceTrafficDaily,
 } from "@/server/db/schema";
 import { suppressionIndexInput } from "@/server/domain/suppression";
@@ -82,6 +84,25 @@ export async function createChannelAccount(workspaceId: string, credentials: str
       })
       .returning({ id: channelAccount.id }),
   ).id;
+}
+
+/** A bought plan, as a made-up payment company would report it. */
+export async function createSubscription(
+  workspaceId: string,
+  values: Pick<typeof workspaceSubscription.$inferInsert, "plan" | "status"> &
+    Partial<typeof workspaceSubscription.$inferInsert>,
+): Promise<void> {
+  await db()
+    .insert(workspaceSubscription)
+    .values({
+      provider: "fixture",
+      providerCustomerId: `customer-${randomUUID()}`,
+      providerSubscriptionId: `subscription-${randomUUID()}`,
+      currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000),
+      providerUpdatedAt: new Date(),
+      ...values,
+      workspaceId,
+    });
 }
 
 /** Every domain table gets at least one row for the workspace. */
@@ -214,6 +235,10 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(workspaceTrafficDaily)
     .values({ workspaceId, day: "2026-12-18", bytesServed: 1 });
+  await createSubscription(workspaceId, { plan: "pro", status: "active" });
+  await database
+    .insert(workspacePlanGrant)
+    .values({ workspaceId, plan: "pro", note: "Beta tester" });
   return {
     ownerId,
     trackId,

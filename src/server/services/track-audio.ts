@@ -1,5 +1,4 @@
 import "server-only";
-import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
   AUDIO_CONTENT_TYPES,
@@ -20,7 +19,7 @@ import {
   type FilePart,
 } from "@/server/domain/audio-tags";
 import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
-import { storageLimitBytes, uploadRoom } from "@/server/domain/storage-limit";
+import { uploadRoom } from "@/server/domain/storage-limit";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import {
   deleteTrackAudio,
@@ -38,6 +37,7 @@ import {
   uploadSize,
   writeUpload,
 } from "@/server/storage/uploads";
+import { effectivePlan, planStorageLimit } from "./plans";
 
 const log = logger.child({ component: "track-audio" });
 
@@ -46,19 +46,27 @@ export type UploadResult = { ok: true; id: string } | { ok: false; error: Upload
 
 export interface StorageUsage {
   usedBytes: number;
-  /** Null when the instance sets no limit. */
+  /** Null when there is no limit. */
   limitBytes: number | null;
 }
 
-/** The instance's per-workspace storage limit, from STORAGE_LIMIT_MB. */
-export function workspaceStorageLimit(): number | null {
-  return storageLimitBytes(env().STORAGE_LIMIT_MB);
+/**
+ * How many bytes the workspace's plan lets it store, or null for no limit.
+ * Going over it only refuses new uploads: nothing stored is deleted, and it
+ * keeps playing and downloading.
+ */
+export async function workspaceStorageLimit(
+  workspaceId: string,
+  now?: Date,
+  billing?: boolean,
+): Promise<number | null> {
+  return planStorageLimit(await effectivePlan(workspaceId, now, billing));
 }
 
 export async function storageUsage(workspaceId: string): Promise<StorageUsage> {
   return {
     usedBytes: await workspaceUploadBytes(workspaceId),
-    limitBytes: workspaceStorageLimit(),
+    limitBytes: await workspaceStorageLimit(workspaceId),
   };
 }
 
@@ -84,11 +92,13 @@ export async function uploadTrackAudio(
   workspaceId: string,
   trackId: string,
   input: { fileName: string | null; body: ReadableStream<Uint8Array> | null },
-  limitBytes: number | null = workspaceStorageLimit(),
+  storageLimit?: number | null,
 ): Promise<UploadResult> {
   if (!(await trackExists(workspaceId, trackId))) return { ok: false, error: "not_found" };
   if (input.body === null) return { ok: false, error: "empty" };
 
+  const limitBytes =
+    storageLimit === undefined ? await workspaceStorageLimit(workspaceId) : storageLimit;
   const room = uploadRoom({
     limitBytes,
     usedBytes: await workspaceUploadBytes(workspaceId),

@@ -169,6 +169,13 @@
       "when": 1797602247229,
       "tag": "0023_contact_picture_check",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797603222140,
+      "tag": "0024_billing",
+      "breakpoints": true
     }
   ]
 }

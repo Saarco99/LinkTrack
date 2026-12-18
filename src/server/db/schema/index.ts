@@ -9,3 +9,4 @@ export * from "./audit";
 export * from "./digest";
 export * from "./preferences";
 export * from "./admin";
+export * from "./billing";
