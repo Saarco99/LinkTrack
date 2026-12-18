@@ -1,6 +1,6 @@
 # Admin area and paid plans: design
 
-Date: 2026-12-18. Status: approved in conversation, pending the written review.
+Date: 2026-12-18. Status: approved by the maintainer (2026-12-18), with the additions in 5.1, 5.2 and 6.1a.
 
 ## 1. Intent
 
@@ -73,6 +73,9 @@ sending service first. Section 9 records what was agreed so it is not lost.
 - `/admin` requires: signed in, role `admin`, and **two-factor sign-in turned
   on**. An admin without 2FA sees one screen telling them to turn it on.
   Everyone else gets a plain 404 (do not reveal that the area exists).
+- **No separate admin sign-in page** (maintainer decision). Admins sign in
+  on the normal sign-in page; an "Admin" link appears in the app menu only
+  for them.
 - Admin is a platform role, separate from `workspace_member.role`.
 
 ### 5.2 Screens
@@ -85,7 +88,21 @@ All copy through next-intl, same dark pixel style, usable on a phone.
    sent today and 7 days, bounce rate and spam-complaint signals across the
    site, disk used by uploads vs free disk on the server, failed background
    jobs in the last 24 h.
-2. **Users:** search by email or name. Per account: email, created, last
+2. **System health** (maintainer asked for stats and health "and other if
+   needed"): one screen, each line green / amber / red with the number:
+   - database reachable, its size, and the newest applied migration;
+   - worker alive (last heartbeat), jobs waiting, jobs failed in 24 h;
+   - disk: uploads total, free space, warning at 80% used;
+   - audio served this month (bytes streamed and downloaded, from the
+     listening routes), in total and the top 5 workspaces, because this is
+     the biggest running cost (6.1a);
+   - email: sends, bounces and complaint signals in 24 h and 7 days, mail
+     accounts currently failing to connect;
+   - last backup time, when the server's backup folder is visible to the
+     app (env path, optional; hidden otherwise);
+   - app version (git commit) and uptime.
+   Counts only; no artist content.
+3. **Users:** search by email or name. Per account: email, created, last
    sign-in, 2FA on/off, workspace(s), plan and where it came from (paid,
    given by admin, free), storage used / limit, suspended.
    Actions:
@@ -94,10 +111,10 @@ All copy through next-intl, same dark pixel style, usable on a phone.
    - **Remove a given plan.**
    - **Suspend / unsuspend**, with a required reason.
    - **Sign out everywhere.**
-3. **Billing:** subscriptions (status, plan, renews/ends on), recent payments
+4. **Billing:** subscriptions (status, plan, renews/ends on), recent payments
    and refunds as reported by the provider's webhooks. Refunds are done in
    the provider's dashboard (link out); LinkTrack shows the result.
-4. **Audit log:** every admin action and every admin sign-in to `/admin`,
+5. **Audit log:** every admin action and every admin sign-in to `/admin`,
    newest first, filterable by admin and by target.
 
 ### 5.3 Suspension
@@ -136,9 +153,36 @@ rejects UPDATE and DELETE. This is a platform table, so it has no
 | Listening page colours/logo (later) | no | yes | yes |
 | Team seats (later) | 1 | 1 | 3 |
 
-Suggested prices: Pro $7/month, Max $19/month, yearly = 10 months. Prices
+Approved prices: Pro $7/month, Max $19/month, yearly = 10 months (the
+maintainer approved them on condition that they make a profit; see 6.1a). Prices
 live only in the payment provider; LinkTrack shows what the provider returns
 or a configured display string, never a hard-coded price in code.
+
+### 6.1a Cost check (approximate, December 2026; recheck before launch)
+
+Worst case per paying workspace per month, assuming its storage is full.
+Unit costs: Google Cloud balanced disk about $0.10 per GB a month (disk is
+paid for as provisioned), internet traffic about $0.12 per GB, Stripe about
+2.9% + $0.30, plus about 1.5% for cards from abroad and 3.5% if Stripe is
+the legal seller (Managed Payments).
+
+| | Pro $7 | Max $19 |
+|---|---|---|
+| Payment fees (7.9% + $0.30) | $0.85 | $1.80 |
+| Disk, plan storage full | $1.00 (10 GB) | $5.00 (50 GB) |
+| Audio streamed (assumed 10 / 30 GB) | $1.20 | $3.60 |
+| **Cost** | **$3.05** | **$10.40** |
+| **Profit** | **$3.95 (56%)** | **$8.60 (45%)** |
+
+- A Free workspace costs about $0.35 a month (1 GB disk, about 2 GB
+  streamed).
+- Fixed cost: the server, about $15–25 a month. About 7 Pro workspaces
+  cover it. Every 10 Free workspaces cost about the profit of one Pro.
+- Most workspaces will not fill their storage, so real margins are higher.
+  The risk is streaming: uploaded WAV files are large, so a busy workspace
+  that sends WAVs can stream far more than 30 GB. The health screen's "audio
+  served" line exists to catch this early. If it becomes a problem, the
+  follow-up is serving a compressed copy for streaming (not in scope).
 
 The pricing and billing screens show **only entitlements that are live**.
 At launch that is storage; the others appear as their features ship.
