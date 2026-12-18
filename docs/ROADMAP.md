@@ -59,7 +59,7 @@ Also built outside the menu:
 | Work | State |
 |---|---|
 | **Admin area:** overview, system health, users, suspend, log | Done and reviewed, merged 2026-12-18 |
-| **Plans and payments:** Basic / Pro / Max with Stripe (Basic was called Free until 2026-12-18) | Designed and planned, not started ([plan](superpowers/plans/2026-12-18-admin-and-plans.md)) |
+| **Plans and payments:** Basic / Pro / Max (Basic was called Free until 2026-12-18) | Started ([plan](superpowers/plans/2026-12-18-admin-and-plans.md)): plan limits and given plans are built, with no effect while payments are off, and so are the editable legal pages. Taking payments, the pricing page and Upgrade wait for the choice of payment company. |
 | **Public pages:** guide, features, plans, landing links | Done, merged 2026-12-18 |
 | **Launch video** | Waiting for the production data files and three answers |
 

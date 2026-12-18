@@ -3,7 +3,17 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { session, user } from "@/server/db/schema";
 import { PLATFORM_ADMIN_ROLE } from "@/server/domain/admin-access";
+import type { GivenPlanId } from "@/server/domain/plans";
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
+import {
+  getUserForAdmin,
+  searchUsers,
+  type AdminUserDetail,
+  type AdminUserRow,
+} from "@/server/repositories/admin-users";
+import { grantPlan, revokeGrant } from "@/server/repositories/billing";
+import { listWorkspacePlans, type WorkspacePlan } from "./plans";
+import { getActiveMembership } from "./workspaces";
 
 export type GrantAdminResult =
   { ok: true; changed: boolean } | { ok: false; code: "user_not_found" | "ambiguous_email" };
@@ -141,5 +151,113 @@ export async function signOutEverywhere(input: {
       tx,
     );
     return { ok: true, sessionsRevoked: revoked.length } as const;
+  });
+}
+
+export interface AdminWorkspacePlan extends WorkspacePlan {
+  /** Stores more than the limit: new uploads are refused, everything stored keeps working. */
+  overLimit: boolean;
+}
+
+/** Null when the account has no workspace. */
+type WithPlan<Row> = Row & { workspacePlan: AdminWorkspacePlan | null };
+
+async function withPlans<Row extends AdminUserRow>(
+  rows: Row[],
+  now?: Date,
+  billing?: boolean,
+): Promise<WithPlan<Row>[]> {
+  const ids = rows.flatMap((row) => (row.workspaceId === null ? [] : [row.workspaceId]));
+  const plans = await listWorkspacePlans(ids, now, billing);
+  return rows.map((row) => {
+    const plan = row.workspaceId === null ? undefined : plans.get(row.workspaceId);
+    if (!plan) return { ...row, workspacePlan: null };
+    const limit = plan.storageLimitBytes;
+    const overLimit = limit !== null && row.storageBytes > limit;
+    return { ...row, workspacePlan: { ...plan, overLimit } };
+  });
+}
+
+export async function listUsersWithPlans(
+  input: { query?: string; page: number },
+  now?: Date,
+  billing?: boolean,
+): Promise<{ rows: WithPlan<AdminUserRow>[]; hasMore: boolean }> {
+  const { rows, hasMore } = await searchUsers(input);
+  return { rows: await withPlans(rows, now, billing), hasMore };
+}
+
+export async function getUserForAdminWithPlan(
+  userId: string,
+): Promise<WithPlan<AdminUserDetail> | null> {
+  const row = await getUserForAdmin(userId);
+  if (!row) return null;
+  const [detail] = await withPlans([row]);
+  return detail ?? null;
+}
+
+type NoWorkspace = { ok: false; code: "not_found" | "no_workspace" };
+
+async function workspaceOf(
+  userId: string,
+): Promise<{ ok: true; workspaceId: string } | NoWorkspace> {
+  const membership = await getActiveMembership(userId);
+  if (membership) return { ok: true, workspaceId: membership.workspaceId };
+  const [account] = await db().select({ id: user.id }).from(user).where(eq(user.id, userId));
+  return { ok: false, code: account ? "no_workspace" : "not_found" };
+}
+
+/** Gives the account's workspace a plan, in place of one given earlier. */
+export async function givePlan(input: {
+  actorUserId: string;
+  userId: string;
+  plan: GivenPlanId;
+  endsAt: Date | null;
+  note: string;
+}): Promise<{ ok: true } | NoWorkspace> {
+  const target = await workspaceOf(input.userId);
+  if (!target.ok) return target;
+  const { workspaceId } = target;
+  const { plan, endsAt, note, actorUserId } = input;
+  return db().transaction(async (tx) => {
+    if (!(await grantPlan({ workspaceId, plan, endsAt, note, grantedBy: actorUserId }, tx))) {
+      return { ok: false, code: "no_workspace" } as const;
+    }
+    await recordAdminAudit(
+      {
+        actorUserId,
+        action: "plan_granted",
+        targetType: "user",
+        targetId: input.userId,
+        note,
+        details: { plan, workspaceId, ...(endsAt ? { endsAt: endsAt.toISOString() } : {}) },
+      },
+      tx,
+    );
+    return { ok: true } as const;
+  });
+}
+
+export async function removeGivenPlan(input: {
+  actorUserId: string;
+  userId: string;
+}): Promise<{ ok: true } | NoWorkspace | { ok: false; code: "no_grant" }> {
+  const target = await workspaceOf(input.userId);
+  if (!target.ok) return target;
+  const { workspaceId } = target;
+  return db().transaction(async (tx) => {
+    const revoked = await revokeGrant(workspaceId, tx);
+    if (!revoked) return { ok: false, code: "no_grant" } as const;
+    await recordAdminAudit(
+      {
+        actorUserId: input.actorUserId,
+        action: "plan_grant_revoked",
+        targetType: "user",
+        targetId: input.userId,
+        details: { plan: revoked.plan, workspaceId },
+      },
+      tx,
+    );
+    return { ok: true } as const;
   });
 }

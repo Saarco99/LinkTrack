@@ -4,6 +4,7 @@ import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/server/auth/admin";
 import { LEGAL_PAGE_SLUGS } from "@/server/domain/legal-pages";
+import { PLAN_IDS } from "@/server/domain/plans";
 import { listAuditEvents, type AdminAuditRow } from "@/server/repositories/admin-users";
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -11,6 +12,7 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 const legalSlugSchema = z.enum(LEGAL_PAGE_SLUGS);
+const planSchema = z.enum(PLAN_IDS);
 
 export const instant = false;
 
@@ -20,9 +22,10 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
   const target = z.uuid().safeParse(first(params.target));
   const pageNumber = Number(first(params.page));
   const page = Number.isInteger(pageNumber) && pageNumber > 0 ? Math.min(pageNumber, 10_000) : 1;
-  const [t, legalTitles, format, result] = await Promise.all([
+  const [t, legalTitles, plans, format, result] = await Promise.all([
     getTranslations("admin.audit"),
     getTranslations("legalPages.titles"),
+    getTranslations("plans"),
     getFormatter(),
     listAuditEvents({ targetId: target.success ? target.data : undefined, page }),
   ]);
@@ -34,9 +37,18 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
     return search ? `/admin/audit?${search}` : "/admin/audit";
   };
 
-  const targetOf = (row: AdminAuditRow): string | null => {
+  /** What the action was about: a legal page, or a plan and the account it went to. */
+  const subjectOf = (row: AdminAuditRow): string => {
     const slug = legalSlugSchema.safeParse(row.targetType === "legal_page" ? row.targetId : null);
-    return slug.success ? legalTitles(slug.data) : row.targetEmail;
+    const plan = planSchema.safeParse(row.plan);
+    return [
+      slug.success ? legalTitles(slug.data) : null,
+      plan.success ? plans(`${plan.data}.name`) : null,
+      row.targetEmail,
+    ]
+      .filter((part) => part !== null)
+      .map((part) => ` · ${part}`)
+      .join("");
   };
 
   return (
@@ -53,7 +65,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
             <li key={row.id} className="flex min-w-0 flex-col gap-1 pixel-box border bg-card p-3">
               <p className="text-sm break-words">
                 <span className="font-medium">{t(`actions.${row.action}`)}</span>
-                {targetOf(row) ? ` · ${targetOf(row)}` : null}
+                {subjectOf(row)}
               </p>
               <p className="text-xs break-words text-muted-foreground">
                 {t("by", {

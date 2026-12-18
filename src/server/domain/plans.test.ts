@@ -4,6 +4,7 @@ import {
   PLAN_IDS,
   entitlementsFor,
   planRank,
+  planEndOfDay,
   planStanding,
   resolvePlan,
   type PlanInputs,
@@ -128,5 +129,20 @@ describe("planStanding", () => {
       plan: "max",
       source: "paid",
     });
+  });
+});
+
+describe("planEndOfDay", () => {
+  it("keeps a given plan through the whole last day", () => {
+    const endsAt = planEndOfDay("2026-12-31");
+    const on = (moment: string) =>
+      resolvePlan({
+        billingEnabled: true,
+        subscription: null,
+        grant: { plan: "pro", endsAt },
+        now: new Date(moment),
+      });
+    expect(on("2026-12-31T23:59:59Z")).toBe("pro");
+    expect(on("2027-01-01T00:00:00Z")).toBe("basic");
   });
 });

@@ -190,6 +190,13 @@ Then turn on two-step sign-in under **Settings → Security**, and an
 asks you to create a password first. Nobody can become an admin from the
 website itself. To take the role away, add `--revoke` to the same command.
 
+### Giving an artist a plan
+
+Open **Admin → Users**, choose the account, and pick Pro or Max under **Plan**,
+with a reason and, if you like, a last day. LinkTrack cannot take payments yet,
+so a given plan is saved but changes nothing: every account uses
+`STORAGE_LIMIT_MB`.
+
 ### Legal pages
 
 **Admin → Legal pages** holds the site's terms, privacy policy and refund

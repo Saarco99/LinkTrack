@@ -72,6 +72,53 @@ test("an admin suspends an artist, who is signed out and cannot come back", asyn
   await expect(page.getByText("Spam reports from labels")).toBeVisible();
 });
 
+test("an admin gives an artist a plan and takes it back, with no effect while payments are off", async ({
+  page,
+  browser,
+}) => {
+  const artistPage = await (await browser.newContext()).newPage();
+  const artist = await signInAsNewMember(artistPage, { ownWorkspace: true });
+  const artistEmail = await emailOf(artist.userId);
+  const listRow = page.getByRole("listitem").filter({ hasText: artistEmail });
+
+  const { userId } = await signInAsNewMember(page);
+  await setPlatformAccess(userId, { admin: true, twoFactor: true });
+  await page.goto(`/admin/users?q=${artistEmail}`);
+  await expect(listRow.getByText("No plan limits", { exact: true })).toBeVisible();
+  await expect(listRow).toContainText("0 MB of 1 GB");
+  await expect(page.getByText("Payments are off on this server")).toBeVisible();
+
+  await page.getByRole("link", { name: artistEmail }).click();
+  await expect(page.getByText("This has no effect yet.")).toBeVisible();
+  await page.getByLabel("Last day").fill("2020-01-01");
+  await page.getByRole("button", { name: "Give plan" }).click();
+  await expect(page.getByText("This date has passed.")).toBeVisible();
+  await expect(page.getByText("Write why (at least 3 characters).")).toBeVisible();
+
+  await page.getByLabel("Last day").fill("2999-01-31");
+  await page.getByLabel("Why").fill("Beta tester since day one");
+  await page.getByRole("button", { name: "Give plan" }).click();
+  await expect(page.getByText("Given now: Pro, until Jan 31, 2999.")).toBeVisible();
+  await page.goto(`/admin/users?q=${artistEmail}`);
+  await expect(listRow.getByText("Pro · given, no effect yet")).toBeVisible();
+
+  // The artist sees no plan anywhere, and the same storage limit as before.
+  await artistPage.goto("/tracks/new");
+  await artistPage.getByLabel("Title", { exact: true }).fill("Night Drive");
+  await artistPage.getByRole("button", { name: "Create track" }).click();
+  await expect(artistPage.getByText("0 MB of your 1 GB used.")).toBeVisible();
+  await expect(artistPage.getByText(/upgrade|\bPro\b|your plan/i)).toHaveCount(0);
+  await artistPage.context().close();
+
+  await page.getByRole("link", { name: artistEmail }).click();
+  await page.getByRole("button", { name: "Remove given plan" }).click();
+  await expect(page.getByText("Given now:")).toHaveCount(0);
+  await page.getByRole("link", { name: "See this account's history in the log" }).click();
+  await expect(page.getByText(`Plan given · Pro · ${artistEmail}`)).toBeVisible();
+  await expect(page.getByText("Beta tester since day one")).toBeVisible();
+  await expect(page.getByText(`Given plan removed · Pro · ${artistEmail}`)).toBeVisible();
+});
+
 test("taking the role away closes the area on the next page", async ({ page }) => {
   const { userId } = await signInAsNewMember(page);
   await setPlatformAccess(userId, { admin: true, twoFactor: true });
@@ -84,15 +131,16 @@ test("taking the role away closes the area on the next page", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Users" })).toHaveCount(0);
 });
 
-test("the users list fits a phone screen", async ({ page }) => {
+test("the users list and an account fit a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { userId } = await signInAsNewMember(page);
   await setPlatformAccess(userId, { admin: true, twoFactor: true });
-  await page.goto("/admin/users");
-  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-  await page.screenshot({ path: "test-results/admin-users-phone.png", fullPage: true });
+  for (const path of ["/admin/users", `/admin/users/${userId}`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
 });

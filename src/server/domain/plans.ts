@@ -62,6 +62,15 @@ export interface PlanGrant {
   endsAt: Date | null;
 }
 
+/** The plans an admin can give; Basic is what everyone has anyway. */
+export const GIVEN_PLAN_IDS = ["pro", "max"] as const;
+export type GivenPlanId = (typeof GIVEN_PLAN_IDS)[number];
+
+/** The end date for a plan given through this day (YYYY-MM-DD), in UTC. */
+export function planEndOfDay(day: string): Date {
+  return new Date(`${day}T23:59:59.999Z`);
+}
+
 export interface PlanInputs {
   billingEnabled: boolean;
   subscription: PlanSubscription | null;

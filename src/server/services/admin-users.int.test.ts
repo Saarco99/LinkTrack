@@ -1,9 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { createSubscription, createTrack, createWorkspace } from "@tests/integration/fixtures";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
-import { adminAuditEvent, session, user } from "@/server/db/schema";
+import {
+  adminAuditEvent,
+  session,
+  trackAudio,
+  user,
+  workspace,
+  workspaceMember,
+} from "@/server/db/schema";
+import { activeGrant } from "@/server/repositories/billing";
 
 // Open sign-up without a mailer, for this file only, so a new account can
 // sign in straight away.
@@ -11,7 +20,16 @@ Object.assign(process.env, { ALLOW_SIGNUP: "true" });
 const globalForAuth = globalThis as unknown as { linktrackAuth?: Auth };
 delete globalForAuth.linktrackAuth;
 const { getAuth } = await import("@/server/auth/auth");
-const { grantAdmin, signOutEverywhere, suspendUser, unsuspendUser } = await import("./admin-users");
+const {
+  getUserForAdminWithPlan,
+  givePlan,
+  grantAdmin,
+  listUsersWithPlans,
+  removeGivenPlan,
+  signOutEverywhere,
+  suspendUser,
+  unsuspendUser,
+} = await import("./admin-users");
 
 vi.setConfig({ testTimeout: 30_000 });
 const PASSWORD = "correct horse battery staple";
@@ -181,5 +199,171 @@ describe("suspension", () => {
     });
     expect(await sessionCount(artist.id)).toBe(0);
     expect((await auditFor(artist.id)).map((event) => event.action)).toEqual(["user_signed_out"]);
+  });
+});
+
+describe("given plans", () => {
+  const GB = 1024 ** 3;
+
+  async function artistWithWorkspace() {
+    const artist = await createUser();
+    const workspaceId = await createWorkspace();
+    await db().insert(workspaceMember).values({ workspaceId, userId: artist.id, role: "owner" });
+    return { ...artist, workspaceId };
+  }
+
+  async function rowOf(email: string, billing?: boolean) {
+    const { rows } = await listUsersWithPlans({ query: email, page: 1 }, new Date(), billing);
+    expect(rows).toHaveLength(1);
+    return rows[0];
+  }
+
+  it("gives a plan with its reason in the log, and takes it back", async () => {
+    const admin = await createUser();
+    const artist = await artistWithWorkspace();
+    const endsAt = new Date(Date.now() + 30 * 86_400_000);
+
+    expect(
+      await givePlan({
+        actorUserId: admin.id,
+        userId: artist.id,
+        plan: "pro",
+        endsAt,
+        note: "Beta tester",
+      }),
+    ).toEqual({ ok: true });
+    expect(await activeGrant(artist.workspaceId)).toEqual({
+      plan: "pro",
+      endsAt,
+      note: "Beta tester",
+    });
+    expect(await removeGivenPlan({ actorUserId: admin.id, userId: artist.id })).toEqual({
+      ok: true,
+    });
+    expect(await activeGrant(artist.workspaceId)).toBeNull();
+    expect(await removeGivenPlan({ actorUserId: admin.id, userId: artist.id })).toEqual({
+      ok: false,
+      code: "no_grant",
+    });
+
+    const events = await db()
+      .select({
+        action: adminAuditEvent.action,
+        note: adminAuditEvent.note,
+        actor: adminAuditEvent.actorUserId,
+        details: adminAuditEvent.details,
+      })
+      .from(adminAuditEvent)
+      .where(eq(adminAuditEvent.targetId, artist.id))
+      .orderBy(adminAuditEvent.createdAt);
+    expect(events).toEqual([
+      {
+        action: "plan_granted",
+        note: "Beta tester",
+        actor: admin.id,
+        details: {
+          plan: "pro",
+          workspaceId: artist.workspaceId,
+          endsAt: endsAt.toISOString(),
+        },
+      },
+      {
+        action: "plan_grant_revoked",
+        note: null,
+        actor: admin.id,
+        details: { plan: "pro", workspaceId: artist.workspaceId },
+      },
+    ]);
+  });
+
+  it("refuses an unknown account and one without a workspace, and logs nothing", async () => {
+    const admin = await createUser();
+    const loner = await createUser();
+    const plan = { actorUserId: admin.id, plan: "max", endsAt: null, note: "Friend" } as const;
+    expect(await givePlan({ ...plan, userId: randomUUID() })).toEqual({
+      ok: false,
+      code: "not_found",
+    });
+    expect(await givePlan({ ...plan, userId: loner.id })).toEqual({
+      ok: false,
+      code: "no_workspace",
+    });
+    expect(await auditFor(loner.id)).toEqual([]);
+  });
+
+  it("shows every account as unlimited while billing is off, with the given plan beside it", async () => {
+    const admin = await createUser();
+    const artist = await artistWithWorkspace();
+    expect(await rowOf(artist.email)).toMatchObject({
+      workspacePlan: {
+        plan: "unlimited",
+        source: "unlimited",
+        grant: null,
+        storageLimitBytes: GB,
+        overLimit: false,
+      },
+    });
+    await givePlan({
+      actorUserId: admin.id,
+      userId: artist.id,
+      plan: "max",
+      endsAt: null,
+      note: "Friend",
+    });
+    const expected = {
+      plan: "unlimited",
+      grant: { plan: "max", endsAt: null },
+      storageLimitBytes: GB,
+    };
+    expect((await rowOf(artist.email))?.workspacePlan).toMatchObject(expected);
+    expect((await getUserForAdminWithPlan(artist.id))?.workspacePlan).toMatchObject(expected);
+  });
+
+  it("shows each plan and where it came from once billing is on", async () => {
+    const admin = await createUser();
+    const artist = await artistWithWorkspace();
+    expect((await rowOf(artist.email, true))?.workspacePlan).toMatchObject({
+      plan: "basic",
+      source: "basic",
+    });
+    await createSubscription(artist.workspaceId, { plan: "pro", status: "active" });
+    expect((await rowOf(artist.email, true))?.workspacePlan).toMatchObject({
+      plan: "pro",
+      source: "paid",
+      storageLimitBytes: 10 * GB,
+    });
+    await givePlan({
+      actorUserId: admin.id,
+      userId: artist.id,
+      plan: "max",
+      endsAt: null,
+      note: "Friend",
+    });
+    expect((await rowOf(artist.email, true))?.workspacePlan).toMatchObject({
+      plan: "max",
+      source: "given",
+      storageLimitBytes: 50 * GB,
+    });
+  });
+
+  it("marks a workspace that stores more than its limit", async () => {
+    const artist = await artistWithWorkspace();
+    await db()
+      .insert(trackAudio)
+      .values({
+        workspaceId: artist.workspaceId,
+        trackId: await createTrack(artist.workspaceId),
+        storageKey: `${artist.workspaceId}/${randomUUID()}.wav`,
+        originalName: "long-set.wav",
+        contentType: "audio/wav",
+        sizeBytes: GB + 1,
+      });
+    expect((await rowOf(artist.email))?.workspacePlan?.overLimit).toBe(true);
+  });
+
+  it("lists an account whose workspace is gone", async () => {
+    const artist = await artistWithWorkspace();
+    await db().delete(workspace).where(eq(workspace.id, artist.workspaceId));
+    expect((await rowOf(artist.email))?.workspacePlan).toBeNull();
   });
 });

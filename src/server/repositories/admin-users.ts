@@ -134,6 +134,8 @@ export interface AdminAuditRow {
   targetType: string;
   targetId: string | null;
   targetEmail: string | null;
+  /** The plan that was given or taken back; null for other actions. */
+  plan: string | null;
   note: string | null;
 }
 
@@ -153,6 +155,7 @@ export async function listAuditEvents(input: {
       targetType: adminAuditEvent.targetType,
       targetId: adminAuditEvent.targetId,
       targetEmail: target.email,
+      plan: sql<string | null>`${adminAuditEvent.details}->>'plan'`,
       note: adminAuditEvent.note,
     })
     .from(adminAuditEvent)

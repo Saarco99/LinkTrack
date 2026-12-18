@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
-import { searchUsers } from "@/server/repositories/admin-users";
+import { listUsersWithPlans } from "@/server/services/admin-users";
+import { billingEnabled } from "@/server/services/plans";
+import { PlanBadges } from "../plan-badges";
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -35,8 +37,14 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   const [t, format, result] = await Promise.all([
     getTranslations("admin.users"),
     getFormatter(),
-    searchUsers({ query, page }),
+    listUsersWithPlans({ query, page }),
   ]);
+
+  const storageLabel = ({ storageBytes, workspacePlan }: (typeof result.rows)[number]) => {
+    const limit = workspacePlan?.storageLimitBytes ?? null;
+    const used = byteSizeLabel(storageBytes);
+    return limit === null ? used : t("usedOf", { used, limit: byteSizeLabel(limit) });
+  };
 
   return (
     <section aria-labelledby="users-heading" className="flex flex-col gap-4">
@@ -50,6 +58,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         </div>
         <Button type="submit">{t("searchButton")}</Button>
       </form>
+
+      {billingEnabled() ? null : (
+        <p className="max-w-prose text-sm text-muted-foreground">{t("billingOff")}</p>
+      )}
 
       {result.rows.length === 0 ? (
         <p className="text-muted-foreground">{t("none")}</p>
@@ -67,15 +79,16 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                 >
                   {row.email}
                 </Link>
-                <p className="truncate text-sm text-muted-foreground">
+                <p className="text-sm wrap-anywhere text-muted-foreground">
                   {t("rowLine", {
                     name: row.name,
                     joined: format.dateTime(row.createdAt, { dateStyle: "medium" }),
-                    storage: byteSizeLabel(row.storageBytes),
+                    storage: storageLabel(row),
                   })}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {row.workspacePlan ? <PlanBadges workspacePlan={row.workspacePlan} /> : null}
                 {row.suspendedAt ? <Badge variant="destructive">{t("suspended")}</Badge> : null}
                 {row.twoFactorEnabled ? <Badge variant="success">{t("twoFactor")}</Badge> : null}
               </div>

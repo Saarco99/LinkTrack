@@ -2340,7 +2340,9 @@
       "suspended": "Suspended",
       "twoFactor": "2-step on",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "billingOff": "Payments are off on this server, so no account has plan limits: nothing is locked, and only the server’s own storage limit counts. A plan you give is saved, but has no effect yet.",
+      "usedOf": "{used} of {limit}"
     },
     "user": {
       "back": "All users",
@@ -2375,6 +2377,42 @@
         "reason_too_long": "Keep the reason under 500 characters.",
         "self": "You cannot suspend your own account.",
         "already": "This account is already suspended.",
+        "not_found": "This account no longer exists.",
+        "unknown": "Something went wrong. Try again."
+      },
+      "usedOf": "{used} of {limit}"
+    },
+    "plan": {
+      "heading": "Plan",
+      "explain": "Give this artist a bigger plan for free. It counts for their whole workspace and takes the place of a plan given before.",
+      "billingOff": "This has no effect yet. Payments are off on this server, so no account has plan limits: everyone uses the server’s own storage limit. A plan you give now is saved and starts to count when payments are turned on.",
+      "unlimited": "No plan limits",
+      "paid": "{plan} · paid",
+      "given": "{plan} · given",
+      "waiting": "{plan} · given, no effect yet",
+      "overLimit": "Over the limit",
+      "option": "{plan} ({storage})",
+      "plan": "Plan to give",
+      "endsAt": "Last day",
+      "endsAtHint": "Leave empty for no end date.",
+      "note": "Why",
+      "noteHint": "For example “beta tester”. Kept in the log. The artist does not see it.",
+      "give": "Give plan",
+      "saved": "Plan given.",
+      "remove": "Remove given plan",
+      "current": {
+        "forever": "Given now: {plan}, with no end date.",
+        "until": "Given now: {plan}, until {date}.",
+        "ended": "The given {plan} plan ended on {date}.",
+        "note": "Why: {note}"
+      },
+      "errors": {
+        "plan_required": "Choose a plan.",
+        "note_required": "Write why (at least 3 characters).",
+        "note_too_long": "Keep it under 200 characters.",
+        "end_invalid": "Enter a real date.",
+        "end_in_past": "This date has passed. Choose today or later.",
+        "no_workspace": "This account has no workspace, so it cannot get a plan.",
         "not_found": "This account no longer exists.",
         "unknown": "Something went wrong. Try again."
       }

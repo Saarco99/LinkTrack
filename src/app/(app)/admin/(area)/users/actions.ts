@@ -2,9 +2,16 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import type { FormState } from "@/lib/form";
+import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireAdmin } from "@/server/auth/admin";
-import { signOutEverywhere, suspendUser, unsuspendUser } from "@/server/services/admin-users";
+import { GIVEN_PLAN_IDS, planEndOfDay } from "@/server/domain/plans";
+import {
+  givePlan,
+  removeGivenPlan,
+  signOutEverywhere,
+  suspendUser,
+  unsuspendUser,
+} from "@/server/services/admin-users";
 
 const userIdSchema = z.uuid();
 const reasonSchema = z
@@ -12,6 +19,19 @@ const reasonSchema = z
   .trim()
   .min(3, { error: "reason_required" })
   .max(500, { error: "reason_too_long" });
+
+const grantSchema = z.object({
+  plan: z.enum(GIVEN_PLAN_IDS, { error: "plan_required" }),
+  endsAt: z.iso
+    .date({ error: "end_invalid" })
+    .transform(planEndOfDay)
+    .refine((endsAt) => endsAt > new Date(), { error: "end_in_past" })
+    .optional(),
+  note: z
+    .string({ error: "note_required" })
+    .min(3, { error: "note_required" })
+    .max(200, { error: "note_too_long" }),
+});
 
 export async function suspendUserAction(
   userId: string,
@@ -50,5 +70,39 @@ export async function signOutEverywhereAction(userId: string): Promise<void> {
   const id = userIdSchema.safeParse(userId);
   if (!id.success) return;
   await signOutEverywhere({ actorUserId: user.id, userId: id.data });
+  refresh();
+}
+
+export async function grantPlanAction(
+  userId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user } = await requireAdmin();
+  const { values, input } = readForm(formData, ["plan", "endsAt", "note"]);
+  const id = userIdSchema.safeParse(userId);
+  if (!id.success) return { status: "error", values, fieldErrors: {}, formError: "not_found" };
+  const grant = grantSchema.safeParse(input);
+  if (!grant.success) {
+    return { status: "error", values, fieldErrors: fieldErrorsOf(grant.error) };
+  }
+  const { plan, endsAt, note } = grant.data;
+  const result = await givePlan({
+    actorUserId: user.id,
+    userId: id.data,
+    plan,
+    endsAt: endsAt ?? null,
+    note,
+  });
+  if (!result.ok) return { status: "error", values, fieldErrors: {}, formError: result.code };
+  refresh();
+  return { status: "saved" };
+}
+
+export async function revokePlanAction(userId: string): Promise<void> {
+  const { user } = await requireAdmin();
+  const id = userIdSchema.safeParse(userId);
+  if (!id.success) return;
+  await removeGivenPlan({ actorUserId: user.id, userId: id.data });
   refresh();
 }

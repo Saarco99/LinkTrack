@@ -292,6 +292,8 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 
 7. **Visual style (2026-12-15).** Retro pixel look, dark first: orange primary, neon purple second colour, neon green for good news. Geist Pixel only for display text (titles, buttons, labels, numbers), Geist Sans for reading and typing. The first logo (four bars on an orange tile) stays.
 
+8. **Plans (2026-12-18, partly built).** Basic 1 GB, Pro 10 GB, Max 50 GB of upload storage; limits are code (`src/server/domain/plans.ts`), not settings. A workspace's plan is the higher of a paid one and one given by a site admin. Billing is off everywhere until a payment company is chosen, and then every workspace is `unlimited`: nothing is locked and storage follows `STORAGE_LIMIT_MB`. Over the limit only refuses new uploads; nothing is deleted and stored tracks keep playing. Plans never change sending pace or daily caps. Design: `docs/superpowers/specs/2026-12-18-admin-and-plans-design.md`.
+
 ### 10.2 Still open
 
 1. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch. Found 2026-12-18: a Shopify link-tracking app is also called LinkTrack, and LinkTrackr is a link-cloaking product. `linktrack.app` had no registration record that day; the maintainer wants it.
