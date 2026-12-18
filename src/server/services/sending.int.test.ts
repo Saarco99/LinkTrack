@@ -23,6 +23,7 @@ import {
   track,
   user,
   workspace,
+  workspaceMember,
 } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { STUCK_SENDING_MS } from "@/server/domain/sending";
@@ -38,6 +39,7 @@ import {
 import { createContact } from "@/server/repositories/contacts";
 import { recordManualReply } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
+import { suspendUser, unsuspendUser } from "./admin-users";
 import { openListenLink } from "./listening";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
 import { findNotContactable, recordOptOut } from "./suppression";
@@ -69,6 +71,7 @@ async function setup(options: { dailyCap?: number; people?: number } = {}) {
     .values({ name: "Nova Lights", email: `owner-${randomUUID()}@example.com` })
     .returning({ id: user.id });
   if (!owner) throw new Error("no user");
+  await db().insert(workspaceMember).values({ workspaceId, userId: owner.id, role: "owner" });
   await saveArtistProfile(workspaceId, {
     displayName: "Nova Lights",
     bio: undefined,
@@ -238,6 +241,40 @@ describe("sending approved email", () => {
     expect(outgoing?.body).toMatch(/\/l\/[A-Za-z0-9_-]{22}/);
     expect(outgoing?.body).not.toContain("Not for you? Let me know here:");
     expect(outgoing?.body).not.toContain("/opt-out");
+  });
+
+  it("holds queued email while the owner is suspended and sends it after", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup({ people: 2 });
+    const [admin] = await db()
+      .insert(user)
+      .values({ name: "Ada Admin", email: `admin-${randomUUID()}@example.com` })
+      .returning({ id: user.id });
+    if (!admin) throw new Error("no admin");
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const { deps, sent, advance } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+
+    expect(await suspendUser({ actorUserId: admin.id, userId, reason: "Spam reports" })).toEqual({
+      ok: true,
+    });
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "paused" });
+    expect(await listAccountsWithWork()).not.toContainEqual({ workspaceId, accountId });
+    const queued = await db()
+      .select({ state: message.state })
+      .from(message)
+      .where(eq(message.workspaceId, workspaceId));
+    expect(queued.map((row) => row.state)).toEqual(["queued", "queued"]);
+    expect(sent).toHaveLength(0);
+
+    expect(await unsuspendUser({ actorUserId: admin.id, userId })).toEqual({ ok: true });
+    expect(await listAccountsWithWork()).toContainEqual({ workspaceId, accountId });
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    const token = /\/l\/([A-Za-z0-9_-]{22})/.exec(sent[0]?.body ?? "")?.[1];
+    if (!token) throw new Error("no token in the sent email");
+
+    // Recipients are not punished: links already sent keep working.
+    await suspendUser({ actorUserId: admin.id, userId, reason: "Spam reports" });
+    advance(60_000);
+    expect(await openListenLink(token, new Date("2026-12-16T09:05:00Z"))).not.toBeNull();
   });
 
   it("waits for the pace gap between two emails", async () => {

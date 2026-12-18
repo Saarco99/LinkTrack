@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lt, not, sql } from "drizzle-orm";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
@@ -17,6 +17,7 @@ import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable } from "@/server/services/suppression";
 import { addressBounced, recordBounce } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
+import { isWorkspaceSuspended, workspaceSuspendedCondition } from "./platform-access";
 import { storeListenToken } from "./listen-links";
 import { applyMessageTransition, type Executor } from "./messages";
 
@@ -34,7 +35,14 @@ export async function listAccountsWithWork(): Promise<AccountWithWork[]> {
   const rows = await db()
     .selectDistinct({ workspaceId: message.workspaceId, accountId: message.channelAccountId })
     .from(message)
-    .where(and(inArray(message.state, ["queued", "sending"]), isNotNull(message.channelAccountId)));
+    .where(
+      and(
+        inArray(message.state, ["queued", "sending"]),
+        isNotNull(message.channelAccountId),
+        // A suspended owner's email waits; it is picked up again after unsuspend.
+        not(workspaceSuspendedCondition(message.workspaceId)),
+      ),
+    );
   return rows.flatMap((row) =>
     row.accountId ? [{ workspaceId: row.workspaceId, accountId: row.accountId }] : [],
   );
@@ -96,6 +104,7 @@ export async function claimNextEmail(
       .for("update", { skipLocked: true });
     if (!account) return { kind: "busy" };
     if (account.status !== "active") return { kind: "paused" };
+    if (await isWorkspaceSuspended(workspaceId, tx)) return { kind: "paused" };
 
     await failStuckAttempts(tx, workspaceId, accountId, now);
 

@@ -148,11 +148,16 @@ function createAuth() {
       session: {
         create: {
           before: async (session, context) => {
-            if (!google) return;
             const [owner] = await db()
-              .select({ twoFactorEnabled: schema.user.twoFactorEnabled })
+              .select({
+                twoFactorEnabled: schema.user.twoFactorEnabled,
+                suspendedAt: schema.user.suspendedAt,
+              })
               .from(schema.user)
               .where(eq(schema.user.id, session.userId));
+            // A suspended account gets no session by any sign-in method.
+            if (owner?.suspendedAt) return false;
+            if (!google) return;
             const refused = refusesProviderSession({
               path: context?.path,
               twoFactorEnabled: owner?.twoFactorEnabled ?? false,
