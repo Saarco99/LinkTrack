@@ -58,9 +58,9 @@ Also built outside the menu:
 
 | Work | State |
 |---|---|
-| **Admin area:** overview, system health, users, suspend, log | Code done, final tests running (`feat/admin-area`) |
+| **Admin area:** overview, system health, users, suspend, log | Done and reviewed, merged 2026-12-18 |
 | **Plans and payments:** Free / Pro / Max with Stripe | Designed and planned, not started ([plan](superpowers/plans/2026-12-18-admin-and-plans.md)) |
-| **Public pages:** guide, features, plans, landing links | Done on `feat/landing-guide`, not merged |
+| **Public pages:** guide, features, plans, landing links | Done, merged 2026-12-18 |
 | **Launch video** | Waiting for the production data files and three answers |
 
 ## 3. Ruled out
@@ -117,8 +117,8 @@ Do these before inviting artists to rely on the hosted site. Items marked
    - WHY_LINKTRACK.md still calls the send queue and reports "planned";
    - FEATURE_IDEAS.md checkboxes don't match the code (this roadmap
      replaces them as the status record).
-10. **Copilot's security fixes:** headers on app pages and HSTS (in progress,
-    `fix/copilot-findings`).
+10. **Copilot's security fixes:** headers on app pages and HSTS (done,
+    2026-12-18).
 
 ## 5. Next: after a small pilot
 
