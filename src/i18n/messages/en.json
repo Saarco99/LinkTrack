@@ -1810,6 +1810,7 @@
         "opted_out": "Opted out: this message cannot be approved.",
         "do_not_contact": "Marked do not contact: this message cannot be approved."
       },
+      "optedOutBadge": "Opted out",
       "markSent": "It’s in my Sent folder",
       "markSentNamed": "The message to {name} is in my Sent folder",
       "sending": {
@@ -2882,5 +2883,51 @@
     "rated": "Rated {rating} / 5",
     "consentNote": "Names and quotes appear only for people who agreed to be credited. This page has no trackers.",
     "print": "Print or save as PDF"
+  },
+  "sampleData": {
+    "badge": "Sample",
+    "banner": {
+      "title": "You’re looking at sample data",
+      "description": "The track, people and campaign marked Sample are made up, so you can see how LinkTrack works. Nothing is ever sent to them. Remove them whenever you like: your own tracks and contacts stay.",
+      "remove": "Remove sample data",
+      "removing": "Removing…"
+    },
+    "card": {
+      "heading": "See it with sample data",
+      "description": "Not ready to add your own track yet? Fill LinkTrack with a made-up track, 8 made-up people and one finished campaign, to see Home, the Sent page and a campaign report working. Nothing is sent, and one click removes it all.",
+      "add": "Show me sample data",
+      "adding": "Adding sample data…"
+    },
+    "errors": {
+      "not_empty": "Sample data can only be added before your first track or campaign.",
+      "already_added": "The sample data is already here.",
+      "in_use": "Some of your own data still uses the sample data, so nothing was removed. Take the sample people out of your own campaigns and try again."
+    },
+    "campaign": {
+      "title": "This is a sample campaign",
+      "description": "It shows what a finished campaign looks like. The people in it are made up: it can’t be changed, run again or sent."
+    },
+    "track": {
+      "title": "This is a sample track",
+      "description": "It has no audio, and it can’t be changed or sent. Add your own track to play it here and send it."
+    },
+    "contact": {
+      "title": "This is a made-up person",
+      "description": "Sample contacts can’t be changed or added to a campaign, and they never get a message."
+    },
+    "content": {
+      "trackTitle": "Night Signal",
+      "trackVersion": "Original Mix",
+      "genre": "Melodic techno",
+      "trackNotes": "A made-up track for the sample data.",
+      "campaignName": "Night Signal: first listeners",
+      "subject": "New track for you: {track}",
+      "body": "Hi {firstName},\n\nI just finished a new track and you’re one of the first people to hear it. Here’s your private link:\n\n{listenLink}\n\nI’d love to know what you think.\n\n{artist}",
+      "comments": {
+        "mara": "Big energy without being cheesy. The break around 3:10 is perfect, I’m playing it this weekend.",
+        "theo": "Strong groove. Could the intro be 16 bars shorter for a label edit?"
+      },
+      "replySnippet": "Thanks for sending this! Can I get a WAV for my set on Saturday?"
+    }
   }
 }

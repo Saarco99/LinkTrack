@@ -73,8 +73,11 @@ const eligibleToDraft = (executor: Executor, now: Date) =>
     sql`coalesce(${campaignRecipient.followUpAt}, ${defaultDueAt}) >= ${defaultDueAt}`,
     ne(campaign.status, "cancelled"),
     isNull(campaign.archivedAt),
+    // Sample data never gets a follow-up: it is fictional and never sent.
+    eq(campaign.isSample, false),
     isNull(contact.archivedAt),
     eq(contact.doNotContact, false),
+    eq(contact.isSample, false),
     // Only email is held back by an address that does not exist.
     sql`not (${campaignRecipient.channel} = 'email' and ${contact.emailBouncedAt} is not null)`,
     sql`btrim(${contact.name}) <> ''`,

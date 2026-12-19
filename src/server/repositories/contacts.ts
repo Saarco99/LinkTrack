@@ -43,6 +43,7 @@ export interface ContactSummary {
   tier: "A" | "B" | "C" | null;
   doNotContact: boolean;
   lastContactedAt: Date | null;
+  isSample: boolean;
 }
 
 export interface ContactDetails extends Omit<
@@ -56,6 +57,7 @@ export interface ContactDetails extends Omit<
   emailBouncedAt: Date | null;
   archivedAt: Date | null;
   createdAt: Date;
+  isSample: boolean;
 }
 
 /**
@@ -200,6 +202,7 @@ export async function listContacts(
       tier: contact.tier,
       doNotContact: contact.doNotContact,
       lastContactedAt: contact.lastContactedAt,
+      isSample: contact.isSample,
     })
     .from(contact)
     .where(and(...conditions))
@@ -262,6 +265,7 @@ export async function getContact(
       emailBouncedAt: contact.emailBouncedAt,
       archivedAt: contact.archivedAt,
       createdAt: contact.createdAt,
+      isSample: contact.isSample,
     })
     .from(contact)
     .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
@@ -300,7 +304,14 @@ export async function updateContact(
         emailBouncedAt: sql`case when ${contact.emailNormalized} is not distinct from ${input.emailNormalized} then ${contact.emailBouncedAt} end`,
         updatedAt: new Date(),
       })
-      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+      // Sample rows are read-only: a real person typed over one would go with the sample data.
+      .where(
+        and(
+          eq(contact.workspaceId, workspaceId),
+          eq(contact.id, contactId),
+          eq(contact.isSample, false),
+        ),
+      )
       .returning({ id: contact.id });
     return row ? { ok: true, id: row.id } : { ok: false, error: "not_found" };
   } catch (error) {

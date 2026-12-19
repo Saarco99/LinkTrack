@@ -5,7 +5,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { ContactAvatar } from "@/components/contact-avatar";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
@@ -19,6 +19,7 @@ import { getContact, type ContactDetails } from "@/server/repositories/contacts"
 import { eraseContactAction, setContactArchivedAction, updateContactAction } from "../actions";
 import { ContactForm, type ContactFormValues } from "../contact-form";
 import { contactFormOptions } from "../form-options";
+import { SampleBadge } from "../../sample-data/sample-badge";
 import { EraseContactForm } from "./erase-contact-form";
 
 export default async function ContactPage({
@@ -89,14 +90,18 @@ async function ContactDetail({
                 <span className="text-muted-foreground"> · {contact.alias}</span>
               ) : null}
             </PageTitle>
+            {contact.isSample ? <SampleBadge /> : null}
           </div>
-          <form action={setContactArchivedAction.bind(null, contact.id, !archived)}>
-            <Button type="submit" variant="outline">
-              {archived ? t("unarchive") : t("archive")}
-            </Button>
-          </form>
+          {contact.isSample ? null : (
+            <form action={setContactArchivedAction.bind(null, contact.id, !archived)}>
+              <Button type="submit" variant="outline">
+                {archived ? t("unarchive") : t("archive")}
+              </Button>
+            </form>
+          )}
         </div>
       </div>
+      {contact.isSample ? <SampleContactNotice /> : null}
       {query.merged === "1" ? (
         <Alert role="status">
           <AlertDescription>{t("duplicates.mergedNotice")}</AlertDescription>
@@ -119,15 +124,33 @@ async function ContactDetail({
       ) : null}
       <ListeningSummary warmth={warmth.get(contact.id) ?? NO_WARMTH} />
       <ContactTimeline items={timeline} />
-      <ContactForm
-        action={updateContactAction.bind(null, contact.id)}
-        initial={formValues(contact)}
-        initialAvatarUrl={contact.soundcloudAvatarUrl}
-        options={await contactFormOptions({ timezone: contact.timezone })}
-        mode="edit"
-      />
-      <EraseContactForm action={eraseContactAction.bind(null, contact.id)} name={contact.name} />
+      {/* Read-only: a real person typed over a sample one would go with the sample data. */}
+      {contact.isSample ? null : (
+        <>
+          <ContactForm
+            action={updateContactAction.bind(null, contact.id)}
+            initial={formValues(contact)}
+            initialAvatarUrl={contact.soundcloudAvatarUrl}
+            options={await contactFormOptions({ timezone: contact.timezone })}
+            mode="edit"
+          />
+          <EraseContactForm
+            action={eraseContactAction.bind(null, contact.id)}
+            name={contact.name}
+          />
+        </>
+      )}
     </>
+  );
+}
+
+async function SampleContactNotice() {
+  const t = await getTranslations("sampleData.contact");
+  return (
+    <Alert role="note">
+      <AlertTitle>{t("title")}</AlertTitle>
+      <AlertDescription>{t("description")}</AlertDescription>
+    </Alert>
   );
 }
 

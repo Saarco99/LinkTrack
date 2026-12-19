@@ -28,6 +28,8 @@ export async function contactsWithoutPicture(limit: number): Promise<PictureTarg
         isNull(contact.soundcloudAvatarUrl),
         isNull(contact.soundcloudAvatarCheckedAt),
         isNull(contact.archivedAt),
+        // Sample profiles are fictional: never looked up on SoundCloud.
+        eq(contact.isSample, false),
       ),
     )
     .orderBy(sql`random()`)

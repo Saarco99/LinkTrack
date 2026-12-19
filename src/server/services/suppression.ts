@@ -6,6 +6,7 @@ import { keyring, type Keyring } from "@/server/crypto/keyring";
 import { db, type Database } from "@/server/db/client";
 import {
   auditLog,
+  campaign,
   campaignRecipient,
   contact,
   message,
@@ -48,7 +49,7 @@ export type RecipientContactability =
 
 /** `db()` or a Drizzle transaction, so a caller can check inside its own transaction. */
 export type SuppressionReader = Pick<Database, "select">;
-export type SuppressionWriter = Pick<Database, "select" | "insert">;
+export type SuppressionWriter = Pick<Database, "select" | "insert" | "update">;
 type Writer = SuppressionWriter;
 
 export interface SuppressionOptions {
@@ -177,9 +178,18 @@ async function recipientTarget(
       channel: campaignRecipient.channel,
       contactId: contact.id,
       doNotContact: contact.doNotContact,
+      contactIsSample: contact.isSample,
+      campaignIsSample: campaign.isSample,
       ...identifierColumns,
     })
     .from(campaignRecipient)
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
     .leftJoin(
       contact,
       and(
@@ -210,7 +220,9 @@ async function recipientTarget(
     );
   return {
     contactId: row.contactId,
-    doNotContact: row.doNotContact ?? false,
+    // Sample data is fictional: nothing ever goes to it, on any channel.
+    doNotContact:
+      (row.doNotContact ?? false) || (row.contactIsSample ?? false) || row.campaignIsSample,
     identifiers: uniqueIdentifiers([
       ...contactSuppressionIdentifiers(row),
       ...delivered.flatMap(({ toAddress }) => {
@@ -240,6 +252,26 @@ export async function suppressIdentifiers(
     candidates: indexCandidates(workspaceId, identifier, ring),
   }));
   const existing = await matchingIndexes(writer, workspaceId, indexed);
+  const [owner] = await writer
+    .select({ isSample: contact.isSample })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+  // An opt-out recorded on a sample contact is sample data too, and goes with it.
+  const isSample = owner?.isSample ?? false;
+  if (existing.size > 0 && !isSample) {
+    // A real opt-out of a value the sample data also opted out: it is real
+    // now, so removing the sample data must keep it.
+    await writer
+      .update(suppression)
+      .set({ isSample: false })
+      .where(
+        and(
+          eq(suppression.workspaceId, workspaceId),
+          eq(suppression.isSample, true),
+          inArray(suppression.valueHmac, [...existing]),
+        ),
+      );
+  }
   const missing = indexed.filter(
     (identifier) => !identifier.candidates.some((candidate) => existing.has(candidate)),
   );
@@ -252,6 +284,7 @@ export async function suppressIdentifiers(
         workspaceId,
         channel: identifier.channel,
         source: input.source,
+        isSample,
         valueEncrypted: encrypt("suppression", identifier.value, ring),
         valueHmac: blindIndex(
           "suppression",
@@ -364,7 +397,12 @@ export async function findNotContactable(
   const reasons = new Map<string, NotContactableReason>();
   for (let start = 0; start < ids.length; start += LOOKUP_BATCH_SIZE) {
     const rows = await tx
-      .select({ id: contact.id, doNotContact: contact.doNotContact, ...identifierColumns })
+      .select({
+        id: contact.id,
+        doNotContact: contact.doNotContact,
+        isSample: contact.isSample,
+        ...identifierColumns,
+      })
       .from(contact)
       .where(
         and(
@@ -377,7 +415,8 @@ export async function findNotContactable(
       workspaceId,
       rows.map((row) => ({
         key: row.id,
-        doNotContact: row.doNotContact,
+        // A sample contact is fictional and never messaged.
+        doNotContact: row.doNotContact || row.isSample,
         identifiers: contactSuppressionIdentifiers(row),
       })),
       ring,

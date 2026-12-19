@@ -10,6 +10,7 @@ import { listCampaigns } from "@/server/repositories/campaigns";
 import { CopyCampaign } from "./copy-campaign";
 import { trackLabel } from "./labels";
 import { StateCounts } from "./state-counts";
+import { SampleBadge } from "../sample-data/sample-badge";
 
 export default async function CampaignsPage() {
   const t = await getTranslations();
@@ -58,9 +59,10 @@ async function CampaignList() {
               >
                 {campaign.name}
               </Link>
-              <Badge variant="outline" className="shrink-0">
-                {t(`status.${campaign.status}`)}
-              </Badge>
+              <div className="flex shrink-0 gap-1">
+                {campaign.isSample ? <SampleBadge /> : null}
+                <Badge variant="outline">{t(`status.${campaign.status}`)}</Badge>
+              </div>
             </div>
             <p className="text-sm text-muted-foreground">
               {t("cardMeta", {
@@ -73,9 +75,11 @@ async function CampaignList() {
             ) : (
               <StateCounts states={campaign.states} />
             )}
-            <div>
-              <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
-            </div>
+            {campaign.isSample ? null : (
+              <div>
+                <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -110,6 +114,11 @@ async function CampaignList() {
                   <Badge variant="outline" className="ms-2">
                     {t(`status.${campaign.status}`)}
                   </Badge>
+                  {campaign.isSample ? (
+                    <span className="ms-2">
+                      <SampleBadge />
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-4 py-2">
                   {trackLabel(campaign.trackTitle, campaign.trackVersion)}
@@ -125,7 +134,9 @@ async function CampaignList() {
                   {format.dateTime(campaign.createdAt, { dateStyle: "medium" })}
                 </td>
                 <td className="px-4 py-2 text-end">
-                  <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
+                  {campaign.isSample ? null : (
+                    <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
+                  )}
                 </td>
               </tr>
             ))}

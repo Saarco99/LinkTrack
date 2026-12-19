@@ -31,6 +31,7 @@ import {
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
+import { isSampleCampaign, isSampleMessage } from "@/server/repositories/sample-data";
 import { previewCampaignRerun, runCampaignAgain } from "@/server/services/campaign-rerun";
 import { COPY_RECIPIENTS, rerunNoticeParams } from "@/server/domain/campaign-rerun";
 import { sendMessageToSelf } from "@/server/services/message-self-test";
@@ -113,6 +114,10 @@ export async function saveTemplateAction(
   if (!idSchema.safeParse(campaignId).success) {
     return { status: "error", values, fieldErrors: {}, formError: "notFound" };
   }
+  // The sample campaign is finished and read-only.
+  if (await isSampleCampaign(membership.workspaceId, campaignId)) {
+    return { status: "error", values, fieldErrors: {}, formError: "notFound" };
+  }
   const parsed = campaignTemplateSchema.safeParse(input);
   if (!parsed.success) {
     return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
@@ -182,6 +187,9 @@ export async function saveFollowUpScheduleAction(
   const { membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) {
     return { status: "error", reason: "not_found" };
+  }
+  if (await isSampleMessage(membership.workspaceId, messageId)) {
+    return { status: "error", reason: "not_eligible" };
   }
   const localDateTime = localDateTimeSchema.safeParse(formData.get("followUpAt"));
   if (!localDateTime.success) {
@@ -254,6 +262,7 @@ export async function markMessageSentAction(messageId: string): Promise<void> {
 export async function markRepliedAction(messageId: string): Promise<void> {
   const { membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return;
+  if (await isSampleMessage(membership.workspaceId, messageId)) return;
   await recordManualReply(membership.workspaceId, messageId);
   refresh();
 }
@@ -290,6 +299,9 @@ export async function copyCampaignAction(
 ): Promise<RunAgainState> {
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(campaignId).success) return { status: "error", reason: "not_found" };
+  if (await isSampleCampaign(membership.workspaceId, campaignId)) {
+    return { status: "error", reason: "not_found" };
+  }
   const choice = copyFormSchema.safeParse({
     trackId: formData.get("trackId"),
     recipients: formData.get("recipients"),
@@ -314,6 +326,10 @@ export async function copyCampaignAction(
 export async function sendMessageToSelfAction(messageId: string): Promise<SelfTestState> {
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return { status: "error", error: "not_found" };
+  // Sample messages are never sent anywhere, the artist's own inbox included.
+  if (await isSampleMessage(membership.workspaceId, messageId)) {
+    return { status: "error", error: "not_found" };
+  }
   const result = await sendMessageToSelf(
     membership.workspaceId,
     { userId: user.id, email: user.email, name: user.name },

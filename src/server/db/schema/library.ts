@@ -90,6 +90,8 @@ export const track = pgTable(
     highlightSeconds: integer(),
     notes: text(),
     archivedAt: timestamp({ withTimezone: true }),
+    /** Fictional demo data from "See it with sample data"; removed with it, never sent. */
+    isSample: boolean().notNull().default(false),
     ...timestamps,
   },
   (table) => [

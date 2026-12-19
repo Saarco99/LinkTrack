@@ -54,7 +54,10 @@ export async function insertReportLink(
     const [trackRow] = await tx
       .select({ id: track.id })
       .from(track)
-      .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+      // Made-up numbers must never go out as a real report.
+      .where(
+        and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), eq(track.isSample, false)),
+      );
     if (!trackRow) return null;
     const [row] = await tx
       .insert(trackReportLink)

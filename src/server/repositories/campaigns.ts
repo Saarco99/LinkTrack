@@ -79,6 +79,7 @@ export interface CampaignSummary {
   createdAt: Date;
   recipients: number;
   states: Partial<Record<MessageState, number>>;
+  isSample: boolean;
 }
 
 export interface CampaignDetails {
@@ -113,6 +114,8 @@ export interface CampaignDetails {
   mailingAddress: string | null;
   /** The workspace's validated opt-out wording with its link placeholder, or null when turned off. */
   optOutLine: string | null;
+  /** Fictional demo campaign: shown read-only, never changed or sent. */
+  isSample: boolean;
 }
 
 export interface TrackChoice {
@@ -237,6 +240,7 @@ export async function listCampaigns(workspaceId: string): Promise<CampaignSummar
       trackTitle: track.title,
       trackVersion: track.version,
       createdAt: campaign.createdAt,
+      isSample: campaign.isSample,
     })
     .from(campaign)
     .innerJoin(
@@ -302,6 +306,7 @@ export async function getCampaign(
       mailingAddress: workspace.mailingAddress,
       optOutLine: workspace.optOutLine,
       optOutLineEnabled: workspace.optOutLineEnabled,
+      isSample: campaign.isSample,
     })
     .from(campaign)
     .innerJoin(workspace, eq(workspace.id, campaign.workspaceId))
@@ -338,27 +343,36 @@ export async function getCampaign(
 
 export async function listTrackChoices(workspaceId: string): Promise<TrackChoice[]> {
   const database = db();
-  return database
-    .select({
-      id: track.id,
-      title: track.title,
-      version: track.version,
-      hasStream: sql<boolean>`${exists(
-        database
-          .select({ one: sql`1` })
-          .from(trackAsset)
-          .where(
-            and(
-              eq(trackAsset.workspaceId, track.workspaceId),
-              eq(trackAsset.trackId, track.id),
-              eq(trackAsset.isPrimary, true),
+  return (
+    database
+      .select({
+        id: track.id,
+        title: track.title,
+        version: track.version,
+        hasStream: sql<boolean>`${exists(
+          database
+            .select({ one: sql`1` })
+            .from(trackAsset)
+            .where(
+              and(
+                eq(trackAsset.workspaceId, track.workspaceId),
+                eq(trackAsset.trackId, track.id),
+                eq(trackAsset.isPrimary, true),
+              ),
             ),
-          ),
-      )}`,
-    })
-    .from(track)
-    .where(and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt)))
-    .orderBy(asc(sql`lower(${track.title})`));
+        )}`,
+      })
+      .from(track)
+      // The sample track is for looking at only: no campaign can send it.
+      .where(
+        and(
+          eq(track.workspaceId, workspaceId),
+          isNull(track.archivedAt),
+          eq(track.isSample, false),
+        ),
+      )
+      .orderBy(asc(sql`lower(${track.title})`))
+  );
 }
 
 export async function listAccountChoices(workspaceId: string): Promise<AccountChoice[]> {
@@ -393,6 +407,7 @@ export async function createCampaign(
         eq(track.workspaceId, workspaceId),
         eq(track.id, settings.trackId),
         isNull(track.archivedAt),
+        eq(track.isSample, false),
       ),
     );
   if (!trackRow) return { ok: false, field: "trackId" };
@@ -613,7 +628,15 @@ async function selectCandidates(
       emailBounced: sql<boolean>`${contact.emailBouncedAt} is not null`,
     })
     .from(contact)
-    .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt), ...where))
+    // Sample contacts are fictional: they are never offered as recipients.
+    .where(
+      and(
+        eq(contact.workspaceId, workspaceId),
+        isNull(contact.archivedAt),
+        eq(contact.isSample, false),
+        ...where,
+      ),
+    )
     .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
     .limit(CANDIDATE_LIMIT);
   const ids = rows.map((row) => row.contactId);
@@ -728,7 +751,14 @@ export async function addRecipientChannels(
         playLimit: campaign.playLimit,
       })
       .from(campaign)
-      .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
+      .where(
+        and(
+          eq(campaign.workspaceId, workspaceId),
+          eq(campaign.id, campaignId),
+          // The sample campaign is finished and fictional: nobody joins it.
+          eq(campaign.isSample, false),
+        ),
+      )
       .for("update");
     if (!campaignRow) return { added: 0, skipped: unique.length };
 

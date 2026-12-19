@@ -16,6 +16,7 @@ import { contactRoles, type ContactRole } from "@/server/domain/contacts/contact
 import { rankByWarmth, warmContactIds, type Warmth } from "@/server/domain/contacts/warmth";
 import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
+import { SampleBadge } from "../sample-data/sample-badge";
 import {
   listContactGenres,
   listContacts,
@@ -279,6 +280,11 @@ async function ContactName({ contact, warm }: { contact: ContactSummary; warm: b
           <Badge variant="destructive" className="ms-2">
             {t("doNotContactBadge")}
           </Badge>
+        ) : null}
+        {contact.isSample ? (
+          <span className="ms-2">
+            <SampleBadge />
+          </span>
         ) : null}
       </div>
     </div>

@@ -1,0 +1,90 @@
+import { expect, test, type Page } from "@playwright/test";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "./config";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+test.skip(
+  !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
+  "needs the suite's isolated database for a workspace with nothing in it",
+);
+
+const banner = (page: Page) => page.getByRole("region", { name: "You’re looking at sample data" });
+
+async function showSampleData(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Show me sample data" }).click();
+  await expect(banner(page)).toBeVisible();
+}
+
+test("a new artist looks around with sample data, then removes it in one click", async ({
+  page,
+}) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await showSampleData(page);
+
+  // Home: the card is gone, activity shows, and the guide still asks for the artist's own work.
+  await expect(page.getByRole("heading", { name: "See it with sample data" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Latest activity" })).toBeVisible();
+  await expect(page.getByText("0 of 5 steps done")).toBeVisible();
+
+  await page.goto("/sent");
+  await expect(banner(page)).toBeVisible();
+  await expect(page.getByRole("article").filter({ hasText: "Mara Quell" })).toContainText("Sample");
+
+  // The campaign opens on its report, with nothing to approve, test or run again.
+  await page.goto("/campaigns");
+  await page.getByRole("link", { name: "Night Signal: first listeners" }).first().click();
+  await expect(page).toHaveURL(/\/review$/);
+  await expect(page.getByText("This is a sample campaign")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Approve/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Run again/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /replied/i })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: /Juno Achterberg/ })).toContainText("Opted out");
+  await page.goto(page.url().replace("/review", "/recipients"));
+  await expect(page).toHaveURL(/\/review$/);
+
+  await page.goto("/contacts");
+  await page.getByRole("link", { name: "Mara Quell" }).first().click();
+  await expect(page.getByText("This is a made-up person")).toBeVisible();
+  await expect(page.getByText("Listened to the end", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+
+  await page.goto("/tracks");
+  await page.getByRole("link", { name: /Night Signal/ }).click();
+  await expect(page.getByText("This is a sample track")).toBeVisible();
+
+  // The artist's own track lives alongside and survives the removal.
+  await page.goto("/tracks/new");
+  await page.getByLabel("Title").fill("Harbour Lights");
+  await page.getByRole("button", { name: "Create track" }).click();
+  await expect(page.getByRole("heading", { name: "Harbour Lights" })).toBeVisible();
+
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Remove sample data" }).click();
+  await expect(banner(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Latest activity" })).toHaveCount(0);
+  // There is a real track now, so the offer does not come back.
+  await expect(page.getByRole("heading", { name: "See it with sample data" })).toHaveCount(0);
+
+  await page.goto("/tracks");
+  await expect(page.getByRole("link", { name: "Harbour Lights" })).toBeVisible();
+  await expect(page.getByText("Night Signal")).toHaveCount(0);
+  await page.goto("/contacts");
+  await expect(page.getByText("Mara Quell")).toHaveCount(0);
+});
+
+test("says why when the workspace got a track in another tab", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query("insert into track (workspace_id, title) values ($1, 'Harbour Lights')", [
+      workspaceId,
+    ]);
+  } finally {
+    await pool.end();
+  }
+  await page.getByRole("button", { name: "Show me sample data" }).click();
+  await expect(
+    page.getByText("Sample data can only be added before your first track or campaign."),
+  ).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+});

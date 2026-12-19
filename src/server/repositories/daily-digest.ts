@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, countDistinct, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   auditLog,
@@ -13,6 +13,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { DailyDigestActivity } from "@/server/domain/daily-digest";
+import { notSampleLink, notSampleReply } from "./sample-data";
 
 export interface DailyDigestRecipient {
   workspaceId: string;
@@ -161,26 +162,39 @@ export async function getDailyDigestActivity(
           inArray(listenEvent.type, types),
           gte(listenEvent.createdAt, start),
           lt(listenEvent.createdAt, end),
+          notSampleLink(listenSession.listenLinkId),
         ),
       );
-  const [[opened], [soundcloud], plays, feedbackCount, replies] = await Promise.all([
+  // Sample activity is fictional: the digest only ever reports real people.
+  const [[opened], [soundcloud], [played], feedbackCount, replies] = await Promise.all([
     linksWith(["page_view", "soundcloud_open"]),
     linksWith(["soundcloud_open"]),
-    database.$count(
-      listenEvent,
-      and(
-        eq(listenEvent.workspaceId, workspaceId),
-        eq(listenEvent.type, "play_start"),
-        gte(listenEvent.createdAt, start),
-        lt(listenEvent.createdAt, end),
+    database
+      .select({ plays: count() })
+      .from(listenEvent)
+      .innerJoin(
+        listenSession,
+        and(
+          eq(listenSession.workspaceId, listenEvent.workspaceId),
+          eq(listenSession.id, listenEvent.listenSessionId),
+        ),
+      )
+      .where(
+        and(
+          eq(listenEvent.workspaceId, workspaceId),
+          eq(listenEvent.type, "play_start"),
+          gte(listenEvent.createdAt, start),
+          lt(listenEvent.createdAt, end),
+          notSampleLink(listenSession.listenLinkId),
+        ),
       ),
-    ),
     database.$count(
       feedback,
       and(
         eq(feedback.workspaceId, workspaceId),
         gte(feedback.createdAt, start),
         lt(feedback.createdAt, end),
+        notSampleLink(feedback.listenLinkId),
       ),
     ),
     database.$count(
@@ -189,13 +203,14 @@ export async function getDailyDigestActivity(
         eq(reply.workspaceId, workspaceId),
         gte(reply.receivedAt, start),
         lt(reply.receivedAt, end),
+        notSampleReply(reply.messageId),
       ),
     ),
   ]);
   return {
     opens: opened?.links ?? 0,
     soundcloud: soundcloud?.links ?? 0,
-    plays,
+    plays: played?.plays ?? 0,
     feedback: feedbackCount,
     replies,
   };

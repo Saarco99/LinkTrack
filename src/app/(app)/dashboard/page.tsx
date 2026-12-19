@@ -10,6 +10,9 @@ import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getHomeSummary, listLatestActivity } from "@/server/repositories/home";
+import { getSampleDataStatus } from "@/server/repositories/sample-data";
+import { SampleBadge } from "../sample-data/sample-badge";
+import { SampleDataCard } from "../sample-data/sample-data-card";
 
 export default async function HomePage() {
   const t = await getTranslations("common");
@@ -22,11 +25,12 @@ export default async function HomePage() {
 
 async function Home() {
   const { user, membership } = await requireMember();
-  const [summary, profile, pictureId, activity, t, format] = await Promise.all([
+  const [summary, profile, pictureId, activity, sampleData, t, format] = await Promise.all([
     getHomeSummary(membership.workspaceId),
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
     listLatestActivity(membership.workspaceId),
+    getSampleDataStatus(membership.workspaceId),
     getTranslations("dashboard"),
     getFormatter(),
   ]);
@@ -37,9 +41,9 @@ async function Home() {
     ? `/campaigns/${summary.latestCampaignId}`
     : "/campaigns/new";
   const steps = [
-    { key: "track", href: "/tracks/new", done: summary.tracks > 0 },
+    { key: "track", href: "/tracks/new", done: summary.realTracks > 0 },
     { key: "email", href: "/settings/email", done: summary.hasEmailAccount },
-    { key: "contacts", href: "/contacts/new", done: summary.contacts > 0 },
+    { key: "contacts", href: "/contacts/new", done: summary.realContacts > 0 },
     {
       key: "write",
       href: summary.latestCampaignId ? `${campaignHref}/message` : campaignHref,
@@ -170,7 +174,10 @@ async function Home() {
                   href={`/sent#${item.messageId}`}
                   className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  <span className="min-w-0 flex-1 truncate">
+                  {/* On a phone the badge would squeeze the name: it wraps below instead. */}
+                  <span
+                    className={cn("min-w-0 flex-1 truncate", item.isSample && "max-sm:basis-full")}
+                  >
                     <span className="font-medium">
                       {item.contactName ?? t("activity.unknownContact")}
                     </span>
@@ -179,6 +186,7 @@ async function Home() {
                       {t(`activity.types.${item.type}`)} · {item.trackTitle}
                     </span>
                   </span>
+                  {item.isSample ? <SampleBadge /> : null}
                   <time className="text-xs text-muted-foreground">
                     {format.dateTime(item.happenedAt, {
                       dateStyle: "medium",
@@ -191,6 +199,8 @@ async function Home() {
           </ol>
         </section>
       ) : null}
+
+      {sampleData.canAdd ? <SampleDataCard /> : null}
 
       {!summary.hasSentMessage ? (
         <section

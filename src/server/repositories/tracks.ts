@@ -13,6 +13,7 @@ export interface TrackSummary {
   artworkUrl: string | null;
   assetCount: number;
   archivedAt: Date | null;
+  isSample: boolean;
 }
 
 export interface TrackDetails {
@@ -30,6 +31,7 @@ export interface TrackDetails {
   highlightSeconds: number | null;
   notes: string | null;
   archivedAt: Date | null;
+  isSample: boolean;
 }
 
 /** Every column the form owns; blank fields clear the stored value. */
@@ -64,6 +66,7 @@ export async function listTracks(
       releaseDate: track.releaseDate,
       artworkUrl: track.artworkUrl,
       archivedAt: track.archivedAt,
+      isSample: track.isSample,
       assetCount: database.$count(
         trackAsset,
         and(eq(trackAsset.workspaceId, workspaceId), eq(trackAsset.trackId, track.id)),
@@ -96,6 +99,7 @@ export async function getTrack(workspaceId: string, trackId: string): Promise<Tr
       highlightSeconds: track.highlightSeconds,
       notes: track.notes,
       archivedAt: track.archivedAt,
+      isSample: track.isSample,
     })
     .from(track)
     .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
@@ -120,7 +124,10 @@ export async function updateTrack(
   const updated = await db()
     .update(track)
     .set(columnsFrom(input))
-    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
+    // Sample rows are read-only: removing the sample data must never take real work with it.
+    .where(
+      and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), eq(track.isSample, false)),
+    )
     .returning({ id: track.id });
   return updated.length > 0;
 }

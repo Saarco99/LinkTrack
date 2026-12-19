@@ -21,6 +21,7 @@ import {
 import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
 import { uploadRoom } from "@/server/domain/storage-limit";
 import { streamSources } from "@/server/domain/stream-copy";
+import { isSampleTrack } from "@/server/repositories/sample-data";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import {
   deleteTrackAudio,
@@ -89,6 +90,8 @@ export async function uploadTrackAudio(
   storageLimit?: number | null,
 ): Promise<UploadResult> {
   if (!(await trackExists(workspaceId, trackId))) return { ok: false, error: "not_found" };
+  // The sample track has no audio on purpose: a file there would outlive it in storage.
+  if (await isSampleTrack(workspaceId, trackId)) return { ok: false, error: "not_found" };
   if (input.body === null) return { ok: false, error: "empty" };
 
   const limitBytes =

@@ -173,40 +173,45 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   return (
     <div className="flex flex-col gap-6">
       {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-4 pixel-box border p-4">
-        <div className="flex max-w-2xl flex-col gap-3">
-          <p className="text-sm text-muted-foreground">{t("intro")}</p>
-          {/* Without a time zone there is no morning to aim for. */}
-          {recipients.some(
-            (recipient) => recipient.channel === "email" && isKnownTimeZone(recipient.timeZone),
-          ) ? (
-            <MorningSwitch
-              checked={campaign.deliverInMorning}
-              action={setDeliverInMorningAction.bind(null, campaignId)}
-            />
-          ) : null}
-        </div>
-        {/* Only the messages shown on this page are approved, never drafts
+      {/* The sample campaign is finished and fictional: nothing to approve or send. */}
+      {campaign.isSample ? null : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-4 pixel-box border p-4">
+            <div className="flex max-w-2xl flex-col gap-3">
+              <p className="text-sm text-muted-foreground">{t("intro")}</p>
+              {/* Without a time zone there is no morning to aim for. */}
+              {recipients.some(
+                (recipient) => recipient.channel === "email" && isKnownTimeZone(recipient.timeZone),
+              ) ? (
+                <MorningSwitch
+                  checked={campaign.deliverInMorning}
+                  action={setDeliverInMorningAction.bind(null, campaignId)}
+                />
+              ) : null}
+            </div>
+            {/* Only the messages shown on this page are approved, never drafts
             added in another tab since it was loaded. */}
-        <form action={approveMessagesAction.bind(null, campaignId)}>
-          {ready.map((item) => (
-            <input
-              key={item.recipient.messageId}
-              type="hidden"
-              name="messageId"
-              value={item.recipient.messageId}
-            />
-          ))}
-          <Button type="submit" disabled={ready.length === 0}>
-            {t("approveAll", { count: ready.length })}
-          </Button>
-        </form>
-      </div>
-      <SendingStatus campaign={campaign} recipients={recipients} />
-      <SendByHandStatus
-        campaignId={campaignId}
-        waiting={recipients.filter((recipient) => recipient.state === "awaiting_manual").length}
-      />
+            <form action={approveMessagesAction.bind(null, campaignId)}>
+              {ready.map((item) => (
+                <input
+                  key={item.recipient.messageId}
+                  type="hidden"
+                  name="messageId"
+                  value={item.recipient.messageId}
+                />
+              ))}
+              <Button type="submit" disabled={ready.length === 0}>
+                {t("approveAll", { count: ready.length })}
+              </Button>
+            </form>
+          </div>
+          <SendingStatus campaign={campaign} recipients={recipients} />
+          <SendByHandStatus
+            campaignId={campaignId}
+            waiting={recipients.filter((recipient) => recipient.state === "awaiting_manual").length}
+          />
+        </>
+      )}
       <CampaignReportPanel
         campaignId={campaignId}
         messages={report.messages}
@@ -241,6 +246,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
               inboxCheckSettings={inboxCheckSettings}
               soundcloudLink={campaign.trackHasSoundCloudLink}
               ownAddress={user.email}
+              readOnly={campaign.isSample}
             />
           </li>
         ))}
@@ -260,6 +266,7 @@ async function MessageCard({
   inboxCheckSettings,
   soundcloudLink,
   ownAddress,
+  readOnly,
 }: {
   item: ReviewItem;
   /** What this contact already got of the track, shown as a warning on a draft. */
@@ -275,6 +282,8 @@ async function MessageCard({
   soundcloudLink: boolean;
   /** The signed-in artist's address, where "Send this message to myself" goes. */
   ownAddress: string;
+  /** Sample data: shown as it is, with nothing to send, test or schedule. */
+  readOnly: boolean;
 }) {
   const [t, tStates, tChannels, format] = await Promise.all([
     getTranslations("campaigns.review"),
@@ -315,6 +324,9 @@ async function MessageCard({
         </Badge>
         {recipient.bounce ? <BounceBadge /> : null}
         {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
+        {recipient.state === "sent" && recipient.notContactable === "opted_out" ? (
+          <Badge variant="destructive">{t("optedOutBadge")}</Badge>
+        ) : null}
         {recipient.sentAt ? (
           <span className="text-sm text-muted-foreground">
             {t("sentAt", {
@@ -412,7 +424,8 @@ async function MessageCard({
           <pre className="font-sans text-sm whitespace-pre-wrap">{preview}</pre>
         </div>
       ) : null}
-      {!isDraft &&
+      {!readOnly &&
+      !isDraft &&
       recipient.channel === "email" &&
       recipient.subject !== null &&
       recipient.body !== null ? (
@@ -425,13 +438,15 @@ async function MessageCard({
           readOnly
         />
       ) : null}
-      {recipient.channel === "email" &&
+      {!readOnly &&
+      recipient.channel === "email" &&
       recipient.body !== null &&
       recipient.state !== "cancelled" ? (
         <SendToMyself messageId={recipient.messageId} ownAddress={ownAddress} />
       ) : null}
 
-      {recipient.kind === "initial" &&
+      {!readOnly &&
+      recipient.kind === "initial" &&
       recipient.state === "sent" &&
       recipient.sentAt !== null &&
       recipient.sentAt >= followUpsSentAfter &&
@@ -480,7 +495,7 @@ async function MessageCard({
             </Button>
           </form>
         ) : null}
-        {recipient.state === "sent" && recipient.reply === null ? (
+        {!readOnly && recipient.state === "sent" && recipient.reply === null ? (
           <form action={markRepliedAction.bind(null, recipient.messageId)}>
             <Button
               type="submit"

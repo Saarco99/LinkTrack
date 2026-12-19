@@ -94,7 +94,10 @@ async function lockTrack(tx: Transaction, workspaceId: string, trackId: string) 
   const [row] = await tx
     .select({ id: track.id })
     .from(track)
-    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
+    // The sample track takes no links: it is removed as a whole, and must hold nothing real.
+    .where(
+      and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), eq(track.isSample, false)),
+    )
     .for("update");
   return row !== undefined;
 }

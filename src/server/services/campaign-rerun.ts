@@ -88,6 +88,9 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
         eq(campaign.workspaceId, workspaceId),
         eq(campaign.id, campaignId),
         isNull(campaign.archivedAt),
+        // The sample campaign cannot be run again: its track and people are fictional.
+        eq(campaign.isSample, false),
+        eq(track.isSample, false),
       ),
     );
   if (!source) return null;
@@ -201,7 +204,12 @@ async function trackIsUsable(executor: Executor, workspaceId: string, trackId: s
     .select({ id: track.id })
     .from(track)
     .where(
-      and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), isNull(track.archivedAt)),
+      and(
+        eq(track.workspaceId, workspaceId),
+        eq(track.id, trackId),
+        isNull(track.archivedAt),
+        eq(track.isSample, false),
+      ),
     );
   return row !== undefined;
 }

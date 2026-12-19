@@ -63,7 +63,14 @@ export async function mergeContacts(
     const rows = await tx
       .select(mergeColumns)
       .from(contact)
-      .where(and(eq(contact.workspaceId, workspaceId), inArray(contact.id, [keepId, otherId])))
+      .where(
+        and(
+          eq(contact.workspaceId, workspaceId),
+          inArray(contact.id, [keepId, otherId]),
+          // Merging moves history and opt-outs: never between sample and real people.
+          eq(contact.isSample, false),
+        ),
+      )
       .orderBy(contact.id)
       .for("update");
     const keep = rows.find((row) => row.id === keepId);

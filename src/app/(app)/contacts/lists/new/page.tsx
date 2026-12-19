@@ -31,7 +31,10 @@ async function NewList() {
   const { contacts } = await listContacts(membership.workspaceId, { archived: false });
   return (
     <NewListForm
-      people={contacts.map(({ id, name, alias, email }) => ({ id, name, alias, email }))}
+      // Sample people are made up and never messaged, so a list has no use for them.
+      people={contacts
+        .filter((contact) => !contact.isSample)
+        .map(({ id, name, alias, email }) => ({ id, name, alias, email }))}
     />
   );
 }

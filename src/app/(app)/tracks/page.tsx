@@ -14,6 +14,7 @@ import { requireMember } from "@/server/auth/session";
 import { listTrackAudio } from "@/server/repositories/track-audio";
 import { listTracks } from "@/server/repositories/tracks";
 import { marksAreOn } from "@/server/services/marked-downloads";
+import { SampleBadge } from "../sample-data/sample-badge";
 
 export default async function TracksPage({ searchParams }: PageProps<"/tracks">) {
   const t = await getTranslations();
@@ -114,6 +115,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                     <Badge variant={track.status === "unreleased" ? "default" : "secondary"}>
                       {t(`status.${track.status}`)}
                     </Badge>
+                    {track.isSample ? <SampleBadge /> : null}
                     <span className="ms-auto text-sm text-muted-foreground">
                       {track.releaseDate
                         ? t("releases", {
@@ -136,7 +138,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                       queue={queue}
                       size="compact"
                     />
-                  ) : (
+                  ) : track.isSample ? null : (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <Link
                         href={`/tracks/${track.id}#audio-heading`}

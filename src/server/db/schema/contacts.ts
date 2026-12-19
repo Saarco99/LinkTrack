@@ -64,6 +64,8 @@ export const contact = pgTable(
      */
     emailBouncedAt: timestamp({ withTimezone: true }),
     archivedAt: timestamp({ withTimezone: true }),
+    /** A fictional demo contact: blocked from every channel, removed with the sample data. */
+    isSample: boolean().notNull().default(false),
     ...timestamps,
   },
   (table) => [
@@ -166,6 +168,8 @@ export const suppression = pgTable(
     valueEncrypted: text().notNull(),
     valueHmac: text().notNull(),
     source: suppressionSource().notNull(),
+    /** The demo opt-out of a sample contact; a real opt-out of the same value clears it. */
+    isSample: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

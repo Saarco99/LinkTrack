@@ -85,7 +85,10 @@ export async function getSupportEntry(
 
 export type SupportEntrySaveResult = { ok: true } | { ok: false; error: "not_found" | "contact" };
 
-/** The track and the picked contact must both belong to the workspace. */
+/**
+ * The track and the picked contact must both belong to the workspace, and be
+ * real: an entry on sample data would disappear with it.
+ */
 async function referencesExist(
   workspaceId: string,
   trackId: string,
@@ -95,13 +98,21 @@ async function referencesExist(
   const [trackRow] = await database
     .select({ id: track.id })
     .from(track)
-    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+    .where(
+      and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), eq(track.isSample, false)),
+    );
   if (!trackRow) return { ok: false, error: "not_found" };
   if (contactId === undefined) return { ok: true };
   const [contactRow] = await database
     .select({ id: contact.id })
     .from(contact)
-    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+    .where(
+      and(
+        eq(contact.workspaceId, workspaceId),
+        eq(contact.id, contactId),
+        eq(contact.isSample, false),
+      ),
+    );
   return contactRow ? { ok: true } : { ok: false, error: "contact" };
 }
 
@@ -228,12 +239,18 @@ export interface ContactChoice {
   name: string;
 }
 
-/** Contacts the support form can pick from: not archived, by name. */
+/** Contacts the support form can pick from: real and not archived, by name. */
 export async function listContactChoices(workspaceId: string): Promise<ContactChoice[]> {
   return db()
     .select({ id: contact.id, name: contact.name })
     .from(contact)
-    .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt)))
+    .where(
+      and(
+        eq(contact.workspaceId, workspaceId),
+        isNull(contact.archivedAt),
+        eq(contact.isSample, false),
+      ),
+    )
     .orderBy(asc(sql`lower(${contact.name})`))
     .limit(5000);
 }

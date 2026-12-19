@@ -53,6 +53,11 @@ export const campaign = pgTable(
     status: campaignStatus().notNull().default("draft"),
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),
+    /**
+     * A finished demo campaign from "See it with sample data". It can be
+     * looked at, never changed or sent, and goes with the sample data.
+     */
+    isSample: boolean().notNull().default(false),
     ...timestamps,
   },
   (table) => [

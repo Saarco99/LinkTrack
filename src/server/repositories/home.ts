@@ -14,6 +14,7 @@ import {
   reply,
   track,
 } from "@/server/db/schema";
+import { notSampleMessage } from "./sample-data";
 
 export interface HomeSummary {
   tracks: number;
@@ -25,6 +26,12 @@ export interface HomeSummary {
   awaitingManual: number;
   /** Recipients who pressed play at least once. */
   listeners: number;
+  /**
+   * The getting-started steps leave sample data out: a sample track or a
+   * sample message does not mean the artist did that step.
+   */
+  realTracks: number;
+  realContacts: number;
   hasWrittenMessage: boolean;
   hasSentMessage: boolean;
   latestCampaignId: string | null;
@@ -38,6 +45,8 @@ export interface HomeActivity {
   trackTitle: string;
   type: "opened" | "played" | "soundcloud" | "feedback" | "replied";
   happenedAt: Date;
+  /** Made-up activity from the sample data. */
+  isSample: boolean;
 }
 
 /** The counts on the home page, each scoped to the workspace. */
@@ -54,6 +63,8 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     writtenMessages,
     sentMessages,
     latestCampaign,
+    realTracks,
+    realContacts,
   ] = await Promise.all([
     database.$count(track, and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt))),
     database.$count(contact, and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt))),
@@ -72,8 +83,22 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
       and(eq(listenLink.workspaceId, workspaceId), gt(listenLink.plays, 0)),
     ),
     database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
-    database.$count(message, and(eq(message.workspaceId, workspaceId), isNotNull(message.body))),
-    database.$count(message, and(eq(message.workspaceId, workspaceId), isNotNull(message.sentAt))),
+    database.$count(
+      message,
+      and(
+        eq(message.workspaceId, workspaceId),
+        isNotNull(message.body),
+        notSampleMessage(message.campaignRecipientId),
+      ),
+    ),
+    database.$count(
+      message,
+      and(
+        eq(message.workspaceId, workspaceId),
+        isNotNull(message.sentAt),
+        notSampleMessage(message.campaignRecipientId),
+      ),
+    ),
     database
       .select({ id: campaign.id })
       .from(message)
@@ -91,9 +116,27 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .where(and(eq(message.workspaceId, workspaceId), isNull(campaign.archivedAt)))
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          isNull(campaign.archivedAt),
+          eq(campaign.isSample, false),
+        ),
+      )
       .orderBy(desc(message.updatedAt), desc(message.id))
       .limit(1),
+    database.$count(
+      track,
+      and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt), eq(track.isSample, false)),
+    ),
+    database.$count(
+      contact,
+      and(
+        eq(contact.workspaceId, workspaceId),
+        isNull(contact.archivedAt),
+        eq(contact.isSample, false),
+      ),
+    ),
   ]);
   return {
     tracks,
@@ -102,6 +145,8 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     awaitingApproval,
     awaitingManual,
     listeners,
+    realTracks,
+    realContacts,
     hasWrittenMessage: writtenMessages > 0,
     hasSentMessage: sentMessages > 0,
     latestCampaignId: latestCampaign[0]?.id ?? null,
@@ -133,6 +178,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         contactName: contact.name,
         snapshot: campaignRecipient.displayNameSnapshot,
         trackTitle: track.title,
+        isSample: campaign.isSample,
         event: listenEvent.type,
         happenedAt: listenEvent.createdAt,
       })
@@ -200,6 +246,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         contactName: contact.name,
         snapshot: campaignRecipient.displayNameSnapshot,
         trackTitle: track.title,
+        isSample: campaign.isSample,
         happenedAt: feedback.updatedAt,
       })
       .from(feedback)
@@ -254,6 +301,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         contactName: contact.name,
         snapshot: campaignRecipient.displayNameSnapshot,
         trackTitle: track.title,
+        isSample: campaign.isSample,
         happenedAt: reply.receivedAt,
       })
       .from(reply)
@@ -296,6 +344,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
       messageId: row.messageId,
       contactName: row.contactName ?? row.snapshot,
       trackTitle: row.trackTitle,
+      isSample: row.isSample,
       type: activityType(row.event),
       happenedAt: row.happenedAt,
     })),
@@ -304,6 +353,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
       messageId: row.messageId,
       contactName: row.contactName ?? row.snapshot,
       trackTitle: row.trackTitle,
+      isSample: row.isSample,
       type: "feedback" as const,
       happenedAt: row.happenedAt,
     })),
@@ -312,6 +362,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
       messageId: row.messageId,
       contactName: row.contactName ?? row.snapshot,
       trackTitle: row.trackTitle,
+      isSample: row.isSample,
       type: "replied" as const,
       happenedAt: row.happenedAt,
     })),

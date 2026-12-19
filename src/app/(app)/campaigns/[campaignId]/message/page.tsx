@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { requireMember } from "@/server/auth/session";
@@ -26,6 +26,8 @@ async function MessageStep({
     listMessageTemplates(membership.workspaceId),
   ]);
   if (!campaign || !preview) notFound();
+  // The sample campaign's message was "sent" long ago: only its review shows.
+  if (campaign.isSample) redirect(`/campaigns/${campaignId}/review`);
   const saved =
     campaign.subjectTemplate === null
       ? null

@@ -12,6 +12,7 @@ import { campaignDownloadIsUnmarkable } from "@/server/services/marked-downloads
 import { CopyCampaign } from "../copy-campaign";
 import { trackLabel } from "../labels";
 import { StepNav } from "./step-nav";
+import { SampleBadge } from "../../sample-data/sample-badge";
 
 export default async function CampaignLayout({
   params,
@@ -41,7 +42,10 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
     getTranslations("campaigns"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
-  const campaign = await getCampaign(membership.workspaceId, campaignId);
+  const [campaign, tSample] = await Promise.all([
+    getCampaign(membership.workspaceId, campaignId),
+    getTranslations("sampleData.campaign"),
+  ]);
   if (!campaign) notFound();
   const [status, unmarkable] = await Promise.all([
     getCampaignDisplayStatus(membership.workspaceId, campaign.id, campaign.status),
@@ -53,9 +57,13 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle tagline="campaign">{campaign.name}</PageTitle>
         <Badge variant="outline">{t(`status.${status}`)}</Badge>
-        <div className="ms-auto">
-          <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} />
-        </div>
+        {campaign.isSample ? (
+          <SampleBadge />
+        ) : (
+          <div className="ms-auto">
+            <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} />
+          </div>
+        )}
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
         <div className="flex gap-1">
@@ -96,7 +104,15 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
           <AlertDescription>{t("unmarkable.description")}</AlertDescription>
         </Alert>
       ) : null}
-      <StepNav campaignId={campaign.id} />
+      {campaign.isSample ? (
+        <Alert role="note">
+          <AlertTitle>{tSample("title")}</AlertTitle>
+          <AlertDescription>{tSample("description")}</AlertDescription>
+        </Alert>
+      ) : (
+        // A sample campaign is finished and read-only: only its review shows.
+        <StepNav campaignId={campaign.id} />
+      )}
     </>
   );
 }

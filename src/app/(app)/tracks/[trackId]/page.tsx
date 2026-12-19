@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
 import { AudioUpload } from "./audio-upload";
 import { ReportLinksSection, SupportSection } from "./support-section";
+import { SampleBadge } from "../../sample-data/sample-badge";
 
 export default async function TrackPage({ params, searchParams }: PageProps<"/tracks/[trackId]">) {
   const t = await getTranslations("common");
@@ -78,6 +79,7 @@ async function TrackDetail({
   ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
+  if (track.isSample) return <SampleTrack track={track} />;
   const archived = track.archivedAt !== null;
   const queryId = (value: unknown) =>
     typeof value === "string" && z.uuid().safeParse(value).success ? value : null;
@@ -245,6 +247,55 @@ async function TrackDetail({
           mode="edit"
         />
       </section>
+    </>
+  );
+}
+
+/** The sample track is for looking at only: no audio, nothing to send or edit. */
+async function SampleTrack({ track }: { track: TrackDetails }) {
+  const [t, tSample] = await Promise.all([
+    getTranslations("tracks"),
+    getTranslations("sampleData.track"),
+  ]);
+  const facts = [
+    ["genre", track.genre],
+    ["bpm", track.bpm?.toString() ?? null],
+    ["musicalKey", track.musicalKey],
+    ["duration", track.durationSeconds === null ? null : formatDuration(track.durationSeconds)],
+  ] as const;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href="/tracks" className="text-sm text-muted-foreground hover:text-foreground">
+          ← {t("backToList")}
+        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <PageTitle tagline="track">
+            {track.title}
+            {track.version ? (
+              <span className="text-muted-foreground"> · {track.version}</span>
+            ) : null}
+          </PageTitle>
+          <SampleBadge />
+        </div>
+      </div>
+      <Alert role="note">
+        <AlertTitle>{tSample("title")}</AlertTitle>
+        <AlertDescription>{tSample("description")}</AlertDescription>
+      </Alert>
+      <dl className="grid grid-cols-2 gap-4 pixel-box border bg-card p-4 sm:grid-cols-4">
+        {facts.map(([key, value]) =>
+          value === null ? null : (
+            <div key={key} className="flex flex-col gap-1">
+              <dt className="text-sm text-muted-foreground">{t(`form.fields.${key}`)}</dt>
+              <dd>{value}</dd>
+            </div>
+          ),
+        )}
+      </dl>
+      <Link href="/tracks/new" className="self-start text-sm text-primary hover:underline">
+        {t("new")}
+      </Link>
     </>
   );
 }

@@ -49,7 +49,10 @@ async function EditList({ searchParams }: Pick<PageProps<"/contacts/lists/edit">
     email,
   });
   const members = contacts.filter((contact) => contact.tags.includes(list)).map(person);
-  const others = contacts.filter((contact) => !contact.tags.includes(list)).map(person);
+  // Sample people are made up and never messaged, so a list has no use for them.
+  const others = contacts
+    .filter((contact) => !contact.isSample && !contact.tags.includes(list))
+    .map(person);
   // Removing the last member ends the list.
   if (members.length === 0) redirect("/contacts/lists");
 

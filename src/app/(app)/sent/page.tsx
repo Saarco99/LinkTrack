@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
+import { SampleBadge } from "../sample-data/sample-badge";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { PageTitle } from "@/components/page-title";
 import { Badge } from "@/components/ui/badge";
@@ -340,6 +341,7 @@ async function SentMessageCard({
             {t(`channels.${row.channel}`)}
           </p>
         </div>
+        {row.isSample ? <SampleBadge /> : null}
         {row.bounceReason ? (
           <BounceBadge />
         ) : (

@@ -87,7 +87,14 @@ async function duplicatePairs(workspaceId: string): Promise<DuplicatePair[]> {
         instagramHandle: contact.instagramHandle,
       })
       .from(contact)
-      .where(and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt))),
+      // Sample contacts are fictional: never offered as someone's duplicate.
+      .where(
+        and(
+          eq(contact.workspaceId, workspaceId),
+          isNull(contact.archivedAt),
+          eq(contact.isSample, false),
+        ),
+      ),
     database
       .select({ a: contactDuplicateDismissal.contactAId, b: contactDuplicateDismissal.contactBId })
       .from(contactDuplicateDismissal)

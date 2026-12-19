@@ -58,7 +58,10 @@ Also built outside the menu:
 - 1 GB upload limit;
 - Google sign-in;
 - reusable message templates and "Copy" on every campaign (built 2026-12-19);
-- email confirmation and password reset.
+- email confirmation and password reset;
+- sample data for new artists: "See it with sample data" on Home fills an
+  empty workspace with a made-up track, eight made-up people and a finished
+  campaign, and one click removes it (built 2026-12-19).
 
 ## 2. In progress
 
@@ -133,7 +136,6 @@ from these with the pilot's feedback.
 
 | # | Feature | Why | Effort |
 |---|---|---|---|
-| new | Demo mode with fictional sample data | New artists see the app working before adding real contacts | S |
 | new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs the domain and a sending service | L |
 | 16 | EP and album promos | Needs a design decision first (it changes the data model) | M |
 | new | Object storage for uploads | Needed once plans promise more storage than the disk holds | M |

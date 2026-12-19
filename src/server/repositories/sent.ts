@@ -102,6 +102,8 @@ export interface SentMessageRow {
   errorCode: string | null;
   /** The email came back undelivered, and why; tracked apart from the state. */
   bounceReason: BounceReason | null;
+  /** Part of the fictional sample data: it never really went out. */
+  isSample: boolean;
 }
 
 export interface SentPage {
@@ -239,6 +241,7 @@ export async function listSentMessages(
       replySnippet: latestReply.snippet,
       errorCode: message.errorCode,
       bounceReason: message.bounceReason,
+      isSample: campaign.isSample,
     })
     .from(message)
     .innerJoin(

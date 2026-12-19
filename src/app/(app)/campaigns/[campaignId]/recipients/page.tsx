@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import Form from "next/form";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import {
 } from "@/server/repositories/campaigns";
 import { warmContactIds } from "@/server/domain/contacts/warmth";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
+import { isSampleCampaign } from "@/server/repositories/sample-data";
 import { listContactGenres, listContactTags } from "@/server/repositories/contacts";
 import {
   addRecipientsAction,
@@ -48,6 +49,10 @@ async function RecipientsStep({
     getTranslations("campaigns.runAgain.notice"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
+  // Nobody joins the sample campaign: only its review shows.
+  if (await isSampleCampaign(membership.workspaceId, campaignId)) {
+    redirect(`/campaigns/${campaignId}/review`);
+  }
   const search = first(query.q)?.trim().slice(0, 200) ?? "";
   const tag = first(query.tag)?.trim().slice(0, 50) ?? "";
   const genre = first(query.genre)?.trim().slice(0, 50) ?? "";

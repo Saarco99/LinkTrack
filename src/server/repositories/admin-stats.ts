@@ -1,5 +1,5 @@
 import "server-only";
-import { count, gte, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, gte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistPicture,
@@ -10,6 +10,7 @@ import {
   user,
   workspaceMember,
 } from "@/server/db/schema";
+import { notSampleMessage } from "./sample-data";
 
 const DAY = 86_400_000;
 
@@ -34,15 +35,20 @@ async function countWhere(table: typeof user | typeof message, condition: SQL) {
   return row?.n ?? 0;
 }
 
+function sentMessage(condition: SQL): SQL {
+  return and(condition, notSampleMessage(message.campaignRecipientId)) as SQL;
+}
+
 /** Site-wide counts for the admin overview. Counts only, never content. */
 export async function adminOverview(now: Date): Promise<AdminOverview> {
   const ago = (days: number) => new Date(now.getTime() - days * DAY);
   const [signUps7d, signUps30d, emailsSentToday, emailsSent7d, bounced7d] = await Promise.all([
     countWhere(user, gte(user.createdAt, ago(7))),
     countWhere(user, gte(user.createdAt, ago(30))),
-    countWhere(message, gte(message.sentAt, startOfUtcDay(now))),
-    countWhere(message, gte(message.sentAt, ago(7))),
-    countWhere(message, gte(message.bouncedAt, ago(7))),
+    // Sample messages were never sent: they stay out of every count.
+    countWhere(message, sentMessage(gte(message.sentAt, startOfUtcDay(now)))),
+    countWhere(message, sentMessage(gte(message.sentAt, ago(7)))),
+    countWhere(message, sentMessage(gte(message.bouncedAt, ago(7)))),
   ]);
 
   const [optOuts] = await db()
@@ -56,7 +62,7 @@ export async function adminOverview(now: Date): Promise<AdminOverview> {
         ),
     })
     .from(suppression)
-    .where(gte(suppression.createdAt, ago(7)));
+    .where(and(gte(suppression.createdAt, ago(7)), eq(suppression.isSample, false)));
 
   // Active: a member signed in, or the workspace sent email, in 30 days.
   const active = await db().execute<{ n: number }>(sql`
@@ -65,7 +71,8 @@ export async function adminOverview(now: Date): Promise<AdminOverview> {
       inner join ${session} on ${session.userId} = ${workspaceMember.userId}
       where ${session.createdAt} >= ${ago(30)}
       union
-      select ${message.workspaceId} from ${message} where ${message.sentAt} >= ${ago(30)}
+      select ${message.workspaceId} from ${message}
+      where ${message.sentAt} >= ${ago(30)} and ${notSampleMessage(message.campaignRecipientId)}
     ) as active
   `);
 
