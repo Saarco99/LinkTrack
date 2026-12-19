@@ -1,11 +1,9 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { constants } from "node:fs";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { setPriority, tmpdir } from "node:os";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
 import type { AudioFormat } from "@/server/domain/audio";
 import { marksFrom } from "@/server/domain/leaks/marking";
+import { findProgram, ProgramError, runPipe, type ProgramFailure, type Step } from "./programs";
 
 /*
  * The two programs behind the leak finder, started as separate processes:
@@ -14,7 +12,7 @@ import { marksFrom } from "@/server/domain/leaks/marking";
  * private file, and no shell is ever involved.
  */
 
-export type MarkingFailure = "timeout" | "failed";
+export type MarkingFailure = ProgramFailure;
 
 /** Carries the reason only: paths, keys and marks stay out, so it is safe to log. */
 export class MarkingError extends Error {
@@ -45,8 +43,6 @@ export interface MarkingPrograms {
 const ADD_TIMEOUT_MS = 60_000;
 /** Finding takes far longer than adding, above all with speed detection. */
 const FIND_TIMEOUT_MS = 10 * 60_000;
-/** Work at a lower priority than the web app, which shares the machine. */
-const NICENESS = 10;
 export const KEY_DIR_PREFIX = "linktrack-mark-";
 const MP3_KBITS = "320";
 /**
@@ -61,58 +57,12 @@ export const MARK_STRENGTH = 6;
 /** The least audiowmark accepts. It reads long files in parts this long, which bounds its memory. */
 const CHUNK_MINUTES = "10";
 
-interface Step {
-  command: string;
-  args: string[];
-}
-
-function ended(child: ChildProcess): Promise<number | null> {
-  return new Promise((resolve) => {
-    // "error" means it never started; "close" may not follow then.
-    child.once("error", () => resolve(null));
-    child.once("close", (code) => resolve(code));
-  });
-}
-
-/** Runs the steps as one pipe, each reading what the one before it writes. */
-async function runPipe(steps: readonly Step[], timeoutMs: number): Promise<void> {
-  const last = steps.length - 1;
-  const children = steps.map((step, index) =>
-    spawn(step.command, step.args, {
-      // The app's environment holds its secrets; these programs need none of it.
-      env: { PATH: process.env.PATH ?? "", LANG: "C", NODE_ENV: process.env.NODE_ENV },
-      shell: false,
-      stdio: [index === 0 ? "ignore" : "pipe", index === last ? "ignore" : "pipe", "ignore"],
-    }),
-  );
-  for (const child of children) {
-    if (child.pid === undefined) continue;
-    try {
-      setPriority(child.pid, NICENESS);
-    } catch {
-      // It may have ended already; the priority is a courtesy, not a need.
-    }
-  }
-
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    for (const child of children) child.kill("SIGKILL");
-  }, timeoutMs);
+/** Runs the steps, with the reason for a failure as a marking error. */
+async function runMarking(steps: readonly Step[], timeoutMs: number): Promise<void> {
   try {
-    const exits = Promise.all(children.map(ended));
-    const pipes = children.slice(1).map((child, index) => {
-      const from = children[index]?.stdout;
-      // A program that stops reading breaks the pipe; its exit code says why.
-      return from && child.stdin ? pipeline(from, child.stdin).catch(() => undefined) : undefined;
-    });
-    const codes = await exits;
-    await Promise.all(pipes);
-    if (timedOut) throw new MarkingError("timeout");
-    if (codes.some((code) => code !== 0)) throw new MarkingError("failed");
-  } finally {
-    clearTimeout(timer);
-    for (const child of children) child.kill("SIGKILL");
+    await runPipe(steps, timeoutMs);
+  } catch (error) {
+    throw error instanceof ProgramError ? new MarkingError(error.reason) : error;
   }
 }
 
@@ -161,7 +111,7 @@ export function createMarkingTool(
           command: options.lame,
           args: ["--quiet", "-b", MP3_KBITS, "-", output],
         };
-        await runPipe(
+        await runMarking(
           format === "wav" ? [add] : [add, encode],
           options.timeoutMs ?? ADD_TIMEOUT_MS,
         );
@@ -170,7 +120,7 @@ export function createMarkingTool(
     find: ({ input, key, detectSpeed }) =>
       withKeyFile(key, async ({ keyFile, dir }) => {
         const answerFile = path.join(dir, "answer.json");
-        await runPipe(
+        await runMarking(
           [
             {
               command: options.audiowmark,
@@ -204,20 +154,6 @@ async function readAnswer(file: string): Promise<unknown> {
   } catch {
     return null;
   }
-}
-
-async function findProgram(name: string, searchPath: string): Promise<string | null> {
-  for (const dir of searchPath.split(path.delimiter)) {
-    if (!path.isAbsolute(dir)) continue;
-    const file = path.join(dir, name);
-    try {
-      await access(file, constants.X_OK);
-      return file;
-    } catch {
-      // Not in this folder.
-    }
-  }
-  return null;
 }
 
 /**
