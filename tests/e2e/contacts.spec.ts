@@ -63,8 +63,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(rows.filter({ hasText: "Theo Example" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Clear filters" }).click();
-  // Typing before the cleared page loads would submit the old list filter too.
-  // The address changes a moment before the form does, so wait for both.
+  // The form must empty too, or the next search would filter by the old list again.
   await expect(page).toHaveURL(/\/contacts$/);
   await expect(page.getByLabel("List")).toHaveValue("");
   await page.getByLabel("Search by name, email or link").fill("theo");
@@ -73,6 +72,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(rows.filter({ hasText: "Mara Example" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page.getByLabel("Search by name, email or link")).toHaveValue("");
   await page.getByRole("link", { name: "Mara Example" }).click();
   await page.getByLabel("Do not contact").check();
   await page.getByRole("button", { name: "Save changes" }).click();

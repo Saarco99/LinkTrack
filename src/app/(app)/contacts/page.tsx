@@ -183,6 +183,9 @@ async function Filters({
   filtered: boolean;
 }) {
   const t = await getTranslations("contacts");
+  // Each field is keyed by its applied value: the browser keeps what was typed or
+  // picked when only the default changes, so "Clear filters" would leave the old
+  // choice in the form and the next search would apply it again.
   return (
     <Form
       action="/contacts"
@@ -191,6 +194,7 @@ async function Filters({
     >
       {showArchived ? <input type="hidden" name="archived" value="1" /> : null}
       <FormField
+        key={`q-${query}`}
         id="q"
         type="search"
         label={t("filters.search")}
@@ -198,6 +202,7 @@ async function Filters({
         maxLength={200}
       />
       <SelectField
+        key={`tag-${tag}`}
         id="tag"
         label={t("filters.tag")}
         defaultValue={tag}
@@ -207,6 +212,7 @@ async function Filters({
         ]}
       />
       <SelectField
+        key={`genre-${genre}`}
         id="genre"
         label={t("filters.genre")}
         defaultValue={genre}
@@ -216,6 +222,7 @@ async function Filters({
         ]}
       />
       <SelectField
+        key={`role-${role}`}
         id="role"
         label={t("filters.role")}
         defaultValue={role}
@@ -225,6 +232,7 @@ async function Filters({
         ]}
       />
       <SelectField
+        key={`warm-${warmOnly}`}
         id="warm"
         label={t("filters.who")}
         defaultValue={warmOnly ? "1" : ""}
@@ -234,6 +242,7 @@ async function Filters({
         ]}
       />
       <SelectField
+        key={`sort-${warmestFirst}`}
         id="sort"
         label={t("filters.sort")}
         defaultValue={warmestFirst ? "warm" : ""}

@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- "Clear filters" on Contacts and on a campaign's people step now empties the filter boxes too. Before, a box could keep the old choice, and the next search quietly used it again.
 - The Security page now helps artists who are asked to confirm a password they don't know, such as those who always sign in with Google: a button emails them a link to set a new one, and then they can turn on two-factor authentication.
 - Contacts added from a CSV file now get their SoundCloud profile picture, and so do contacts saved before the picture check finished. The worker looks missing pictures up about 30 a minute through SoundCloud's official oEmbed, including for contacts you already have.
 - Long lists of people come in pages with Previous and Next: Contacts, the people picker for contact lists, and the people step of a campaign. The contact list picker used to cut off inside a small box and left out everyone after the first 500 contacts. People picked on one page stay picked on the others.

@@ -85,6 +85,12 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   const { suffix, trackTitle } = library;
   await createCampaign(page, library);
 
+  // Clearing the filters empties the form, so the next search starts fresh.
+  await page.getByLabel("Search").fill("nobody");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page.getByLabel("Search")).toHaveValue("");
+
   // Recipients: blocked contacts say why and cannot be picked.
   await page.getByLabel("Search").fill(suffix);
   await page.getByRole("button", { name: "Apply" }).click();

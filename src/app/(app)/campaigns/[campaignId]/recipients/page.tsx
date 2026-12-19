@@ -109,12 +109,14 @@ async function RecipientsStep({
         <h2 id="add-heading" className="font-pixel text-xl">
           {t("add")}
         </h2>
+        {/* Keyed by the applied value, so "Clear filters" empties the fields too (see Contacts). */}
         <Form
           action={base}
           aria-label={t("filters")}
           className="grid items-end gap-4 md:grid-cols-[2fr_1fr_1fr_auto]"
         >
           <FormField
+            key={`q-${search}`}
             id="q"
             type="search"
             label={t("search")}
@@ -122,6 +124,7 @@ async function RecipientsStep({
             maxLength={200}
           />
           <SelectField
+            key={`tag-${tag}`}
             id="tag"
             label={t("tag")}
             defaultValue={tag}
@@ -134,6 +137,7 @@ async function RecipientsStep({
             ]}
           />
           <SelectField
+            key={`genre-${genre}`}
             id="genre"
             label={t("genre")}
             defaultValue={genre}
