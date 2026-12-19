@@ -542,7 +542,7 @@ async function MessageCard({
   );
 }
 
-/** Shown on the review step of a campaign that "Run again" just made. */
+/** Shown on the review step of a campaign that "Copy" just made. */
 async function RerunNoticeBox({ notice }: { notice: RerunNotice }) {
   const t = await getTranslations("campaigns.runAgain");
   const skipped = RERUN_SKIP_REASONS.filter((reason) => notice.skipped[reason] > 0);

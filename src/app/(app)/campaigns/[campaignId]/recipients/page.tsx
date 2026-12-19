@@ -40,11 +40,12 @@ async function RecipientsStep({
   params,
   searchParams,
 }: Pick<PageProps<"/campaigns/[campaignId]/recipients">, "params" | "searchParams">) {
-  const [{ campaignId }, query, { membership }, t] = await Promise.all([
+  const [{ campaignId }, query, { membership }, t, tCopy] = await Promise.all([
     params,
     searchParams,
     requireMember(),
     getTranslations("campaigns.recipients"),
+    getTranslations("campaigns.runAgain.notice"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const search = first(query.q)?.trim().slice(0, 200) ?? "";
@@ -52,6 +53,7 @@ async function RecipientsStep({
   const genre = first(query.genre)?.trim().slice(0, 50) ?? "";
   const added = count(first(query.added));
   const skipped = count(first(query.skipped));
+  const justCopied = first(query.copy) === "1";
 
   const [allMessages, candidates, tags, genres, warmth] = await Promise.all([
     listCampaignRecipients(membership.workspaceId, campaignId),
@@ -66,6 +68,14 @@ async function RecipientsStep({
 
   return (
     <div className="flex flex-col gap-8">
+      {justCopied && added === null ? (
+        <Alert role="status" className="border-2 border-signal">
+          <AlertDescription className="flex flex-col gap-1">
+            <span className="font-pixel text-base">{tCopy("title")}</span>
+            <span>{tCopy("pickPeople")}</span>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {added !== null ? (
         <Alert role="status">
           <AlertDescription>{t("addedNotice", { added, skipped: skipped ?? 0 })}</AlertDescription>

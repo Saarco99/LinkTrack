@@ -11,9 +11,10 @@ import {
   track,
 } from "@/server/db/schema";
 import {
-  canRunAgain,
+  emptySkipCounts,
   planCampaignRerun,
   rerunCampaignName,
+  type CopyRecipients,
   type RerunSkipCounts,
   type RerunSourceRecipient,
 } from "@/server/domain/campaign-rerun";
@@ -23,24 +24,37 @@ import type { Executor } from "@/server/repositories/messages";
 import { findNotContactable } from "./suppression";
 
 /*
- * "Run again" (maintainer request, 2026-12-17). The copy is a plain draft
- * campaign: its messages are drafts that the artist reviews and approves one
- * more time, so nothing leaves without explicit approval (CLAUDE.md §2.1).
- * Each recipient gets a new listening link; no token, play count or event is
- * carried over.
+ * "Copy" (maintainer requests, 2026-12-17 as "Run again" and 2026-12-19).
+ * The copy is a plain draft campaign: its messages are drafts that the artist
+ * reviews and approves one more time, so nothing leaves without explicit
+ * approval (CLAUDE.md §2.1). Each recipient gets a new listening link; no
+ * token, play count or event is carried over.
  */
 
 export interface RerunPreview {
-  /** Recipients that the copy would have. */
+  /** Messages that the copy would have with the same people. */
   carried: number;
-  /** Of those, the contacts who already got this track from the original. */
+  /** The contacts those messages go to. */
+  people: number;
+  /** Of those, the contacts who already got the original's track from it. */
   alreadyReceived: number;
   skipped: RerunSkipCounts;
+  /** The original's track; it cannot be picked for the copy once archived. */
+  trackId: string;
+  trackArchived: boolean;
+}
+
+export interface CopyOptions {
+  actorUserId: string;
+  formatName: (name: string) => string;
+  /** The copy's track: the original's or another one in the workspace. */
+  trackId: string;
+  recipients: CopyRecipients;
 }
 
 export type RunAgainResult =
   | { ok: true; id: string; copied: number; skipped: RerunSkipCounts }
-  | { ok: false; error: "not_found" | "not_sent" | "track_archived" | "nobody_left" };
+  | { ok: false; error: "not_found" | "track_unavailable" | "nobody_left" };
 
 interface SourceRecipient extends RerunSourceRecipient {
   name: string | null;
@@ -63,7 +77,6 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       allowDownload: campaign.allowDownload,
       feedbackBeforeDownload: campaign.feedbackBeforeDownload,
       playLimit: campaign.playLimit,
-      deliverInMorning: campaign.deliverInMorning,
     })
     .from(campaign)
     .innerJoin(
@@ -165,50 +178,71 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
   return { source, recipients };
 }
 
-/** What "Run again" would do, for the confirmation; null when it is not offered. */
+/** What "Copy" would do with the same people, for the dialog; null when there is no campaign. */
 export async function previewCampaignRerun(
   workspaceId: string,
   campaignId: string,
 ): Promise<RerunPreview | null> {
   const loaded = await loadSource(db(), workspaceId, campaignId);
-  if (!loaded || loaded.source.trackArchivedAt !== null) return null;
-  if (!canRunAgain(loaded.recipients.map((recipient) => recipient.state))) return null;
+  if (!loaded) return null;
   const plan = planCampaignRerun(loaded.recipients);
   return {
     carried: plan.carried.length,
+    people: plan.people,
     alreadyReceived: plan.alreadyReceived,
     skipped: plan.skipped,
+    trackId: loaded.source.trackId,
+    trackArchived: loaded.source.trackArchivedAt !== null,
   };
 }
 
+async function trackIsUsable(executor: Executor, workspaceId: string, trackId: string) {
+  const [row] = await executor
+    .select({ id: track.id })
+    .from(track)
+    .where(
+      and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), isNull(track.archivedAt)),
+    );
+  return row !== undefined;
+}
+
 /**
- * Makes a new draft campaign from a sent one: the same track, mail account,
- * message, link settings and recipients on the same channels. Each message
- * keeps the text the original had (a personal text stays personal) and is a
- * draft again. `formatName` words the copy's name in the artist's language.
+ * Makes a new draft campaign from another one: the same mail account,
+ * message and link settings, on the chosen track. With the same people, each
+ * one is copied on the same channel; a message keeps the text the original
+ * had (a personal text stays personal) and is a draft again. On another
+ * track every message gets the shared message instead, because a personal
+ * text was written about the old track. `formatName` words the copy's name
+ * in the artist's language. "Deliver in each person's morning" starts off:
+ * it is ticked per campaign, and the dialog would not show it being on.
  */
 export async function runCampaignAgain(
   workspaceId: string,
   campaignId: string,
-  options: { actorUserId: string; formatName: (name: string) => string },
+  options: CopyOptions,
 ): Promise<RunAgainResult> {
   const reRender: string[] = [];
   const result = await db().transaction(async (tx): Promise<RunAgainResult> => {
     const loaded = await loadSource(tx, workspaceId, campaignId);
     if (!loaded) return { ok: false, error: "not_found" };
     const { source, recipients } = loaded;
-    if (!canRunAgain(recipients.map((recipient) => recipient.state))) {
-      return { ok: false, error: "not_sent" };
+    if (!(await trackIsUsable(tx, workspaceId, options.trackId))) {
+      return { ok: false, error: "track_unavailable" };
     }
-    if (source.trackArchivedAt !== null) return { ok: false, error: "track_archived" };
-    const plan = planCampaignRerun(recipients);
-    if (plan.carried.length === 0) return { ok: false, error: "nobody_left" };
+    const sameTrack = options.trackId === source.trackId;
+    const plan =
+      options.recipients === "same"
+        ? planCampaignRerun(recipients)
+        : { carried: [], skipped: emptySkipCounts() };
+    if (options.recipients === "same" && plan.carried.length === 0) {
+      return { ok: false, error: "nobody_left" };
+    }
 
     const [created] = await tx
       .insert(campaign)
       .values({
         workspaceId,
-        trackId: source.trackId,
+        trackId: options.trackId,
         name: rerunCampaignName(source.name, options.formatName),
         channelAccountId: source.channelAccountId,
         subjectTemplate: source.subjectTemplate,
@@ -217,7 +251,6 @@ export async function runCampaignAgain(
         allowDownload: source.allowDownload,
         feedbackBeforeDownload: source.feedbackBeforeDownload,
         playLimit: source.playLimit,
-        deliverInMorning: source.deliverInMorning,
         createdBy: options.actorUserId,
       })
       .returning({ id: campaign.id });
@@ -247,6 +280,7 @@ export async function runCampaignAgain(
         playLimit: original.allowDownload === null ? source.playLimit : original.playLimit,
       });
       // Stored bodies hold the {{listen_link}} placeholder, never a token.
+      const keepText = sameTrack && original.body !== null;
       const [draft] = await tx
         .insert(message)
         .values({
@@ -255,8 +289,8 @@ export async function runCampaignAgain(
           channelAccountId:
             deliveryModeOf(carried.channel) === "automatic" ? source.channelAccountId : null,
           toAddress: carried.address,
-          subject: original.body === null ? null : original.subject,
-          body: original.body,
+          subject: keepText ? original.subject : null,
+          body: keepText ? original.body : null,
         })
         .returning({ id: message.id });
       if (!draft) throw new Error("message insert returned no row");
@@ -270,12 +304,12 @@ export async function runCampaignAgain(
         actorUserId: options.actorUserId,
         reason: record.reason,
       });
-      if (original.body === null) reRender.push(draft.id);
+      if (!keepText) reRender.push(draft.id);
     }
     return { ok: true, id: created.id, copied: plan.carried.length, skipped: plan.skipped };
   });
-  // A draft the original never had text for gets the shared message, as a
-  // new recipient would.
+  // A draft without the original's text gets the shared message, as a new
+  // recipient would.
   if (result.ok) for (const messageId of reRender) await resetMessageText(workspaceId, messageId);
   return result;
 }

@@ -3,11 +3,16 @@ import { campaignLimits, type RecipientChannel } from "./campaigns";
 import type { MessageState } from "./message-state";
 
 /*
- * "Run again" makes a new draft campaign from one that was sent: the same
- * track, message, link settings and recipients (on the same channels).
- * Nothing in it is approved: every message waits for the artist again
- * (CLAUDE.md §2.1). Listening links are new; tokens are never copied.
+ * "Copy" (first "Run again") makes a new draft campaign from another one:
+ * the same message, link settings and, if the artist wants, the same
+ * recipients on the same channels. The track may be changed. Nothing in it is
+ * approved: every message waits for the artist again (CLAUDE.md §2.1).
+ * Listening links are new; tokens are never copied.
  */
+
+/** Who the copy goes to: the original's people again, or people picked anew. */
+export const COPY_RECIPIENTS = ["same", "new"] as const;
+export type CopyRecipients = (typeof COPY_RECIPIENTS)[number];
 
 /** Why a recipient of the original campaign is left out of the copy. */
 export const RERUN_SKIP_REASONS = [
@@ -52,6 +57,9 @@ export interface RerunCarried {
 
 export interface RerunPlan {
   carried: RerunCarried[];
+  /** Contacts in the copy; one person can be in it on several channels. */
+  people: number;
+  /** Contacts left out, each counted once per reason. */
   skipped: RerunSkipCounts;
   /** Contacts in the copy whose first message of the original was sent or on its way. */
   alreadyReceived: number;
@@ -86,11 +94,15 @@ export function planCampaignRerun(recipients: readonly RerunSourceRecipient[]): 
   const carried: RerunCarried[] = [];
   const skipped = emptySkipCounts();
   const seen = new Set<string>();
+  const people = new Set<string>();
+  const leftOut = new Set<string>();
   const received = new Set<string>();
   for (const recipient of recipients) {
     const reason = skipReason(recipient);
     if (reason !== null) {
-      skipped[reason] += 1;
+      const person = `${recipient.contactId ?? recipient.recipientId}:${reason}`;
+      if (!leftOut.has(person)) skipped[reason] += 1;
+      leftOut.add(person);
       continue;
     }
     // Checked by skipReason; repeated for the type checker.
@@ -98,6 +110,7 @@ export function planCampaignRerun(recipients: readonly RerunSourceRecipient[]): 
     const key = `${recipient.contactId}:${recipient.channel}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    people.add(recipient.contactId);
     carried.push({
       recipientId: recipient.recipientId,
       contactId: recipient.contactId,
@@ -106,16 +119,11 @@ export function planCampaignRerun(recipients: readonly RerunSourceRecipient[]): 
     });
     if (RECEIVED_STATES.has(recipient.state)) received.add(recipient.contactId);
   }
-  return { carried, skipped, alreadyReceived: received.size };
-}
-
-/** A campaign can be run again once at least one of its first messages was sent. */
-export function canRunAgain(states: readonly MessageState[]): boolean {
-  return states.includes("sent");
+  return { carried, people: people.size, skipped, alreadyReceived: received.size };
 }
 
 /**
- * The copy's name, such as "Night Drive promo (again)", cut to the name limit.
+ * The copy's name, such as "Night Drive promo (copy)", cut to the name limit.
  * The wording comes translated; the original name is shortened, never the
  * wording, so the copy is always told apart.
  */

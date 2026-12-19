@@ -35,7 +35,7 @@ const TEMPLATE = {
   subject: "New track for {{first_name}}: {{track}}",
   body: "Hi {{first_name}},\n\n{{track}}\n{{listen_link}}\n\nNova",
 };
-const again = (name: string) => `${name} (again)`;
+const again = (name: string) => `${name} (copy)`;
 
 async function contactIn(workspaceId: string, fields: Record<string, unknown>): Promise<string> {
   const parsed = parseContactInput(fields);
@@ -130,7 +130,16 @@ async function sentCampaign() {
       messageId: maraEmail.messageId,
       issuedAt: new Date(),
     });
-  return { workspaceId, userId: owner.id, campaignId, accountId, mara, ines, quinn };
+  return {
+    workspaceId,
+    userId: owner.id,
+    campaignId,
+    trackId: trackRow.id,
+    accountId,
+    mara,
+    ines,
+    quinn,
+  };
 }
 
 async function messagesOf(workspaceId: string, campaignId: string) {
@@ -156,31 +165,50 @@ async function messagesOf(workspaceId: string, campaignId: string) {
     );
 }
 
-describe("run a campaign again", () => {
-  it("is offered only once a message was sent", async () => {
-    const { workspaceId, campaignId, userId } = await sentCampaign();
+const NO_SKIPS = { opted_out: 0, do_not_contact: 0, removed: 0, no_address: 0, email_bounced: 0 };
+
+describe("copy a campaign", () => {
+  it("copies a campaign that was never sent, too", async () => {
+    const { workspaceId, campaignId, trackId, userId } = await sentCampaign();
     await db()
       .update(message)
       .set({ state: "draft", sentAt: null })
       .where(and(eq(message.workspaceId, workspaceId), eq(message.state, "sent")));
-    expect(await previewCampaignRerun(workspaceId, campaignId)).toBeNull();
-    expect(
-      await runCampaignAgain(workspaceId, campaignId, { actorUserId: userId, formatName: again }),
-    ).toEqual({ ok: false, error: "not_sent" });
-  });
-
-  it("copies the campaign as drafts with new links, and skips who may not be contacted", async () => {
-    const { workspaceId, userId, campaignId, accountId, mara, ines, quinn } = await sentCampaign();
-    await recordOptOut(workspaceId, quinn, { source: "manual", actor: { kind: "user", userId } });
-
     expect(await previewCampaignRerun(workspaceId, campaignId)).toEqual({
-      carried: 3,
-      alreadyReceived: 1,
-      skipped: { opted_out: 1, do_not_contact: 0, removed: 0, no_address: 0, email_bounced: 0 },
+      carried: 4,
+      people: 3,
+      alreadyReceived: 0,
+      skipped: NO_SKIPS,
+      trackId,
+      trackArchived: false,
     });
     const result = await runCampaignAgain(workspaceId, campaignId, {
       actorUserId: userId,
       formatName: again,
+      trackId,
+      recipients: "same",
+    });
+    expect(result).toMatchObject({ ok: true, copied: 4 });
+  });
+
+  it("copies the campaign as drafts with new links, and skips who may not be contacted", async () => {
+    const { workspaceId, userId, campaignId, trackId, accountId, mara, ines, quinn } =
+      await sentCampaign();
+    await recordOptOut(workspaceId, quinn, { source: "manual", actor: { kind: "user", userId } });
+
+    expect(await previewCampaignRerun(workspaceId, campaignId)).toEqual({
+      carried: 3,
+      people: 2,
+      alreadyReceived: 1,
+      skipped: { ...NO_SKIPS, opted_out: 1 },
+      trackId,
+      trackArchived: false,
+    });
+    const result = await runCampaignAgain(workspaceId, campaignId, {
+      actorUserId: userId,
+      formatName: again,
+      trackId,
+      recipients: "same",
     });
     if (!result.ok) throw new Error(result.error);
     expect(result.copied).toBe(3);
@@ -190,7 +218,7 @@ describe("run a campaign again", () => {
     const [copy] = await db().select().from(campaign).where(eq(campaign.id, result.id));
     expect(copy).toMatchObject({
       workspaceId,
-      name: "Night Drive promo (again)",
+      name: "Night Drive promo (copy)",
       status: "draft",
       channelAccountId: accountId,
       subjectTemplate: TEMPLATE.subject,
@@ -275,7 +303,7 @@ describe("run a campaign again", () => {
   });
 
   it("skips do-not-contact and unreachable contacts with their reasons", async () => {
-    const { workspaceId, campaignId, mara, ines } = await sentCampaign();
+    const { workspaceId, campaignId, trackId, mara, ines } = await sentCampaign();
     const updated = parseContactInput({
       name: "Ines Example",
       email: "ines@example.com",
@@ -289,8 +317,11 @@ describe("run a campaign again", () => {
 
     expect(await previewCampaignRerun(workspaceId, campaignId)).toEqual({
       carried: 2,
+      people: 2,
       alreadyReceived: 1,
-      skipped: { opted_out: 0, do_not_contact: 1, removed: 0, no_address: 1, email_bounced: 0 },
+      skipped: { ...NO_SKIPS, do_not_contact: 1, no_address: 1 },
+      trackId,
+      trackArchived: false,
     });
   });
 
@@ -307,17 +338,22 @@ describe("run a campaign again", () => {
   });
 
   it("stays inside the workspace", async () => {
-    const { campaignId, userId } = await sentCampaign();
+    const { campaignId, trackId, userId } = await sentCampaign();
     const other = await createWorkspace();
     expect(await previewCampaignRerun(other, campaignId)).toBeNull();
     expect(
-      await runCampaignAgain(other, campaignId, { actorUserId: userId, formatName: again }),
+      await runCampaignAgain(other, campaignId, {
+        actorUserId: userId,
+        formatName: again,
+        trackId,
+        recipients: "same",
+      }),
     ).toEqual({ ok: false, error: "not_found" });
     expect(await db().select().from(campaign).where(eq(campaign.workspaceId, other))).toEqual([]);
   });
 
   it("makes nothing when nobody is left to send to", async () => {
-    const { workspaceId, userId, campaignId, mara, ines, quinn } = await sentCampaign();
+    const { workspaceId, userId, campaignId, trackId, mara, ines, quinn } = await sentCampaign();
     for (const contactId of [mara, ines, quinn]) {
       await recordOptOut(workspaceId, contactId, {
         source: "manual",
@@ -325,8 +361,88 @@ describe("run a campaign again", () => {
       });
     }
     expect(
-      await runCampaignAgain(workspaceId, campaignId, { actorUserId: userId, formatName: again }),
+      await runCampaignAgain(workspaceId, campaignId, {
+        actorUserId: userId,
+        formatName: again,
+        trackId,
+        recipients: "same",
+      }),
     ).toEqual({ ok: false, error: "nobody_left" });
+    expect(
+      await db().select().from(campaign).where(eq(campaign.workspaceId, workspaceId)),
+    ).toHaveLength(1);
+  });
+
+  it("copies only the message and settings when the artist picks people anew", async () => {
+    const { workspaceId, userId, campaignId, trackId, accountId } = await sentCampaign();
+    await db().update(campaign).set({ deliverInMorning: true }).where(eq(campaign.id, campaignId));
+    const result = await runCampaignAgain(workspaceId, campaignId, {
+      actorUserId: userId,
+      formatName: again,
+      trackId,
+      recipients: "new",
+    });
+    expect(result).toEqual({ ok: true, id: expect.any(String), copied: 0, skipped: NO_SKIPS });
+    if (!result.ok) throw new Error(result.error);
+    const [copy] = await db().select().from(campaign).where(eq(campaign.id, result.id));
+    expect(copy).toMatchObject({
+      status: "draft",
+      channelAccountId: accountId,
+      subjectTemplate: TEMPLATE.subject,
+      bodyTemplate: TEMPLATE.body,
+      linkExpiryDays: 14,
+      allowDownload: true,
+      playLimit: 3,
+      // The artist ticks this per campaign; the dialog does not mention it.
+      deliverInMorning: false,
+    });
+    expect(await messagesOf(workspaceId, result.id)).toEqual([]);
+  });
+
+  it("writes every message from the shared text when the track changes", async () => {
+    const { workspaceId, userId, campaignId, ines } = await sentCampaign();
+    const [other] = await db()
+      .insert(track)
+      .values({ workspaceId, title: "Morning Fog" })
+      .returning({ id: track.id });
+    if (!other) throw new Error("no track");
+    const result = await runCampaignAgain(workspaceId, campaignId, {
+      actorUserId: userId,
+      formatName: again,
+      trackId: other.id,
+      recipients: "same",
+    });
+    if (!result.ok) throw new Error(result.error);
+    const [copy] = await db().select().from(campaign).where(eq(campaign.id, result.id));
+    expect(copy?.trackId).toBe(other.id);
+    const copied = await messagesOf(workspaceId, result.id);
+    expect(copied).toHaveLength(4);
+    expect(copied.every((row) => row.state === "draft")).toBe(true);
+    // Ines's own text was about the old track, so she gets the shared one.
+    const inesCopy = copied.find((row) => row.contactId === ines);
+    expect(inesCopy?.subject).toBe("New track for Ines: Morning Fog");
+    expect(inesCopy?.body).toContain("Morning Fog");
+    expect(copied.every((row) => !row.body?.includes("Night Drive"))).toBe(true);
+    // Nobody got the new track yet.
+    expect((await listReceivedTrack(workspaceId, result.id)).size).toBe(0);
+  });
+
+  it("refuses a track that is archived or not in the workspace", async () => {
+    const { workspaceId, userId, campaignId, trackId } = await sentCampaign();
+    const foreign = await sentCampaign();
+    const copy = (id: string) =>
+      runCampaignAgain(workspaceId, campaignId, {
+        actorUserId: userId,
+        formatName: again,
+        trackId: id,
+        recipients: "same",
+      });
+    expect(await copy(foreign.trackId)).toEqual({ ok: false, error: "track_unavailable" });
+    await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, trackId));
+    expect(await copy(trackId)).toEqual({ ok: false, error: "track_unavailable" });
+    expect(await previewCampaignRerun(workspaceId, campaignId)).toMatchObject({
+      trackArchived: true,
+    });
     expect(
       await db().select().from(campaign).where(eq(campaign.workspaceId, workspaceId)),
     ).toHaveLength(1);

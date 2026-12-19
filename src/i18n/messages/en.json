@@ -174,7 +174,8 @@
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
           "Next, pick the recipients. Search, or filter by list or genre, and tick the people you want. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
-          "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it."
+          "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it.",
+          "To start from an earlier campaign, press Copy on it. Choose the track and whether the same people get it again. The copy is a draft, so you check and approve every message again."
         ]
       },
       "message": {
@@ -1411,7 +1412,8 @@
       "name": "Campaign",
       "track": "Track",
       "messages": "Messages",
-      "created": "Created"
+      "created": "Created",
+      "actions": "Actions"
     },
     "status": {
       "draft": "Draft",
@@ -1648,10 +1650,21 @@
       "soundcloud_link_unavailable": "“{field}” needs a SoundCloud link on this track. Add one on the track's page, or take it out."
     },
     "runAgain": {
-      "button": "Run again",
-      "title": "Run this campaign again?",
-      "whatHappens": "This makes a new copy of “{name}” with the same track, message and people, on the same channels. Everyone gets a new private link.",
+      "button": "Copy",
+      "buttonFor": "Copy “{name}”",
+      "title": "Copy this campaign?",
+      "loading": "Getting the copy ready…",
+      "loadFailed": "This campaign could not be opened. It may have been deleted.",
+      "whatHappens": "This makes a new draft of “{name}” with the same message and link settings. Everyone gets a new private link.",
+      "track": "Track",
+      "pickTrack": "Pick a track",
+      "trackArchived": "The track of this campaign is archived. Pick another one.",
+      "noTracks": "You have no track to copy it to. Add or restore a track first.",
+      "who": "Who gets it",
+      "same": "The same people again ({count, plural, one {# person} other {# people}})",
+      "new": "Pick other people",
       "alreadyReceived": "{count, plural, one {# person on it already got this track.} other {# people on it already got this track.}} Their messages will say so when you review them.",
+      "otherTrack": "On another track, everyone gets your shared message. Personal messages are not copied.",
       "skipped": {
         "opted_out": "{count, plural, one {# person is left out: they opted out.} other {# people are left out: they opted out.}}",
         "do_not_contact": "{count, plural, one {# person is left out: marked do not contact.} other {# people are left out: marked do not contact.}}",
@@ -1659,24 +1672,26 @@
         "no_address": "{count, plural, one {# person is left out: their address for that channel was removed.} other {# people are left out: their address for that channel was removed.}}",
         "email_bounced": "{count, plural, one {# person is left out: an email to their address came back because it does not exist.} other {# people are left out: emails to their addresses came back because they do not exist.}}"
       },
-      "nothingSent": "Nothing is sent now. You will check all {count, plural, one {# message} other {# messages}} and approve them first.",
-      "nobodyLeft": "Nobody on this campaign can get it again, so there is nothing to copy.",
+      "nothingSent": "Nothing is sent now. {count, plural, one {You check the message and approve it first.} other {You check all # messages and approve them first.}}",
+      "nothingSentNew": "Nothing is sent now. You pick the people next, then check and approve every message.",
+      "nobodyLeft": "Nobody on this campaign can get it again, so you pick other people.",
       "continue": "Continue",
       "cancel": "Cancel",
       "confirmTitle": "Are you sure?",
       "confirmText": "Make a new draft copy of “{name}” for {count, plural, one {# person} other {# people}}? Nothing is sent until you approve it.",
+      "confirmTextNew": "Make a new draft copy of “{name}”? You pick the people next. Nothing is sent until you approve it.",
       "confirm": "Yes, make the copy",
       "making": "Making the copy…",
-      "copyName": "{name} (again)",
+      "copyName": "{name} (copy)",
       "errors": {
         "not_found": "This campaign no longer exists.",
-        "not_sent": "Nothing from this campaign was sent yet, so there is nothing to run again.",
-        "track_archived": "The track of this campaign is archived. Restore it first.",
+        "track_unavailable": "That track is archived or was removed. Pick another one.",
         "nobody_left": "Nobody on this campaign can get it again."
       },
       "notice": {
         "title": "This is a new copy. Nothing has been sent.",
-        "copied": "{count, plural, one {# message is waiting for you.} other {# messages are waiting for you.}} Check each one, then approve it when you are ready."
+        "copied": "{count, plural, one {# message is waiting for you.} other {# messages are waiting for you.}} Check each one, then approve it when you are ready.",
+        "pickPeople": "Pick who gets it. Then write or check the message, and approve each one before anything is sent."
       }
     },
     "review": {

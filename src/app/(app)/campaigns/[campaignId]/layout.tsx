@@ -8,10 +8,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { requireMember } from "@/server/auth/session";
 import { getCampaign, getCampaignDisplayStatus } from "@/server/repositories/campaigns";
-import { previewCampaignRerun } from "@/server/services/campaign-rerun";
 import { campaignDownloadIsUnmarkable } from "@/server/services/marked-downloads";
+import { CopyCampaign } from "../copy-campaign";
 import { trackLabel } from "../labels";
-import { RunAgain } from "./run-again";
 import { StepNav } from "./step-nav";
 
 export default async function CampaignLayout({
@@ -42,10 +41,7 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
     getTranslations("campaigns"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
-  const [campaign, rerun] = await Promise.all([
-    getCampaign(membership.workspaceId, campaignId),
-    previewCampaignRerun(membership.workspaceId, campaignId),
-  ]);
+  const campaign = await getCampaign(membership.workspaceId, campaignId);
   if (!campaign) notFound();
   const [status, unmarkable] = await Promise.all([
     getCampaignDisplayStatus(membership.workspaceId, campaign.id, campaign.status),
@@ -57,11 +53,9 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle tagline="campaign">{campaign.name}</PageTitle>
         <Badge variant="outline">{t(`status.${status}`)}</Badge>
-        {rerun ? (
-          <div className="ms-auto">
-            <RunAgain campaignId={campaign.id} campaignName={campaign.name} preview={rerun} />
-          </div>
-        ) : null}
+        <div className="ms-auto">
+          <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} />
+        </div>
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
         <div className="flex gap-1">

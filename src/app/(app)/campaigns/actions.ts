@@ -20,6 +20,7 @@ import {
   approveMessages,
   cancelMessage,
   createCampaign,
+  listTrackChoices,
   removeRecipient,
   markMessageSent,
   reopenMessage,
@@ -30,11 +31,11 @@ import {
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
-import { runCampaignAgain } from "@/server/services/campaign-rerun";
-import { rerunNoticeParams } from "@/server/domain/campaign-rerun";
+import { previewCampaignRerun, runCampaignAgain } from "@/server/services/campaign-rerun";
+import { COPY_RECIPIENTS, rerunNoticeParams } from "@/server/domain/campaign-rerun";
 import { sendMessageToSelf } from "@/server/services/message-self-test";
 import type { SelfTestState } from "./self-test-state";
-import type { RunAgainState } from "./run-again-state";
+import type { CopyDialogData, RunAgainState } from "./run-again-state";
 import type { TemplateState } from "./template-state";
 
 // Bound ids come back from the browser, so they are checked like any input.
@@ -257,19 +258,51 @@ export async function markRepliedAction(messageId: string): Promise<void> {
   refresh();
 }
 
+/** What the "Copy" dialog needs: who would be copied and the tracks to pick from. */
+export async function copyDialogDataAction(campaignId: string): Promise<CopyDialogData | null> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(campaignId).success) return null;
+  const [preview, tracks] = await Promise.all([
+    previewCampaignRerun(membership.workspaceId, campaignId),
+    listTrackChoices(membership.workspaceId),
+  ]);
+  if (!preview) return null;
+  return {
+    preview,
+    tracks: tracks.map(({ id, title, version }) => ({ id, title, version })),
+  };
+}
+
+const copyFormSchema = z.object({
+  trackId: z.uuid(),
+  recipients: z.enum(COPY_RECIPIENTS),
+});
+
 /**
- * "Run again", after the artist confirmed twice: makes a new draft copy and
- * opens its review step. Nothing is sent; every message needs approval.
+ * "Copy", after the artist confirmed twice: makes a new draft copy and opens
+ * its review step, or its people step when they pick people anew. Nothing is
+ * sent; every message needs approval.
  */
-export async function runCampaignAgainAction(campaignId: string): Promise<RunAgainState> {
+export async function copyCampaignAction(
+  campaignId: string,
+  _previous: RunAgainState,
+  formData: FormData,
+): Promise<RunAgainState> {
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(campaignId).success) return { status: "error", reason: "not_found" };
+  const choice = copyFormSchema.safeParse({
+    trackId: formData.get("trackId"),
+    recipients: formData.get("recipients"),
+  });
+  if (!choice.success) return { status: "error", reason: "track_unavailable" };
   const t = await getTranslations("campaigns.runAgain");
   const result = await runCampaignAgain(membership.workspaceId, campaignId, {
     actorUserId: user.id,
     formatName: (name) => t("copyName", { name }),
+    ...choice.data,
   });
   if (!result.ok) return { status: "error", reason: result.error };
+  if (choice.data.recipients === "new") redirect(`/campaigns/${result.id}/recipients?copy=1`);
   redirect(`/campaigns/${result.id}/review?${rerunNoticeParams(result)}`);
 }
 

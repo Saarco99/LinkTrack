@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { listCampaigns } from "@/server/repositories/campaigns";
+import { CopyCampaign } from "./copy-campaign";
 import { trackLabel } from "./labels";
 import { StateCounts } from "./state-counts";
 
@@ -16,7 +17,7 @@ export default async function CampaignsPage() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="campaigns">{t("campaigns.title")}</PageTitle>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/campaigns/presets" className={buttonVariants({ variant: "outline" })}>
             {t("campaigns.presetsButton")}
           </Link>
@@ -69,6 +70,9 @@ async function CampaignList() {
             ) : (
               <StateCounts states={campaign.states} />
             )}
+            <div>
+              <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
+            </div>
           </li>
         ))}
       </ul>
@@ -87,6 +91,9 @@ async function CampaignList() {
               </th>
               <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
                 {t("columns.created")}
+              </th>
+              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+                <span className="sr-only">{t("columns.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -113,6 +120,9 @@ async function CampaignList() {
                 </td>
                 <td className="px-4 py-2 whitespace-nowrap">
                   {format.dateTime(campaign.createdAt, { dateStyle: "medium" })}
+                </td>
+                <td className="px-4 py-2 text-end">
+                  <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
                 </td>
               </tr>
             ))}

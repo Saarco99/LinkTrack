@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  canRunAgain,
   parseRerunNotice,
   planCampaignRerun,
   rerunNoticeParams,
@@ -109,7 +108,20 @@ describe("planCampaignRerun", () => {
       recipient({ recipientId: "r4", contactId: "c3", state: "cancelled" }),
     ]);
     expect(plan.carried).toHaveLength(4);
+    expect(plan.people).toBe(3);
     expect(plan.alreadyReceived).toBe(1);
+  });
+
+  it("counts a person left out on two channels once", () => {
+    const optedOut = { optedOut: true };
+    const plan = planCampaignRerun([
+      recipient({ recipientId: "r1", contact: optedOut }),
+      recipient({ recipientId: "r2", channel: "soundcloud", contact: optedOut }),
+      // Erased contacts cannot be told apart, so each one counts.
+      recipient({ recipientId: "r3", contactId: null, contact: null }),
+      recipient({ recipientId: "r4", contactId: null, contact: null }),
+    ]);
+    expect(plan.skipped).toMatchObject({ opted_out: 1, removed: 2 });
   });
 
   it("does not count skipped recipients as already received", () => {
@@ -124,25 +136,17 @@ describe("planCampaignRerun", () => {
   });
 });
 
-describe("canRunAgain", () => {
-  it("needs at least one sent message", () => {
-    expect(canRunAgain([])).toBe(false);
-    expect(canRunAgain(["draft", "approved", "queued", "failed"])).toBe(false);
-    expect(canRunAgain(["draft", "sent"])).toBe(true);
-  });
-});
-
 describe("rerunCampaignName", () => {
-  const again = (name: string) => `${name} (again)`;
+  const again = (name: string) => `${name} (copy)`;
 
   it("adds the translated wording", () => {
-    expect(rerunCampaignName("Night Drive promo", again)).toBe("Night Drive promo (again)");
+    expect(rerunCampaignName("Night Drive promo", again)).toBe("Night Drive promo (copy)");
   });
 
   it("shortens a long original name so the copy fits the limit", () => {
     const name = rerunCampaignName("x".repeat(campaignLimits.name), again);
     expect(name.length).toBeLessThanOrEqual(campaignLimits.name);
-    expect(name.endsWith("… (again)")).toBe(true);
+    expect(name.endsWith("… (copy)")).toBe(true);
   });
 });
 
