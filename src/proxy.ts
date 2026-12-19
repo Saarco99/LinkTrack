@@ -7,6 +7,8 @@ import {
   LISTEN_RESPONSE_HEADERS,
   listeningPageCsp,
   listenRouteKind,
+  REPORT_PATH_PREFIX,
+  reportPageCsp,
   type ListenRouteKind,
 } from "@/lib/listen-security";
 import { createRateLimiter, type RateLimiter } from "@/lib/rate-limit";
@@ -22,7 +24,27 @@ const listenLimiters = Object.fromEntries(
  * its own scripts (see the CSP guide in node_modules/next/dist/docs).
  */
 function listeningRequest(request: NextRequest): NextResponse {
-  const kind = listenRouteKind(request.method, request.nextUrl.pathname);
+  return recipientRequest(
+    request,
+    listenRouteKind(request.method, request.nextUrl.pathname),
+    listeningPageCsp,
+  );
+}
+
+/**
+ * Shared track reports get the same treatment, with a CSP that allows no
+ * third party at all. They count against the same per-IP page budget.
+ */
+function reportRequest(request: NextRequest): NextResponse {
+  const reading = request.method === "GET" || request.method === "HEAD";
+  return recipientRequest(request, reading ? "page" : "action", reportPageCsp);
+}
+
+function recipientRequest(
+  request: NextRequest,
+  kind: ListenRouteKind,
+  cspFor: (nonce: string, options: { dev: boolean }) => string,
+): NextResponse {
   const ip = clientIpFrom(request.headers) ?? "unknown";
   const limit = listenLimiters[kind].hit(ip);
   if (!limit.allowed) {
@@ -37,7 +59,7 @@ function listeningRequest(request: NextRequest): NextResponse {
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = listeningPageCsp(nonce, { dev: process.env.NODE_ENV === "development" });
+  const csp = cspFor(nonce, { dev: process.env.NODE_ENV === "development" });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("Content-Security-Policy", csp);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
@@ -50,6 +72,7 @@ function listeningRequest(request: NextRequest): NextResponse {
 
 export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith(LISTEN_PATH_PREFIX)) return listeningRequest(request);
+  if (request.nextUrl.pathname.startsWith(REPORT_PATH_PREFIX)) return reportRequest(request);
   // Cheap redirect for signed-out visitors. It only checks that a session cookie
   // exists; requireMember() validates the session on the server.
   if (!getSessionCookie(request, { cookiePrefix: AUTH_COOKIE_PREFIX })) {
@@ -67,5 +90,6 @@ export const config = {
     "/campaigns/:path*",
     "/leaks/:path*",
     "/l/:path*",
+    "/r/:path*",
   ],
 };

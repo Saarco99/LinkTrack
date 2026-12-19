@@ -60,3 +60,27 @@ export const LISTEN_RESPONSE_HEADERS: Readonly<Record<string, string>> = {
   "X-Robots-Tag": "noindex, nofollow, noarchive",
   "X-Content-Type-Options": "nosniff",
 };
+
+/** Shared track reports (`/r/[token]`): read-only, so stricter still. */
+export const REPORT_PATH_PREFIX = "/r/";
+
+/**
+ * Strict CSP for shared reports: nothing third-party at all, no frames, no
+ * media and no form posts. Images only from this origin (the artist's picture).
+ */
+export function reportPageCsp(nonce: string, { dev }: { dev: boolean }): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    "img-src 'self' data:",
+    "media-src 'none'",
+    "connect-src 'self'",
+    "frame-src 'none'",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}

@@ -1024,7 +1024,92 @@
         "not_soundcloud": "This is not a SoundCloud link. Paste the link from the track’s page on SoundCloud."
       }
     },
-    "releaseUnknown": "Release date not set"
+    "releaseUnknown": "Release date not set",
+    "support": {
+      "heading": "Where it was played",
+      "description": "Keep a list of the radio shows, DJ sets, charts and playlists that played this track. It appears on the reports you share.",
+      "privacyNote": "On a shared report, a name and its link appear only for contacts who ticked “Credit me in the artist's support list” on their listening page. Other plays show only where and when, and typed names never appear.",
+      "empty": "Nothing logged yet.",
+      "nameRemoved": "Name removed",
+      "kinds": {
+        "radio": "Radio show",
+        "dj_set": "DJ set or mix",
+        "chart": "Chart",
+        "playlist": "Playlist",
+        "other": "Other"
+      },
+      "edit": "Edit",
+      "editLabel": "Edit the play by {who} on {date}",
+      "delete": "Delete",
+      "deleteLabel": "Delete the play by {who} on {date}",
+      "form": {
+        "addHeading": "Log a play",
+        "editHeading": "Edit this play",
+        "contact": "Who played it",
+        "contactNone": "Not in my contacts: type a name",
+        "supporterName": "Name",
+        "supporterNameHint": "Only if they are not in your contacts. It stays private.",
+        "kind": "Where",
+        "outlet": "Name of the show, mix, chart or playlist",
+        "outletHint": "For example: Late Night Sessions on Example FM. Shown on shared reports, so leave out names that should stay private.",
+        "playedOn": "Date",
+        "url": "Link to it",
+        "urlHint": "Optional. The show, mix, chart or playlist online.",
+        "add": "Add to the list",
+        "adding": "Adding…",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "saved": "Saved."
+      },
+      "errors": {
+        "whoRequired": "Pick a contact or type a name.",
+        "contact": "This contact no longer exists."
+      },
+      "suggestions": {
+        "heading": "Said they'll play it",
+        "description": "These people answered “Yes” to “Will you play it?”. When you know where they played it, add it to the list.",
+        "add": "Add to the list",
+        "addLabel": "Add a play by {name}",
+        "answered": "Answered {date}"
+      }
+    },
+    "reports": {
+      "heading": "Share a report",
+      "description": "Make a read-only page for a label or the press: how many people got the track, played it and rated it, where it was played, and quotes from people who agreed to be credited. It never shows email addresses or the names of people who did not agree.",
+      "preview": "See what it shows",
+      "label": "Who is it for?",
+      "labelHint": "Optional. Only you see this.",
+      "expiry": "Link works for",
+      "expiryOptions": {
+        "never": "Until I turn it off",
+        "7": "7 days",
+        "30": "30 days",
+        "90": "90 days"
+      },
+      "create": "Make a link",
+      "creating": "Making the link…",
+      "created": "Here is your link. Copy it now: for safety, LinkTrack cannot show it again. You can always make a new one.",
+      "linkLabel": "Your new report link",
+      "copy": "Copy link",
+      "copied": "Copied.",
+      "copyManually": "Copying did not work here. Select the link and copy it yourself.",
+      "open": "Open",
+      "listHeading": "Your report links",
+      "none": "No report links yet.",
+      "unnamed": "Report link",
+      "createdOn": "Made {date}",
+      "expires": "Works until {date}",
+      "expired": "Expired",
+      "noEnd": "No end date",
+      "revoke": "Turn off",
+      "revokeLabel": "Turn off {label}"
+    },
+    "reportPreview": {
+      "title": "Report preview",
+      "description": "This is what people with one of this track's report links see.",
+      "back": "Back to the track"
+    }
   },
   "leaks": {
     "title": "Find the leak",
@@ -2361,7 +2446,7 @@
       "comment": "Comment",
       "commentHint": "Up to 2,000 characters.",
       "publicCredit": "Credit me in the artist's support list",
-      "publicCreditHint": "Your name may be shown publicly next to this track. Leave this unticked to stay private.",
+      "publicCreditHint": "Your name, and your comment if you write one, may be shown publicly next to this track, for example on a report the artist shares. Leave this unticked to stay private.",
       "creditName": "Name to credit",
       "creditNameHint": "Needed only when you tick the box above.",
       "submit": "Send feedback",
@@ -2384,7 +2469,7 @@
       "title": "Privacy notice",
       "back": "Back to the track",
       "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
-      "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened and which parts you heard or replayed, downloads and the feedback you send. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
+      "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened and which parts you heard or replayed, downloads and the feedback you send. The artist can share a report with the totals; it shows your name or your words only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
@@ -2760,5 +2845,41 @@
     "noReplays": "Nobody has replayed a part yet.",
     "notEnough": "The heat map appears once {needed} people have listened. So far: {listeners}.",
     "noLength": "Upload the track's file, or add its length in the track's details, to see where people listened."
+  },
+  "report": {
+    "metaTitle": "Track report",
+    "unavailable": {
+      "title": "This report is not available",
+      "description": "It may have expired or been switched off. Ask the artist for a new link."
+    },
+    "kicker": "Feedback report",
+    "asOf": "As of {date}",
+    "stats": {
+      "sent": "Sent to",
+      "played": "Played",
+      "completed": "Listened to the end",
+      "willPlay": "Said they'll play it",
+      "rating": "Average rating"
+    },
+    "people": "{count, plural, one {# person} other {# people}}",
+    "ratingValue": "{rating} / 5",
+    "ratingFrom": "from {count, plural, one {# rating} other {# ratings}}",
+    "noRatings": "No ratings yet",
+    "countsNote": "Counted on the artist's private listening pages, once per person. Plays on other sites are not included.",
+    "supportHeading": "Where it was played",
+    "supportEmpty": "Nothing logged yet.",
+    "playedBy": "Played by {name}",
+    "openLink": "Open link",
+    "supportersHeading": "What people said",
+    "supportersEmpty": "No one has agreed to be quoted yet.",
+    "privateFeedback": "{count, plural, one {# more person} other {# more people}} gave feedback in private.",
+    "willPlay": {
+      "yes": "Will play it",
+      "maybe": "Might play it",
+      "no": "Won't play it"
+    },
+    "rated": "Rated {rating} / 5",
+    "consentNote": "Names and quotes appear only for people who agreed to be credited. This page has no trackers.",
+    "print": "Print or save as PDF"
   }
 }

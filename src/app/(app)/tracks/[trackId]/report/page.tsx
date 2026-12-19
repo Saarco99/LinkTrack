@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { io } from "next/cache";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { z } from "zod";
+import { TrackReportView } from "@/components/report/track-report-view";
+import { requireMember } from "@/server/auth/session";
+import { buildTrackReport } from "@/server/services/track-report";
+
+export default async function TrackReportPreviewPage({
+  params,
+}: PageProps<"/tracks/[trackId]/report">) {
+  const t = await getTranslations("common");
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+      <Preview params={params} />
+    </Suspense>
+  );
+}
+
+/** Exactly what a report link shows, so the artist can check it before sharing. */
+async function Preview({ params }: Pick<PageProps<"/tracks/[trackId]/report">, "params">) {
+  const [{ trackId }, { membership }, t] = await Promise.all([
+    params,
+    requireMember(),
+    getTranslations("tracks.reportPreview"),
+  ]);
+  if (!z.uuid().safeParse(trackId).success) notFound();
+  await io();
+  const report = await buildTrackReport(membership.workspaceId, trackId);
+  if (!report) notFound();
+  return (
+    <>
+      <div className="flex flex-col gap-2 print:hidden">
+        <Link
+          href={`/tracks/${trackId}`}
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← {t("back")}
+        </Link>
+        {/* The report's track title is the page's one h1. */}
+        <p className="font-pixel text-xl text-success">{t("title")}</p>
+        <p className="text-sm text-muted-foreground">{t("description")}</p>
+      </div>
+      <div className="max-w-2xl">
+        <TrackReportView report={report} asOf={new Date()} />
+      </div>
+    </>
+  );
+}

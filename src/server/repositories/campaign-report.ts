@@ -20,6 +20,8 @@ const repliedMessage = alias(message, "replied_message");
 
 export interface CampaignReportMessage {
   id: string;
+  /** The contact, or the campaign recipient once the contact is gone: one person. */
+  personId: string;
   recipientName: string;
   /** A contact can be in a campaign on several channels; each has its own row and link. */
   channel: DeliveryChannel;
@@ -78,6 +80,8 @@ export async function getCampaignReport(
       trackTitle: track.title,
       trackVersion: track.version,
       messageId: message.id,
+      recipientId: campaignRecipient.id,
+      contactId: campaignRecipient.contactId,
       recipientName: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
       channel: campaignRecipient.channel,
       state: message.state,
@@ -144,9 +148,10 @@ export async function getCampaignReport(
 
   const messages: CampaignReportMessage[] = [];
   for (const row of rows) {
-    if (!row.messageId || !row.state || !row.channel) continue;
+    if (!row.messageId || !row.state || !row.channel || !row.recipientId) continue;
     messages.push({
       id: row.messageId,
+      personId: row.contactId ?? row.recipientId,
       recipientName: row.recipientName,
       channel: row.channel,
       state: row.state,

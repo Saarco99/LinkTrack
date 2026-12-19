@@ -3,7 +3,9 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "../config";
 
 /** Seeds fictional sent messages and first-party results for the campaign report. */
-export async function seedCampaignReport(workspaceId: string): Promise<{ campaignId: string }> {
+export async function seedCampaignReport(
+  workspaceId: string,
+): Promise<{ campaignId: string; trackId: string }> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const client = await pool.connect();
   const one = async (sql: string, values: unknown[]) => {
@@ -73,12 +75,35 @@ export async function seedCampaignReport(workspaceId: string): Promise<{ campaig
       }
     }
     await client.query("commit");
-    return { campaignId };
+    return { campaignId, trackId };
   } catch (error) {
     await client.query("rollback");
     throw error;
   } finally {
     client.release();
+    await pool.end();
+  }
+}
+
+/**
+ * Mara's feedback gets a comment and her consent to be credited; Ines gives
+ * private feedback that no shared report may show.
+ */
+export async function seedReportFeedback(workspaceId: string): Promise<void> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(
+      `update feedback set comment = 'Opened my Saturday set with it.', public_credit = true,
+         credit_name = 'DJ Mara' where workspace_id = $1`,
+      [workspaceId],
+    );
+    await pool.query(
+      `insert into feedback (workspace_id, listen_link_id, rating, will_play, comment)
+       select l.workspace_id, l.id, 3, 'yes', 'Keep this between us.'
+       from listen_link l where l.workspace_id = $1 and l.plays = 0`,
+      [workspaceId],
+    );
+  } finally {
     await pool.end();
   }
 }

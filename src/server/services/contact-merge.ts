@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
-import { auditLog, campaignRecipient, contact } from "@/server/db/schema";
+import { auditLog, campaignRecipient, contact, supportEntry } from "@/server/db/schema";
 import { mergeContactRecords } from "@/server/domain/contacts/merge";
 import { contactSuppressionIdentifiers, uniqueIdentifiers } from "@/server/domain/suppression";
 import { findNotContactable, suppressIdentifiers, type SuppressionOptions } from "./suppression";
@@ -139,6 +139,12 @@ export async function mergeContacts(
           ),
         );
     }
+
+    // Support entries go with their contact on delete, so they move first.
+    await tx
+      .update(supportEntry)
+      .set({ contactId: keepId, updatedAt: new Date() })
+      .where(and(eq(supportEntry.workspaceId, workspaceId), eq(supportEntry.contactId, otherId)));
 
     // The other contact goes first, so its email or profile can move to the
     // kept one without breaking the unique keys. Dismissed pairs go with it.

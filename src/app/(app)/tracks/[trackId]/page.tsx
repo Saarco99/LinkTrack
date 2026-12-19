@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -27,6 +28,7 @@ import { draftFromPresetAction } from "../../campaigns/presets/actions";
 import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
 import { AudioUpload } from "./audio-upload";
+import { ReportLinksSection, SupportSection } from "./support-section";
 
 export default async function TrackPage({ params, searchParams }: PageProps<"/tracks/[trackId]">) {
   const t = await getTranslations("common");
@@ -77,6 +79,11 @@ async function TrackDetail({
   const drafted = Number(query.drafted);
   if (!track) notFound();
   const archived = track.archivedAt !== null;
+  const queryId = (value: unknown) =>
+    typeof value === "string" && z.uuid().safeParse(value).success ? value : null;
+  // "Today" for a new support entry and whether report links have expired.
+  await io();
+  const now = new Date();
 
   return (
     <>
@@ -216,6 +223,17 @@ async function TrackDetail({
           <li>{t("assets.dropboxNote")}</li>
         </ul>
       </section>
+
+      <SupportSection
+        workspaceId={membership.workspaceId}
+        trackId={track.id}
+        editId={queryId(query.editSupport)}
+        fromContactId={queryId(query.supportFrom)}
+        saved={query.support === "saved"}
+        today={now.toISOString().slice(0, 10)}
+      />
+
+      <ReportLinksSection workspaceId={membership.workspaceId} trackId={track.id} now={now} />
 
       <section aria-labelledby="details-heading" className="flex flex-col gap-4">
         <h2 id="details-heading" className="font-pixel text-xl">

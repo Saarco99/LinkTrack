@@ -225,6 +225,13 @@
       "when": 1797691907642,
       "tag": "0031_message_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797691919710,
+      "tag": "0032_support_log_and_report_links",
+      "breakpoints": true
     }
   ]
 }

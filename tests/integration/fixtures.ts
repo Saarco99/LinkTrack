@@ -27,10 +27,12 @@ import {
   messageTemplate,
   messageTransition,
   reply,
+  supportEntry,
   suppression,
   track,
   trackAsset,
   trackAudio,
+  trackReportLink,
   user,
   watermarkKey,
   workspace,
@@ -248,6 +250,12 @@ export async function createFullTree(workspaceId: string) {
     .insert(listenEvent)
     .values({ workspaceId, listenSessionId: sessionId, type: "page_view" });
   await database.insert(feedback).values({ workspaceId, listenLinkId: linkId, rating: 5 });
+  await database
+    .insert(supportEntry)
+    .values({ workspaceId, trackId, contactId, kind: "radio", playedOn: "2026-12-12" });
+  await database
+    .insert(trackReportLink)
+    .values({ workspaceId, trackId, tokenHash: generateListenToken().hash, createdBy: ownerId });
   await database
     .insert(auditLog)
     .values({ workspaceId, actorKind: "system", action: "fixture.created" });

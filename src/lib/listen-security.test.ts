@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listeningPageCsp, listenRouteKind } from "./listen-security";
+import { listeningPageCsp, listenRouteKind, reportPageCsp } from "./listen-security";
 
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -53,5 +53,32 @@ describe("listeningPageCsp", () => {
     expect(csp.get("script-src")).toContain("'unsafe-eval'");
     expect(csp.get("style-src")).toContain("'unsafe-inline'");
     expect(listeningPageCsp("bm9uY2U=", { dev: false })).not.toContain("unsafe");
+  });
+});
+
+describe("reportPageCsp", () => {
+  const directives = (csp: string) =>
+    new Map(
+      csp.split("; ").map((directive) => {
+        const [name = "", ...values] = directive.split(" ");
+        return [name, values];
+      }),
+    );
+
+  it("allows no third party at all, not even the SoundCloud widget", () => {
+    const value = reportPageCsp("bm9uY2U=", { dev: false });
+    expect(value).not.toContain("http");
+    expect(value).not.toContain("unsafe");
+    const csp = directives(value);
+    expect(csp.get("script-src")).toEqual(["'self'", "'nonce-bm9uY2U='", "'strict-dynamic'"]);
+    expect(csp.get("frame-src")).toEqual(["'none'"]);
+    expect(csp.get("form-action")).toEqual(["'none'"]);
+    expect(csp.get("frame-ancestors")).toEqual(["'none'"]);
+  });
+
+  it("relaxes eval and inline styles only in development", () => {
+    const csp = directives(reportPageCsp("bm9uY2U=", { dev: true }));
+    expect(csp.get("script-src")).toContain("'unsafe-eval'");
+    expect(csp.get("style-src")).toContain("'unsafe-inline'");
   });
 });

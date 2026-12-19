@@ -15,12 +15,13 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   // Defence in depth for every app page (docs/security-assessment-2026-12-18.md).
-  // Listening pages are skipped: src/proxy.ts sends their stricter set, and a
-  // header set twice would reach the browser twice. HSTS comes from Caddy.
+  // Listening pages and shared reports are skipped: src/proxy.ts sends their
+  // stricter set, and a header set twice would reach the browser twice. HSTS
+  // comes from Caddy.
   async headers() {
     return [
       {
-        source: "/((?!l/).*)",
+        source: "/((?!l/|r/).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
