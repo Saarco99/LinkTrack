@@ -95,6 +95,10 @@ services:
     restart: unless-stopped
     environment:
       <<: [*app-env, *system-mail-env]
+      # The worker makes the lighter MP3 copies of uploaded WAV files.
+      UPLOADS_DIR: /app/data/uploads
+    volumes:
+      - uploads:/app/data/uploads
     depends_on:
       migrate:
         condition: service_completed_successfully

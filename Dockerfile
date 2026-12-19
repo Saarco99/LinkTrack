@@ -2,7 +2,7 @@
 # Two runtime images from one build: `web` (Next.js) and `worker` (pg-boss jobs
 # and the migration runner). docker-compose.yml picks the target per service.
 # `marks-check` is a test: it marks and reads real files with the programs that
-# the web image ships.
+# the web image ships, and makes a stream copy with the LAME the worker ships.
 
 ARG NODE_VERSION=26
 
@@ -89,10 +89,16 @@ EXPOSE 3000
 CMD ["node", "server.js"]
 
 FROM node:${NODE_VERSION}-alpine AS worker
+# LAME makes the lighter MP3 copies that listening pages stream instead of
+# uploaded WAV files (THIRD_PARTY.md).
+RUN apk add --no-cache lame && lame --version >/dev/null
 WORKDIR /app
 ENV NODE_ENV=production \
     MIGRATIONS_DIR=/app/migrations
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/src/server/db/migrations ./migrations
+# Owned by node like in the web image, whichever of the two first mounts the
+# uploads volume.
+RUN mkdir -p /app/data/uploads && chown -R node:node /app/data
 USER node
 CMD ["node", "--enable-source-maps", "dist/worker.cjs"]

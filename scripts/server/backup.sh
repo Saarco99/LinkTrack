@@ -34,8 +34,9 @@ compose exec -T postgres pg_dump -U "$db_user" -d "$db_name" --format=custom \
 
 say "Saving uploaded audio and artwork"
 # .marked holds the copies made for downloads, which are made again when needed.
+# A stream copy still being made (.encoding) may be gone before tar reads it.
 docker run --rm -v "$UPLOADS_VOLUME:/data:ro" alpine:3 \
-  tar -C /data --exclude=./.marked -czf - . \
+  tar -C /data --exclude=./.marked --exclude='*.encoding' -czf - . \
   >"$target/uploads.tar.gz"
 
 # The encryption key in .env is needed to read the mailbox passwords in the

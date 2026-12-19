@@ -2,15 +2,17 @@
 
 The packages LinkTrack is built with are listed in `package.json`, each with
 its own licence. This page is about the separate programs in the `web` image
-that mark downloads (the leak finder). LinkTrack starts them as programs of
-their own, with files in and files out. It does not link to them or contain
-their code, and it works without them: downloads then carry no mark.
+that mark downloads (the leak finder), and LAME in the `worker` image, which
+makes the lighter MP3 copies that listening pages stream. LinkTrack starts them
+as programs of their own, with files in and files out. It does not link to them
+or contain their code, and it works without them: downloads then carry no mark,
+and uploaded WAV files stream as they are.
 
 | Program | Version | Licence | Used for | Source |
 |---|---|---|---|---|
 | audiowmark | 0.6.5 | GPL, version 3 or later | Hides a mark in a download and finds it again | <https://github.com/swesterfeld/audiowmark/releases/tag/0.6.5> |
 | zita-resampler | 1.11.2 | GPL, version 3 or later | A library audiowmark needs | <https://kokkinizita.linuxaudio.org/linuxaudio/> |
-| LAME | 3.100 (Alpine package `lame`) | LGPL, version 2 or later | Writes marked MP3 files | <https://lame.sourceforge.io/> |
+| LAME | 3.100 (Alpine package `lame`) | LGPL, version 2 or later | Writes marked MP3 files (web image) and the MP3 stream copies (worker image) | <https://lame.sourceforge.io/> |
 
 audiowmark also uses these libraries from Alpine Linux packages: FFTW
 (GPL 2 or later), libgcrypt (LGPL 2.1 or later), libsndfile (LGPL 2.1 or later)
