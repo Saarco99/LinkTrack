@@ -2316,7 +2316,7 @@
       "title": "Privacy notice",
       "back": "Back to the track",
       "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
-      "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened, downloads and the feedback you send. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
+      "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened and which parts you heard or replayed, downloads and the feedback you send. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
@@ -2424,7 +2424,7 @@
     },
     "recipients": {
       "heading": "People you send music to",
-      "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much was heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off."
+      "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off."
     },
     "marks": {
       "heading": "Marks in downloads",
@@ -2672,5 +2672,23 @@
       "explain": "The admin area can suspend accounts, so it only opens when your account uses two-step sign-in. Turn it on, then come back.",
       "action": "Turn on two-step sign-in"
     }
+  },
+  "heatMap": {
+    "title": "Where people listened",
+    "description": "Brighter parts were heard by more people. Only music that really played counts: skipping ahead or clicking around does not.",
+    "campaignDescription": "Brighter parts were heard by more people in this campaign. Only music that really played counts.",
+    "label": "Listening heat map of {track}",
+    "summary": "{listeners, plural, one {# person} other {# people}} heard part of this track.",
+    "hint": "Point at or tap a part of the track to see how many people heard it.",
+    "readout": "{time}: heard by {heard} of {listeners, plural, one {# person} other {# people}}",
+    "readoutReplayed": "{time}: heard by {heard} of {listeners, plural, one {# person} other {# people}}, replayed by {replayers, plural, one {# person} other {# people}}",
+    "legendNobody": "Nobody",
+    "legendFewer": "Fewer people",
+    "legendMore": "More people",
+    "legendReplayed": "Replayed",
+    "mostReplayed": "Most replayed: {from} to {to}, by {count, plural, one {# person} other {# people}}.",
+    "noReplays": "Nobody has replayed a part yet.",
+    "notEnough": "The heat map appears once {needed} people have listened. So far: {listeners}.",
+    "noLength": "Upload the track's file, or add its length in the track's details, to see where people listened."
   }
 }

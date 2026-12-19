@@ -57,6 +57,7 @@ import { MessageEditor } from "./message-editor";
 import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
 import { ProblemList } from "./problem-list";
+import { loadListeningHeatMap } from "@/server/services/heat-map";
 import { CampaignReportPanel } from "./campaign-report-panel";
 
 interface ReviewItem {
@@ -93,6 +94,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           recipients,
         })
       : new Map<string, Date>();
+  const heatMap = await loadListeningHeatMap(workspaceId, campaign.trackId, campaignId);
 
   const appUrl = env().APP_URL;
   const inboxCheckSettings: InboxCheckSettings = {
@@ -202,7 +204,12 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
         campaignId={campaignId}
         waiting={recipients.filter((recipient) => recipient.state === "awaiting_manual").length}
       />
-      <CampaignReportPanel campaignId={campaignId} messages={report.messages} />
+      <CampaignReportPanel
+        campaignId={campaignId}
+        messages={report.messages}
+        heatMap={heatMap}
+        trackTitle={report.trackTitle}
+      />
       {/* The worker sends in the background: keep the page current until it is done. */}
       <AutoRefresh
         active={recipients.some(

@@ -42,6 +42,7 @@ Everything from the feature menu that exists in the code today.
 | 21 | Genres and tags on contacts | |
 | 22 | Duplicate finder | Merge or dismiss |
 | 26 | Campaign report | Funnel plus CSV |
+| 27 | Listening heat map | Track page and campaign results: parts heard and replayed, by number of people, from three listeners up. Built 2026-12-19 |
 | 28 | One-command server install | Backups, restore, update scripts |
 
 Also built outside the menu:
@@ -134,7 +135,6 @@ from these with the pilot's feedback.
 | new | Demo mode with fictional sample data | New artists see the app working before adding real contacts | S |
 | new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs the domain and a sending service | L |
 | 16 | EP and album promos | Needs a design decision first (it changes the data model) | M |
-| 27 | Listening heat map | Which part of the track people replay | M |
 | new | Compressed copy for streaming | Cuts the biggest running cost (WAV streaming) | M |
 | new | Object storage for uploads | Needed once plans promise more storage than the disk holds | M |
 | new | Stronger leak finder engine | Today's mark (strength 6, about −51 dB under the music) is found reliably in full tracks and pieces from about 30 s up; the maintainer accepts tracks over 2:30. Improve finding short clips (under 15 s), pieces that were sped up or pitched, and re-recorded audio, without making the mark louder | M–L |

@@ -88,7 +88,7 @@ These finished the core loop. All five are built (2026-12-18).
 | # | Approve | Feature | What it does | Seen in | Effort | Rules |
 |---|---|---|---|---|---|---|
 | 26 | [x] | Campaign report | Opened, played, listened to the end, gave feedback, replied, as a simple funnel, with CSV export. | Inflyte, Promoly | M | Fits |
-| 27 | [ ] | Listening heat map | Shows which part of the track people skip to or replay (the drop, the break). | (no competitor found) | M | Fits (first-party, no third-party tracker) |
+| 27 | [x] | Listening heat map | Shows which part of the track people skip to or replay (the drop, the break). | (no competitor found) | M | Fits (first-party, no third-party tracker) |
 
 ## H. Running it (important goal, 2026-12-17)
 

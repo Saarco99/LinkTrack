@@ -6,12 +6,14 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { formatDuration } from "@/server/domain/tracks";
 import { listPresets } from "@/server/repositories/campaign-presets";
 import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
 import { getTrackAudio } from "@/server/repositories/track-audio";
+import { loadListeningHeatMap } from "@/server/services/heat-map";
 import { storageUsage } from "@/server/services/track-audio";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
 import {
@@ -63,12 +65,14 @@ async function TrackDetail({
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets, presets, audio, storage] = await Promise.all([
+  const [track, assets, presets, audio, storage, heatMap, heatT] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     listTrackAssets(membership.workspaceId, trackId),
     listPresets(membership.workspaceId),
     getTrackAudio(membership.workspaceId, trackId),
     storageUsage(membership.workspaceId),
+    loadListeningHeatMap(membership.workspaceId, trackId),
+    getTranslations("heatMap"),
   ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
@@ -144,6 +148,24 @@ async function TrackDetail({
           storage={storage}
         />
       </section>
+
+      {heatMap ? (
+        <section aria-labelledby="heat-map-heading" className="flex flex-col gap-3">
+          <h2 id="heat-map-heading" className="font-pixel text-xl">
+            {heatT("title")}
+          </h2>
+          <div className="pixel-box border p-4">
+            <ListeningHeatMap
+              map={heatMap.map}
+              peaks={heatMap.peaks}
+              trackTitle={track.title}
+              description={heatT("description")}
+              // Lines the strip up with the waveform of the player above.
+              inset={audio !== null}
+            />
+          </div>
+        </section>
+      ) : null}
 
       <section aria-labelledby="send-heading" className="flex flex-col gap-3">
         <h2 id="send-heading" className="font-pixel text-xl">

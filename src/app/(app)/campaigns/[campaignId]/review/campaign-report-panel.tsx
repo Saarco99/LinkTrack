@@ -1,23 +1,32 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { buttonVariants } from "@/components/ui/button";
 import {
   summarizeCampaignReport,
   type CampaignReportOutcome,
 } from "@/server/domain/campaign-report";
+import type { ListeningHeatMap as HeatMapData } from "@/server/services/heat-map";
 
 const STAGES = ["sent", "opened", "played", "completed", "feedback", "replied"] as const;
 
 export async function CampaignReportPanel({
   campaignId,
   messages,
+  heatMap,
+  trackTitle,
 }: {
   campaignId: string;
   messages: readonly CampaignReportOutcome[];
+  heatMap: HeatMapData | null;
+  trackTitle: string;
 }) {
   const counts = summarizeCampaignReport(messages);
   if (counts.sent === 0 && counts.bounced === 0) return null;
-  const t = await getTranslations("campaigns.review.report");
+  const [t, heatT] = await Promise.all([
+    getTranslations("campaigns.review.report"),
+    getTranslations("heatMap"),
+  ]);
 
   return (
     <section
@@ -85,6 +94,19 @@ export async function CampaignReportPanel({
         <p className="text-sm text-muted-foreground">
           {t("wentToSoundCloud", { count: counts.wentToSoundCloud })}
         </p>
+      ) : null}
+      {heatMap && counts.played > 0 ? (
+        <section aria-labelledby="campaign-heat-map-heading" className="flex flex-col gap-2">
+          <h3 id="campaign-heat-map-heading" className="font-pixel text-lg">
+            {heatT("title")}
+          </h3>
+          <ListeningHeatMap
+            map={heatMap.map}
+            peaks={heatMap.peaks}
+            trackTitle={trackTitle}
+            description={heatT("campaignDescription")}
+          />
+        </section>
       ) : null}
     </section>
   );

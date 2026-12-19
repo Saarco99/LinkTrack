@@ -49,12 +49,15 @@ export interface ListenFixtureOptions {
   artworkUrl?: string | null;
   contactName?: string;
   linkExpiryDays?: number;
+  /** Another recipient of an existing track (and campaign), instead of new ones. */
+  reuse?: { trackId: string; campaignId?: string; contactId?: string };
 }
 
 export interface ListenFixture {
   workspaceId: string;
   trackId: string;
   campaignId: string;
+  contactId: string;
   recipientId: string;
   linkId: string;
   /** The plaintext token, known only to the test (the database keeps its hash). */
@@ -77,23 +80,31 @@ export async function createListenFixture(
     .insert(artistProfile)
     .values({ workspaceId, displayName: "Nova Lights", bio: "Melodic techno from nowhere." })
     .onConflictDoNothing();
-  const trackId = one(
-    await database
-      .insert(track)
-      .values({
-        workspaceId,
-        title: "Night Drive",
-        version: "Extended Mix",
-        bpm: 124,
-        musicalKey: "8A",
-        durationSeconds: options.durationSeconds === undefined ? 300 : options.durationSeconds,
-        highlightSeconds: 135,
-        artworkUrl: options.artworkUrl ?? null,
-      })
-      .returning({ id: track.id }),
-  ).id;
+  const reuse = options.reuse;
+  const trackId =
+    reuse?.trackId ??
+    one(
+      await database
+        .insert(track)
+        .values({
+          workspaceId,
+          title: "Night Drive",
+          version: "Extended Mix",
+          bpm: 124,
+          musicalKey: "8A",
+          durationSeconds: options.durationSeconds === undefined ? 300 : options.durationSeconds,
+          highlightSeconds: 135,
+          artworkUrl: options.artworkUrl ?? null,
+        })
+        .returning({ id: track.id }),
+    ).id;
 
-  const stream = options.stream === undefined ? { kind: "dropbox" as const } : options.stream;
+  // A reused track keeps the assets it has.
+  const stream = reuse
+    ? null
+    : options.stream === undefined
+      ? { kind: "dropbox" as const }
+      : options.stream;
   if (stream) {
     const url = stream.url ?? DROPBOX_STREAM_URL;
     await database.insert(trackAsset).values({
@@ -107,7 +118,7 @@ export async function createListenFixture(
       isPrimary: true,
     });
   }
-  if (options.downloadUrl !== null) {
+  if (!reuse && options.downloadUrl !== null) {
     await database.insert(trackAsset).values({
       workspaceId,
       trackId,
@@ -119,29 +130,33 @@ export async function createListenFixture(
   }
 
   const email = `avery-${randomUUID()}@example.com`;
-  const contactId = one(
-    await database
-      .insert(contact)
-      .values({
-        workspaceId,
-        name: options.contactName ?? "Avery Quinn",
-        email,
-        emailNormalized: email,
-      })
-      .returning({ id: contact.id }),
-  ).id;
-  const campaignId = one(
-    await database
-      .insert(campaign)
-      .values({
-        workspaceId,
-        trackId,
-        name: "Night Drive promo",
-        linkExpiryDays: options.linkExpiryDays ?? 30,
-        feedbackBeforeDownload: options.feedbackBeforeDownload ?? false,
-      })
-      .returning({ id: campaign.id }),
-  ).id;
+  const contactId =
+    reuse?.contactId ??
+    one(
+      await database
+        .insert(contact)
+        .values({
+          workspaceId,
+          name: options.contactName ?? "Avery Quinn",
+          email,
+          emailNormalized: email,
+        })
+        .returning({ id: contact.id }),
+    ).id;
+  const campaignId =
+    reuse?.campaignId ??
+    one(
+      await database
+        .insert(campaign)
+        .values({
+          workspaceId,
+          trackId,
+          name: "Night Drive promo",
+          linkExpiryDays: options.linkExpiryDays ?? 30,
+          feedbackBeforeDownload: options.feedbackBeforeDownload ?? false,
+        })
+        .returning({ id: campaign.id }),
+    ).id;
   const recipientId = one(
     await database
       .insert(campaignRecipient)
@@ -184,7 +199,7 @@ export async function createListenFixture(
       issuedAt: new Date(now - DAY_MS),
     });
   }
-  return { workspaceId, trackId, campaignId, recipientId, linkId, token };
+  return { workspaceId, trackId, campaignId, contactId, recipientId, linkId, token };
 }
 
 /**
