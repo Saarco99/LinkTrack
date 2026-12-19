@@ -44,8 +44,8 @@ These finished the core loop. All five are built (2026-12-18).
 |---|---|---|---|---|---|---|
 | 6 | [ ] | Feedback before download | When downloads are on, the recipient leaves a rating and a short comment before the file unlocks. On or off per campaign. | Inflyte, Promoly | S | Fits (downloads stay off by default) |
 | 7 | [ ] | "Will you play it?" button | One tap on the listening page: "I'll play it", "Maybe", "Not for me". Faster than a written review. | Inflyte one-click ratings | S | Fits |
-| 8 | [ ] | Feedback report | A clean page or PDF per campaign with ratings, chosen quotes and supporters, to show a label or press. Quotes are only shown when the recipient agreed. | Inflyte PDF reports | M | Fits if the recipient consents |
-| 9 | [ ] | Support log | Record where a track was played (radio show, mix, chart) by hand or from a recipient's note, shown on the track page. | Inflyte, label promo reports | S | Fits |
+| 8 | [x] | Feedback report | A clean page or PDF per campaign with ratings, chosen quotes and supporters, to show a label or press. Quotes are only shown when the recipient agreed. | Inflyte PDF reports | M | Fits if the recipient consents |
+| 9 | [x] | Support log | Record where a track was played (radio show, mix, chart) by hand or from a recipient's note, shown on the track page. | Inflyte, label promo reports | S | Fits |
 
 ## C. Protecting unreleased music
 

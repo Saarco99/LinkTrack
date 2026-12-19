@@ -30,6 +30,7 @@ Everything from the feature menu that exists in the code today.
 | 5 | Contact timeline | On each contact's page |
 | 6 | Feedback before download | Per campaign |
 | 7 | "Will you play it?" button | On the listening page |
+| 8 + 9 | Support log and shareable feedback report | On the track page. Names, quotes and links only with the recipient's consent. Built 2026-12-19 |
 | 10 | Play limits per link | Plays and expiry, plus revoke |
 | 11 | Download per recipient | Per link |
 | 12 | Tagged downloads | ID3 for MP3, tag chunk for WAV |
@@ -132,7 +133,6 @@ from these with the pilot's feedback.
 
 | # | Feature | Why | Effort |
 |---|---|---|---|
-| 8 + 9 | Support log and shareable feedback report | Proof of support for labels and press; quotes only with consent | M |
 | new | Demo mode with fictional sample data | New artists see the app working before adding real contacts | S |
 | new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs the domain and a sending service | L |
 | 16 | EP and album promos | Needs a design decision first (it changes the data model) | M |

@@ -170,6 +170,8 @@ Artists promote unreleased music by sending private links to DJs (for support in
 
 *Built (2026-12-16):* "Will you play it?" is a separate row of one-tap buttons that saves on its own (`saveWillPlay`); the full form never clears it. A campaign can set `feedback_before_download`: the download then unlocks once the feedback has a rating and a non-empty comment.
 
+**Support log and shared report** (2026-12-19): the track page keeps "where it was played" entries (`support_entry`), and the artist can make read-only report links (`track_report_link`, public page `/r/{token}`, token stored as a hash). The counts come from `getCampaignReport` and `summarizeCampaignReport`, over every campaign of the track, with a person who got it twice counted once. A name, a quote or the link of a play is shown only when that contact ticked "credit me" for this track and has not opted out; a name the artist typed has no such consent and is never shown. The credit box's hint used to mention only the name and now also mentions the comment, so credits given before this date were given under the narrower text. Erasing a contact deletes their entries; merging contacts moves them.
+
 **Play limits** (2026-12-16): `campaign.play_limit` is the default for new recipients, copied into `listen_link.play_limit`, which the artist can change per recipient at any time. One play is one listening session with a `play_start` event, so the limit counts visits that started the track. When `plays` reaches the limit, the page shows a note instead of the player and `/l/{token}/audio` refuses new sessions; it still serves a session that already recorded `play_start` (so the last allowed play can seek and finish), and always serves the artist. With a limit set, the audio URL carries the page's signed session (`?s=`). This is a soft limit: it relies on the page's beacons, and the SoundCloud widget cannot be capped at the stream, only hidden. Listening links are now created together with the campaign recipient (token still issued only on delivery), so these settings exist before sending.
 
 **SoundCloud link** (2026-12-17): `{{soundcloud_link}}` goes through a hand-off page on the listening link, so a press is counted as "Went to SoundCloud": an open, never a play. Details in ADR-0002, note of 2026-12-17.
@@ -216,6 +218,8 @@ Feedback(id, listenLinkId, rating, willPlay, preferredVersion, comment, publicCr
 Reply(id, messageId, receivedAt, snippet, source[imap|gmail|manual])
 DownloadMark(id, workspaceId, listenLinkId, trackId, mark(random, unique), firstDownloadedAt, lastDownloadedAt)   # leak finder, 2026-12-18
 WatermarkKey(id, workspaceId, keyEncrypted)   # one per workspace
+SupportEntry(id, workspaceId, trackId, contactId?, supporterName?, kind[radio|dj_set|chart|playlist|other], outlet, playedOn, url)   # 2026-12-19
+TrackReportLink(id, workspaceId, trackId, tokenHash, label, expiresAt?, revokedAt?, createdBy)
 AuditLog(id, workspaceId, actor, action, entity, entityId, meta, createdAt)
 ```
 Store only a **hash** of the listening token, as with password-reset tokens. The plain token exists only in the sent message.
