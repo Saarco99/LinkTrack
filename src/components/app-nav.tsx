@@ -19,6 +19,7 @@ type NavKey =
   | "profile"
   | "email"
   | "security"
+  | "plan"
   | "admin"
   | "help";
 
@@ -34,6 +35,12 @@ const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "email", href: "/settings/email", icon: "mail" },
   { key: "security", href: "/settings/security", icon: "shield" },
 ];
+// Shown only where plans are on (PLANS_ENABLED).
+const PLAN = { key: "plan", href: "/settings/plan", icon: "gem" } as const satisfies {
+  key: NavKey;
+  href: string;
+  icon: PixelIconName;
+};
 // Shown only to platform admins; /admin checks access itself on every request.
 const ADMIN = { key: "admin", href: "/admin", icon: "shield" } as const satisfies {
   key: NavKey;
@@ -88,16 +95,18 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
 export function AppNav({
   userName,
   pictureId,
+  showPlan = false,
   showAdmin = false,
 }: {
   userName: string;
   pictureId: string | null;
+  showPlan?: boolean;
   showAdmin?: boolean;
 }) {
   const t = useTranslations("nav");
   const isActive = useIsActive();
   const inSettings = isActive("/settings") || isActive("/admin");
-  const settingsItems = showAdmin ? [...SETTINGS, ADMIN] : SETTINGS;
+  const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
   const { signOut, pending } = useSignOut();
 
   return (
@@ -194,7 +203,12 @@ export function AppNav({
         </div>
         {inSettings ? (
           <nav aria-label={t("settings")} className="px-4 pb-3">
-            <ul className={cn("grid gap-2", showAdmin ? "grid-cols-4" : "grid-cols-3")}>
+            <ul
+              className={cn(
+                "grid gap-2",
+                settingsItems.length === 4 ? "grid-cols-4" : "grid-cols-3",
+              )}
+            >
               {settingsItems.map((item) => {
                 const active = isActive(item.href);
                 return (

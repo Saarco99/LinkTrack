@@ -72,7 +72,7 @@ test("an admin suspends an artist, who is signed out and cannot come back", asyn
   await expect(page.getByText("Spam reports from labels")).toBeVisible();
 });
 
-test("an admin gives an artist a plan and takes it back, with no effect while payments are off", async ({
+test("an admin gives an artist a plan and takes it back, with no effect while plans are off", async ({
   page,
   browser,
 }) => {
@@ -86,7 +86,7 @@ test("an admin gives an artist a plan and takes it back, with no effect while pa
   await page.goto(`/admin/users?q=${artistEmail}`);
   await expect(listRow.getByText("No plan limits", { exact: true })).toBeVisible();
   await expect(listRow).toContainText("0 MB of 1 GB");
-  await expect(page.getByText("Payments are off on this server")).toBeVisible();
+  await expect(page.getByText("Plans are off on this server")).toBeVisible();
 
   await page.getByRole("link", { name: artistEmail }).click();
   await expect(page.getByText("This has no effect yet.")).toBeVisible();
@@ -108,6 +108,9 @@ test("an admin gives an artist a plan and takes it back, with no effect while pa
   await artistPage.getByRole("button", { name: "Create track" }).click();
   await expect(artistPage.getByText("0 MB of your 1 GB used.")).toBeVisible();
   await expect(artistPage.getByText(/upgrade|\bPro\b|your plan/i)).toHaveCount(0);
+  await expect(artistPage.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
+  await artistPage.goto("/settings/plan");
+  await expect(artistPage.getByRole("heading", { name: "Your plan" })).toHaveCount(0);
   await artistPage.context().close();
 
   await page.getByRole("link", { name: artistEmail }).click();

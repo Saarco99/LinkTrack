@@ -47,6 +47,9 @@ export const envSchema = z
     UPLOADS_DIR: z.string().default("./data/uploads"),
     // Storage each workspace may use for uploads, in MB. 0 means no limit.
     STORAGE_LIMIT_MB: z.coerce.number().int().min(0).max(10_000_000).default(1024),
+    // Turns on Basic, Pro and Max (src/server/domain/plans.ts): every workspace
+    // then gets its plan's storage instead of STORAGE_LIMIT_MB.
+    PLANS_ENABLED: booleanFlag,
     // Optional, for the admin health screen: the file scripts/server/backup.sh
     // touches after each backup, and the running code's version.
     BACKUP_STATUS_FILE: z.string().optional(),

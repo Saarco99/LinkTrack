@@ -426,6 +426,19 @@
     "coming": "Ready-made lists of label demo addresses, your own colours and logo on listening pages, and team seats. They will show here once they are ready.",
     "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: you set the storage limit yourself."
   },
+  "planSettings": {
+    "title": "Your plan",
+    "current": "You are on {plan}",
+    "basicNote": "Every account starts on Basic. It includes every LinkTrack feature.",
+    "givenForever": "This plan was given to you. It has no end date.",
+    "givenUntil": "This plan was given to you. It lasts until {date}, then you go back to Basic. Your tracks stay.",
+    "paidNote": "Thank you for supporting LinkTrack.",
+    "storageHeading": "Upload storage",
+    "used": "{used} of {limit} used",
+    "full": "Your storage is full, so new uploads are refused. Everything you uploaded still plays. To make room, remove the audio from a track you no longer send.",
+    "allHeading": "All plans",
+    "yours": "Your plan"
+  },
   "common": {
     "loading": "Loading…",
     "pages": {
@@ -539,6 +552,7 @@
     "profile": "Profile",
     "email": "Email",
     "security": "Security",
+    "plan": "Plan",
     "signOut": "Sign out",
     "settings": "Settings",
     "admin": "Admin",
@@ -2377,6 +2391,7 @@
     "profile": "the name on the record..",
     "email": "your outbox..",
     "security": "keep the vault locked..",
+    "plan": "room for your tracks..",
     "signIn": "back to the booth..",
     "signUp": "press start..",
     "twoFactor": "prove it’s you..",
@@ -2539,7 +2554,7 @@
       "twoFactor": "2-step on",
       "previous": "Previous",
       "next": "Next",
-      "billingOff": "Payments are off on this server, so no account has plan limits: nothing is locked, and only the server’s own storage limit counts. A plan you give is saved, but has no effect yet.",
+      "plansOff": "Plans are off on this server, so no account has plan limits: nothing is locked, and only the server’s own storage limit counts. A plan you give is saved, but has no effect yet.",
       "usedOf": "{used} of {limit}"
     },
     "user": {
@@ -2583,7 +2598,7 @@
     "plan": {
       "heading": "Plan",
       "explain": "Give this artist a bigger plan for free. It counts for their whole workspace and takes the place of a plan given before.",
-      "billingOff": "This has no effect yet. Payments are off on this server, so no account has plan limits: everyone uses the server’s own storage limit. A plan you give now is saved and starts to count when payments are turned on.",
+      "plansOff": "This has no effect yet. Plans are off on this server, so no account has plan limits: everyone uses the server’s own storage limit. A plan you give now is saved and starts to count when plans are turned on.",
       "unlimited": "No plan limits",
       "paid": "{plan} · paid",
       "given": "{plan} · given",

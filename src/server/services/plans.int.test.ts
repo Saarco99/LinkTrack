@@ -26,7 +26,7 @@ const give = (workspaceId: string, plan: "pro" | "max", endsAt: Date | null = nu
   grantPlan({ workspaceId, plan, endsAt, note: "Beta tester", grantedBy: null });
 
 describe("workspaceStorageLimit", () => {
-  it("stays the server's own limit while billing is off, whatever the rows say", async () => {
+  it("stays the server's own limit while plans are off, whatever the rows say", async () => {
     const workspaceId = await createWorkspace();
     await createSubscription(workspaceId, { plan: "pro", status: "active" });
     await give(workspaceId, "max");
@@ -37,7 +37,7 @@ describe("workspaceStorageLimit", () => {
     expect(await storageUsage(workspaceId)).toEqual({ usedBytes: 0, limitBytes: GB });
   });
 
-  it("follows the plan once billing is on", async () => {
+  it("follows the plan once plans are on", async () => {
     const limit = (workspaceId: string) => workspaceStorageLimit(workspaceId, now, true);
     const basic = await createWorkspace();
     expect(await limit(basic)).toBe(GB);

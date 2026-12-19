@@ -7,7 +7,13 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
 import * as schema from "@/server/db/schema";
-import { E2E_AUTH_SECRET, E2E_BASE_URL, E2E_DATABASE_URL } from "../config";
+import {
+  E2E_AUTH_SECRET,
+  E2E_BASE_URL,
+  E2E_DATABASE_URL,
+  E2E_MAIL_BASE_URL,
+  E2E_MAIL_DATABASE_URL,
+} from "../config";
 
 /**
  * Feature specs start signed in as a fresh workspace member. auth.spec.ts covers
@@ -21,15 +27,20 @@ import { E2E_AUTH_SECRET, E2E_BASE_URL, E2E_DATABASE_URL } from "../config";
  */
 export async function signInAsNewMember(
   page: Page,
-  options: { ownWorkspace?: boolean } = {},
+  options: { ownWorkspace?: boolean; secondInstance?: boolean } = {},
 ): Promise<{ workspaceId: string; userId: string }> {
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
+  const pool = new Pool({
+    connectionString: options.secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
+    max: 2,
+  });
   let member: { userId: string; workspaceId: string };
   try {
     member = await insertMember(pool, options.ownWorkspace ?? false);
     const { userId } = member;
     const auth = betterAuth({
-      baseURL: process.env.E2E_EXTERNAL_BASE_URL ?? E2E_BASE_URL,
+      baseURL: options.secondInstance
+        ? E2E_MAIL_BASE_URL
+        : (process.env.E2E_EXTERNAL_BASE_URL ?? E2E_BASE_URL),
       secret: E2E_AUTH_SECRET,
       database: drizzleAdapter(drizzle({ client: pool, schema, casing: "snake_case" }), {
         provider: "pg",

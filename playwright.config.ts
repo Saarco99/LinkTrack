@@ -23,10 +23,10 @@ const { MAILPIT_SMTP_HOST, MAILPIT_SMTP_PORT } = await import("./tests/support/m
 // `docker compose up`. Its database must be empty: the suite signs up the owner.
 const external = process.env.E2E_EXTERNAL_BASE_URL;
 
-// These specs need the second instance: one with a mailer, and without the
-// programs that mark downloads. They run only against the instances this
+// These specs need the second instance: one with a mailer and with plans on,
+// and without the programs that mark downloads. They run only against the instances this
 // config starts.
-const SECOND_INSTANCE_SPECS = /(?:account-emails|without-marks)\.spec\.ts/;
+const SECOND_INSTANCE_SPECS = /(?:account-emails|plans|without-marks)\.spec\.ts/;
 
 // Stand-ins for audiowmark and LAME, found like the real ones.
 const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));
@@ -38,6 +38,7 @@ const serverEnv = {
   ENCRYPTION_KEY: E2E_ENCRYPTION_KEY,
   UPLOADS_DIR: E2E_UPLOADS_DIR,
   LOG_LEVEL: "warn",
+  PLANS_ENABLED: "false",
   NEXT_TELEMETRY_DISABLED: "1",
   // .env is loaded above and may hold the instance's real mailer. Blank it,
   // so no test can send a real email; the account-emails instance below
@@ -89,6 +90,7 @@ export default defineConfig({
                 DATABASE_URL: E2E_MAIL_DATABASE_URL,
                 APP_URL: E2E_MAIL_BASE_URL,
                 ALLOW_SIGNUP: "true",
+                PLANS_ENABLED: "true",
                 // Mailpit accepts any login but asks for one.
                 SYSTEM_SMTP_HOST: MAILPIT_SMTP_HOST,
                 SYSTEM_SMTP_PORT: String(MAILPIT_SMTP_PORT),

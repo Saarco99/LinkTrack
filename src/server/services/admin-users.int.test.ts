@@ -291,7 +291,7 @@ describe("given plans", () => {
     expect(await auditFor(loner.id)).toEqual([]);
   });
 
-  it("shows every account as unlimited while billing is off, with the given plan beside it", async () => {
+  it("shows every account as unlimited while plans are off, with the given plan beside it", async () => {
     const admin = await createUser();
     const artist = await artistWithWorkspace();
     expect(await rowOf(artist.email)).toMatchObject({
@@ -319,7 +319,7 @@ describe("given plans", () => {
     expect((await getUserForAdminWithPlan(artist.id))?.workspacePlan).toMatchObject(expected);
   });
 
-  it("shows each plan and where it came from once billing is on", async () => {
+  it("shows each plan and where it came from once plans are on", async () => {
     const admin = await createUser();
     const artist = await artistWithWorkspace();
     expect((await rowOf(artist.email, true))?.workspacePlan).toMatchObject({

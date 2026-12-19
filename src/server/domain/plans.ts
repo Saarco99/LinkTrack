@@ -1,7 +1,7 @@
 export const PLAN_IDS = ["basic", "pro", "max"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
 
-/** What a workspace gets. "unlimited" is a server without billing: nothing is locked. */
+/** What a workspace gets. "unlimited" is a server with plans switched off: nothing is locked. */
 export type EffectivePlan = PlanId | "unlimited";
 
 export const SUBSCRIPTION_STATUSES = [
@@ -72,7 +72,7 @@ export function planEndOfDay(day: string): Date {
 }
 
 export interface PlanInputs {
-  billingEnabled: boolean;
+  plansEnabled: boolean;
   subscription: PlanSubscription | null;
   grant: PlanGrant | null;
   now: Date;
@@ -106,13 +106,8 @@ export function grantHasEnded(grant: PlanGrant, now: Date): boolean {
 }
 
 /** The workspace's plan and where it came from; the higher of a paid and a given plan wins. */
-export function planStanding({
-  billingEnabled,
-  subscription,
-  grant,
-  now,
-}: PlanInputs): PlanStanding {
-  if (!billingEnabled) return { plan: "unlimited", source: "unlimited" };
+export function planStanding({ plansEnabled, subscription, grant, now }: PlanInputs): PlanStanding {
+  if (!plansEnabled) return { plan: "unlimited", source: "unlimited" };
   const paid = paidPlan(subscription, now);
   const given = grant && !grantHasEnded(grant, now) ? grant.plan : null;
   if (given && (!paid || planRank(given) > planRank(paid))) return { plan: given, source: "given" };

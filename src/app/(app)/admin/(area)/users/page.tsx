@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
 import { listUsersWithPlans } from "@/server/services/admin-users";
-import { billingEnabled } from "@/server/services/plans";
+import { plansEnabled } from "@/server/services/plans";
 import { PlanBadges } from "../plan-badges";
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -59,8 +59,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         <Button type="submit">{t("searchButton")}</Button>
       </form>
 
-      {billingEnabled() ? null : (
-        <p className="max-w-prose text-sm text-muted-foreground">{t("billingOff")}</p>
+      {plansEnabled() ? null : (
+        <p className="max-w-prose text-sm text-muted-foreground">{t("plansOff")}</p>
       )}
 
       {result.rows.length === 0 ? (

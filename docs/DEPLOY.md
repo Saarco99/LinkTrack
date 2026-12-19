@@ -210,9 +210,14 @@ website itself. To take the role away, add `--revoke` to the same command.
 ### Giving an artist a plan
 
 Open **Admin → Users**, choose the account, and pick Pro or Max under **Plan**,
-with a reason and, if you like, a last day. LinkTrack cannot take payments yet,
-so a given plan is saved but changes nothing: every account uses
-`STORAGE_LIMIT_MB`.
+with a reason and, if you like, a last day. It counts only while plans are on.
+
+Plans are off by default: every account uses `STORAGE_LIMIT_MB`, and a given
+plan is saved but changes nothing. To turn them on, set `PLANS_ENABLED=true` in
+`.env` and start the app again. Every account is then on Basic (1 GB of uploads)
+unless it was given Pro (10 GB) or Max (50 GB), and artists see their plan under
+**Settings → Plan**. Nothing is deleted, but check the free disk space on the
+health screen before you give large plans. LinkTrack cannot take payments yet.
 
 ### Legal pages
 

@@ -44,6 +44,12 @@ describe("parseEnv", () => {
     expect(issuesOf({ ...valid, ALLOW_SIGNUP: "yes" })[0]).toMatch(/^ALLOW_SIGNUP:/);
   });
 
+  it("keeps plans off unless PLANS_ENABLED is true", () => {
+    expect(parseEnv(valid).PLANS_ENABLED).toBe(false);
+    expect(parseEnv({ ...valid, PLANS_ENABLED: "true" }).PLANS_ENABLED).toBe(true);
+    expect(issuesOf({ ...valid, PLANS_ENABLED: "on" })[0]).toMatch(/^PLANS_ENABLED:/);
+  });
+
   it("rejects an encryption key that is not 32 bytes", () => {
     const issues = issuesOf({ ...valid, ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") });
     expect(issues).toEqual([expect.stringMatching(/^ENCRYPTION_KEY: must decode to exactly 32/)]);

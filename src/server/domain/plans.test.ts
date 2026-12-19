@@ -22,7 +22,7 @@ const paid = (
 ): PlanSubscription => ({ plan, status, currentPeriodEnd });
 
 function resolve(input: Partial<PlanInputs>) {
-  return resolvePlan({ billingEnabled: true, subscription: null, grant: null, now, ...input });
+  return resolvePlan({ plansEnabled: true, subscription: null, grant: null, now, ...input });
 }
 
 describe("entitlementsFor", () => {
@@ -62,11 +62,11 @@ describe("planRank", () => {
 });
 
 describe("resolvePlan", () => {
-  it("is unlimited with billing off, whatever the rows say", () => {
-    expect(resolve({ billingEnabled: false })).toBe("unlimited");
+  it("is unlimited with plans off, whatever the rows say", () => {
+    expect(resolve({ plansEnabled: false })).toBe("unlimited");
     expect(
       resolve({
-        billingEnabled: false,
+        plansEnabled: false,
         subscription: paid("pro", "canceled"),
         grant: { plan: "pro", endsAt: null },
       }),
@@ -111,11 +111,11 @@ describe("resolvePlan", () => {
 
 describe("planStanding", () => {
   const standing = (input: Partial<PlanInputs>) =>
-    planStanding({ billingEnabled: true, subscription: null, grant: null, now, ...input });
+    planStanding({ plansEnabled: true, subscription: null, grant: null, now, ...input });
 
   it("says where the plan came from", () => {
     const grant = { plan: "max", endsAt: null } as const;
-    expect(standing({ billingEnabled: false, grant })).toEqual({
+    expect(standing({ plansEnabled: false, grant })).toEqual({
       plan: "unlimited",
       source: "unlimited",
     });
@@ -137,7 +137,7 @@ describe("planEndOfDay", () => {
     const endsAt = planEndOfDay("2026-12-31");
     const on = (moment: string) =>
       resolvePlan({
-        billingEnabled: true,
+        plansEnabled: true,
         subscription: null,
         grant: { plan: "pro", endsAt },
         now: new Date(moment),

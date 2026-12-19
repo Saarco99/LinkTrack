@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { GIVEN_PLAN_IDS, grantHasEnded } from "@/server/domain/plans";
 import { activeGrant, type ActiveGrant } from "@/server/repositories/billing";
-import { billingEnabled, planStorageLimit } from "@/server/services/plans";
+import { plansEnabled, planStorageLimit } from "@/server/services/plans";
 import { revokePlanAction } from "../actions";
 import { GrantForm } from "./grant-form";
 
@@ -32,8 +32,8 @@ export async function PlanSection({
         {t("heading")}
       </h3>
       <p className="max-w-prose text-sm text-muted-foreground">{t("explain")}</p>
-      {billingEnabled() ? null : (
-        <p className="max-w-prose pixel-box border bg-card p-3 text-sm">{t("billingOff")}</p>
+      {plansEnabled() ? null : (
+        <p className="max-w-prose pixel-box border bg-card p-3 text-sm">{t("plansOff")}</p>
       )}
       {workspaceId ? (
         <>

@@ -5,6 +5,7 @@ import { showsAdminLink } from "@/server/auth/admin";
 import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { plansEnabled } from "@/server/services/plans";
 
 async function NavForMember() {
   const { user, membership } = await requireMember();
@@ -17,6 +18,7 @@ async function NavForMember() {
     <AppNav
       userName={profile?.displayName ?? user.name}
       pictureId={pictureId}
+      showPlan={plansEnabled()}
       showAdmin={showAdmin}
     />
   );
