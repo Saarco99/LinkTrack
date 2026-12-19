@@ -70,7 +70,10 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   expect(await renderedWaveformHeightCount(waveform)).toBeGreaterThan(4);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => waveform.evaluate((canvas) => canvas.clientWidth)).toBeLessThan(390);
-  await expect.poll(() => renderedWaveformHeightCount(waveform)).toBeGreaterThan(4);
+  // The test tone repeats every half second. At a width where each pulse spans
+  // a whole number of columns, all pulses draw alike, so only a few heights
+  // remain; a solid block or a flat line would have one.
+  await expect.poll(() => renderedWaveformHeightCount(waveform)).toBeGreaterThan(2);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByText("pulse.wav · 0.1 MB")).toBeVisible();
   // The browser decoded the file and saved its waveform with the upload.
