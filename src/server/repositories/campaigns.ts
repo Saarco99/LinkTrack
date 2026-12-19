@@ -59,6 +59,7 @@ import {
   type ValueField,
 } from "@/server/domain/merge-fields";
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
+import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
 import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
@@ -103,6 +104,8 @@ export interface CampaignDetails {
   allowDownload: boolean;
   feedbackBeforeDownload: boolean;
   playLimit: number | null;
+  /** Approved emails wait for the recipient's morning when their time zone is known. */
+  deliverInMorning: boolean;
   subjectTemplate: string | null;
   bodyTemplate: string;
   createdAt: Date;
@@ -140,6 +143,11 @@ export interface CampaignRecipientView {
   body: string | null;
   errorCode: string | null;
   sentAt: Date | null;
+  /** A queued email waits until then: the recipient's morning. */
+  sendAfter: Date | null;
+  queuedAt: Date | null;
+  /** The contact's IANA time zone, as stored; null when unknown or erased. */
+  timeZone: string | null;
   followUpAt: Date | null;
   firstViewedAt: Date | null;
   followUpExists: boolean;
@@ -287,6 +295,7 @@ export async function getCampaign(
       allowDownload: campaign.allowDownload,
       feedbackBeforeDownload: campaign.feedbackBeforeDownload,
       playLimit: campaign.playLimit,
+      deliverInMorning: campaign.deliverInMorning,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
       createdAt: campaign.createdAt,
@@ -813,6 +822,9 @@ export async function listCampaignRecipients(
       body: message.body,
       errorCode: message.errorCode,
       sentAt: message.sentAt,
+      sendAfter: message.sendAfter,
+      queuedAt: message.queuedAt,
+      timeZone: contact.timezone,
       followUpAt: campaignRecipient.followUpAt,
       firstViewedAt: listenLink.firstViewedAt,
       linkAllowDownload: listenLink.allowDownload,
@@ -1317,6 +1329,7 @@ export async function approveMessages(
   campaignId: string,
   messageIds: readonly string[] | null,
   actorUserId: string,
+  options: { now?: Date } = {},
 ): Promise<{ approved: number }> {
   return db().transaction(async (tx) => {
     const conditions: (SQL | undefined)[] = [
@@ -1339,6 +1352,8 @@ export async function approveMessages(
         subject: message.subject,
         toAddress: message.toAddress,
         addressBounced: addressBounced(),
+        timeZone: contact.timezone,
+        deliverInMorning: campaign.deliverInMorning,
       })
       .from(message)
       .innerJoin(
@@ -1346,6 +1361,13 @@ export async function approveMessages(
         and(
           eq(campaignRecipient.workspaceId, message.workspaceId),
           eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
       .leftJoin(
@@ -1370,8 +1392,9 @@ export async function approveMessages(
           (draft.subject !== null && draft.toAddress !== null && !draft.addressBounced)),
     );
 
+    const now = options.now ?? new Date();
     let approved = 0;
-    for (const { id, kind, campaignRecipientId } of ready) {
+    for (const { id, kind, campaignRecipientId, channel, timeZone, deliverInMorning } of ready) {
       if (
         kind === "follow_up" &&
         !(await followUpStillWanted(tx, workspaceId, campaignRecipientId))
@@ -1384,19 +1407,103 @@ export async function approveMessages(
         event: "approve",
         actor: "user",
         actorUserId,
+        now,
       });
       if (!result.ok) continue;
       // Approval is the artist's go: email joins the paced send queue, and
       // SoundCloud and Trackstack go to the assisted queue (ADR-0003 §4).
+      // The approval only decides when an email may go, never whether.
+      const plan = planDelivery({
+        now,
+        channel,
+        deliverInMorning,
+        timeZone,
+        spread: deliverySpread(id),
+      });
       await applyMessageTransition(tx, {
         workspaceId,
         messageId: id,
         event: "queue",
         actor: "system",
+        set: { sendAfter: sendAfterOf(plan) },
+        now,
       });
       approved += 1;
     }
     return { approved };
+  });
+}
+
+/**
+ * Turns "Deliver in each person's morning" on or off. Emails approved
+ * earlier and still waiting follow the new choice at once: off sends them
+ * as soon as the pace allows, on gives them a morning slot from now.
+ */
+export async function setDeliverInMorning(
+  workspaceId: string,
+  campaignId: string,
+  deliverInMorning: boolean,
+  now: Date = new Date(),
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    const updated = await tx
+      .update(campaign)
+      .set({ deliverInMorning })
+      .where(
+        and(
+          eq(campaign.workspaceId, workspaceId),
+          eq(campaign.id, campaignId),
+          isNull(campaign.archivedAt),
+        ),
+      )
+      .returning({ id: campaign.id });
+    if (updated.length === 0) return false;
+    const waiting = await tx
+      .select({ id: message.id, channel: campaignRecipient.channel, timeZone: contact.timezone })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .leftJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(campaignRecipient.campaignId, campaignId),
+          eq(message.state, "queued"),
+        ),
+      )
+      // A send job may hold one of them right now; it keeps its own time.
+      .for("update", { of: message, skipLocked: true });
+    for (const row of waiting) {
+      const plan = planDelivery({
+        now,
+        channel: row.channel,
+        deliverInMorning,
+        timeZone: row.timeZone,
+        spread: deliverySpread(row.id),
+      });
+      await tx
+        .update(message)
+        .set({ sendAfter: sendAfterOf(plan) })
+        .where(
+          and(
+            eq(message.workspaceId, workspaceId),
+            eq(message.id, row.id),
+            eq(message.state, "queued"),
+          ),
+        );
+    }
+    return true;
   });
 }
 

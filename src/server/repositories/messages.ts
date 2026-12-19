@@ -35,8 +35,9 @@ function stampsFor(to: MessageState, actorUserId: string | null, now: Date) {
     case "failed":
       return { failedAt: now };
     case "draft":
-      // Reopened: the old approval no longer covers the text it will carry.
-      return { approvedAt: null, approvedBy: null, queuedAt: null, ...NO_BOUNCE };
+      // Reopened: the old approval no longer covers the text it will carry,
+      // and the next approval picks the delivery time again.
+      return { approvedAt: null, approvedBy: null, queuedAt: null, sendAfter: null, ...NO_BOUNCE };
     default:
       return {};
   }

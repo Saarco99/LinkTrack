@@ -45,6 +45,11 @@ export const campaign = pgTable(
     feedbackBeforeDownload: boolean().notNull().default(false),
     /** Default play limit for new recipients' links; null means no limit. */
     playLimit: integer(),
+    /**
+     * Approved emails wait for 09:00–11:00 in the recipient's time zone, when
+     * the contact has one (`src/server/domain/morning-delivery.ts`).
+     */
+    deliverInMorning: boolean().notNull().default(true),
     status: campaignStatus().notNull().default("draft"),
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),
@@ -177,6 +182,11 @@ export const message = pgTable(
     approvedAt: timestamp({ withTimezone: true }),
     approvedBy: uuid().references(() => user.id, { onDelete: "set null" }),
     queuedAt: timestamp({ withTimezone: true }),
+    /**
+     * A queued email is not sent before this moment: the recipient's morning,
+     * set at approval. Null sends as soon as pace and daily cap allow.
+     */
+    sendAfter: timestamp({ withTimezone: true }),
     sentAt: timestamp({ withTimezone: true }),
     failedAt: timestamp({ withTimezone: true }),
     attempts: integer().notNull().default(0),

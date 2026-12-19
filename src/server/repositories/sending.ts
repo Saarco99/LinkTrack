@@ -1,5 +1,19 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lt, not, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
@@ -31,13 +45,17 @@ export interface AccountWithWork {
  * all workspaces: the worker's sweep. Every later step is scoped to the
  * workspace it returns.
  */
-export async function listAccountsWithWork(): Promise<AccountWithWork[]> {
+export async function listAccountsWithWork(now: Date = new Date()): Promise<AccountWithWork[]> {
   const rows = await db()
     .selectDistinct({ workspaceId: message.workspaceId, accountId: message.channelAccountId })
     .from(message)
     .where(
       and(
-        inArray(message.state, ["queued", "sending"]),
+        or(
+          and(eq(message.state, "queued"), isDue(now)),
+          // An attempt left in `sending` is checked and failed by the claim.
+          eq(message.state, "sending"),
+        ),
         isNotNull(message.channelAccountId),
         // A suspended owner's email waits; it is picked up again after unsuspend.
         not(workspaceSuspendedCondition(message.workspaceId)),
@@ -46,6 +64,15 @@ export async function listAccountsWithWork(): Promise<AccountWithWork[]> {
   return rows.flatMap((row) =>
     row.accountId ? [{ workspaceId: row.workspaceId, accountId: row.accountId }] : [],
   );
+}
+
+/**
+ * A queued email whose morning slot, if it has one, has come. One waiting
+ * for a later slot is left alone: the minute sweep finds it once it is due,
+ * so no dispatch job sits waiting for hours in front of other emails.
+ */
+function isDue(now: Date): SQL {
+  return or(isNull(message.sendAfter), lte(message.sendAfter, now)) as SQL;
 }
 
 /** One message, claimed and ready to go out. Holds the only copy of the token. */
@@ -154,9 +181,12 @@ export async function claimNextEmail(
           eq(message.channelAccountId, accountId),
           eq(message.state, "queued"),
           eq(campaignRecipient.channel, "email"),
+          isDue(now),
         ),
       )
-      .orderBy(asc(message.queuedAt), asc(message.id))
+      // In the order they became due: a morning email joins the line when
+      // its slot comes, not when it was approved.
+      .orderBy(asc(sql`coalesce(${message.sendAfter}, ${message.queuedAt})`), asc(message.id))
       .limit(1)
       .for("update", { of: message, skipLocked: true });
     if (!next) return { kind: "idle" };
@@ -269,6 +299,54 @@ export async function claimNextEmail(
       },
     };
   });
+}
+
+export interface AccountQueue {
+  settings: { dailyCap: number; paceMinSeconds: number; paceMaxSeconds: number };
+  nextSendAt: Date | null;
+  recentSends: Date[];
+  /** Every email waiting on the account, any campaign, with when it becomes due. */
+  queued: { id: string; dueAt: Date }[];
+}
+
+/** What the review step needs to estimate when each email goes out. */
+export async function getAccountQueue(
+  workspaceId: string,
+  accountId: string,
+  now: Date = new Date(),
+): Promise<AccountQueue | null> {
+  const database = db();
+  const [account] = await database
+    .select({
+      nextSendAt: channelAccount.nextSendAt,
+      dailyCap: channelAccount.dailyCap,
+      paceMinSeconds: channelAccount.paceMinSeconds,
+      paceMaxSeconds: channelAccount.paceMaxSeconds,
+    })
+    .from(channelAccount)
+    .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, accountId)));
+  if (!account) return null;
+  const [sends, queued] = await Promise.all([
+    recentSends(database, workspaceId, accountId, account.dailyCap, now),
+    database
+      .select({
+        id: message.id,
+        dueAt:
+          sql<Date>`coalesce(${message.sendAfter}, ${message.queuedAt}, ${message.updatedAt})`.mapWith(
+            message.queuedAt,
+          ),
+      })
+      .from(message)
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.channelAccountId, accountId),
+          eq(message.state, "queued"),
+        ),
+      ),
+  ]);
+  const { nextSendAt, ...settings } = account;
+  return { settings, nextSendAt, recentSends: sends, queued };
 }
 
 /** Records what the attempt did, as `resolveAttempt` decided it. */

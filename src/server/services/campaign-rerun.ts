@@ -63,6 +63,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       allowDownload: campaign.allowDownload,
       feedbackBeforeDownload: campaign.feedbackBeforeDownload,
       playLimit: campaign.playLimit,
+      deliverInMorning: campaign.deliverInMorning,
     })
     .from(campaign)
     .innerJoin(
@@ -216,6 +217,7 @@ export async function runCampaignAgain(
         allowDownload: source.allowDownload,
         feedbackBeforeDownload: source.feedbackBeforeDownload,
         playLimit: source.playLimit,
+        deliverInMorning: source.deliverInMorning,
         createdBy: options.actorUserId,
       })
       .returning({ id: campaign.id });

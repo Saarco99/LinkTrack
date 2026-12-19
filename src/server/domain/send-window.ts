@@ -13,8 +13,12 @@ export type SendWindow = {
   endHour: number;
 };
 
-export type SendWindowResult =
-  { ok: true; at: Date } | { ok: false; reason: "invalid_time_zone" | "invalid_window" };
+export type SendWindowError = "invalid_time_zone" | "invalid_window";
+
+export type SendWindowResult = { ok: true; at: Date } | { ok: false; reason: SendWindowError };
+
+export type SendWindowBounds =
+  { ok: true; opensAt: Date; closesAt: Date } | { ok: false; reason: SendWindowError };
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -29,6 +33,20 @@ export function earliestInSendWindow(input: {
   timeZone: string;
   window: SendWindow;
 }): SendWindowResult {
+  const bounds = nextSendWindow(input);
+  if (!bounds.ok) return bounds;
+  return { ok: true, at: new Date(Math.max(input.now.getTime(), bounds.opensAt.getTime())) };
+}
+
+/**
+ * The window that is open at `now`, or else the next one to open, as two
+ * instants. `opensAt` is before `now` when the window is already open.
+ */
+export function nextSendWindow(input: {
+  now: Date;
+  timeZone: string;
+  window: SendWindow;
+}): SendWindowBounds {
   const { days, startHour, endHour } = input.window;
   const hoursAreValid =
     Number.isInteger(startHour) &&
@@ -57,7 +75,8 @@ export function earliestInSendWindow(input: {
     if (now < end) {
       return {
         ok: true,
-        at: new Date(Math.max(now, instantOf(midnight + startHour * HOUR_MS, offsetAt))),
+        opensAt: new Date(instantOf(midnight + startHour * HOUR_MS, offsetAt)),
+        closesAt: new Date(end),
       };
     }
   }

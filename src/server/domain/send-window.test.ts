@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type SendWindow, earliestInSendWindow } from "./send-window";
+import { type SendWindow, earliestInSendWindow, nextSendWindow } from "./send-window";
 
 // Monday to Friday, 09:00–12:00 local time. Real zones, fictional moments.
 const mornings: SendWindow = { days: [1, 2, 3, 4, 5], startHour: 9, endHour: 12 };
@@ -97,5 +97,33 @@ describe("earliestInSendWindow", () => {
     ["a fractional hour", { days: [1], startHour: 9.5, endHour: 12 }],
   ])("refuses a window with %s", (_, window) => {
     expect(at("2026-12-15T09:00:00.000Z", "Europe/Berlin", window)).toBe("invalid_window");
+  });
+});
+
+describe("nextSendWindow", () => {
+  function bounds(now: string, timeZone: string, window: SendWindow = mornings) {
+    const result = nextSendWindow({ now: new Date(now), timeZone, window });
+    return result.ok
+      ? [result.opensAt.toISOString(), result.closesAt.toISOString()]
+      : result.reason;
+  }
+
+  it("gives the open window, with an opening before now", () => {
+    // Tuesday 10:00 in Berlin.
+    expect(bounds("2026-12-15T09:00:00.000Z", "Europe/Berlin")).toEqual([
+      "2026-12-15T08:00:00.000Z",
+      "2026-12-15T11:00:00.000Z",
+    ]);
+  });
+
+  it("gives the next window once today's has closed", () => {
+    expect(bounds("2026-12-15T11:00:00.000Z", "Europe/Berlin")).toEqual([
+      "2026-12-16T08:00:00.000Z",
+      "2026-12-16T11:00:00.000Z",
+    ]);
+  });
+
+  it("refuses an unknown zone", () => {
+    expect(bounds("2026-12-15T09:00:00.000Z", "Europe/Nowhere")).toBe("invalid_time_zone");
   });
 });
