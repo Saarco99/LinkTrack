@@ -1,5 +1,6 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { depthPercent, type ListenMilestone } from "./listening/beacon";
+import type { HeardRun } from "./listening/heard";
 import { DEPTH_MILESTONES, reachedDepthMilestones } from "./listening/depth";
 import {
   creationRecord,
@@ -47,6 +48,8 @@ export interface SampleSession {
   opened: "page" | "soundcloud";
   /** Audio that really played; zero means they never pressed play. */
   listenedMs: number;
+  /** A part they went back to and heard twice; it counts in `listenedMs` both times. */
+  replayedMs?: readonly [startMs: number, endMs: number];
 }
 
 export type SampleCommentKey = "mara" | "theo";
@@ -69,6 +72,8 @@ export interface SampleRecipient {
 
 const TRACK_MS = SAMPLE_TRACK_DURATION_SECONDS * 1000;
 const share = (ratio: number) => Math.round(TRACK_MS * ratio);
+/** The break Mara writes about in her comment; Theo goes back to it as well. */
+const BREAK_MS = [180_000, 220_000] as const;
 
 /**
  * Fictional people only. Email addresses are on example.com, which can never
@@ -156,14 +161,30 @@ export const SAMPLE_RECIPIENTS: readonly SampleRecipient[] = [
     // Listened to the end, rated it, wrote a comment and replied.
     contactKey: "mara",
     sentDaysAgo: 9,
-    sessions: [{ afterHours: 3, uaClass: "desktop", opened: "page", listenedMs: share(0.97) }],
+    sessions: [
+      {
+        afterHours: 3,
+        uaClass: "desktop",
+        opened: "page",
+        listenedMs: share(0.97) + BREAK_MS[1] - BREAK_MS[0],
+        replayedMs: BREAK_MS,
+      },
+    ],
     feedback: { rating: 5, willPlay: "yes", comment: "mara", afterHours: 3.2 },
     reply: { afterHours: 5 },
   },
   {
     contactKey: "theo",
     sentDaysAgo: 9,
-    sessions: [{ afterHours: 20, uaClass: "desktop", opened: "page", listenedMs: share(0.78) }],
+    sessions: [
+      {
+        afterHours: 20,
+        uaClass: "desktop",
+        opened: "page",
+        listenedMs: share(0.78) + BREAK_MS[1] - BREAK_MS[0],
+        replayedMs: BREAK_MS,
+      },
+    ],
     feedback: { rating: 4, willPlay: "maybe", comment: "theo", afterHours: 20.2 },
   },
   {
@@ -244,6 +265,22 @@ export function sessionEvents(session: SampleSession, startedAt: Date): SampleEv
       events.push({ type: milestone, at: new Date(playAt + share(ratio)) });
   }
   return events;
+}
+
+/**
+ * The parts of the track the session heard, for the listening heat map: from
+ * the start for as long as it listened, with the replayed part counted twice.
+ * Null when nothing played, as for a real session.
+ */
+export function sessionHeard(session: SampleSession): HeardRun[] | null {
+  if (session.listenedMs <= 0) return null;
+  if (!session.replayedMs) return [[0, session.listenedMs, 1]];
+  const [start, end] = session.replayedMs;
+  return [
+    [0, start, 1],
+    [start, end, 2],
+    [end, session.listenedMs - (end - start), 1],
+  ];
 }
 
 /** When the session was last heard from: its last event, or the end of what played. */

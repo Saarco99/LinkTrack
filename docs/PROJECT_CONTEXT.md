@@ -222,7 +222,7 @@ SupportEntry(id, workspaceId, trackId, contactId?, supporterName?, kind[radio|dj
 TrackReportLink(id, workspaceId, trackId, tokenHash, label, expiresAt?, revokedAt?, createdBy)
 AuditLog(id, workspaceId, actor, action, entity, entityId, meta, createdAt)
 ```
-**Sample data (2026-12-19, migration `0034_sample_data`).** `track`, `contact`, `campaign` and `suppression` carry `is_sample`; everything else hangs off the sample campaign and goes with it. New code that sends, or that counts activity across real use (admin numbers, digests, plan limits), must leave these rows out: `findNotContactable` and `checkRecipientContactable` already refuse them, and `repositories/sample-data.ts` has the `notSample…` conditions. Sample rows are read-only and get no listening token.
+**Sample data (2026-12-19, migration `0034_sample_data`).** `track`, `contact`, `campaign` and `suppression` carry `is_sample`; everything else hangs off the sample campaign and goes with it. New code that sends, or that counts activity across real use (admin numbers, digests, plan limits), must leave these rows out: `findNotContactable` and `checkRecipientContactable` already refuse them, and `repositories/sample-data.ts` has the `notSample…` conditions. The squares on Home and the Sent page count either sample rows (labelled, while there is nothing real) or real rows, never both (`messageInSample`). Sample rows are read-only and get no listening token.
 
 Store only a **hash** of the listening token, as with password-reset tokens. The plain token exists only in the sent message.
 

@@ -147,6 +147,7 @@ export async function claimNextEmail(
         contactId: campaignRecipient.contactId,
         name: campaignRecipient.displayNameSnapshot,
         allowDownload: campaign.allowDownload,
+        isSample: campaign.isSample,
         mailingAddress: workspace.mailingAddress,
         optOutLine: workspace.optOutLine,
         optOutLineEnabled: workspace.optOutLineEnabled,
@@ -206,6 +207,8 @@ export async function claimNextEmail(
 
     // The last opt-out check before delivery (ADR-0003 §6).
     const blocked =
+      // Sample data is never approved, so this is the last line of defence.
+      next.isSample ||
       next.contactId === null ||
       (await findNotContactable(workspaceId, [next.contactId], { tx })).size > 0;
     if (blocked) {

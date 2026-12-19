@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
-import { campaignRecipient, message, workspace } from "@/server/db/schema";
+import { campaign, campaignRecipient, message, workspace } from "@/server/db/schema";
 import { listenPageUrl, renderForDelivery } from "@/server/domain/merge-fields";
 import {
   appendOptOutFooter,
@@ -29,6 +29,7 @@ async function loadMessage(workspaceId: string, messageId: string) {
       subject: message.subject,
       body: message.body,
       channel: campaignRecipient.channel,
+      isSample: campaign.isSample,
       mailingAddress: workspace.mailingAddress,
     })
     .from(message)
@@ -37,6 +38,13 @@ async function loadMessage(workspaceId: string, messageId: string) {
       and(
         eq(campaignRecipient.workspaceId, message.workspaceId),
         eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
       ),
     )
     .innerJoin(workspace, eq(workspace.id, message.workspaceId))
@@ -51,7 +59,8 @@ export async function sendMessageToSelf(
   now: Date = new Date(),
 ): Promise<SelfTestResult> {
   const row = await loadMessage(workspaceId, messageId);
-  if (!row || row.body === null) return { ok: false, error: "not_found" };
+  // Sample data sends nothing, not even to the artist.
+  if (!row || row.body === null || row.isSample) return { ok: false, error: "not_found" };
   if (row.channel !== "email" || row.subject === null) return { ok: false, error: "not_email" };
 
   const appUrl = env().APP_URL;

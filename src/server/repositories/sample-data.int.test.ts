@@ -8,6 +8,7 @@ import {
   createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
+import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import {
@@ -22,6 +23,9 @@ import {
 } from "@/server/db/schema";
 import { runCampaignAgain, previewCampaignRerun } from "@/server/services/campaign-rerun";
 import { mergeContacts } from "@/server/services/contact-merge";
+import { loadListeningHeatMap } from "@/server/services/heat-map";
+import { sendMessageToSelf } from "@/server/services/message-self-test";
+import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
 import {
   checkRecipientContactable,
   findNotContactable,
@@ -33,9 +37,11 @@ import { adminOverview } from "./admin-stats";
 import { getCampaignReport } from "./campaign-report";
 import {
   addRecipientChannels,
+  approveMessages,
   createCampaign,
   listRecipientCandidates,
   listTrackChoices,
+  setDeliverInMorning,
 } from "./campaigns";
 import { contactsWithoutPicture } from "./contact-pictures";
 import { getContactTimeline } from "./contact-timeline";
@@ -51,7 +57,7 @@ import {
   removeSampleData,
   type SampleTexts,
 } from "./sample-data";
-import { listSentMessages } from "./sent";
+import { getSentTileCounts, listSentMessages } from "./sent";
 import { workspaceUploadBytes } from "./storage-usage";
 import { createSupportEntry, listContactChoices, listSupportEntries } from "./support-log";
 import { insertTrackAsset } from "./track-assets";
@@ -119,9 +125,10 @@ async function rowCounts(workspaceId: string): Promise<Record<string, number>> {
 
 describe("adding sample data", () => {
   it("fills Home, the Sent page, the report and a contact's timeline", async () => {
-    const { workspaceId, campaignId, contactId } = await sampleWorkspace();
+    const { workspaceId, campaignId, trackId, contactId } = await sampleWorkspace();
 
     expect(await getHomeSummary(workspaceId)).toMatchObject({
+      isSample: true,
       tracks: 1,
       contacts: 8,
       listeners: 5,
@@ -140,11 +147,25 @@ describe("adding sample data", () => {
     expect(sent.total).toBe(8);
     expect(sent.rows.every((row) => row.isSample && row.state === "sent")).toBe(true);
 
+    expect(await getSentTileCounts(workspaceId, {})).toMatchObject({
+      isSample: true,
+      sentMessages: 8,
+      opened: 7,
+      wentToSoundCloud: 1,
+      played: 5,
+      completed: 2,
+      feedback: 3,
+      replied: 1,
+    });
+
     const report = await getCampaignReport(workspaceId, campaignId);
     expect(report?.messages.filter((row) => row.opened)).toHaveLength(7);
     expect(report?.messages.filter((row) => row.plays > 0)).toHaveLength(5);
     expect(report?.messages.filter((row) => row.completed)).toHaveLength(2);
     expect(report?.messages.filter((row) => row.replied)).toHaveLength(1);
+
+    const heat = await loadListeningHeatMap(workspaceId, trackId, campaignId);
+    expect(heat?.map).toMatchObject({ kind: "ready", listeners: 5 });
 
     const kinds = (await getContactTimeline(workspaceId, contactId("Mara Quell"))).map(
       (entry) => entry.kind,
@@ -263,6 +284,122 @@ describe("sample data can never send anything", () => {
         contactable: false,
       });
     }
+  });
+
+  it("cannot approve a sample message again, test-send it or schedule it", async () => {
+    const { workspaceId, userId, campaignId } = await sampleWorkspace();
+    const [first] = await db()
+      .update(message)
+      .set({ state: "draft", sentAt: null })
+      .where(eq(message.workspaceId, workspaceId))
+      .returning({ id: message.id });
+    if (!first) throw new Error("no sample message");
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
+    expect(await approveMessages(workspaceId, campaignId, [first.id], userId)).toEqual({
+      approved: 0,
+    });
+    expect(await setDeliverInMorning(workspaceId, campaignId, true)).toBe(false);
+    expect(
+      await sendMessageToSelf(
+        workspaceId,
+        { userId, email: "artist@example.com", name: "Nova Lights" },
+        first.id,
+      ),
+    ).toEqual({ ok: false, error: "not_found" });
+  });
+
+  it("never hands a sample email to the mail server, even when one is forced into the queue", async () => {
+    const { workspaceId, userId, campaignId } = await sampleWorkspace();
+    const accountId = await createChannelAccount(
+      workspaceId,
+      encrypt("credentials", JSON.stringify({ smtpPassword: "fixture-password" })),
+    );
+    // A real person dragged into the sample campaign, and a sample person
+    // dragged into a real one: neither the app nor the button can do this.
+    const realContact = await createContact(workspaceId);
+    const [joined] = await db()
+      .insert(campaignRecipient)
+      .values({ workspaceId, campaignId, contactId: realContact, channel: "email" })
+      .returning({ id: campaignRecipient.id });
+    const realTrack = await createTrack(workspaceId, "Harbour Lights");
+    const real = await createCampaign(
+      workspaceId,
+      {
+        name: "Real campaign",
+        trackId: realTrack,
+        channelAccountId: accountId,
+        linkExpiryDays: 30,
+        allowDownload: false,
+      },
+      userId,
+    );
+    if (!joined || !real.ok) throw new Error("setup failed");
+    const [mara] = await db()
+      .select({ id: contact.id })
+      .from(contact)
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.name, "Mara Quell")));
+    const [dragged] = await db()
+      .insert(campaignRecipient)
+      .values({
+        workspaceId,
+        campaignId: real.id,
+        contactId: mara?.id ?? null,
+        channel: "email",
+      })
+      .returning({ id: campaignRecipient.id });
+    if (!dragged) throw new Error("setup failed");
+    await db()
+      .insert(message)
+      .values(
+        [joined.id, dragged.id].map((campaignRecipientId) => ({
+          workspaceId,
+          campaignRecipientId,
+        })),
+      );
+    const queued = await db()
+      .update(message)
+      .set({
+        state: "queued",
+        sentAt: null,
+        channelAccountId: accountId,
+        queuedAt: new Date(),
+        toAddress: "someone@example.com",
+        subject: "Forced",
+        body: "Hi {{listen_link}}",
+      })
+      .where(eq(message.workspaceId, workspaceId))
+      .returning({ id: message.id });
+    expect(queued).toHaveLength(10);
+
+    let delivered = 0;
+    const deps: SendingDeps = {
+      now: () => new Date(),
+      random: () => 0,
+      appUrl: "https://linktrack.example.com",
+      adapterFor: () => ({
+        channel: "email",
+        mode: "automatic",
+        send: async (outgoing) => {
+          delivered += 1;
+          return { kind: "sent", providerMessageId: `<${outgoing.messageId}@example.com>` };
+        },
+      }),
+    };
+    let result = await sendNextEmail(workspaceId, accountId, deps);
+    for (let turn = 0; result.kind === "continue" && turn < 20; turn += 1) {
+      result = await sendNextEmail(workspaceId, accountId, deps);
+    }
+    expect(result.kind).toBe("idle");
+    expect(delivered).toBe(0);
+    expect(
+      await db().$count(
+        message,
+        and(eq(message.workspaceId, workspaceId), eq(message.state, "sent")),
+      ),
+    ).toBe(0);
+    expect(await db().$count(listenLinkToken, eq(listenLinkToken.workspaceId, workspaceId))).toBe(
+      0,
+    );
   });
 
   it("keeps sample people and the sample track out of real campaigns", async () => {
@@ -448,6 +585,40 @@ describe("sample rows are read-only", () => {
 });
 
 describe("sample activity stays out of the numbers", () => {
+  it("never adds up with the artist's own numbers on Home, Sent and the heat map", async () => {
+    const { workspaceId, campaignId: sampleCampaignId } = await sampleWorkspace();
+    const real = await createFullTree(workspaceId);
+    // The same real work in a workspace that never saw sample data.
+    const plain = await createWorkspace();
+    const plainReal = await createFullTree(plain);
+
+    const squares = await getHomeSummary(workspaceId);
+    expect(squares).toEqual({
+      ...(await getHomeSummary(plain)),
+      latestCampaignId: squares.latestCampaignId,
+    });
+    expect(squares.isSample).toBe(false);
+
+    const now = new Date();
+    const own = await getSentTileCounts(workspaceId, {}, now);
+    expect(own).toEqual(await getSentTileCounts(plain, {}, now));
+    expect(own.isSample).toBe(false);
+    // A filter that finds nothing of the artist's own says 0, not a sample number.
+    for (const result of ["not_opened", "played", "replied"] as const) {
+      expect(await getSentTileCounts(workspaceId, { result }, now)).toEqual(
+        await getSentTileCounts(plain, { result }, now),
+      );
+    }
+    // Chosen on purpose, the sample campaign still shows its own, labelled.
+    expect(
+      await getSentTileCounts(workspaceId, { campaignId: sampleCampaignId }, now),
+    ).toMatchObject({ isSample: true, sentMessages: 8, played: 5 });
+
+    expect((await loadListeningHeatMap(workspaceId, real.trackId))?.map).toEqual(
+      (await loadListeningHeatMap(plain, plainReal.trackId))?.map,
+    );
+  });
+
   it("does not count in admin stats, the daily digest or storage", async () => {
     const now = new Date();
     // The artist is a real sign-up; only what the button adds must not count.

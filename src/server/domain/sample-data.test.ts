@@ -4,7 +4,9 @@ import {
   normalizeSoundCloudUrl,
   normalizeTrackstackInboxUrl,
 } from "./contacts/normalize";
+import { buildHeatMap } from "./listening/heat-map";
 import { COMPLETE_LISTENED_RATIO } from "./listening/depth";
+import { planHeard } from "./listening/heard";
 import {
   SAMPLE_CONTACTS,
   SAMPLE_EMAIL_DOMAIN,
@@ -15,6 +17,7 @@ import {
   sentAtFor,
   sentTransitions,
   sessionEvents,
+  sessionHeard,
   transitionTimes,
   type SampleRecipient,
 } from "./sample-data";
@@ -137,6 +140,43 @@ describe("honest metrics in sample sessions", () => {
       expect(totals.completedAt !== null).toBe(longest >= TRACK_MS * COMPLETE_LISTENED_RATIO);
       expect(totals.maxDepthPercent === 100).toBe(totals.completedAt !== null);
     }
+  });
+
+  it("hears only parts a real listening page could have reported", () => {
+    for (const session of SAMPLE_RECIPIENTS.flatMap((entry) => entry.sessions)) {
+      const heard = sessionHeard(session);
+      if (session.listenedMs === 0) {
+        expect(heard).toBeNull();
+        continue;
+      }
+      // The server's own check accepts the map as it is.
+      expect(
+        planHeard(heard ?? [], {
+          played: true,
+          reportedListenedMs: session.listenedMs,
+          wallClockMs: session.listenedMs,
+          trackDurationMs: TRACK_MS,
+          storedWeightMs: 0,
+        }),
+      ).toEqual(heard);
+    }
+  });
+
+  it("gives the heat map enough people to show, and a break heard twice", () => {
+    const map = buildHeatMap({
+      durationMs: TRACK_MS,
+      sessions: SAMPLE_RECIPIENTS.flatMap((entry) =>
+        entry.sessions.map((session) => ({
+          personKey: entry.contactKey,
+          runs: sessionHeard(session) ?? [],
+        })),
+      ),
+    });
+    if (map.kind !== "ready") throw new Error(map.kind);
+    expect(map.listeners).toBe(5);
+    expect(map.mostReplayed?.replayers).toBe(2);
+    expect(map.mostReplayed?.startMs).toBeGreaterThan(170_000);
+    expect(map.mostReplayed?.endMs).toBeLessThan(230_000);
   });
 
   it("counts one play per session that pressed play", () => {

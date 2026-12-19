@@ -316,8 +316,50 @@ export async function listSentMessages(
 }
 
 /**
+ * Whether the squares show the sample data: only when the chosen campaign or
+ * track (or the whole workspace) has sample messages and no real one. A state
+ * or result filter does not matter, or "Failed" would fall back to sample
+ * numbers for an artist without a failed message.
+ */
+async function showsSampleNumbers(
+  workspaceId: string,
+  { campaignId, trackId }: Pick<SentFilters, "campaignId" | "trackId">,
+): Promise<boolean> {
+  const kinds = await db()
+    .selectDistinct({ isSample: campaign.isSample })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        campaignId ? eq(campaign.id, campaignId) : undefined,
+        trackId ? eq(campaign.trackId, trackId) : undefined,
+      ),
+    );
+  return kinds.length === 1 && kinds[0]?.isSample === true;
+}
+
+export interface SentTileNumbers extends SentTileCounts {
+  /** Counted over the sample data, and labelled so; never added to real numbers. */
+  isSample: boolean;
+}
+
+/**
  * The Sent page's squares, counted over the same messages the list shows for
- * these filters. Send volume counts messages; outcomes count recipients,
+ * these filters, except that sample messages never count next to real ones. Send volume counts messages; outcomes count recipients,
  * because a follow-up shares the listen link, feedback and replies of its
  * recipient. Only the email cap ignores the filters: it belongs to the accounts.
  */
@@ -325,8 +367,9 @@ export async function getSentTileCounts(
   workspaceId: string,
   filters: Omit<SentFilters, "page">,
   now: Date = new Date(),
-): Promise<SentTileCounts> {
+): Promise<SentTileNumbers> {
   const database = db();
+  const isSample = await showsSampleNumbers(workspaceId, filters);
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
@@ -389,7 +432,7 @@ export async function getSentTileCounts(
         eq(feedback.listenLinkId, listenLink.id),
       ),
     )
-    .where(and(...messageConditions(workspaceId, filters)));
+    .where(and(...messageConditions(workspaceId, filters), eq(campaign.isSample, isSample)));
 
   const accounts = await database
     .select({
@@ -409,6 +452,7 @@ export async function getSentTileCounts(
     .groupBy(channelAccount.id, channelAccount.dailyCap);
 
   return {
+    isSample,
     sentMessages: outcomes?.sentMessages ?? 0,
     sentLast7Days: outcomes?.sentLast7Days ?? 0,
     sentLast30Days: outcomes?.sentLast30Days ?? 0,

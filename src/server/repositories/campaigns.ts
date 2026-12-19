@@ -1369,6 +1369,7 @@ export async function approveMessages(
       isNotNull(message.body),
       isNotNull(campaignRecipient.contactId),
       ne(message.body, ""),
+      eq(campaign.isSample, false),
     ];
     if (messageIds !== null) conditions.push(inArray(message.id, [...messageIds]));
     if (messageIds?.length !== 1) conditions.push(eq(message.kind, "initial"));
@@ -1484,6 +1485,8 @@ export async function setDeliverInMorning(
           eq(campaign.workspaceId, workspaceId),
           eq(campaign.id, campaignId),
           isNull(campaign.archivedAt),
+          // A sample campaign has nothing to deliver.
+          eq(campaign.isSample, false),
         ),
       )
       .returning({ id: campaign.id });

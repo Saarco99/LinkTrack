@@ -140,14 +140,17 @@ async function Home() {
               href={href}
               className="pop-hover flex h-full flex-col gap-3 pixel-box border bg-card p-4 focus-visible:outline-none"
             >
-              <PixelIcon
-                name={icon}
-                className={cn("size-5", {
-                  "text-primary": tone === "primary",
-                  "text-signal": tone === "signal",
-                  "text-success": tone === "success",
-                })}
-              />
+              <span className="flex items-center justify-between gap-2">
+                <PixelIcon
+                  name={icon}
+                  className={cn("size-5", {
+                    "text-primary": tone === "primary",
+                    "text-signal": tone === "signal",
+                    "text-success": tone === "success",
+                  })}
+                />
+                {summary.isSample ? <SampleBadge /> : null}
+              </span>
               <span className="font-pixel text-4xl">{value}</span>
               <span className="text-sm text-muted-foreground">
                 {t(`stats.${key as "tracks"}`, { count: value })}

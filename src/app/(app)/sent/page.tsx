@@ -179,6 +179,7 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
         tiles={computeSentTiles(counts, tileChoice)}
         choice={tileChoice}
         filtered={filtered}
+        isSample={counts.isSample}
       />
       {waitingByHand > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-signal bg-card p-4">
@@ -240,10 +241,13 @@ async function SentTiles({
   tiles,
   choice,
   filtered,
+  isSample,
 }: {
   tiles: SentTile[];
   choice: SentTileKey[];
   filtered: boolean;
+  /** The numbers come from the sample data; they never mix with real ones. */
+  isSample: boolean;
 }) {
   const [t, format] = await Promise.all([getTranslations("sent.tiles"), getFormatter()]);
   return (
@@ -253,6 +257,7 @@ async function SentTiles({
           {t("heading")}
         </h2>
         {filtered ? <Badge>{t("filteredBadge")}</Badge> : null}
+        {isSample ? <SampleBadge /> : null}
         <p className="text-sm text-muted-foreground">
           {filtered ? t("scopeFiltered") : t("scopeAll")}
         </p>

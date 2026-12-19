@@ -103,6 +103,7 @@ describe("sent repository", () => {
     ).toEqual([otherTree.messageId]);
 
     expect(await getSentTileCounts(workspaceId, {})).toEqual({
+      isSample: false,
       sentMessages: 1,
       sentLast7Days: 1,
       sentLast30Days: 1,

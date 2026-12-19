@@ -25,10 +25,16 @@ test("a new artist looks around with sample data, then removes it in one click",
   await expect(page.getByRole("heading", { name: "See it with sample data" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Latest activity" })).toBeVisible();
   await expect(page.getByText("0 of 5 steps done")).toBeVisible();
+  // Every square says where its number comes from.
+  const contactsSquare = page.getByRole("main").getByRole("link", { name: /\d+\s*contacts$/ });
+  await expect(contactsSquare).toContainText("Sample");
+  await expect(contactsSquare).toContainText("8");
+  const numbers = page.getByRole("region", { name: "Overview" });
 
   await page.goto("/sent");
   await expect(banner(page)).toBeVisible();
   await expect(page.getByRole("article").filter({ hasText: "Mara Quell" })).toContainText("Sample");
+  await expect(numbers.getByText("Sample", { exact: true })).toBeVisible();
 
   // The campaign opens on its report, with nothing to approve, test or run again.
   await page.goto("/campaigns");
@@ -58,7 +64,10 @@ test("a new artist looks around with sample data, then removes it in one click",
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page.getByRole("heading", { name: "Harbour Lights" })).toBeVisible();
 
+  // From here Home counts only the artist's own: one track, no contacts.
   await page.goto("/dashboard");
+  await expect(contactsSquare).toContainText("0");
+  await expect(contactsSquare).not.toContainText("Sample");
   await page.getByRole("button", { name: "Remove sample data" }).click();
   await expect(banner(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Latest activity" })).toHaveCount(0);

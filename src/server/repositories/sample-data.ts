@@ -31,6 +31,7 @@ import {
   sentAtFor,
   sentTransitions,
   sessionEvents,
+  sessionHeard,
   sessionLastSeen,
   transitionTimes,
   type SampleCommentKey,
@@ -272,6 +273,7 @@ export async function addSampleData(
           startedAt,
           uaClass: session.uaClass,
           listenedMs: session.listenedMs,
+          heard: sessionHeard(session),
           lastSeenAt: sessionLastSeen(session, startedAt),
         });
         await tx.insert(listenEvent).values(
@@ -382,6 +384,16 @@ function sampleRecipientIds() {
       ),
     )
     .where(eq(campaign.isSample, true));
+}
+
+/**
+ * Whether a message belongs to a sample campaign or to a real one, for totals
+ * that show one or the other but never the two added up.
+ */
+export function messageInSample(campaignRecipientId: AnyPgColumn, isSample: boolean): SQL {
+  return isSample
+    ? inArray(campaignRecipientId, sampleRecipientIds())
+    : notSampleMessage(campaignRecipientId);
 }
 
 /** Messages that are not part of the sample data. */

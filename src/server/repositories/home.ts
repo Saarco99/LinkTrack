@@ -14,21 +14,27 @@ import {
   reply,
   track,
 } from "@/server/db/schema";
-import { notSampleMessage } from "./sample-data";
+import { messageInSample, notSampleMessage } from "./sample-data";
 
 export interface HomeSummary {
+  /**
+   * The squares show the sample data: the artist has nothing of their own yet.
+   * From the first own track, contact or campaign they count only real rows;
+   * the two are never added up.
+   */
+  isSample: boolean;
   tracks: number;
   contacts: number;
   campaigns: number;
   /** Written messages the artist has not approved yet. */
   awaitingApproval: number;
-  /** Approved SoundCloud and Trackstack messages the artist still has to send by hand. */
-  awaitingManual: number;
   /** Recipients who pressed play at least once. */
   listeners: number;
+  /** Approved SoundCloud and Trackstack messages the artist still has to send by hand. */
+  awaitingManual: number;
   /**
-   * The getting-started steps leave sample data out: a sample track or a
-   * sample message does not mean the artist did that step.
+   * The getting-started steps always leave sample data out: a sample track or
+   * a sample message does not mean the artist did that step.
    */
   realTracks: number;
   realContacts: number;
@@ -49,104 +55,127 @@ export interface HomeActivity {
   isSample: boolean;
 }
 
-/** The counts on the home page, each scoped to the workspace. */
-export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> {
+type HomeSquares = Pick<
+  HomeSummary,
+  "tracks" | "contacts" | "campaigns" | "awaitingApproval" | "listeners"
+>;
+
+/** The squares counted over the sample data only, or over real rows only. */
+async function countSquares(workspaceId: string, isSample: boolean): Promise<HomeSquares> {
   const database = db();
-  const [
-    tracks,
-    contacts,
-    campaigns,
-    awaitingApproval,
-    awaitingManual,
-    listeners,
-    accounts,
-    writtenMessages,
-    sentMessages,
-    latestCampaign,
-    realTracks,
-    realContacts,
-  ] = await Promise.all([
-    database.$count(track, and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt))),
-    database.$count(contact, and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt))),
-    database.$count(
-      campaign,
-      and(eq(campaign.workspaceId, workspaceId), isNull(campaign.archivedAt)),
-    ),
-    database.$count(message, and(eq(message.workspaceId, workspaceId), eq(message.state, "draft"))),
-    // Only assisted channels ever reach this state (ADR-0003 §4).
-    database.$count(
-      message,
-      and(eq(message.workspaceId, workspaceId), eq(message.state, "awaiting_manual")),
-    ),
-    database.$count(
-      listenLink,
-      and(eq(listenLink.workspaceId, workspaceId), gt(listenLink.plays, 0)),
-    ),
-    database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
-    database.$count(
-      message,
-      and(
-        eq(message.workspaceId, workspaceId),
-        isNotNull(message.body),
-        notSampleMessage(message.campaignRecipientId),
-      ),
-    ),
-    database.$count(
-      message,
-      and(
-        eq(message.workspaceId, workspaceId),
-        isNotNull(message.sentAt),
-        notSampleMessage(message.campaignRecipientId),
-      ),
-    ),
-    database
-      .select({ id: campaign.id })
-      .from(message)
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, message.workspaceId),
-          eq(campaignRecipient.id, message.campaignRecipientId),
-        ),
-      )
-      .innerJoin(
-        campaign,
-        and(
-          eq(campaign.workspaceId, campaignRecipient.workspaceId),
-          eq(campaign.id, campaignRecipient.campaignId),
-        ),
-      )
-      .where(
-        and(
-          eq(message.workspaceId, workspaceId),
-          isNull(campaign.archivedAt),
-          eq(campaign.isSample, false),
-        ),
-      )
-      .orderBy(desc(message.updatedAt), desc(message.id))
-      .limit(1),
+  const [tracks, contacts, campaigns, awaitingApproval, listeners] = await Promise.all([
     database.$count(
       track,
-      and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt), eq(track.isSample, false)),
+      and(
+        eq(track.workspaceId, workspaceId),
+        isNull(track.archivedAt),
+        eq(track.isSample, isSample),
+      ),
     ),
     database.$count(
       contact,
       and(
         eq(contact.workspaceId, workspaceId),
         isNull(contact.archivedAt),
-        eq(contact.isSample, false),
+        eq(contact.isSample, isSample),
+      ),
+    ),
+    database.$count(
+      campaign,
+      and(
+        eq(campaign.workspaceId, workspaceId),
+        isNull(campaign.archivedAt),
+        eq(campaign.isSample, isSample),
+      ),
+    ),
+    database.$count(
+      message,
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.state, "draft"),
+        messageInSample(message.campaignRecipientId, isSample),
+      ),
+    ),
+    database.$count(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, workspaceId),
+        gt(listenLink.plays, 0),
+        messageInSample(listenLink.campaignRecipientId, isSample),
       ),
     ),
   ]);
+  return { tracks, contacts, campaigns, awaitingApproval, listeners };
+}
+
+/** The counts on the home page, each scoped to the workspace. */
+export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> {
+  const database = db();
+  const [real, sample, awaitingManual, accounts, writtenMessages, sentMessages, latestCampaign] =
+    await Promise.all([
+      countSquares(workspaceId, false),
+      countSquares(workspaceId, true),
+      // Only assisted channels ever reach this state (ADR-0003 §4).
+      database.$count(
+        message,
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.state, "awaiting_manual"),
+          notSampleMessage(message.campaignRecipientId),
+        ),
+      ),
+      database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
+      database.$count(
+        message,
+        and(
+          eq(message.workspaceId, workspaceId),
+          isNotNull(message.body),
+          notSampleMessage(message.campaignRecipientId),
+        ),
+      ),
+      database.$count(
+        message,
+        and(
+          eq(message.workspaceId, workspaceId),
+          isNotNull(message.sentAt),
+          notSampleMessage(message.campaignRecipientId),
+        ),
+      ),
+      database
+        .select({ id: campaign.id })
+        .from(message)
+        .innerJoin(
+          campaignRecipient,
+          and(
+            eq(campaignRecipient.workspaceId, message.workspaceId),
+            eq(campaignRecipient.id, message.campaignRecipientId),
+          ),
+        )
+        .innerJoin(
+          campaign,
+          and(
+            eq(campaign.workspaceId, campaignRecipient.workspaceId),
+            eq(campaign.id, campaignRecipient.campaignId),
+          ),
+        )
+        .where(
+          and(
+            eq(message.workspaceId, workspaceId),
+            isNull(campaign.archivedAt),
+            eq(campaign.isSample, false),
+          ),
+        )
+        .orderBy(desc(message.updatedAt), desc(message.id))
+        .limit(1),
+    ]);
+  const hasOwn = real.tracks + real.contacts + real.campaigns > 0;
+  const isSample = !hasOwn && sample.tracks + sample.contacts + sample.campaigns > 0;
   return {
-    tracks,
-    contacts,
-    campaigns,
-    awaitingApproval,
+    isSample,
+    ...(isSample ? sample : real),
     awaitingManual,
-    listeners,
-    realTracks,
-    realContacts,
+    realTracks: real.tracks,
+    realContacts: real.contacts,
     hasWrittenMessage: writtenMessages > 0,
     hasSentMessage: sentMessages > 0,
     latestCampaignId: latestCampaign[0]?.id ?? null,
