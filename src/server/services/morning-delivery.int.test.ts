@@ -43,7 +43,7 @@ const TEMPLATE = {
 
 type Person = { name: string; timezone?: string; soundcloudOnly?: boolean };
 
-async function setup(people: Person[]) {
+async function setup(people: Person[], options: { morning?: boolean } = {}) {
   const workspaceId = await createWorkspace();
   const [owner] = await db()
     .insert(user)
@@ -78,6 +78,7 @@ async function setup(people: Person[]) {
     owner.id,
   );
   if (!created.ok) throw new Error(created.field);
+  if (options.morning ?? true) await setDeliverInMorning(workspaceId, created.id, true);
   const contactIds: string[] = [];
   for (const person of people) {
     const first = person.name.split(" ")[0]?.toLowerCase() ?? "x";
@@ -135,9 +136,14 @@ function expectedSlot(messageId: string, timeZone: string, now: Date = BERLIN_DA
 }
 
 describe("send in their morning", () => {
-  it("is on for a new campaign", async () => {
-    const { workspaceId, campaignId } = await setup([]);
-    expect((await getCampaign(workspaceId, campaignId))?.deliverInMorning).toBe(true);
+  it("is off for a new campaign until the artist ticks it", async () => {
+    const { workspaceId, campaignId, userId } = await setup(
+      [{ name: "Mara Example", timezone: "Europe/Berlin" }],
+      { morning: false },
+    );
+    expect((await getCampaign(workspaceId, campaignId))?.deliverInMorning).toBe(false);
+    await approveMessages(workspaceId, campaignId, null, userId, { now: BERLIN_DAWN });
+    expect((await byName(workspaceId, campaignId)).get("Mara Example")?.sendAfter).toBeNull();
   });
 
   it("gives an approved email its morning slot only when the time zone is known", async () => {

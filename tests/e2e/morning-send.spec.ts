@@ -38,7 +38,7 @@ function zoneOutsideTheMorning(): string {
   return zone;
 }
 
-async function seed(workspaceId: string, timeZone: string) {
+async function seed(workspaceId: string, timeZone: string | null) {
   const suffix = randomBytes(4).toString("hex");
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   try {
@@ -111,7 +111,7 @@ async function seed(workspaceId: string, timeZone: string) {
   }
 }
 
-test("approved emails wait for each person's morning, and the switch turns it off", async ({
+test("an artist can have approved emails wait for each person's morning", async ({
   page,
 }, testInfo) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
@@ -119,10 +119,10 @@ test("approved emails wait for each person's morning, and the switch turns it of
   const { suffix, campaignId } = await seed(workspaceId, zone);
 
   await page.goto(`/campaigns/${campaignId}/review`);
-  const morning = page.getByLabel(
-    "Deliver in each person’s morning (when their time zone is known)",
-  );
-  await expect(morning).toBeChecked();
+  const morning = page.getByLabel("Deliver in each person’s morning");
+  await expect(morning).not.toBeChecked();
+  await morning.check();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
   const wren = page.getByRole("article", { name: `Wren Sample ${suffix}` });
   const juno = page.getByRole("article", { name: `Juno Sample ${suffix}` });
@@ -166,6 +166,14 @@ test("approved emails wait for each person's morning, and the switch turns it of
   await expect(sending).toContainText("1 email waits for that person’s morning.");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: testInfo.outputPath("review-phone.png"), fullPage: true });
+});
+
+test("the morning choice is hidden when nobody has a time zone", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { campaignId } = await seed(workspaceId, null);
+  await page.goto(`/campaigns/${campaignId}/review`);
+  await expect(page.getByRole("button", { name: "Approve and send all 2 messages" })).toBeVisible();
+  await expect(page.getByLabel("Deliver in each person’s morning")).toHaveCount(0);
 });
 
 test("an artist types a city to set a contact's time zone", async ({ page }, testInfo) => {

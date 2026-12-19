@@ -1706,7 +1706,7 @@
         "morning": "{count, plural, one {# email waits for that person’s morning.} other {# emails wait for each person’s morning.}}"
       },
       "morning": {
-        "label": "Deliver in each person’s morning (when their time zone is known)",
+        "label": "Deliver in each person’s morning",
         "hint": "Emails arrive between 9 and 11 in the morning, their time. People with no time zone on their contact page get it as soon as your sending pace allows. Your pace and daily limit still come first.",
         "saved": "Saved.",
         "error": "This could not be saved. Try again.",

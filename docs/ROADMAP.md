@@ -35,7 +35,7 @@ Everything from the feature menu that exists in the code today.
 | 12 | Tagged downloads | ID3 for MP3, tag chunk for WAV |
 | 13 | Leak finder | Every WAV and MP3 download carries a mark unique to the link; "Find the leak" names whose copy a file was ([design](superpowers/specs/2026-12-18-leak-finder-design.md)). Built 2026-12-18. Not for the stream, SoundCloud-hosted tracks or archives |
 | 14 | Follow-up drafts | Drafts only; the artist approves |
-| 15 | Send in the recipient's morning | 09:00–11:00 their time when the contact has a time zone; per-campaign switch, on by default. Built 2026-12-19 |
+| 15 | Send in the recipient's morning | 09:00–11:00 their time when the contact has a time zone; per-campaign checkbox, off by default, shown when someone has a time zone. Built 2026-12-19 |
 | 18 | SoundCloud profile lookup | Official oEmbed |
 | 19 | Warm contacts | First-party data only |
 | 20 | Daily digest | Opt-in |

@@ -49,7 +49,7 @@ export const campaign = pgTable(
      * Approved emails wait for 09:00–11:00 in the recipient's time zone, when
      * the contact has one (`src/server/domain/morning-delivery.ts`).
      */
-    deliverInMorning: boolean().notNull().default(true),
+    deliverInMorning: boolean().notNull().default(false),
     status: campaignStatus().notNull().default("draft"),
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),

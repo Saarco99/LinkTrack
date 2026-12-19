@@ -176,7 +176,10 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       <div className="flex flex-wrap items-center justify-between gap-4 pixel-box border p-4">
         <div className="flex max-w-2xl flex-col gap-3">
           <p className="text-sm text-muted-foreground">{t("intro")}</p>
-          {recipients.some((recipient) => recipient.channel === "email") ? (
+          {/* Without a time zone there is no morning to aim for. */}
+          {recipients.some(
+            (recipient) => recipient.channel === "email" && isKnownTimeZone(recipient.timeZone),
+          ) ? (
             <MorningSwitch
               checked={campaign.deliverInMorning}
               action={setDeliverInMorningAction.bind(null, campaignId)}
