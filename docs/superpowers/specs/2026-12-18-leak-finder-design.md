@@ -38,7 +38,7 @@ and reads that mark back from a leaked file.
 ### Measured on 2026-12-18
 
 audiowmark 0.6.5 built on Alpine 3.25, a 6:11 stereo 44.1 kHz WAV master,
-default strength 10, on the maintainer's Mac:
+default strength 10 (since lowered, see below), on the maintainer's Mac:
 
 | Check | Result |
 |---|---|
@@ -53,8 +53,43 @@ default strength 10, on the maintainer's Mac:
 | Marked twice with one mark | identical files |
 | Loudness of the mark | 28 dB below the track on average |
 
-One track, one machine: the numbers for the small server are still to be
-measured. Not tested: heavy edits, mixing with another track, re-recording.
+### Strength and loudness, measured on 2026-12-19
+
+The maintainer's null test (flip one file's polarity, play both together)
+left -38 dB RMS, -20 dB peak, on a master at -10 dB RMS that peaks at 0 dB.
+Most of that was not the mark: audiowmark's limiter turned the whole track
+down about 0.3 dB to make room for it. The app now passes `--test-no-limiter`,
+so only the samples the mark pushes past full scale are clipped (by less than
+the mark itself), and `--strength 6` instead of the default 10. A 60 s piece
+of a 0 dB master, the same key and mark each time; found or lost is for the
+copies made without the limiter:
+
+| Strength | Null leftover, with limiter | Without limiter | WAV | MP3 128 | MP3 96 | AAC 128 | Shorter pieces of the MP3 128 |
+|---|---|---|---|---|---|---|---|
+| 10 | -38.4 dB | -46.9 dB | found | found | found | found | 30 s (also -3 dB), 15 s, 10 s |
+| 6 | -41.5 dB | -51.3 dB | found | found | found | found | 30 s (also -3 dB), 15 s, 10 s |
+| 5 | | -52.9 dB | found | found | found | found | 30 s (also -3 dB); not 15 s or 10 s |
+| 4 | -43.6 dB | -54.8 dB | found | found | found | found | 30 s (also -3 dB); not 15 s or 10 s, nor a 30 s AAC clip at -3 dB |
+| 3 | -44.9 dB | -57.3 dB | found | found | lost | lost | lost |
+
+On the maintainer's 30 s clip at strength 6: found in WAV, MP3 128, MP3 96,
+AAC 128, and 20 s pieces of the MP3 128 and AAC at -3 dB; 10 s pieces were
+not found. At strength 5
+its MP3 128 was lost, so 6 is the lowest with a margin. Its null leftover is
+-51 dB RMS, -30 dB peak (was -38 dB, -20 dB). The limiter's 0.3 dB drop also
+happened with a loud generated master (gain 0.982); without it the gain is
+1.000, which `tests/marks` checks.
+
+Above 30 s, a leaked full track gives several matches; 15 s or less is found
+sometimes, not always.
+
+### The server
+
+The hosted server has 2 CPUs and 7.8 GB of memory (6.0 GB free, no swap).
+Marking is about 3 s and under 10 MB for a 6-minute track, so the app makes
+one marked copy at a time, and runs one leak check at a time; each is niced
+below the web app. Others wait up to 60 s for a copy. Not tested: heavy
+edits, mixing with another track, re-recording.
 
 ## Design
 
@@ -80,7 +115,7 @@ measured. Not tested: heavy edits, mixing with another track, re-recording.
    `UPLOADS_DIR/.marked/`, then deleted. Cached copies do not count toward
    the artist's storage.
 3. Otherwise run audiowmark (WAV in, WAV out), and for MP3 pipe through
-   LAME at 320 kbit/s. At most 2 run at once, with a 60 s limit.
+   LAME at 320 kbit/s. One runs at a time, with a 60 s limit.
 4. The existing ID3 and RIFF tagging runs on the marked copy.
 
 Dropbox download links are fetched to a temporary file and marked the same

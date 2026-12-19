@@ -49,6 +49,15 @@ const FIND_TIMEOUT_MS = 10 * 60_000;
 const NICENESS = 10;
 export const KEY_DIR_PREFIX = "linktrack-mark-";
 const MP3_KBITS = "320";
+/**
+ * How loud the hidden mark is; audiowmark's default is 10. At 6 a null test of
+ * a -10 dB master leaves -51 dB, and the mark is still found after MP3 128 and
+ * 96 and AAC 128, and in 30 s clips of the MP3 128 and AAC 128 turned down 3 dB.
+ * At 5 it was lost in the MP3 128 of a 30 s clip, at 4 in a quieter 30 s AAC
+ * clip (measured 2026-12-19, see the design doc). The cost: clips under 15 s
+ * are found less often than at 10.
+ */
+export const MARK_STRENGTH = 6;
 /** The least audiowmark accepts. It reads long files in parts this long, which bounds its memory. */
 const CHUNK_MINUTES = "10";
 
@@ -131,7 +140,22 @@ export function createMarkingTool(
         const marked = format === "wav" ? output : "-";
         const add: Step = {
           command: options.audiowmark,
-          args: ["add", "--quiet", "--key", keyFile, input, marked, mark],
+          args: [
+            "add",
+            "--quiet",
+            "--key",
+            keyFile,
+            "--strength",
+            String(MARK_STRENGTH),
+            // Its limiter turns a master that peaks at 0 dB down by about
+            // 0.3 dB all through, which is louder than the mark itself in a
+            // null test. Without it, only samples the mark pushes past full
+            // scale are clipped, by less than the mark's own size.
+            "--test-no-limiter",
+            input,
+            marked,
+            mark,
+          ],
         };
         const encode: Step = {
           command: options.lame,

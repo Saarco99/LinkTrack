@@ -18,8 +18,11 @@ import type { DownloadFile } from "./track-audio";
 
 const log = logger.child({ component: "marked-downloads" });
 
-/** Marking runs at once; the server has two cores to share with the web app. */
-const RUNS_AT_ONCE = 2;
+/**
+ * One copy is made at a time. The hosted server has 2 cores, shared with the
+ * web app and with leak checks; a copy takes about 3 s, so others wait briefly.
+ */
+const RUNS_AT_ONCE = 1;
 const MAX_WAIT_MS = 60_000;
 const FETCH_TIMEOUT_MS = 120_000;
 /** Dropbox files may be larger than uploads, but never without an end. */

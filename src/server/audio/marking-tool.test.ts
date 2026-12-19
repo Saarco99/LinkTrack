@@ -2,7 +2,12 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createMarkingTool, findMarkingPrograms, MarkingError } from "./marking-tool";
+import {
+  createMarkingTool,
+  findMarkingPrograms,
+  MARK_STRENGTH,
+  MarkingError,
+} from "./marking-tool";
 
 const KEY = "0b0fa6bff50d4a1ea784bc557aeb8efb";
 const MARK = "0123456789abcdef0011223344556677";
@@ -100,6 +105,16 @@ describe("add", () => {
     expect(call.mode).toBe(0o600);
     expect(call.args.join(" ")).not.toContain(KEY);
     expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("hides the mark at the chosen strength, without turning the whole track down", async () => {
+    await recordingAudiowmark();
+    await (await tool()).add(job("wav"));
+    const { args } = await seen();
+    expect(args[args.indexOf("--strength") + 1]).toBe(String(MARK_STRENGTH));
+    expect(args).toContain("--test-no-limiter");
+    // Options before the files: audiowmark reads the last three as input, output, mark.
+    expect(args.slice(-3)).toEqual([path.join(dir, "in.wav"), path.join(dir, "out.wav"), MARK]);
   });
 
   it("starts the program without the app's secrets in its environment", async () => {

@@ -115,6 +115,34 @@ describe("a marked WAV", () => {
   });
 });
 
+/** 16-bit samples of a plain WAV. */
+function samplesOf(wav: Buffer): Int16Array {
+  const start = wav.indexOf("data") + 8;
+  const sound = wav.subarray(start, start + wav.readUInt32LE(start - 4));
+  return new Int16Array(sound.buffer.slice(sound.byteOffset, sound.byteOffset + sound.length));
+}
+
+it("leaves a master that peaks at full scale as loud as it was, with the mark far below it", async () => {
+  // Turned up until its peaks clip: audiowmark's own limiter would turn all of it down.
+  const master = noiseWav(30);
+  const loud = samplesOf(master).map((value) => Math.max(-32_768, Math.min(32_767, value * 2.5)));
+  const loudMaster = Buffer.concat([master.subarray(0, 44), Buffer.from(loud.buffer)]);
+  const copy = samplesOf(await readFile((await marked(loudMaster)).output));
+
+  let together = 0;
+  let masterPower = 0;
+  let differencePower = 0;
+  for (const [index, value] of loud.entries()) {
+    const sample = copy[index] ?? 0;
+    together += value * sample;
+    masterPower += value * value;
+    differencePower += (sample - value) ** 2;
+  }
+  // With the limiter this was 0.982 (-0.16 dB), and the difference -29.5 dB.
+  expect(Math.abs(together / masterPower - 1)).toBeLessThan(0.002);
+  expect(10 * Math.log10(differencePower / masterPower)).toBeLessThan(-33);
+});
+
 it("keeps a 24-bit 48 kHz WAV at 24 bits and 48 kHz", async () => {
   const master = noiseWav(30, { bits: 24, sampleRate: 48_000 });
   const { key, mark, output } = await marked(master);
