@@ -20,6 +20,7 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Private listening pages:** a unique link per recipient, first-party open and playback activity, listening depth, feedback and "Will you play it?" choices. Links can expire or be revoked; play limits and feedback-before-download are available.
 - **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
 - **Leak finder:** every WAV and MP3 download carries an inaudible mark that is unique to one recipient's link, and recipients are told so. Drop a leaked file on the Find the leak page to see whose copy it was. It names the copy, not the person who leaked it, and does not cover recordings of the stream. Included in the Docker image; from source it needs [audiowmark](https://github.com/swesterfeld/audiowmark) and LAME on the `PATH`.
+- **Lighter streaming:** listening pages stream a 320 kbit/s MP3 copy of each uploaded WAV, made in the background, so a listen uses about a quarter of the data or less. Downloads stay the original file. Included in the Docker image; from source the worker needs LAME on the `PATH`, and without it the WAV streams as it is.
 - **Artist profile:** name, bio, links and a profile picture (cropped in the browser, metadata stripped), shown in the app and on listening pages.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
 

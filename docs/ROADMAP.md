@@ -36,6 +36,7 @@ Everything from the feature menu that exists in the code today.
 | 13 | Leak finder | Every WAV and MP3 download carries a mark unique to the link; "Find the leak" names whose copy a file was ([design](superpowers/specs/2026-12-18-leak-finder-design.md)). Built 2026-12-18. Not for the stream, SoundCloud-hosted tracks or archives |
 | 14 | Follow-up drafts | Drafts only; the artist approves |
 | 15 | Send in the recipient's morning | 09:00–11:00 their time when the contact has a time zone; per-campaign checkbox, off by default, shown when someone has a time zone. Built 2026-12-19 |
+| new | Compressed copy for streaming | Listening pages and the artist's players stream a 320 kbps MP3 copy of each uploaded WAV, made by the worker; downloads stay the original. Built 2026-12-19 |
 | 18 | SoundCloud profile lookup | Official oEmbed |
 | 19 | Warm contacts | First-party data only |
 | 20 | Daily digest | Opt-in |
@@ -135,7 +136,6 @@ from these with the pilot's feedback.
 | new | Demo mode with fictional sample data | New artists see the app working before adding real contacts | S |
 | new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs the domain and a sending service | L |
 | 16 | EP and album promos | Needs a design decision first (it changes the data model) | M |
-| new | Compressed copy for streaming | Cuts the biggest running cost (WAV streaming) | M |
 | new | Object storage for uploads | Needed once plans promise more storage than the disk holds | M |
 | new | Stronger leak finder engine | Today's mark (strength 6, about −51 dB under the music) is found reliably in full tracks and pieces from about 30 s up; the maintainer accepts tracks over 2:30. Improve finding short clips (under 15 s), pieces that were sped up or pitched, and re-recorded audio, without making the mark louder | M–L |
 
