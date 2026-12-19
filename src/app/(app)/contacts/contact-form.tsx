@@ -184,12 +184,23 @@ export function ContactForm({
             label={label("country")}
             options={[{ value: "", label: label("countryNone") }, ...options.countries]}
           />
-          <SelectField
+          {/* About 400 zones: a text field with suggestions lets the artist
+              type a city instead of scrolling. The server checks the name. */}
+          <FormField
             {...field("timezone")}
             label={label("timezone")}
             hint={label("timezoneHint")}
-            options={[{ value: "", label: label("timezoneNone") }, ...options.timezones]}
+            list="timezone-choices"
+            placeholder={label("timezonePlaceholder")}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={100}
           />
+          <datalist id="timezone-choices">
+            {options.timezones.map((zone) => (
+              <option key={zone.value} value={zone.value} label={zone.label} />
+            ))}
+          </datalist>
           <FormField
             {...field("genres")}
             label={label("genres")}

@@ -1232,8 +1232,8 @@
         "country": "Country",
         "countryNone": "Not set",
         "timezone": "Time zone",
-        "timezoneHint": "Used to deliver at a good local time.",
-        "timezoneNone": "Not set",
+        "timezoneHint": "Start typing their city, like Berlin, and pick it from the list. Emails then arrive in their morning. Leave it empty if you don’t know.",
+        "timezonePlaceholder": "Europe/Berlin",
         "preferredChannel": "Preferred channel",
         "preferredChannelNone": "No preference",
         "genres": "Genres",
@@ -1702,7 +1702,18 @@
         "paused": "Sending is paused: {reason}",
         "pausedFix": "Fix it in your email settings and sending picks up again.",
         "fixSettings": "Open email settings",
-        "noAccount": "This campaign has no email account, so emails cannot go out. Connect one in your email settings."
+        "noAccount": "This campaign has no email account, so emails cannot go out. Connect one in your email settings.",
+        "morning": "{count, plural, one {# email waits for that person’s morning.} other {# emails wait for each person’s morning.}}"
+      },
+      "morning": {
+        "label": "Deliver in each person’s morning (when their time zone is known)",
+        "hint": "Emails arrive between 9 and 11 in the morning, their time. People with no time zone on their contact page get it as soon as your sending pace allows. Your pace and daily limit still come first.",
+        "saved": "Saved.",
+        "error": "This could not be saved. Try again.",
+        "goesOut": "Goes out about {when}",
+        "ifApprovedNow": "If you approve now: goes out about {when}",
+        "theirTime": "{time} their time",
+        "noTimeZone": "no time zone on this contact"
       },
       "failure": {
         "delivery_unknown": "The connection broke while this email was going out, so it may have arrived. Check your Sent folder: if it is there, mark it as sent. If not, move it back to draft and approve it again.",

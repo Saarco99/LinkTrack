@@ -22,6 +22,7 @@ import {
 } from "@/server/domain/campaign-rerun";
 import type { TrackDelivery } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
+import { isKnownTimeZone } from "@/server/domain/morning-delivery";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import { previewStoredBody } from "@/server/domain/message-preview";
 import {
@@ -47,7 +48,11 @@ import {
   resetMessageTextAction,
   saveFollowUpScheduleAction,
   saveMessageTextAction,
+  setDeliverInMorningAction,
 } from "../../actions";
+import { estimateDeliveryTimes } from "@/server/services/delivery-times";
+import { DeliveryTime } from "./delivery-time";
+import { MorningSwitch } from "./morning-switch";
 import { MessageEditor } from "./message-editor";
 import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
@@ -78,6 +83,16 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   ]);
   const rerunNotice = parseRerunNotice(query);
   if (!campaign || !report) notFound();
+  // A paused or missing mail account sends nothing, so no time is promised.
+  const deliveryTimes =
+    campaign.channelAccountId !== null && campaign.accountStatus === "active"
+      ? await estimateDeliveryTimes({
+          workspaceId,
+          channelAccountId: campaign.channelAccountId,
+          deliverInMorning: campaign.deliverInMorning,
+          recipients,
+        })
+      : new Map<string, Date>();
 
   const appUrl = env().APP_URL;
   const inboxCheckSettings: InboxCheckSettings = {
@@ -157,7 +172,15 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     <div className="flex flex-col gap-6">
       {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-4 pixel-box border p-4">
-        <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
+        <div className="flex max-w-2xl flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{t("intro")}</p>
+          {recipients.some((recipient) => recipient.channel === "email") ? (
+            <MorningSwitch
+              checked={campaign.deliverInMorning}
+              action={setDeliverInMorningAction.bind(null, campaignId)}
+            />
+          ) : null}
+        </div>
         {/* Only the messages shown on this page are approved, never drafts
             added in another tab since it was loaded. */}
         <form action={approveMessagesAction.bind(null, campaignId)}>
@@ -199,6 +222,8 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
               }
               campaignId={campaignId}
               timeZone={campaign.timeZone}
+              deliveryAt={deliveryTimes.get(item.recipient.messageId) ?? null}
+              deliverInMorning={campaign.deliverInMorning}
               template={{
                 subject: normalizeLineBreaks(campaign.subjectTemplate ?? ""),
                 body: normalizeLineBreaks(campaign.bodyTemplate),
@@ -219,6 +244,8 @@ async function MessageCard({
   received,
   campaignId,
   timeZone,
+  deliveryAt,
+  deliverInMorning,
   template,
   inboxCheckSettings,
   soundcloudLink,
@@ -229,6 +256,9 @@ async function MessageCard({
   received: TrackDelivery | null;
   campaignId: string;
   timeZone: string;
+  /** About when the email goes out (or would, if approved now); null when nothing is planned. */
+  deliveryAt: Date | null;
+  deliverInMorning: boolean;
   /** The shared message, as the editor's start for a draft that has no text. */
   template: { subject: string; body: string };
   inboxCheckSettings: InboxCheckSettings;
@@ -245,6 +275,8 @@ async function MessageCard({
   const { recipient, preview, problem } = item;
   const headingId = `message-${recipient.messageId}`;
   const isDraft = recipient.state === "draft";
+  // "UTC" is the column's default, not a choice: then the device's zone is used.
+  const artistTimeZone = timeZone !== "UTC" && isKnownTimeZone(timeZone) ? timeZone : null;
   // Older messages no longer get a follow-up draft, so there is nothing to schedule.
   const followUpsSentAfter = followUpSentAfter(new Date());
 
@@ -319,6 +351,38 @@ async function MessageCard({
               })
             : t("onItsWayWarning", { channel: tChannels(received.channel) })}
         </p>
+      ) : null}
+      {deliveryAt &&
+      (recipient.state === "queued" ||
+        (isDraft &&
+          preview !== null &&
+          recipient.notContactable === null &&
+          !recipient.addressBounced)) ? (
+        <DeliveryTime
+          at={deliveryAt}
+          draft={isDraft}
+          artistTimeZone={artistTimeZone}
+          serverText={format.dateTime(deliveryAt, {
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZoneName: "short",
+            timeZone: artistTimeZone ?? "UTC",
+          })}
+          theirs={
+            isKnownTimeZone(recipient.timeZone)
+              ? format.dateTime(deliveryAt, {
+                  weekday: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  timeZone: recipient.timeZone,
+                })
+              : null
+          }
+          mentionMissingZone={deliverInMorning && !isKnownTimeZone(recipient.timeZone)}
+        />
       ) : null}
       {problem ? <ProblemList problem={problem} /> : null}
       {recipient.errorCode && recipient.state !== "sent" && !recipient.bounce ? (
@@ -547,6 +611,11 @@ async function SendingStatus({
   ).length;
   const sent = emails.filter((recipient) => recipient.state === "sent").length;
   if (waiting === 0 && sent === 0) return null;
+  const now = new Date();
+  const forMorning = emails.filter(
+    (recipient) =>
+      recipient.state === "queued" && recipient.sendAfter !== null && recipient.sendAfter > now,
+  ).length;
   const paused = campaign.accountStatus === "error";
   return (
     <section
@@ -562,6 +631,9 @@ async function SendingStatus({
       <p role="status" className="font-pixel text-success">
         {t("progress", { sent, waiting })}
       </p>
+      {forMorning > 0 ? (
+        <p className="text-sm text-muted-foreground">{t("morning", { count: forMorning })}</p>
+      ) : null}
       {campaign.channelAccountId === null ? (
         <p className="text-sm text-destructive">{t("noAccount")}</p>
       ) : paused ? (

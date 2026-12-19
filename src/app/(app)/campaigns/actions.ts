@@ -26,6 +26,7 @@ import {
   resetMessageText,
   saveCampaignTemplate,
   saveMessageText,
+  setDeliverInMorning,
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
@@ -209,6 +210,22 @@ export async function approveMessagesAction(campaignId: string, formData: FormDa
   if (messageIds.data.length === 0) return;
   await approveMessages(membership.workspaceId, campaignId, messageIds.data, user.id);
   refresh();
+}
+
+/**
+ * "Deliver in each person's morning": only when an approved email goes out,
+ * never whether. Emails still waiting follow the new choice.
+ */
+export async function setDeliverInMorningAction(
+  campaignId: string,
+  deliverInMorning: unknown,
+): Promise<{ ok: boolean }> {
+  const { membership } = await requireMember();
+  const choice = z.boolean().safeParse(deliverInMorning);
+  if (!idSchema.safeParse(campaignId).success || !choice.success) return { ok: false };
+  const ok = await setDeliverInMorning(membership.workspaceId, campaignId, choice.data);
+  if (ok) refresh();
+  return { ok };
 }
 
 export async function cancelMessageAction(messageId: string): Promise<void> {
