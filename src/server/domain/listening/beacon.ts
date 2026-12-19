@@ -81,6 +81,11 @@ export type BeaconPlan =
       listenedDeltaMs: number;
     };
 
+/** The most a visit can have listened: the time since its page rendered, plus slack. */
+export function listeningWallClockMs(issuedAt: Date, now: Date): number {
+  return now.getTime() - issuedAt.getTime() + WALL_CLOCK_SLACK_MS;
+}
+
 const NEEDS_PLAY: ReadonlySet<ListenMilestone> = new Set(
   DEPTH_MILESTONES.map(([, milestone]) => milestone),
 );
@@ -112,7 +117,7 @@ export function planBeacon(
   const played = context.recorded.has("play_start") || requested.has("play_start");
 
   let listenedMs = context.sessionListenedMs;
-  const wallClockMs = context.now.getTime() - context.issuedAt.getTime() + WALL_CLOCK_SLACK_MS;
+  const wallClockMs = listeningWallClockMs(context.issuedAt, context.now);
   if (played && beacon.listenedMs <= wallClockMs) {
     const cap =
       context.trackDurationMs === null

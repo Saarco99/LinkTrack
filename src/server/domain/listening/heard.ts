@@ -66,8 +66,14 @@ export function heardWeightMs(runs: readonly HeardRun[]): number {
 export interface HeardContext {
   /** The session has a real play start. */
   played: boolean;
-  /** The session's listened time as the server accepted it (planBeacon). */
-  listenedMs: number;
+  /**
+   * The visit's listened time as the page reports it. Not the accepted time
+   * of planBeacon: that one stops at the track's length plus 10 %, and would
+   * refuse everyone who played the track twice.
+   */
+  reportedListenedMs: number;
+  /** Time since the page rendered (listeningWallClockMs): nobody listens longer. */
+  wallClockMs: number;
   trackDurationMs: number | null;
   /** The weight of the map already stored for the session, 0 when none. */
   storedWeightMs: number;
@@ -78,9 +84,9 @@ export interface HeardContext {
  * counts only when:
  * - the session really started playing;
  * - its runs are in order, do not overlap and lie within the track;
- * - all it claims, every pass counted, fits in the listened time the server
- *   accepted (itself checked against the wall clock and the track's length),
- *   give or take the slot rounding at the edges of each run;
+ * - all it claims, every pass counted, fits in the reported listened time,
+ *   give or take the slot rounding at the edges of each run, and that time
+ *   has really passed since the page rendered;
  * - it is not older than the stored one (beacons can arrive out of order).
  */
 export function planHeard(
@@ -88,6 +94,7 @@ export function planHeard(
   context: HeardContext,
 ): HeardRun[] | null {
   if (!runs || runs.length === 0 || !context.played) return null;
+  if (context.reportedListenedMs > context.wallClockMs) return null;
   let previousEnd = 0;
   for (const [start, end, passes] of runs) {
     if (start < previousEnd || end <= start) return null;
@@ -104,7 +111,7 @@ export function planHeard(
   const weight = heardWeightMs(runs);
   // Each pass over a run may round out by one slot at either edge.
   const rounding = runs.reduce((sum, [, , passes]) => sum + passes * 2 * HEARD_SLOT_MS, 0);
-  if (weight > context.listenedMs + rounding) return null;
+  if (weight > context.reportedListenedMs + rounding) return null;
   if (weight < context.storedWeightMs) return null;
   return runs.map(([start, end, passes]) => [start, end, passes] as const);
 }

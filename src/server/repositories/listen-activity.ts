@@ -14,6 +14,7 @@ import {
   depthPercent,
   isOpenEvent,
   LISTEN_MILESTONES,
+  listeningWallClockMs,
   planBeacon,
   type Beacon,
   type ListenMilestone,
@@ -143,7 +144,8 @@ export async function recordBeacon(
     if (!plan.accepted) return IGNORED;
     const heard = planHeard(record.beacon.heard, {
       played: recorded.has("play_start") || plan.newEvents.includes("play_start"),
-      listenedMs: plan.listenedMs,
+      reportedListenedMs: record.beacon.listenedMs,
+      wallClockMs: listeningWallClockMs(claim.issuedAt, now),
       trackDurationMs,
       storedWeightMs: heardWeightMs(session?.heard ?? []),
     });

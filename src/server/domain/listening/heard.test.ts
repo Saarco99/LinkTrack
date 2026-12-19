@@ -12,7 +12,8 @@ import {
 function context(overrides: Partial<HeardContext> = {}): HeardContext {
   return {
     played: true,
-    listenedMs: 60_000,
+    reportedListenedMs: 60_000,
+    wallClockMs: 600_000,
     trackDurationMs: 200_000,
     storedWeightMs: 0,
     ...overrides,
@@ -67,7 +68,7 @@ describe("planHeard", () => {
   ];
 
   it("stores a map that fits the accepted listened time", () => {
-    expect(planHeard(runs, context({ listenedMs: 60_000 }))).toEqual(runs);
+    expect(planHeard(runs, context({ reportedListenedMs: 60_000 }))).toEqual(runs);
   });
 
   it("stores nothing for a seek without a play", () => {
@@ -81,9 +82,18 @@ describe("planHeard", () => {
 
   it("refuses a map that claims more than was listened", () => {
     // 60 s claimed, 20 s accepted (a forged map, or a seek dressed up as play).
-    expect(planHeard(runs, context({ listenedMs: 20_000 }))).toBeNull();
+    expect(planHeard(runs, context({ reportedListenedMs: 20_000 }))).toBeNull();
     // Slot rounding at the run edges is allowed.
-    expect(planHeard(runs, context({ listenedMs: 59_000 }))).toEqual(runs);
+    expect(planHeard(runs, context({ reportedListenedMs: 59_000 }))).toEqual(runs);
+  });
+
+  it("keeps a full second listen, which is longer than the track", () => {
+    const twice: HeardRun[] = [[0, 200_000, 2]];
+    expect(planHeard(twice, context({ reportedListenedMs: 400_000 }))).toEqual(twice);
+  });
+
+  it("refuses listened time that has not passed yet", () => {
+    expect(planHeard(runs, context({ wallClockMs: 50_000 }))).toBeNull();
   });
 
   it("refuses runs out of order, overlapping, empty or with odd passes", () => {
