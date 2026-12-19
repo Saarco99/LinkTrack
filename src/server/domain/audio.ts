@@ -113,13 +113,13 @@ const DETAIL_NEIGHBOURS = 3;
 /** How much a bar's difference from its neighbours is magnified. */
 const DETAIL_GAIN = 3;
 /**
- * Spreads the loud end of the scale. A club master keeps most of its levels
- * in the top third, which drew as a nearly solid block without this.
+ * Spreads the loud end of the scale a little. The maintainer wants loud
+ * tracks drawn tall (2026-12-19); the magnified detail above keeps a club
+ * master from drawing as one solid block.
  */
-const LOUD_CONTRAST = 3;
-/** The lowest and highest bar, as a share of the height: never invisible, never maxed out. */
+const LOUD_CONTRAST = 1.2;
+/** The lowest bar, as a share of the height: never invisible. The loudest fills it. */
 const MIN_BAR = 0.08;
-const MAX_BAR = 0.92;
 
 /**
  * Bar heights for a waveform drawn `count` bars wide. Each bar is the average
@@ -155,6 +155,6 @@ export function barHeights(peaks: readonly number[] | null, count: number): numb
     for (let index = from; index <= to; index += 1) sum += averages[index] ?? 0;
     const local = sum / (to - from + 1);
     const shaped = Math.min(1, Math.max(0, local + DETAIL_GAIN * (average - local)));
-    return MIN_BAR + (MAX_BAR - MIN_BAR) * shaped;
+    return MIN_BAR + (1 - MIN_BAR) * shaped;
   });
 }

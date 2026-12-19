@@ -100,9 +100,9 @@ describe("barHeights", () => {
   const levels = (values: number[]) =>
     Array.from({ length: audioLimits.peaks }, (_, index) => values[index % values.length] ?? 0);
 
-  it("keeps an even track level and never fills the whole height", () => {
+  it("draws the loudest parts at full height", () => {
     const heights = barHeights(levels([1]), 10);
-    for (const height of heights) expect(height).toBeCloseTo(0.92);
+    for (const height of heights) expect(height).toBeCloseTo(1);
   });
 
   it("magnifies a dip against its neighbours, so phrases show as curves", () => {
@@ -116,12 +116,12 @@ describe("barHeights", () => {
     expect(dip).toBeGreaterThanOrEqual(0.08);
   });
 
-  it("leaves headroom on a loud master, so it does not draw as a solid block", () => {
+  it("draws a loud master tall, with its quieter sections clearly lower", () => {
     // Levels of a real club master: most of the track sits within 8 dB of its loudest part.
     const heights = barHeights(levels([0.66]), 10).concat(barHeights(levels([0.88]), 10));
-    expect(heights[5]).toBeLessThan(0.4);
-    expect(heights[15]).toBeLessThan(0.7);
-    expect(heights[15]).toBeGreaterThan(0.5);
+    expect(heights[5]).toBeLessThan(0.7);
+    expect(heights[15]).toBeGreaterThan(0.8);
+    expect(heights[15]).toBeLessThan(0.95);
   });
 
   it("keeps the gentle curve for older peak waveforms", () => {

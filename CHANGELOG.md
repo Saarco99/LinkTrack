@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Waveforms are drawn with finer dots, about half as wide apart as before, and taller: the loudest parts of a track now fill the height, and breaks still stand out.
 - The free plan is now called Basic.
 
 ### Fixed

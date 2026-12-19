@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { barHeights } from "@/server/domain/audio";
 import { cn } from "@/lib/utils";
 
-/* Pixel style: every bar is a column of square cells with a gap between them. */
-const BAR_WIDTH = 2;
+/* Pixel style: every bar is a column of square dots with a gap between them. */
+const BAR_WIDTH = 1;
 const BAR_GAP = 1;
 const CELL = BAR_WIDTH + BAR_GAP;
 /** The bars rise from this share of the height; the rest is their reflection. */
@@ -49,15 +49,20 @@ function draw(canvas: HTMLCanvasElement, { peaks, progress, hover }: DrawState) 
     const up = Math.max(1, Math.round(bar * topCells));
     const down = Math.round(bar * bottomCells);
     context.globalAlpha = 1;
-    for (let cell = 1; cell <= up; cell += 1) {
-      context.fillRect(x, top - cell * CELL + BAR_GAP, BAR_WIDTH, BAR_WIDTH);
-    }
+    context.fillRect(x, top - up * CELL, BAR_WIDTH, up * CELL);
     context.globalAlpha = REFLECTION_ALPHA;
-    for (let cell = 0; cell < down; cell += 1) {
-      context.fillRect(x, top + 1 + cell * CELL, BAR_WIDTH, BAR_WIDTH);
-    }
+    context.fillRect(x, top + 1, BAR_WIDTH, down * CELL);
   });
   context.globalAlpha = 1;
+
+  // Cutting the gaps as whole rows draws the same dots as filling each one,
+  // in a fraction of the calls; this runs on every frame while playing.
+  for (let cell = 1; cell <= topCells; cell += 1) {
+    context.clearRect(0, top - cell * CELL, width, BAR_GAP);
+  }
+  for (let cell = 0; cell < bottomCells; cell += 1) {
+    context.clearRect(0, top + 1 + cell * CELL + BAR_WIDTH, width, BAR_GAP);
+  }
 }
 
 export function WaveformCanvas({
