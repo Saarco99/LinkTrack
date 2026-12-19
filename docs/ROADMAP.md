@@ -56,6 +56,7 @@ Also built outside the menu:
 - profile picture;
 - 1 GB upload limit;
 - Google sign-in;
+- reusable message templates and "Copy" on every campaign (built 2026-12-19);
 - email confirmation and password reset.
 
 ## 2. In progress
@@ -132,7 +133,6 @@ from these with the pilot's feedback.
 | # | Feature | Why | Effort |
 |---|---|---|---|
 | 8 + 9 | Support log and shareable feedback report | Proof of support for labels and press; quotes only with consent | M |
-| new | Reusable message templates and campaign cloning | Faster second campaign; every message still reviewed | S–M |
 | new | Demo mode with fictional sample data | New artists see the app working before adding real contacts | S |
 | new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs the domain and a sending service | L |
 | 16 | EP and album promos | Needs a design decision first (it changes the data model) | M |
