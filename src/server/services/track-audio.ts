@@ -20,6 +20,7 @@ import {
 } from "@/server/domain/audio-tags";
 import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
 import { uploadRoom } from "@/server/domain/storage-limit";
+import { streamSources } from "@/server/domain/stream-copy";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import {
   deleteTrackAudio,
@@ -136,14 +137,15 @@ export async function uploadTrackAudio(
     await removeQuietly(written.key);
     return { ok: false, error: saved === null ? "not_found" : "storage_full" };
   }
-  if (saved.replacedKey !== null) await removeQuietly(saved.replacedKey);
+  for (const key of saved.replacedKeys) await removeQuietly(key);
   return { ok: true, id: saved.id };
 }
 
+/** Removes the upload together with its stream copy. */
 export async function removeTrackAudio(workspaceId: string, trackId: string): Promise<boolean> {
-  const key = await deleteTrackAudio(workspaceId, trackId);
-  if (key === null) return false;
-  await removeQuietly(key);
+  const keys = await deleteTrackAudio(workspaceId, trackId);
+  if (keys === null) return false;
+  for (const key of keys) await removeQuietly(key);
   return true;
 }
 
@@ -177,6 +179,25 @@ export async function audioResponse(
   });
   if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${sizeBytes}`);
   return new Response(opened.body, { status: range ? 206 : 200, headers });
+}
+
+/**
+ * What players stream: the lighter MP3 copy when the page asked for it and it
+ * is there, else the original. Never a download: those give the original.
+ */
+export async function streamResponse(
+  audio: Pick<StoredTrackAudio, "storageKey" | "contentType" | "streamKey">,
+  rangeHeader: string | null,
+  copyWanted: boolean,
+): Promise<Response> {
+  const [first, ...rest] = streamSources(audio, copyWanted);
+  let response = await audioResponse(first ?? audio, rangeHeader);
+  // A copy missing from storage still leaves the original to play.
+  for (const next of rest) {
+    if (response.status !== 404) break;
+    response = await audioResponse(next, rangeHeader);
+  }
+  return response;
 }
 
 /** A finished WAV or MP3 on disk: the upload itself, or a recipient's marked copy. */

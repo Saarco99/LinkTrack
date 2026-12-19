@@ -2,7 +2,8 @@ import { z } from "zod";
 import { env } from "@/lib/env";
 import { findMember } from "@/server/auth/session";
 import { getTrackAudio } from "@/server/repositories/track-audio";
-import { audioResponse, uploadTrackAudio } from "@/server/services/track-audio";
+import { wantsStreamCopy } from "@/server/domain/stream-copy";
+import { streamResponse, uploadTrackAudio } from "@/server/services/track-audio";
 
 const trackIdSchema = z.uuid();
 
@@ -44,7 +45,11 @@ export async function PUT(request: Request, context: RouteContext<"/api/tracks/[
   return answer(status, { error: result.error });
 }
 
-/** The artist's own player. Recipients stream through their listening link instead. */
+/**
+ * The artist's own player. Recipients stream through their listening link
+ * instead. Without `copy=1` it is the original, which the track page also
+ * reads to draw the waveform.
+ */
 export async function GET(request: Request, context: RouteContext<"/api/tracks/[trackId]/audio">) {
   const member = await findMember();
   if (!member) return answer(401);
@@ -52,5 +57,9 @@ export async function GET(request: Request, context: RouteContext<"/api/tracks/[
   if (!trackId.success) return answer(404);
   const audio = await getTrackAudio(member.membership.workspaceId, trackId.data);
   if (!audio) return answer(404);
-  return audioResponse(audio, request.headers.get("range"));
+  return streamResponse(
+    audio,
+    request.headers.get("range"),
+    wantsStreamCopy(new URL(request.url).searchParams),
+  );
 }

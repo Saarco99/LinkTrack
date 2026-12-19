@@ -159,6 +159,14 @@ export const trackAudio = pgTable(
     /** Null until the browser has decoded the file and sent its waveform. */
     durationMs: integer(),
     peaks: jsonb().$type<number[]>(),
+    /**
+     * The lighter MP3 that is streamed instead of a WAV, made by the worker.
+     * It is not counted against the storage limit, and never downloaded.
+     */
+    streamKey: text(),
+    streamSizeBytes: integer(),
+    /** When making the copy last failed; the original is streamed meanwhile. */
+    streamFailedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -174,5 +182,10 @@ export const trackAudio = pgTable(
       sql`${table.contentType} in ('audio/wav', 'audio/mpeg')`,
     ),
     check("track_audio_size_check", sql`${table.sizeBytes} > 0`),
+    unique("track_audio_stream_key_key").on(table.streamKey),
+    check(
+      "track_audio_stream_check",
+      sql`(${table.streamKey} is null) = (${table.streamSizeBytes} is null) and (${table.streamSizeBytes} is null or ${table.streamSizeBytes} > 0)`,
+    ),
   ],
 );

@@ -8,6 +8,7 @@ import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { audioLimits, computeLevels, isLegacyWaveform, type Waveform } from "@/server/domain/audio";
+import { trackAudioSrc } from "@/server/domain/stream-copy";
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import type { StorageUsage } from "@/server/services/track-audio";
 import { removeTrackAudioAction, saveWaveformAction } from "../actions";
@@ -147,6 +148,7 @@ export function AudioUpload({
     let finished = false;
     void (async () => {
       try {
+        // The original, so the waveform is drawn from the file itself.
         const response = await fetch(`/api/tracks/${trackId}/audio?v=${audio.id}`, {
           signal: controller.signal,
         });
@@ -179,7 +181,7 @@ export function AudioUpload({
             key={audio.id}
             trackId={trackId}
             artworkUrl={artworkUrl}
-            src={`/api/tracks/${trackId}/audio?v=${audio.id}`}
+            src={trackAudioSrc(trackId, audio)}
             title={trackTitle}
             peaks={audio.peaks}
             durationMs={audio.durationMs}
@@ -217,6 +219,11 @@ export function AudioUpload({
               </Button>
             </div>
           </div>
+          {audio.streamSizeBytes === null ? null : (
+            <p className="text-sm text-muted-foreground">
+              {t("streamCopy", { size: (audio.streamSizeBytes / MB).toFixed(1) })}
+            </p>
+          )}
         </div>
       ) : null}
 

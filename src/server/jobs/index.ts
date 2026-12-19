@@ -1,11 +1,14 @@
 import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
+import { findStreamEncoder } from "@/server/audio/stream-encoder";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
+import { clearStreamCopyFailures } from "@/server/repositories/track-audio";
 import { fillContactPictures } from "@/server/services/contact-pictures";
 import { sendDailyDigests } from "@/server/services/daily-digest";
 import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
+import { makeStreamCopies, removeLeftoverEncodings } from "@/server/services/stream-copies";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
@@ -39,6 +42,13 @@ import {
   type HealthCheckDeps,
   type HealthJobData,
 } from "./health";
+import {
+  STREAM_COPY_QUEUE,
+  STREAM_COPY_QUEUE_OPTIONS,
+  STREAM_COPY_SCHEDULE,
+  prepareStreamCopies,
+  runStreamCopySweep,
+} from "./stream-copies";
 import {
   FOLLOW_UP_DRAFT_QUEUE,
   FOLLOW_UP_DRAFT_SCHEDULE,
@@ -88,6 +98,33 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     });
   });
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);
+  await registerStreamCopyJob(boss, deps.logger);
+}
+
+async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void> {
+  const encoder = await findStreamEncoder(process.env.PATH);
+  if (encoder === null) {
+    logger.info("LAME is not installed: uploaded WAV files are streamed as they are");
+    return;
+  }
+  const jobLogger = logger.child({ job: STREAM_COPY_QUEUE });
+  await boss.createQueue(STREAM_COPY_QUEUE, STREAM_COPY_QUEUE_OPTIONS);
+  await prepareStreamCopies({
+    clearFailures: clearStreamCopyFailures,
+    removeLeftovers: () => removeLeftoverEncodings(),
+    logger: jobLogger,
+  });
+  await boss.schedule(STREAM_COPY_QUEUE, STREAM_COPY_SCHEDULE, {});
+  await boss.work(STREAM_COPY_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runStreamCopySweep({
+      make: () => makeStreamCopies({ encoder, signal: job.signal }),
+      logger: jobLogger.child({ jobId: job.id }),
+    });
+  });
+  // The backfill: files uploaded before stream copies existed, or while the
+  // worker was down, get theirs now instead of at the next minute.
+  await boss.send(STREAM_COPY_QUEUE, {});
 }
 
 async function registerDailyDigestJob(boss: PgBoss, logger: Logger): Promise<void> {

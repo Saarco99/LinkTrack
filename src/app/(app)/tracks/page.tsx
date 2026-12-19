@@ -5,6 +5,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import type { PlayerQueueTrack } from "@/server/domain/audio-queue";
+import { trackAudioSrc } from "@/server/domain/stream-copy";
 import { EmptyState } from "@/components/pixel/empty-state";
 import { TrackArtwork } from "@/components/track-artwork";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +69,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
       {
         id: track.id,
         href: `/tracks/${track.id}`,
-        src: `/api/tracks/${track.id}/audio?v=${audio.id}`,
+        src: trackAudioSrc(track.id, audio),
         title: track.title,
         artworkUrl: track.artworkUrl,
         peaks: audio.peaks,
@@ -128,7 +129,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                     <WaveformPlayer
                       trackId={track.id}
                       artworkUrl={track.artworkUrl}
-                      src={`/api/tracks/${track.id}/audio?v=${audio.id}`}
+                      src={trackAudioSrc(track.id, audio)}
                       title={track.title}
                       peaks={audio.peaks}
                       durationMs={audio.durationMs}

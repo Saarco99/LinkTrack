@@ -138,6 +138,7 @@ async function TrackDetail({
               sizeBytes: audio.sizeBytes,
               durationMs: audio.durationMs,
               peaks: audio.peaks,
+              streamSizeBytes: audio.streamSizeBytes,
             }
           }
           highlight={

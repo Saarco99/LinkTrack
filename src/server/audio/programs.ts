@@ -10,7 +10,7 @@ import { pipeline } from "node:stream/promises";
  * shell is ever involved, so nothing in a file name can become a command.
  */
 
-export type ProgramFailure = "timeout" | "failed";
+export type ProgramFailure = "timeout" | "stopped" | "failed";
 
 /** Carries the reason only: paths, keys and marks stay out, so it is safe to log. */
 export class ProgramError extends Error {
@@ -36,8 +36,15 @@ function ended(child: ChildProcess): Promise<number | null> {
   });
 }
 
-/** Runs the steps as one pipe, each reading what the one before it writes. */
-export async function runPipe(steps: readonly Step[], timeoutMs: number): Promise<void> {
+/**
+ * Runs the steps as one pipe, each reading what the one before it writes.
+ * `signal` stops them early, when the worker shuts down.
+ */
+export async function runPipe(
+  steps: readonly Step[],
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<void> {
   const last = steps.length - 1;
   const children = steps.map((step, index) =>
     spawn(step.command, step.args, {
@@ -57,10 +64,15 @@ export async function runPipe(steps: readonly Step[], timeoutMs: number): Promis
   }
 
   let timedOut = false;
+  const killAll = () => {
+    for (const child of children) child.kill("SIGKILL");
+  };
   const timer = setTimeout(() => {
     timedOut = true;
-    for (const child of children) child.kill("SIGKILL");
+    killAll();
   }, timeoutMs);
+  if (signal?.aborted) killAll();
+  signal?.addEventListener("abort", killAll, { once: true });
   try {
     const exits = Promise.all(children.map(ended));
     const pipes = children.slice(1).map((child, index) => {
@@ -71,10 +83,12 @@ export async function runPipe(steps: readonly Step[], timeoutMs: number): Promis
     const codes = await exits;
     await Promise.all(pipes);
     if (timedOut) throw new ProgramError("timeout");
+    if (signal?.aborted) throw new ProgramError("stopped");
     if (codes.some((code) => code !== 0)) throw new ProgramError("failed");
   } finally {
     clearTimeout(timer);
-    for (const child of children) child.kill("SIGKILL");
+    signal?.removeEventListener("abort", killAll);
+    killAll();
   }
 }
 

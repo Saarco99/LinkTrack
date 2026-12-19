@@ -18,7 +18,7 @@ import { addServedBytes } from "@/server/repositories/traffic";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, type OpenListenLink } from "./listening";
 import { loadDownloadSource, prepareDownload, type MarkingDeps } from "./marked-downloads";
-import { audioResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
+import { streamResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
 
 const log = logger.child({ component: "listening-media" });
 
@@ -157,6 +157,8 @@ export async function streamAudio(
     range: string | null;
     /** The page's signed session (`s`), sent when the link has a play limit. */
     signedSessionId?: string | null;
+    /** The page had the lighter stream copy to offer (`copy=1`). */
+    copyWanted?: boolean;
     headers?: Headers;
     signal?: AbortSignal;
     now?: Date;
@@ -170,7 +172,12 @@ export async function streamAudio(
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
   if (!linkTrack) return unavailableResponse();
   const upload = await getTrackAudio(link.workspaceId, linkTrack.trackId);
-  if (upload) return counted(link.workspaceId, await audioResponse(upload, input.range));
+  if (upload) {
+    return counted(
+      link.workspaceId,
+      await streamResponse(upload, input.range, input.copyWanted ?? false),
+    );
+  }
   return counted(
     link.workspaceId,
     await relayAsset(

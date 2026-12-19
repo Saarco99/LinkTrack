@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { track, trackAudio, workspace } from "@/server/db/schema";
 import type { Waveform } from "@/server/domain/audio";
@@ -13,10 +13,13 @@ export interface TrackAudioView {
   sizeBytes: number;
   durationMs: number | null;
   peaks: number[] | null;
+  /** The lighter MP3 that is streamed instead, once the worker has made it. */
+  streamSizeBytes: number | null;
 }
 
 export interface StoredTrackAudio extends TrackAudioView {
   storageKey: string;
+  streamKey: string | null;
 }
 
 const viewColumns = {
@@ -26,6 +29,7 @@ const viewColumns = {
   sizeBytes: trackAudio.sizeBytes,
   durationMs: trackAudio.durationMs,
   peaks: trackAudio.peaks,
+  streamSizeBytes: trackAudio.streamSizeBytes,
 };
 
 export async function getTrackAudio(
@@ -33,7 +37,7 @@ export async function getTrackAudio(
   trackId: string,
 ): Promise<StoredTrackAudio | null> {
   const [row] = await db()
-    .select({ ...viewColumns, storageKey: trackAudio.storageKey })
+    .select({ ...viewColumns, storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey })
     .from(trackAudio)
     .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)));
   return row ?? null;
@@ -62,9 +66,15 @@ export async function trackExists(workspaceId: string, trackId: string): Promise
   return row !== undefined;
 }
 
+/** The stored files of a row: the upload and, when there is one, its stream copy. */
+function keysOf(row: { storageKey: string; streamKey: string | null } | undefined): string[] {
+  if (!row) return [];
+  return row.streamKey === null ? [row.storageKey] : [row.storageKey, row.streamKey];
+}
+
 /**
  * Records a new file for a track, replacing the old one. Returns the new row's
- * id and the old file's key, which the caller deletes once this has committed.
+ * id and the old files' keys, which the caller deletes once this has committed.
  * "storage_full" when the file would take the workspace past its limit.
  */
 export async function replaceTrackAudio(
@@ -72,7 +82,7 @@ export async function replaceTrackAudio(
   trackId: string,
   file: { storageKey: string; originalName: string; contentType: string; sizeBytes: number },
   limitBytes: number | null,
-): Promise<{ id: string; replacedKey: string | null } | "storage_full" | null> {
+): Promise<{ id: string; replacedKeys: string[] } | "storage_full" | null> {
   return db().transaction(async (tx) => {
     // One upload at a time per workspace, so two at once cannot both fit
     // in the room that only one of them has.
@@ -101,13 +111,13 @@ export async function replaceTrackAudio(
     const [old] = await tx
       .delete(trackAudio)
       .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)))
-      .returning({ storageKey: trackAudio.storageKey });
+      .returning({ storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey });
     const [row] = await tx
       .insert(trackAudio)
       .values({ workspaceId, trackId, ...file })
       .returning({ id: trackAudio.id });
     if (!row) throw new Error("track_audio insert returned nothing");
-    return { id: row.id, replacedKey: old?.storageKey ?? null };
+    return { id: row.id, replacedKeys: keysOf(old) };
   });
 }
 
@@ -132,14 +142,90 @@ export async function saveWaveform(
   return rows.length > 0;
 }
 
-/** Removes the row and returns the file's key for the caller to delete. */
+/** Removes the row and returns its files' keys for the caller to delete; null when there was none. */
 export async function deleteTrackAudio(
   workspaceId: string,
   trackId: string,
-): Promise<string | null> {
+): Promise<string[] | null> {
   const [row] = await db()
     .delete(trackAudio)
     .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)))
-    .returning({ storageKey: trackAudio.storageKey });
-  return row?.storageKey ?? null;
+    .returning({ storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey });
+  return row ? keysOf(row) : null;
+}
+
+export interface StreamCopyWork {
+  workspaceId: string;
+  audioId: string;
+  storageKey: string;
+}
+
+/**
+ * The oldest WAV, in any workspace, that has no stream copy and has not
+ * failed to get one. For the worker, which makes one copy at a time; every
+ * write after this is scoped to the row's workspace again.
+ */
+export async function nextStreamCopyWork(): Promise<StreamCopyWork | null> {
+  const [row] = await db()
+    .select({
+      workspaceId: trackAudio.workspaceId,
+      audioId: trackAudio.id,
+      storageKey: trackAudio.storageKey,
+    })
+    .from(trackAudio)
+    .where(
+      and(
+        eq(trackAudio.contentType, "audio/wav"),
+        isNull(trackAudio.streamKey),
+        isNull(trackAudio.streamFailedAt),
+      ),
+    )
+    .orderBy(asc(trackAudio.createdAt), asc(trackAudio.id))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Records a finished copy. False when the upload was removed or replaced while
+ * the copy was made: the caller then deletes the copy, which nothing points to.
+ */
+export async function saveStreamCopy(
+  workspaceId: string,
+  audioId: string,
+  copy: { streamKey: string; streamSizeBytes: number },
+): Promise<boolean> {
+  const rows = await db()
+    .update(trackAudio)
+    .set({ ...copy, streamFailedAt: null })
+    .where(
+      and(
+        eq(trackAudio.workspaceId, workspaceId),
+        eq(trackAudio.id, audioId),
+        isNull(trackAudio.streamKey),
+      ),
+    )
+    .returning({ id: trackAudio.id });
+  return rows.length > 0;
+}
+
+/** Keeps the worker from trying the same file again and again; the original streams meanwhile. */
+export async function markStreamCopyFailed(
+  workspaceId: string,
+  audioId: string,
+  at: Date,
+): Promise<void> {
+  await db()
+    .update(trackAudio)
+    .set({ streamFailedAt: at })
+    .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.id, audioId)));
+}
+
+/** Gives every failed file one more try, at worker start (after an update, say). */
+export async function clearStreamCopyFailures(): Promise<number> {
+  const rows = await db()
+    .update(trackAudio)
+    .set({ streamFailedAt: null })
+    .where(isNotNull(trackAudio.streamFailedAt))
+    .returning({ id: trackAudio.id });
+  return rows.length;
 }

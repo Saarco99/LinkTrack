@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
@@ -21,6 +21,8 @@ import {
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import { getFeedback } from "@/server/repositories/listen-links";
+import { getTrackAudio, saveStreamCopy } from "@/server/repositories/track-audio";
+import { newStorageKey, uploadPath } from "@/server/storage/uploads";
 import {
   acceptBeacon,
   loadListeningPage,
@@ -345,6 +347,49 @@ describe("downloads of uploaded files", () => {
       { fetchImpl: fetchMock, tool: null },
     );
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("streams the lighter copy of a WAV, but downloads give the original", async () => {
+    const wav = Buffer.alloc(44 + 400, 7);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + 400, 4);
+    wav.write("WAVE", 8);
+    const fixture = await withUpload(wav, "master.wav");
+    const before = await loadListeningPage(fixture.token, browserHeaders());
+    if (before?.player.kind !== "audio") throw new Error("expected the audio player");
+    expect(before.player.src).not.toContain("copy=1");
+
+    const copy = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(97, 1)]);
+    const streamKey = newStorageKey(fixture.workspaceId, "mp3");
+    await writeFile(uploadPath(streamKey), copy);
+    const upload = await getTrackAudio(fixture.workspaceId, fixture.trackId);
+    expect(
+      await saveStreamCopy(fixture.workspaceId, upload!.id, {
+        streamKey,
+        streamSizeBytes: copy.length,
+      }),
+    ).toBe(true);
+
+    const page = await loadListeningPage(fixture.token, browserHeaders());
+    if (page?.player.kind !== "audio") throw new Error("expected the audio player");
+    expect(page.player.src).toBe(`/l/${fixture.token}/audio?copy=1`);
+    const streamed = await streamAudio({ token: fixture.token, range: null, copyWanted: true });
+    expect(streamed.headers.get("content-type")).toBe("audio/mpeg");
+    expect(Buffer.from(await streamed.arrayBuffer())).toEqual(copy);
+    // A player that started before the copy existed keeps getting the original.
+    const older = await streamAudio({
+      token: fixture.token,
+      range: "bytes=0-3",
+      copyWanted: false,
+    });
+    expect(older.headers.get("content-range")).toBe(`bytes 0-3/${wav.length}`);
+    await older.body?.cancel();
+
+    const download = await downloadOf(fixture);
+    expect(download.headers.get("content-type")).toBe("audio/wav");
+    const bytes = new Uint8Array(await download.arrayBuffer());
+    expect(Buffer.from(bytes.subarray(0, 4)).toString()).toBe("RIFF");
+    expect(bytes.byteLength).toBeGreaterThanOrEqual(wav.length);
   });
 
   it("gives nothing when the link does not allow downloads", async () => {

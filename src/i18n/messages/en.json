@@ -982,6 +982,7 @@
       "remove": "Remove",
       "removeConfirm": "Remove this audio file? Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
       "fileInfo": "{name} · {size} MB",
+      "streamCopy": "Listeners stream a lighter {size} MB copy, which saves data. Downloads stay the original file.",
       "uploading": "Upload progress",
       "progress": "Uploading… {percent}%",
       "processing": "Almost done…",
