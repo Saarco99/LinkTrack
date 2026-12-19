@@ -5,11 +5,6 @@ import { AUDIO_CONTENT_TYPES } from "./audio";
  * uploaded WAV, made in the background. Downloads always give the original.
  */
 
-/** An MP3 is already light, so it is streamed as it is, never encoded again. */
-export function needsStreamCopy(contentType: string): boolean {
-  return contentType === AUDIO_CONTENT_TYPES.wav;
-}
-
 export interface StreamFile {
   storageKey: string;
   contentType: string;

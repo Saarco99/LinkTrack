@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { track, trackAudio, workspace } from "@/server/db/schema";
-import type { Waveform } from "@/server/domain/audio";
+import { AUDIO_CONTENT_TYPES, type Waveform } from "@/server/domain/audio";
 import { fitsStorage } from "@/server/domain/storage-limit";
 import { workspaceUploadBytes } from "./storage-usage";
 
@@ -162,8 +162,9 @@ export interface StreamCopyWork {
 
 /**
  * The oldest WAV, in any workspace, that has no stream copy and has not
- * failed to get one. For the worker, which makes one copy at a time; every
- * write after this is scoped to the row's workspace again.
+ * failed to get one. MP3 uploads are light already and stream as they are. For
+ * the worker, which makes one copy at a time; every write after this is scoped
+ * to the row's workspace again.
  */
 export async function nextStreamCopyWork(): Promise<StreamCopyWork | null> {
   const [row] = await db()
@@ -175,7 +176,7 @@ export async function nextStreamCopyWork(): Promise<StreamCopyWork | null> {
     .from(trackAudio)
     .where(
       and(
-        eq(trackAudio.contentType, "audio/wav"),
+        eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.wav),
         isNull(trackAudio.streamKey),
         isNull(trackAudio.streamFailedAt),
       ),

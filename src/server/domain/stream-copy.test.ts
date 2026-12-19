@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsStreamCopy, streamSources, trackAudioSrc, withStreamCopy } from "./stream-copy";
+import { streamSources, trackAudioSrc, withStreamCopy } from "./stream-copy";
 
 const WORKSPACE = "11111111-1111-4111-8111-111111111111";
 const original = {
@@ -9,11 +9,6 @@ const original = {
 const copyKey = `${WORKSPACE}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.mp3`;
 
 describe("stream copy", () => {
-  it("is made for a WAV only: an MP3 upload streams as it is", () => {
-    expect(needsStreamCopy("audio/wav")).toBe(true);
-    expect(needsStreamCopy("audio/mpeg")).toBe(false);
-  });
-
   it("streams the copy first and keeps the original to fall back on", () => {
     expect(streamSources({ ...original, streamKey: copyKey }, true)).toEqual([
       { storageKey: copyKey, contentType: "audio/mpeg" },

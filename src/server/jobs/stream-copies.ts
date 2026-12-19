@@ -13,6 +13,9 @@ export const STREAM_COPY_QUEUE_OPTIONS = {
   policy: "stately",
   // A run stops starting copies after 30 minutes, and one copy may take 15.
   expireInSeconds: 60 * 60,
+  // A worker killed mid-copy, by an update say, would otherwise hold the only
+  // place in the queue until the run expires.
+  heartbeatSeconds: 60,
 } as const;
 
 export async function runStreamCopySweep(deps: {

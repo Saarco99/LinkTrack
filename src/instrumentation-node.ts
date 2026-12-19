@@ -13,6 +13,5 @@ try {
   process.exit(1);
 }
 
-// Marked copies live in the uploads folder, which only the web app can reach,
-// so it clears them itself instead of the worker.
+// The web app makes the marked copies, so it also clears them.
 startMarkedCopyCleanUp();
