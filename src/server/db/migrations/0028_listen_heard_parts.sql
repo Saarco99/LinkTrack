@@ -1,0 +1,1 @@
+ALTER TABLE "listen_session" ADD COLUMN "heard" jsonb;

@@ -58,6 +58,7 @@ describe("ListenTracker", () => {
       visible: true,
       events: ["page_view", "play_start", "progress_25", "progress_50"],
       listenedMs: 110_000,
+      heard: [[0, 110_000, 1]],
     });
   });
 
@@ -87,6 +88,7 @@ describe("ListenTracker", () => {
       visible: true,
       events: ["page_view", "play_start"],
       listenedMs: 8000,
+      heard: [[192_000, 200_000, 1]],
     });
   });
 
@@ -169,5 +171,93 @@ describe("ListenTracker", () => {
     expect(tracker.takeBatch(true)).toBeNull();
     playThrough(tracker, 5000, 6000, 5000);
     expect(tracker.takeBatch(true)).toMatchObject({ events: [], listenedMs: 6000 });
+  });
+
+  describe("heard parts, for the heat map", () => {
+    it("sends no heard parts before anything played", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.pageVisible();
+      tracker.play(0, 0);
+      expect(tracker.takeBatch(true)).not.toHaveProperty("heard");
+    });
+
+    it("marks nothing for a seek without play", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.pageVisible();
+      tracker.seek(60_000, 100);
+      tracker.progress(60_500, DURATION, 600);
+      expect(tracker.takeBatch(true)).not.toHaveProperty("heard");
+    });
+
+    it("leaves out the parts that were skipped", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.play(0, 0);
+      let now = playThrough(tracker, 0, 10_000, 0);
+      tracker.seek(120_000, now);
+      now = playThrough(tracker, 120_000, 130_000, now);
+      // A jump without a seek event is skipped too.
+      now += 250;
+      tracker.progress(170_000, DURATION, now);
+      playThrough(tracker, 170_000, 175_000, now);
+      expect(tracker.takeBatch(true)?.heard).toEqual([
+        [0, 10_000, 1],
+        [120_000, 130_000, 1],
+        [170_000, 175_000, 1],
+      ]);
+    });
+
+    it("marks a part heard again after seeking back to it", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.play(0, 0);
+      let now = playThrough(tracker, 0, 60_000, 0);
+      tracker.seek(40_000, now);
+      now = playThrough(tracker, 40_000, 70_000, now);
+      expect(tracker.takeBatch(true)?.heard).toEqual([
+        [0, 40_000, 1],
+        [40_000, 60_000, 2],
+        [60_000, 70_000, 1],
+      ]);
+    });
+
+    it("marks the track heard again when it is played a second time", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.play(0, 0);
+      let now = playThrough(tracker, 0, DURATION, 0);
+      tracker.finish();
+      tracker.play(0, now);
+      now = playThrough(tracker, 0, 20_000, now);
+      expect(tracker.takeBatch(true)?.heard).toEqual([
+        [0, 20_000, 2],
+        [20_000, DURATION, 1],
+      ]);
+    });
+
+    it("does not count a pause and resume as a replay", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.play(0, 0);
+      playThrough(tracker, 0, 10_000, 0);
+      // Paused in the middle of a slot, and resumed from there.
+      tracker.progress(10_100, DURATION, 10_100);
+      tracker.pause();
+      tracker.play(10_100, 15_100);
+      playThrough(tracker, 10_100, 20_100, 15_100);
+      expect(tracker.takeBatch(true)?.heard).toEqual([[0, 20_250, 1]]);
+    });
+
+    it("does not count a jump backwards without a seek event as listening, but as a new pass", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.play(0, 0);
+      let now = playThrough(tracker, 0, 30_000, 0);
+      now += 250;
+      tracker.progress(10_000, DURATION, now);
+      playThrough(tracker, 10_000, 20_000, now);
+      const batch = tracker.takeBatch(true);
+      expect(batch?.listenedMs).toBe(40_000);
+      expect(batch?.heard).toEqual([
+        [0, 10_000, 1],
+        [10_000, 20_000, 2],
+        [20_000, 30_000, 1],
+      ]);
+    });
   });
 });

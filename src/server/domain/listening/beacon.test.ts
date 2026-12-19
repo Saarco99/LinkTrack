@@ -30,6 +30,13 @@ describe("beaconSchema", () => {
     expect(beaconSchema.safeParse({ ...beacon, events: ["reply"] }).success).toBe(false);
     expect(beaconSchema.safeParse({ ...beacon, listenedMs: -1 }).success).toBe(false);
     expect(beaconSchema.safeParse({ ...beacon, listenedMs: 1.5 }).success).toBe(false);
+    expect(beaconSchema.safeParse({ ...beacon, heard: [[0, 1000, 1]] }).success).toBe(true);
+    expect(beaconSchema.safeParse({ ...beacon, heard: [[0, 1000, 3]] }).success).toBe(false);
+    expect(beaconSchema.safeParse({ ...beacon, heard: [[0, 1000]] }).success).toBe(false);
+    expect(
+      beaconSchema.safeParse({ ...beacon, heard: Array.from({ length: 33 }, () => [0, 1, 1]) })
+        .success,
+    ).toBe(false);
   });
 });
 

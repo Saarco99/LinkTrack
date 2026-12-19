@@ -7,9 +7,15 @@
  * Mirrors the event names of server/domain/listening/beacon.ts without
  * importing it, so the browser bundle stays free of server code. The depth
  * rules come from the import-free domain/listening/depth.ts, which the
- * server applies too.
+ * server applies too, and so do the heard-part rules of heard.ts.
  */
 import { reachedDepthMilestones } from "@/server/domain/listening/depth";
+import {
+  encodeHeardRuns,
+  HEARD_SLOT_MS,
+  MAX_HEARD_PASSES,
+  type HeardRun,
+} from "@/server/domain/listening/heard";
 
 export type ListenMilestone =
   | "page_view"
@@ -25,18 +31,20 @@ export interface BeaconBatch {
   visible: boolean;
   events: ListenMilestone[];
   listenedMs: number;
+  /** The parts heard so far in this visit, for the heat map. Left out until something played. */
+  heard?: HeardRun[];
 }
 
 // A position may run ahead of the wall clock by buffering jitter; anything
 // beyond this is a seek, and skipped audio is not listening time.
 const PLAYBACK_RATE_TOLERANCE = 1.5;
 const JITTER_MS = 1000;
-/**
+/*
  * Depth counts each part of the track once: the track is split into slots
- * this long, and a slot counts as heard once audio played through it.
- * Replaying the first half twice is listening time, not "listened to the end".
+ * (HEARD_SLOT_MS long), and a slot counts as heard once audio played through
+ * it. Replaying the first half twice is listening time, not "listened to the
+ * end". The slots also count passes, for the heat map's "heard again".
  */
-const HEARD_SLOT_MS = 250;
 
 export class ListenTracker {
   readonly #sid: string;
@@ -45,6 +53,12 @@ export class ListenTracker {
   #listenedMs = 0;
   #heardSlots: Uint8Array = new Uint8Array(0);
   #heardSlotCount = 0;
+  /**
+   * The last slot the current pass marked. A pass marks each slot once;
+   * going back (a seek, a jump, a replay from the start) begins a new pass.
+   */
+  #passLastSlot = -1;
+  #durationMs = 0;
   #confirmedListenedMs = 0;
   #playing = false;
   #lastPositionMs: number | null = null;
@@ -61,6 +75,7 @@ export class ListenTracker {
 
   play(positionMs: number, now: number): void {
     this.#queue("play_start");
+    this.#newPassFrom(positionMs);
     this.#playing = true;
     this.#lastPositionMs = positionMs;
     this.#lastTickAt = now;
@@ -74,6 +89,9 @@ export class ListenTracker {
       if (advanced > 0 && advanced <= elapsed * PLAYBACK_RATE_TOLERANCE + JITTER_MS) {
         this.#listenedMs += advanced;
         this.#markHeard(this.#lastPositionMs, positionMs, durationMs);
+      } else if (advanced < 0) {
+        // Back without a seek event: not listening, but what follows is heard again.
+        this.#newPassFrom(positionMs);
       }
     }
     this.#lastPositionMs = positionMs;
@@ -88,6 +106,7 @@ export class ListenTracker {
 
   /** A seek moves the baseline without counting the jump. */
   seek(positionMs: number, now: number): void {
+    this.#newPassFrom(positionMs);
     this.#lastPositionMs = positionMs;
     this.#lastTickAt = now;
   }
@@ -110,7 +129,14 @@ export class ListenTracker {
   takeBatch(visible: boolean): BeaconBatch | null {
     const listenedMs = Math.round(this.#listenedMs);
     if (this.#pending.size === 0 && listenedMs <= this.#confirmedListenedMs) return null;
-    return { sid: this.#sid, visible, events: [...this.#pending], listenedMs };
+    const heard = listenedMs > 0 ? encodeHeardRuns(this.#heardSlots, this.#durationMs) : [];
+    return {
+      sid: this.#sid,
+      visible,
+      events: [...this.#pending],
+      listenedMs,
+      ...(heard.length > 0 ? { heard } : {}),
+    };
   }
 
   /** The server received the batch; failed batches are sent again with the next one. */
@@ -124,22 +150,32 @@ export class ListenTracker {
 
   #markHeard(fromMs: number, toMs: number, durationMs: number): void {
     if (durationMs <= 0) return;
+    this.#durationMs = durationMs;
     const slots = Math.ceil(durationMs / HEARD_SLOT_MS);
     if (this.#heardSlots.length !== slots) {
       // The player may learn the length late; keep what was heard so far.
       const resized = new Uint8Array(slots);
       resized.set(this.#heardSlots.subarray(0, slots));
       this.#heardSlots = resized;
-      this.#heardSlotCount = resized.reduce((sum, slot) => sum + slot, 0);
+      this.#heardSlotCount = resized.reduce((sum, slot) => sum + (slot > 0 ? 1 : 0), 0);
     }
-    const first = Math.max(0, Math.floor(fromMs / HEARD_SLOT_MS));
+    const first = Math.max(0, Math.floor(fromMs / HEARD_SLOT_MS), this.#passLastSlot + 1);
     const last = Math.min(slots - 1, Math.floor((toMs - 1) / HEARD_SLOT_MS));
     for (let slot = first; slot <= last; slot += 1) {
-      if (this.#heardSlots[slot] === 0) {
-        this.#heardSlots[slot] = 1;
-        this.#heardSlotCount += 1;
-      }
+      const passes = this.#heardSlots[slot] ?? 0;
+      if (passes === 0) this.#heardSlotCount += 1;
+      if (passes < MAX_HEARD_PASSES) this.#heardSlots[slot] = passes + 1;
     }
+    this.#passLastSlot = Math.max(this.#passLastSlot, last);
+  }
+
+  /**
+   * Starts a new pass when the playhead went back. Resuming where it paused,
+   * or skipping ahead, continues the same pass.
+   */
+  #newPassFrom(positionMs: number): void {
+    const slot = Math.floor(Math.max(0, positionMs) / HEARD_SLOT_MS);
+    if (slot < this.#passLastSlot) this.#passLastSlot = slot - 1;
   }
 
   #queue(event: ListenMilestone): void {

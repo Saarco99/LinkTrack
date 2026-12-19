@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEPTH_MILESTONES, DEPTH_TOLERANCE_RATIO, reachedDepthMilestones } from "./depth";
+import { MAX_HEARD_PASSES, MAX_HEARD_RUNS } from "./heard";
 
 /**
  * Events a listening page reports. Each counts once per session.
@@ -43,6 +44,17 @@ export const beaconSchema = z.strictObject({
   visible: z.boolean(),
   events: z.array(z.enum(LISTEN_MILESTONES)).max(LISTEN_MILESTONES.length * 2),
   listenedMs: z.number().int().min(0).max(MAX_LISTENED_MS),
+  /** The visit's heard parts so far, for the heat map (heard.ts); checked by planHeard. */
+  heard: z
+    .array(
+      z.tuple([
+        z.number().int().min(0).max(MAX_LISTENED_MS),
+        z.number().int().min(0).max(MAX_LISTENED_MS),
+        z.number().int().min(1).max(MAX_HEARD_PASSES),
+      ]),
+    )
+    .max(MAX_HEARD_RUNS)
+    .optional(),
 });
 export type Beacon = z.infer<typeof beaconSchema>;
 

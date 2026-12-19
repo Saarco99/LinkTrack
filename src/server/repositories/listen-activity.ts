@@ -18,13 +18,14 @@ import {
   type Beacon,
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
+import { heardWeightMs, planHeard } from "@/server/domain/listening/heard";
 import type { UaClass } from "@/server/domain/listening/user-agent";
 import { discardFollowUpDrafts } from "./follow-ups";
 import type { Transaction } from "./listen-links";
 
 export interface BeaconRecord {
   claim: ListenSessionClaim;
-  beacon: Pick<Beacon, "visible" | "events" | "listenedMs">;
+  beacon: Pick<Beacon, "visible" | "events" | "listenedMs" | "heard">;
   uaClass: UaClass;
   ipHash: string | null;
   now: Date;
@@ -82,7 +83,11 @@ async function findSession(
   sessionId: string,
 ) {
   const [row] = await tx
-    .select({ id: listenSession.id, listenedMs: listenSession.listenedMs })
+    .select({
+      id: listenSession.id,
+      listenedMs: listenSession.listenedMs,
+      heard: listenSession.heard,
+    })
     .from(listenSession)
     .where(
       and(
@@ -126,15 +131,22 @@ export async function recordBeacon(
         : [],
     );
 
+    const trackDurationMs = link.durationSeconds === null ? null : link.durationSeconds * 1000;
     const plan = planBeacon(record.beacon, {
       sessionExists: session !== undefined,
       recorded,
       sessionListenedMs: session?.listenedMs ?? 0,
       issuedAt: claim.issuedAt,
       now,
-      trackDurationMs: link.durationSeconds === null ? null : link.durationSeconds * 1000,
+      trackDurationMs,
     });
     if (!plan.accepted) return IGNORED;
+    const heard = planHeard(record.beacon.heard, {
+      played: recorded.has("play_start") || plan.newEvents.includes("play_start"),
+      listenedMs: plan.listenedMs,
+      trackDurationMs,
+      storedWeightMs: heardWeightMs(session?.heard ?? []),
+    });
 
     if (plan.createSession) {
       await tx.insert(listenSession).values({
@@ -168,7 +180,7 @@ export async function recordBeacon(
 
     await tx
       .update(listenSession)
-      .set({ listenedMs: plan.listenedMs, lastSeenAt: now })
+      .set({ listenedMs: plan.listenedMs, lastSeenAt: now, ...(heard ? { heard } : {}) })
       .where(
         and(eq(listenSession.workspaceId, workspaceId), eq(listenSession.id, claim.sessionId)),
       );

@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   smallint,
@@ -121,6 +122,12 @@ export const listenSession = pgTable(
     /** HMAC of the IP under a daily key; never reversible, never linkable across days. */
     ipHash: text(),
     listenedMs: integer().notNull().default(0),
+    /**
+     * Which parts of the track this visit really heard, as checked runs
+     * ([startMs, endMs, passes]; see domain/listening/heard.ts), for the
+     * listening heat map. Null until something played.
+     */
+    heard: jsonb().$type<(readonly [number, number, number])[]>(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
