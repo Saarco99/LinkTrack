@@ -1,0 +1,1 @@
+ALTER TABLE "feedback" ADD COLUMN "public_quote" boolean DEFAULT false NOT NULL;

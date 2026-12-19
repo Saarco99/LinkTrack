@@ -429,6 +429,8 @@ export async function saveFeedback(
       comment: input.comment ?? null,
       publicCredit: input.publicCredit,
       creditName: input.creditName ?? null,
+      // The form's one tick asks for both (publicCreditHint).
+      publicQuote: input.publicCredit,
     };
     // The "Will you play it?" answer has its own one-tap buttons, so a form
     // without it keeps the answer given there.

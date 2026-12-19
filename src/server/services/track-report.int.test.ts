@@ -69,6 +69,8 @@ interface Outcome {
     willPlay?: "yes" | "maybe" | "no";
     comment?: string;
     creditName?: string;
+    /** A tick from when the form asked about the name only. */
+    nameOnly?: boolean;
   };
 }
 
@@ -117,6 +119,7 @@ async function deliver(
       comment: outcome.feedback.comment ?? null,
       publicCredit: outcome.feedback.creditName !== undefined,
       creditName: outcome.feedback.creditName ?? null,
+      publicQuote: outcome.feedback.creditName !== undefined && !outcome.feedback.nameOnly,
     });
   }
   return { linkId };
@@ -228,6 +231,25 @@ describe("track report", () => {
     ]) {
       expect(shown).not.toContain(hidden);
     }
+  });
+
+  it("shows only the name of someone who agreed before the form asked about more", async () => {
+    const workspaceId = await createWorkspace();
+    const trackId = await createTrack(workspaceId, "Old Credit");
+    const contactId = await newContact(workspaceId, "Noor Example");
+    await deliver(workspaceId, await newCampaign(workspaceId, trackId), contactId, {
+      feedback: {
+        rating: 2,
+        willPlay: "no",
+        comment: "Not for my sets.",
+        creditName: "Noor",
+        nameOnly: true,
+      },
+    });
+    const report = await buildTrackReport(workspaceId, trackId);
+    expect(report?.supporters).toEqual([
+      { name: "Noor", quote: null, rating: null, willPlay: null },
+    ]);
   });
 
   it("drops the credit of someone who opted out since", async () => {

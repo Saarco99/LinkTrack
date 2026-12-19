@@ -435,6 +435,13 @@ describe("submitFeedback", () => {
       headers: browserHeaders(),
     });
     expect(first).toEqual({ ok: true, created: true });
+    // The form's tick covers the words and the rating as well as the name.
+    expect(
+      await db()
+        .select({ credit: feedback.publicCredit, quote: feedback.publicQuote })
+        .from(feedback)
+        .where(eq(feedback.listenLinkId, fixture.linkId)),
+    ).toEqual([{ credit: true, quote: true }]);
 
     const edit = await submitFeedback({
       token: fixture.token,
@@ -454,6 +461,7 @@ describe("submitFeedback", () => {
       willPlay: "yes",
       comment: null,
       publicCredit: false,
+      publicQuote: false,
       creditName: null,
     });
     expect(await eventTypes(sessionId)).toEqual(["page_view", "feedback", "feedback"]);

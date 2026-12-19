@@ -202,6 +202,11 @@ export const feedback = pgTable(
     /** Consent to appear on the artist's public support list. */
     publicCredit: boolean().notNull().default(false),
     creditName: text(),
+    /**
+     * The consent also covers the rating, answer and comment. False for credits
+     * given before 2026-12-19, when the form asked about the name only.
+     */
+    publicQuote: boolean().notNull().default(false),
     ...timestamps,
   },
   (table) => [

@@ -402,7 +402,13 @@ export async function eraseContact(
       if (linkIds.length > 0) {
         await tx
           .update(feedback)
-          .set({ comment: null, creditName: null, publicCredit: false, updatedAt: new Date() })
+          .set({
+            comment: null,
+            creditName: null,
+            publicCredit: false,
+            publicQuote: false,
+            updatedAt: new Date(),
+          })
           .where(
             and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
           );

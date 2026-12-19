@@ -190,7 +190,8 @@ export async function listTrackCampaignIds(
 
 /**
  * Feedback on this track whose author ticked "Credit me in the artist's
- * support list". Nothing else from feedback may reach a shared report.
+ * support list". Nothing else from feedback may reach a shared report, and
+ * an older tick that covered only the name gives only the name.
  * Feedback without a contact is left out: an opt-out could not be checked.
  */
 export async function listSupportCredits(
@@ -204,6 +205,7 @@ export async function listSupportCredits(
       comment: feedback.comment,
       rating: feedback.rating,
       willPlay: feedback.willPlay,
+      publicQuote: feedback.publicQuote,
       updatedAt: feedback.updatedAt,
     })
     .from(feedback)
@@ -236,10 +238,10 @@ export async function listSupportCredits(
         isNotNull(campaignRecipient.contactId),
       ),
     );
-  return rows.flatMap((row) => {
+  return rows.flatMap(({ publicQuote, ...row }) => {
     const creditName = row.creditName?.trim() ?? "";
-    return creditName === "" || row.contactId === null
-      ? []
-      : [{ ...row, contactId: row.contactId, creditName }];
+    if (creditName === "" || row.contactId === null) return [];
+    const words = publicQuote ? {} : { comment: null, rating: null, willPlay: null };
+    return [{ ...row, ...words, contactId: row.contactId, creditName }];
   });
 }

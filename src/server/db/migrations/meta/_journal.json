@@ -232,6 +232,13 @@
       "when": 1797691919710,
       "tag": "0032_support_log_and_report_links",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797691928210,
+      "tag": "0033_feedback_public_quote",
+      "breakpoints": true
     }
   ]
 }

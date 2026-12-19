@@ -93,7 +93,7 @@ export async function seedReportFeedback(workspaceId: string): Promise<void> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   try {
     await pool.query(
-      `update feedback set comment = 'Opened my Saturday set with it.', public_credit = true,
+      `update feedback set comment = 'Opened my Saturday set with it.', public_credit = true, public_quote = true,
          credit_name = 'DJ Mara' where workspace_id = $1`,
       [workspaceId],
     );
