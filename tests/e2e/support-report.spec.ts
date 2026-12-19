@@ -27,6 +27,10 @@ test("a play is logged from feedback, edited, deleted, and shown on a shared rep
   await expect(log.getByLabel("Who played it")).toHaveValue(/.+/);
   await log.getByLabel("Name of the show, mix, chart or playlist").fill("Late Night Sessions");
   await log.getByLabel("Date").fill("2026-12-12");
+  // A private audio link would end up on the shared report: refused.
+  await log.getByLabel("Link to it").fill("https://soundcloud.com/nova/night-drive/s-SeCrEt42");
+  await log.getByRole("button", { name: "Add to the list" }).click();
+  await expect(log.getByText(/This looks like a private or short link/)).toBeVisible();
   await log.getByLabel("Link to it").fill("https://radio.example.com/late");
   await log.getByRole("button", { name: "Add to the list" }).click();
   await expect(log.getByText("Saved.")).toBeVisible();

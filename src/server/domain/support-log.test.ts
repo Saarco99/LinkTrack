@@ -68,6 +68,42 @@ describe("supportEntryInputSchema", () => {
     }
   });
 
+  // The link is shown on shared reports, which must never give audio away.
+  it.each([
+    "https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42",
+    "https://m.soundcloud.com/nova-lights/sets/promo/s-SeCrEt42?si=1",
+    "https://soundcloud.com/nova-lights/night-drive?secret_token=s-SeCrEt42",
+    "https://on.soundcloud.com/AbC123",
+    "https://www.dropbox.com/scl/fi/abc/night-drive.wav?rlkey=key",
+    "https://dl.dropboxusercontent.com/scl/fi/abc/night-drive.wav",
+    "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUv",
+    "https://user:pass@radio.example.com/show",
+  ])("refuses the private or short link %s", (url) => {
+    const result = supportEntryInputSchema.safeParse({
+      supporterName: "Juno Example",
+      kind: "radio",
+      playedOn: "2026-12-01",
+      url,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(fieldErrorsOf(result.error)).toEqual({ url: "privateLink" });
+  });
+
+  it.each([
+    "https://soundcloud.com/mara-example/saturday-mix",
+    "https://www.mixcloud.com/mara-example/late-night/",
+    "https://radio.example.com/l/listings",
+  ])("accepts the public link %s", (url) => {
+    expect(
+      supportEntryInputSchema.parse({
+        supporterName: "Juno Example",
+        kind: "radio",
+        playedOn: "2026-12-01",
+        url,
+      }).url,
+    ).toBe(url);
+  });
+
   it("refuses a malformed contact id", () => {
     const result = supportEntryInputSchema.safeParse({
       contactId: "not-a-uuid",

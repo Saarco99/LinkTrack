@@ -1064,7 +1064,8 @@
       },
       "errors": {
         "whoRequired": "Pick a contact or type a name.",
-        "contact": "This contact no longer exists."
+        "contact": "This contact no longer exists.",
+        "privateLink": "This looks like a private or short link. Paste the full public link of the show, mix, chart or playlist."
       },
       "suggestions": {
         "heading": "Said they'll play it",
