@@ -1,0 +1,60 @@
+import { PageTitle } from "@/components/page-title";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { requireMember } from "@/server/auth/session";
+import { listMessageTemplates } from "@/server/repositories/message-templates";
+import { TemplateRow } from "./template-row";
+
+export default async function TemplatesPage({ searchParams }: PageProps<"/campaigns/templates">) {
+  const t = await getTranslations();
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
+          ← {t("campaigns.backToList")}
+        </Link>
+        <PageTitle tagline="templates">{t("campaigns.templates.title")}</PageTitle>
+        <p className="max-w-2xl text-muted-foreground">{t("campaigns.templates.description")}</p>
+      </div>
+      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+        <Templates searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Templates({
+  searchParams,
+}: Pick<PageProps<"/campaigns/templates">, "searchParams">) {
+  const [{ membership }, params, t] = await Promise.all([
+    requireMember(),
+    searchParams,
+    getTranslations("campaigns.templates"),
+  ]);
+  const templates = await listMessageTemplates(membership.workspaceId);
+  return (
+    <>
+      {params.deleted === "1" ? (
+        <Alert role="status">
+          <AlertDescription>{t("deleted")}</AlertDescription>
+        </Alert>
+      ) : null}
+      {templates.length === 0 ? (
+        <p className="text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <ul aria-label={t("listLabel")} className="divide-y divide-border pixel-box border">
+          {templates.map((template) => (
+            <TemplateRow
+              key={template.id}
+              id={template.id}
+              name={template.name}
+              subject={template.subject}
+            />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

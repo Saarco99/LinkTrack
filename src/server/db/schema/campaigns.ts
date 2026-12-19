@@ -107,6 +107,27 @@ export const campaignPreset = pgTable(
   ],
 );
 
+/**
+ * A subject and message saved under a name, to start a campaign's message
+ * from. Merge fields are stored as written. Using one copies its text into
+ * the campaign; later edits to either side do not touch the other.
+ */
+export const messageTemplate = pgTable(
+  "message_template",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    name: text().notNull(),
+    subject: text().notNull(),
+    body: text().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("message_template_workspace_id_id_key").on(table.workspaceId, table.id),
+    index("message_template_workspace_id_idx").on(table.workspaceId),
+  ],
+);
+
 export const campaignRecipient = pgTable(
   "campaign_recipient",
   {

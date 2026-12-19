@@ -24,6 +24,7 @@ import {
   listenSession,
   memberPreference,
   message,
+  messageTemplate,
   messageTransition,
   reply,
   suppression,
@@ -183,6 +184,12 @@ export async function createFullTree(workspaceId: string) {
     channelAccountId,
     subjectTemplate: "{{track}}",
     bodyTemplate: "{{listen_link}}",
+  });
+  await database.insert(messageTemplate).values({
+    workspaceId,
+    name: "First contact",
+    subject: "{{first_name}}, {{track}}",
+    body: "{{listen_link}}",
   });
   const recipientId = one(
     await database

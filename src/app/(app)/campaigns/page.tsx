@@ -18,6 +18,9 @@ export default async function CampaignsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="campaigns">{t("campaigns.title")}</PageTitle>
         <div className="flex flex-wrap gap-2">
+          <Link href="/campaigns/templates" className={buttonVariants({ variant: "outline" })}>
+            {t("campaigns.templatesButton")}
+          </Link>
           <Link href="/campaigns/presets" className={buttonVariants({ variant: "outline" })}>
             {t("campaigns.presetsButton")}
           </Link>

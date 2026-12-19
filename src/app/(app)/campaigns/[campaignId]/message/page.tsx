@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { detectProvider } from "@/server/domain/email-providers";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import { getCampaign, getPreviewData } from "@/server/repositories/campaigns";
+import { listMessageTemplates } from "@/server/repositories/message-templates";
 import { saveTemplateAction } from "../../actions";
 import { ComposeForm } from "./compose-form";
 
@@ -19,9 +20,10 @@ async function MessageStep({
     getTranslations("campaigns.message"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
-  const [campaign, preview] = await Promise.all([
+  const [campaign, preview, templates] = await Promise.all([
     getCampaign(membership.workspaceId, campaignId),
     getPreviewData(membership.workspaceId, campaignId),
+    listMessageTemplates(membership.workspaceId),
   ]);
   if (!campaign || !preview) notFound();
   const saved =
@@ -44,6 +46,7 @@ async function MessageStep({
         saved={saved}
         reviewHref={`/campaigns/${campaignId}/review`}
         recipientsHref={`/campaigns/${campaignId}/recipients`}
+        templates={templates}
         preview={preview}
         previewSettings={{
           appUrl,

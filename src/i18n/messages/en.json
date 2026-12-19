@@ -183,6 +183,7 @@
         "intro": "You write one message, and LinkTrack fills in the details for each person. It goes out as plain text, like a personal email, not a newsletter.",
         "steps": [
           "Pick a starting text under Start from (a friend, a DJ you don’t know, or a label), or write your own subject and message. You can change every word.",
+          "To reuse a message later, press Save as template. Pick it under Your templates in any campaign. Rename or delete templates under Campaigns, then Templates.",
           "Use the buttons under the message to add a name, the track or the listening link. More has the rest: nickname, full name, your artist name, BPM, key, genre, the best moment and your signature. Each one shows as a coloured tag, and every person gets their own value.",
           "Always include the private listening link. It gives every person their own link, which is how LinkTrack sees who listened. Don’t paste a listening link by hand.",
           "If the track has a SoundCloud link, More also has SoundCloud link, which opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
@@ -1868,6 +1869,43 @@
         "autoDraftHint": "When you add a track, LinkTrack writes every message from this preset. Nothing is sent until you review and approve them.",
         "save": "Save preset"
       }
+    },
+    "templatesButton": "Templates",
+    "templates": {
+      "title": "Templates",
+      "description": "A template keeps a subject and a message, with its fields, so a new campaign's message can start from it. Save one from the message step of any campaign.",
+      "empty": "No templates yet. Write a message in a campaign, then choose “Save as template”.",
+      "listLabel": "Your templates",
+      "subject": "Subject:",
+      "rename": "Rename",
+      "renameLabel": "New name for “{name}”",
+      "saveName": "Save name",
+      "renamed": "Name saved.",
+      "delete": "Delete",
+      "deleteFor": "Delete “{name}”",
+      "deleteTitle": "Delete “{name}”?",
+      "deleteText": "The template is removed. Campaigns that used it keep their message.",
+      "deleteConfirm": "Delete template",
+      "deleted": "Template deleted.",
+      "cancel": "Cancel",
+      "yours": "Your templates",
+      "pick": "Pick a template",
+      "use": "Use template",
+      "none": "No templates yet. Write your message, then save it as a template.",
+      "manage": "Manage templates",
+      "saveAs": "Save as template",
+      "saveText": "Saves this subject and message, with its fields, so another campaign can start from it. This campaign does not change.",
+      "name": "Template name",
+      "nameHint": "For example “DJs I know” or “Labels”.",
+      "saveConfirm": "Save template",
+      "saving": "Saving…",
+      "savedNotice": "Saved as the template “{name}”.",
+      "fixFirst": "Fix the problems shown under your message first, then save it as a template.",
+      "errors": {
+        "too_many": "You have {max} templates, the most you can keep. Delete one under Templates first.",
+        "invalid": "This message can't be saved as a template yet. Fix the problems shown under it first.",
+        "not_found": "This template no longer exists."
+      }
     }
   },
   "optOut": {
@@ -2404,6 +2442,7 @@
     "presets": "one-click sends..",
     "presetNew": "save your send..",
     "preset": "one-click send..",
+    "templates": "your go-to words..",
     "profile": "the name on the record..",
     "email": "your outbox..",
     "security": "keep the vault locked..",

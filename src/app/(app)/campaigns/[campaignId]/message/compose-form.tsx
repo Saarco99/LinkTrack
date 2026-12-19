@@ -22,6 +22,7 @@ import {
 } from "@/components/deliverability/inbox-check-panel";
 import type { DeliverabilityFix } from "@/server/domain/deliverability";
 import { MessagePreviewPanel } from "./message-preview";
+import { SavedTemplates, type TemplateChoice } from "./saved-templates";
 import { StartFrom } from "./start-from";
 
 export function ComposeForm({
@@ -32,6 +33,7 @@ export function ComposeForm({
   preview,
   previewSettings,
   inboxCheckSettings,
+  templates,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   /** The saved message with LF line breaks; null when nothing is saved yet. */
@@ -41,6 +43,8 @@ export function ComposeForm({
   preview: PreviewData;
   previewSettings: PreviewSettings;
   inboxCheckSettings: InboxCheckSettings;
+  /** The workspace's saved templates, to start from or add to. */
+  templates: readonly TemplateChoice[];
 }) {
   const t = useTranslations("campaigns.message");
   const tStarts = useTranslations("campaigns.message.starts");
@@ -91,6 +95,13 @@ export function ComposeForm({
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           <StartFrom values={values} starts={starts} onPick={setValues} />
+          <SavedTemplates
+            values={values}
+            starts={starts}
+            templates={templates}
+            canSave={valid}
+            onPick={setValues}
+          />
           <MessageFields
             values={values}
             onChange={setValues}
