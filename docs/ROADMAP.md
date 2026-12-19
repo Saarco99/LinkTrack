@@ -137,6 +137,7 @@ from these with the pilot's feedback.
 | 27 | Listening heat map | Which part of the track people replay | M |
 | new | Compressed copy for streaming | Cuts the biggest running cost (WAV streaming) | M |
 | new | Object storage for uploads | Needed once plans promise more storage than the disk holds | M |
+| new | Stronger leak finder engine | Today's mark (strength 6, about −51 dB under the music) is found reliably in full tracks and pieces from about 30 s up; the maintainer accepts tracks over 2:30. Improve finding short clips (under 15 s), pieces that were sped up or pitched, and re-recorded audio, without making the mark louder | M–L |
 
 ## 5a. To reconsider: sharing DJs between artists
 
