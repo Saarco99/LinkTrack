@@ -87,6 +87,8 @@ test("lists fit an iPhone screen without sideways scrolling", async ({ page }) =
     `${campaignHref}/message`,
     `${campaignHref}/review`,
     `/contacts/${contactId}`,
+    "/contacts/lists",
+    "/contacts/lists/view?name=label-owner",
   ];
   for (const path of pages) {
     await page.goto(path);
