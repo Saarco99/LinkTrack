@@ -70,7 +70,7 @@ while nobody is near it, but make the disk larger before selling Max.
 | Plan | Suggested range | Why |
 |---|---|---|
 | Basic | Free | It costs about $0.35 a month and brings artists in |
-| Pro | $6 to $9 a month | Costs you about $3 at the very most |
+| Pro | $6 to $9 a month | Costs you about $3 with its 10 GB full and normal listening |
 | Max | $15 to $25 a month | Costs you up to about $10 if its 50 GB are full and busy |
 | A year | The price of 10 months | Fewer card fees, and artists plan by the year |
 
