@@ -50,6 +50,20 @@ export const envSchema = z
     // Turns on Basic, Pro and Max (src/server/domain/plans.ts): every workspace
     // then gets its plan's storage instead of STORAGE_LIMIT_MB.
     PLANS_ENABLED: booleanFlag,
+    // Sells Pro and Max through Polar (polar.sh), the legal seller. Optional:
+    // without the key nothing can be bought (docs/DEPLOY.md, "Selling plans").
+    POLAR_ACCESS_TOKEN: oneLine.pipe(z.string().min(10).max(300)).optional(),
+    // The key is from sandbox.polar.sh, where test cards work and no money moves.
+    POLAR_SANDBOX: booleanFlag,
+    // Testing only: a fake Polar on this machine. Anything but localhost is
+    // refused, so a stray value can never hand the key to a third party.
+    POLAR_FAKE_URL: z
+      .url({
+        protocol: /^https?$/,
+        hostname: /^(localhost|127\.0\.0\.1)$/,
+        error: "must be a http://localhost URL",
+      })
+      .optional(),
     // Optional, for the admin health screen: the file scripts/server/backup.sh
     // touches after each backup, and the running code's version.
     BACKUP_STATUS_FILE: z.string().optional(),
