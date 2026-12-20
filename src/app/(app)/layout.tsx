@@ -5,20 +5,23 @@ import { showsAdminLink } from "@/server/auth/admin";
 import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
 import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
   const { user, membership } = await requireMember();
-  const [profile, pictureId, showAdmin] = await Promise.all([
+  const [profile, pictureId, showAdmin, showLeaks] = await Promise.all([
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
     showsAdminLink(user.id),
+    marksAreOn(),
   ]);
   return (
     <AppNav
       userName={profile?.displayName ?? user.name}
       pictureId={pictureId}
+      showLeaks={showLeaks}
       showPlan={plansEnabled()}
       showAdmin={showAdmin}
     />

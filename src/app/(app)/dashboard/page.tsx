@@ -11,6 +11,7 @@ import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getHomeSummary, listLatestActivity } from "@/server/repositories/home";
 import { getSampleDataStatus } from "@/server/repositories/sample-data";
+import { marksAreOn } from "@/server/services/marked-downloads";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { SampleDataCard } from "../sample-data/sample-data-card";
 
@@ -25,12 +26,13 @@ export default async function HomePage() {
 
 async function Home() {
   const { user, membership } = await requireMember();
-  const [summary, profile, pictureId, activity, sampleData, t, format] = await Promise.all([
+  const [summary, profile, pictureId, activity, sampleData, marks, t, format] = await Promise.all([
     getHomeSummary(membership.workspaceId),
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
     listLatestActivity(membership.workspaceId),
     getSampleDataStatus(membership.workspaceId),
+    marksAreOn(),
     getTranslations("dashboard"),
     getFormatter(),
   ]);
@@ -159,6 +161,20 @@ async function Home() {
           </li>
         ))}
       </ul>
+
+      {/* Phones only: the sidebar has this entry, and the tab bar has no room. */}
+      {marks ? (
+        <Link
+          href="/leaks"
+          className="pop-hover flex items-center gap-3 pixel-box border bg-card p-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden"
+        >
+          <PixelIcon name="search" className="size-5 text-signal" />
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="font-pixel">{t("leaks.title")}</span>
+            <span className="text-sm text-muted-foreground">{t("leaks.body")}</span>
+          </span>
+        </Link>
+      ) : null}
 
       {activity.length > 0 ? (
         <section aria-labelledby="latest-activity-heading" className="flex flex-col gap-3">

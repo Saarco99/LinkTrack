@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 const PUBLIC_PAGES = ["/", "/features", "/guide", "/plans"] as const;
+/** Every part of the guide except the one about plans. */
+const GUIDE_PARTS = 22;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -71,11 +73,19 @@ test("the guide has a table of contents whose links jump to each part", async ({
   await page.goto("/guide");
   const contents = page.getByRole("navigation", { name: "In this guide" });
   const entries = contents.getByRole("link");
-  await expect(entries).toHaveCount(16);
+  await expect(entries).toHaveCount(GUIDE_PARTS);
+  // This server has plans off, so its guide has no part about them.
+  await expect(contents.getByRole("link", { name: "Your plan and storage" })).toHaveCount(0);
 
   for (const [name, id] of [
     ["Connect your email", "email"],
     ["Send by hand on SoundCloud and Trackstack", "by-hand"],
+    ["Look around with sample data", "sample-data"],
+    ["Save a message as a template", "templates"],
+    ["Copy a campaign", "copy"],
+    ["Send in their morning", "morning"],
+    ["See which parts people heard", "heat-map"],
+    ["Log who played it and share a report", "support"],
     ["Find out whose copy leaked", "leaks"],
     ["Inbox placement, in plain words", "inbox-placement"],
   ] as const) {
@@ -85,6 +95,19 @@ test("the guide has a table of contents whose links jump to each part", async ({
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
     await expect(page.getByRole("region", { name: new RegExp(name) })).toBeInViewport();
   }
+});
+
+test("the features page shows the newest features without promising too much", async ({ page }) => {
+  await page.goto("/features");
+  const card = (name: string) => page.getByRole("region", { name });
+  await expect(card("Show a label who plays it")).toContainText(
+    "only for people who agreed to be credited",
+  );
+  await expect(card("Write once, personal for everyone")).toContainText("template");
+  await expect(card("Honest listening stats")).toContainText("once three people have listened");
+  await expect(card("Built for artists, not agencies")).toContainText(
+    "downloads stay in the original format",
+  );
 });
 
 test("the plans page shows Basic, Pro and Max with their storage and no price", async ({
@@ -143,6 +166,6 @@ test.describe("signed in", () => {
     ).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "In this guide" }).getByRole("link"),
-    ).toHaveCount(16);
+    ).toHaveCount(GUIDE_PARTS);
   });
 });

@@ -61,23 +61,23 @@
       },
       "stats": {
         "title": "See who really listened",
-        "body": "Who opened the link, who pressed play, how much of the track they heard, their feedback and their reply. Skipping ahead never counts as listening."
+        "body": "Who opened the link, who pressed play, how much they heard and what they said. A heat map shows which parts they played again. Skipping ahead never counts."
       },
       "ownEmail": {
         "title": "Sent from your own email",
-        "body": "Promos go out from your own address, one at a time, so they arrive like a personal message from you, not a newsletter."
+        "body": "Promos go out from your own address, one at a time, like a personal message from you. They can even arrive in each person’s morning."
       },
       "approval": {
         "title": "Nothing goes out without you",
-        "body": "You see every message exactly as it will be delivered, and nothing is sent until you approve it."
+        "body": "You see every message exactly as it will be delivered, and nothing is sent until you approve it. Every listening page has a do-not-contact link and no outside trackers."
       },
       "byHand": {
         "title": "SoundCloud and Trackstack too",
         "body": "A send-by-hand list gets each message ready with its private link: copy, paste, done. No bots, no tricks."
       },
-      "respect": {
-        "title": "Respect for your contacts",
-        "body": "Every listening page has a do-not-contact link, opt-outs work on every channel, and listening pages run no outside trackers."
+      "report": {
+        "title": "Show a label who plays it",
+        "body": "Keep a list of the shows and sets that played your track. Share it as a report with your numbers and quotes. Names appear only for people who agreed."
       }
     },
     "learnHeading": "Find out more",
@@ -115,6 +115,16 @@
           "After you sign in, Home shows a short checklist called Send your first track, with a button for each of the next steps."
         ]
       },
+      "sampleData": {
+        "title": "Look around with sample data",
+        "intro": "Want to see LinkTrack working before you add your own music? Fill it with a made-up track, made-up people and a finished campaign.",
+        "steps": [
+          "On Home, press Show me sample data. The button is there only while you have no tracks and no campaigns.",
+          "Look around: Home, Sent, the campaign’s results and each person’s timeline. Everything made up says Sample.",
+          "Nothing is ever sent to the made-up people.",
+          "When you have seen enough, press Remove sample data at the top of any page. Your own tracks and contacts stay."
+        ]
+      },
       "profile": {
         "title": "Set up your artist profile",
         "intro": "Your profile is what people see on their listening page, so take a minute to make it yours.",
@@ -149,6 +159,7 @@
           "On your phone: in the SoundCloud app, press Share, then Copy link, and paste what you copied. You can paste the whole text, like “Listen to … on #SoundCloud”: LinkTrack finds the link in it.",
           "Check the details, like the BPM, key, genre, length and release date, and press Create track. Under Highlight you can enter the best moment, like 2:15, so listeners can jump straight to it.",
           "To upload the music itself, open the track and press Add audio. Choose a WAV or MP3 file of up to 300 MB. It plays with a waveform, here and on each person’s listening page.",
+          "Uploaded a WAV? LinkTrack makes a 320 kbps MP3 copy of it, and that is what people hear, because it uses less data. Downloads stay in the original format. The track page tells you once the copy is in use.",
           "To add a link instead, paste a SoundCloud track link or a Dropbox file link under Audio links. A Dropbox link can also be used for downloads.",
           "Good to know: uploaded files count toward your storage, shown under the upload box. A SoundCloud secret link can’t be taken back from one person, and Dropbox pauses a shared link for 24 hours if it is played too much in one day."
         ]
@@ -174,21 +185,32 @@
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
           "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
-          "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it.",
-          "To start from an earlier campaign, press Copy on it. Choose the track and whether the same people get it again. The copy is a draft, so you check and approve every message again."
+          "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it."
         ]
       },
       "message": {
         "title": "Write your message",
         "intro": "You write one message, and LinkTrack fills in the details for each person. It goes out as plain text, like a personal email, not a newsletter.",
         "steps": [
-          "Pick a starting text under Start from (a friend, a DJ you don’t know, or a label), or write your own subject and message. You can change every word.",
-          "To reuse a message later, press Save as template. Pick it under Your templates in any campaign. Rename or delete templates under Campaigns, then Templates.",
-          "Use the buttons under the message to add a name, the track or the listening link. More has the rest: nickname, full name, your artist name, BPM, key, genre, the best moment and your signature. Each one shows as a coloured tag, and every person gets their own value.",
-          "Always include the private listening link. It gives every person their own link, which is how LinkTrack sees who listened. Don’t paste a listening link by hand.",
-          "If the track has a SoundCloud link, More also has SoundCloud link, which opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
-          "The preview shows the message as each person gets it. Use the arrows to go from person to person. If something has no value for someone, such as a missing BPM, the preview says so.",
+          "Pick a starting text under Start from: A friend, A DJ I don’t know or A label. You can change every word.",
+          "The coloured tags are the parts LinkTrack fills in: the name, the track and the link. Every person gets their own.",
+          "To add a tag, press a button under the message: Name, Track or Listening link. More… has the rest, like Nickname, BPM, Key, Best moment and My signature.",
+          "Keep the Listening link tag in your message. It gives each person their own private link, and that is how you see who listened. Don’t paste a listening link by hand.",
+          "The preview shows the message as each person gets it. Use the arrows to go from person to person.",
+          "If something is missing for someone, such as the BPM, the preview says so.",
+          "If the track has a SoundCloud link, More… also has SoundCloud link, which opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
           "Press Next to save the message and go on. Nothing is sent: you read and approve the messages on the next step."
+        ]
+      },
+      "templates": {
+        "title": "Save a message as a template",
+        "intro": "Wrote a message you like? Keep it, and use it again in your next campaign.",
+        "steps": [
+          "On a campaign’s Message step, press Save as template. Give it a name and press Save template.",
+          "In another campaign, pick it under Your templates and press Use template.",
+          "It takes the place of the text that is there. If you wrote that text yourself, LinkTrack asks first.",
+          "The tags are saved too, so the new campaign fills in its own names, track and links.",
+          "To rename or delete a template, open Campaigns and press Templates."
         ]
       },
       "review": {
@@ -200,6 +222,19 @@
           "Look at the Inbox check. It rates your message as Looks personal, Might land in Promotions or Risk of spam, explains why, and offers fixes. It is a checklist of known signals, not a promise.",
           "Press Send this message to myself to see the exact email in your own inbox first.",
           "Press Approve and send on one message, or Approve and send all for every message that is ready. LinkTrack first says how many go out and what happens next, and asks you to confirm."
+        ]
+      },
+      "morning": {
+        "title": "Send in their morning",
+        "intro": "Emails can arrive between 9 and 11 in the morning, where each person lives. This is off until you turn it on for a campaign.",
+        "steps": [
+          "First, open the person’s contact page. Under Time zone, type their city, pick it from the list and press Save changes.",
+          "On the campaign’s Review and approve step, tick Deliver in each person’s morning. You see the checkbox only when someone who gets an email has a time zone.",
+          "Each message then shows about when it goes out, in your time and in theirs.",
+          "You still approve every message yourself.",
+          "People without a time zone get their email as soon as your sending pace allows.",
+          "Your sending pace and daily limit come first. With a long list, some emails can arrive after 11.",
+          "This is for email only. You send SoundCloud and Trackstack messages by hand, whenever you like."
         ]
       },
       "sending": {
@@ -223,6 +258,19 @@
           "On a computer it’s even faster with the keyboard: C copies, O opens the profile, S marks as sent, J goes to the next person and K goes back."
         ]
       },
+      "copy": {
+        "title": "Copy a campaign",
+        "intro": "Send your next track to the same people, or the same track to new people, without starting over.",
+        "steps": [
+          "Open Campaigns and press Copy on the campaign. The same button is on the campaign’s own page.",
+          "Under Track, pick the track. Under Who gets it, choose The same people again or Pick other people.",
+          "Press Continue, then Yes, make the copy.",
+          "The copy keeps your message and link settings. Everyone gets a new private link.",
+          "On another track, a message you wrote for just one person is not copied. They get the shared message.",
+          "People who opted out or are marked do not contact are left out.",
+          "The copy is a draft. Nothing is sent until you check the messages and approve them."
+        ]
+      },
       "results": {
         "title": "See who listened",
         "intro": "Every person’s private link records what they did, so you know who really listened. LinkTrack only counts what it can see: when someone presses a SoundCloud link, it shows Went to SoundCloud, but never counts it as a play.",
@@ -236,6 +284,32 @@
           "If this server sends account emails, you can turn on the Daily digest in Settings, then Email, to get yesterday’s activity in one email each day."
         ]
       },
+      "heatMap": {
+        "title": "See which parts people heard",
+        "intro": "The listening heat map draws your track as bars. The brighter a part is, the more people heard it.",
+        "steps": [
+          "Open a track and look for Where people listened. A campaign’s results have the same map for just that campaign.",
+          "The map appears once three people have listened. Until then, you see how many have.",
+          "Point at a part, or tap it, to see its time and how many people heard it.",
+          "A purple mark means someone played that part again.",
+          "Only music that really played counts, never a skip or a click. Your own visits are left out.",
+          "Listens from before LinkTrack had the map are not in it."
+        ]
+      },
+      "support": {
+        "title": "Log who played it and share a report",
+        "intro": "Keep a list of where your track was played, and show a label or the press how it is doing.",
+        "steps": [
+          "Open the track and go to Where it was played. Fill in who played it, where and when, and press Add to the list.",
+          "People who answered that they will play it are listed under Said they’ll play it. Press Add to the list beside a name, and LinkTrack fills the name in for you.",
+          "LinkTrack never guesses a play. The list holds only what you add.",
+          "To share, go to Share a report on the same page. Press See what it shows to look at the report first.",
+          "Choose how long the link works and press Make a link. Then press Copy link right away, because the link is shown only once.",
+          "The report shows how many people got the track, played it, listened to the end and rated it. It also shows where it was played, and quotes.",
+          "Names and quotes appear only for people who agreed to be credited. Everyone else is just a number.",
+          "To stop a link, press Turn off beside it."
+        ]
+      },
       "replies": {
         "title": "Replies",
         "intro": "Replies come straight to your own inbox, like any other email.",
@@ -247,14 +321,16 @@
       },
       "leaks": {
         "title": "Find out whose copy leaked",
-        "intro": "Every WAV or MP3 downloaded from a listening page carries an inaudible mark that is unique to one person’s link. If your unreleased track turns up online, you can see whose copy it was.",
+        "intro": "Every WAV or MP3 downloaded from a listening page carries a mark you can’t hear. It is different for each person’s link. If your unreleased track turns up online, you can see whose copy it was.",
         "steps": [
-          "There is nothing to turn on. WAV downloads stay WAV and MP3 downloads stay MP3, and listeners are told about the mark beside the download button.",
+          "There is nothing to turn on. WAV downloads stay WAV and MP3 downloads stay MP3. Listeners are told about the mark beside the download button.",
           "The mark sits in a few seconds of the quieter parts of the track, about 2 to 8 seconds in all. Everywhere else, a WAV download is your master exactly, to the last bit.",
-          "Download the leaked file. A whole track works best, and half of it usually does too. A short clip is often too short to hold the mark.",
-          "Open Tracks, press Find the leak and drop the file there: WAV, MP3, FLAC or OGG. The check can take a few minutes, and the file is deleted afterwards.",
-          "If there is a match, you see whose copy it was and when it was first downloaded. The link may have been forwarded, so ask before you accuse.",
-          "No mark found? The file may be a recording of the stream, heavily edited, from before marks existed, or from outside LinkTrack.",
+          "Found your track online? Download that file first. A whole track works best, and half of it sometimes does too. A short clip is often too short to hold the mark.",
+          "Press Find the leak in the menu on the left. On a phone, it is on Home. The Tracks page has the button too.",
+          "Drop the file there: WAV, MP3, FLAC or OGG. The check can take a few minutes, and the file is deleted afterwards.",
+          "If there is a match, you see whose copy it was and when it was first downloaded.",
+          "The mark names the copy, not the person who leaked it. The link may have been forwarded, so ask before you accuse.",
+          "No mark found? The file may be a recording of the stream, which carries no mark. It may also be heavily edited, from before marks existed, or from outside LinkTrack.",
           "Stems in a ZIP archive, M4A and AAC files can’t be marked. The campaign page tells you when a download goes out without a mark."
         ]
       },
@@ -277,6 +353,17 @@
           "Add the one-click unsubscribe header is off to start with, because it can make a personal email look like a newsletter.",
           "Sending from your own domain, like you@yourname.com? Press Check domain records to see whether its SPF, DKIM and DMARC records are found. Your email or domain provider can set them up for you.",
           "The next part of this guide explains, in plain words, what decides whether an email lands in the inbox."
+        ]
+      },
+      "plan": {
+        "title": "Your plan and storage",
+        "intro": "Every plan has every feature. The difference is how much room you have for the audio files you upload.",
+        "steps": [
+          "Open Settings, then Plan. You see your plan and how much of your storage is used.",
+          "Every account starts on Basic, with 1 GB. Pro has 10 GB and Max has 50 GB.",
+          "Pro and Max are not on sale yet, so there is nothing to buy.",
+          "Your audio files and your profile picture use storage. SoundCloud and Dropbox links don’t.",
+          "If your storage is full, new uploads are refused, but everything you uploaded still plays. To make room, remove the audio from a track you no longer send."
         ]
       }
     }
@@ -311,11 +398,20 @@
         "title": "Honest listening stats",
         "points": [
           "See who opened their link, who pressed play and how much of the track they heard.",
-          "Listened to the end means they really heard almost all of it. Skipping ahead doesn’t count.",
+          "Listened to the end means they really heard almost all of it. Skipping ahead doesn’t count, and neither do your own visits.",
           "A press of a SoundCloud link shows as Went to SoundCloud and is never counted as a play, because LinkTrack can’t see plays on SoundCloud.",
           "Feedback, “will play it” answers, downloads and replies, for each person and each campaign.",
-          "Your own visits to a listening page are not counted.",
+          "A heat map shows which parts people heard and which they played again, once three people have listened.",
           "Download a campaign’s results as a CSV file."
+        ]
+      },
+      "report": {
+        "title": "Show a label who plays it",
+        "points": [
+          "Keep a list of the radio shows, DJ sets, charts and playlists that played your track.",
+          "Share a read-only report with a label or the press: your numbers, the plays and quotes.",
+          "Names and quotes appear only for people who agreed to be credited.",
+          "Turn a report link off whenever you like."
         ]
       },
       "ownEmail": {
@@ -325,6 +421,15 @@
           "Plain text, with no newsletter template and no tracking pixel.",
           "Guided setup for Gmail, iCloud Mail and Yahoo Mail, with a test email to check it works.",
           "Replies are noticed in your inbox, or you mark them by hand."
+        ]
+      },
+      "messages": {
+        "title": "Write once, personal for everyone",
+        "points": [
+          "Names, the track and the private link are filled in for each person.",
+          "A live preview shows the message as each person gets it.",
+          "Save a message as a template, or copy a whole campaign for your next track.",
+          "Emails can arrive in each person’s morning when you add their time zone."
         ]
       },
       "deliverability": {
@@ -371,8 +476,9 @@
       "artists": {
         "title": "Built for artists, not agencies",
         "points": [
+          "Look around with sample data before you add anything of your own.",
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
-          "Upload WAV or MP3 files and play them with a waveform player.",
+          "Upload WAV or MP3 files. Listeners of a WAV hear a 320 kbps MP3 copy, and downloads stay in the original format.",
           "Import contacts from a CSV file, group them in lists and merge duplicates.",
           "Warm contacts: people who listen to the end show up first next time.",
           "Presets for one-click sends to the people you send to most.",
@@ -553,6 +659,7 @@
     "tracks": "Tracks",
     "sent": "Sent",
     "contacts": "Contacts",
+    "leaks": "Find the leak",
     "profile": "Profile",
     "email": "Email",
     "security": "Security",
@@ -572,6 +679,10 @@
       "contacts": "{count, plural, one {contact} other {contacts}}",
       "awaiting": "{count, plural, one {message waiting for approval} other {messages waiting for approval}}",
       "listeners": "{count, plural, one {person listened} other {people listened}}"
+    },
+    "leaks": {
+      "title": "Find the leak",
+      "body": "Found your unreleased track online? See whose copy it was."
     },
     "setup": {
       "heading": "Send your first track",

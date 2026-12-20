@@ -14,7 +14,7 @@ const CAPABILITIES = [
   { key: "ownEmail", icon: "mail" },
   { key: "approval", icon: "check" },
   { key: "byHand", icon: "send" },
-  { key: "respect", icon: "users" },
+  { key: "report", icon: "users" },
 ] as const satisfies readonly { key: string; icon: PixelIconName }[];
 
 const LEARN = [

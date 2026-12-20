@@ -2,24 +2,32 @@ import { getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 import { messageList } from "@/lib/message-list";
 import { marksAreOn } from "@/server/services/marked-downloads";
+import { plansEnabled } from "@/server/services/plans";
 
 /** The order a new artist goes through LinkTrack, first sign-up to first reply. */
 const SECTIONS = [
   "account",
+  "sampleData",
   "profile",
   "email",
   "tracks",
   "contacts",
   "campaign",
   "message",
+  "templates",
   "review",
+  "morning",
   "sending",
   "byHand",
+  "copy",
   "results",
+  "heatMap",
+  "support",
   "replies",
   "leaks",
   "optOuts",
   "emailSettings",
+  "plan",
 ] as const;
 
 const INBOX_PARTS = [
@@ -39,15 +47,18 @@ function anchor(section: (typeof SECTIONS)[number]): string {
 /**
  * The user manual. One copy, shown signed out at /guide and inside the app at
  * /help, so the two never drift apart. The last part reuses the inbox
- * placement help that the email settings link to. The leak finder's part is
- * there only on servers that mark downloads.
+ * placement help that the email settings link to. The parts about the
+ * leak finder and the Plan page are there only on servers that have them.
  */
 export async function GuideContent() {
   const t = await getTranslations("guide");
   const inbox = await getTranslations("help.inboxPlacement");
   await connection();
   const marks = await marksAreOn();
-  const sections = marks ? SECTIONS : SECTIONS.filter((section) => section !== "leaks");
+  const plans = plansEnabled();
+  const sections = SECTIONS.filter(
+    (section) => (section !== "leaks" || marks) && (section !== "plan" || plans),
+  );
   const contents = [
     ...sections.map((section) => ({ id: anchor(section), title: t(`sections.${section}.title`) })),
     { id: INBOX_ID, title: inbox("title") },

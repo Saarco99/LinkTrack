@@ -16,6 +16,7 @@ type NavKey =
   | "campaigns"
   | "sent"
   | "contacts"
+  | "leaks"
   | "profile"
   | "email"
   | "security"
@@ -35,6 +36,13 @@ const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "email", href: "/settings/email", icon: "mail" },
   { key: "security", href: "/settings/security", icon: "shield" },
 ];
+// Shown only where downloads are marked. The phone's tab bar is full, so Home
+// links there instead.
+const LEAKS = { key: "leaks", href: "/leaks", icon: "search" } as const satisfies {
+  key: NavKey;
+  href: string;
+  icon: PixelIconName;
+};
 // Shown only where plans are on (PLANS_ENABLED).
 const PLAN = { key: "plan", href: "/settings/plan", icon: "gem" } as const satisfies {
   key: NavKey;
@@ -95,11 +103,13 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
 export function AppNav({
   userName,
   pictureId,
+  showLeaks = false,
   showPlan = false,
   showAdmin = false,
 }: {
   userName: string;
   pictureId: string | null;
+  showLeaks?: boolean;
   showPlan?: boolean;
   showAdmin?: boolean;
 }) {
@@ -120,7 +130,7 @@ export function AppNav({
         </Link>
         <nav aria-label={t("label")} className="flex flex-1 flex-col gap-6">
           <ul className="flex flex-col gap-1">
-            {MAIN.map((item) => (
+            {(showLeaks ? [...MAIN, LEAKS] : MAIN).map((item) => (
               <li key={item.key}>
                 <SidebarLink item={item} active={isActive(item.href)} />
               </li>

@@ -65,7 +65,7 @@ test("a leaked download names the person whose copy it was, only in that workspa
   expect(leaked.subarray(0, 4).toString()).toBe("RIFF");
 
   await page.goto("/tracks");
-  await page.getByRole("link", { name: "Find the leak" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Find the leak" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Find the leak" })).toBeVisible();
   await dropFile(page, "found-online.wav", leaked);
   await expect(page.getByRole("heading", { name: "Match found" })).toBeVisible(RESULT);
@@ -136,6 +136,32 @@ test("a leaked track of a release names the person and the right track", async (
     /This file came from Avery Quinn’s copy of Harbor Glass, first downloaded on .+ at .+\./,
   );
   await shot(page, "11-leak-names-person-and-track");
+});
+
+test("the leak finder is in the side menu, and on Home on phones", async ({ page }) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const entry = menu.getByRole("link", { name: "Find the leak" });
+  const onHome = page.getByRole("main").getByRole("link", { name: /^Find the leak/ });
+  await expect(onHome).toBeHidden();
+  await entry.click();
+  await expect(page).toHaveURL(/\/leaks$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Find the leak" })).toBeVisible();
+  await expect(entry).toHaveAttribute("aria-current", "page");
+  await page.screenshot({ path: test.info().outputPath("menu-desktop.png") });
+
+  // The narrowest common phone: the tab bar keeps its six tabs.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/dashboard");
+  await expect(menu.getByRole("link")).toHaveCount(6);
+  await expect(onHome).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: test.info().outputPath("home-phone.png"), fullPage: true });
+  await onHome.click();
+  await expect(page).toHaveURL(/\/leaks$/);
 });
 
 test("a file that is not audio is refused with a way forward", async ({ page }) => {
