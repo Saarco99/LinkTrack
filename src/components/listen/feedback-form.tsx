@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useActionState, type ReactNode } from "react";
-import { FormField, TextareaField } from "@/components/form-field";
+import { FormField, SelectField, TextareaField } from "@/components/form-field";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -91,6 +91,7 @@ export function FeedbackForm({
   sessionId,
   initial,
   disabled,
+  tracks = null,
 }: {
   action: (state: FeedbackFormState, formData: FormData) => Promise<FeedbackFormState>;
   sessionId: string;
@@ -98,6 +99,8 @@ export function FeedbackForm({
   initial: FormValues | null;
   /** The artist is previewing the page. */
   disabled: boolean;
+  /** A release's tracks, to pick a favourite from; null for a single track. */
+  tracks?: readonly { id: string; name: string }[] | null;
 }) {
   const t = useTranslations("listen.feedback");
   const errorText = useErrorText();
@@ -135,15 +138,31 @@ export function FeedbackForm({
             />
           ))}
         </ChoiceGroup>
-        <FormField
-          id="preferredVersion"
-          label={t("preferredVersion")}
-          hint={t("preferredVersionHint")}
-          error={fieldError("preferredVersion")}
-          defaultValue={values.preferredVersion ?? ""}
-          maxLength={100}
-          autoComplete="off"
-        />
+        {tracks ? (
+          <SelectField
+            // React keeps a select's first choice after a form reset, so a new one is drawn.
+            key={values.favoriteTrack ?? ""}
+            id="favoriteTrack"
+            label={t("favoriteTrack")}
+            hint={t("favoriteTrackHint")}
+            error={fieldError("favoriteTrack")}
+            defaultValue={values.favoriteTrack ?? ""}
+            options={[
+              { value: "", label: t("noFavorite") },
+              ...tracks.map((track) => ({ value: track.id, label: track.name })),
+            ]}
+          />
+        ) : (
+          <FormField
+            id="preferredVersion"
+            label={t("preferredVersion")}
+            hint={t("preferredVersionHint")}
+            error={fieldError("preferredVersion")}
+            defaultValue={values.preferredVersion ?? ""}
+            maxLength={100}
+            autoComplete="off"
+          />
+        )}
         <TextareaField
           id="comment"
           label={t("comment")}

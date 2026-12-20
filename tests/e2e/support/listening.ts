@@ -68,7 +68,7 @@ export async function seedListenLink(
         ),
       ],
     );
-    const linkId = await insertLink(client, workspaceId, trackId, hash, state, access);
+    const linkId = await insertLink(client, workspaceId, { trackId }, hash, state, access);
     await client.query("commit");
     return { token, linkId };
   } catch (error) {
@@ -80,11 +80,11 @@ export async function seedListenLink(
   }
 }
 
-/** A contact, campaign and listening link for a track that already exists. */
+/** A contact, campaign and listening link for a track or a release that already exists. */
 async function insertLink(
   client: PoolClient,
   workspaceId: string,
-  trackId: string,
+  subject: { trackId: string } | { releaseId: string },
   hash: string,
   state: "open" | "revoked",
   access: LinkAccess = {},
@@ -102,9 +102,15 @@ async function insertLink(
     [workspaceId, email],
   );
   const campaignId = await one(
-    `insert into campaign (workspace_id, track_id, name, link_expiry_days, feedback_before_download)
-       values ($1, $2, 'Night Drive promo', 30, $3) returning id`,
-    [workspaceId, trackId, access.feedbackBeforeDownload ?? false],
+    `insert into campaign
+         (workspace_id, track_id, release_id, name, link_expiry_days, feedback_before_download)
+       values ($1, $2, $3, 'Night Drive promo', 30, $4) returning id`,
+    [
+      workspaceId,
+      "trackId" in subject ? subject.trackId : null,
+      "releaseId" in subject ? subject.releaseId : null,
+      access.feedbackBeforeDownload ?? false,
+    ],
   );
   const recipientId = await one(
     `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
@@ -138,22 +144,39 @@ async function insertLink(
   return linkId;
 }
 
-/** A listening link for one of a test member's own tracks. */
-export async function seedListenLinkForTrack(
+async function seedLink(
   workspaceId: string,
-  trackId: string,
-  access: LinkAccess = {},
+  subject: { trackId: string } | { releaseId: string },
+  access: LinkAccess,
 ): Promise<SeededLink> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const client = await pool.connect();
   const { token, hash } = generateListenToken();
   try {
-    const linkId = await insertLink(client, workspaceId, trackId, hash, "open", access);
+    const linkId = await insertLink(client, workspaceId, subject, hash, "open", access);
     return { token, linkId };
   } finally {
     client.release();
     await pool.end();
   }
+}
+
+/** A listening link for one of a test member's own tracks. */
+export function seedListenLinkForTrack(
+  workspaceId: string,
+  trackId: string,
+  access: LinkAccess = {},
+): Promise<SeededLink> {
+  return seedLink(workspaceId, { trackId }, access);
+}
+
+/** One listening link for a whole release. */
+export function seedListenLinkForRelease(
+  workspaceId: string,
+  releaseId: string,
+  access: LinkAccess = {},
+): Promise<SeededLink> {
+  return seedLink(workspaceId, { releaseId }, access);
 }
 
 /** The link's aggregates and feedback, as the dashboard will read them. */

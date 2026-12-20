@@ -10,6 +10,7 @@ export const FEEDBACK_FIELDS = [
   "rating",
   "willPlay",
   "preferredVersion",
+  "favoriteTrack",
   "comment",
   "publicCredit",
   "creditName",
@@ -32,6 +33,8 @@ export const feedbackInputSchema = z
       .optional(),
     willPlay: z.enum(WILL_PLAY_ANSWERS, { error: "invalidChoice" }).optional(),
     preferredVersion: z.string().max(SHORT_TEXT_MAX, { error: "tooLong" }).optional(),
+    /** On a release: the track they liked best. The server checks that it is on it. */
+    favoriteTrack: z.uuid({ error: "invalidChoice" }).optional(),
     comment: z.string().max(FEEDBACK_COMMENT_MAX, { error: "tooLong" }).optional(),
     publicCredit: z
       .literal("on", { error: "invalidChoice" })
@@ -40,9 +43,13 @@ export const feedbackInputSchema = z
     creditName: z.string().max(SHORT_TEXT_MAX, { error: "tooLong" }).optional(),
   })
   .superRefine((input, ctx) => {
-    const answered = [input.rating, input.willPlay, input.preferredVersion, input.comment].some(
-      (value) => value !== undefined,
-    );
+    const answered = [
+      input.rating,
+      input.willPlay,
+      input.preferredVersion,
+      input.favoriteTrack,
+      input.comment,
+    ].some((value) => value !== undefined);
     if (!answered) ctx.addIssue({ code: "custom", path: [], message: EMPTY_FEEDBACK });
     if (input.publicCredit && input.creditName === undefined) {
       ctx.addIssue({ code: "custom", path: ["creditName"], message: "creditNameRequired" });

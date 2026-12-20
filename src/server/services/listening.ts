@@ -1,5 +1,6 @@
 import "server-only";
 import { getSessionCookie } from "better-auth/cookies";
+import { z } from "zod";
 import { clientIpFrom } from "@/lib/client-ip";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -43,16 +44,19 @@ import {
   getLinkTrack,
   getListenPageContent,
   getPrivacyNotice,
-  getStreamAsset,
+  listStreamAssets,
+  listTrackAnswers,
   saveFeedback,
   saveWillPlay,
   storeListenToken,
   type Executor,
   type FeedbackView,
   type ListenPageContent,
+  type ListenPageTrack,
+  type StoredAsset,
 } from "@/server/repositories/listen-links";
 import { getSoundCloudLinkAsset } from "@/server/repositories/track-assets";
-import { getTrackAudio } from "@/server/repositories/track-audio";
+import { getTrackAudio, listTrackAudio } from "@/server/repositories/track-audio";
 import {
   loadDownloadSource,
   marksAreOn,
@@ -96,6 +100,23 @@ export async function issueListenToken(
     url: listenPageUrl(env().APP_URL, token),
     expiresAt: stored.expiresAt,
   };
+}
+
+/** Names a track of the link's release in the addresses of a listening page. */
+export const TRACK_PARAM = "track";
+
+/** A track id from a request, or null when it is none. */
+function parseTrackId(value: unknown): string | null {
+  const parsed = z.uuid().safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * The track an address asks for: null without one (a single track), and
+ * undefined when it is not an id, which no link has a track for.
+ */
+export function trackParam(value: string | null | undefined): string | null | undefined {
+  return value === null || value === undefined ? null : (parseTrackId(value) ?? undefined);
 }
 
 export interface OpenListenLink {
@@ -181,27 +202,32 @@ export type ListenPlayer =
   /** Every play the link allows has been used. */
   | { kind: "used_up" };
 
+/** One track on the page: the campaign's, or one of its release's. */
+export interface ListeningTrack extends ListenPageTrack {
+  player: ListenPlayer;
+  download: DownloadState;
+  /** The file will carry a mark unique to this recipient: the page says so. */
+  downloadIsMarked: boolean;
+  /** "Will you play it?" for this track. */
+  willPlay: WillPlay | null;
+}
+
 export interface ListeningPage {
   /** Signed; the page sends it back with every beacon. */
   sessionId: string;
   /** The only personal data the page shows (CLAUDE.md §10). */
   firstName: string | null;
-  content: Omit<ListenPageContent, "recipient">;
-  player: ListenPlayer;
-  download: DownloadState;
-  /** The file will carry a mark unique to this recipient: the page says so. */
-  downloadIsMarked: boolean;
+  content: Omit<ListenPageContent, "recipient" | "tracks">;
+  /** In the order they play: one, or 2 to 20 for a release. Never empty. */
+  tracks: [ListeningTrack, ...ListeningTrack[]];
   feedback: FeedbackView | null;
   /** A workspace member is looking: nothing is counted and feedback is off. */
   artistPreview: boolean;
-  /** The track has a SoundCloud link: the page offers "Open in SoundCloud". */
+  /** The single track has a SoundCloud link: the page offers "Open in SoundCloud". */
   soundcloudLink: boolean;
 }
 
-function playerFor(
-  audioSrc: string,
-  asset: Awaited<ReturnType<typeof getStreamAsset>>,
-): ListenPlayer {
+function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPlayer {
   if (!asset) return { kind: "none" };
   if (asset.kind === "dropbox") {
     return { kind: "audio", src: audioSrc, peaks: null, durationMs: null };
@@ -233,50 +259,68 @@ export async function loadListeningPage(
 ): Promise<ListeningPage | null> {
   const link = await openListenLink(token, now);
   if (!link) return null;
-  const [content, feedback, artistPreview] = await Promise.all([
+  const [content, feedback, answers, artistPreview] = await Promise.all([
     getListenPageContent(link.workspaceId, link.id),
     getFeedback(link.workspaceId, link.id),
+    listTrackAnswers(link.workspaceId, link.id),
     isArtistVisitor(headers, link.workspaceId),
   ]);
   if (!content) return null;
-  const [upload, streamAsset, download, soundcloudUrl] = await Promise.all([
-    getTrackAudio(link.workspaceId, content.trackId),
-    getStreamAsset(link.workspaceId, content.trackId),
-    downloadStateOf(link, content.trackId, feedback),
-    soundCloudUrlOf(link.workspaceId, content.trackId),
+  const { recipient, tracks, ...publicContent } = content;
+  const trackIds = tracks.map((track) => track.trackId);
+  const [uploads, streamAssets] = await Promise.all([
+    listTrackAudio(link.workspaceId, trackIds),
+    listStreamAssets(link.workspaceId, trackIds),
   ]);
-  const { recipient, ...publicContent } = content;
   const sessionId = signListenSession(link.id, now);
-  // With a play limit, the audio route needs the visit's session to let a
-  // play that already started finish.
-  const audioSrc =
-    link.playLimit === null
-      ? `/l/${token}/audio`
-      : `/l/${token}/audio?${new URLSearchParams({ s: sessionId })}`;
   // The artist's own visits never count, so the limit never hides their player.
-  const player: ListenPlayer =
-    !artistPreview && playLimitReached(link)
-      ? { kind: "used_up" }
-      : // An uploaded file comes first: it plays in LinkTrack's own player, with no third party.
-        upload
-        ? {
-            kind: "audio",
-            src: withStreamCopy(audioSrc, upload.streamKey !== null),
-            peaks: upload.peaks,
-            durationMs: upload.durationMs,
-          }
-        : playerFor(audioSrc, streamAsset);
+  const usedUp = !artistPreview && playLimitReached(link);
+  const audioSrc = (trackId: string) => {
+    const query = new URLSearchParams();
+    if (content.release) query.set(TRACK_PARAM, trackId);
+    // With a play limit, the audio route needs the visit's session to let a
+    // play that already started finish.
+    if (link.playLimit !== null) query.set("s", sessionId);
+    return query.size > 0 ? `/l/${token}/audio?${query}` : `/l/${token}/audio`;
+  };
+  const playerOf = (trackId: string): ListenPlayer => {
+    if (usedUp) return { kind: "used_up" };
+    const upload = uploads.get(trackId);
+    // An uploaded file comes first: it plays in LinkTrack's own player, with no third party.
+    return upload
+      ? {
+          kind: "audio",
+          src: withStreamCopy(audioSrc(trackId), upload.streamSizeBytes !== null),
+          peaks: upload.peaks,
+          durationMs: upload.durationMs,
+        }
+      : playerFor(audioSrc(trackId), streamAssets.get(trackId) ?? null);
+  };
+  const [first, ...others] = await Promise.all(
+    tracks.map(async (track): Promise<ListeningTrack> => {
+      const download = await downloadStateOf(link, track.trackId, feedback);
+      return {
+        ...track,
+        player: playerOf(track.trackId),
+        download,
+        downloadIsMarked:
+          download !== "off" && (await downloadWillBeMarked(link.workspaceId, track.trackId, deps)),
+        willPlay: content.release
+          ? (answers.get(track.trackId) ?? null)
+          : (feedback?.willPlay ?? null),
+      };
+    }),
+  );
+  if (!first) return null;
   return {
     sessionId,
     firstName: recipient ? deriveFirstName(recipient) : null,
     content: publicContent,
-    player,
-    download,
-    downloadIsMarked:
-      download !== "off" && (await downloadWillBeMarked(link.workspaceId, content.trackId, deps)),
+    tracks: [first, ...others],
     feedback,
     artistPreview,
-    soundcloudLink: soundcloudUrl !== null,
+    soundcloudLink:
+      content.release === null && (await soundCloudUrlOf(link.workspaceId, first.trackId)) !== null,
   };
 }
 
@@ -426,6 +470,13 @@ export async function openSoundCloud(input: {
 export type FeedbackResult =
   { ok: true; created: boolean } | { ok: false; error: "unavailable" | "preview" };
 
+/** The track of the link's release with this id, or null: anything else is refused. */
+async function releaseTrackOf(link: OpenListenLink, trackId: unknown): Promise<string | null> {
+  const id = parseTrackId(trackId);
+  if (id === null) return null;
+  return (await getLinkTrack(link.workspaceId, link.id, id))?.trackId ?? null;
+}
+
 /** Saves the recipient's feedback; the artist previewing the page cannot. */
 export async function submitFeedback(input: {
   token: string;
@@ -447,17 +498,21 @@ export async function submitFeedback(input: {
   const saved = await saveFeedback(link.workspaceId, link.id, input.feedback, {
     sessionId: claim?.sessionId ?? null,
     now,
+    // A favourite that left the release in the meantime is simply not kept.
+    favoriteTrackId: await releaseTrackOf(link, input.feedback.favoriteTrack),
   });
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }
 
 /**
  * The one-tap "Will you play it?" answer; like the full form, the artist
- * previewing the page cannot give one.
+ * previewing the page cannot give one. On a release every track has its own
+ * answer, so `trackId` says which; on a single track it is left out.
  */
 export async function submitWillPlay(input: {
   token: string;
   willPlay: WillPlay;
+  trackId?: string | null;
   signedSessionId: string | null;
   headers: Headers;
   now?: Date;
@@ -472,9 +527,14 @@ export async function submitWillPlay(input: {
     input.signedSessionId === null
       ? null
       : verifyListenSession(input.signedSessionId, link.id, now);
+  const requested = trackParam(input.trackId);
+  const linkTrack =
+    requested === undefined ? null : await getLinkTrack(link.workspaceId, link.id, requested);
+  if (!linkTrack) return { ok: false, error: "unavailable" };
   const saved = await saveWillPlay(link.workspaceId, link.id, input.willPlay, {
     sessionId: claim?.sessionId ?? null,
     now,
+    trackId: requested ?? null,
   });
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }

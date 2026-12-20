@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, type Database } from "@/server/db/client";
 import {
   artistPicture,
@@ -11,8 +11,11 @@ import {
   listenEvent,
   listenLink,
   listenLinkToken,
+  listenLinkTrack,
   listenSession,
   message,
+  release,
+  releaseTrack,
   track,
   trackAsset,
   workspace,
@@ -20,7 +23,9 @@ import {
 } from "@/server/db/schema";
 import type { FeedbackInput, WillPlay } from "@/server/domain/listening/feedback";
 import { listenLinkExpiresAt } from "@/server/domain/listening/links";
+import { bestWillPlay } from "@/server/domain/listening/release";
 import type { TrackAssetKind } from "@/server/domain/track-assets";
+import { releaseOfCampaign } from "./campaign-subject";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 /** The app's database, or a transaction a caller already holds. */
@@ -35,10 +40,26 @@ const campaignOfRecipient = and(
   eq(campaign.workspaceId, campaignRecipient.workspaceId),
   eq(campaign.id, campaignRecipient.campaignId),
 );
-const trackOfCampaign = and(
-  eq(track.workspaceId, campaign.workspaceId),
-  eq(track.id, campaign.trackId),
+/** The campaign's tracks: its one track, or every track of its release. */
+const releaseTrackOfCampaign = and(
+  eq(releaseTrack.workspaceId, campaign.workspaceId),
+  eq(releaseTrack.releaseId, campaign.releaseId),
 );
+const tracksOfCampaign = and(
+  eq(track.workspaceId, campaign.workspaceId),
+  eq(track.id, sql`coalesce(${campaign.trackId}, ${releaseTrack.trackId})`),
+);
+
+/**
+ * Picks one track of a link. A link to a single track is asked without a
+ * track, a link to a release with one: an id that is not on this link's
+ * release, or a missing one, finds nothing.
+ */
+function trackOnLink(trackId: string | null) {
+  return trackId === null
+    ? isNull(campaign.releaseId)
+    : and(isNotNull(campaign.releaseId), eq(track.id, trackId));
+}
 
 /**
  * Of these messages, the ones whose listening link allows downloads. Lists
@@ -174,17 +195,26 @@ export async function findListenLinkByTokenHash(
   return row ?? null;
 }
 
-export interface ListenPageContent {
+export interface ListenPageTrack {
   trackId: string;
   title: string;
   version: string | null;
+  /** The track's own artist line; null means the profile's name. */
+  artistDisplay: string | null;
   bpm: number | null;
   musicalKey: string | null;
   genre: string | null;
   hasArtwork: boolean;
   durationSeconds: number | null;
   highlightSeconds: number | null;
-  /** The track's own artist line, else the profile's name. */
+}
+
+export interface ListenPageContent {
+  /** Null when the link is to a single track. */
+  release: { title: string } | null;
+  /** In the order they play: one for a single track, 2 to 20 for a release. */
+  tracks: ListenPageTrack[];
+  /** The artist line all the tracks share, else the profile's name. */
   artistName: string | null;
   artistBio: string | null;
   artistLinks: ArtistLinks;
@@ -200,8 +230,9 @@ export async function getListenPageContent(
   workspaceId: string,
   listenLinkId: string,
 ): Promise<ListenPageContent | null> {
-  const [row] = await db()
+  const rows = await db()
     .select({
+      releaseTitle: release.title,
       trackId: track.id,
       title: track.title,
       version: track.version,
@@ -222,7 +253,9 @@ export async function getListenPageContent(
     .from(listenLink)
     .innerJoin(campaignRecipient, recipientOfLink)
     .innerJoin(campaign, campaignOfRecipient)
-    .innerJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
+    .leftJoin(releaseTrack, releaseTrackOfCampaign)
+    .innerJoin(track, tracksOfCampaign)
     .leftJoin(
       contact,
       and(
@@ -232,19 +265,28 @@ export async function getListenPageContent(
     )
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, listenLink.workspaceId))
     .leftJoin(artistPicture, eq(artistPicture.workspaceId, listenLink.workspaceId))
-    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
+    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)))
+    .orderBy(asc(releaseTrack.position));
+  const [row] = rows;
   if (!row) return null;
+  const sharedArtist = rows.every(({ artistDisplay }) => artistDisplay === row.artistDisplay)
+    ? row.artistDisplay
+    : null;
   return {
-    trackId: row.trackId,
-    title: row.title,
-    version: row.version,
-    bpm: row.bpm,
-    musicalKey: row.musicalKey,
-    genre: row.genre,
-    hasArtwork: row.artworkUrl !== null,
-    durationSeconds: row.durationSeconds,
-    highlightSeconds: row.highlightSeconds,
-    artistName: row.artistDisplay ?? row.profileName,
+    release: row.releaseTitle === null ? null : { title: row.releaseTitle },
+    tracks: rows.map((item) => ({
+      trackId: item.trackId,
+      title: item.title,
+      version: item.version,
+      artistDisplay: item.artistDisplay,
+      bpm: item.bpm,
+      musicalKey: item.musicalKey,
+      genre: item.genre,
+      hasArtwork: item.artworkUrl !== null,
+      durationSeconds: item.durationSeconds,
+      highlightSeconds: item.highlightSeconds,
+    })),
+    artistName: sharedArtist ?? row.profileName,
     artistBio: row.artistBio,
     artistLinks: row.artistLinks ?? {},
     profileName: row.profileName,
@@ -253,10 +295,11 @@ export async function getListenPageContent(
   };
 }
 
-/** The track a link plays, with what the media routes need. */
+/** A track a link plays (see `trackOnLink`), with what the media routes need. */
 export async function getLinkTrack(
   workspaceId: string,
   listenLinkId: string,
+  trackId: string | null = null,
 ): Promise<{ trackId: string; artworkUrl: string | null; durationSeconds: number | null } | null> {
   const [row] = await db()
     .select({
@@ -267,8 +310,15 @@ export async function getLinkTrack(
     .from(listenLink)
     .innerJoin(campaignRecipient, recipientOfLink)
     .innerJoin(campaign, campaignOfRecipient)
-    .innerJoin(track, trackOfCampaign)
-    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
+    .leftJoin(releaseTrack, releaseTrackOfCampaign)
+    .innerJoin(track, tracksOfCampaign)
+    .where(
+      and(
+        eq(listenLink.workspaceId, workspaceId),
+        eq(listenLink.id, listenLinkId),
+        trackOnLink(trackId),
+      ),
+    );
   return row ?? null;
 }
 
@@ -287,6 +337,7 @@ export interface DownloadTrackDetails {
 export async function getDownloadTrackDetails(
   workspaceId: string,
   listenLinkId: string,
+  trackId: string | null = null,
 ): Promise<DownloadTrackDetails | null> {
   const [row] = await db()
     .select({
@@ -302,9 +353,16 @@ export async function getDownloadTrackDetails(
     .from(listenLink)
     .innerJoin(campaignRecipient, recipientOfLink)
     .innerJoin(campaign, campaignOfRecipient)
-    .innerJoin(track, trackOfCampaign)
+    .leftJoin(releaseTrack, releaseTrackOfCampaign)
+    .innerJoin(track, tracksOfCampaign)
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, listenLink.workspaceId))
-    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
+    .where(
+      and(
+        eq(listenLink.workspaceId, workspaceId),
+        eq(listenLink.id, listenLinkId),
+        trackOnLink(trackId),
+      ),
+    );
   if (!row) return null;
   const { artistDisplay, profileName, ...details } = row;
   return { ...details, artist: artistDisplay ?? profileName };
@@ -340,6 +398,32 @@ export async function getStreamAsset(
       ),
     );
   return row ?? null;
+}
+
+/** The primary stream asset of each of these tracks that has one. */
+export async function listStreamAssets(
+  workspaceId: string,
+  trackIds: readonly string[],
+): Promise<Map<string, StoredAsset>> {
+  if (trackIds.length === 0) return new Map();
+  const rows = await db()
+    .select({
+      trackId: trackAsset.trackId,
+      id: trackAsset.id,
+      kind: trackAsset.kind,
+      urlEncrypted: trackAsset.urlEncrypted,
+      soundcloudTrackId: trackAsset.soundcloudTrackId,
+    })
+    .from(trackAsset)
+    .where(
+      and(
+        eq(trackAsset.workspaceId, workspaceId),
+        inArray(trackAsset.trackId, [...trackIds]),
+        eq(trackAsset.purpose, "stream"),
+        eq(trackAsset.isPrimary, true),
+      ),
+    );
+  return new Map(rows.map(({ trackId, ...asset }) => [trackId, asset]));
 }
 
 /** The oldest download asset, when the track has one. */
@@ -378,7 +462,10 @@ export async function getPrivacyNotice(workspaceId: string): Promise<string | nu
 
 export interface FeedbackView {
   rating: number | null;
+  /** On a release: the best answer given for any of its tracks. */
   willPlay: WillPlay | null;
+  /** On a release: the track they liked best. */
+  favoriteTrackId: string | null;
   preferredVersion: string | null;
   comment: string | null;
   publicCredit: boolean;
@@ -394,6 +481,7 @@ export async function getFeedback(
     .select({
       rating: feedback.rating,
       willPlay: feedback.willPlay,
+      favoriteTrackId: feedback.favoriteTrackId,
       preferredVersion: feedback.preferredVersion,
       comment: feedback.comment,
       publicCredit: feedback.publicCredit,
@@ -413,7 +501,7 @@ export async function saveFeedback(
   workspaceId: string,
   listenLinkId: string,
   input: FeedbackInput,
-  options: { sessionId: string | null; now: Date },
+  options: { sessionId: string | null; now: Date; favoriteTrackId?: string | null },
 ): Promise<{ created: boolean } | null> {
   return db().transaction(async (tx) => {
     const [link] = await tx
@@ -426,6 +514,7 @@ export async function saveFeedback(
     const values = {
       rating: input.rating ?? null,
       preferredVersion: input.preferredVersion ?? null,
+      favoriteTrackId: options.favoriteTrackId ?? null,
       comment: input.comment ?? null,
       publicCredit: input.publicCredit,
       creditName: input.creditName ?? null,
@@ -449,14 +538,16 @@ export async function saveFeedback(
 
 /**
  * The one-tap "Will you play it?" answer. Only that answer changes: a rating
- * or comment given before stays as it was.
+ * or comment given before stays as it was. On a release the answer belongs to
+ * one track, and the feedback keeps the best of them for the totals.
  */
 export async function saveWillPlay(
   workspaceId: string,
   listenLinkId: string,
   willPlay: WillPlay,
-  options: { sessionId: string | null; now: Date },
+  options: { sessionId: string | null; now: Date; trackId?: string | null },
 ): Promise<{ created: boolean } | null> {
+  const trackId = options.trackId ?? null;
   return db().transaction(async (tx) => {
     const [link] = await tx
       .select({ id: listenLink.id })
@@ -464,14 +555,53 @@ export async function saveWillPlay(
       .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)))
       .for("update");
     if (!link) return null;
+    let answer: WillPlay = willPlay;
+    if (trackId !== null) {
+      await tx
+        .insert(listenLinkTrack)
+        .values({ workspaceId, listenLinkId, trackId, willPlay })
+        .onConflictDoUpdate({
+          target: [listenLinkTrack.listenLinkId, listenLinkTrack.trackId],
+          set: { willPlay },
+        });
+      const answers = await tx
+        .select({ willPlay: listenLinkTrack.willPlay })
+        .from(listenLinkTrack)
+        .where(
+          and(
+            eq(listenLinkTrack.workspaceId, workspaceId),
+            eq(listenLinkTrack.listenLinkId, listenLinkId),
+          ),
+        );
+      answer = bestWillPlay(answers.map((row) => row.willPlay)) ?? willPlay;
+    }
     const [saved] = await tx
       .insert(feedback)
-      .values({ workspaceId, listenLinkId, willPlay })
-      .onConflictDoUpdate({ target: feedback.listenLinkId, set: { willPlay } })
+      .values({ workspaceId, listenLinkId, willPlay: answer })
+      .onConflictDoUpdate({ target: feedback.listenLinkId, set: { willPlay: answer } })
       .returning({ created: sql<boolean>`(xmax = 0)` });
-    await recordFeedbackEvent(tx, workspaceId, listenLinkId, options);
+    await recordFeedbackEvent(tx, workspaceId, listenLinkId, { ...options, trackId });
     return { created: saved?.created ?? false };
   });
+}
+
+/** The answers given per track of a release; empty for a single track. */
+export async function listTrackAnswers(
+  workspaceId: string,
+  listenLinkId: string,
+): Promise<Map<string, WillPlay>> {
+  const rows = await db()
+    .select({ trackId: listenLinkTrack.trackId, willPlay: listenLinkTrack.willPlay })
+    .from(listenLinkTrack)
+    .where(
+      and(
+        eq(listenLinkTrack.workspaceId, workspaceId),
+        eq(listenLinkTrack.listenLinkId, listenLinkId),
+      ),
+    );
+  return new Map(
+    rows.flatMap((row) => (row.willPlay === null ? [] : [[row.trackId, row.willPlay] as const])),
+  );
 }
 
 /**
@@ -482,7 +612,7 @@ async function recordFeedbackEvent(
   tx: Transaction,
   workspaceId: string,
   listenLinkId: string,
-  options: { sessionId: string | null; now: Date },
+  options: { sessionId: string | null; now: Date; trackId?: string | null },
 ): Promise<void> {
   if (options.sessionId !== null) {
     const [session] = await tx
@@ -500,6 +630,7 @@ async function recordFeedbackEvent(
         workspaceId,
         listenSessionId: session.id,
         type: "feedback",
+        trackId: options.trackId ?? null,
         createdAt: options.now,
       });
     }

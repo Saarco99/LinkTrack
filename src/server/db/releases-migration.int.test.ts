@@ -257,7 +257,8 @@ describe("campaigns from before releases, after the migration", () => {
     const page = await loadListeningPage(token, browserHeaders());
     expect(page).toMatchObject({
       firstName: "Avery",
-      content: { trackId: ids.track, title: "Night Drive" },
+      content: { release: null },
+      tracks: [{ trackId: ids.track, title: "Night Drive", willPlay: "yes" }],
       feedback: { rating: 4, willPlay: "yes", comment: "Warm low end" },
     });
 

@@ -16,7 +16,7 @@ import {
 import { getTrackAudio } from "@/server/repositories/track-audio";
 import { addServedBytes } from "@/server/repositories/traffic";
 import { fetchDropbox, type Fetch } from "./dropbox";
-import { isArtistVisitor, openListenLink, type OpenListenLink } from "./listening";
+import { isArtistVisitor, openListenLink, trackParam, type OpenListenLink } from "./listening";
 import { loadDownloadSource, prepareDownload, type MarkingDeps } from "./marked-downloads";
 import { streamResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
 
@@ -155,6 +155,8 @@ export async function streamAudio(
   input: {
     token: string;
     range: string | null;
+    /** Which track of a release (`track`); left out for a single track. */
+    track?: string | null;
     /** The page's signed session (`s`), sent when the link has a play limit. */
     signedSessionId?: string | null;
     /** The page had the lighter stream copy to offer (`copy=1`). */
@@ -169,7 +171,7 @@ export async function streamAudio(
   const link = await openListenLink(input.token, now);
   if (!link) return unavailableResponse();
   if (!(await mayStreamNow(link, input, now))) return unavailableResponse();
-  const linkTrack = await getLinkTrack(link.workspaceId, link.id);
+  const linkTrack = await requestedTrack(link, input.track);
   if (!linkTrack) return unavailableResponse();
   const upload = await getTrackAudio(link.workspaceId, linkTrack.trackId);
   if (upload) {
@@ -187,6 +189,15 @@ export async function streamAudio(
       fetchImpl,
     ),
   );
+}
+
+/**
+ * The track a request may have: only ever one of the link's own. Asking for
+ * any other is answered like a closed link.
+ */
+async function requestedTrack(link: OpenListenLink, track: string | null | undefined) {
+  const trackId = trackParam(track);
+  return trackId === undefined ? null : getLinkTrack(link.workspaceId, link.id, trackId);
 }
 
 /**
@@ -333,12 +344,12 @@ async function fetchArtwork(
  * host, as a known image type and size, with few redirects.
  */
 export async function streamArtwork(
-  input: { token: string; now?: Date },
+  input: { token: string; track?: string | null; now?: Date },
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
   const link = await openListenLink(input.token, input.now);
   if (!link) return unavailableResponse();
-  const linkTrack = await getLinkTrack(link.workspaceId, link.id);
+  const linkTrack = await requestedTrack(link, input.track);
   if (!linkTrack?.artworkUrl) return unavailableResponse();
   let artwork: Awaited<ReturnType<typeof fetchArtwork>>;
   try {

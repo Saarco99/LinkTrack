@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LISTEN_MILESTONES } from "@/server/domain/listening/beacon";
-import { ListenTracker, type ListenMilestone } from "./listen-tracker";
+import { ListenTracker, ReleaseTracker, type ListenMilestone } from "./listen-tracker";
 
 const DURATION = 200_000;
 
@@ -259,5 +259,66 @@ describe("ListenTracker", () => {
         [20_000, 30_000, 1],
       ]);
     });
+  });
+});
+
+describe("ReleaseTracker", () => {
+  it("sends the page view alone, without a track", () => {
+    const tracker = new ReleaseTracker("sid");
+    expect(tracker.takeBatches(true)).toEqual([]);
+    tracker.pageVisible();
+    expect(tracker.takeBatches(true)).toEqual([
+      { sid: "sid", visible: true, events: ["page_view"], listenedMs: 0 },
+    ]);
+  });
+
+  it("counts every track on its own, in its own batch", () => {
+    const tracker = new ReleaseTracker("sid");
+    tracker.pageVisible();
+    const [page] = tracker.takeBatches(true);
+    if (page) tracker.confirm(page);
+
+    tracker.track("a").play(0, 0);
+    const now = playThrough(tracker.track("a"), 0, 60_000, 0);
+    tracker.track("a").finish();
+    tracker.track("b").play(0, now);
+    playThrough(tracker.track("b"), 0, 10_000, now);
+
+    expect(tracker.takeBatches(true)).toEqual([
+      {
+        sid: "sid",
+        visible: true,
+        events: ["play_start", "progress_25"],
+        listenedMs: 60_000,
+        heard: [[0, 60_000, 1]],
+        track: "a",
+      },
+      {
+        sid: "sid",
+        visible: true,
+        events: ["play_start"],
+        listenedMs: 10_000,
+        heard: [[0, 10_000, 1]],
+        track: "b",
+      },
+    ]);
+  });
+
+  it("puts the page view in every batch until one of them arrives", () => {
+    const tracker = new ReleaseTracker("sid");
+    tracker.pageVisible();
+    tracker.track("a").play(0, 0);
+    tracker.track("a").pause();
+    tracker.track("b").play(0, 1000);
+    const batches = tracker.takeBatches(true);
+    expect(batches.map((batch) => [batch.track, batch.events])).toEqual([
+      ["a", ["page_view", "play_start"]],
+      ["b", ["page_view", "play_start"]],
+    ]);
+    // Only the second arrived: the first is sent again, without the page view.
+    if (batches[1]) tracker.confirm(batches[1]);
+    expect(tracker.takeBatches(true).map((batch) => [batch.track, batch.events])).toEqual([
+      ["a", ["play_start"]],
+    ]);
   });
 });

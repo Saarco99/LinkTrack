@@ -65,9 +65,11 @@ export async function submitWillPlayAction(
     return { status: "error", answer: previous.answer, error: "unavailable" };
   }
   const sid = formData.get("sid");
+  const trackId = formData.get("trackId");
   const result = await submitWillPlay({
     token,
     willPlay: answer,
+    trackId: typeof trackId === "string" ? trackId : null,
     signedSessionId: typeof sid === "string" ? sid : null,
     headers: await headers(),
   });

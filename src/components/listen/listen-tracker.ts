@@ -33,6 +33,8 @@ export interface BeaconBatch {
   listenedMs: number;
   /** The parts heard so far in this visit, for the heat map. Left out until something played. */
   heard?: HeardRun[];
+  /** On a release: the track that everything but the page view belongs to. */
+  track?: string;
 }
 
 // A position may run ahead of the wall clock by buffering jitter; anything
@@ -48,6 +50,7 @@ const JITTER_MS = 1000;
 
 export class ListenTracker {
   readonly #sid: string;
+  readonly #track: string | undefined;
   readonly #confirmed = new Set<ListenMilestone>();
   readonly #pending = new Set<ListenMilestone>();
   #listenedMs = 0;
@@ -64,8 +67,10 @@ export class ListenTracker {
   #lastPositionMs: number | null = null;
   #lastTickAt = 0;
 
-  constructor(sid: string) {
+  /** `track` names the track of a release; a single track's page leaves it out. */
+  constructor(sid: string, track?: string) {
     this.#sid = sid;
+    this.#track = track;
   }
 
   /** The tab is visible: the page counts as viewed (ADR-0002 §4). */
@@ -136,7 +141,13 @@ export class ListenTracker {
       events: [...this.#pending],
       listenedMs,
       ...(heard.length > 0 ? { heard } : {}),
+      ...(this.#track === undefined ? {} : { track: this.#track }),
     };
+  }
+
+  takeBatches(visible: boolean): BeaconBatch[] {
+    const batch = this.takeBatch(visible);
+    return batch ? [batch] : [];
   }
 
   /** The server received the batch; failed batches are sent again with the next one. */
@@ -180,5 +191,54 @@ export class ListenTracker {
 
   #queue(event: ListenMilestone): void {
     if (!this.#confirmed.has(event)) this.#pending.add(event);
+  }
+}
+
+/** What the page's beacons are sent from: one track, or a whole release. */
+export type BeaconSource = Pick<ListenTracker, "pageVisible" | "takeBatches" | "confirm">;
+
+/**
+ * One visit to a release: the page view counts once, and every track has its
+ * own tracker, so listening to one never counts for another.
+ */
+export class ReleaseTracker implements BeaconSource {
+  readonly #sid: string;
+  readonly #page: ListenTracker;
+  readonly #tracks = new Map<string, ListenTracker>();
+
+  constructor(sid: string) {
+    this.#sid = sid;
+    this.#page = new ListenTracker(sid);
+  }
+
+  track(trackId: string): ListenTracker {
+    let tracker = this.#tracks.get(trackId);
+    if (!tracker) {
+      tracker = new ListenTracker(this.#sid, trackId);
+      this.#tracks.set(trackId, tracker);
+    }
+    return tracker;
+  }
+
+  pageVisible(): void {
+    this.#page.pageVisible();
+  }
+
+  /**
+   * One batch per track with something new. The page view goes along with each
+   * of them until it is confirmed: only a page view starts a session, and any
+   * of the batches may arrive first. The server counts it once.
+   */
+  takeBatches(visible: boolean): BeaconBatch[] {
+    const [page] = this.#page.takeBatches(visible);
+    const batches = [...this.#tracks.values()].flatMap((tracker) => tracker.takeBatches(visible));
+    if (!page) return batches;
+    if (batches.length === 0) return [page];
+    return batches.map((batch) => ({ ...batch, events: [...page.events, ...batch.events] }));
+  }
+
+  confirm(batch: BeaconBatch): void {
+    this.#page.confirm({ ...batch, listenedMs: 0 });
+    if (batch.track !== undefined) this.#tracks.get(batch.track)?.confirm(batch);
   }
 }

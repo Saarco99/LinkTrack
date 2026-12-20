@@ -4,10 +4,12 @@ import { useTranslations } from "next-intl";
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type Ref,
 } from "react";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { PixelIcon } from "@/components/pixel/icons";
@@ -40,6 +42,8 @@ export interface WaveformPlayerProps extends PlaybackEvents {
   highlightSeconds?: number | null;
   highlightLabel?: string;
   className?: string;
+  /** Starts and stops this player from outside it. Listening pages only. */
+  controls?: Ref<{ play(): void; pause(): void }>;
 }
 
 const SEEK_STEP_MS = 5000;
@@ -65,6 +69,7 @@ function StandaloneWaveformPlayer({
   highlightSeconds = null,
   highlightLabel,
   className,
+  controls,
   onPlay,
   onProgress,
   onSeek,
@@ -79,6 +84,17 @@ function StandaloneWaveformPlayer({
   const [loadedDurationMs, setLoadedDurationMs] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+
+  // The next track of a release comes into the same player, and the same audio
+  // element: phones let only an element that was tapped once start by itself.
+  const [shownSrc, setShownSrc] = useState(src);
+  if (src !== shownSrc) {
+    setShownSrc(src);
+    setIsPlaying(false);
+    setPositionMs(0);
+    setLoadedDurationMs(null);
+    setFailed(false);
+  }
 
   const durationMs = knownDurationMs ?? loadedDurationMs ?? 0;
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
@@ -108,8 +124,17 @@ function StandaloneWaveformPlayer({
     if (!audio) return;
     if (playing && playing !== audio) playing.pause();
     playing = audio;
-    audio.play().catch(() => setFailed(true));
+    audio.play().catch((error: unknown) => {
+      // Another track came in, or the browser wants a press first: both leave
+      // a player that works.
+      const harmless =
+        error instanceof DOMException &&
+        (error.name === "AbortError" || error.name === "NotAllowedError");
+      if (!harmless) setFailed(true);
+    });
   }, []);
+
+  useImperativeHandle(controls, () => ({ play, pause: () => audioRef.current?.pause() }), [play]);
 
   const toggle = () => {
     const audio = audioRef.current;
@@ -126,13 +151,15 @@ function StandaloneWaveformPlayer({
       const target = Math.max(0, durationMs > 0 ? Math.min(targetMs, durationMs) : targetMs);
       setPositionMs(target);
       const apply = () => {
+        // Not into a track that came in while this one was loading.
+        if (audio.getAttribute("src") !== src) return;
         audio.currentTime = target / 1000;
       };
       if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) apply();
       else audio.addEventListener("loadedmetadata", apply, { once: true });
       if (startPlaying && audio.paused) play();
     },
-    [durationMs, play],
+    [durationMs, play, src],
   );
 
   const fractionAt = (event: PointerEvent<HTMLElement>) => {

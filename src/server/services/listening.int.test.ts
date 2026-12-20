@@ -189,9 +189,15 @@ describe("loadListeningPage", () => {
     const page = await loadListeningPage(fixture.token, browserHeaders());
     expect(page).toMatchObject({
       firstName: "Avery",
-      content: { title: "Night Drive", version: "Extended Mix", artistName: "Nova Lights" },
-      player: { kind: "audio", src: `/l/${fixture.token}/audio` },
-      download: "off",
+      content: { release: null, artistName: "Nova Lights" },
+      tracks: [
+        {
+          title: "Night Drive",
+          version: "Extended Mix",
+          player: { kind: "audio", src: `/l/${fixture.token}/audio` },
+          download: "off",
+        },
+      ],
       feedback: null,
       artistPreview: false,
     });
@@ -205,19 +211,22 @@ describe("loadListeningPage", () => {
       stream: { kind: "soundcloud_secret", url: SOUNDCLOUD_SECRET_URL, soundcloudTrackId: "4242" },
     });
     const page = await loadListeningPage(fixture.token, browserHeaders());
-    if (page?.player.kind !== "soundcloud") throw new Error("expected the SoundCloud widget");
-    const src = new URL(page.player.src);
+    if (page?.tracks[0].player.kind !== "soundcloud")
+      throw new Error("expected the SoundCloud widget");
+    const src = new URL(page.tracks[0].player.src);
     expect(src.searchParams.get("url")).toBe("https://api.soundcloud.com/tracks/4242");
     expect(src.searchParams.get("secret_token")).toBe("s-SeCrEt42");
   });
 
   it("offers a download only when the link allows it and a file exists", async () => {
     const off = await createListenFixture();
-    expect((await loadListeningPage(off.token, browserHeaders()))?.download).toBe("off");
+    expect((await loadListeningPage(off.token, browserHeaders()))?.tracks[0].download).toBe("off");
     const noFile = await createListenFixture({ allowDownload: true, downloadUrl: null });
-    expect((await loadListeningPage(noFile.token, browserHeaders()))?.download).toBe("off");
+    expect((await loadListeningPage(noFile.token, browserHeaders()))?.tracks[0].download).toBe(
+      "off",
+    );
     const on = await createListenFixture({ allowDownload: true });
-    expect((await loadListeningPage(on.token, browserHeaders()))?.download).toBe("ready");
+    expect((await loadListeningPage(on.token, browserHeaders()))?.tracks[0].download).toBe("ready");
   });
 
   it("recognises the artist's own visit", async () => {

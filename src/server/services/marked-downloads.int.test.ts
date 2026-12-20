@@ -295,7 +295,7 @@ describe("a server without the marking programs", () => {
 describe("what the listening page tells", () => {
   const marked = async (fixture: ListenFixture, using: FakeMarkingTool | null) =>
     (await loadListeningPage(fixture.token, browserHeaders(), new Date(), { tool: using }))
-      ?.downloadIsMarked;
+      ?.tracks[0].downloadIsMarked;
 
   it("claims a mark only when the download will carry one", async () => {
     const wav = await uploaded("night.wav", quietWav());

@@ -8,6 +8,7 @@ import { ArtworkImage } from "@/components/listen/artwork-image";
 import { FeedbackForm } from "@/components/listen/feedback-form";
 import { ListenFooter, LinkUnavailable, ListenShell } from "@/components/listen/listen-layout";
 import { ListeningPlayer } from "@/components/listen/listening-player";
+import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,7 +16,11 @@ import type { FormValues } from "@/lib/form";
 import type { ArtistLinks } from "@/server/db/schema";
 import { formatDuration } from "@/server/domain/tracks";
 import type { FeedbackView } from "@/server/repositories/listen-links";
-import { loadListeningPage, type ListeningPage } from "@/server/services/listening";
+import {
+  loadListeningPage,
+  type ListeningPage,
+  type ListeningTrack,
+} from "@/server/services/listening";
 import { submitFeedbackAction, submitWillPlayAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -50,40 +55,26 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const page = await loadListeningPage(token, requestHeaders);
   if (!page) return <LinkUnavailable />;
   const t = await getTranslations("listen");
-  const { content } = page;
-  const trackName = content.version ? `${content.title} (${content.version})` : content.title;
+  const { release } = page.content;
 
   return (
     <ListenShell>
-      <header className="flex flex-col gap-6 sm:flex-row sm:items-center">
-        {content.hasArtwork ? (
-          <ArtworkImage src={`/l/${token}/artwork`} alt={t("artworkAlt", { track: trackName })} />
-        ) : null}
-        <div className="flex min-w-0 flex-col gap-1">
-          {content.artistName ? (
-            <div className="flex items-center gap-2">
-              {content.profileName ? (
-                <ArtistAvatar
-                  name={content.profileName}
-                  pictureId={content.artistPictureId}
-                  size="sm"
-                />
-              ) : null}
-              <p className="text-sm text-muted-foreground">{content.artistName}</p>
-            </div>
-          ) : null}
-          <h1 className="font-pixel text-4xl text-balance">
-            {content.title}
-            {content.version ? (
-              <span className="text-muted-foreground"> · {content.version}</span>
-            ) : null}
-          </h1>
-          <TrackDetails page={page} />
-        </div>
-      </header>
+      {release ? (
+        <ReleaseHeader page={page} title={release.title} />
+      ) : (
+        <TrackHeader page={page} token={token} />
+      )}
 
       <div className="flex flex-col gap-1">
-        <p>{page.firstName ? t("greeting", { name: page.firstName }) : t("greetingNoName")}</p>
+        {release ? (
+          <p>
+            {page.firstName
+              ? t("release.greeting", { name: page.firstName })
+              : t("release.greetingNoName")}
+          </p>
+        ) : (
+          <p>{page.firstName ? t("greeting", { name: page.firstName }) : t("greetingNoName")}</p>
+        )}
         <p className="text-sm text-muted-foreground">{t("privateNote")}</p>
       </div>
 
@@ -100,64 +91,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         <h2 id="player-heading" className="font-pixel text-xl">
           {t("player.heading")}
         </h2>
-        <ListeningPlayer
-          token={token}
-          sessionId={page.sessionId}
-          player={page.player}
-          trackName={trackName}
-          highlight={
-            content.highlightSeconds === null
-              ? null
-              : {
-                  seconds: content.highlightSeconds,
-                  label: formatDuration(content.highlightSeconds),
-                }
-          }
-        />
-        {page.download === "ready" ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={`/l/${token}/download?${new URLSearchParams({ s: page.sessionId })}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("download.button")}
-            </a>
-            <p className="text-xs text-muted-foreground">{t("download.hint")}</p>
-            {page.downloadIsMarked ? (
-              <p className="w-full text-sm">{t("download.marked")}</p>
-            ) : null}
-          </div>
-        ) : null}
-        {page.soundcloudLink ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={`/l/${token}/soundcloud?${new URLSearchParams({ s: page.sessionId })}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("openInSoundCloud.button")}
-            </a>
-            <p className="text-xs text-muted-foreground">{t("openInSoundCloud.hint")}</p>
-          </div>
-        ) : null}
-        {page.download === "needs_feedback" ? (
-          <p className="text-sm text-muted-foreground">
-            {t("download.locked")}{" "}
-            <a
-              href="#feedback-heading"
-              className="underline underline-offset-4 hover:text-foreground"
-            >
-              {t("download.lockedLink")}
-            </a>
-          </p>
-        ) : null}
-        <WillPlay
-          action={submitWillPlayAction.bind(null, token)}
-          sessionId={page.sessionId}
-          initial={page.feedback?.willPlay ?? null}
-          disabled={page.artistPreview}
-        />
+        {release ? (
+          <ReleaseListening page={page} token={token} />
+        ) : (
+          <TrackListening page={page} token={token} />
+        )}
       </section>
 
       <section
@@ -175,6 +113,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
           sessionId={page.sessionId}
           initial={feedbackValues(page.feedback)}
           disabled={page.artistPreview}
+          tracks={
+            release
+              ? page.tracks.map((track) => ({ id: track.trackId, name: trackName(track) }))
+              : null
+          }
         />
       </section>
 
@@ -184,9 +127,184 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   );
 }
 
-async function TrackDetails({ page }: { page: ListeningPage }) {
+function trackName({ title, version }: ListeningTrack): string {
+  return version ? `${title} (${version})` : title;
+}
+
+/** The artist's own number, or else what the uploaded file says. */
+function lengthOf({ durationSeconds, player }: ListeningTrack): string | null {
+  if (durationSeconds !== null) return formatDuration(durationSeconds);
+  return player.kind === "audio" && player.durationMs !== null
+    ? formatDuration(Math.round(player.durationMs / 1000))
+    : null;
+}
+
+function highlightOf({ highlightSeconds }: ListeningTrack) {
+  return highlightSeconds === null
+    ? null
+    : { seconds: highlightSeconds, label: formatDuration(highlightSeconds) };
+}
+
+function ArtistLine({ page }: { page: ListeningPage }) {
+  const { artistName, profileName, artistPictureId } = page.content;
+  if (!artistName) return null;
+  return (
+    <div className="flex items-center gap-2">
+      {profileName ? (
+        <ArtistAvatar name={profileName} pictureId={artistPictureId} size="sm" />
+      ) : null}
+      <p className="text-sm text-muted-foreground">{artistName}</p>
+    </div>
+  );
+}
+
+async function TrackHeader({ page, token }: { page: ListeningPage; token: string }) {
+  const t = await getTranslations("listen");
+  const [track] = page.tracks;
+  return (
+    <header className="flex flex-col gap-6 sm:flex-row sm:items-center">
+      {track.hasArtwork ? (
+        <ArtworkImage
+          src={`/l/${token}/artwork`}
+          alt={t("artworkAlt", { track: trackName(track) })}
+        />
+      ) : null}
+      <div className="flex min-w-0 flex-col gap-1">
+        <ArtistLine page={page} />
+        <h1 className="font-pixel text-4xl text-balance">
+          {track.title}
+          {track.version ? <span className="text-muted-foreground"> · {track.version}</span> : null}
+        </h1>
+        <TrackDetails track={track} />
+      </div>
+    </header>
+  );
+}
+
+async function ReleaseHeader({ page, title }: { page: ListeningPage; title: string }) {
+  const t = await getTranslations("listen.release");
+  return (
+    <header className="flex min-w-0 flex-col gap-1">
+      <ArtistLine page={page} />
+      <h1 className="font-pixel text-4xl text-balance">{title}</h1>
+      <p className="text-sm text-muted-foreground">
+        {t("trackCount", { count: page.tracks.length })}
+      </p>
+    </header>
+  );
+}
+
+/** A single track: its player, its download and its one-tap answer. */
+async function TrackListening({ page, token }: { page: ListeningPage; token: string }) {
+  const t = await getTranslations("listen");
+  const [track] = page.tracks;
+  return (
+    <>
+      <ListeningPlayer
+        token={token}
+        sessionId={page.sessionId}
+        player={track.player}
+        trackName={trackName(track)}
+        highlight={highlightOf(track)}
+      />
+      {track.download === "ready" ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={`/l/${token}/download?${new URLSearchParams({ s: page.sessionId })}`}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("download.button")}
+          </a>
+          <p className="text-xs text-muted-foreground">{t("download.hint")}</p>
+          {track.downloadIsMarked ? <p className="w-full text-sm">{t("download.marked")}</p> : null}
+        </div>
+      ) : null}
+      {page.soundcloudLink ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={`/l/${token}/soundcloud?${new URLSearchParams({ s: page.sessionId })}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("openInSoundCloud.button")}
+          </a>
+          <p className="text-xs text-muted-foreground">{t("openInSoundCloud.hint")}</p>
+        </div>
+      ) : null}
+      {track.download === "needs_feedback" ? <DownloadLocked text={t("download.locked")} /> : null}
+      <WillPlay
+        action={submitWillPlayAction.bind(null, token)}
+        sessionId={page.sessionId}
+        initial={track.willPlay}
+        disabled={page.artistPreview}
+      />
+    </>
+  );
+}
+
+/** A release: the track list that plays on, with an answer and a download per track. */
+async function ReleaseListening({ page, token }: { page: ListeningPage; token: string }) {
+  const t = await getTranslations("listen");
+  const { tracks } = page;
+  return (
+    <>
+      {tracks.some((track) => track.download === "needs_feedback") ? (
+        <DownloadLocked text={t("release.downloadsLocked")} />
+      ) : null}
+      {tracks.some((track) => track.download === "ready") ? (
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="text-muted-foreground">{t("release.downloadsHint")}</p>
+          {tracks.some((track) => track.downloadIsMarked) ? (
+            <p>{t("release.downloadsMarked")}</p>
+          ) : null}
+        </div>
+      ) : null}
+      <ReleasePlayer
+        token={token}
+        sessionId={page.sessionId}
+        tracks={tracks.map((track) => ({
+          id: track.trackId,
+          name: trackName(track),
+          artist: track.artistDisplay === page.content.artistName ? null : track.artistDisplay,
+          details: [
+            track.bpm === null ? null : t("release.bpm", { bpm: track.bpm }),
+            track.musicalKey,
+            track.genre,
+          ]
+            .filter((detail) => detail !== null)
+            .join(" · "),
+          length: lengthOf(track),
+          artworkSrc: track.hasArtwork
+            ? `/l/${token}/artwork?${new URLSearchParams({ track: track.trackId })}`
+            : null,
+          player: track.player,
+          highlight: highlightOf(track),
+          willPlay: track.willPlay,
+          canDownload: track.download === "ready",
+        }))}
+        willPlayAction={submitWillPlayAction.bind(null, token)}
+        disabled={page.artistPreview}
+      />
+    </>
+  );
+}
+
+async function DownloadLocked({ text }: { text: string }) {
+  const t = await getTranslations("listen.download");
+  return (
+    <p className="text-sm text-muted-foreground">
+      {text}{" "}
+      <a href="#feedback-heading" className="underline underline-offset-4 hover:text-foreground">
+        {t("lockedLink")}
+      </a>
+    </p>
+  );
+}
+
+async function TrackDetails({ track }: { track: ListeningTrack }) {
   const t = await getTranslations("listen.details");
-  const { bpm, musicalKey, genre } = page.content;
+  const { bpm, musicalKey, genre } = track;
   const details = [
     bpm === null ? null : ([t("bpm"), String(bpm)] as const),
     musicalKey === null ? null : ([t("key"), musicalKey] as const),
@@ -259,6 +377,7 @@ function feedbackValues(feedback: FeedbackView | null): FormValues | null {
   return {
     rating: feedback.rating === null ? "" : String(feedback.rating),
     preferredVersion: feedback.preferredVersion ?? "",
+    favoriteTrack: feedback.favoriteTrackId ?? "",
     comment: feedback.comment ?? "",
     creditName: feedback.creditName ?? "",
     ...(feedback.publicCredit ? { publicCredit: "on" } : {}),

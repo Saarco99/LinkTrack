@@ -2455,7 +2455,7 @@
       "marked": "Your download carries an inaudible mark that is unique to you. Getting your copy ready can take up to a minute.",
       "retryTitle": "Your download is not ready",
       "retryDescription": "Your copy could not be prepared just now. Please try again in a minute.",
-      "retryBack": "Back to the track"
+      "retryBack": "Back to the listening page"
     },
     "openInSoundCloud": {
       "button": "Open in SoundCloud",
@@ -2491,7 +2491,10 @@
         "creditNameRequired": "Enter the name to credit, or untick the box.",
         "unavailable": "This link is no longer available, so your feedback was not saved.",
         "preview": "Feedback is off while you are signed in to this workspace."
-      }
+      },
+      "favoriteTrack": "Your favourite track",
+      "favoriteTrackHint": "Optional.",
+      "noFavorite": "No favourite"
     },
     "notice": {
       "tracking": "This page records listening activity so the artist can see your feedback.",
@@ -2500,9 +2503,9 @@
     },
     "privacy": {
       "title": "Privacy notice",
-      "back": "Back to the track",
+      "back": "Back to the listening page",
       "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
-      "defaultRecorded": "When you open the page and play the track, it records when you visited, whether you played the track, how far you listened and which parts you heard or replayed, downloads and the feedback you send. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
+      "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads and the feedback you send. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
@@ -2519,6 +2522,21 @@
         "unavailable": "This link is no longer available, so your answer was not saved.",
         "preview": "Answers are off while you are signed in to this workspace."
       }
+    },
+    "release": {
+      "greeting": "Hi {name}, this release was sent to you personally.",
+      "greetingNoName": "Hi, this release was sent to you personally.",
+      "trackCount": "{count, plural, one {# track} other {# tracks}}",
+      "trackList": "Tracks on this release",
+      "play": "Start {track}",
+      "pause": "Stop {track}",
+      "noAudio": "This track is not available right now.",
+      "bpm": "{bpm} BPM",
+      "downloadShort": "Download",
+      "download": "Download {track}",
+      "downloadsHint": "The artist allows you to download these tracks, one at a time.",
+      "downloadsMarked": "Your downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
+      "downloadsLocked": "Rate the release and leave a comment to unlock the downloads."
     }
   },
   "player": {

@@ -124,7 +124,7 @@ test("when a copy cannot be made, the recipient is asked to try again and gets n
   await listener.getByRole("link", { name: "Download" }).click();
   await expect(listener.getByRole("heading", { name: "Your download is not ready" })).toBeVisible();
   await expect(listener.getByText("Please try again in a minute.")).toBeVisible();
-  await listener.getByRole("link", { name: "Back to the track" }).click();
+  await listener.getByRole("link", { name: "Back to the listening page" }).click();
   await expect(listener.getByRole("heading", { name: "Salt Road" })).toBeVisible();
   // A program that resumes a download gets a refusal it understands.
   const resumed = await listener.request.get(`/l/${token}/download`, {

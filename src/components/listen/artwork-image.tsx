@@ -1,9 +1,19 @@
 "use client";
 
 import { useImageFailure } from "@/components/use-image-failure";
+import { cn } from "@/lib/utils";
 
 /** Served by /l/{token}/artwork. Hidden when the image host does not deliver. */
-export function ArtworkImage({ src, alt }: { src: string; alt: string }) {
+export function ArtworkImage({
+  src,
+  alt,
+  size = "lg",
+}: {
+  src: string;
+  alt: string;
+  /** Small beside each track of a release. */
+  size?: "sm" | "lg";
+}) {
   const { failed, ref, onError } = useImageFailure();
   if (failed) return null;
   return (
@@ -16,7 +26,10 @@ export function ArtworkImage({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       width={160}
       height={160}
-      className="size-40 shrink-0 rounded-lg object-cover"
+      className={cn(
+        "shrink-0 rounded-lg object-cover",
+        size === "lg" ? "size-40" : "size-11 rounded-md",
+      )}
       onError={onError}
     />
   );

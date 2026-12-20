@@ -1,16 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { Button } from "@/components/ui/button";
 import { SOUNDCLOUD_WIDGET_API_URL } from "@/lib/soundcloud-widget";
-import { ListenTracker } from "./listen-tracker";
+import { ListenTracker, type BeaconBatch, type BeaconSource } from "./listen-tracker";
 
 /** While something is new (listening time, a milestone), it goes out this often. */
 const FLUSH_INTERVAL_MS = 10_000;
 
-type Player =
+export type Player =
   | { kind: "soundcloud"; src: string }
   | { kind: "audio"; src: string; peaks: number[] | null; durationMs: number | null }
   | { kind: "none" }
@@ -26,6 +26,13 @@ interface SoundCloudWidget {
   getDuration(callback: (durationMs: number) => void): void;
   seekTo(positionMs: number): void;
   play(): void;
+  pause(): void;
+}
+
+/** Lets a release's track list start and stop whichever player is on screen. */
+export interface PlayerControls {
+  play(): void;
+  pause(): void;
 }
 
 interface SoundCloudApi {
@@ -66,15 +73,13 @@ function loadWidgetApi(): Promise<SoundCloudApi> {
  * Sends batches from the tracker: with fetch while the page is open, and with
  * sendBeacon when it is hidden or closed, which outlives the page.
  */
-function useBeacons(token: string, sessionId: string) {
-  const [tracker] = useState(() => new ListenTracker(sessionId));
+export function useBeacons<Source extends BeaconSource>(token: string, create: () => Source) {
+  const [tracker] = useState(create);
 
   useEffect(() => {
     const url = `/l/${token}/beacon`;
     const visible = () => document.visibilityState === "visible";
-    const flush = (final: boolean) => {
-      const batch = tracker.takeBatch(visible());
-      if (!batch) return;
+    const send = (batch: BeaconBatch, final: boolean) => {
       const body = JSON.stringify(batch);
       if (final) {
         if (navigator.sendBeacon(url, new Blob([body], { type: "text/plain" }))) {
@@ -92,6 +97,9 @@ function useBeacons(token: string, sessionId: string) {
           if (response.ok) tracker.confirm(batch);
         })
         .catch(() => undefined);
+    };
+    const flush = (final: boolean) => {
+      for (const batch of tracker.takeBatches(visible())) send(batch, final);
     };
 
     const onVisibility = () => {
@@ -136,9 +144,32 @@ export function ListeningPlayer({
   /** The "best moment", in seconds and as shown (m:ss). */
   highlight: { seconds: number; label: string } | null;
 }) {
-  const t = useTranslations("listen.player");
-  const tracker = useBeacons(token, sessionId);
+  const tracker = useBeacons(token, () => new ListenTracker(sessionId));
+  return (
+    <TrackPlayer player={player} tracker={tracker} trackName={trackName} highlight={highlight} />
+  );
+}
 
+/** The player of one track, whichever service hosts its sound. */
+export function TrackPlayer({
+  player,
+  tracker,
+  trackName,
+  highlight,
+  controls,
+  onPlayingChange,
+  onEnded,
+}: {
+  player: Player;
+  tracker: ListenTracker;
+  trackName: string;
+  highlight: { seconds: number; label: string } | null;
+  controls?: Ref<PlayerControls>;
+  onPlayingChange?: (playing: boolean) => void;
+  /** The track played to its end, by itself. */
+  onEnded?: () => void;
+}) {
+  const t = useTranslations("listen.player");
   if (player.kind === "soundcloud") {
     return (
       <SoundCloudPlayer
@@ -146,6 +177,9 @@ export function ListeningPlayer({
         tracker={tracker}
         trackName={trackName}
         highlight={highlight}
+        controls={controls}
+        onPlayingChange={onPlayingChange}
+        onEnded={onEnded}
       />
     );
   }
@@ -158,13 +192,24 @@ export function ListeningPlayer({
         durationMs={player.durationMs}
         highlightSeconds={highlight?.seconds ?? null}
         highlightLabel={highlight?.label}
-        onPlay={(positionMs) => tracker.play(positionMs, Date.now())}
+        controls={controls}
+        onPlay={(positionMs) => {
+          tracker.play(positionMs, Date.now());
+          onPlayingChange?.(true);
+        }}
         onProgress={(positionMs, durationMs) =>
           tracker.progress(positionMs, durationMs, Date.now())
         }
         onSeek={(positionMs) => tracker.seek(positionMs, Date.now())}
-        onPause={() => tracker.pause()}
-        onEnded={() => tracker.finish()}
+        onPause={() => {
+          tracker.pause();
+          onPlayingChange?.(false);
+        }}
+        onEnded={() => {
+          tracker.finish();
+          onPlayingChange?.(false);
+          onEnded?.();
+        }}
       />
     );
   }
@@ -180,13 +225,43 @@ interface SoundCloudPlayerProps {
   tracker: ListenTracker;
   trackName: string;
   highlight: { seconds: number; label: string } | null;
+  controls?: Ref<PlayerControls>;
+  onPlayingChange?: (playing: boolean) => void;
+  onEnded?: () => void;
 }
 
-function SoundCloudPlayer({ src, tracker, trackName, highlight }: SoundCloudPlayerProps) {
+function SoundCloudPlayer({
+  src,
+  tracker,
+  trackName,
+  highlight,
+  controls,
+  onPlayingChange,
+  onEnded,
+}: SoundCloudPlayerProps) {
   const t = useTranslations("listen.player");
   const frame = useRef<HTMLIFrameElement>(null);
   const [widget, setWidget] = useState<SoundCloudWidget | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Asked to play before SoundCloud's player was there. */
+  const playWhenReady = useRef(false);
+  const playingChanged = useEffectEvent((playing: boolean) => onPlayingChange?.(playing));
+  const ended = useEffectEvent(() => onEnded?.());
+
+  useImperativeHandle(
+    controls,
+    () => ({
+      play: () => {
+        if (widget) widget.play();
+        else playWhenReady.current = true;
+      },
+      pause: () => {
+        playWhenReady.current = false;
+        widget?.pause();
+      },
+    }),
+    [widget],
+  );
 
   useEffect(() => {
     const iframe = frame.current;
@@ -201,14 +276,25 @@ function SoundCloudPlayer({ src, tracker, trackName, highlight }: SoundCloudPlay
         instance.bind(Events.READY, () => {
           instance.getDuration((ms) => (durationMs = ms));
           setWidget(instance);
+          if (playWhenReady.current) instance.play();
         });
-        instance.bind(Events.PLAY, (event) => tracker.play(event.currentPosition, Date.now()));
+        instance.bind(Events.PLAY, (event) => {
+          tracker.play(event.currentPosition, Date.now());
+          playingChanged(true);
+        });
         instance.bind(Events.PLAY_PROGRESS, (event) =>
           tracker.progress(event.currentPosition, durationMs, Date.now()),
         );
         instance.bind(Events.SEEK, (event) => tracker.seek(event.currentPosition, Date.now()));
-        instance.bind(Events.PAUSE, () => tracker.pause());
-        instance.bind(Events.FINISH, () => tracker.finish());
+        instance.bind(Events.PAUSE, () => {
+          tracker.pause();
+          playingChanged(false);
+        });
+        instance.bind(Events.FINISH, () => {
+          tracker.finish();
+          playingChanged(false);
+          ended();
+        });
       })
       .catch(() => {
         if (!cancelled) setFailed(true);

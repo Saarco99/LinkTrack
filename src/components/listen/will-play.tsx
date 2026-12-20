@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { cn } from "@/lib/utils";
 
 const ANSWERS = ["yes", "maybe", "no"] as const;
@@ -20,25 +20,32 @@ export function WillPlay({
   sessionId,
   initial,
   disabled,
+  track,
 }: {
   action: (state: WillPlayState, formData: FormData) => Promise<WillPlayState>;
   sessionId: string;
   initial: Answer | null;
   /** The artist is previewing the page. */
   disabled: boolean;
+  /** On a release: the track this answer is about. */
+  track?: { id: string; name: string };
 }) {
   const t = useTranslations("listen.willPlay");
   const [state, formAction, pending] = useActionState(action, {
     status: "idle",
     answer: initial,
   });
+  const labelId = useId();
+  const compact = track !== undefined;
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} className={cn("flex flex-col", compact ? "gap-2" : "gap-3")}>
       <input type="hidden" name="sid" value={sessionId} />
-      <p id="will-play-label" className="font-pixel text-lg">
+      {track ? <input type="hidden" name="trackId" value={track.id} /> : null}
+      <p id={labelId} className={compact ? "text-sm text-muted-foreground" : "font-pixel text-lg"}>
         {t("question")}
+        {track ? <span className="sr-only"> {track.name}</span> : null}
       </p>
-      <div role="group" aria-labelledby="will-play-label" className="flex flex-wrap gap-2">
+      <div role="group" aria-labelledby={labelId} className="flex flex-wrap gap-2">
         {ANSWERS.map((answer) => {
           const chosen = state.answer === answer;
           return (
@@ -50,7 +57,8 @@ export function WillPlay({
               aria-pressed={chosen}
               disabled={disabled || pending}
               className={cn(
-                "pixel-box min-h-11 border px-4 py-2 font-pixel text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60",
+                "pixel-box min-h-11 border py-2 font-pixel text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60",
+                compact ? "px-3" : "px-4",
                 chosen
                   ? answer === "yes"
                     ? "border-success bg-success/15 text-success"
@@ -63,7 +71,7 @@ export function WillPlay({
           );
         })}
       </div>
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {state.status === "saved" ? t("saved") : null}
         {state.status === "error" ? (
           <span className="text-destructive">{t(`errors.${state.error}`)}</span>

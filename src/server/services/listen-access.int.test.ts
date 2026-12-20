@@ -101,7 +101,7 @@ describe("feedback before download", () => {
     const download = () =>
       startDownload({ token: fixture.token, signedSessionId: null, headers: browserHeaders() });
 
-    expect((await page())?.download).toBe("needs_feedback");
+    expect((await page())?.tracks[0].download).toBe("needs_feedback");
     expect(await download()).toEqual({ ok: false, reason: "unavailable" });
 
     await submitFeedback({
@@ -110,7 +110,7 @@ describe("feedback before download", () => {
       signedSessionId: null,
       headers: browserHeaders(),
     });
-    expect((await page())?.download).toBe("needs_feedback");
+    expect((await page())?.tracks[0].download).toBe("needs_feedback");
 
     await submitFeedback({
       token: fixture.token,
@@ -118,18 +118,22 @@ describe("feedback before download", () => {
       signedSessionId: null,
       headers: browserHeaders(),
     });
-    expect((await page())?.download).toBe("ready");
+    expect((await page())?.tracks[0].download).toBe("ready");
     expect(await download()).toMatchObject({ ok: true });
   });
 
   it("never asks for feedback when the campaign does not", async () => {
     const fixture = await createListenFixture({ allowDownload: true });
-    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("ready");
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.tracks[0].download).toBe(
+      "ready",
+    );
   });
 
   it("keeps downloads off when the link does not allow them", async () => {
     const fixture = await createListenFixture({ feedbackBeforeDownload: true });
-    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("off");
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.tracks[0].download).toBe(
+      "off",
+    );
   });
 });
 
@@ -197,8 +201,8 @@ describe("play limits", () => {
   it("lets the last allowed play finish, then stops new ones", async () => {
     const fixture = await createListenFixture({ playLimit: 1 });
     const first = await loadListeningPage(fixture.token, browserHeaders());
-    if (first?.player.kind !== "audio") throw new Error("expected the audio player");
-    expect(first.player.src).toContain("?s=");
+    if (first?.tracks[0].player.kind !== "audio") throw new Error("expected the audio player");
+    expect(first.tracks[0].player.src).toContain("?s=");
 
     const playing = visit(fixture);
     await playing.send(["page_view", "play_start"]);
@@ -217,7 +221,7 @@ describe("play limits", () => {
 
     // A new visit gets no player and no audio.
     const later = await loadListeningPage(fixture.token, browserHeaders());
-    expect(later?.player).toEqual({ kind: "used_up" });
+    expect(later?.tracks[0].player).toEqual({ kind: "used_up" });
     const fresh = fakeDropbox();
     const refused = await streamAudio(
       { token: fixture.token, range: null, signedSessionId: visit(fixture).sid },
@@ -233,7 +237,7 @@ describe("play limits", () => {
     const fixture = await createListenFixture({ playLimit: 1 });
     await visit(fixture).send(["page_view", "play_start"]);
     const headers = await memberHeaders(fixture.workspaceId);
-    expect((await loadListeningPage(fixture.token, headers))?.player.kind).toBe("audio");
+    expect((await loadListeningPage(fixture.token, headers))?.tracks[0].player.kind).toBe("audio");
     const fetchMock = fakeDropbox();
     const response = await streamAudio({ token: fixture.token, range: null, headers }, fetchMock);
     expect(response.status).toBe(200);
@@ -243,8 +247,8 @@ describe("play limits", () => {
     const fixture = await createListenFixture();
     for (let index = 0; index < 3; index++) await visit(fixture).send(["page_view", "play_start"]);
     const page = await loadListeningPage(fixture.token, browserHeaders());
-    if (page?.player.kind !== "audio") throw new Error("expected the audio player");
-    expect(page.player.src).not.toContain("?s=");
+    if (page?.tracks[0].player.kind !== "audio") throw new Error("expected the audio player");
+    expect(page.tracks[0].player.src).not.toContain("?s=");
   });
 });
 
@@ -270,7 +274,9 @@ describe("downloads of uploaded files", () => {
   it("tags an MP3 with the track's details and names it after the track", async () => {
     const oldTag = Uint8Array.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 4, 1, 2, 3, 4]);
     const fixture = await withUpload(new Uint8Array([...oldTag, ...audioFrames]), "master.mp3");
-    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("ready");
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.tracks[0].download).toBe(
+      "ready",
+    );
 
     const response = await downloadOf(fixture);
     expect(response.status).toBe(200);
@@ -356,8 +362,8 @@ describe("downloads of uploaded files", () => {
     wav.write("WAVE", 8);
     const fixture = await withUpload(wav, "master.wav");
     const before = await loadListeningPage(fixture.token, browserHeaders());
-    if (before?.player.kind !== "audio") throw new Error("expected the audio player");
-    expect(before.player.src).not.toContain("copy=1");
+    if (before?.tracks[0].player.kind !== "audio") throw new Error("expected the audio player");
+    expect(before.tracks[0].player.src).not.toContain("copy=1");
 
     const copy = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(97, 1)]);
     const streamKey = newStorageKey(fixture.workspaceId, "mp3");
@@ -371,8 +377,8 @@ describe("downloads of uploaded files", () => {
     ).toBe(true);
 
     const page = await loadListeningPage(fixture.token, browserHeaders());
-    if (page?.player.kind !== "audio") throw new Error("expected the audio player");
-    expect(page.player.src).toBe(`/l/${fixture.token}/audio?copy=1`);
+    if (page?.tracks[0].player.kind !== "audio") throw new Error("expected the audio player");
+    expect(page.tracks[0].player.src).toBe(`/l/${fixture.token}/audio?copy=1`);
     const streamed = await streamAudio({ token: fixture.token, range: null, copyWanted: true });
     expect(streamed.headers.get("content-type")).toBe("audio/mpeg");
     expect(Buffer.from(await streamed.arrayBuffer())).toEqual(copy);
@@ -398,7 +404,9 @@ describe("downloads of uploaded files", () => {
       fileName: "master.mp3",
       body: bodyOf(audioFrames),
     });
-    expect((await loadListeningPage(fixture.token, browserHeaders()))?.download).toBe("off");
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.tracks[0].download).toBe(
+      "off",
+    );
     expect(
       await startDownload({
         token: fixture.token,
