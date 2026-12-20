@@ -33,6 +33,7 @@ const GLOBAL_TABLES = new Set([
   "account_email_limit",
   "workspace",
   "admin_audit_event",
+  "billing_connection",
   "billing_event",
   "legal_page",
   "plan_catalog",

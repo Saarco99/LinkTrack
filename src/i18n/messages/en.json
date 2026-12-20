@@ -545,7 +545,9 @@
     ],
     "comingHeading": "Coming later",
     "coming": "Your own colours and logo on listening pages, and team seats. They will show here once they are ready.",
-    "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: you set the storage limit yourself."
+    "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: you set the storage limit yourself.",
+    "saleNote": "Start free and move up when you need more room. You can cancel any time. Tax may be added when you pay, depending on your country.",
+    "choose": "Choose {plan}"
   },
   "planSettings": {
     "title": "Your plan",
@@ -558,7 +560,33 @@
     "used": "{used} of {limit} used",
     "full": "Your storage is full, so new uploads are refused. Everything you uploaded still plays. To make room, remove the audio from a track you no longer send.",
     "allHeading": "All plans",
-    "yours": "Your plan"
+    "yours": "Your plan",
+    "renews": "{plan} renews on {date}.",
+    "ends": "{plan} is canceled. It lasts until {date}, then you go back to {basic}. Your tracks stay.",
+    "paymentFailed": "The last payment for {plan} did not go through. Update your card before {date}, or you go back to {basic}. Your tracks stay.",
+    "manage": "Manage billing",
+    "manageHint": "Change your plan or card, cancel, or get your invoices. This opens our payment company’s page.",
+    "buy": {
+      "monthly": "Get {plan}, pay monthly",
+      "yearly": "Get {plan}, pay yearly",
+      "terms": "You pay on our payment company’s page, so LinkTrack never sees your card. Plans renew until you cancel. Tax may be added, depending on your country. By buying you accept the <terms>Terms</terms> and the <refunds>Refund policy</refunds>."
+    },
+    "payment": {
+      "checking": "Confirming your payment. This takes a moment, and this page updates by itself.",
+      "late": "Your payment is not confirmed yet. If you finished paying, your plan starts as soon as it is, usually within a few minutes. You don’t need to pay again.",
+      "done": "Thank you! You are on {plan} now."
+    },
+    "billingErrors": {
+      "not_owner": "Only the owner of this account can change the plan.",
+      "not_for_sale": "This plan can’t be bought right now.",
+      "has_plan": "You already have a paid plan. Use Manage billing to change it.",
+      "unavailable": "The payment page did not open. You were not charged. Try again in a minute."
+    },
+    "product": {
+      "monthly": "LinkTrack {plan}, monthly",
+      "yearly": "LinkTrack {plan}, yearly",
+      "description": "{storage} of upload storage. {description}"
+    }
   },
   "common": {
     "loading": "Loading…",
@@ -3184,7 +3212,9 @@
         "not_found": "This account no longer exists.",
         "unknown": "Something went wrong. Try again."
       },
-      "usedOf": "{used} of {limit}"
+      "usedOf": "{used} of {limit}",
+      "stillPaying": "This artist’s paid plan is still running. Cancel it in Polar, so they are not charged again.",
+      "stopsPaying": "Their paid plan is canceled and will not renew."
     },
     "plan": {
       "heading": "Plan",
@@ -3223,7 +3253,7 @@
     },
     "plans": {
       "heading": "Plans",
-      "explain": "What each plan is called, what it gives and what it costs. You see a preview before anything changes. Nothing can be bought yet: LinkTrack does not take payments.",
+      "explain": "What each plan is called, what it gives and what it costs. You see a preview before anything changes.",
       "plansOff": "Plans are off on this server. You can prepare everything here, but artists and visitors keep seeing the standard plans, without prices, until plans are turned on.",
       "legends": {
         "basic": "Plan 1: for everyone",
@@ -3360,7 +3390,8 @@
         "plan_settings_changed": "Plans changed",
         "billing_cancel_failed": "Billing could not be stopped",
         "ticket_answered": "Problem report answered",
-        "ticket_status_changed": "Problem report status changed"
+        "ticket_status_changed": "Problem report status changed",
+        "billing_connected": "Plans sent to Polar"
       }
     },
     "twoFactor": {
@@ -3402,6 +3433,36 @@
         "status": "Pick a status.",
         "not_found": "This report no longer exists.",
         "unknown": "That did not work. Try again."
+      }
+    },
+    "payments": {
+      "heading": "Payments",
+      "on": "On",
+      "off": "Off",
+      "sandbox": "Test mode",
+      "explainOn": "Artists can buy a plan. Polar takes the payment, adds the tax and pays you out. After a price change, send the plans to Polar again: buying stops until you do. Artists who already pay keep their old price.",
+      "explainOff": "Artists can’t buy a plan yet. Finish these steps first.",
+      "sandboxExplain": "This key is from Polar’s test site. Only test cards work, and no money moves.",
+      "stepDone": "Done:",
+      "stepOpen": "To do:",
+      "steps": {
+        "no_key": "Add your Polar key on the server (POLAR_ACCESS_TOKEN).",
+        "plans_off": "Turn plans on, on the server (PLANS_ENABLED).",
+        "prices_hidden": "Set the prices above, tick “Show prices” and save.",
+        "legal_missing": "Publish the Terms, Privacy and Refund pages.",
+        "not_connected": "Send the plans and prices to Polar."
+      },
+      "openLegal": "Open legal pages",
+      "send": "Send plans to Polar",
+      "sending": "Sending…",
+      "errors": {
+        "no_key": "There is no Polar key on the server yet.",
+        "prices_missing": "Set a monthly price for both paid plans first.",
+        "busy": "Someone is sending the plans right now. Try again in a minute.",
+        "refused": "Polar did not accept the plans. Check the currency and prices, then try again.",
+        "not_allowed": "Polar did not accept the key. Make a new one with the permissions listed in docs/DEPLOY.md, and check that it is for the right site, test or real.",
+        "not_found": "Polar did not know this request. Check for a LinkTrack update.",
+        "unreachable": "Polar did not answer. Nothing is lost. Try again in a minute."
       }
     }
   },

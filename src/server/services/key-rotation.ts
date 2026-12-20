@@ -13,6 +13,7 @@ import { db, type Database } from "@/server/db/client";
 import { pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
 import {
   auditLog,
+  billingConnection,
   channelAccount,
   suppression,
   trackAsset,
@@ -66,6 +67,32 @@ class Tally {
   fail(workspaceId: string, reason: DecryptionFailure) {
     this.add(workspaceId, "failed");
     this.failures[reason] = (this.failures[reason] ?? 0) + 1;
+  }
+}
+
+/** The payment company's webhook secret: one row for the whole site, so it has no workspace to log it under. */
+async function rotateBillingSecret(
+  database: Database,
+  tally: Tally,
+  prefix: string,
+  reEncrypt: (purpose: EncryptionPurpose, value: string) => string,
+) {
+  const secret = billingConnection.webhookSecretEncrypted;
+  const [row] = await database
+    .select({ value: secret })
+    .from(billingConnection)
+    .where(sql`not starts_with(${secret}, ${prefix})`);
+  if (!row?.value) return;
+  try {
+    await database
+      .update(billingConnection)
+      .set({ webhookSecretEncrypted: reEncrypt("billing", row.value) })
+      .where(eq(secret, row.value));
+    tally.total.reEncrypted += 1;
+  } catch (error) {
+    if (!(error instanceof DecryptionError)) throw error;
+    tally.total.failed += 1;
+    tally.failures[error.reason] = (tally.failures[error.reason] ?? 0) + 1;
   }
 }
 
@@ -260,6 +287,8 @@ export async function rotateEncryptionKey(
       }
     },
   });
+
+  await rotateBillingSecret(database, tally, prefix, reEncrypt);
 
   const auditRows = [...tally.byWorkspace].map(([workspaceId, counts]) => ({
     workspaceId,

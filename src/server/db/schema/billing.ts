@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -12,6 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { BillingProducts } from "../../domain/billing";
 import type { PlanCurrency } from "../../domain/plan-settings";
 import { PLAN_IDS, SUBSCRIPTION_STATUSES } from "../../domain/plans";
 import { user } from "./auth";
@@ -113,9 +115,8 @@ export const planCatalog = pgTable(
 );
 
 /**
- * One plan's texts, limit and prices. Nothing is sold yet. When a payment
- * company is chosen, its price ids belong here, next to the amounts they stand
- * for; such a price cannot be edited, so a new amount will need a new id.
+ * One plan's texts, limit and prices. These amounts are what the payment
+ * company is told to charge (billing_connection).
  */
 export const planSetting = pgTable(
   "plan_setting",
@@ -145,4 +146,27 @@ export const planSetting = pgTable(
       sql`${table.plan} <> 'basic' or (${table.monthlyPriceMinor} is null and ${table.yearlyPriceMinor} is null)`,
     ),
   ],
+);
+
+/**
+ * What LinkTrack set up at the payment company, under Admin, Plans. One row,
+ * or none before that. A platform table, like billing_event.
+ */
+export const billingConnection = pgTable(
+  "billing_connection",
+  {
+    id: integer().primaryKey().default(1),
+    /** Its products are unknown to another one, such as the real one after the test one. */
+    provider: text().notNull(),
+    products: jsonb().$type<BillingProducts>().notNull(),
+    webhookId: text(),
+    webhookUrl: text(),
+    /** Checks that a message really comes from the payment company. AES-256-GCM. */
+    webhookSecretEncrypted: text(),
+    /** The plan_catalog version the company has. Null while sending it is unfinished. */
+    catalogVersion: integer(),
+    updatedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("billing_connection_one_row_check", sql`${table.id} = 1`)],
 );

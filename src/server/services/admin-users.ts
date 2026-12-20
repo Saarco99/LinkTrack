@@ -12,6 +12,7 @@ import {
   type AdminUserRow,
 } from "@/server/repositories/admin-users";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
+import { stopBilling } from "./billing";
 import { listWorkspacePlans, type WorkspacePlan } from "./plans";
 import { getActiveMembership } from "./workspaces";
 
@@ -71,14 +72,14 @@ export async function suspendUser(input: {
   reason: string;
 }): Promise<SuspendResult> {
   if (input.actorUserId === input.userId) return { ok: false, code: "self" };
-  return db().transaction(async (tx) => {
+  const result = await db().transaction(async (tx): Promise<SuspendResult> => {
     const [target] = await tx
       .select({ suspendedAt: user.suspendedAt })
       .from(user)
       .where(eq(user.id, input.userId))
       .for("update");
-    if (!target) return { ok: false, code: "not_found" } as const;
-    if (target.suspendedAt) return { ok: false, code: "already" } as const;
+    if (!target) return { ok: false, code: "not_found" };
+    if (target.suspendedAt) return { ok: false, code: "already" };
 
     await tx
       .update(user)
@@ -95,7 +96,25 @@ export async function suspendUser(input: {
       },
       tx,
     );
-    return { ok: true } as const;
+    return { ok: true };
+  });
+  if (result.ok) await stopPaying(input);
+  return result;
+}
+
+/**
+ * Someone who cannot sign in should not keep paying. It runs after the
+ * suspension, which stands even when the payment company does not answer; the
+ * account's page then says that the plan still runs.
+ */
+async function stopPaying(input: { actorUserId: string; userId: string }): Promise<void> {
+  const membership = await getActiveMembership(input.userId);
+  if (!membership || (await stopBilling(membership.workspaceId))) return;
+  await recordAdminAudit({
+    actorUserId: input.actorUserId,
+    action: "billing_cancel_failed",
+    targetType: "user",
+    targetId: input.userId,
   });
 }
 
