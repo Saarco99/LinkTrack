@@ -1,11 +1,11 @@
 import "server-only";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { EmailSmtpAdapter } from "@/server/channels/email-smtp";
 import type { AutomaticChannelAdapter, SendOutcome } from "@/server/channels/types";
 import { DecryptionError } from "@/server/crypto/encryption";
 import { listenPageUrl, renderForDelivery } from "@/server/domain/merge-fields";
 import { resolveAttempt } from "@/server/domain/sending";
+import { emailAdapterFor } from "./email-adapters";
 import {
   appendOptOutFooter,
   listUnsubscribeHeaders,
@@ -44,7 +44,7 @@ const defaultDeps = (): SendingDeps => ({
   now: () => new Date(),
   random: Math.random,
   appUrl: env().APP_URL,
-  adapterFor: (account) => new EmailSmtpAdapter(account),
+  adapterFor: (account) => emailAdapterFor(account),
 });
 
 /**

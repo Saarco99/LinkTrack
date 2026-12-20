@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { decrypt, DecryptionError, encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
@@ -9,8 +9,15 @@ import type {
   MailServerInput,
   MailServerSettings,
 } from "@/server/domain/email-account";
+import { PROVIDER_PRESETS } from "@/server/domain/email-providers";
 
 export type ChannelAccountStatus = (typeof channelAccountStatus.enumValues)[number];
+
+/** How the account sends: an app password (SMTP), or "Connect Gmail" (the Gmail API). */
+export type EmailSendMethod = "smtp" | "gmail";
+
+/** `last_error` after "Disconnect": the Gmail account waits to be connected again. */
+export const GMAIL_DISCONNECTED = "gmail_disconnected";
 
 /** A mail server as the UI may see it: never the password. */
 export type MailServerView = Omit<MailServerSettings, "password">;
@@ -18,10 +25,12 @@ export type MailServerView = Omit<MailServerSettings, "password">;
 /** What the settings page shows. Secrets never leave the server. */
 export interface EmailAccountView {
   id: string;
+  method: EmailSendMethod;
   label: string;
   fromName: string;
   fromEmail: string;
-  smtp: MailServerView;
+  /** Null for a connected Gmail, which sends without SMTP. */
+  smtp: MailServerView | null;
   /** Null when reply detection is off. */
   imap: MailServerView | null;
   dailyCap: number;
@@ -32,6 +41,8 @@ export interface EmailAccountView {
   status: ChannelAccountStatus;
   /** The last successful connection test since the settings last changed. */
   lastVerifiedAt: Date | null;
+  /** Why sending stopped, as a failure code; null while all is well. */
+  lastError: string | null;
 }
 
 /** One entry of an account picker, such as the campaign wizard's. */
@@ -43,46 +54,87 @@ export interface EmailAccountOption {
   status: ChannelAccountStatus;
 }
 
-/** Everything the sender needs, passwords decrypted. Server-side only. */
-export interface EmailAccountCredentials {
+interface CredentialsBase {
   id: string;
   fromName: string;
   fromEmail: string;
   listUnsubscribeHeader: boolean;
-  smtp: MailServerSettings;
   imap: (MailServerSettings & { mailbox: string | null }) | null;
 }
 
+/** Everything the sender needs, passwords and tokens decrypted. Server-side only. */
+export type EmailAccountCredentials =
+  | (CredentialsBase & { method: "smtp"; smtp: MailServerSettings })
+  | (CredentialsBase & {
+      method: "gmail";
+      /** Null once disconnected. */
+      gmail: { refreshToken: string | null };
+    });
+
 export type SaveEmailAccountResult =
-  | { ok: true; id: string; created: boolean }
+  | {
+      ok: true;
+      id: string;
+      created: boolean;
+      /**
+       * The Gmail grant this save replaced, for the caller to revoke at
+       * Google. Server-side only: never return it to the browser.
+       */
+      replacedGmailToken?: string;
+    }
   /** A blank password field needs the stored one, and it cannot be decrypted (lost key). */
   | { ok: false; error: "credentials_unreadable" }
   /** A blank password field, and no password stored to keep. */
   | { ok: false; error: "password_required" };
 
-// The JSON inside `credentials_encrypted`.
-const storedCredentialsSchema = z.object({
+// The JSON inside `credentials_encrypted`: SMTP passwords, or the Gmail
+// refresh token (absent once disconnected). `pnpm keys:rotate` re-encrypts the
+// whole value, so both kinds are covered.
+const smtpCredentialsSchema = z.object({
   smtpPassword: z.string(),
   imapPassword: z.string().optional(),
 });
-type StoredCredentials = z.infer<typeof storedCredentialsSchema>;
+const gmailCredentialsSchema = z.object({
+  gmailRefreshToken: z.string().optional(),
+  imapPassword: z.string().optional(),
+});
+type SmtpStoredCredentials = z.infer<typeof smtpCredentialsSchema>;
+type GmailStoredCredentials = z.infer<typeof gmailCredentialsSchema>;
+type StoredCredentials = SmtpStoredCredentials | GmailStoredCredentials;
+type AccountType = (typeof channelAccount.$inferSelect)["type"];
 
-/** Throws DecryptionError when the value cannot be read with any configured key. */
-function readCredentials(value: string): StoredCredentials {
-  let json: unknown;
+function decryptJson(value: string): unknown {
   try {
-    json = JSON.parse(decrypt("credentials", value));
+    return JSON.parse(decrypt("credentials", value));
   } catch (error) {
     if (error instanceof DecryptionError) throw error;
     throw new DecryptionError("malformed");
   }
-  const parsed = storedCredentialsSchema.safeParse(json);
+}
+
+/** Throws DecryptionError when the value cannot be read with any configured key. */
+function readCredentials(value: string): SmtpStoredCredentials {
+  const parsed = smtpCredentialsSchema.safeParse(decryptJson(value));
   if (!parsed.success) throw new DecryptionError("malformed");
   return parsed.data;
 }
 
+/** The same for a Gmail account's refresh token and reply password. */
+function readGmailCredentials(value: string): GmailStoredCredentials {
+  const parsed = gmailCredentialsSchema.safeParse(decryptJson(value));
+  if (!parsed.success) throw new DecryptionError("malformed");
+  return parsed.data;
+}
+
+function readStored(type: AccountType, value: string): StoredCredentials {
+  return type === "gmail_api" ? readGmailCredentials(value) : readCredentials(value);
+}
+
+const methodOf = (type: AccountType): EmailSendMethod => (type === "gmail_api" ? "gmail" : "smtp");
+
 const viewColumns = {
   id: channelAccount.id,
+  type: channelAccount.type,
   label: channelAccount.label,
   fromName: channelAccount.fromName,
   fromEmail: channelAccount.fromEmail,
@@ -101,6 +153,7 @@ const viewColumns = {
   createdAt: channelAccount.createdAt,
   status: channelAccount.status,
   lastVerifiedAt: channelAccount.lastVerifiedAt,
+  lastError: channelAccount.lastError,
 };
 
 type ViewRow = Pick<typeof channelAccount.$inferSelect, keyof typeof viewColumns>;
@@ -123,18 +176,32 @@ function imapOf(row: Pick<ViewRow, "imapHost" | "imapPort" | "imapSecurity" | "i
   };
 }
 
+// The database keeps the four SMTP settings present for `smtp_imap`.
+function smtpOf(row: Pick<ViewRow, "smtpHost" | "smtpPort" | "smtpSecurity" | "smtpUsername">) {
+  if (
+    row.smtpHost === null ||
+    row.smtpPort === null ||
+    row.smtpSecurity === null ||
+    row.smtpUsername === null
+  ) {
+    return null;
+  }
+  return {
+    host: row.smtpHost,
+    port: row.smtpPort,
+    security: row.smtpSecurity,
+    username: row.smtpUsername,
+  };
+}
+
 function toView(row: ViewRow): EmailAccountView {
   return {
     id: row.id,
+    method: methodOf(row.type),
     label: row.label,
     fromName: row.fromName,
     fromEmail: row.fromEmail,
-    smtp: {
-      host: row.smtpHost,
-      port: row.smtpPort,
-      security: row.smtpSecurity,
-      username: row.smtpUsername,
-    },
+    smtp: row.type === "gmail_api" ? null : smtpOf(row),
     imap: imapOf(row),
     dailyCap: row.dailyCap,
     paceMinSeconds: row.paceMinSeconds,
@@ -143,11 +210,18 @@ function toView(row: ViewRow): EmailAccountView {
     createdAt: row.createdAt,
     status: row.status,
     lastVerifiedAt: row.lastVerifiedAt,
+    lastError: row.lastError,
   };
 }
 
+/** Both kinds of email account: they send the same campaigns. */
+export const EMAIL_ACCOUNT_TYPES = ["smtp_imap", "gmail_api"] as const satisfies AccountType[];
+
 const isEmailAccount = (workspaceId: string) =>
-  and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.type, "smtp_imap"));
+  and(
+    eq(channelAccount.workspaceId, workspaceId),
+    inArray(channelAccount.type, EMAIL_ACCOUNT_TYPES),
+  );
 
 /**
  * The workspace's email account: the settings page edits one account per
@@ -197,28 +271,28 @@ export async function getEmailAccountCredentials(
     .from(channelAccount)
     .where(and(isEmailAccount(workspaceId), eq(channelAccount.id, accountId)));
   if (!row) return null;
-  const credentials = readCredentials(row.credentialsEncrypted);
+  const credentials = readStored(row.type, row.credentialsEncrypted);
   const imap = imapOf(row);
   if (imap !== null && credentials.imapPassword === undefined) {
     throw new DecryptionError("malformed");
   }
-  return {
+  const base = {
     id: row.id,
     fromName: row.fromName,
     fromEmail: row.fromEmail,
     listUnsubscribeHeader: row.listUnsubscribeHeader,
-    smtp: {
-      host: row.smtpHost,
-      port: row.smtpPort,
-      security: row.smtpSecurity,
-      username: row.smtpUsername,
-      password: credentials.smtpPassword,
-    },
     imap:
       imap === null
         ? null
         : { ...imap, password: credentials.imapPassword ?? "", mailbox: row.imapMailbox },
   };
+  if (row.type === "gmail_api") {
+    const refreshToken = "gmailRefreshToken" in credentials ? credentials.gmailRefreshToken : null;
+    return { ...base, method: "gmail", gmail: { refreshToken: refreshToken ?? null } };
+  }
+  const smtp = smtpOf(row);
+  if (smtp === null || !("smtpPassword" in credentials)) throw new DecryptionError("malformed");
+  return { ...base, method: "smtp", smtp: { ...smtp, password: credentials.smtpPassword } };
 }
 
 const sameImapServer = (a: MailServerView | null, b: MailServerInput | null) =>
@@ -255,19 +329,28 @@ export async function saveEmailAccount(
       .limit(1);
 
     let stored: StoredCredentials | null = null;
+    const wasGmail = existing?.type === "gmail_api";
     const needsStored =
+      wasGmail ||
       input.smtp.password === undefined ||
       (input.imap !== null && input.imap.password === undefined);
-    if (needsStored) {
-      if (!existing) return { ok: false, error: "password_required" };
+    if (needsStored && existing) {
       try {
-        stored = readCredentials(existing.credentialsEncrypted);
+        stored = readStored(existing.type, existing.credentialsEncrypted);
       } catch (error) {
-        if (error instanceof DecryptionError) return { ok: false, error: "credentials_unreadable" };
-        throw error;
+        if (!(error instanceof DecryptionError)) throw error;
+        // A Gmail grant that cannot be read has nothing to revoke; new
+        // passwords replace it.
+        if (!wasGmail || input.smtp.password === undefined) {
+          return { ok: false, error: "credentials_unreadable" };
+        }
       }
     }
-    const smtpPassword = input.smtp.password ?? stored?.smtpPassword;
+    if (needsStored && !existing) return { ok: false, error: "password_required" };
+    const storedSmtpPassword = stored && "smtpPassword" in stored ? stored.smtpPassword : undefined;
+    const replacedGmailToken =
+      stored && "gmailRefreshToken" in stored ? stored.gmailRefreshToken : undefined;
+    const smtpPassword = input.smtp.password ?? storedSmtpPassword;
     const imapPassword = input.imap ? (input.imap.password ?? stored?.imapPassword) : undefined;
     if (smtpPassword === undefined || (input.imap !== null && imapPassword === undefined)) {
       return { ok: false, error: "password_required" };
@@ -276,6 +359,7 @@ export async function saveEmailAccount(
     const credentials: StoredCredentials = { smtpPassword };
     if (imapPassword !== undefined) credentials.imapPassword = imapPassword;
     const values = {
+      type: "smtp_imap" as const,
       // Named after its address until accounts get names of their own.
       label: input.fromEmail,
       fromName: input.fromName,
@@ -335,7 +419,12 @@ export async function saveEmailAccount(
       entity: "channel_account",
       entityId: id,
     });
-    return { ok: true, id, created: !existing };
+    return {
+      ok: true,
+      id,
+      created: !existing,
+      ...(replacedGmailToken ? { replacedGmailToken } : {}),
+    };
   });
 }
 
@@ -387,4 +476,238 @@ export async function lastTestEmailAt(
     .orderBy(desc(auditLog.createdAt))
     .limit(1);
   return row?.createdAt ?? null;
+}
+
+export interface GmailConnection {
+  fromName: string;
+  /** The confirmed address Google returned for the grant. */
+  fromEmail: string;
+  refreshToken: string;
+}
+
+const GMAIL_IMAP = PROVIDER_PRESETS.gmail.imap;
+
+const noSmtp = {
+  smtpHost: null,
+  smtpPort: null,
+  smtpSecurity: null,
+  smtpUsername: null,
+};
+
+const noImap = {
+  imapHost: null,
+  imapPort: null,
+  imapSecurity: null,
+  imapUsername: null,
+  imapUidValidity: null,
+  imapLastUid: null,
+  imapLastSyncedAt: null,
+  imapMailbox: null,
+};
+
+/**
+ * Stores a Gmail grant from "Connect Gmail" as the workspace's email account:
+ * a new account, or the existing one switched over, so campaigns and history
+ * stay attached to it. The refresh token is encrypted before it reaches the
+ * database. A reply password for the same Gmail address is kept; anything
+ * else about the old account's mail servers is dropped.
+ */
+export async function saveGmailAccount(
+  workspaceId: string,
+  actorUserId: string,
+  connection: GmailConnection,
+  now: Date = new Date(),
+): Promise<SaveEmailAccountResult> {
+  return db().transaction(async (tx) => {
+    await tx
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+      .for("no key update");
+    const [existing] = await tx
+      .select({ ...viewColumns, credentialsEncrypted: channelAccount.credentialsEncrypted })
+      .from(channelAccount)
+      .where(isEmailAccount(workspaceId))
+      .orderBy(asc(channelAccount.createdAt), asc(channelAccount.id))
+      .limit(1);
+
+    let stored: StoredCredentials | null = null;
+    if (existing) {
+      try {
+        stored = readStored(existing.type, existing.credentialsEncrypted);
+      } catch (error) {
+        // Unreadable old secrets are simply replaced by the new grant.
+        if (!(error instanceof DecryptionError)) throw error;
+      }
+    }
+    const oldImap = existing ? imapOf(existing) : null;
+    const keepImap =
+      existing?.type === "gmail_api" &&
+      oldImap !== null &&
+      oldImap.host === GMAIL_IMAP.host &&
+      oldImap.username.toLowerCase() === connection.fromEmail.toLowerCase() &&
+      stored?.imapPassword !== undefined;
+    const credentials: GmailStoredCredentials = { gmailRefreshToken: connection.refreshToken };
+    if (keepImap && stored?.imapPassword !== undefined) {
+      credentials.imapPassword = stored.imapPassword;
+    }
+    const oldToken = stored && "gmailRefreshToken" in stored ? stored.gmailRefreshToken : undefined;
+    const values = {
+      type: "gmail_api" as const,
+      label: connection.fromEmail,
+      fromName: connection.fromName,
+      fromEmail: connection.fromEmail,
+      ...noSmtp,
+      ...(keepImap ? {} : noImap),
+      credentialsEncrypted: encrypt("credentials", JSON.stringify(credentials)),
+      // Google just issued the grant: the connection is proven.
+      lastVerifiedAt: now,
+      status: "active" as const,
+      lastError: null,
+    };
+
+    let id: string;
+    if (existing) {
+      id = existing.id;
+      await tx
+        .update(channelAccount)
+        .set(values)
+        .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, id)));
+    } else {
+      const [created] = await tx
+        .insert(channelAccount)
+        .values({ workspaceId, ...values })
+        .returning({ id: channelAccount.id });
+      if (!created) throw new Error("insert returned no row");
+      id = created.id;
+    }
+    await tx.insert(auditLog).values({
+      workspaceId,
+      actorKind: "user",
+      actorUserId,
+      action: "channel_account.gmail_connected",
+      entity: "channel_account",
+      entityId: id,
+    });
+    return {
+      ok: true,
+      id,
+      created: !existing,
+      ...(oldToken && oldToken !== connection.refreshToken ? { replacedGmailToken: oldToken } : {}),
+    };
+  });
+}
+
+export type DisconnectGmailResult =
+  { ok: true; refreshToken: string | null } | { ok: false; error: "no_gmail" };
+
+/**
+ * "Disconnect": deletes the stored grant and reply password at once, and
+ * holds sending until Gmail is connected again or another way is set up. The
+ * account row stays, because sent messages and campaigns refer to it. Returns
+ * the refresh token so the caller can revoke it at Google.
+ */
+export async function disconnectGmailAccount(
+  workspaceId: string,
+  actorUserId: string,
+): Promise<DisconnectGmailResult> {
+  return db().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: channelAccount.id, credentialsEncrypted: channelAccount.credentialsEncrypted })
+      .from(channelAccount)
+      .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.type, "gmail_api")))
+      .orderBy(asc(channelAccount.createdAt), asc(channelAccount.id))
+      .limit(1)
+      .for("update");
+    if (!row) return { ok: false, error: "no_gmail" };
+    let refreshToken: string | null = null;
+    try {
+      refreshToken = readGmailCredentials(row.credentialsEncrypted).gmailRefreshToken ?? null;
+    } catch (error) {
+      if (!(error instanceof DecryptionError)) throw error;
+    }
+    await tx
+      .update(channelAccount)
+      .set({
+        ...noImap,
+        credentialsEncrypted: encrypt("credentials", JSON.stringify({})),
+        status: "paused",
+        lastError: GMAIL_DISCONNECTED,
+        lastVerifiedAt: null,
+      })
+      .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, row.id)));
+    await tx.insert(auditLog).values({
+      workspaceId,
+      actorKind: "user",
+      actorUserId,
+      action: "channel_account.gmail_disconnected",
+      entity: "channel_account",
+      entityId: row.id,
+    });
+    return { ok: true, refreshToken };
+  });
+}
+
+export type GmailReplyPasswordResult =
+  { ok: true } | { ok: false; error: "no_gmail" | "credentials_unreadable" };
+
+/**
+ * Turns reply detection on for a connected Gmail with an app password
+ * (IMAP, imap.gmail.com), or off with null. `gmail.send` cannot read mail, and
+ * LinkTrack never asks Google for a read scope.
+ */
+export async function saveGmailReplyPassword(
+  workspaceId: string,
+  actorUserId: string,
+  appPassword: string | null,
+): Promise<GmailReplyPasswordResult> {
+  return db().transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        id: channelAccount.id,
+        fromEmail: channelAccount.fromEmail,
+        credentialsEncrypted: channelAccount.credentialsEncrypted,
+      })
+      .from(channelAccount)
+      .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.type, "gmail_api")))
+      .orderBy(asc(channelAccount.createdAt), asc(channelAccount.id))
+      .limit(1)
+      .for("update");
+    if (!row) return { ok: false, error: "no_gmail" };
+    let stored: GmailStoredCredentials;
+    try {
+      stored = readGmailCredentials(row.credentialsEncrypted);
+    } catch (error) {
+      if (error instanceof DecryptionError) return { ok: false, error: "credentials_unreadable" };
+      throw error;
+    }
+    if (stored.gmailRefreshToken === undefined) return { ok: false, error: "no_gmail" };
+    const credentials: GmailStoredCredentials = { gmailRefreshToken: stored.gmailRefreshToken };
+    if (appPassword !== null) credentials.imapPassword = appPassword;
+    await tx
+      .update(channelAccount)
+      .set({
+        // A new password may belong to another mailbox state: sync starts over.
+        ...noImap,
+        ...(appPassword === null
+          ? {}
+          : {
+              imapHost: GMAIL_IMAP.host,
+              imapPort: GMAIL_IMAP.port,
+              imapSecurity: GMAIL_IMAP.security,
+              imapUsername: row.fromEmail,
+            }),
+        credentialsEncrypted: encrypt("credentials", JSON.stringify(credentials)),
+      })
+      .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, row.id)));
+    await tx.insert(auditLog).values({
+      workspaceId,
+      actorKind: "user",
+      actorUserId,
+      action: appPassword === null ? "channel_account.replies_off" : "channel_account.replies_on",
+      entity: "channel_account",
+      entityId: row.id,
+    });
+    return { ok: true };
+  });
 }

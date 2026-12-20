@@ -8,7 +8,6 @@ import {
   MAILPIT_SMTP_PORT,
   waitForMessage,
 } from "@tests/support/mailpit";
-import { EmailSmtpAdapter } from "@/server/channels/email-smtp";
 import type { OutgoingMessage, SendOutcome } from "@/server/channels/types";
 import { encrypt } from "@/server/crypto/encryption";
 import { hashListenToken } from "@/server/crypto/tokens";
@@ -43,6 +42,7 @@ import { suspendUser, unsuspendUser } from "./admin-users";
 import { openListenLink } from "./listening";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
 import { findNotContactable, recordOptOut } from "./suppression";
+import { emailAdapterFor } from "./email-adapters";
 import { sendNextEmail, type SendingDeps } from "./sending";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9). No mail
@@ -590,7 +590,7 @@ describe("sending approved email", () => {
       now: () => new Date(),
       random: () => 0,
       appUrl: APP_URL,
-      adapterFor: (account) => new EmailSmtpAdapter(account),
+      adapterFor: (account) => emailAdapterFor(account),
     });
     expect(result).toMatchObject({ kind: "sent" });
     const caught = await waitForMessage(`to:"${recipient?.toAddress}"`);
@@ -623,7 +623,7 @@ describe("sending approved email", () => {
         now: () => new Date(),
         random: () => 0,
         appUrl: APP_URL,
-        adapterFor: (account) => new EmailSmtpAdapter(account),
+        adapterFor: (account) => emailAdapterFor(account),
       }),
     ).toMatchObject({ kind: "sent" });
     const caught = await waitForMessage(`message-id:"${recipient?.messageId}@example.com"`);

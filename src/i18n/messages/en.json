@@ -2426,7 +2426,8 @@
       "footerOff": "Campaign emails will have no opt-out line. Turn it back on in Email settings.",
       "privateLinkPlaceholder": "[a private opt-out link for each recipient]",
       "headerEnabled": "The optional one-click header is enabled for campaign emails; test messages do not include campaign headers.",
-      "headerDisabled": "The one-click header is off. Campaign emails still include the visible opt-out link above."
+      "headerDisabled": "The one-click header is off. Campaign emails still include the visible opt-out link above.",
+      "bodyGmail": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through your Gmail as {fromName} ({fromEmail}).\n\nThere is nothing else to do. You can delete this message."
     },
     "guided": {
       "fromName": "Your name",
@@ -2470,7 +2471,10 @@
       "connecting": "Connecting…",
       "advanced": "Use other email settings (advanced)",
       "backToGuided": "Back to simple setup",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "otherWays": "Other ways to connect (iCloud, Yahoo, or an app password)",
+      "backToGmail": "Back to Connect Gmail",
+      "gmailDisconnected": "Gmail is disconnected. Emails waiting to go out stay queued until you connect again."
     },
     "connected": {
       "state": {
@@ -2535,6 +2539,65 @@
         "notOwner": "Only the workspace owner can turn the daily digest on or off.",
         "unavailable": "This instance has no email set up for digests, so the daily digest is not available.",
         "notFound": "Your workspace was not found. Reload the page and try again."
+      }
+    },
+    "gmail": {
+      "heading": "Connect Gmail",
+      "recommended": "Recommended",
+      "intro": "The easiest way: one button, then Google asks if LinkTrack may send email from your Gmail. No password to copy.",
+      "promise": "LinkTrack can only send. It can't read your email.",
+      "fromName": "Your name",
+      "fromNameHint": "People see this next to your address, so use your artist name.",
+      "connect": "Connect Gmail",
+      "connecting": "Opening Google…",
+      "reconnect": "Connect Gmail again",
+      "useAppPassword": "Use an app password instead",
+      "through": "Sent through your Gmail, connected with Google.",
+      "repliesOff": "Replies and bounced emails are not picked up: mark replies by hand. To have LinkTrack spot them, add an app password below.",
+      "problemHint": "Google no longer lets LinkTrack send from this Gmail. Connect Gmail again to keep sending.",
+      "notices": {
+        "connected": "Gmail is connected. Send yourself a test email to see it work.",
+        "disconnected": "Gmail is disconnected, and Google has forgotten LinkTrack's permission.",
+        "off": "Connect Gmail is not available on this site. Use another way below.",
+        "cancelled": "You stopped on Google's page, so nothing was connected.",
+        "expired": "That took too long or was started in another browser. Try Connect Gmail again.",
+        "mismatch": "That answer from Google did not match this sign-in. Try Connect Gmail again.",
+        "scope_missing": "Google did not give permission to send. Try again and tick the box that lets LinkTrack send email.",
+        "no_refresh_token": "Google did not give lasting access. Try Connect Gmail again.",
+        "email_unconfirmed": "Google did not confirm the Gmail address. Try again, or use another way below.",
+        "failed": "Gmail could not be connected. Try again in a minute."
+      },
+      "errors": {
+        "gmailOff": "Connect Gmail is not available on this site.",
+        "required": "Enter your name.",
+        "tooLong": "Use 100 characters or fewer."
+      },
+      "replies": {
+        "heading": "Spot replies automatically (optional)",
+        "why": "Connecting with Google only lets LinkTrack send. To notice replies and bounced emails, LinkTrack needs an app password for reading your inbox.",
+        "step1": "Make sure 2-Step Verification is on for your Google Account.",
+        "step2": "Open Google's app password page, type LinkTrack as the name and click Create.",
+        "step3": "Paste the 16-letter password here.",
+        "openPage": "Open Google's app password page",
+        "appPassword": "App password",
+        "save": "Turn on reply spotting",
+        "saving": "Saving…",
+        "on": "Replies and bounced emails are picked up for you.",
+        "turnOff": "Turn off reply spotting",
+        "saved": "Saved.",
+        "errors": {
+          "required": "Paste the app password.",
+          "tooLong": "That is too long for an app password.",
+          "credentialsUnreadable": "The saved connection can no longer be read. Connect Gmail again.",
+          "noAccount": "Connect Gmail first."
+        }
+      },
+      "disconnect": {
+        "button": "Disconnect Gmail",
+        "working": "Disconnecting…",
+        "hint": "LinkTrack stops sending and Google forgets the permission. Emails waiting to go out stay queued.",
+        "notRevoked": "Disconnected here, but Google could not be reached to remove the permission. Remove LinkTrack at myaccount.google.com/permissions.",
+        "noGmail": "There is no connected Gmail."
       }
     }
   },

@@ -57,7 +57,7 @@ async function workspaceWithMailpit(imap?: Record<string, string>) {
 const compose = (account: {
   fromName: string;
   fromEmail: string;
-  host: string;
+  host: string | null;
   listUnsubscribeHeader: boolean;
   optOutLine: string | null;
 }) => ({

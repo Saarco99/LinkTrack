@@ -13,7 +13,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { timestamps, workspaceIdColumn } from "./columns";
 
-export const channelAccountType = pgEnum("channel_account_type", ["smtp_imap"]);
+// `gmail_api` sends through the Gmail API after "Connect Gmail"; it has no
+// SMTP settings, and IMAP only when the artist adds an app password for replies.
+export const channelAccountType = pgEnum("channel_account_type", ["smtp_imap", "gmail_api"]);
 // `none` is for local test servers such as Mailpit, which speak no TLS. The
 // settings page warns against it for real accounts.
 export const connectionSecurity = pgEnum("connection_security", ["tls", "starttls", "none"]);
@@ -28,10 +30,11 @@ export const channelAccount = pgTable(
     label: text().notNull(),
     fromName: text().notNull(),
     fromEmail: text().notNull(),
-    smtpHost: text().notNull(),
-    smtpPort: integer().notNull(),
-    smtpSecurity: connectionSecurity().notNull(),
-    smtpUsername: text().notNull(),
+    // Required for `smtp_imap` (see the check below), empty for `gmail_api`.
+    smtpHost: text(),
+    smtpPort: integer(),
+    smtpSecurity: connectionSecurity(),
+    smtpUsername: text(),
     // IMAP is optional: without it, reply detection is off and replies are
     // logged by hand.
     imapHost: text(),
@@ -39,7 +42,10 @@ export const channelAccount = pgTable(
     imapSecurity: connectionSecurity(),
     imapUsername: text(),
     imapMailbox: text(),
-    /** Encrypted JSON with the SMTP and IMAP passwords. Never sent to the client. */
+    /**
+     * Encrypted JSON with the SMTP and IMAP passwords, or the Gmail refresh
+     * token and the optional IMAP app password. Never sent to the client.
+     */
     credentialsEncrypted: text().notNull(),
     dailyCap: integer().notNull().default(50),
     paceMinSeconds: integer().notNull().default(30),
@@ -63,6 +69,10 @@ export const channelAccount = pgTable(
     check(
       "channel_account_pace_check",
       sql`${table.paceMinSeconds} >= 0 and ${table.paceMaxSeconds} >= ${table.paceMinSeconds}`,
+    ),
+    check(
+      "channel_account_smtp_complete_check",
+      sql`${table.type} <> 'smtp_imap' or num_nulls(${table.smtpHost}, ${table.smtpPort}, ${table.smtpSecurity}, ${table.smtpUsername}) = 0`,
     ),
     check(
       "channel_account_imap_complete_check",

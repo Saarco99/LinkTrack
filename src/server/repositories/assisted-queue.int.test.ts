@@ -8,7 +8,7 @@ import {
   MAILPIT_SMTP_PORT,
   waitForMessage,
 } from "@tests/support/mailpit";
-import { EmailSmtpAdapter } from "@/server/channels/email-smtp";
+import { emailAdapterFor } from "@/server/services/email-adapters";
 import { encrypt } from "@/server/crypto/encryption";
 import { hashListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
@@ -26,7 +26,7 @@ import {
 } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { copyAssistedMessage } from "@/server/services/assisted-queue";
-import { sendNextEmail } from "@/server/services/sending";
+import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
 import { recordOptOut } from "@/server/services/suppression";
 import { saveArtistProfile } from "./artist-profile";
 import {
@@ -196,12 +196,11 @@ describe("assisted queue", () => {
       .update(channelAccount)
       .set({ smtpHost: MAILPIT_SMTP_HOST, smtpPort: MAILPIT_SMTP_PORT, smtpSecurity: "none" })
       .where(eq(channelAccount.id, accountId));
-    const deps = {
+    const deps: SendingDeps = {
       now: () => new Date(),
       random: () => 0,
       appUrl: APP_URL,
-      adapterFor: (account: ConstructorParameters<typeof EmailSmtpAdapter>[0]) =>
-        new EmailSmtpAdapter(account),
+      adapterFor: (account) => emailAdapterFor(account),
     };
 
     expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
@@ -331,8 +330,7 @@ describe("assisted queue", () => {
         now: () => new Date(),
         random: () => 0,
         appUrl: APP_URL,
-        adapterFor: (account: ConstructorParameters<typeof EmailSmtpAdapter>[0]) =>
-          new EmailSmtpAdapter(account),
+        adapterFor: (account) => emailAdapterFor(account),
       }),
     ).toMatchObject({ kind: "sent" });
     const caught = await waitForMessage(`to:"${address}"`);

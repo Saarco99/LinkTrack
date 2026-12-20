@@ -2,7 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { logger } from "@/lib/logger";
 import { checkImapConnection } from "@/server/channels/email-imap";
-import { checkSmtpConnection, EmailSmtpAdapter } from "@/server/channels/email-smtp";
+import { checkGmailAccess } from "@/server/channels/email-gmail";
+import { checkSmtpConnection } from "@/server/channels/email-smtp";
 import type { ConnectionCheck } from "@/server/channels/mail-failures";
 import type { OutgoingMessage, SendOutcome } from "@/server/channels/types";
 import { DecryptionError } from "@/server/crypto/encryption";
@@ -15,6 +16,7 @@ import {
   type EmailAccountCredentials,
 } from "@/server/repositories/channel-accounts";
 import { getWorkspaceOptOut } from "@/server/repositories/deliverability-settings";
+import { emailAdapterFor, gmailClient } from "./email-adapters";
 
 const log = logger.child({ component: "email-account" });
 
@@ -48,9 +50,25 @@ async function loadAccount(
   }
 }
 
+async function checkSending(account: EmailAccountCredentials): Promise<ConnectionCheck> {
+  if (account.method === "smtp") return checkSmtpConnection(account.smtp);
+  const client = gmailClient();
+  if (client === null) return "auth_failed";
+  return checkGmailAccess(
+    {
+      id: account.id,
+      fromName: account.fromName,
+      fromEmail: account.fromEmail,
+      refreshToken: account.gmail.refreshToken,
+    },
+    { client },
+  );
+}
+
 /**
- * Logs in to the saved SMTP server, and the IMAP server when one is set,
- * without sending anything. Both passing marks the account as verified.
+ * Logs in to the saved SMTP server (or, for a connected Gmail, asks Google
+ * for a fresh access token), and the IMAP server when one is set, without
+ * sending anything. Both passing marks the account as verified.
  */
 export async function testEmailAccountConnection(
   workspaceId: string,
@@ -59,7 +77,7 @@ export async function testEmailAccountConnection(
   if (!loaded.ok) return loaded;
   const { account } = loaded;
   const [smtp, imap] = await Promise.all([
-    checkSmtpConnection(account.smtp),
+    checkSending(account),
     account.imap ? checkImapConnection(account.imap) : Promise.resolve(null),
   ]);
   log.info("mail connection tested", { smtp, imap });
@@ -79,7 +97,8 @@ export async function sendTestEmail(
   compose: (account: {
     fromName: string;
     fromEmail: string;
-    host: string;
+    /** The SMTP server; null for a connected Gmail. */
+    host: string | null;
     listUnsubscribeHeader: boolean;
     /** Null when the artist turned the opt-out line off. */
     optOutLine: string | null;
@@ -102,13 +121,13 @@ export async function sendTestEmail(
   if (optOut === null) throw new Error("workspace opt-out wording is missing");
   const optOutLine = optOut.line;
 
-  const outcome = await new EmailSmtpAdapter(account).send({
+  const outcome = await emailAdapterFor(account).send({
     messageId: randomUUID(),
     to: { address: member.email, name: member.name },
     ...compose({
       fromName: account.fromName,
       fromEmail: account.fromEmail,
-      host: account.smtp.host,
+      host: account.method === "smtp" ? account.smtp.host : null,
       listUnsubscribeHeader: account.listUnsubscribeHeader,
       optOutLine,
     }),
@@ -119,6 +138,8 @@ export async function sendTestEmail(
     return { ok: false, error: "not_sent", outcome };
   }
   await recordTestEmail(workspaceId, member.userId, account.id);
+  // For a connected Gmail the test email is the check: it proves the grant.
+  if (account.method === "gmail") await markEmailAccountVerified(workspaceId, account.id);
   log.info("test email sent");
   return { ok: true };
 }

@@ -15,6 +15,7 @@ import {
   markEmailAccountVerified,
   recordTestEmail,
   saveEmailAccount,
+  type EmailAccountCredentials,
 } from "./channel-accounts";
 
 // Fictional values only (CLAUDE.md §9).
@@ -44,6 +45,10 @@ function input(
   stored: { smtp: boolean; imap: boolean } | null = null,
 ) {
   return emailAccountInputSchema(stored).parse(values);
+}
+
+function smtpPasswordOf(account: EmailAccountCredentials | null): string | undefined {
+  return account?.method === "smtp" ? account.smtp.password : undefined;
 }
 
 function without(values: Record<string, string>, ...names: string[]) {
@@ -173,7 +178,7 @@ describe("email account repository", () => {
     expect(await listEmailAccounts(workspaceId)).toHaveLength(1);
 
     await saved(workspaceId, actor, { ...without(form, "imapPassword"), smtpPassword: "new-one" });
-    expect((await getEmailAccountCredentials(workspaceId, id))?.smtp.password).toBe("new-one");
+    expect(smtpPasswordOf(await getEmailAccountCredentials(workspaceId, id))).toBe("new-one");
 
     const audit = await db()
       .select({ action: auditLog.action, meta: auditLog.meta })
@@ -243,7 +248,7 @@ describe("email account repository", () => {
       error: "credentials_unreadable",
     });
     expect(await saveEmailAccount(workspaceId, actor, input(form))).toMatchObject({ ok: true, id });
-    expect((await getEmailAccountCredentials(workspaceId, id))?.smtp.password).toBe(SMTP_PASSWORD);
+    expect(smtpPasswordOf(await getEmailAccountCredentials(workspaceId, id))).toBe(SMTP_PASSWORD);
   });
 
   it("creates one account even when two first saves race", async () => {

@@ -2,8 +2,10 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { keyring, type Keyring } from "./keyring";
 
 /** What a value is encrypted for. Each purpose has its own derived key. */
+// `oauth-state` protects the short-lived "Connect Gmail" cookie; it is never stored,
+// so key rotation has nothing to re-encrypt for it.
 export type EncryptionPurpose =
-  "credentials" | "asset-url" | "suppression" | "watermark-key" | "billing";
+  "credentials" | "asset-url" | "suppression" | "watermark-key" | "billing" | "oauth-state";
 
 const FORMAT_VERSION = "v1";
 const IV_BYTES = 12;

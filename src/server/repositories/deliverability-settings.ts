@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { auditLog, channelAccount, workspace } from "@/server/db/schema";
+import { EMAIL_ACCOUNT_TYPES } from "./channel-accounts";
 import {
   optOutLineToStore,
   type DeliverabilitySettings,
@@ -40,7 +41,12 @@ export async function saveDeliverabilitySettings(
     const [account] = await tx
       .select({ id: channelAccount.id })
       .from(channelAccount)
-      .where(and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.type, "smtp_imap")))
+      .where(
+        and(
+          eq(channelAccount.workspaceId, workspaceId),
+          inArray(channelAccount.type, EMAIL_ACCOUNT_TYPES),
+        ),
+      )
       .orderBy(asc(channelAccount.createdAt), asc(channelAccount.id))
       .limit(1)
       .for("update");

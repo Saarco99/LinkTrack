@@ -1,7 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { z } from "zod";
+import { env } from "@/lib/env";
 import { getTranslations } from "next-intl/server";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import type { ConnectionCheck } from "@/server/channels/mail-failures";
@@ -22,7 +25,23 @@ import {
   UNSUBSCRIBE_URL_PLACEHOLDER,
 } from "@/server/domain/deliverability-settings";
 import { decideDailyDigestChange, type DailyDigestChangeError } from "@/server/domain/daily-digest";
-import { getEmailAccount, saveEmailAccount } from "@/server/repositories/channel-accounts";
+import {
+  getEmailAccount,
+  saveEmailAccount,
+  saveGmailReplyPassword,
+} from "@/server/repositories/channel-accounts";
+import { normalizeSingleLineText } from "@/server/domain/contacts/normalize";
+import { gmailClient } from "@/server/services/email-adapters";
+import {
+  beginGmailConnect,
+  disconnectGmail,
+  GMAIL_CALLBACK_PATH,
+  GMAIL_STATE_COOKIE,
+  GMAIL_STATE_MAX_AGE_SECONDS,
+  gmailConnectEnabled,
+  gmailRedirectUri,
+  revokeReplacedGmail,
+} from "@/server/services/gmail-connect";
 import {
   sendTestEmail,
   testEmailAccountConnection,
@@ -46,7 +65,11 @@ export async function saveEmailAccountAction(
     const password = formData.get(name);
     if (typeof password === "string" && password !== "") input[name] = password;
   }
-  const stored = existing && { smtp: true, imap: existing.imap !== null };
+  // A connected Gmail has no SMTP password to keep.
+  const stored = existing && {
+    smtp: existing.method === "smtp",
+    imap: existing.imap !== null,
+  };
   const parsed = emailAccountInputSchema(stored).safeParse(input);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   const result = await saveEmailAccount(membership.workspaceId, user.id, parsed.data);
@@ -58,6 +81,7 @@ export async function saveEmailAccountAction(
       formError: result.error === "credentials_unreadable" ? "credentialsUnreadable" : "required",
     };
   }
+  await revokeReplacedGmail(result.replacedGmailToken);
   // The page shows the saved account as a card, with the checks next to it.
   redirect("/settings/email");
 }
@@ -91,7 +115,10 @@ export async function saveGuidedEmailAccountAction(
   });
   // A stored password is reused only while the address stays the same.
   const sameAddress = existing?.fromEmail === fields.fromEmail;
-  const stored = existing && sameAddress ? { smtp: true, imap: existing.imap !== null } : null;
+  const stored =
+    existing && sameAddress
+      ? { smtp: existing.method === "smtp", imap: existing.imap !== null }
+      : null;
   const parsed = emailAccountInputSchema(stored).safeParse(fields);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -115,8 +142,101 @@ export async function saveGuidedEmailAccountAction(
       formError: result.error === "credentials_unreadable" ? undefined : "generic",
     };
   }
+  await revokeReplacedGmail(result.replacedGmailToken);
   // The page shows the saved account as a card, with the checks next to it.
   redirect("/settings/email");
+}
+
+const gmailNameSchema = z
+  .string({ error: "required" })
+  .max(100, { error: "tooLong" })
+  .transform(normalizeSingleLineText)
+  .pipe(z.string().min(1, { error: "required" }));
+
+/**
+ * "Connect Gmail": keeps the state and PKCE verifier in a short-lived,
+ * encrypted, HttpOnly cookie scoped to the callback, then sends the artist
+ * to Google. SameSite=Lax, because Google's redirect back is a top-level GET.
+ */
+export async function startGmailConnectAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, membership } = await requireMember();
+  const { values, input } = readForm(formData, ["fromName"] as const);
+  const client = gmailClient();
+  if (!gmailConnectEnabled() || client === null) {
+    return { status: "error", values, fieldErrors: {}, formError: "gmailOff" };
+  }
+  const name = gmailNameSchema.safeParse(input.fromName);
+  if (!name.success) {
+    return {
+      status: "error",
+      values,
+      fieldErrors: { fromName: name.error.issues[0]?.message ?? "required" },
+    };
+  }
+  const start = beginGmailConnect(client, {
+    workspaceId: membership.workspaceId,
+    userId: user.id,
+    fromName: name.data,
+    redirectUri: gmailRedirectUri(),
+  });
+  (await cookies()).set(GMAIL_STATE_COOKIE, start.cookie, {
+    httpOnly: true,
+    secure: env().APP_URL.startsWith("https:"),
+    sameSite: "lax",
+    path: GMAIL_CALLBACK_PATH,
+    maxAge: GMAIL_STATE_MAX_AGE_SECONDS,
+  });
+  redirect(start.url);
+}
+
+export type GmailDisconnectState =
+  | { status: "idle" }
+  | { status: "error"; error: "no_gmail" }
+  /** Deleted here, but Google could not be told: the artist can remove it there. */
+  | { status: "not_revoked" };
+
+export async function disconnectGmailAction(): Promise<GmailDisconnectState> {
+  const { user, membership } = await requireMember();
+  const result = await disconnectGmail(membership.workspaceId, user.id);
+  if (!result.ok) return { status: "error", error: result.error };
+  if (!result.revokedAtGoogle) return { status: "not_revoked" };
+  redirect("/settings/email?gmail=disconnected");
+}
+
+/** Reply detection for a connected Gmail: an app password for IMAP, or off. */
+export async function saveGmailRepliesAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, membership } = await requireMember();
+  const turnOff = formData.get("intent") === "off";
+  const raw = formData.get("appPassword");
+  // Google shows app passwords in groups of four; the spaces are not part of it.
+  const appPassword = typeof raw === "string" ? raw.replace(/\s+/g, "") : "";
+  if (!turnOff && appPassword === "") {
+    return { status: "error", values: {}, fieldErrors: { appPassword: "required" } };
+  }
+  if (appPassword.length > 500) {
+    return { status: "error", values: {}, fieldErrors: { appPassword: "tooLong" } };
+  }
+  const result = await saveGmailReplyPassword(
+    membership.workspaceId,
+    user.id,
+    turnOff ? null : appPassword,
+  );
+  if (!result.ok) {
+    return {
+      status: "error",
+      values: {},
+      fieldErrors: {},
+      formError: result.error === "credentials_unreadable" ? "credentialsUnreadable" : "noAccount",
+    };
+  }
+  refresh();
+  return { status: "saved" };
 }
 
 export type ConnectionTestState =
@@ -148,12 +268,18 @@ export async function sendTestEmailAction(): Promise<TestEmailState> {
     (account) => ({
       subject: t("subject"),
       body: [
-        t("body", {
-          name: user.name,
-          host: account.host,
-          fromName: account.fromName,
-          fromEmail: account.fromEmail,
-        }),
+        account.host === null
+          ? t("bodyGmail", {
+              name: user.name,
+              fromName: account.fromName,
+              fromEmail: account.fromEmail,
+            })
+          : t("body", {
+              name: user.name,
+              host: account.host,
+              fromName: account.fromName,
+              fromEmail: account.fromEmail,
+            }),
         account.optOutLine === null
           ? t("footerOff")
           : t("footerPreview", {

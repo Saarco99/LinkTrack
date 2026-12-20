@@ -9,7 +9,19 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { detectProvider, presetOf, type GuidedProvider } from "@/server/domain/email-providers";
-import { getEmailAccount, type EmailAccountView } from "@/server/repositories/channel-accounts";
+import {
+  getEmailAccount,
+  GMAIL_DISCONNECTED,
+  type EmailAccountView,
+} from "@/server/repositories/channel-accounts";
+import { gmailConnectEnabled } from "@/server/services/gmail-connect";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  GmailConnectCard,
+  GmailDisconnectButton,
+  GmailReconnectButton,
+  GmailRepliesForm,
+} from "./gmail-connect";
 import { AccountChecks } from "./account-checks";
 import { EmailAccountForm, type EmailAccountFormValues } from "./email-account-form";
 import { GuidedEmailForm } from "./guided-email-form";
@@ -49,10 +61,10 @@ function formValues(account: EmailAccountView | null): EmailAccountFormValues {
   return {
     fromName: account?.fromName ?? "",
     fromEmail: account?.fromEmail ?? "",
-    smtpHost: account?.smtp.host ?? "",
-    smtpPort: String(account?.smtp.port ?? defaults.smtpPort),
-    smtpSecurity: account?.smtp.security ?? defaults.smtpSecurity,
-    smtpUsername: account?.smtp.username ?? "",
+    smtpHost: account?.smtp?.host ?? "",
+    smtpPort: String(account?.smtp?.port ?? defaults.smtpPort),
+    smtpSecurity: account?.smtp?.security ?? defaults.smtpSecurity,
+    smtpUsername: account?.smtp?.username ?? "",
     imapHost: account?.imap?.host ?? "",
     imapPort: account?.imap?.port.toString() ?? "",
     imapSecurity: account?.imap?.security ?? defaults.imapSecurity,
@@ -79,13 +91,21 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
   const digestSettings = systemMailEnabled() ? (
     <DailyDigestSettings enabled={dailyDigestEnabled} canChange={membership.role === "owner"} />
   ) : null;
-  const preset = account ? presetOf(account.smtp) : null;
+  const preset = account?.smtp ? presetOf(account.smtp) : null;
   const setup = typeof params.setup === "string" ? params.setup : null;
+  const gmailOn = gmailConnectEnabled();
+  const notice = <GmailNotice outcome={params.gmail} />;
+  // After "Disconnect" the account waits, but the page starts over.
+  const disconnected =
+    account?.method === "gmail" &&
+    account.status === "paused" &&
+    account.lastError === GMAIL_DISCONNECTED;
   // A saved account shows as a card until the artist chooses to change it.
-  if (account && setup === null) {
+  if (account && !disconnected && setup === null) {
     if (optOut === null) throw new Error("workspace opt-out wording is missing");
     return (
       <>
+        {notice}
         <ConnectedEmail
           account={account}
           provider={preset}
@@ -96,16 +116,35 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
       </>
     );
   }
+  // One button first, when the site offers it; app passwords are "other ways".
+  if (gmailOn && setup === null) {
+    return (
+      <>
+        {notice}
+        {disconnected ? (
+          <p className="max-w-xl text-sm text-muted-foreground">{t("gmailDisconnected")}</p>
+        ) : null}
+        <GmailConnectCard defaultName={account?.fromName ?? user.name} />
+        <Link
+          href="/settings/email?setup=guided"
+          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {t("otherWays")}
+        </Link>
+        {digestSettings}
+      </>
+    );
+  }
   // The simple setup unless asked for, or the saved account uses custom servers.
   const advanced =
-    setup === "advanced" || (setup !== "guided" && account !== null && preset === null);
+    setup === "advanced" || (setup !== "guided" && account?.method === "smtp" && preset === null);
   const detected = detectProvider(user.email);
   if (advanced) {
     return (
       <>
         <EmailAccountForm
           initial={formValues(account)}
-          stored={account && { smtp: true, imap: account.imap !== null }}
+          stored={account && { smtp: account.method === "smtp", imap: account.imap !== null }}
         />
         <div className="flex flex-wrap items-center gap-4">
           {account ? (
@@ -126,17 +165,53 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
   }
   return (
     <>
+      {notice}
       <GuidedEmailForm
         initial={{
           provider: preset ?? (detected && detected !== "outlook" ? detected : ""),
           fromName: account?.fromName ?? user.name,
           fromEmail: account?.fromEmail ?? user.email,
         }}
-        passwordSaved={account !== null}
-        canCancel={account !== null}
+        passwordSaved={account?.method === "smtp"}
+        canCancel={account !== null && !disconnected}
       />
+      {gmailOn ? (
+        <Link
+          href="/settings/email"
+          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {t("backToGmail")}
+        </Link>
+      ) : null}
       {digestSettings}
     </>
+  );
+}
+
+const GMAIL_NOTICES = [
+  "connected",
+  "disconnected",
+  "off",
+  "cancelled",
+  "expired",
+  "mismatch",
+  "scope_missing",
+  "no_refresh_token",
+  "email_unconfirmed",
+  "failed",
+] as const;
+type GmailNoticeCode = (typeof GMAIL_NOTICES)[number];
+
+/** What happened on Google's page, after it sent the artist back. */
+async function GmailNotice({ outcome }: { outcome: string | string[] | undefined }) {
+  const t = await getTranslations("emailAccount.gmail.notices");
+  const code = GMAIL_NOTICES.find((known) => known === outcome) as GmailNoticeCode | undefined;
+  if (code === undefined) return null;
+  const good = code === "connected" || code === "disconnected";
+  return (
+    <Alert variant={good ? "default" : "destructive"} className="max-w-xl" role="status">
+      <AlertDescription>{t(code)}</AlertDescription>
+    </Alert>
   );
 }
 
@@ -154,6 +229,12 @@ async function ConnectedEmail({
   const t = await getTranslations("emailAccount");
   const state =
     account.status === "error" ? "problem" : account.lastVerifiedAt ? "connected" : "untested";
+  const gmail = account.method === "gmail";
+  // Google withdrew the permission: only connecting again helps.
+  const needsReconnect =
+    gmail &&
+    state === "problem" &&
+    (account.lastError === "access_revoked" || account.lastError === "auth_failed");
   return (
     <section
       aria-labelledby="connected-heading"
@@ -187,25 +268,36 @@ async function ConnectedEmail({
             {t("connected.sender", { name: account.fromName, email: account.fromEmail })}
           </p>
           <p className="text-sm text-muted-foreground">
-            {provider
-              ? t("connected.through", { service: t(`guided.providers.${provider}`) })
-              : t("connected.through", { service: account.smtp.host })}{" "}
-            {account.imap ? t("connected.repliesOn") : t("connected.repliesOff")}
+            {gmail
+              ? t("gmail.through")
+              : provider
+                ? t("connected.through", { service: t(`guided.providers.${provider}`) })
+                : t("connected.through", { service: account.smtp?.host ?? "" })}{" "}
+            {account.imap
+              ? t("connected.repliesOn")
+              : gmail
+                ? t("gmail.repliesOff")
+                : t("connected.repliesOff")}
           </p>
-          <p className="text-sm text-muted-foreground">{t(`connected.hint.${state}`)}</p>
+          <p className="text-sm text-muted-foreground">
+            {needsReconnect ? t("gmail.problemHint") : t(`connected.hint.${state}`)}
+          </p>
         </div>
       </div>
-      <AccountChecks ownAddress={ownAddress} />
+      {needsReconnect ? <GmailReconnectButton fromName={account.fromName} /> : null}
+      <AccountChecks ownAddress={ownAddress} connectionTest={!gmail} />
+      {gmail ? <GmailRepliesForm repliesOn={account.imap !== null} /> : null}
       <DeliverabilitySettingsForm
         account={account}
         optOutLine={optOut.wording}
         optOutLineEnabled={optOut.enabled}
       />
+      {gmail ? <GmailDisconnectButton /> : null}
       <Link
-        href="/settings/email?setup=edit"
+        href={gmail ? "/settings/email?setup=guided" : "/settings/email?setup=edit"}
         className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
-        {t("connected.change")}
+        {gmail ? t("gmail.useAppPassword") : t("connected.change")}
       </Link>
     </section>
   );
