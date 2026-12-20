@@ -2299,7 +2299,7 @@
       "unencryptedWarning": "Without encryption, your password and every message cross the network in plain text. Use this only for a test server on your own machine, such as Mailpit.",
       "passwordHint": "Use an app password if your provider offers one.",
       "passwordSaved": "Saved. Leave blank to keep it.",
-      "dailyCapHint": "Between {min} and {max}. Providers block accounts that send too much.",
+      "dailyCapHint": "LinkTrack starts at 50; you can choose {min} to {max}. Gmail allows about 500 a day. Above 100 to people who don't know you, your account is more likely to be blocked.",
       "paceHint": "Each gap is picked at random between the shortest and the longest ({min} to {max} seconds).",
       "save": "Save email account",
       "saving": "Saving…"
@@ -2732,10 +2732,10 @@
       "limits": {
         "title": "How many emails can you send?",
         "points": [
-          "A personal Gmail account can send about 500 emails in 24 hours. Other providers have their own limits.",
-          "LinkTrack starts much lower: at most 50 emails in 24 hours, with a pause of 30 to 90 seconds between them. That protects your account and looks like normal, personal mail.",
-          "Longer list? The rest waits and goes out by itself when there is room again.",
-          "You can change the numbers under Sending pace in the advanced settings. Staying low is safer."
+          "The 50 a day you see is LinkTrack's own starting number, not Gmail's. A personal Gmail account can send about 500 emails in 24 hours. Other providers have their own limits.",
+          "To send more: open Settings, then Email, press Change email settings, find Sending pace, change Emails per 24 hours and save. It counts from then on.",
+          "How high is safe? Up to about 100 a day to people who don't know you. More is possible, up to Gmail's limit, but if people mark you as spam, Google can stop your account from sending. The inbox check warns you above 100 on Gmail.",
+          "Longer list? The rest waits and goes out by itself when there is room again, with a pause of 30 to 90 seconds between emails."
         ]
       },
       "problems": {
