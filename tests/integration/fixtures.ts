@@ -33,6 +33,7 @@ import {
   releaseTrack,
   reply,
   supportEntry,
+  supportTicket,
   suppression,
   track,
   trackAsset,
@@ -306,6 +307,9 @@ export async function createFullTree(workspaceId: string) {
     .insert(workspaceTrafficDaily)
     .values({ workspaceId, day: "2026-12-18", bytesServed: 1 });
   await createSubscription(workspaceId, { plan: "pro", status: "active" });
+  await database
+    .insert(supportTicket)
+    .values({ workspaceId, userId: ownerId, message: "The player stops after one minute." });
   await database
     .insert(workspacePlanGrant)
     .values({ workspaceId, plan: "pro", note: "Beta tester" });
