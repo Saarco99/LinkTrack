@@ -167,12 +167,13 @@ describe("Basic storage across accounts with the same mailbox", () => {
     const paid = await artist(`${name}@gmail.com`);
     const free = await artist(`${name}+free@gmail.com`);
     await createSubscription(paid, { plan: "pro", status: "active" });
-    await store(paid, GB * 1.5);
+    // Under 1 GB: tests running alongside count workspaces above a 1 GB Pro limit.
+    await store(paid, GB * 0.75);
     await store(free, GB / 2);
 
     expect(await storageUsage(free, now, true)).toMatchObject({ elsewhereBytes: 0 });
     expect(await storageUsage(paid, now, true)).toEqual({
-      usedBytes: GB * 1.5,
+      usedBytes: GB * 0.75,
       elsewhereBytes: 0,
       limitBytes: 10 * GB,
     });
