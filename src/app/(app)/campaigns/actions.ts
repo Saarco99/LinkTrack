@@ -40,6 +40,7 @@ import {
   type OpenStep,
   type StepNotice,
 } from "@/server/domain/campaign-steps";
+import { normalizeListName } from "@/server/domain/contacts/lists";
 import { listReleaseChoices } from "@/server/repositories/releases";
 import { COPY_RECIPIENTS, rerunNoticeParams } from "@/server/domain/campaign-rerun";
 import { sendMessageToSelf } from "@/server/services/message-self-test";
@@ -75,7 +76,10 @@ export async function createCampaignAction(
   if (!created.ok) {
     return { status: "error", values, fieldErrors: { [created.field]: "invalidChoice" } };
   }
-  redirect(stepUrl(created.id, "recipients", { kind: "created" }));
+  // Started from a list: the people step opens filtered to it.
+  const list = normalizeListName(String(formData.get("list") ?? ""));
+  const filter: Record<string, string> = list.ok ? { tag: list.name } : {};
+  redirect(stepUrl(created.id, "recipients", { kind: "created" }, filter));
 }
 
 const stepTargetSchema = z.enum(["stay", ...OPEN_STEPS]).catch("stay");

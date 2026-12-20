@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { requireMember } from "@/server/auth/session";
 import { subjectValue } from "@/server/domain/campaign-subject";
+import { normalizeListName } from "@/server/domain/contacts/lists";
 import { listReleaseChoices } from "@/server/repositories/releases";
 import { listAccountChoices, listTrackChoices } from "@/server/repositories/campaigns";
 import { trackLabel } from "../labels";
@@ -33,7 +34,7 @@ export default async function NewCampaignPage({ searchParams }: PageProps<"/camp
 }
 
 async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "searchParams">) {
-  const [{ send }, { membership }, t] = await Promise.all([
+  const [{ send, list }, { membership }, t] = await Promise.all([
     searchParams,
     requireMember(),
     getTranslations("campaigns"),
@@ -80,8 +81,11 @@ async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "
     value: subjectValue({ releaseId: release.id }),
     label: t("settings.releaseOption", { title: release.title, count: release.tracks }),
   }));
+  // Started from a list's page: the people step opens on that list.
+  const fromList = normalizeListName(typeof list === "string" ? list : "");
   return (
     <CampaignSettingsForm
+      list={fromList.ok ? fromList.name : null}
       tracks={trackOptions}
       releases={releaseOptions}
       selected={

@@ -15,6 +15,7 @@ import { StepBar, stepButtonClass } from "../step-bar";
 const DEFAULT_EXPIRY_DAYS = "30";
 
 export function CampaignSettingsForm({
+  list,
   tracks,
   releases,
   selected,
@@ -25,6 +26,8 @@ export function CampaignSettingsForm({
   /** Picked on the release's own page. */
   selected: string | null;
   accounts: SelectOption[];
+  /** Started from this contact list's page. */
+  list: string | null;
 }) {
   const t = useTranslations("campaigns.settings");
   const errorText = useErrorText();
@@ -46,6 +49,12 @@ export function CampaignSettingsForm({
     <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>
       <div className="flex max-w-xl flex-col gap-5">
         <FormError message={errorText(failed?.formError) ?? null} />
+        {list ? (
+          <p className="text-sm text-muted-foreground">
+            <input type="hidden" name="list" value={list} />
+            {t("fromList", { list })}
+          </p>
+        ) : null}
         <FormField
           id="name"
           label={t("name")}
