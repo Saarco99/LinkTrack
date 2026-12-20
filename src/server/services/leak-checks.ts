@@ -136,26 +136,31 @@ export async function startLeakCheck(
 }
 
 /**
- * Short marks first: they take seconds, and every copy made since 2026-12-20
- * has one unless the track could not carry it. Then the mark that runs from
- * start to end, which older copies have; the search that also finds a changed
- * speed comes last, because it takes about three times as long. Only a mark
- * stored for this workspace is a match.
+ * Three searches, the quickest first, until one names someone in this
+ * workspace. The mark that runs from start to end, which copies from before
+ * 2026-12-20 have, is read from a whole track in seconds. Short marks take
+ * from seconds to about a minute, as each place where a track fits is tried.
+ * Last, the search that also finds a changed speed, which takes about three
+ * times as long as the first. Only a stored mark is a match.
  */
 async function search(workspaceId: string, file: string, tool: MarkingTool): Promise<MarkMatch[]> {
   const key = await readWatermarkKey(workspaceId);
   // Nothing was ever marked here, so no file can carry this workspace's mark.
   if (key === null) return [];
-  const plans = await listMarkPlans(workspaceId);
-  const owners = await findShortMarks(
-    tool,
-    { input: file, key, plans, files: markedCopies() },
-    ({ trackId }, marks) => findShortMarkMatches(workspaceId, trackId, marks),
-  );
-  if (owners.length > 0) return owners;
-  for (const detectSpeed of [false, true]) {
-    const marks = await tool.find({ input: file, key, detectSpeed });
-    const matches = await findMarkMatches(workspaceId, marks);
+  const long = async (detectSpeed: boolean) =>
+    findMarkMatches(workspaceId, await tool.find({ input: file, key, detectSpeed }));
+  const searches = [
+    () => long(false),
+    async () =>
+      findShortMarks(
+        tool,
+        { input: file, key, plans: await listMarkPlans(workspaceId), files: markedCopies() },
+        ({ trackId }, marks) => findShortMarkMatches(workspaceId, trackId, marks),
+      ),
+    () => long(true),
+  ];
+  for (const next of searches) {
+    const matches = await next();
     if (matches.length > 0) return matches;
   }
   return [];

@@ -87,7 +87,7 @@ describe("checking a leaked file", () => {
     expect(await leftovers()).toEqual([]);
   });
 
-  it("finds the short mark of a whole track without the slower searches", async () => {
+  it("finds the short mark of a whole track before the slow search", async () => {
     const fixture = await trackFor(noiseWav(60, { sampleRate: 8000 }));
     const leaked = await downloadOf(fixture);
     expect(tool.added).toEqual([]);
@@ -96,7 +96,7 @@ describe("checking a leaked file", () => {
       state: "done",
       matches: [{ trackTitle: "Night Drive", recipientName: "Avery Quinn" }],
     });
-    expect(tool.searches).toEqual([]);
+    expect(tool.searches).toEqual([false]);
     expect(await leftovers()).toEqual([]);
   });
 
@@ -111,12 +111,14 @@ describe("checking a leaked file", () => {
     const key = await ensureWatermarkKey(fixture.workspaceId);
     const old = Buffer.from(master);
     old.write(`{{${key.slice(0, 8)}:${row?.mark}}}`, 64);
+    const before = tool.shortSearches;
     await start(fixture.workspaceId, old);
     expect(await resultOf(fixture.workspaceId)).toMatchObject({
       state: "done",
       matches: [{ recipientName: "Avery Quinn" }],
     });
     expect(tool.searches).toEqual([false]);
+    expect(tool.shortSearches).toBe(before);
   });
 
   it("names the right person and the right track of a release", async () => {
