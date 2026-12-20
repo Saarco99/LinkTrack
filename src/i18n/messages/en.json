@@ -57,7 +57,7 @@
     "capabilities": {
       "privateLinks": {
         "title": "A private link for every person",
-        "body": "Each DJ, producer or label gets their own listening page. Links expire, can be turned off any time, and downloads are off unless you allow them."
+        "body": "Each DJ, producer or label gets their own listening page, for one track or a whole EP. Links expire, can be turned off any time, and downloads are off unless you allow them."
       },
       "stats": {
         "title": "See who really listened",
@@ -140,14 +140,11 @@
         "intro": "LinkTrack sends your promos from your own email address, one at a time, so they arrive like a personal message from you. You only connect your email once.",
         "steps": [
           "Open Settings, then Email. Type your artist name and your email address, and pick where your email is: Gmail, iCloud Mail or Yahoo Mail.",
-          "Create an app password. It is a special password that lets LinkTrack send email for you without knowing your real password, and you can delete it at any time to disconnect. LinkTrack shows the steps for your provider, with a button that opens the right page.",
-          "Gmail: make sure 2-Step Verification is on for your Google Account, open Google’s app password page, type LinkTrack as the name and press Create. Copy the 16-letter password Google shows.",
-          "iCloud Mail: sign in to your Apple Account, open Sign-In and Security, then App-Specific Passwords, and create one called LinkTrack.",
-          "Yahoo Mail: open Yahoo’s account security page, choose Generate app password, type LinkTrack and press Generate.",
-          "Paste the app password into LinkTrack and press Connect email. Your password is stored encrypted and never shown again.",
+          "Create an app password. It is a separate password just for LinkTrack, so LinkTrack never sees your real one. The screen shows the steps and has a button that opens the right page.",
+          "Paste the app password and press Connect email. It is stored encrypted and never shown again.",
           "Press Send a test email. It goes to your own inbox, so you can check that everything works.",
-          "With this simple setup, LinkTrack also notices when someone replies to one of your promos.",
-          "Outlook and Hotmail addresses can’t be connected yet. For another provider, choose Use other email settings (advanced) and copy in the details your provider gives you."
+          "With this setup, LinkTrack also notices when someone replies to one of your promos.",
+          "Outlook and Hotmail addresses can’t be connected yet. For another provider, press Use other email settings (advanced)."
         ]
       },
       "tracks": {
@@ -162,6 +159,20 @@
           "Uploaded a WAV? LinkTrack makes a 320 kbps MP3 copy of it, and that is what people hear, because it uses less data. Downloads stay in the original format. The track page tells you once the copy is in use.",
           "To add a link instead, paste a SoundCloud track link or a Dropbox file link under Audio links. A Dropbox link can also be used for downloads.",
           "Good to know: uploaded files count toward your storage, shown under the upload box. A SoundCloud secret link can’t be taken back from one person, and Dropbox pauses a shared link for 24 hours if it is played too much in one day."
+        ]
+      },
+      "releases": {
+        "title": "Send an EP or album",
+        "intro": "A release puts 2 to 20 of your tracks together behind one private link.",
+        "steps": [
+          "Add the tracks to your library first, one by one.",
+          "Open Tracks, press Releases, then New release.",
+          "Type the Release title. Under Track to add, choose a track and press Add track. Do the same for each track.",
+          "Put them in the order they should play: drag them or use the arrows. Then press Create release.",
+          "Press Start a campaign. Sending works the same as for one track.",
+          "Each person gets one private link with all the tracks. They can say for every track whether they will play it, and leave one rating and comment for the whole release.",
+          "The campaign’s results show every track: who played it, how much they heard and whether they will play it.",
+          "You can still change a release after you sent it. People who have the link see the change as soon as you save."
         ]
       },
       "contacts": {
@@ -179,9 +190,9 @@
       },
       "campaign": {
         "title": "Create a campaign",
-        "intro": "A campaign sends one track to the people you pick.",
+        "intro": "A campaign sends one track, or one release, to the people you pick.",
         "steps": [
-          "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track and the email account to send from.",
+          "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from.",
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
           "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
@@ -229,7 +240,7 @@
         "intro": "Emails can arrive between 9 and 11 in the morning, where each person lives. This is off until you turn it on for a campaign.",
         "steps": [
           "First, open the person’s contact page. Under Time zone, type their city, pick it from the list and press Save changes.",
-          "On the campaign’s Review and approve step, tick Deliver in each person’s morning. You see the checkbox only when someone who gets an email has a time zone.",
+          "On the campaign’s last step, the review, tick Deliver in each person’s morning. You see the checkbox only when someone who gets an email has a time zone.",
           "Each message then shows about when it goes out, in your time and in theirs.",
           "You still approve every message yourself.",
           "People without a time zone get their email as soon as your sending pace allows.",
@@ -263,10 +274,10 @@
         "intro": "Send your next track to the same people, or the same track to new people, without starting over.",
         "steps": [
           "Open Campaigns and press Copy on the campaign. The same button is on the campaign’s own page.",
-          "Under Track, pick the track. Under Who gets it, choose The same people again or Pick other people.",
+          "Pick the track or release. Under Who gets it, choose The same people again or Pick other people.",
           "Press Continue, then Yes, make the copy.",
           "The copy keeps your message and link settings. Everyone gets a new private link.",
-          "On another track, a message you wrote for just one person is not copied. They get the shared message.",
+          "On another track or release, a message you wrote for just one person is not copied. They get the shared message.",
           "People who opted out or are marked do not contact are left out.",
           "The copy is a draft. Nothing is sent until you check the messages and approve them."
         ]
@@ -288,7 +299,7 @@
         "title": "See which parts people heard",
         "intro": "The listening heat map draws your track as bars. The brighter a part is, the more people heard it.",
         "steps": [
-          "Open a track and look for Where people listened. A campaign’s results have the same map for just that campaign.",
+          "Open a track and look for Where people listened. A campaign’s results have the same map for just that campaign. For a release, there is one for each track.",
           "The map appears once three people have listened. Until then, you see how many have.",
           "Point at a part, or tap it, to see its time and how many people heard it.",
           "A purple mark means someone played that part again.",
@@ -305,7 +316,7 @@
           "LinkTrack never guesses a play. The list holds only what you add.",
           "To share, go to Share a report on the same page. Press See what it shows to look at the report first.",
           "Choose how long the link works and press Make a link. Then press Copy link right away, because the link is shown only once.",
-          "The report shows how many people got the track, played it, listened to the end and rated it. It also shows where it was played, and quotes.",
+          "The report is about one track, not a whole release. It shows how many people got the track, played it, listened to the end and rated it. It also shows where it was played, and quotes.",
           "Names and quotes appear only for people who agreed to be credited. Everyone else is just a number.",
           "To stop a link, press Turn off beside it."
         ]
@@ -328,7 +339,7 @@
           "Found your track online? Download that file first. A whole track works best, and half of it sometimes does too. A short clip is often too short to hold the mark.",
           "Press Find the leak in the menu on the left. On a phone, it is on Home. The Tracks page has the button too.",
           "Drop the file there: WAV, MP3, FLAC or OGG. The check can take a few minutes, and the file is deleted afterwards.",
-          "If there is a match, you see whose copy it was and when it was first downloaded.",
+          "If there is a match, you see whose copy it was, which track, and when it was first downloaded.",
           "The mark names the copy, not the person who leaked it. The link may have been forwarded, so ask before you accuse.",
           "No mark found? The file may be a recording of the stream, which carries no mark. It may also be heavily edited, from before marks existed, or from outside LinkTrack.",
           "Stems in a ZIP archive, M4A and AAC files can’t be marked. The campaign page tells you when a download goes out without a mark."
@@ -366,7 +377,8 @@
           "If your storage is full, new uploads are refused, but everything you uploaded still plays. To make room, remove the audio from a track you no longer send."
         ]
       }
-    }
+    },
+    "emailHelp": "What SMTP is, and help for each email provider"
   },
   "features": {
     "metaTitle": "What LinkTrack can do",
@@ -477,6 +489,7 @@
         "title": "Built for artists, not agencies",
         "points": [
           "Look around with sample data before you add anything of your own.",
+          "Send an EP or album: 2 to 20 tracks behind one private link, with results for every track.",
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
           "Upload WAV or MP3 files. Listeners of a WAV hear a 320 kbps MP3 copy, and downloads stay in the original format.",
           "Import contacts from a CSV file, group them in lists and merge duplicates.",
@@ -2251,6 +2264,7 @@
   "emailAccount": {
     "title": "Email account",
     "description": "LinkTrack sends your promos from your own email address, one at a time, like you would. Your password is stored encrypted and never shown again.",
+    "setupHelp": "New to this? See how to connect your email, step by step",
     "form": {
       "senderHeading": "Sender",
       "fromNameHint": "Recipients see this name next to your address.",
@@ -2368,7 +2382,7 @@
         },
         "yahoo": {
           "step1": "Open Yahoo's account security page.",
-          "step2": "Choose Generate app password, type LinkTrack and click Generate.",
+          "step2": "Under External connections, choose Create app password, type LinkTrack and press Generate password.",
           "step3": "Copy the password Yahoo shows and paste it below."
         }
       },
@@ -2619,6 +2633,137 @@
       "dnsHeading": "About domain records",
       "dns": "The settings check looks for an SPF record at the sender domain, DMARC at _dmarc, and DKIM at a short list of common selectors. A missing result is not proof that no record exists: your provider may use another DKIM selector. Your email provider or domain host can give you the exact records to publish.",
       "lastWord": "No checklist can guarantee inbox placement. Send only to people who expect to hear from you, and honor every opt-out."
+    },
+    "emailSetup": {
+      "title": "Connect your email, step by step",
+      "intro": "LinkTrack sends your promos from your own email address. You connect it once, and it takes a few minutes. You don’t need to know anything technical.",
+      "backToGuide": "How to use LinkTrack",
+      "openSettings": "Open email settings",
+      "stepsLabel": "Steps",
+      "what": {
+        "title": "What is SMTP?",
+        "points": [
+          "SMTP is the way an app sends mail through your own mailbox. The mail app on your phone uses it too.",
+          "It means your promos leave from your own address, and answers come back to your own inbox.",
+          "With Gmail, iCloud Mail or Yahoo Mail, LinkTrack fills in the SMTP settings for you. You only need an app password."
+        ]
+      },
+      "start": {
+        "title": "Connect in five steps",
+        "steps": [
+          "In LinkTrack, open Settings, then Email. Already connected, and want to change it? Press Change email settings.",
+          "Type your artist name under Your name, and your address under Your email address.",
+          "Under Your email is with, pick Gmail, iCloud Mail or Yahoo Mail. Then make an app password, as shown below.",
+          "Paste it into App password and press Connect email.",
+          "Press Send a test email. It goes to the address you sign in to LinkTrack with. When it arrives, you are ready."
+        ]
+      },
+      "appPassword": {
+        "title": "Make an app password",
+        "intro": "An app password is a separate password that your email provider makes for one app. LinkTrack never sees your real password. To disconnect, delete the app password at your provider.",
+        "gmail": {
+          "steps": [
+            "Turn on 2-Step Verification in your Google Account, if it is not on yet. Google gives app passwords only when it is on.",
+            "Open Google’s app password page. The button below takes you there.",
+            "Type LinkTrack as the name and press Create.",
+            "Copy the 16-letter password Google shows, and paste it into LinkTrack. The spaces don’t matter."
+          ],
+          "note": "Your own domain, with the mailbox at Google? Type that address and pick Gmail."
+        },
+        "icloud": {
+          "steps": [
+            "Check that two-factor authentication is on for your Apple Account. For most accounts it is.",
+            "Sign in to your Apple Account. Open Sign-In and Security, then App-Specific Passwords.",
+            "Create a new one and call it LinkTrack.",
+            "Copy the password Apple shows, and paste it into LinkTrack."
+          ],
+          "note": "Use your iCloud address as Your email address, the one that ends in @icloud.com, @me.com or @mac.com."
+        },
+        "yahoo": {
+          "steps": [
+            "Open Yahoo’s account security page. Use a browser where you often sign in to Yahoo.",
+            "Under External connections, choose Create app password.",
+            "Type LinkTrack and press Generate password.",
+            "Copy the password Yahoo shows, and paste it into LinkTrack."
+          ],
+          "note": "Yahoo does not offer app passwords on every account. If you don’t see the option, use another email address."
+        }
+      },
+      "outlook": {
+        "title": "Why Outlook and Hotmail don’t work yet",
+        "body": "Microsoft no longer lets other apps connect with a password, and app passwords are switched off too. An app has to use “Sign in with Microsoft”, and LinkTrack does not have that. Use a Gmail, iCloud or Yahoo address instead. Work email from Microsoft 365 can have the same problem."
+      },
+      "other": {
+        "title": "Another email provider",
+        "intro": "Is your email somewhere else, for example with the company that hosts your website? Then you copy a few settings from your provider.",
+        "steps": [
+          "Find the settings. Search your provider’s help pages for “SMTP settings”, or ask their support for the SMTP and IMAP server, port and security.",
+          "In LinkTrack, open Settings, then Email, and press Use other email settings (advanced).",
+          "Copy in the settings. The list below says what each one means.",
+          "Press Save email account, then Test connection."
+        ],
+        "settings": {
+          "server": {
+            "name": "SMTP server",
+            "meaning": "The name of the computer that sends your mail. It looks like smtp.example.com."
+          },
+          "port": {
+            "name": "SMTP port",
+            "meaning": "A number that says which door to use. It is usually 465 or 587."
+          },
+          "security": {
+            "name": "SMTP security",
+            "meaning": "How the connection is kept private. Port 465 usually goes with TLS, and port 587 with STARTTLS. Don’t pick None."
+          },
+          "username": {
+            "name": "SMTP username",
+            "meaning": "Usually your full email address."
+          },
+          "password": {
+            "name": "SMTP password",
+            "meaning": "An app password, if your provider has them. If not, the password of this mailbox."
+          },
+          "replies": {
+            "name": "Replies (IMAP, optional)",
+            "meaning": "Lets LinkTrack notice when someone replies. It is usually port 993 with TLS. You can leave it empty and mark replies yourself."
+          }
+        }
+      },
+      "limits": {
+        "title": "How many emails can you send?",
+        "points": [
+          "A personal Gmail account can send about 500 emails in 24 hours. Other providers have their own limits.",
+          "LinkTrack starts much lower: at most 50 emails in 24 hours, with a pause of 30 to 90 seconds between them. That protects your account and looks like normal, personal mail.",
+          "Longer list? The rest waits and goes out by itself when there is room again.",
+          "You can change the numbers under Sending pace in the advanced settings. Staying low is safer."
+        ]
+      },
+      "problems": {
+        "title": "If something goes wrong",
+        "intro": "Open Settings, then Email, and press Test connection. Find the message you see here.",
+        "fixes": {
+          "auth_failed": "Use an app password, not your normal password. If you did, make a new one and paste it in again. Also check that your email address has no typing mistake.",
+          "host_not_found": "Compare the server name with your provider’s help page. It has no https:// and no spaces.",
+          "unreachable": "Compare the server name and the port with your provider’s help page.",
+          "timeout": "Port 465 usually goes with TLS, and port 587 with STARTTLS. Change the one that doesn’t match.",
+          "tls_error": "Port 465 usually goes with TLS, and port 587 with STARTTLS. Change the one that doesn’t match.",
+          "sender_refused": "Use the address of this mailbox as your From address, not another one."
+        },
+        "more": {
+          "noAppPasswords": {
+            "name": "Google shows no app passwords.",
+            "fix": "Check that 2-Step Verification is on. Work and school accounts, and accounts with Advanced Protection, may not offer them. Then use another address."
+          },
+          "stoppedWorking": {
+            "name": "It worked before, and now sending is paused.",
+            "fix": "Did you change your Google or Apple password? That deletes your app passwords. Make a new one, press Change email settings and paste it in. Sending goes on after that."
+          },
+          "noTestEmail": {
+            "name": "The test email does not arrive.",
+            "fix": "Look in your spam folder, and wait a minute. Check that you are looking in the inbox of the address you sign in to LinkTrack with."
+          }
+        }
+      }
     }
   },
   "listen": {
@@ -2800,6 +2945,7 @@
     "duplicates": "two of a kind..",
     "emailVerified": "you’re in..",
     "inboxPlacement": "keep it personal..",
+    "emailSetup": "plug in your mailbox..",
     "forgotPassword": "lost the key?..",
     "resetPassword": "new key, same vault..",
     "queue": "hand-delivered..",

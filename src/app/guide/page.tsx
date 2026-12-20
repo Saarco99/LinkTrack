@@ -21,7 +21,7 @@ export default async function GuidePage() {
         <PageTitle tagline="guide">{t("title")}</PageTitle>
         <p className="max-w-3xl text-muted-foreground">{t("intro")}</p>
       </div>
-      <GuideContent />
+      <GuideContent emailHelpHref="/guide/email" />
     </PublicShell>
   );
 }

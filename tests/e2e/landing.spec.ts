@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
-const PUBLIC_PAGES = ["/", "/features", "/guide", "/plans"] as const;
+const PUBLIC_PAGES = ["/", "/features", "/guide", "/guide/email", "/plans"] as const;
 /** Every part of the guide except the one about plans. */
-const GUIDE_PARTS = 22;
+const GUIDE_PARTS = 23;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -13,7 +13,7 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 }
 
 function screenshotName(path: string, device: string): string {
-  return `${path === "/" ? "landing" : path.slice(1)}-${device}.png`;
+  return `${path === "/" ? "landing" : path.slice(1).replaceAll("/", "-")}-${device}.png`;
 }
 
 test("signed out, the landing page shows what LinkTrack can do and links to the guide, features and plans", async ({
@@ -81,6 +81,7 @@ test("the guide has a table of contents whose links jump to each part", async ({
     ["Connect your email", "email"],
     ["Send by hand on SoundCloud and Trackstack", "by-hand"],
     ["Look around with sample data", "sample-data"],
+    ["Send an EP or album", "releases"],
     ["Save a message as a template", "templates"],
     ["Copy a campaign", "copy"],
     ["Send in their morning", "morning"],
@@ -95,6 +96,30 @@ test("the guide has a table of contents whose links jump to each part", async ({
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
     await expect(page.getByRole("region", { name: new RegExp(name) })).toBeInViewport();
   }
+});
+
+test("signed out, the guide leads to the page about connecting an email account", async ({
+  page,
+}) => {
+  await page.goto("/guide");
+  await page.getByRole("link", { name: "What SMTP is, and help for each email provider" }).click();
+  await expect(page).toHaveURL(/\/guide\/email$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Connect your email, step by step" }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "What is SMTP?" })).toContainText(
+    "sends mail through your own mailbox",
+  );
+  for (const [provider, button, href] of [
+    ["Gmail", "Open Google's app password page", "https://myaccount.google.com/apppasswords"],
+    ["iCloud Mail", "Open your Apple Account", "https://account.apple.com/account/manage"],
+    ["Yahoo Mail", "Open Yahoo account security", "https://login.yahoo.com/account/security"],
+  ] as const) {
+    const card = page.getByRole("region", { name: provider, exact: true });
+    await expect(card.getByRole("link", { name: button })).toHaveAttribute("href", href);
+  }
+  await page.getByRole("link", { name: "How to use LinkTrack" }).click();
+  await expect(page).toHaveURL(/\/guide$/);
 });
 
 test("the features page shows the newest features without promising too much", async ({ page }) => {
@@ -167,5 +192,24 @@ test.describe("signed in", () => {
     await expect(
       page.getByRole("navigation", { name: "In this guide" }).getByRole("link"),
     ).toHaveCount(GUIDE_PARTS);
+  });
+
+  test("Settings, Email links to the help about connecting an account", async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await signInAsNewMember(page, { ownWorkspace: true });
+    await page.goto("/settings/email");
+    const help = page.getByRole("link", { name: /See how to connect your email/ });
+    await expect(help).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("settings-email-phone.png") });
+    await help.click();
+    await expect(page).toHaveURL(/\/help\/email$/);
+    await expect(page.getByRole("region", { name: "If something goes wrong" })).toContainText(
+      "The server refused the username or password.",
+    );
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await page.getByRole("link", { name: "Open email settings" }).click();
+    await expect(page).toHaveURL(/\/settings\/email$/);
   });
 });

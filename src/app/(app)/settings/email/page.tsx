@@ -28,6 +28,12 @@ export default async function EmailSettingsPage({ searchParams }: PageProps<"/se
       <div className="flex flex-col gap-1">
         <PageTitle tagline="email">{t("emailAccount.title")}</PageTitle>
         <p className="text-muted-foreground">{t("emailAccount.description")}</p>
+        <Link
+          href="/help/email"
+          className="self-start text-sm text-primary underline underline-offset-4"
+        >
+          {t("emailAccount.setupHelp")}
+        </Link>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <EmailContent searchParams={searchParams} />

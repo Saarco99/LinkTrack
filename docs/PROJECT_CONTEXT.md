@@ -63,7 +63,9 @@ Artists promote unreleased music by sending private links to DJs (for support in
 **Guided setup presets (checked 2026-12-15 against each provider's help pages):**
 - Gmail: `smtp.gmail.com:465` (TLS), `imap.gmail.com:993`. Needs 2-Step Verification and an app password from myaccount.google.com/apppasswords (16 letters, shown in groups of four; the spaces are not part of it).
 - iCloud Mail: `smtp.mail.me.com:587` (STARTTLS), `imap.mail.me.com:993`. Username is the full address; needs an app-specific password from the Apple Account page (Sign-In and Security). Source: support.apple.com/102525.
-- Yahoo Mail: `smtp.mail.yahoo.com:465` (TLS), `imap.mail.yahoo.com:993`. Needs an app password ("Generate app password" in Account Security). Source: help.yahoo.com/kb/SLN3697.html.
+- Yahoo Mail: `smtp.mail.yahoo.com:465` (TLS), `imap.mail.yahoo.com:993`. Needs an app password (Account Security → External connections → "Create app password" → "Generate password"; button names re-checked 2026-12-20). Not every account offers it. Sources: help.yahoo.com/kb/SLN3697.html, help.yahoo.com/kb/SLN15241.html.
+- **When app passwords stop working (checked 2026-12-20):** changing the Google or Apple password revokes all of them; changing the Yahoo password does not. Google offers none without 2-Step Verification, with security keys only, with Advanced Protection, or on some work and school accounts. Sources: support.google.com/accounts/answer/185833, support.apple.com/102654.
+- The help page `/guide/email` (inside the app `/help/email`) explains all this to artists. Keep it in step with this section.
 - Outlook.com / Hotmail: Microsoft turned off password and app-password sign-in for other apps on 2024-09-16; only OAuth 2.0 works. Microsoft 365 work accounts are also moving to OAuth-only SMTP. So Outlook needs "Sign in with Microsoft".
 
 **Optional: Gmail API adapter.**

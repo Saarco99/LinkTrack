@@ -18,7 +18,7 @@ export default async function HelpPage() {
     <>
       <PageTitle tagline="guide">{t("title")}</PageTitle>
       <p className="max-w-3xl text-muted-foreground">{t("intro")}</p>
-      <GuideContent />
+      <GuideContent emailHelpHref="/help/email" />
     </>
   );
 }

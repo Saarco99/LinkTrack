@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 import { messageList } from "@/lib/message-list";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
+import { Steps } from "./email-setup-help";
 
 /** The order a new artist goes through LinkTrack, first sign-up to first reply. */
 const SECTIONS = [
@@ -11,6 +13,7 @@ const SECTIONS = [
   "profile",
   "email",
   "tracks",
+  "releases",
   "contacts",
   "campaign",
   "message",
@@ -50,7 +53,12 @@ function anchor(section: (typeof SECTIONS)[number]): string {
  * placement help that the email settings link to. The parts about the
  * leak finder and the Plan page are there only on servers that have them.
  */
-export async function GuideContent() {
+export async function GuideContent({
+  emailHelpHref,
+}: {
+  /** The page about connecting an email account, signed out or inside the app. */
+  emailHelpHref: "/guide/email" | "/help/email";
+}) {
   const t = await getTranslations("guide");
   const inbox = await getTranslations("help.inboxPlacement");
   await connection();
@@ -102,19 +110,18 @@ export async function GuideContent() {
               <span className="text-primary">{index + 1}.</span> {t(`sections.${section}.title`)}
             </h2>
             <p className="max-w-3xl text-muted-foreground">{t(`sections.${section}.intro`)}</p>
-            <ol aria-label={t("stepsLabel")} className="flex max-w-3xl flex-col gap-2">
-              {messageList(t.raw(`sections.${section}.steps`)).map((step, stepIndex) => (
-                <li key={stepIndex} className="flex gap-3">
-                  <span
-                    aria-hidden
-                    className="grid size-6 shrink-0 place-items-center bg-secondary font-pixel text-xs text-signal"
-                  >
-                    {stepIndex + 1}
-                  </span>
-                  <span className="min-w-0">{step}</span>
-                </li>
-              ))}
-            </ol>
+            <Steps
+              label={t("stepsLabel")}
+              items={messageList(t.raw(`sections.${section}.steps`))}
+            />
+            {section === "email" ? (
+              <Link
+                href={emailHelpHref}
+                className="self-start text-primary underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {t("emailHelp")}
+              </Link>
+            ) : null}
             <a
               href={`#${CONTENTS_ID}`}
               className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"

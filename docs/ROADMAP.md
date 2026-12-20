@@ -61,6 +61,7 @@ Also built outside the menu:
 - reusable message templates and "Copy" on every campaign (built 2026-12-19);
 - email confirmation and password reset;
 - the leak finder in the side menu, and on Home on phones (built 2026-12-19);
+- a help page about SMTP and connecting an email account (built 2026-12-20);
 - sample data for new artists: "See it with sample data" on Home fills an
   empty workspace with a made-up track, eight made-up people and a finished
   campaign, and one click removes it (built 2026-12-19);
