@@ -48,6 +48,7 @@ Everything from the feature menu that exists in the code today.
 | 27 | Listening heat map | Track page and campaign results: parts heard and replayed, by number of people, from three listeners up. Built 2026-12-19 |
 | 16 | EP and album promos | Releases of 2 to 20 own tracks, one link per person, results per track. No cover art, no zip, no shared report for a whole release. Built 2026-12-20 |
 | 28 | One-command server install | Backups, restore, update scripts |
+| new | Report a problem | From Help: artists report a problem with the page filled in, and read the answer in the app; admins answer and set the status in the admin area. Built 2026-12-20. No screenshots or back-and-forth thread yet |
 
 Also built outside the menu:
 
