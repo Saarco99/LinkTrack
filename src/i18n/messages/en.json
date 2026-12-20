@@ -597,7 +597,7 @@
       "unknownContact": "A contact",
       "types": {
         "opened": "opened their private link",
-        "played": "played the track",
+        "played": "pressed play",
         "feedback": "left feedback",
         "replied": "replied",
         "soundcloud": "went to SoundCloud"
