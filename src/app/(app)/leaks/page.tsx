@@ -22,7 +22,7 @@ export default async function LeaksPage() {
   );
 }
 
-const LIMITS = ["downloadsOnly", "copyNotPerson", "fileDeleted"] as const;
+const LIMITS = ["downloadsOnly", "copyNotPerson", "shortClips", "fileDeleted"] as const;
 
 async function Leaks() {
   await requireMember();

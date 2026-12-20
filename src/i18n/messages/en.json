@@ -36,7 +36,7 @@
         },
         "drop": {
           "title": "Drop the leaked file in",
-          "body": "LinkTrack reads the mark and names the copy. It usually works even after the file was saved as another MP3 or cut to a clip."
+          "body": "LinkTrack reads the mark and names the copy. It usually works even after the file was saved as another MP3 or cut down to part of the track."
         }
       },
       "honest": "The mark names the copy, not the person who leaked it. It covers downloads, not recordings of the stream.",
@@ -249,7 +249,8 @@
         "intro": "Every WAV or MP3 downloaded from a listening page carries an inaudible mark that is unique to one person’s link. If your unreleased track turns up online, you can see whose copy it was.",
         "steps": [
           "There is nothing to turn on. WAV downloads stay WAV and MP3 downloads stay MP3, and listeners are told about the mark beside the download button.",
-          "Download the leaked file. A whole track works best; a clip needs at least 15 to 30 seconds.",
+          "The mark sits in a few seconds of the quieter parts of the track, about 2 to 8 seconds in all. Everywhere else, a WAV download is your master exactly, to the last bit.",
+          "Download the leaked file. A whole track works best, and half of it usually does too. A short clip is often too short to hold the mark.",
           "Open Tracks, press Find the leak and drop the file there: WAV, MP3, FLAC or OGG. The check can take a few minutes, and the file is deleted afterwards.",
           "If there is a match, you see whose copy it was and when it was first downloaded. The link may have been forwarded, so ask before you accuse.",
           "No mark found? The file may be a recording of the stream, heavily edited, from before marks existed, or from outside LinkTrack.",
@@ -300,7 +301,7 @@
         "points": [
           "Every WAV and MP3 download carries an inaudible mark that is unique to one person’s link. WAV stays WAV and MP3 stays MP3.",
           "Found your track online? Drop the file on the Find the leak page to see whose copy it was.",
-          "The mark usually survives being saved as another MP3 or cut to a clip. Heavy editing can remove it.",
+          "The mark sits in a few seconds of the quieter parts and leaves the rest of the master untouched. It usually survives being saved as another MP3 or cut down to part of the track. Heavy editing can remove it.",
           "It names the copy, not the person who leaked it: links get forwarded. It covers downloads, not recordings of the stream.",
           "Listeners are told about the mark before they download."
         ]
@@ -1166,6 +1167,7 @@
       "heading": "What a mark can and can’t tell you",
       "downloadsOnly": "It is in downloads from listening pages, not in the stream. Someone who records the stream leaves no mark.",
       "copyNotPerson": "It names the copy, not the person who put it online. Links get forwarded and computers get shared.",
+      "shortClips": "It needs most of the track. A short clip often holds no part of the mark.",
       "fileDeleted": "The file you drop here is deleted as soon as the check ends."
     }
   },

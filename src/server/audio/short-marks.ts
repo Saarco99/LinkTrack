@@ -177,10 +177,12 @@ async function withWorkFiles<T>(
 }
 
 /**
- * What a fresh copy must survive before it is sent. Harder than the MP3s at
- * 128 kbit/s and up that a leak is likely to be.
+ * What the marked windows must survive, on their own, before a copy is sent.
+ * An MP3 of the whole track treats them more gently than one of the windows
+ * alone, but not always: at 112 kbit/s one copy of a dense master was lost in
+ * an MP3 128 of the whole track (measured 2026-12-20). 96 leaves a margin.
  */
-const CHECK_KBITS = 112;
+const CHECK_KBITS = 96;
 
 interface MarkJob {
   input: string;
