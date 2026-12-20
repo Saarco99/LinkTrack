@@ -1,19 +1,21 @@
 import { sniffPictureFormat, type PictureFormat } from "./artist-picture";
+import type { LogoFormat } from "./listening-logo";
 
 /*
- * The server's own check of an uploaded picture. The artist's browser already
+ * The server's own check of an uploaded picture or logo. The artist's browser already
  * re-encoded it, which drops EXIF data, but the server cannot trust that: a
  * hand-made request could carry a camera's GPS position or an appended file.
- * This walks the JPEG or WebP container without decoding pixels, keeps only
- * the parts needed to show the image, and reads its size.
+ * This walks the JPEG, WebP or PNG container without decoding pixels, keeps
+ * only the parts needed to show the image, and reads its size.
  */
 
-export interface CleanedPicture {
-  format: PictureFormat;
+export interface Cleaned<Format> {
+  format: Format;
   width: number;
   height: number;
   bytes: Uint8Array;
 }
+export type CleanedPicture = Cleaned<PictureFormat>;
 
 const u16be = (bytes: Uint8Array, at: number) => ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
 const u24le = (bytes: Uint8Array, at: number) =>
@@ -46,7 +48,7 @@ const isRestart = (marker: number) => marker >= 0xd0 && marker <= 0xd7;
 const isMetadata = (marker: number) =>
   (marker >= 0xe1 && marker <= 0xed) || marker === 0xef || marker === 0xfe;
 
-function cleanJpeg(bytes: Uint8Array): CleanedPicture | null {
+function cleanJpeg(bytes: Uint8Array): Cleaned<"jpeg"> | null {
   if (bytes[0] !== 0xff || bytes[1] !== SOI) return null;
   const kept: Uint8Array[] = [bytes.subarray(0, 2)];
   let size: { width: number; height: number } | null = null;
@@ -113,7 +115,7 @@ function vp8lSize(data: Uint8Array): { width: number; height: number } | null {
   return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
 }
 
-function cleanWebp(bytes: Uint8Array): CleanedPicture | null {
+function cleanWebp(bytes: Uint8Array): Cleaned<"webp"> | null {
   if (bytes.length < 12) return null;
   const end = 8 + u32le(bytes, 4);
   if (end > bytes.length) return null;
@@ -157,6 +159,49 @@ function cleanWebp(bytes: Uint8Array): CleanedPicture | null {
   return { format: "webp", ...frame, bytes: concat([header, body]) };
 }
 
+const u32be = (bytes: Uint8Array, at: number) =>
+  ((bytes[at] ?? 0) * 0x1000000 + (u16be(bytes, at + 1) << 8) + (bytes[at + 3] ?? 0)) >>> 0;
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+/**
+ * PNG chunks a still image needs: size, palette, transparency and pixels. Text,
+ * dates, EXIF, colour profiles and unknown chunks go.
+ */
+const PNG_KEPT = new Set(["IHDR", "PLTE", "tRNS", "IDAT", "IEND"]);
+
+function isPng(bytes: Uint8Array): boolean {
+  return PNG_SIGNATURE.every((value, at) => bytes[at] === value);
+}
+
+function cleanPng(bytes: Uint8Array): Cleaned<"png"> | null {
+  const kept: Uint8Array[] = [bytes.subarray(0, 8)];
+  let size: { width: number; height: number } | null = null;
+  let hasPixels = false;
+  let at = 8;
+  // Each chunk: its length, its name, its data and a checksum of both.
+  while (at + 12 <= bytes.length) {
+    const length = u32be(bytes, at);
+    const end = at + 12 + length;
+    if (end > bytes.length) return null;
+    const name = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    if ((name === "IHDR") !== (size === null)) return null;
+    // An animated PNG.
+    if (name === "acTL") return null;
+    if (name === "IHDR") {
+      if (length !== 13) return null;
+      size = { width: u32be(bytes, at + 8), height: u32be(bytes, at + 12) };
+    }
+    if (name === "IDAT") hasPixels = true;
+    if (PNG_KEPT.has(name)) kept.push(bytes.subarray(at, end));
+    if (name === "IEND") {
+      // Whatever follows the end of the image is dropped.
+      return size && hasPixels ? { format: "png", ...size, bytes: concat(kept) } : null;
+    }
+    at = end;
+  }
+  return null;
+}
+
 /**
  * The picture without its metadata, or null when it is not a well-formed
  * still JPEG or WebP. Anything after the image's end is dropped too.
@@ -166,4 +211,10 @@ export function cleanPicture(bytes: Uint8Array): CleanedPicture | null {
   if (format === "jpeg") return cleanJpeg(bytes);
   if (format === "webp") return cleanWebp(bytes);
   return null;
+}
+
+/** The same for a logo: WebP or PNG, the two formats that can be see-through. */
+export function cleanLogo(bytes: Uint8Array): Cleaned<LogoFormat> | null {
+  if (isPng(bytes)) return cleanPng(bytes);
+  return sniffPictureFormat(bytes.subarray(0, 12)) === "webp" ? cleanWebp(bytes) : null;
 }

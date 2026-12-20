@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPicture } from "./picture-container";
+import { cleanLogo, cleanPicture } from "./picture-container";
 
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
 const u16be = (value: number) => [value >> 8, value & 0xff];
@@ -163,5 +163,75 @@ describe("cleanPicture: other files", () => {
     ).toBeNull();
     expect(cleanPicture(new Uint8Array(ascii("<svg xmlns=")))).toBeNull();
     expect(cleanPicture(new Uint8Array(0))).toBeNull();
+  });
+});
+
+describe("cleanLogo", () => {
+  const u32be = (value: number) => [...u32le(value)].reverse();
+  const signature = [0x89, ...ascii("PNG"), 0x0d, 0x0a, 0x1a, 0x0a];
+  // The server never checks the checksum, and neither does anything else here.
+  const part = (name: string, data: number[]) => [
+    ...u32be(data.length),
+    ...ascii(name),
+    ...data,
+    ...[1, 2, 3, 4],
+  ];
+  const header = (width: number, height: number) =>
+    part("IHDR", [...u32be(width), ...u32be(height), 8, 6, 0, 0, 0]);
+  const pixels = part("IDAT", [9, 8, 7, 6]);
+  const end = part("IEND", []);
+  const png = (...parts: number[][]) => new Uint8Array([...signature, ...parts.flat()]);
+
+  it("reads a PNG's size and drops everything that is not the picture", () => {
+    const transparency = part("tRNS", [0, 1]);
+    const dirty = png(
+      header(960, 120),
+      part("tEXt", ascii("Author\0Nova Lights")),
+      part("eXIf", ascii("GPS 52.37N 4.89E")),
+      part("iCCP", ascii("profile")),
+      transparency,
+      pixels,
+      part("tIME", [1, 2, 3]),
+      end,
+      ascii("<script>appended</script>"),
+    );
+    expect(cleanLogo(dirty)).toEqual({
+      format: "png",
+      width: 960,
+      height: 120,
+      bytes: png(header(960, 120), transparency, pixels, end),
+    });
+  });
+
+  it("refuses broken and animated PNGs", () => {
+    for (const bad of [
+      png(),
+      png(header(96, 96)),
+      png(header(96, 96), end),
+      png(header(96, 96), pixels),
+      png(pixels, header(96, 96), end),
+      png(header(96, 96), header(96, 96), pixels, end),
+      png(header(96, 96), part("acTL", [0, 0, 0, 2]), pixels, end),
+      png(header(96, 96), pixels, end).subarray(0, 60),
+      png([0xff, 0xff, 0xff, 0xff, ...ascii("IHDR")]),
+    ]) {
+      expect(cleanLogo(bad)).toBeNull();
+    }
+  });
+
+  it("takes a see-through WebP, and no JPEG or SVG", () => {
+    expect(cleanLogo(webp(vp8l(300, 100)))).toMatchObject({
+      format: "webp",
+      width: 300,
+      height: 100,
+    });
+    expect(cleanLogo(jpeg(jfif, frame(300, 100), scan, eoi))).toBeNull();
+    expect(
+      cleanLogo(new Uint8Array(ascii("<svg xmlns='http://www.w3.org/2000/svg'/>"))),
+    ).toBeNull();
+  });
+
+  it("keeps PNGs out of profile pictures", () => {
+    expect(cleanPicture(png(header(512, 512), pixels, end))).toBeNull();
   });
 });

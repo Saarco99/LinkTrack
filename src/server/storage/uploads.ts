@@ -9,18 +9,18 @@ import type { ByteRange } from "@/server/domain/listening/http";
 
 /*
  * Uploaded files on the server's own disk (a Docker volume when self-hosted):
- * track audio and artist pictures.
+ * track audio, artist pictures and logos.
  * Keys are `<workspace uuid>/<random uuid>.<ext>`: unguessable, and checked
  * against that shape before any file access, so a key can never reach
  * outside the uploads folder.
  */
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const STORAGE_KEY = new RegExp(`^${UUID}/${UUID}\\.(wav|mp3|webp|jpg)$`);
+const STORAGE_KEY = new RegExp(`^${UUID}/${UUID}\\.(wav|mp3|webp|jpg|png)$`);
 /** Enough for every format check in domain/audio and domain/artist-picture. */
 const HEAD_BYTES = 12;
 
-export type UploadExtension = "wav" | "mp3" | "webp" | "jpg";
+export type UploadExtension = "wav" | "mp3" | "webp" | "jpg" | "png";
 
 export function newStorageKey(workspaceId: string, extension: UploadExtension): string {
   return `${workspaceId}/${randomUUID()}.${extension}`;

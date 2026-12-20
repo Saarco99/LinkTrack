@@ -14,43 +14,11 @@ import {
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { HoldButton } from "@/components/hold-button";
 import { Button } from "@/components/ui/button";
+import { encodeCanvas, openImage, type PickedImage } from "@/lib/browser-image";
 import { cropSquare, pictureLimits, pictureZoom } from "@/server/domain/artist-picture";
 import { removePictureAction } from "./actions";
 
 type PictureError = "not_image" | "unreadable" | "too_large" | "empty" | "not_found" | "failed";
-
-type Photo = { image: HTMLImageElement; url: string };
-
-/** Opens the chosen file as an image. HEIC opens wherever the browser can show it (Safari). */
-async function openPhoto(file: File): Promise<Photo | null> {
-  const url = URL.createObjectURL(file);
-  const image = new Image();
-  image.src = url;
-  try {
-    await image.decode();
-    if (image.naturalWidth === 0 || image.naturalHeight === 0) throw new Error("empty image");
-    return { image, url };
-  } catch {
-    URL.revokeObjectURL(url);
-    return null;
-  }
-}
-
-function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
-}
-
-/**
- * Re-encodes what the canvas shows. This also drops the photo's EXIF data,
- * such as the camera and the GPS position where it was taken: only pixels
- * leave the browser. Browsers that cannot write WebP fall back to JPEG.
- */
-async function encode(canvas: HTMLCanvasElement): Promise<Blob | null> {
-  const webp = await toBlob(canvas, "image/webp", 0.9);
-  if (webp?.type === "image/webp") return webp;
-  const jpeg = await toBlob(canvas, "image/jpeg", 0.9);
-  return jpeg?.type === "image/jpeg" ? jpeg : null;
-}
 
 async function send(blob: Blob): Promise<{ ok: true } | { ok: false; error: PictureError }> {
   try {
@@ -71,7 +39,7 @@ export function PictureEditor({ name, pictureId }: { name: string; pictureId: st
   const t = useTranslations("profile.picture");
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [photo, setPhoto] = useState<PickedImage | null>(null);
   const [error, setError] = useState<PictureError | null>(null);
   const [notice, setNotice] = useState<"saved" | "removed" | "removeHint" | null>(null);
   const [removing, startRemoving] = useTransition();
@@ -83,7 +51,7 @@ export function PictureEditor({ name, pictureId }: { name: string; pictureId: st
     setError(null);
     setNotice(null);
     if (file.type !== "" && !file.type.startsWith("image/")) return setError("not_image");
-    const opened = await openPhoto(file);
+    const opened = await openImage(file);
     if (!opened) return setError("unreadable");
     setPhoto(opened);
   };
@@ -180,7 +148,7 @@ function Cropper({
   onSaved,
   onError,
 }: {
-  photo: Photo;
+  photo: PickedImage;
   onCancel: () => void;
   onSaved: () => void;
   onError: (error: PictureError) => void;
@@ -264,7 +232,7 @@ function Cropper({
   const save = async () => {
     if (!canvas.current) return;
     setSaving(true);
-    const blob = await encode(canvas.current);
+    const blob = await encodeCanvas(canvas.current, "image/jpeg");
     if (!blob) {
       setSaving(false);
       return onError("unreadable");
