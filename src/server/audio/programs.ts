@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { access } from "node:fs/promises";
 import { setPriority } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 /*
@@ -28,6 +29,25 @@ export interface Step {
 /** Work at a lower priority than the web app, which shares the machine. */
 const NICENESS = 10;
 
+type Piping = "ignore" | "pipe";
+
+function start({ command, args }: Step, stdin: Piping, stdout: Piping): ChildProcess {
+  const child = spawn(command, args, {
+    // The app's environment holds its secrets; these programs need none of it.
+    env: { PATH: process.env.PATH ?? "", LANG: "C", NODE_ENV: process.env.NODE_ENV },
+    shell: false,
+    stdio: [stdin, stdout, "ignore"],
+  });
+  if (child.pid !== undefined) {
+    try {
+      setPriority(child.pid, NICENESS);
+    } catch {
+      // It may have ended already; the priority is a courtesy, not a need.
+    }
+  }
+  return child;
+}
+
 function ended(child: ChildProcess): Promise<number | null> {
   return new Promise((resolve) => {
     // "error" means it never started; "close" may not follow then.
@@ -38,32 +58,22 @@ function ended(child: ChildProcess): Promise<number | null> {
 
 /**
  * Runs the steps as one pipe, each reading what the one before it writes.
+ * `input` feeds the first one; when it breaks, its own error is the reason.
  * `signal` stops them early, when the worker shuts down.
  */
 export async function runPipe(
   steps: readonly Step[],
   timeoutMs: number,
-  signal?: AbortSignal,
+  options: { signal?: AbortSignal; input?: AsyncIterable<Buffer> } = {},
 ): Promise<void> {
+  const { signal, input } = options;
   const last = steps.length - 1;
   const children = steps.map((step, index) =>
-    spawn(step.command, step.args, {
-      // The app's environment holds its secrets; these programs need none of it.
-      env: { PATH: process.env.PATH ?? "", LANG: "C", NODE_ENV: process.env.NODE_ENV },
-      shell: false,
-      stdio: [index === 0 ? "ignore" : "pipe", index === last ? "ignore" : "pipe", "ignore"],
-    }),
+    start(step, index === 0 && !input ? "ignore" : "pipe", index === last ? "ignore" : "pipe"),
   );
-  for (const child of children) {
-    if (child.pid === undefined) continue;
-    try {
-      setPriority(child.pid, NICENESS);
-    } catch {
-      // It may have ended already; the priority is a courtesy, not a need.
-    }
-  }
 
   let timedOut = false;
+  let inputError: unknown;
   const killAll = () => {
     for (const child of children) child.kill("SIGKILL");
   };
@@ -75,20 +85,55 @@ export async function runPipe(
   signal?.addEventListener("abort", killAll, { once: true });
   try {
     const exits = Promise.all(children.map(ended));
+    const first = children[0]?.stdin;
+    const feeding =
+      input && first
+        ? pipeline(Readable.from(input, { objectMode: false }), first).catch((error: unknown) => {
+            // Half the sound must never pass for a finished file.
+            inputError = error;
+            killAll();
+          })
+        : undefined;
     const pipes = children.slice(1).map((child, index) => {
       const from = children[index]?.stdout;
       // A program that stops reading breaks the pipe; its exit code says why.
       return from && child.stdin ? pipeline(from, child.stdin).catch(() => undefined) : undefined;
     });
     const codes = await exits;
-    await Promise.all(pipes);
+    await Promise.all([feeding, ...pipes]);
     if (timedOut) throw new ProgramError("timeout");
     if (signal?.aborted) throw new ProgramError("stopped");
-    if (codes.some((code) => code !== 0)) throw new ProgramError("failed");
+    if (inputError instanceof ProgramError) throw inputError;
+    if (inputError !== undefined || codes.some((code) => code !== 0)) {
+      throw new ProgramError("failed");
+    }
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", killAll);
     killAll();
+  }
+}
+
+/**
+ * What a program writes to its output, piece by piece. Throws after the last
+ * piece when the program failed; stops the program when nobody reads on.
+ */
+export async function* readProgram(step: Step, timeoutMs: number): AsyncGenerator<Buffer> {
+  const child = start(step, "ignore", "pipe");
+  const exit = ended(child);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill("SIGKILL");
+  }, timeoutMs);
+  try {
+    if (child.stdout) for await (const chunk of child.stdout) yield chunk as Buffer;
+    const code = await exit;
+    if (timedOut) throw new ProgramError("timeout");
+    if (code !== 0) throw new ProgramError("failed");
+  } finally {
+    clearTimeout(timer);
+    child.kill("SIGKILL");
   }
 }
 

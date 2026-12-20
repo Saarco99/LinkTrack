@@ -48,17 +48,39 @@ export function markedFileName(fileName: string, format: AudioFormat): string {
 const answerSchema = z.object({ matches: z.array(z.object({ bits: z.string() })) });
 const MARK = /^[0-9a-f]{32}$/;
 
+/** The longest short mark audiowmark has: a million of them in each workspace. */
+export const SHORT_MARK_BITS = 20;
+const SHORT_MARK = /^[0-9a-f]{5}$/;
+/** What an empty window could be read as, so it is never given to anyone. */
+const NO_SHORT_MARK = "00000";
+
+/** A short mark from a random whole number: five lowercase hex digits. */
+export function shortMarkOf(random: number): string {
+  const mark = (random % 2 ** SHORT_MARK_BITS).toString(16).padStart(NO_SHORT_MARK.length, "0");
+  return mark === NO_SHORT_MARK ? "00001" : mark;
+}
+
 /**
  * The patterns in audiowmark's JSON answer, each once; null when the answer
  * cannot be read. A file without a mark also gives patterns, all random, so a
  * pattern means nothing until it equals a stored mark. Scores are left out on
  * purpose: they must never decide a match.
  */
-export function marksFrom(answer: unknown): string[] | null {
+export const marksFrom = (answer: unknown): string[] | null => patternsFrom(answer, MARK);
+
+/**
+ * The same for short marks. Those carry a check: of the sound without a mark,
+ * none passes it, so most files give no pattern at all. A pattern still names
+ * nobody until it equals a stored mark.
+ */
+export const shortMarksFrom = (answer: unknown): string[] | null =>
+  patternsFrom(answer, SHORT_MARK);
+
+function patternsFrom(answer: unknown, form: RegExp): string[] | null {
   const parsed = answerSchema.safeParse(answer);
   if (!parsed.success) return null;
   const marks = parsed.data.matches.map((match) => match.bits.toLowerCase());
-  return [...new Set(marks)].filter((mark) => MARK.test(mark));
+  return [...new Set(marks)].filter((mark) => form.test(mark));
 }
 
 export const LEAK_FORMATS = ["wav", "mp3", "flac", "ogg"] as const;

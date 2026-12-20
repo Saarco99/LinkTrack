@@ -8,8 +8,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const option = (name) => args[args.indexOf(name) + 1];
-const key = readFileSync(option("--key"), "utf8").trim().slice(4, 12);
-const OFFSET = 64;
+const short = args.includes("--short");
+// Past a WAV's header, and for a short mark past the soft edge of its window.
+const OFFSET = short ? 8000 : 64;
+
+const keyStart = () => readFileSync(option("--key"), "utf8").trim().slice(4, 12);
 
 function soundOf(file) {
   const sound = readFileSync(file);
@@ -18,19 +21,41 @@ function soundOf(file) {
   return sound;
 }
 
-if (args[0] === "add") {
+/** A WAV header without sound: what this stand-in hears in a file that is no WAV. */
+function silence() {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(2, 22);
+  header.writeUInt32LE(44_100, 24);
+  header.writeUInt32LE(176_400, 28);
+  header.writeUInt16LE(4, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  return header;
+}
+
+if (args[0] === "add" && option("--strength") === "0") {
+  soundOf(args.at(-3));
+  process.stdout.write(silence());
+} else if (args[0] === "add") {
   const [input, output, mark] = args.slice(-3);
   const sound = soundOf(input);
-  sound.write(`{{${key}:${mark}}}`, OFFSET);
+  sound.write(`{{${keyStart()}:${mark}}}`, OFFSET);
   if (output === "-") process.stdout.write(sound);
   else writeFileSync(output, sound);
 } else {
   const text = soundOf(args.at(-1)).toString("latin1");
-  const found = [...text.matchAll(/\{\{([0-9a-f]{8}):([0-9a-f]{32})\}\}/g)]
-    .filter((match) => match[1] === key)
+  const key = keyStart();
+  const found = [...text.matchAll(/\{\{([0-9a-f]{8}):([0-9a-f]+)\}\}/g)]
+    .filter((match) => match[1] === key && match[2].length === (short ? 5 : 32))
     .map((match) => match[2]);
-  // The real program prints random patterns for clean files as well.
-  const bits = [...found, "c887c2d03d223e65c30f4e50d8f96677"];
+  // The real program prints random patterns for clean files as well, but none
+  // for a short mark, which carries a check.
+  const bits = short ? found : [...found, "c887c2d03d223e65c30f4e50d8f96677"];
   writeFileSync(
     option("--json"),
     JSON.stringify({ matches: bits.map((value) => ({ bits: value })) }),

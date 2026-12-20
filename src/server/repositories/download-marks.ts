@@ -1,6 +1,6 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { randomBytes, randomInt } from "node:crypto";
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { decrypt, encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
@@ -8,10 +8,13 @@ import {
   contact,
   downloadMark,
   listenLink,
+  markPlan,
   track,
   watermarkKey,
   workspace,
 } from "@/server/db/schema";
+import { packOutline, unpackOutline, type Outline } from "@/server/domain/leaks/alignment";
+import { SHORT_MARK_BITS, shortMarkOf } from "@/server/domain/leaks/marking";
 
 /** The size audiowmark fixes for both its marks and its keys: 128 bits. */
 const MARK_BYTES = 16;
@@ -21,7 +24,12 @@ export interface DownloadMark {
   id: string;
   /** Lowercase hex. Identifies a person's copy, so it never goes into a log. */
   mark: string;
+  /** The same for the few short windows of a track; unique in the workspace. */
+  shortMark: string;
 }
+
+/** Two people could draw the same short mark; then one of them draws again. */
+const SHORT_MARK_DRAWS = 20;
 
 /**
  * The mark in this link's downloads of this track, made on first use. One row
@@ -41,18 +49,35 @@ export async function ensureDownloadMark(
       mark: randomBytes(MARK_BYTES).toString("hex"),
     })
     .onConflictDoNothing({ target: [downloadMark.listenLinkId, downloadMark.trackId] });
-  const [row] = await db()
-    .select({ id: downloadMark.id, mark: downloadMark.mark })
-    .from(downloadMark)
-    .where(
-      and(
-        eq(downloadMark.workspaceId, workspaceId),
-        eq(downloadMark.listenLinkId, listenLinkId),
-        eq(downloadMark.trackId, trackId),
-      ),
-    );
-  if (!row) throw new Error("download mark is missing after insert");
-  return row;
+  const ofThisLink = and(
+    eq(downloadMark.workspaceId, workspaceId),
+    eq(downloadMark.listenLinkId, listenLinkId),
+    eq(downloadMark.trackId, trackId),
+  );
+  for (let draw = 0; draw < SHORT_MARK_DRAWS; draw += 1) {
+    const [row] = await db()
+      .select({
+        id: downloadMark.id,
+        mark: downloadMark.mark,
+        shortMark: downloadMark.shortMark,
+      })
+      .from(downloadMark)
+      .where(ofThisLink);
+    if (!row) throw new Error("download mark is missing after insert");
+    if (row.shortMark !== null) return { ...row, shortMark: row.shortMark };
+    const shortMark = shortMarkOf(randomInt(2 ** SHORT_MARK_BITS));
+    await db()
+      .update(downloadMark)
+      .set({ shortMark })
+      .where(
+        and(
+          ofThisLink,
+          isNull(downloadMark.shortMark),
+          sql`not exists (select 1 from ${downloadMark} taken where taken.workspace_id = ${workspaceId} and taken.short_mark = ${shortMark})`,
+        ),
+      );
+  }
+  throw new Error("no free short mark in this workspace");
 }
 
 /** Records that the marked file was really handed out. */
@@ -115,6 +140,24 @@ export async function findMarkMatches(
   marks: readonly string[],
 ): Promise<MarkMatch[]> {
   if (marks.length === 0) return [];
+  return matchesOf(workspaceId, inArray(downloadMark.mark, [...marks]));
+}
+
+/** The same for short marks, which count only on the track they were found in. */
+export async function findShortMarkMatches(
+  workspaceId: string,
+  trackId: string,
+  shortMarks: readonly string[],
+): Promise<MarkMatch[]> {
+  if (shortMarks.length === 0) return [];
+  return matchesOf(
+    workspaceId,
+    eq(downloadMark.trackId, trackId),
+    inArray(downloadMark.shortMark, [...shortMarks]),
+  );
+}
+
+function matchesOf(workspaceId: string, ...conditions: SQL[]): Promise<MarkMatch[]> {
   return db()
     .select({
       trackId: track.id,
@@ -152,8 +195,69 @@ export async function findMarkMatches(
         eq(contact.id, campaignRecipient.contactId),
       ),
     )
-    .where(and(eq(downloadMark.workspaceId, workspaceId), inArray(downloadMark.mark, [...marks])))
+    .where(and(eq(downloadMark.workspaceId, workspaceId), ...conditions))
     .orderBy(asc(downloadMark.createdAt));
+}
+
+export interface StoredMarkPlan {
+  trackId: string;
+  seconds: number;
+  sets: number[][];
+  outline: Outline;
+}
+
+const planColumns = {
+  trackId: markPlan.trackId,
+  seconds: markPlan.seconds,
+  sets: markPlan.sets,
+  outline: markPlan.outline,
+};
+
+/** Where this audio file carries its short marks, or null before its first copy. */
+export async function getMarkPlan(
+  workspaceId: string,
+  trackId: string,
+  audio: string,
+): Promise<StoredMarkPlan | null> {
+  const [row] = await db()
+    .select(planColumns)
+    .from(markPlan)
+    .where(
+      and(
+        eq(markPlan.workspaceId, workspaceId),
+        eq(markPlan.trackId, trackId),
+        eq(markPlan.audio, audio),
+      ),
+    );
+  return row ? { ...row, outline: unpackOutline(row.outline) } : null;
+}
+
+/**
+ * Keeps a plan and returns the one that counts: every copy of one file must
+ * have its marks in the places that are stored, so the first plan stays.
+ */
+export async function keepMarkPlan(
+  workspaceId: string,
+  audio: string,
+  plan: StoredMarkPlan,
+): Promise<StoredMarkPlan> {
+  await db()
+    .insert(markPlan)
+    .values({ workspaceId, audio, ...plan, outline: packOutline(plan.outline) })
+    .onConflictDoNothing();
+  const kept = await getMarkPlan(workspaceId, plan.trackId, audio);
+  if (!kept) throw new Error("mark plan is missing after insert");
+  return kept;
+}
+
+/** Every place in this workspace where a short mark could be, the newest first. */
+export async function listMarkPlans(workspaceId: string): Promise<StoredMarkPlan[]> {
+  const rows = await db()
+    .select(planColumns)
+    .from(markPlan)
+    .where(eq(markPlan.workspaceId, workspaceId))
+    .orderBy(desc(markPlan.createdAt));
+  return rows.map((row) => ({ ...row, outline: unpackOutline(row.outline) }));
 }
 
 /** The artist's time zone, to show when a copy was first downloaded. */

@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -337,6 +338,11 @@ export const downloadMark = pgTable(
     trackId: uuid().notNull(),
     /** 16 random bytes as lowercase hex, the form audiowmark takes and gives. */
     mark: text().notNull(),
+    /**
+     * Five hex digits, for a mark in a few short windows of the track. Null on
+     * copies from before those, which carry `mark` from start to end.
+     */
+    shortMark: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     /** Null until someone other than the artist downloads the file. */
     firstDownloadedAt: timestamp({ withTimezone: true }),
@@ -344,6 +350,9 @@ export const downloadMark = pgTable(
   },
   (table) => [
     unique("download_mark_mark_key").on(table.mark),
+    // A million short marks are too few for the whole server, and each
+    // workspace has its own key, so no other workspace can read them anyway.
+    unique("download_mark_workspace_id_short_mark_key").on(table.workspaceId, table.shortMark),
     unique("download_mark_listen_link_id_track_id_key").on(table.listenLinkId, table.trackId),
     foreignKey({
       name: "download_mark_listen_link_fk",
@@ -357,6 +366,40 @@ export const downloadMark = pgTable(
     }).onDelete("cascade"),
     index("download_mark_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
     check("download_mark_mark_check", sql`${table.mark} ~ '^[0-9a-f]{32}$'`),
+    check("download_mark_short_mark_check", sql`${table.shortMark} ~ '^[0-9a-f]{5}$'`),
+  ],
+);
+
+/**
+ * Where the short marks of one audio file are, kept for as long as the track:
+ * a leak can turn up long after the artist replaced or removed the file.
+ */
+export const markPlan = pgTable(
+  "mark_plan",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    /** The upload's storage key, or the SHA-256 of a file fetched from a link. */
+    audio: text().notNull(),
+    seconds: doublePrecision().notNull(),
+    /** Starts of the marked windows in seconds; see MarkPlan. */
+    sets: jsonb().$type<number[][]>().notNull(),
+    /** The file's loudness over time, one byte for each 50 ms, in base64. */
+    outline: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("mark_plan_workspace_id_track_id_audio_key").on(
+      table.workspaceId,
+      table.trackId,
+      table.audio,
+    ),
+    foreignKey({
+      name: "mark_plan_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
   ],
 );
 

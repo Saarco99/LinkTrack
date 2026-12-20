@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, rm, stat } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -16,6 +17,13 @@ export async function fileSize(file: string): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/** The SHA-256 of what a file holds, as hex. */
+export async function fileDigest(file: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(file)) hash.update(chunk as Uint8Array);
+  return hash.digest("hex");
 }
 
 /** Up to `length` bytes from `offset`; fewer at the end of the file. */

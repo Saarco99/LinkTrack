@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { MarkingError, type MarkingTool } from "@/server/audio/marking-tool";
 
 /*
@@ -11,10 +11,18 @@ const FINGERPRINT_LENGTH = 8;
 
 /** Room for the pattern inside a WAV's sound, past any header. */
 const OFFSET = 64;
+/** Past the soft edge of a short mark's first window as well. */
+const SHORT_OFFSET = 8000;
 
 export interface FakeMarkingTool extends MarkingTool {
+  /** Copies marked from start to end. */
   added: { format: string; mark: string }[];
+  /** Marks hidden in a clip of short windows. */
+  addedShort: string[];
   searches: boolean[];
+  shortSearches: number;
+  /** Makes short marks unreadable this many times, as a dense master would. */
+  weakClips: number;
   /** Makes every call fail, as a broken or overloaded program would. */
   broken: boolean;
 }
@@ -23,7 +31,10 @@ export function createFakeMarkingTool(options: { delayMs?: number } = {}): FakeM
   const pattern = (key: string, mark: string) => `{{${key.slice(0, FINGERPRINT_LENGTH)}:${mark}}}`;
   const tool: FakeMarkingTool = {
     added: [],
+    addedShort: [],
     searches: [],
+    shortSearches: 0,
+    weakClips: 0,
     broken: false,
     async add({ input, output, format, key, mark }) {
       tool.added.push({ format, mark });
@@ -45,6 +56,33 @@ export function createFakeMarkingTool(options: { delayMs?: number } = {}): FakeM
         .map((match) => match[2] ?? "");
       // Like the real program, it always reports random patterns as well.
       return [...found, "c887c2d03d223e65c30f4e50d8f96677"];
+    },
+    async addShort({ input, output, key, mark }) {
+      tool.addedShort.push(mark);
+      await new Promise((resolve) => setTimeout(resolve, options.delayMs ?? 0));
+      if (tool.broken) throw new MarkingError("failed");
+      const sound = await readFile(input);
+      if (tool.weakClips > 0) tool.weakClips -= 1;
+      else sound.write(pattern(key, mark), SHORT_OFFSET);
+      await writeFile(output, sound);
+    },
+    async findShort({ input, key }) {
+      tool.shortSearches += 1;
+      if (tool.broken) throw new MarkingError("failed");
+      const text = (await readFile(input)).toString("latin1");
+      return [...text.matchAll(/\{\{([0-9a-f]{8}):([0-9a-f]{5})\}\}/g)]
+        .filter((match) => match[1] === key.slice(0, FINGERPRINT_LENGTH))
+        .map((match) => match[2] ?? "");
+    },
+    // Whatever is no WAV holds no sound here: the mark then runs through all of it.
+    async *decode(input) {
+      await readFile(input);
+      if (tool.broken) throw new MarkingError("failed");
+      yield quietWav(0);
+    },
+    async encodeMp3({ input, output }) {
+      if (typeof input !== "string") throw new Error("the stand-in never streams an MP3");
+      await copyFile(input, output);
     },
   };
   return tool;

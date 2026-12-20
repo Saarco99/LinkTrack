@@ -32,7 +32,7 @@ export function createStreamEncoder(options: { lame: string; timeoutMs?: number 
           },
         ],
         options.timeoutMs ?? ENCODE_TIMEOUT_MS,
-        signal,
+        signal ? { signal } : {},
       ),
   };
 }

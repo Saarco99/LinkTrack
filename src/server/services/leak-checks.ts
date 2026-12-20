@@ -5,10 +5,13 @@ import { processState } from "@/lib/process-state";
 import { createRateLimiter, type RateLimiter } from "@/lib/rate-limit";
 import { createRunLimit, NoFreePlaceError, type RunLimit } from "@/lib/run-limit";
 import { MarkingError, type MarkingTool } from "@/server/audio/marking-tool";
+import { findShortMarks } from "@/server/audio/short-marks";
 import { audioLimits } from "@/server/domain/audio";
 import { sniffLeakFormat } from "@/server/domain/leaks/marking";
 import {
   findMarkMatches,
+  findShortMarkMatches,
+  listMarkPlans,
   readWatermarkKey,
   type MarkMatch,
 } from "@/server/repositories/download-marks";
@@ -133,13 +136,23 @@ export async function startLeakCheck(
 }
 
 /**
- * The quick search first; the one that also finds a changed speed takes about
- * three times as long. Only a mark stored for this workspace is a match.
+ * Short marks first: they take seconds, and every copy made since 2026-12-20
+ * has one unless the track could not carry it. Then the mark that runs from
+ * start to end, which older copies have; the search that also finds a changed
+ * speed comes last, because it takes about three times as long. Only a mark
+ * stored for this workspace is a match.
  */
 async function search(workspaceId: string, file: string, tool: MarkingTool): Promise<MarkMatch[]> {
   const key = await readWatermarkKey(workspaceId);
   // Nothing was ever marked here, so no file can carry this workspace's mark.
   if (key === null) return [];
+  const plans = await listMarkPlans(workspaceId);
+  const owners = await findShortMarks(
+    tool,
+    { input: file, key, plans, files: markedCopies() },
+    ({ trackId }, marks) => findShortMarkMatches(workspaceId, trackId, marks),
+  );
+  if (owners.length > 0) return owners;
   for (const detectSpeed of [false, true]) {
     const marks = await tool.find({ input: file, key, detectSpeed });
     const matches = await findMarkMatches(workspaceId, marks);

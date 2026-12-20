@@ -1,0 +1,137 @@
+import { open } from "node:fs/promises";
+import { readRiffChunks } from "@/server/domain/audio-tags";
+
+/*
+ * Plain WAV sound, read and written without another program, so that the
+ * samples around a short mark are copied and never recalculated.
+ */
+
+export interface PcmFormat {
+  sampleRate: number;
+  channels: number;
+  bits: 16 | 24 | 32;
+  float: boolean;
+}
+
+export interface WavSound extends PcmFormat {
+  /** Where the samples start in the file, and how many bytes of whole frames follow. */
+  start: number;
+  bytes: number;
+}
+
+/** The marking program's own header: RIFF, a 16-byte "fmt " and "data". */
+export const PLAIN_HEADER_BYTES = 44;
+const PCM = 1;
+const FLOAT = 3;
+/** The real format then follows in the longer header, at this offset. */
+const EXTENSIBLE = 0xfffe;
+const SUBFORMAT_AT = 24;
+
+export const frameBytes = (format: PcmFormat) => (format.channels * format.bits) / 8;
+
+function formatFrom(fmt: Buffer): PcmFormat | null {
+  if (fmt.length < 16) return null;
+  const written = fmt.readUInt16LE(0);
+  const tag =
+    written === EXTENSIBLE && fmt.length >= SUBFORMAT_AT + 2
+      ? fmt.readUInt16LE(SUBFORMAT_AT)
+      : written;
+  const bits = fmt.readUInt16LE(14);
+  const channels = fmt.readUInt16LE(2);
+  const sampleRate = fmt.readUInt32LE(4);
+  if (tag !== PCM && tag !== FLOAT) return null;
+  if (tag === FLOAT ? bits !== 32 : bits !== 16 && bits !== 24 && bits !== 32) return null;
+  if (channels < 1 || sampleRate < 1 || fmt.readUInt16LE(12) !== (channels * bits) / 8) return null;
+  return { sampleRate, channels, bits: bits as PcmFormat["bits"], float: tag === FLOAT };
+}
+
+/** What a WAV holds and where, or null for anything this cannot read to the sample. */
+export async function readWavSound(file: string): Promise<WavSound | null> {
+  const handle = await open(file, "r");
+  try {
+    const { size } = await handle.stat();
+    const read = async (offset: number, length: number) => {
+      const buffer = Buffer.alloc(length);
+      const { bytesRead } = await handle.read(buffer, 0, length, offset);
+      return buffer.subarray(0, bytesRead);
+    };
+    const chunks = await readRiffChunks(size, read);
+    const fmt = chunks?.find((chunk) => chunk.id === "fmt ");
+    const data = chunks?.find((chunk) => chunk.id === "data");
+    if (!fmt || !data) return null;
+    const format = formatFrom(await read(fmt.offset + 8, Math.min(fmt.size, 40)));
+    if (format === null) return null;
+    const bytes = data.size - (data.size % frameBytes(format));
+    return bytes > 0 ? { ...format, start: data.offset + 8, bytes } : null;
+  } finally {
+    await handle.close();
+  }
+}
+
+/** The format in the marking program's header, or null when it is not that header. */
+export function plainHeaderFormat(header: Buffer): PcmFormat | null {
+  const ascii = (from: number) => header.toString("latin1", from, from + 4);
+  return header.length === PLAIN_HEADER_BYTES && ascii(0) === "RIFF" && ascii(36) === "data"
+    ? formatFrom(header.subarray(20, 36))
+    : null;
+}
+
+/** The header in front of `bytes` of sound. */
+export function plainHeader(bytes: number, format: PcmFormat): Buffer {
+  const header = Buffer.alloc(PLAIN_HEADER_BYTES);
+  header.write("RIFF", 0, "latin1");
+  header.writeUInt32LE(PLAIN_HEADER_BYTES - 8 + bytes, 4);
+  header.write("WAVEfmt ", 8, "latin1");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(format.float ? FLOAT : PCM, 20);
+  header.writeUInt16LE(format.channels, 22);
+  header.writeUInt32LE(format.sampleRate, 24);
+  header.writeUInt32LE(format.sampleRate * frameBytes(format), 28);
+  header.writeUInt16LE(frameBytes(format), 32);
+  header.writeUInt16LE(format.bits, 34);
+  header.write("data", 36, "latin1");
+  header.writeUInt32LE(bytes, 40);
+  return header;
+}
+
+export const plainWav = (sound: Buffer, format: PcmFormat): Buffer =>
+  Buffer.concat([plainHeader(sound.length, format), sound]);
+
+const fullScale = (format: PcmFormat) => (format.float ? 1 : 2 ** (format.bits - 1));
+
+/** The sample at a byte offset, as the number the file holds. */
+function rawSample(sound: Buffer, offset: number, format: PcmFormat): number {
+  return format.float ? sound.readFloatLE(offset) : sound.readIntLE(offset, format.bits / 8);
+}
+
+/** The sample at a byte offset, where 1 is full scale. */
+export function sampleAt(sound: Buffer, offset: number, format: PcmFormat): number {
+  return rawSample(sound, offset, format) / fullScale(format);
+}
+
+const FADE_SECONDS = 0.01;
+
+/**
+ * `marked` in place of `original`, faded in and out over 10 ms, so that the
+ * change starts from nothing and ends in nothing: no step, so no click.
+ */
+export function fadedInto(original: Buffer, marked: Buffer, format: PcmFormat): Buffer {
+  const out = Buffer.from(marked);
+  const bytes = format.bits / 8;
+  const size = frameBytes(format);
+  const frames = original.length / size;
+  const fade = Math.min(Math.round(FADE_SECONDS * format.sampleRate), Math.floor(frames / 2));
+  for (let step = 0; step < fade; step += 1) {
+    const weight = 0.5 - 0.5 * Math.cos((Math.PI * (step + 0.5)) / fade);
+    for (const frame of [step, frames - 1 - step]) {
+      for (let channel = 0; channel < format.channels; channel += 1) {
+        const offset = frame * size + channel * bytes;
+        const from = rawSample(original, offset, format);
+        const mixed = from + (rawSample(marked, offset, format) - from) * weight;
+        if (format.float) out.writeFloatLE(mixed, offset);
+        else out.writeIntLE(Math.round(mixed), offset, bytes);
+      }
+    }
+  }
+  return out;
+}

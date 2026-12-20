@@ -3,4 +3,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const header = Buffer.from([0xff, 0xfb, 0x90, 0x00]);
-writeFileSync(process.argv.at(-1), Buffer.concat([header, readFileSync(0)]));
+const [input, output] = process.argv.slice(-2);
+writeFileSync(output, Buffer.concat([header, readFileSync(input === "-" ? 0 : input)]));

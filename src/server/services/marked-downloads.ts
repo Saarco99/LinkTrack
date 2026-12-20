@@ -3,16 +3,23 @@ import { logger } from "@/lib/logger";
 import { processState } from "@/lib/process-state";
 import { createRunLimit, type RunLimit } from "@/lib/run-limit";
 import { MarkingError, markingTool, type MarkingTool } from "@/server/audio/marking-tool";
+import { addShortMark, planMarks } from "@/server/audio/short-marks";
 import { decrypt } from "@/server/crypto/encryption";
 import { AUDIO_CONTENT_TYPES, type AudioFormat } from "@/server/domain/audio";
 import { subjectOf } from "@/server/domain/campaign-subject";
 import { markedFormatFor } from "@/server/domain/leaks/marking";
 import { fileNameFromUrl } from "@/server/domain/listening/http";
-import { ensureDownloadMark, ensureWatermarkKey } from "@/server/repositories/download-marks";
+import {
+  ensureDownloadMark,
+  ensureWatermarkKey,
+  getMarkPlan,
+  keepMarkPlan,
+  type DownloadMark,
+} from "@/server/repositories/download-marks";
 import { campaignHasDownloadLinks, getDownloadAsset } from "@/server/repositories/listen-links";
 import { listReleaseTracks } from "@/server/repositories/releases";
 import { getTrackAudio } from "@/server/repositories/track-audio";
-import { fileSize, saveStream } from "@/server/storage/files";
+import { fileDigest, fileSize, saveStream } from "@/server/storage/files";
 import { markedCopies, type MarkedCopyStore } from "@/server/storage/marked-copies";
 import { uploadPath } from "@/server/storage/uploads";
 import { fetchDropbox, type Fetch } from "./dropbox";
@@ -154,8 +161,56 @@ async function fetchToFile(url: string, file: string, fetchImpl: Fetch): Promise
   return saved.sizeBytes;
 }
 
+interface CopyJob {
+  workspaceId: string;
+  trackId: string;
+  mark: DownloadMark;
+  source: DownloadSource;
+  format: AudioFormat;
+}
+
+/** Where this file carries short marks: listened through once, then remembered. */
+async function planFor(
+  { workspaceId, trackId, source }: CopyJob,
+  input: string,
+  tool: MarkingTool,
+) {
+  // A link can be given another file at any time; an upload never changes.
+  const audio = source.kind === "upload" ? source.id : await fileDigest(input);
+  return (
+    (await getMarkPlan(workspaceId, trackId, audio)) ??
+    (await keepMarkPlan(workspaceId, audio, { trackId, ...(await planMarks(tool, input)) }))
+  );
+}
+
+/**
+ * Marks a few short windows and leaves the rest of the master alone. Where
+ * that cannot be read back, the mark runs from start to end: a file that can
+ * be marked is marked, or not sent.
+ */
+async function markInto(
+  job: CopyJob,
+  input: string,
+  output: string,
+  store: MarkedCopyStore,
+  tool: MarkingTool,
+): Promise<void> {
+  const { format } = job;
+  const key = await ensureWatermarkKey(job.workspaceId);
+  try {
+    const plan = await planFor(job, input, tool);
+    const short = { input, output, format, key, mark: job.mark.shortMark, plan, files: store };
+    if (await addShortMark(tool, short)) return;
+    log.info("no short mark could be read back, so the whole file was marked");
+  } catch (error) {
+    if (!(error instanceof MarkingError) || error.reason !== "failed") throw error;
+    log.warn("short marks did not work, so the whole file was marked", { error });
+  }
+  await tool.add({ input, output, format, key, mark: job.mark.mark });
+}
+
 async function makeCopy(
-  job: { workspaceId: string; mark: string; source: DownloadSource; format: AudioFormat },
+  job: CopyJob,
   copyName: string,
   store: MarkedCopyStore,
   tool: MarkingTool,
@@ -175,8 +230,7 @@ async function makeCopy(
     if (!(await store.makeRoom(wavToWav ? size : size * GROWTH, new Date()))) {
       throw new Error("the disk is too full for a marked copy");
     }
-    const key = await ensureWatermarkKey(job.workspaceId);
-    await tool.add({ input, output, format: job.format, key, mark: job.mark });
+    await markInto(job, input, output, store, tool);
     if (!(await fileSize(output))) throw new MarkingError("failed");
     return await store.keep(output, copyName);
   } finally {
@@ -202,8 +256,8 @@ export async function prepareDownload(
   const format = source.markedFormat;
   try {
     const store = markedCopies();
-    const { id: markId, mark } = await ensureDownloadMark(job.workspaceId, job.linkId, job.trackId);
-    const copyName = store.copyName({ markId, source: source.id, format });
+    const mark = await ensureDownloadMark(job.workspaceId, job.linkId, job.trackId);
+    const copyName = store.copyName({ markId: mark.id, source: source.id, format });
     const { making, runs } = state();
     let copy = making.get(copyName);
     if (!copy) {
@@ -212,7 +266,7 @@ export async function prepareDownload(
         if (kept !== null) return kept;
         return runs.run(() =>
           makeCopy(
-            { workspaceId: job.workspaceId, mark, source, format },
+            { workspaceId: job.workspaceId, trackId: job.trackId, mark, source, format },
             copyName,
             store,
             tool,
@@ -222,7 +276,7 @@ export async function prepareDownload(
       })().finally(() => making.delete(copyName));
       making.set(copyName, copy);
     }
-    return { kind: "marked", markId, file: { path: await copy, format } };
+    return { kind: "marked", markId: mark.id, file: { path: await copy, format } };
   } catch (error) {
     log.warn("could not make a marked copy, so the download was not sent", { error });
     return { kind: "failed" };
