@@ -13,6 +13,7 @@ import { PLAN_IDS, type PlanId } from "@/server/domain/plans";
 import { loadPlanCatalog } from "@/server/repositories/plan-settings";
 import { ownPlanText } from "@/server/services/plan-names";
 import { plansEnabled } from "@/server/services/plans";
+import { PaymentsSection } from "./payments-section";
 import { PlanSettingsForm } from "./plan-settings-form";
 
 export const instant = false;
@@ -63,6 +64,8 @@ export default async function AdminPlansPage() {
         version={version}
         plansOn={plansEnabled()}
       />
+
+      <PaymentsSection />
 
       <section aria-labelledby="same-heading" className="flex max-w-prose flex-col gap-2">
         <h3 id="same-heading" className="font-pixel text-base">

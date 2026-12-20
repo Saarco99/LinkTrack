@@ -9,6 +9,8 @@ import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { messageList } from "@/lib/message-list";
 import { shownPlans } from "@/server/domain/plan-settings";
+import { billingStatus } from "@/server/services/billing";
+import { planNames } from "@/server/services/plan-names";
 import { planCatalog } from "@/server/services/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,22 +21,29 @@ export async function generateMetadata(): Promise<Metadata> {
 // The plans are read when someone opens the page, so a change in the admin area counts at once.
 export const instant = false;
 
-/** Nothing is on sale yet: a price shows only once an admin turned prices on, and nothing can be bought. */
+/** A price shows only once an admin turned prices on, and a way to buy only once payments work. */
 export default async function PlansPage() {
   await connection();
-  const [t, site, catalog] = await Promise.all([
+  const [t, site, catalog, names, billing] = await Promise.all([
     getTranslations("plans"),
     getTranslations("publicSite"),
     planCatalog(),
+    planNames(),
+    billingStatus(),
   ]);
+  const onSale = billing.blockers.length === 0;
   return (
     <PublicShell current="plans">
       <div className="flex flex-col gap-4">
         <PageTitle tagline="plans">{t("title")}</PageTitle>
         <p className="max-w-3xl text-muted-foreground">{t("intro")}</p>
-        <p className="max-w-3xl">
-          <span className="font-pixel text-signal">{t("soon")}.</span> {t("soonNote")}
-        </p>
+        {onSale ? (
+          <p className="max-w-3xl">{t("saleNote")}</p>
+        ) : (
+          <p className="max-w-3xl">
+            <span className="font-pixel text-signal">{t("soon")}.</span> {t("soonNote")}
+          </p>
+        )}
       </div>
 
       <ul aria-label={t("listLabel")} className="grid gap-5 md:grid-cols-3">
@@ -43,11 +52,22 @@ export default async function PlansPage() {
             key={plan.id}
             plan={plan}
             heading="h2"
-            badge={plan.id === "basic" ? null : <Badge variant="secondary">{t("cardSoon")}</Badge>}
+            badge={
+              plan.id === "basic" || onSale ? null : (
+                <Badge variant="secondary">{t("cardSoon")}</Badge>
+              )
+            }
           >
             {plan.id === "basic" ? (
               <Link href="/sign-up" className={buttonVariants({ className: "mt-auto self-start" })}>
                 {t("startFree")}
+              </Link>
+            ) : onSale ? (
+              <Link
+                href="/settings/plan"
+                className={buttonVariants({ variant: "outline", className: "mt-auto self-start" })}
+              >
+                {t("choose", { plan: names[plan.id] })}
               </Link>
             ) : null}
           </PlanCard>

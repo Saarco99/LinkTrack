@@ -52,7 +52,20 @@ export async function emailOf(
 
 /** The site's legal pages are shared by every spec, so a spec leaves none behind. */
 export async function clearLegalPages(): Promise<void> {
-  await withPool((pool) => pool.query("delete from legal_page"));
+  for (const url of [E2E_DATABASE_URL, E2E_MAIL_DATABASE_URL]) {
+    await withPool((pool) => pool.query("delete from legal_page"), url);
+  }
+}
+
+/** Forgets the payment company and every purchase, on the instance that has plans. */
+export async function clearBilling(): Promise<void> {
+  await withPool(
+    (pool) =>
+      pool.query(
+        "delete from billing_connection; delete from workspace_subscription; delete from billing_event",
+      ),
+    E2E_MAIL_DATABASE_URL,
+  );
 }
 
 /** Puts the plans back to the defaults in the code, on both instances. */

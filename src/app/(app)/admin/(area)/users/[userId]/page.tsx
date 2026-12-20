@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
+import { isLiveStatus } from "@/server/domain/billing";
+import { getSubscription } from "@/server/repositories/billing-connection";
 import { servedBytesFor } from "@/server/repositories/traffic";
 import { getUserForAdminWithPlan } from "@/server/services/admin-users";
 import { planNames } from "@/server/services/plan-names";
@@ -29,11 +31,12 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
   if (!id.success) notFound();
   const target = await getUserForAdminWithPlan(id.data);
   if (!target) notFound();
-  const [t, format, names, served30d] = await Promise.all([
+  const [t, format, names, served30d, subscription] = await Promise.all([
     getTranslations("admin.user"),
     getFormatter(),
     planNames(),
     servedLast30Days(target.workspaceId),
+    target.workspaceId ? getSubscription(target.workspaceId) : null,
   ]);
   const date = (value: Date | null) =>
     value ? format.dateTime(value, { dateStyle: "medium", timeStyle: "short" }) : t("never");
@@ -90,6 +93,11 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
             {t("suspendedSince", { when: date(target.suspendedAt) })}{" "}
             {target.suspendReason ? t("reasonWas", { reason: target.suspendReason }) : null}
           </p>
+          {subscription && isLiveStatus(subscription.status) ? (
+            <p className={subscription.cancelAtPeriodEnd ? undefined : "text-destructive"}>
+              {subscription.cancelAtPeriodEnd ? t("stopsPaying") : t("stillPaying")}
+            </p>
+          ) : null}
           <form action={unsuspendUserAction.bind(null, target.id)}>
             <Button type="submit">{t("unsuspend")}</Button>
           </form>

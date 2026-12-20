@@ -11,6 +11,7 @@ const {
   E2E_BASE_URL,
   E2E_DATABASE_URL,
   E2E_ENCRYPTION_KEY,
+  E2E_FAKE_POLAR_URL,
   E2E_MAIL_BASE_URL,
   E2E_MAIL_DATABASE_URL,
   E2E_MAIL_PORT,
@@ -26,7 +27,7 @@ const external = process.env.E2E_EXTERNAL_BASE_URL;
 // These specs need the second instance: one with a mailer and with plans on,
 // and without the programs that mark downloads. They run only against the instances this
 // config starts.
-const SECOND_INSTANCE_SPECS = /(?:account-emails|plans|without-marks)\.spec\.ts/;
+const SECOND_INSTANCE_SPECS = /(?:account-emails|billing|plans|without-marks)\.spec\.ts/;
 
 // Stand-ins for audiowmark and LAME, found like the real ones.
 const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));
@@ -50,6 +51,10 @@ const serverEnv = {
   SYSTEM_SMTP_PASSWORD: "",
   SYSTEM_MAIL_FROM: "",
   SYSTEM_MAIL_FROM_NAME: "",
+  // The same for the payment company: no test may reach the real one.
+  POLAR_ACCESS_TOKEN: "",
+  POLAR_SANDBOX: "",
+  POLAR_FAKE_URL: "",
 };
 
 export default defineConfig({
@@ -91,6 +96,8 @@ export default defineConfig({
                 APP_URL: E2E_MAIL_BASE_URL,
                 ALLOW_SIGNUP: "true",
                 PLANS_ENABLED: "true",
+                POLAR_ACCESS_TOKEN: "e2e-only-polar-key",
+                POLAR_FAKE_URL: E2E_FAKE_POLAR_URL,
                 // Mailpit accepts any login but asks for one.
                 SYSTEM_SMTP_HOST: MAILPIT_SMTP_HOST,
                 SYSTEM_SMTP_PORT: String(MAILPIT_SMTP_PORT),
