@@ -1,5 +1,7 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import { ArtistAvatar } from "@/components/artist-avatar";
+import { ArtistLogo } from "@/components/listen/artist-logo";
+import type { ShownLogo } from "@/server/domain/listening-look";
 import type { TrackReport } from "@/server/services/track-report";
 import { PrintButton } from "./print-button";
 
@@ -13,7 +15,15 @@ function calendarDay(value: string): Date {
  * a preview. Everything in `report` is already filtered for consent; this
  * component only lays it out. Light on paper: see `.report-print` in globals.css.
  */
-export async function TrackReportView({ report, asOf }: { report: TrackReport; asOf: Date }) {
+export async function TrackReportView({
+  report,
+  asOf,
+  logo,
+}: {
+  report: TrackReport;
+  asOf: Date;
+  logo: ShownLogo | null;
+}) {
   const [t, tKinds, format] = await Promise.all([
     getTranslations("report"),
     getTranslations("tracks.support.kinds"),
@@ -31,9 +41,10 @@ export async function TrackReportView({ report, asOf }: { report: TrackReport; a
   return (
     <article className="report-print flex flex-col gap-8">
       <header className="flex flex-col gap-3">
+        {logo ? <ArtistLogo logo={logo} artistName={header.profileName} /> : null}
         <p className="text-sm text-muted-foreground">{t("kicker")}</p>
         <div className="flex items-center gap-3">
-          {header.profileName ? (
+          {header.profileName && !logo ? (
             <ArtistAvatar name={header.profileName} pictureId={header.artistPictureId} size="md" />
           ) : null}
           <div className="flex min-w-0 flex-col">

@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getDirection } from "@/i18n/config";
 import { cn } from "@/lib/utils";
+import { LINKTRACK_PAGE_COLOR } from "@/server/domain/listening-look";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: "#110f0d" };
+export const viewport: Viewport = { themeColor: LINKTRACK_PAGE_COLOR };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();

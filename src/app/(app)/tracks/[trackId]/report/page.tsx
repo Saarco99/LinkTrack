@@ -4,9 +4,12 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { LookPart } from "@/components/listen/look-part";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { TrackReportView } from "@/components/report/track-report-view";
 import { requireMember } from "@/server/auth/session";
+import { shownLogoOf } from "@/server/domain/listening-look";
+import { shownLook } from "@/server/services/listening-look";
 import { buildTrackReport } from "@/server/services/track-report";
 
 export default async function TrackReportPreviewPage({
@@ -29,7 +32,10 @@ async function Preview({ params }: Pick<PageProps<"/tracks/[trackId]/report">, "
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
   await io();
-  const report = await buildTrackReport(membership.workspaceId, trackId);
+  const [report, look] = await Promise.all([
+    buildTrackReport(membership.workspaceId, trackId),
+    shownLook(membership.workspaceId),
+  ]);
   if (!report) notFound();
   return (
     <>
@@ -44,9 +50,9 @@ async function Preview({ params }: Pick<PageProps<"/tracks/[trackId]/report">, "
         <p className="font-pixel text-xl text-success">{t("title")}</p>
         <p className="text-sm text-muted-foreground">{t("description")}</p>
       </div>
-      <div className="max-w-2xl">
-        <TrackReportView report={report} asOf={new Date()} />
-      </div>
+      <LookPart look={look} className={look ? "max-w-2xl p-6" : "max-w-2xl"}>
+        <TrackReportView report={report} asOf={new Date()} logo={shownLogoOf(look)} />
+      </LookPart>
     </>
   );
 }

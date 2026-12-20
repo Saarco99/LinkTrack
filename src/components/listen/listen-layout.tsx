@@ -1,11 +1,23 @@
-import { getTranslations } from "next-intl/server";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-export function ListenShell({ children }: { children: ReactNode }) {
+/*
+ * No hooks but useTranslations, and no server code: the look editor in the
+ * settings shows these same parts in its preview.
+ */
+
+/** The page's one column. The preview in the settings is not a page, so it takes a `div`. */
+export function ListenShell({
+  as: Column = "main",
+  children,
+}: {
+  as?: "main" | "div";
+  children: ReactNode;
+}) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-10">
+    <Column className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-10">
       {children}
-    </main>
+    </Column>
   );
 }
 
@@ -13,8 +25,8 @@ export function ListenShell({ children }: { children: ReactNode }) {
  * The one answer for malformed, unknown, expired and revoked links, so they
  * cannot be told apart (CLAUDE.md §10).
  */
-export async function LinkUnavailable() {
-  const t = await getTranslations("listen.unavailable");
+export function LinkUnavailable() {
+  const t = useTranslations("listen.unavailable");
   return (
     <ListenShell>
       <div className="flex flex-col gap-3">
@@ -25,12 +37,60 @@ export async function LinkUnavailable() {
   );
 }
 
+/** One box of the page, under its own title. */
+export function ListenSection({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-4 pixel-box border bg-card p-5">
+      <div className="flex flex-col gap-1">
+        <h2 id={id} className="font-pixel text-xl">
+          {title}
+        </h2>
+        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Who the page is for, and that the music is not out yet. */
+export function ListenGreeting({
+  firstName,
+  isRelease,
+}: {
+  firstName: string | null;
+  isRelease: boolean;
+}) {
+  const t = useTranslations("listen");
+  const greeting = () => {
+    if (isRelease) {
+      return firstName ? t("release.greeting", { name: firstName }) : t("release.greetingNoName");
+    }
+    return firstName ? t("greeting", { name: firstName }) : t("greetingNoName");
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <p>{greeting()}</p>
+      <p className="text-sm text-muted-foreground">{t("privateNote")}</p>
+    </div>
+  );
+}
+
 /**
  * The first-party tracking notice (ADR-0002 §8, PROJECT_CONTEXT §7) and the
  * opt-out link. Plain anchors: nothing on these pages is prefetched.
  */
-export async function ListenFooter({ token }: { token: string }) {
-  const t = await getTranslations("listen.notice");
+export function ListenFooter({ token }: { token: string }) {
+  const t = useTranslations("listen.notice");
   return (
     <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground">
       <p>

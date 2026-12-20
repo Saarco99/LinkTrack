@@ -4,6 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ListenShell } from "@/components/listen/listen-layout";
 import { TrackReportView } from "@/components/report/track-report-view";
+import { shownLogoOf } from "@/server/domain/listening-look";
+import { lookOfReportToken } from "@/server/services/listening-look";
 import { openTrackReport } from "@/server/services/track-report";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,11 +38,11 @@ async function SharedReport({ params }: Pick<PageProps<"/r/[token]">, "params">)
   // Expiry depends on the clock.
   await io();
   const now = new Date();
-  const report = await openTrackReport(token, now);
+  const [report, look] = await Promise.all([openTrackReport(token, now), lookOfReportToken(token)]);
   if (!report) return <ReportUnavailable />;
   return (
     <ListenShell>
-      <TrackReportView report={report} asOf={now} />
+      <TrackReportView report={report} asOf={now} logo={shownLogoOf(look)} />
     </ListenShell>
   );
 }

@@ -149,18 +149,27 @@ export async function createReportLink(
 }
 
 /**
- * The report behind a token. Malformed, unknown, revoked and expired tokens
+ * What a token opens. Malformed, unknown, revoked and expired tokens
  * all give null, and the page answers them all the same way (CLAUDE.md §10).
  * Report tokens have the listening tokens' form and strength, but live in
  * their own table: one kind never opens the other.
  */
-export async function openTrackReport(
+export async function openReportLink(
   token: string,
   now: Date = new Date(),
-): Promise<TrackReport | null> {
+): Promise<{ workspaceId: string; trackId: string } | null> {
   if (!isListenTokenFormat(token)) return null;
   const link = await findReportLinkByTokenHash(hashListenToken(token));
   if (!link || !listenTokenMatches(token, link.tokenHash)) return null;
   if (!isReportLinkOpen(link, now)) return null;
-  return buildTrackReport(link.workspaceId, link.trackId);
+  return { workspaceId: link.workspaceId, trackId: link.trackId };
+}
+
+/** The report behind a token, or null for every link that is not open. */
+export async function openTrackReport(
+  token: string,
+  now: Date = new Date(),
+): Promise<TrackReport | null> {
+  const link = await openReportLink(token, now);
+  return link && buildTrackReport(link.workspaceId, link.trackId);
 }

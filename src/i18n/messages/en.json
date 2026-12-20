@@ -3005,6 +3005,8 @@
     "privateNote": "It is unreleased: please do not share this link.",
     "artistPreview": "You are signed in to this workspace, so this visit is not counted and the feedback form is off.",
     "artworkAlt": "Artwork for {track}",
+    "logoAlt": "{artist} logo",
+    "logoAltNoName": "Artist’s logo",
     "details": {
       "label": "Track details",
       "bpm": "BPM",

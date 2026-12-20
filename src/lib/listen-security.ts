@@ -4,6 +4,9 @@ import { SOUNDCLOUD_WIDGET_ORIGIN } from "./soundcloud-widget";
 /** Every recipient-facing route lives under this prefix. */
 export const LISTEN_PATH_PREFIX = "/l/";
 
+/** How the proxy hands this response's CSP nonce to the page that renders it. */
+export const NONCE_HEADER = "x-nonce";
+
 export type ListenRouteKind = "page" | "action" | "beacon" | "media";
 
 /**

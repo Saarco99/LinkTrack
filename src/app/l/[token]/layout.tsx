@@ -1,4 +1,8 @@
+import type { Viewport } from "next";
 import { connection } from "next/server";
+import { LookStyle } from "@/components/listen/look-style";
+import { pageColorOf } from "@/server/domain/listening-look";
+import { lookOfListenToken } from "@/server/services/listening-look";
 
 /**
  * Listening pages have no static shell. The proxy gives every request a CSP
@@ -8,7 +12,26 @@ import { connection } from "next/server";
  */
 export const instant = false;
 
-export default async function ListeningLayout({ children }: LayoutProps<"/l/[token]">) {
+/** Phones paint the bar around the page in its own colour. */
+export async function generateViewport({
+  params,
+}: Pick<LayoutProps<"/l/[token]">, "params">): Promise<Viewport> {
   await connection();
-  return children;
+  return { themeColor: pageColorOf(await lookOfListenToken((await params).token)) };
+}
+
+/**
+ * The artist's colours are here, before any page part streams in, so every
+ * page of the link has them from its first moment. A link that is not open
+ * gets LinkTrack's own look, whoever the artist is (CLAUDE.md §10).
+ */
+export default async function ListeningLayout({ children, params }: LayoutProps<"/l/[token]">) {
+  await connection();
+  const { token } = await params;
+  return (
+    <>
+      <LookStyle look={await lookOfListenToken(token)} />
+      {children}
+    </>
+  );
 }
