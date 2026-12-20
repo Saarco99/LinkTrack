@@ -126,19 +126,33 @@ never read anyone's email. It uses the same Google client as section 5.
 5. Add `GMAIL_CONNECT_ENABLED=true` to `.env` and run
    `sudo ./scripts/server/update.sh`. The worker gets the Google client too,
    because it sends the emails.
-6. **Before the public can use it, Google must verify the app.** `gmail.send`
-   is a *sensitive* scope. In **Google Auth Platform → Verification Center**,
-   submit the app: Google asks for the home page and privacy policy (step 1 of
-   section 5), a short screen recording of Connect Gmail from start to finish,
-   and a sentence on why LinkTrack needs to send (it sends the promos the artist
-   approved, from the artist's own address). Review takes days to weeks.
-7. **Until then:** while the app is in **Testing** (Audience page), only the
-   Google accounts listed under **Test users** (up to 100) can connect, and
-   their connection **stops working after 7 days**; they then see "Connect
-   Gmail again". If you publish without verification, artists see Google's
-   "Google hasn't verified this app" warning, and at most 100 people can
-   connect. Anyone who connected during Testing must connect again after the
-   app is published.
+6. **Before strangers can use it freely, Google must verify the app.**
+   `gmail.send` is a *sensitive* scope. Google asks for (checked 2026-12-20,
+   developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification):
+   - proof that you own the web address, through Google Search Console, with a
+     Google account that is an Owner or Editor of the project;
+   - a public home page, and a privacy policy on the same domain that says how
+     LinkTrack uses, stores and shares Google data. **The built-in privacy page
+     does not mention Connect Gmail yet**: add it under Admin → Legal pages;
+   - the app name, logo and contact details, checked with **Verify Branding**
+     and published;
+   - a written reason for `gmail.send`, and why a narrower scope is not enough
+     (it sends the promos the artist approved, from the artist's own address);
+   - an unlisted YouTube video, in English, of Connect Gmail from start to
+     finish: the consent page with the app name and the client ID visible in
+     the address bar, then LinkTrack sending an email.
+
+   Submit it in **Google Auth Platform → Verification Center**. Google says the
+   review can take up to 10 days.
+7. **Until then,** it depends on the publishing status on the **Audience** page:
+   - **Testing:** only the Google accounts you list under **Test users** (up to
+     100) can connect, and each connection **stops after 7 days**; they then
+     see "Connect Gmail again".
+   - **In production** (section 5 has you publish for Google sign-in): anyone
+     can connect, but sees Google's "unverified app" warning first, and only 100
+     new people in total can ever do so. That count cannot be reset, so do not
+     open it to the public before verification. Anyone who connected during
+     Testing must connect again.
 
 If Google withdraws the permission (the artist removed it in their Google
 Account, changed their password, or 7 days ran out in Testing), sending from
