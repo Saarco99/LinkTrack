@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { findMember } from "@/server/auth/session";
 import { campaignReportCsv } from "@/server/domain/campaign-report";
+import { reportTrackName } from "@/server/domain/release-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 
 function answer(status: number): Response {
@@ -28,6 +29,8 @@ export async function GET(
     getTranslations("sent.channels"),
     getTranslations("bounces.short"),
   ]);
+  // A release adds columns for each track, so there is still one row per message.
+  const releaseTracks = report.releaseTracks ?? [];
   const headers = [
     t("campaign"),
     t("track"),
@@ -45,7 +48,19 @@ export async function GET(
     t("channel"),
     t("wentToSoundCloud"),
     t("bounced"),
+    ...releaseTracks.flatMap((track) => {
+      const name = { track: reportTrackName(track) };
+      return [
+        t("trackPlays", name),
+        t("trackHeard", name),
+        t("trackCompleted", name),
+        t("trackDownloads", name),
+        t("trackWillPlay", name),
+      ];
+    }),
+    ...(report.releaseTracks ? [t("favorite")] : []),
   ];
+  const favorites = new Map(releaseTracks.map((track) => [track.id, reportTrackName(track)]));
   const rows = report.messages.map((message) => [
     report.name,
     `${report.trackTitle}${report.trackVersion ? ` (${report.trackVersion})` : ""}`,
@@ -63,6 +78,17 @@ export async function GET(
     tChannels(message.channel),
     message.wentToSoundCloud ? t("yes") : t("no"),
     message.bounceReason ? tBounces(message.bounceReason) : "",
+    ...releaseTracks.flatMap((track) => {
+      const heard = message.tracks.get(track.id);
+      return [
+        String(heard?.plays ?? 0),
+        String(heard?.maxDepthPercent ?? 0),
+        heard?.completed ? t("yes") : t("no"),
+        String(heard?.downloads ?? 0),
+        heard?.willPlay ? t(`willPlayOptions.${heard.willPlay}`) : "",
+      ];
+    }),
+    ...(report.releaseTracks ? [favorites.get(message.favoriteTrackId ?? "") ?? ""] : []),
   ]);
   const csv = campaignReportCsv(headers, rows);
   return new Response(csv, {

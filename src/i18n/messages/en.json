@@ -747,7 +747,12 @@
       "next": "Next"
     },
     "queueBanner": "{count, plural, one {# SoundCloud or Trackstack message waits for you to send it.} other {# SoundCloud or Trackstack messages wait for you to send them.}}",
-    "queueOpen": "Open the send-by-hand list"
+    "queueOpen": "Open the send-by-hand list",
+    "willPlayRelease": {
+      "yes": "Will play at least one",
+      "maybe": "Might play one",
+      "no": "Won't play any"
+    }
   },
   "queue": {
     "title": "Send by hand",
@@ -1464,7 +1469,13 @@
         "no": "They will not play it"
       },
       "wentToSoundCloud": "Went to SoundCloud",
-      "bounced": "Email came back: {reason}"
+      "bounced": "Email came back: {reason}",
+      "favorite": "Favourite track: {track}",
+      "trackWillPlay": {
+        "yes": "They will play {track}",
+        "maybe": "They might play {track}",
+        "no": "They will not play {track}"
+      }
     },
     "duplicates": {
       "title": "Possible duplicates",
@@ -1914,11 +1925,43 @@
             "no": "No"
           },
           "wentToSoundCloud": "Went to SoundCloud",
-          "bounced": "Bounced"
+          "bounced": "Bounced",
+          "trackPlays": "{track}: plays",
+          "trackHeard": "{track}: heard (%)",
+          "trackCompleted": "{track}: listened to the end",
+          "trackDownloads": "{track}: downloads",
+          "trackWillPlay": "{track}: will play",
+          "favorite": "Favourite track"
         },
         "wentToSoundCloud": "Went to SoundCloud: {count}",
         "bounced": "{count, plural, one {# email came back undelivered.} other {# emails came back undelivered.}}",
-        "seeBounced": "See which and why"
+        "seeBounced": "See which and why",
+        "release": {
+          "title": "Track by track",
+          "description": "How many people listened to each track of this release. Only music that really played counts. In the totals above, “Listened to the end” means every track.",
+          "removed": "No longer on the release",
+          "counts": {
+            "played": "Played",
+            "completed": "Listened to the end",
+            "downloaded": "Downloaded",
+            "willPlay": "Will play it",
+            "favorites": "Favourite of"
+          },
+          "who": "Who listened to {track}, and where",
+          "listener": {
+            "unknown": "Erased contact",
+            "notPlayed": "Not played",
+            "heard": "{plays, plural, one {# play} other {# plays}}, heard {percent}%",
+            "completed": "{plays, plural, one {# play} other {# plays}}, listened to the end",
+            "willPlay": {
+              "yes": "will play it",
+              "maybe": "might play it",
+              "no": "will not play it"
+            },
+            "favorite": "favourite track",
+            "downloads": "{count, plural, one {# download} other {# downloads}}"
+          }
+        }
       },
       "assisted": {
         "heading": "Send by hand",

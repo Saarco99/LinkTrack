@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -7,6 +7,7 @@ import {
   contact,
   feedback,
   listenLink,
+  listenLinkTrack,
   supportEntry,
   track,
 } from "@/server/db/schema";
@@ -166,7 +167,8 @@ export interface WillPlaySuggestion {
 }
 
 /**
- * Contacts who answered "yes" to "Will you play it?" for this track and have
+ * Contacts who answered "yes" to "Will you play it?" for this track, sent
+ * alone or in a release, and have
  * no support entry for it yet: the artist can log where they played it.
  */
 export async function listWillPlaySuggestions(
@@ -187,6 +189,14 @@ export async function listWillPlaySuggestions(
       and(
         eq(listenLink.workspaceId, feedback.workspaceId),
         eq(listenLink.id, feedback.listenLinkId),
+      ),
+    )
+    .leftJoin(
+      listenLinkTrack,
+      and(
+        eq(listenLinkTrack.workspaceId, listenLink.workspaceId),
+        eq(listenLinkTrack.listenLinkId, listenLink.id),
+        eq(listenLinkTrack.trackId, trackId),
       ),
     )
     .innerJoin(
@@ -213,8 +223,11 @@ export async function listWillPlaySuggestions(
     .where(
       and(
         eq(feedback.workspaceId, workspaceId),
-        eq(campaign.trackId, trackId),
-        eq(feedback.willPlay, "yes"),
+        or(
+          and(eq(campaign.trackId, trackId), eq(feedback.willPlay, "yes")),
+          // Inside a release, the answer about this very track.
+          eq(listenLinkTrack.willPlay, "yes"),
+        ),
         notExists(
           db()
             .select({ one: sql`1` })

@@ -29,7 +29,7 @@ import {
   InboxCheckPanel,
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
-import { getCampaignReport } from "@/server/repositories/campaign-report";
+import { getCampaignReport, type CampaignReport } from "@/server/repositories/campaign-report";
 import {
   type CampaignDetails,
   getCampaign,
@@ -57,7 +57,10 @@ import { MessageEditor } from "./message-editor";
 import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
 import { ProblemList } from "./problem-list";
-import { loadListeningHeatMap } from "@/server/services/heat-map";
+import {
+  loadListeningHeatMap,
+  type ListeningHeatMap as ListeningHeatMapData,
+} from "@/server/services/heat-map";
 import { ReceivedWarningText } from "../../received-warning";
 import { CampaignReportPanel } from "./campaign-report-panel";
 
@@ -66,6 +69,23 @@ interface ReviewItem {
   /** The body exactly as it will be delivered, with the listening token masked. */
   preview: string | null;
   problem: RenderProblem | null;
+}
+
+/** Where people listened, for each track of a release that somebody played. */
+async function loadReleaseHeatMaps(
+  workspaceId: string,
+  campaignId: string,
+  report: CampaignReport,
+): Promise<Map<string, ListeningHeatMapData>> {
+  const played = (report.releaseTracks ?? []).filter((track) =>
+    report.messages.some((message) => (message.tracks.get(track.id)?.plays ?? 0) > 0),
+  );
+  const maps = await Promise.all(
+    played.map(
+      async ({ id }) => [id, await loadListeningHeatMap(workspaceId, id, campaignId)] as const,
+    ),
+  );
+  return new Map(maps.flatMap(([id, map]) => (map === null ? [] : [[id, map] as const])));
 }
 
 async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campaignId]/review">) {
@@ -99,6 +119,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     campaign.trackId === null
       ? null
       : await loadListeningHeatMap(workspaceId, campaign.trackId, campaignId);
+  const releaseHeatMaps = await loadReleaseHeatMaps(workspaceId, campaignId, report);
 
   const appUrl = env().APP_URL;
   const inboxCheckSettings: InboxCheckSettings = {
@@ -221,6 +242,8 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
         messages={report.messages}
         heatMap={heatMap}
         trackTitle={report.trackTitle}
+        releaseTracks={report.releaseTracks}
+        releaseHeatMaps={releaseHeatMaps}
       />
       {/* The worker sends in the background: keep the page current until it is done. */}
       <AutoRefresh

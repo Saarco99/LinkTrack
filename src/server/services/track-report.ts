@@ -19,7 +19,7 @@ import {
   type TrackReportMessage,
   type TrackReportSummary,
 } from "@/server/domain/track-report";
-import { getCampaignReport } from "@/server/repositories/campaign-report";
+import { getCampaignReport, type CampaignReport } from "@/server/repositories/campaign-report";
 import { listSupportRows } from "@/server/repositories/support-log";
 import {
   findReportLinkByTokenHash,
@@ -41,6 +41,52 @@ export interface TrackReport {
 }
 
 /**
+ * A campaign's messages as this track's report counts them. Of a release,
+ * only what happened on this track: its plays, its end and its "Will you play
+ * it?". The release's one rating and comment say nothing about one track.
+ */
+function trackMessages(report: CampaignReport, trackId: string): TrackReportMessage[] {
+  const { releaseTracks } = report;
+  if (releaseTracks === null) {
+    return report.messages.map((message) => ({
+      personId: message.personId,
+      state: message.state,
+      opened: message.opened,
+      wentToSoundCloud: message.wentToSoundCloud,
+      plays: message.plays,
+      completed: message.completed,
+      gaveFeedback: message.gaveFeedback,
+      replied: message.replied,
+      bounceReason: message.bounceReason,
+      feedbackRating: message.feedbackRating,
+      feedbackWillPlay: message.feedbackWillPlay,
+    }));
+  }
+  const stillOnRelease = releaseTracks.some((track) => track.id === trackId && !track.removed);
+  return report.messages.flatMap((message) => {
+    const heard = message.tracks.get(trackId);
+    // Nobody knows who saw a track that left the release, only who used it.
+    if (!heard && !stillOnRelease) return [];
+    const willPlay = heard?.willPlay ?? null;
+    return [
+      {
+        personId: message.personId,
+        state: message.state,
+        opened: message.opened,
+        wentToSoundCloud: false,
+        plays: heard?.plays ?? 0,
+        completed: heard?.completed ?? false,
+        gaveFeedback: willPlay !== null,
+        replied: message.replied,
+        bounceReason: message.bounceReason,
+        feedbackRating: null,
+        feedbackWillPlay: willPlay,
+      },
+    ];
+  });
+}
+
+/**
  * Everything a shared report shows, and nothing more: counts from the
  * campaign report's own rows, and names and quotes only from people who
  * agreed to be credited and have not opted out since.
@@ -58,20 +104,8 @@ export async function buildTrackReport(
     listSupportCredits(workspaceId, trackId),
     listSupportRows(workspaceId, trackId),
   ]);
-  const messages: TrackReportMessage[] = reports.flatMap((report) =>
-    (report?.messages ?? []).map((message) => ({
-      personId: message.personId,
-      state: message.state,
-      opened: message.opened,
-      wentToSoundCloud: message.wentToSoundCloud,
-      plays: message.plays,
-      completed: message.completed,
-      gaveFeedback: message.gaveFeedback,
-      replied: message.replied,
-      bounceReason: message.bounceReason,
-      feedbackRating: message.feedbackRating,
-      feedbackWillPlay: message.feedbackWillPlay,
-    })),
+  const messages = reports.flatMap((report) =>
+    report === null ? [] : trackMessages(report, trackId),
   );
   const summary = summarizeTrackReport(messages);
 

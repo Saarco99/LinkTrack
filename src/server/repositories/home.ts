@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -15,6 +15,7 @@ import {
   reply,
   track,
 } from "@/server/db/schema";
+import { isFirstPlayOfVisit } from "./first-play";
 import { messageInSample, notSampleMessage } from "./sample-data";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
@@ -264,6 +265,8 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         and(
           eq(listenEvent.workspaceId, workspaceId),
           inArray(listenEvent.type, ["page_view", "play_start", "soundcloud_open"]),
+          // One line per visit, not one per track of a release.
+          or(ne(listenEvent.type, "play_start"), isFirstPlayOfVisit()),
         ),
       )
       .orderBy(desc(listenEvent.createdAt), desc(listenEvent.id))

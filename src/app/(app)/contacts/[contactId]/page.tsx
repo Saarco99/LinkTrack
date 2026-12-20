@@ -208,14 +208,29 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
                   {timelineLabel(item)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {item.campaignName} · {item.trackTitle} · {tChannels(item.channel)}
+                  {item.campaignName} · {item.trackTitle}
+                  {item.releaseTrackTitle ? `: ${item.releaseTrackTitle}` : ""} ·{" "}
+                  {tChannels(item.channel)}
                 </p>
                 {item.kind === "feedback" && item.comment ? (
                   <blockquote className="mt-1 text-sm text-muted-foreground">
                     “{item.comment}”
                   </blockquote>
                 ) : null}
-                {item.kind === "feedback" && item.willPlay ? (
+                {item.kind === "feedback" && item.favoriteTitle ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("favorite", { track: item.favoriteTitle })}
+                  </p>
+                ) : null}
+                {item.kind !== "feedback" ? null : item.trackAnswers.length > 0 ? (
+                  <ul className="text-sm text-muted-foreground">
+                    {item.trackAnswers.map((answer, index) => (
+                      <li key={index}>
+                        {t(`trackWillPlay.${answer.willPlay}`, { track: answer.title })}
+                      </li>
+                    ))}
+                  </ul>
+                ) : item.willPlay ? (
                   <p className="text-sm text-muted-foreground">{t(`willPlay.${item.willPlay}`)}</p>
                 ) : null}
                 {item.kind === "replied" && item.snippet ? (

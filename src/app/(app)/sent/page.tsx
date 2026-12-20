@@ -332,7 +332,9 @@ async function SentMessageCard({
   const tReview = needsAttention ? await getTranslations("campaigns.review") : null;
   const feedbackResult = [
     row.feedbackRating === null ? null : `${row.feedbackRating}/5`,
-    row.feedbackWillPlay ? t(`willPlay.${row.feedbackWillPlay}`) : null,
+    row.feedbackWillPlay
+      ? t(`${row.releaseId === null ? "willPlay" : "willPlayRelease"}.${row.feedbackWillPlay}`)
+      : null,
   ]
     .filter((value): value is string => value !== null)
     .join(" · ");

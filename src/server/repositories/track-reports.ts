@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistPicture,
@@ -9,6 +9,8 @@ import {
   campaignRecipient,
   feedback,
   listenLink,
+  listenLinkTrack,
+  releaseTrack,
   track,
   trackReportLink,
 } from "@/server/db/schema";
@@ -180,22 +182,59 @@ export async function getReportTrackHeader(
   };
 }
 
+/**
+ * Campaigns that sent this track, alone or in a release. A release it has
+ * left counts while somebody heard the track there.
+ */
 export async function listTrackCampaignIds(
   workspaceId: string,
   trackId: string,
 ): Promise<string[]> {
-  const rows = await db()
+  const database = db();
+  const onRelease = database
+    .select({ id: releaseTrack.releaseId })
+    .from(releaseTrack)
+    .where(and(eq(releaseTrack.workspaceId, workspaceId), eq(releaseTrack.trackId, trackId)));
+  const heardIn = database
+    .select({ id: campaignRecipient.campaignId })
+    .from(listenLinkTrack)
+    .innerJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, listenLinkTrack.workspaceId),
+        eq(listenLink.id, listenLinkTrack.listenLinkId),
+      ),
+    )
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+        eq(campaignRecipient.id, listenLink.campaignRecipientId),
+      ),
+    )
+    .where(and(eq(listenLinkTrack.workspaceId, workspaceId), eq(listenLinkTrack.trackId, trackId)));
+  const rows = await database
     .select({ id: campaign.id })
     .from(campaign)
-    .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.trackId, trackId)));
+    .where(
+      and(
+        eq(campaign.workspaceId, workspaceId),
+        or(
+          eq(campaign.trackId, trackId),
+          inArray(campaign.releaseId, onRelease),
+          inArray(campaign.id, heardIn),
+        ),
+      ),
+    );
   return rows.map((row) => row.id);
 }
 
 /**
- * Feedback on this track whose author ticked "Credit me in the artist's
+ * Feedback on this track, sent alone, whose author ticked "Credit me in the artist's
  * support list". Nothing else from feedback may reach a shared report, and
  * an older tick that covered only the name gives only the name.
  * Feedback without a contact is left out: an opt-out could not be checked.
+ * So are ratings and words about a release: they are not about this track.
  */
 export async function listSupportCredits(
   workspaceId: string,

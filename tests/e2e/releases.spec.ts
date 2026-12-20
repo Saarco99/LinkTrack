@@ -1,7 +1,8 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { seedContacts } from "./support/contacts";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
-import { seedRelease, seedSender, seedTracks, shot } from "./support/releases";
+import { seedRelease, seedReleaseResults, seedSender, seedTracks, shot } from "./support/releases";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -169,4 +170,74 @@ test("send a release: pick it, write the message, and see it exactly as it goes 
 
   await page.goto("/campaigns");
   await expect(page.getByRole("row").filter({ hasText: "EP promo" })).toContainText("Release");
+});
+
+test("the results of a release are shown track by track", async ({ page, browser }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { campaignId, maraId } = await seedReleaseResults(workspaceId);
+
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const report = page.getByRole("region", { name: "Campaign results" });
+  await expect(report.getByRole("progressbar", { name: "Played" })).toHaveAttribute(
+    "aria-valuenow",
+    "3",
+  );
+  // Nobody heard every track to the end.
+  await expect(report.getByRole("progressbar", { name: "Listened to the end" })).toHaveAttribute(
+    "aria-valuenow",
+    "0",
+  );
+  const tracks = report.getByRole("region", { name: "Track by track" });
+  await expect(tracks.getByText("1. Night Drive")).toBeVisible();
+  await expect(tracks.getByText("3. Glass Harbour")).toBeVisible();
+  await tracks.getByText("Who listened to Night Drive, and where").click();
+  await expect(
+    tracks.getByText("1 play, listened to the end · will play it · favourite track"),
+  ).toBeVisible();
+  await expect(tracks.getByText("1 play, heard 50%", { exact: true })).toBeVisible();
+  await expect(
+    tracks.getByRole("slider", { name: "Listening heat map of Night Drive" }),
+  ).toBeVisible();
+  await shot(page, "12-release-results");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    report.getByRole("link", { name: "Download CSV" }).click(),
+  ]);
+  const csv = (await readFile((await download.path()) ?? "", "utf8")).trim().split("\r\n");
+  expect(csv).toHaveLength(4);
+  expect(csv[0]).toContain('"Night Drive: plays","Night Drive: heard (%)"');
+  const mara = csv.find((line) => line.includes("Mara Example"));
+  expect(mara).toContain('"EP promo","Harbour Lights EP","Mara Example"');
+  expect(mara).toContain('"1","100","Yes","0","Yes","1","50","No","0","Maybe","0","0","No","0",""');
+  expect(mara?.endsWith('"Night Drive"')).toBe(true);
+
+  await page.goto("/sent");
+  await expect(page.getByText("5/5 · Will play at least one")).toBeVisible();
+  await shot(page, "13-sent");
+  await page.goto(`/contacts/${maraId}`);
+  const timeline = page.getByRole("region", { name: "Contact timeline" });
+  await expect(timeline.getByText("EP promo · Harbour Lights EP: Slow Tide · Email")).toBeVisible();
+  await expect(timeline.getByText("Favourite track: Night Drive")).toBeVisible();
+  await expect(timeline.getByText("They might play Slow Tide")).toBeVisible();
+  await shot(page, "14-contact-timeline");
+  await page.goto("/dashboard");
+  await expect(page.getByText(/Harbour Lights EP/).first()).toBeVisible();
+  await shot(page, "15-home");
+
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    storageState: await page.context().storageState(),
+  });
+  try {
+    await phone.goto(`/campaigns/${campaignId}/review`);
+    await expect(phone.getByRole("region", { name: "Track by track" })).toBeVisible();
+    const overflow = await phone.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    await shot(phone, "16-release-results-phone");
+  } finally {
+    await phone.close();
+  }
 });

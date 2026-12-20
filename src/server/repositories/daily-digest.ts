@@ -13,6 +13,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { DailyDigestActivity } from "@/server/domain/daily-digest";
+import { isFirstPlayOfVisit } from "./first-play";
 import { notSampleLink, notSampleReply } from "./sample-data";
 
 export interface DailyDigestRecipient {
@@ -135,7 +136,8 @@ export async function finishDailyDigest(
  * - opens: listening links opened that day (the page, or the SoundCloud
  *   link), each link once however often the recipient came back;
  * - soundcloud: links whose SoundCloud link was pressed that day, each once;
- * - plays: listening sessions that started playing (one per session);
+ * - plays: listening sessions that started playing (one per session, also when
+ *   it played several tracks of a release);
  * - feedback: feedback first given that day (a later edit is not new);
  * - replies: replies received that day.
  */
@@ -183,6 +185,7 @@ export async function getDailyDigestActivity(
         and(
           eq(listenEvent.workspaceId, workspaceId),
           eq(listenEvent.type, "play_start"),
+          isFirstPlayOfVisit(),
           gte(listenEvent.createdAt, start),
           lt(listenEvent.createdAt, end),
           notSampleLink(listenSession.listenLinkId),

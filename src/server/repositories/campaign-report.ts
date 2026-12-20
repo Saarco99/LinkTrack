@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, exists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
@@ -8,14 +8,18 @@ import {
   contact,
   feedback,
   listenLink,
+  listenLinkTrack,
   message,
   release,
+  releaseTrack,
   reply,
   track,
 } from "@/server/db/schema";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
+import type { WillPlay } from "@/server/domain/listening/feedback";
 import type { MessageState } from "@/server/domain/message-state";
+import type { ReportTrack, TrackListening } from "@/server/domain/release-report";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 const repliedMessage = alias(message, "replied_message");
@@ -36,7 +40,10 @@ export interface CampaignReportMessage {
   completed: boolean;
   gaveFeedback: boolean;
   feedbackRating: number | null;
-  feedbackWillPlay: "yes" | "maybe" | "no" | null;
+  feedbackWillPlay: WillPlay | null;
+  /** What they did on each track of a release, for the tracks they touched. */
+  tracks: ReadonlyMap<string, TrackListening>;
+  favoriteTrackId: string | null;
   replied: boolean;
   /** Why the email came back undelivered; null when it did not. */
   bounceReason: BounceReason | null;
@@ -45,10 +52,93 @@ export interface CampaignReportMessage {
 export interface CampaignReport {
   id: string;
   name: string;
+  /** The track's title, or the release's. */
   trackTitle: string;
   trackVersion: string | null;
+  /** The release's tracks in order; null when the campaign sends one track. */
+  releaseTracks: ReportTrack[] | null;
   messages: CampaignReportMessage[];
 }
+
+/**
+ * The tracks of the release now, in order, then the ones that left it but
+ * were listened to: their numbers are real and stay.
+ */
+async function listReportTracks(
+  workspaceId: string,
+  releaseId: string,
+  heardTrackIds: ReadonlySet<string>,
+): Promise<ReportTrack[]> {
+  const current = await db()
+    .select({ id: track.id, title: track.title, version: track.version })
+    .from(releaseTrack)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, releaseTrack.workspaceId), eq(track.id, releaseTrack.trackId)),
+    )
+    .where(and(eq(releaseTrack.workspaceId, workspaceId), eq(releaseTrack.releaseId, releaseId)))
+    .orderBy(asc(releaseTrack.position));
+  const left = [...heardTrackIds].filter((id) => !current.some((row) => row.id === id));
+  const removed =
+    left.length === 0
+      ? []
+      : await db()
+          .select({ id: track.id, title: track.title, version: track.version })
+          .from(track)
+          .where(and(eq(track.workspaceId, workspaceId), inArray(track.id, left)))
+          .orderBy(asc(track.title));
+  return [
+    ...current.map((row) => ({ ...row, removed: false })),
+    ...removed.map((row) => ({ ...row, removed: true })),
+  ];
+}
+
+/** Each link's numbers per track of a release campaign. */
+async function listTrackListening(
+  workspaceId: string,
+  campaignId: string,
+): Promise<Map<string, Map<string, TrackListening>>> {
+  const rows = await db()
+    .select({
+      listenLinkId: listenLinkTrack.listenLinkId,
+      trackId: listenLinkTrack.trackId,
+      plays: listenLinkTrack.plays,
+      maxDepthPercent: listenLinkTrack.maxDepthPercent,
+      completedAt: listenLinkTrack.completedAt,
+      downloads: listenLinkTrack.downloads,
+      willPlay: listenLinkTrack.willPlay,
+    })
+    .from(listenLinkTrack)
+    .innerJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, listenLinkTrack.workspaceId),
+        eq(listenLink.id, listenLinkTrack.listenLinkId),
+      ),
+    )
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+        eq(campaignRecipient.id, listenLink.campaignRecipientId),
+      ),
+    )
+    .where(
+      and(
+        eq(listenLinkTrack.workspaceId, workspaceId),
+        eq(campaignRecipient.campaignId, campaignId),
+      ),
+    );
+  const byLink = new Map<string, Map<string, TrackListening>>();
+  for (const { listenLinkId, trackId, completedAt, ...numbers } of rows) {
+    const tracks = byLink.get(listenLinkId) ?? new Map<string, TrackListening>();
+    tracks.set(trackId, { ...numbers, completed: completedAt !== null });
+    byLink.set(listenLinkId, tracks);
+  }
+  return byLink;
+}
+
+const NO_TRACKS: ReadonlyMap<string, TrackListening> = new Map();
 
 /** Campaign results and recipient-level CSV data scoped to the current workspace. */
 export async function getCampaignReport(
@@ -79,6 +169,8 @@ export async function getCampaignReport(
     .select({
       campaignId: campaign.id,
       campaignName: campaign.name,
+      releaseId: campaign.releaseId,
+      listenLinkId: listenLink.id,
       trackTitle: subjectTitle,
       trackVersion: track.version,
       messageId: message.id,
@@ -96,6 +188,7 @@ export async function getCampaignReport(
       feedbackId: feedback.id,
       feedbackRating: feedback.rating,
       feedbackWillPlay: feedback.willPlay,
+      favoriteTrackId: feedback.favoriteTrackId,
       replied: hasReply,
       bounceReason: message.bounceReason,
     })
@@ -145,6 +238,11 @@ export async function getCampaignReport(
     );
   const first = rows[0];
   if (!first) return null;
+  const { releaseId } = first;
+  const listening =
+    releaseId === null
+      ? new Map<string, Map<string, TrackListening>>()
+      : await listTrackListening(workspaceId, campaignId);
 
   const messages: CampaignReportMessage[] = [];
   for (const row of rows) {
@@ -164,6 +262,8 @@ export async function getCampaignReport(
       gaveFeedback: row.feedbackId !== null,
       feedbackRating: row.feedbackRating,
       feedbackWillPlay: row.feedbackWillPlay,
+      tracks: (row.listenLinkId && listening.get(row.listenLinkId)) || NO_TRACKS,
+      favoriteTrackId: row.favoriteTrackId,
       replied: Boolean(row.replied),
       bounceReason: row.bounceReason,
     });
@@ -173,6 +273,14 @@ export async function getCampaignReport(
     name: first.campaignName,
     trackTitle: first.trackTitle,
     trackVersion: first.trackVersion,
+    releaseTracks:
+      releaseId === null
+        ? null
+        : await listReportTracks(
+            workspaceId,
+            releaseId,
+            new Set([...listening.values()].flatMap((tracks) => [...tracks.keys()])),
+          ),
     messages,
   };
 }

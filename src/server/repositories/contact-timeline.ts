@@ -1,5 +1,6 @@
 import "server-only";
-import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -7,6 +8,7 @@ import {
   feedback,
   listenEvent,
   listenLink,
+  listenLinkTrack,
   listenSession,
   message,
   messageTransition,
@@ -16,14 +18,20 @@ import {
 } from "@/server/db/schema";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
+import type { WillPlay } from "@/server/domain/listening/feedback";
 import type { MessageState } from "@/server/domain/message-state";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+
+const eventTrack = alias(track, "event_track");
 
 interface TimelineBase {
   id: string;
   happenedAt: Date;
   campaignName: string;
+  /** The track's title, or the release's. */
   trackTitle: string;
+  /** The track of the release this happened on. */
+  releaseTrackTitle?: string;
   /** The same contact can get a campaign on several channels. */
   channel: DeliveryChannel;
 }
@@ -36,7 +44,10 @@ export type ContactTimelineEntry = TimelineBase &
     | {
         kind: "feedback";
         rating: number | null;
-        willPlay: "yes" | "maybe" | "no" | null;
+        willPlay: WillPlay | null;
+        /** Of a release: the answer for each track. `willPlay` is then their best. */
+        trackAnswers: { title: string; willPlay: WillPlay }[];
+        favoriteTitle: string | null;
         comment: string | null;
       }
     | { kind: "replied"; snippet: string | null }
@@ -57,6 +68,42 @@ const depthForEvent = (type: string): number | null => {
       return null;
   }
 };
+
+/** "Will you play it?" per track of a release, by title. */
+async function listTrackAnswers(
+  workspaceId: string,
+  linkIds: readonly string[],
+): Promise<Map<string, { title: string; willPlay: WillPlay }[]>> {
+  const byLink = new Map<string, { title: string; willPlay: WillPlay }[]>();
+  if (linkIds.length === 0) return byLink;
+  const rows = await db()
+    .select({
+      listenLinkId: listenLinkTrack.listenLinkId,
+      title: track.title,
+      willPlay: listenLinkTrack.willPlay,
+    })
+    .from(listenLinkTrack)
+    .innerJoin(
+      track,
+      and(
+        eq(track.workspaceId, listenLinkTrack.workspaceId),
+        eq(track.id, listenLinkTrack.trackId),
+      ),
+    )
+    .where(
+      and(
+        eq(listenLinkTrack.workspaceId, workspaceId),
+        inArray(listenLinkTrack.listenLinkId, [...linkIds]),
+        isNotNull(listenLinkTrack.willPlay),
+      ),
+    )
+    .orderBy(asc(track.title));
+  for (const { listenLinkId, title, willPlay } of rows) {
+    if (willPlay === null) continue;
+    byLink.set(listenLinkId, [...(byLink.get(listenLinkId) ?? []), { title, willPlay }]);
+  }
+  return byLink;
+}
 
 /** Every known message and listening milestone for a contact, newest first. */
 export async function getContactTimeline(
@@ -109,6 +156,7 @@ export async function getContactTimeline(
       .select({
         id: listenEvent.id,
         type: listenEvent.type,
+        releaseTrackTitle: eventTrack.title,
         happenedAt: listenEvent.createdAt,
         campaignName: campaign.name,
         trackTitle: subjectTitle,
@@ -145,6 +193,13 @@ export async function getContactTimeline(
       )
       .leftJoin(track, trackOfCampaign)
       .leftJoin(release, releaseOfCampaign)
+      .leftJoin(
+        eventTrack,
+        and(
+          eq(eventTrack.workspaceId, listenEvent.workspaceId),
+          eq(eventTrack.id, listenEvent.trackId),
+        ),
+      )
       .where(
         and(
           eq(listenEvent.workspaceId, workspaceId),
@@ -160,6 +215,8 @@ export async function getContactTimeline(
         rating: feedback.rating,
         willPlay: feedback.willPlay,
         comment: feedback.comment,
+        listenLinkId: feedback.listenLinkId,
+        favoriteTitle: eventTrack.title,
         campaignName: campaign.name,
         trackTitle: subjectTitle,
         channel: campaignRecipient.channel,
@@ -188,6 +245,13 @@ export async function getContactTimeline(
       )
       .leftJoin(track, trackOfCampaign)
       .leftJoin(release, releaseOfCampaign)
+      .leftJoin(
+        eventTrack,
+        and(
+          eq(eventTrack.workspaceId, feedback.workspaceId),
+          eq(eventTrack.id, feedback.favoriteTrackId),
+        ),
+      )
       .where(and(eq(feedback.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)))
       .orderBy(desc(feedback.updatedAt)),
     database
@@ -257,6 +321,11 @@ export async function getContactTimeline(
       ),
   ]);
 
+  const answers = await listTrackAnswers(
+    workspaceId,
+    feedbackRows.map((row) => row.listenLinkId),
+  );
+
   const entries: ContactTimelineEntry[] = [
     ...transitions.map((row) => ({
       id: `transition-${row.id}`,
@@ -273,6 +342,7 @@ export async function getContactTimeline(
         happenedAt: row.happenedAt,
         campaignName: row.campaignName,
         trackTitle: row.trackTitle,
+        ...(row.releaseTrackTitle === null ? {} : { releaseTrackTitle: row.releaseTrackTitle }),
         channel: row.channel,
       };
       if (row.type === "page_view") return [{ ...base, kind: "opened" }];
@@ -291,6 +361,8 @@ export async function getContactTimeline(
       channel: row.channel,
       rating: row.rating,
       willPlay: row.willPlay,
+      trackAnswers: answers.get(row.listenLinkId) ?? [],
+      favoriteTitle: row.favoriteTitle,
       comment: row.comment,
     })),
     ...replies.map((row) => ({

@@ -11,8 +11,8 @@ export interface ListeningHeatMap {
 }
 
 /**
- * The listening heat map of a track: across all its campaigns, or for one
- * campaign of it. The caller has checked that the member belongs to the
+ * The listening heat map of a track: across all its campaigns and releases, or
+ * for one campaign. The caller has checked that the member belongs to the
  * workspace; every query here is scoped by it.
  */
 export async function loadListeningHeatMap(
@@ -23,7 +23,7 @@ export async function loadListeningHeatMap(
   const [track, audio, sessions] = await Promise.all([
     getTrack(workspaceId, trackId),
     getTrackAudio(workspaceId, trackId),
-    listHeardSessions(workspaceId, campaignId === undefined ? { trackId } : { campaignId }),
+    listHeardSessions(workspaceId, { trackId, ...(campaignId ? { campaignId } : {}) }),
   ]);
   if (!track) return null;
   // The uploaded file's measured length first; the length typed in the

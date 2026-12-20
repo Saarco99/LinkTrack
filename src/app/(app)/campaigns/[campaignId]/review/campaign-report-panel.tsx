@@ -2,11 +2,11 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  summarizeCampaignReport,
-  type CampaignReportOutcome,
-} from "@/server/domain/campaign-report";
+import { summarizeCampaignReport } from "@/server/domain/campaign-report";
+import { summarizeReleaseTracks, type ReportTrack } from "@/server/domain/release-report";
+import type { CampaignReportMessage } from "@/server/repositories/campaign-report";
 import type { ListeningHeatMap as HeatMapData } from "@/server/services/heat-map";
+import { ReleaseTracksReport } from "./release-tracks-report";
 
 const STAGES = ["sent", "opened", "played", "completed", "feedback", "replied"] as const;
 
@@ -15,11 +15,17 @@ export async function CampaignReportPanel({
   messages,
   heatMap,
   trackTitle,
+  releaseTracks,
+  releaseHeatMaps,
 }: {
   campaignId: string;
-  messages: readonly CampaignReportOutcome[];
+  messages: readonly CampaignReportMessage[];
+  /** Null for a release: each of its tracks has its own. */
   heatMap: HeatMapData | null;
   trackTitle: string;
+  /** Null when the campaign sends one track. */
+  releaseTracks: readonly ReportTrack[] | null;
+  releaseHeatMaps: ReadonlyMap<string, HeatMapData>;
 }) {
   const counts = summarizeCampaignReport(messages);
   if (counts.sent === 0 && counts.bounced === 0) return null;
@@ -94,6 +100,12 @@ export async function CampaignReportPanel({
         <p className="text-sm text-muted-foreground">
           {t("wentToSoundCloud", { count: counts.wentToSoundCloud })}
         </p>
+      ) : null}
+      {releaseTracks && counts.sent > 0 ? (
+        <ReleaseTracksReport
+          tracks={summarizeReleaseTracks(releaseTracks, messages)}
+          heatMaps={releaseHeatMaps}
+        />
       ) : null}
       {heatMap && counts.played > 0 ? (
         <section aria-labelledby="campaign-heat-map-heading" className="flex flex-col gap-2">
