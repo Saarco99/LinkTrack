@@ -9,6 +9,7 @@ import {
 } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
 import { channelAccount, trackAudio, user, workspaceMember } from "@/server/db/schema";
+import { disconnectGmailAccount, saveGmailAccount } from "@/server/repositories/channel-accounts";
 import {
   accountsWithSameMailbox,
   workspacesWithSameMailbox,
@@ -51,6 +52,22 @@ async function sendsFrom(
   await db().update(channelAccount).set(values).where(eq(channelAccount.id, id));
 }
 
+async function ownerOf(workspaceId: string): Promise<string> {
+  const [owner] = await db()
+    .select({ userId: workspaceMember.userId })
+    .from(workspaceMember)
+    .where(eq(workspaceMember.workspaceId, workspaceId));
+  return owner!.userId;
+}
+
+async function connectsGmail(workspaceId: string, fromEmail: string): Promise<void> {
+  await saveGmailAccount(workspaceId, await ownerOf(workspaceId), {
+    fromName: "Nova Lights",
+    fromEmail,
+    refreshToken: `refresh-${unique()}`,
+  });
+}
+
 describe("Basic storage across accounts with the same mailbox", () => {
   it("is shared between spellings of one Gmail address", async () => {
     const name = unique();
@@ -82,6 +99,55 @@ describe("Basic storage across accounts with the same mailbox", () => {
     await sendsFrom(otherServer!, { ...at, smtpHost: "smtp.example.org" });
 
     expect(await workspacesWithSameMailbox(first!)).toEqual([second]);
+  });
+
+  it("counts a Gmail connected with Google as the mailbox an app password opens", async () => {
+    const name = unique();
+    const spelled = `${name.slice(0, 5)}.${name.slice(5)}`;
+    const [appPassword, connected, connectedToo, otherGmail, otherServer] = await Promise.all(
+      [1, 2, 3, 4, 5].map(() => artist(`${unique()}@example.com`)),
+    );
+    const at = { smtpUsername: `${name}@gmail.com`, lastVerifiedAt: now };
+    await sendsFrom(appPassword!, { ...at, smtpHost: "smtp.gmail.com" });
+    await connectsGmail(connected!, `${spelled}@gmail.com`);
+    await connectsGmail(connectedToo!, `${name}@googlemail.com`);
+    await connectsGmail(otherGmail!, `${unique()}@gmail.com`);
+    await sendsFrom(otherServer!, { ...at, smtpHost: "smtp.example.com" });
+    await store(appPassword!, GB / 2);
+
+    const others = async (workspaceId: string) =>
+      (await workspacesWithSameMailbox(workspaceId)).toSorted();
+    expect(await others(appPassword!)).toEqual([connected, connectedToo].toSorted());
+    expect(await others(connected!)).toEqual([appPassword, connectedToo].toSorted());
+    expect(await others(otherGmail!)).toEqual([]);
+    expect(await storageUsage(connected!, now, true)).toMatchObject({ elsewhereBytes: GB / 2 });
+  });
+
+  it("recognises a Google Workspace address on its own domain", async () => {
+    const mailbox = `${unique()}@example.com`;
+    const [appPassword, connected, colleague] = await Promise.all(
+      [1, 2, 3].map(() => artist(`${unique()}@example.com`)),
+    );
+    await sendsFrom(appPassword!, {
+      smtpHost: "smtp.gmail.com",
+      smtpUsername: mailbox,
+      lastVerifiedAt: now,
+    });
+    await connectsGmail(connected!, mailbox);
+    await connectsGmail(colleague!, `${unique()}@example.com`);
+
+    expect(await workspacesWithSameMailbox(connected!)).toEqual([appPassword]);
+  });
+
+  it("does not count a Gmail that is no longer connected", async () => {
+    const mailbox = `${unique()}@gmail.com`;
+    const [first, second] = await Promise.all([1, 2].map(() => artist(`${unique()}@example.com`)));
+    await connectsGmail(first!, mailbox);
+    await connectsGmail(second!, mailbox);
+    expect(await workspacesWithSameMailbox(first!)).toEqual([second]);
+
+    await disconnectGmailAccount(second!, await ownerOf(second!));
+    expect(await workspacesWithSameMailbox(first!)).toEqual([]);
   });
 
   it("leaves alone an address nobody confirmed, and people at the same company", async () => {

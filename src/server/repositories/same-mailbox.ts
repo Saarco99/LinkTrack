@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, isNotNull, ne, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { channelAccount, user, workspaceMember } from "@/server/db/schema";
+import { PROVIDER_PRESETS } from "@/server/domain/email-providers";
 
 /** Mail companies where "name+anything@" reaches the same mailbox as "name@". */
 const PLUS_TAG_DOMAINS = [
@@ -33,6 +34,16 @@ function mailboxOf(email: SQLWrapper): SQL<string> {
 }
 
 /**
+ * The mail server and mailbox an email account sends from. "Connect Gmail" has
+ * no SMTP settings, but Google confirmed its address, so it counts as the same
+ * mailbox an app password opens on Gmail's own server.
+ */
+const sendingMailbox = sql<string>`case
+  when ${channelAccount.type} = 'gmail_api'
+    then ${PROVIDER_PRESETS.gmail.smtp.host} || ' ' || ${mailboxOf(channelAccount.fromEmail)}
+  else lower(${channelAccount.smtpHost}) || ' ' || ${mailboxOf(channelAccount.smtpUsername)} end`;
+
+/**
  * Workspaces whose owner proved the same mailbox as this one's owner: the one
  * they sign in with, or the one they send from. Only proven mailboxes count,
  * or somebody could use up another artist's storage by typing their address. A
@@ -55,10 +66,7 @@ export async function workspacesWithSameMailbox(workspaceId: string): Promise<st
           db()
             .select({
               workspaceId: channelAccount.workspaceId,
-              mailbox:
-                sql<string>`lower(${channelAccount.smtpHost}) || ' ' || ${mailboxOf(channelAccount.smtpUsername)}`.as(
-                  "mailbox",
-                ),
+              mailbox: sendingMailbox.as("mailbox"),
             })
             .from(channelAccount)
             .where(isNotNull(channelAccount.lastVerifiedAt)),
