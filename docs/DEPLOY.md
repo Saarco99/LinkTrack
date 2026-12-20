@@ -157,8 +157,17 @@ never read anyone's email. It uses the same Google client as section 5.
 If Google withdraws the permission (the artist removed it in their Google
 Account, changed their password, or 7 days ran out in Testing), sending from
 that account pauses and Settings → Email shows "Connect Gmail again". Emails
-waiting to go out stay queued. Replies are only spotted when the artist also
-adds an app password on the same screen; otherwise they mark replies by hand.
+waiting to go out stay queued.
+
+Connect Gmail cannot read mail, so artists mark replies by hand. With an app
+password on the same screen, LinkTrack also looks for replies in their inbox,
+but **nobody has checked yet that it finds them**: Gmail may replace the
+Message-ID that replies are matched by (docs/PROJECT_CONTEXT.md §3.3). To check
+with your own account: connect it, send yourself a test email, open it in Gmail
+and choose **Show original**. If the Message-ID ends in `@mail.gmail.com`,
+Gmail replaced it and replies will not be found. If it still ends in the domain
+of your own address, matching can work: send a promo to a second address of
+yours, answer it from there, and see if it becomes Replied.
 
 Turning `GMAIL_CONNECT_ENABLED` off hides the button; already connected
 accounts keep sending as long as the Google client is set.
