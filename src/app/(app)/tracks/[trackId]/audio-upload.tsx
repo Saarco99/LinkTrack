@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useTransition, type DragEvent } from "react";
+import { waveformOf } from "@/components/audio/waveform-of";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { HoldButton } from "@/components/hold-button";
 import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { audioLimits, computeLevels, isLegacyWaveform, type Waveform } from "@/server/domain/audio";
+import { audioLimits, isLegacyWaveform } from "@/server/domain/audio";
 import { trackAudioSrc } from "@/server/domain/stream-copy";
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import type { StorageUsage } from "@/server/services/track-audio";
@@ -35,26 +36,6 @@ function sizeLabel(bytes: number): { amount: string; unit: "MB" | "GB" } {
     return { amount: (bytes / (1024 * MB)).toFixed(1).replace(/\.0$/, ""), unit: "GB" };
   }
   return { amount: String(Math.ceil(bytes / MB)), unit: "MB" };
-}
-
-/**
- * Decodes the file in the browser to draw its waveform, so the server needs
- * no audio tools. Browsers that cannot decode it still get the upload.
- */
-async function waveformOf(file: Blob): Promise<Waveform | null> {
-  try {
-    const context = new OfflineAudioContext(1, 1, 44_100);
-    const buffer = await context.decodeAudioData(await file.arrayBuffer());
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) =>
-      buffer.getChannelData(index),
-    );
-    return {
-      peaks: computeLevels(channels, audioLimits.peaks),
-      durationMs: Math.max(1, Math.round(buffer.duration * 1000)),
-    };
-  } catch {
-    return null;
-  }
 }
 
 function send(

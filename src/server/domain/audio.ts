@@ -90,6 +90,11 @@ export function computeLevels(channels: readonly Float32Array[], count: number):
     }
     energy[slice] = Math.sqrt(sum / ((end - start) * channels.length));
   }
+  return levelsOf(energy);
+}
+
+/** The decibel scale of `computeLevels`, from the average energy of each slice. */
+export function levelsOf(energy: number[]): number[] {
   const loudest = Math.max(...energy);
   if (loudest === 0) return energy;
   return energy.map((value) => {
