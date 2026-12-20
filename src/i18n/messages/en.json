@@ -1639,7 +1639,7 @@
       "bar": {
         "nextWrite": "Next: write the message",
         "nextCheck": "Next: check the message",
-        "addAndStay": "Add {count, number}<stay> and pick more</stay>",
+        "addAndStay": "Add {count, number}<stay> and pick more</stay>",
         "picked": "{count, plural, one {# person picked. Next adds them.} other {# people picked. Next adds them.}}",
         "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
         "pickFirst": "Pick at least one person first."
