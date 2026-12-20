@@ -50,6 +50,17 @@ export async function emailOf(
   );
 }
 
+/** Marks the account's address as confirmed; its own spec covers the link in the email. */
+export async function confirmEmail(
+  userId: string,
+  options: { secondInstance?: boolean } = {},
+): Promise<void> {
+  await withPool(
+    (pool) => pool.query(`update "user" set email_verified = true where id = $1`, [userId]),
+    options.secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
+  );
+}
+
 /** The site's legal pages are shared by every spec, so a spec leaves none behind. */
 export async function clearLegalPages(): Promise<void> {
   for (const url of [E2E_DATABASE_URL, E2E_MAIL_DATABASE_URL]) {

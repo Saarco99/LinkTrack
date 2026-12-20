@@ -1,19 +1,42 @@
 import { getFormatter, getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
+import { alertSettings } from "@/server/services/server-alerts";
 import { systemHealth, type HealthLine } from "@/server/services/system-health";
+import { AlertsSection } from "./alerts-section";
 
 const BADGE = { ok: "success", warn: "secondary", bad: "destructive" } as const;
 
 export const instant = false;
 
 export default async function AdminHealthPage() {
-  await requireAdmin();
-  const [t, format, lines] = await Promise.all([
+  // Awaited outside the Suspense: a refused visitor must get a real 404.
+  const { user } = await requireAdmin();
+  const [t, common] = await Promise.all([
+    getTranslations("admin.health"),
+    getTranslations("common"),
+  ]);
+  return (
+    <section aria-labelledby="health-heading" className="flex flex-col gap-4">
+      <h2 id="health-heading" className="font-pixel text-xl">
+        {t("heading")}
+      </h2>
+      <Suspense fallback={<PageLoading>{common("loading")}</PageLoading>}>
+        <Health userId={user.id} />
+      </Suspense>
+    </section>
+  );
+}
+
+async function Health({ userId }: { userId: string }) {
+  const [t, format, lines, alerts] = await Promise.all([
     getTranslations("admin.health"),
     getFormatter(),
     systemHealth(new Date()),
+    alertSettings(userId),
   ]);
   const when = (iso: unknown) =>
     typeof iso === "string" ? format.relativeTime(new Date(iso), new Date()) : t("never");
@@ -29,7 +52,9 @@ export default async function AdminHealthPage() {
       case "migrations":
         return t("migrationsDetail", { count: Number(v.applied ?? 0) });
       case "worker":
-        return t("workerDetail", { when: when(v.lastHeartbeatAt) });
+        return v.waitingSince === undefined
+          ? t("workerDetail", { when: when(v.lastHeartbeatAt) })
+          : t("workerLate", { when: when(v.lastHeartbeatAt), since: when(v.waitingSince) });
       case "jobs_failed":
         return t("jobsFailedDetail", { count: Number(v.count ?? 0) });
       case "disk":
@@ -61,10 +86,7 @@ export default async function AdminHealthPage() {
   }
 
   return (
-    <section aria-labelledby="health-heading" className="flex flex-col gap-4">
-      <h2 id="health-heading" className="font-pixel text-xl">
-        {t("heading")}
-      </h2>
+    <>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {lines
           .filter((line) => line.status !== "hidden")
@@ -80,7 +102,8 @@ export default async function AdminHealthPage() {
             </li>
           ))}
       </ul>
+      {alerts ? <AlertsSection settings={alerts} /> : null}
       <p className="text-xs text-muted-foreground">{t("countsOnly")}</p>
-    </section>
+    </>
   );
 }

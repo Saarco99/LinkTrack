@@ -52,6 +52,9 @@ test("an admin suspends an artist, who is signed out and cannot come back", asyn
   for (const line of ["Database", "Background worker", "Disk", "Audio served this month"]) {
     await expect(page.getByRole("heading", { name: line, exact: true })).toBeVisible();
   }
+  // This instance has no mailer, so there is nothing to turn on or test.
+  await expect(page.getByText("This server has no mailbox to send from")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send me a test alert" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Users" }).click();
   await page.getByLabel("Search by email or name").fill(artistEmail);
