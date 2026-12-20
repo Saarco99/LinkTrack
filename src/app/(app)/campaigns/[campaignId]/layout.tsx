@@ -7,11 +7,13 @@ import { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { requireMember } from "@/server/auth/session";
-import { getCampaign, getCampaignDisplayStatus } from "@/server/repositories/campaigns";
+import { getCampaign, getCampaignProgress } from "@/server/repositories/campaigns";
+import { stepsDone } from "@/server/domain/campaign-steps";
 import { campaignDownloadIsUnmarkable } from "@/server/services/marked-downloads";
 import { CopyCampaign } from "../copy-campaign";
 import { trackLabel } from "../labels";
-import { StepNav } from "./step-nav";
+import { StepGuardProvider } from "../step-guard";
+import { StepNav } from "../step-nav";
 import { SampleBadge } from "../../sample-data/sample-badge";
 
 export default async function CampaignLayout({
@@ -21,7 +23,7 @@ export default async function CampaignLayout({
   const t = await getTranslations();
   const loading = <p className="text-muted-foreground">{t("common.loading")}</p>;
   return (
-    <>
+    <StepGuardProvider>
       <div className="flex flex-col gap-2">
         <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
           ← {t("campaigns.backToList")}
@@ -31,7 +33,7 @@ export default async function CampaignLayout({
         </Suspense>
       </div>
       <Suspense fallback={loading}>{children}</Suspense>
-    </>
+    </StepGuardProvider>
   );
 }
 
@@ -47,8 +49,8 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
     getTranslations("sampleData.campaign"),
   ]);
   if (!campaign) notFound();
-  const [status, unmarkable] = await Promise.all([
-    getCampaignDisplayStatus(membership.workspaceId, campaign.id, campaign.status),
+  const [progress, unmarkable] = await Promise.all([
+    getCampaignProgress(membership.workspaceId, campaign.id, campaign.status),
     campaignDownloadIsUnmarkable(membership.workspaceId, campaign),
   ]);
 
@@ -56,7 +58,7 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
     <>
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle tagline="campaign">{campaign.name}</PageTitle>
-        <Badge variant="outline">{t(`status.${status}`)}</Badge>
+        <Badge variant="outline">{t(`status.${progress.status}`)}</Badge>
         {campaign.isSample ? (
           <SampleBadge />
         ) : (
@@ -119,7 +121,14 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
         </Alert>
       ) : (
         // A sample campaign is finished and read-only: only its review shows.
-        <StepNav campaignId={campaign.id} />
+        <StepNav
+          campaignId={campaign.id}
+          done={stepsDone({
+            recipients: progress.recipients,
+            messageWritten: campaign.subjectTemplate !== null,
+            drafts: progress.drafts,
+          })}
+        />
       )}
     </>
   );

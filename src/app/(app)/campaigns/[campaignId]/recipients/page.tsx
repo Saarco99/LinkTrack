@@ -7,15 +7,16 @@ import { getTranslations } from "next-intl/server";
 import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import {
   CANDIDATE_LIMIT,
+  getCampaign,
   listCampaignRecipients,
   listRecipientCandidates,
   type CampaignRecipientView,
 } from "@/server/repositories/campaigns";
+import { parseStepNotice } from "@/server/domain/campaign-steps";
 import { warmContactIds } from "@/server/domain/contacts/warmth";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { isSampleCampaign } from "@/server/repositories/sample-data";
@@ -25,16 +26,12 @@ import {
   removeRecipientAction,
   updateRecipientAccessAction,
 } from "../../actions";
-import { playLimitOptions } from "../../play-limit-options";
+import { StepNoticeBox } from "../../step-notice";
 import { CandidatePicker } from "./candidate-picker";
+import { RecipientAccess } from "./recipient-access";
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function count(value: string | undefined): number | null {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
 async function RecipientsStep({
@@ -56,24 +53,27 @@ async function RecipientsStep({
   const search = first(query.q)?.trim().slice(0, 200) ?? "";
   const tag = first(query.tag)?.trim().slice(0, 50) ?? "";
   const genre = first(query.genre)?.trim().slice(0, 50) ?? "";
-  const added = count(first(query.added));
-  const skipped = count(first(query.skipped));
+  const notice = parseStepNotice(query);
   const justCopied = first(query.copy) === "1";
 
-  const [allMessages, candidates, tags, genres, warmth] = await Promise.all([
+  const [campaign, allMessages, candidates, tags, genres, warmth] = await Promise.all([
+    getCampaign(membership.workspaceId, campaignId),
     listCampaignRecipients(membership.workspaceId, campaignId),
     listRecipientCandidates(membership.workspaceId, campaignId, { query: search, tag, genre }),
     listContactTags(membership.workspaceId),
     listContactGenres(membership.workspaceId),
     contactWarmth(membership.workspaceId),
   ]);
+  if (!campaign) notFound();
   const recipients = allMessages.filter((recipient) => recipient.kind === "initial");
+  const resetKey =
+    notice?.kind === "added" ? `${allMessages.length}:${notice.added}:${notice.skipped}` : null;
   const filtered = search !== "" || tag !== "" || genre !== "";
   const base = `/campaigns/${campaignId}/recipients`;
 
   return (
-    <div className="flex flex-col gap-8">
-      {justCopied && added === null ? (
+    <div className="flex flex-1 flex-col gap-8">
+      {justCopied && notice === null ? (
         <Alert role="status" className="border-2 border-signal">
           <AlertDescription className="flex flex-col gap-1">
             <span className="font-pixel text-base">{tCopy("title")}</span>
@@ -81,31 +81,10 @@ async function RecipientsStep({
           </AlertDescription>
         </Alert>
       ) : null}
-      {added !== null ? (
-        <Alert role="status">
-          <AlertDescription>{t("addedNotice", { added, skipped: skipped ?? 0 })}</AlertDescription>
-        </Alert>
-      ) : null}
+      {/* Keyed, so a second round of picks is told, and read out, again. */}
+      {notice ? <StepNoticeBox key={resetKey} notice={notice} /> : null}
 
-      <section aria-labelledby="current-heading" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="current-heading" className="font-pixel text-xl">
-            {t("current", { count: recipients.length })}
-          </h2>
-          {recipients.length > 0 ? (
-            <Link href={`/campaigns/${campaignId}/message`} className={buttonVariants()}>
-              {t("next")}
-            </Link>
-          ) : null}
-        </div>
-        {recipients.length === 0 ? (
-          <p className="text-muted-foreground">{t("none")}</p>
-        ) : (
-          <RecipientList recipients={recipients} />
-        )}
-      </section>
-
-      <section aria-labelledby="add-heading" className="flex flex-col gap-4">
+      <section aria-labelledby="add-heading" className="flex flex-1 flex-col gap-4">
         <h2 id="add-heading" className="font-pixel text-xl">
           {t("add")}
         </h2>
@@ -159,20 +138,46 @@ async function RecipientsStep({
             ) : null}
           </div>
         </Form>
-        {candidates.length === 0 ? (
-          <p className="text-muted-foreground">{filtered ? t("noMatches") : t("noContacts")}</p>
-        ) : (
-          <CandidatePicker
-            action={addRecipientsAction.bind(null, campaignId)}
-            candidates={candidates}
-            warmIds={warmContactIds(warmth)}
-          />
-        )}
-        {candidates.length === CANDIDATE_LIMIT ? (
-          <p className="text-sm text-muted-foreground">
-            {t("firstOnly", { count: CANDIDATE_LIMIT })}
-          </p>
-        ) : null}
+        <CandidatePicker
+          action={addRecipientsAction.bind(null, campaignId)}
+          candidates={candidates}
+          warmIds={warmContactIds(warmth)}
+          filters={{ q: search, tag, genre }}
+          addedKeys={recipients.flatMap((recipient) =>
+            recipient.contactId ? [`${recipient.contactId}:${recipient.channel}`] : [],
+          )}
+          resetKey={resetKey}
+          inCampaign={recipients.length}
+          messageWritten={campaign.subjectTemplate !== null}
+          empty={
+            <p className="text-muted-foreground">
+              {filtered ? (
+                t("noMatches")
+              ) : (
+                <>
+                  {t("noContacts")}{" "}
+                  <Link href="/contacts" className="underline">
+                    {t("openContacts")}
+                  </Link>
+                </>
+              )}
+            </p>
+          }
+        >
+          {candidates.length === CANDIDATE_LIMIT ? (
+            <p className="text-sm text-muted-foreground">
+              {t("firstOnly", { count: CANDIDATE_LIMIT })}
+            </p>
+          ) : null}
+          {recipients.length > 0 ? (
+            <section aria-labelledby="current-heading" className="flex flex-col gap-3">
+              <h2 id="current-heading" className="font-pixel text-xl">
+                {t("current", { count: recipients.length })}
+              </h2>
+              <RecipientList recipients={recipients} />
+            </section>
+          ) : null}
+        </CandidatePicker>
       </section>
     </div>
   );
@@ -214,7 +219,8 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
             ) : null}
           </div>
           {recipient.access ? (
-            <RecipientAccessForm
+            <RecipientAccess
+              action={updateRecipientAccessAction.bind(null, recipient.recipientId)}
               recipientId={recipient.recipientId}
               name={recipient.name || t("recipients.erased")}
               channel={tChannels(recipient.channel)}
@@ -224,71 +230,6 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
         </li>
       ))}
     </ul>
-  );
-}
-
-/**
- * Downloads and the play limit for one recipient. It stays available after
- * sending, so access can be widened or taken back at any time.
- */
-async function RecipientAccessForm({
-  recipientId,
-  name,
-  channel,
-  access,
-}: {
-  recipientId: string;
-  name: string;
-  channel: string;
-  access: NonNullable<CampaignRecipientView["access"]>;
-}) {
-  const t = await getTranslations("campaigns.recipients.access");
-  const downloadId = `download-${recipientId}`;
-  const limitId = `plays-${recipientId}`;
-  return (
-    <form
-      action={updateRecipientAccessAction.bind(null, recipientId)}
-      aria-label={t("label", { name, channel })}
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
-    >
-      <div className="flex items-center gap-2">
-        <input
-          id={downloadId}
-          name="allowDownload"
-          type="checkbox"
-          defaultChecked={access.allowDownload}
-          className="size-4 accent-primary"
-        />
-        <label htmlFor={downloadId}>{t("download")}</label>
-      </div>
-      <div className="flex items-center gap-2">
-        <label htmlFor={limitId}>{t("plays")}</label>
-        <NativeSelect
-          id={limitId}
-          name="playLimit"
-          defaultValue={access.playLimit === null ? "" : String(access.playLimit)}
-          size="sm"
-        >
-          {playLimitOptions(
-            t("noLimit"),
-            (count) => t("limitOption", { count }),
-            access.playLimit,
-          ).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
-      <span className="text-muted-foreground">
-        {access.playLimit === null
-          ? t("playsUsed", { plays: access.plays })
-          : t("playsUsedOf", { plays: access.plays, limit: access.playLimit })}
-      </span>
-      <Button type="submit" variant="outline" size="sm">
-        {t("save")}
-      </Button>
-    </form>
   );
 }
 

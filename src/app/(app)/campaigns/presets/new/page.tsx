@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
 import { savePresetAction } from "../actions";
 import { presetFormOptions } from "../load";
+import { presetText } from "../../start-texts";
 import { PresetForm } from "../preset-form";
 
 export default async function NewPresetPage() {
@@ -53,13 +54,7 @@ async function NewPreset() {
         name: "",
         listName: options.lists[0]?.value ?? "",
         channelAccountId: options.accounts[0]?.value ?? "",
-        subject: t("defaultSubject", { track: "{{track}}" }),
-        body: t("defaultBody", {
-          firstName: "{{nickname}}",
-          track: "{{track}}",
-          listenLink: "{{listen_link}}",
-          artist: "{{artist}}",
-        }),
+        ...presetText(t),
         linkExpiryDays: "30",
         allowDownload: "",
         autoDraftOnNewTrack: "",

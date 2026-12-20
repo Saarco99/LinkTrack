@@ -1,22 +1,24 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { MessageFields, messageIsValid } from "../../message-fields";
 import { idleTemplateState, type TemplateState } from "../../template-state";
 import { ProblemList } from "./problem-list";
+import { useMarkUnsaved } from "./unsaved-edits";
 import {
   InboxCheckPanel,
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
 import type { DeliverabilityFix } from "@/server/domain/deliverability";
 
-/** One recipient's own text, behind a disclosure so the review list stays short. */
+/** One recipient's own text, behind a disclosure so the message itself comes first. */
 export function MessageEditor({
   action,
+  messageId,
   initial,
   template,
   settings,
@@ -28,6 +30,7 @@ export function MessageEditor({
   isRelease,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
+  messageId: string;
   initial: { subject: string; body: string };
   template: { subject: string; body: string };
   settings: InboxCheckSettings;
@@ -43,8 +46,18 @@ export function MessageEditor({
 }) {
   const t = useTranslations("campaigns.review");
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(action, idleTemplateState);
   const [values, setValues] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [state, formAction, pending] = useActionState(
+    async (previous: TemplateState, formData: FormData) => {
+      const result = await action(previous, formData);
+      if (result.status === "saved") setSaved(values);
+      return result;
+    },
+    idleTemplateState,
+  );
+  useMarkUnsaved(messageId, values.subject !== saved.subject || values.body !== saved.body);
+  const editor = useRef<HTMLDetailsElement>(null);
   // A long review list starts an editor only where the artist opens one.
   const [opened, setOpened] = useState(false);
   const failed = state.status === "error" ? state : null;
@@ -52,6 +65,8 @@ export function MessageEditor({
   const formError =
     code === "not_a_draft" || code === "not_found" ? t(`errors.${code}`) : errorText(code);
   function applyFix(fix: DeliverabilityFix) {
+    // The fix changes the text in the editor, which still has to be saved.
+    if (editor.current) editor.current.open = true;
     setValues((current) => {
       switch (fix) {
         case "personal_subject":
@@ -84,17 +99,8 @@ export function MessageEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      {showInboxCheck ? (
-        <InboxCheckPanel
-          subject={values.subject}
-          body={values.body}
-          template={checkOwnText ? values : template}
-          settings={settings}
-          recipientName={recipientName}
-          onApplyFix={applyFix}
-        />
-      ) : null}
       <details
+        ref={editor}
         className="group rounded-md border border-border"
         onToggle={(event) => {
           if (event.currentTarget.open) setOpened(true);
@@ -135,6 +141,17 @@ export function MessageEditor({
           </div>
         </form>
       </details>
+      {showInboxCheck ? (
+        <InboxCheckPanel
+          subject={values.subject}
+          body={values.body}
+          template={checkOwnText ? values : template}
+          settings={settings}
+          recipientName={recipientName}
+          onApplyFix={applyFix}
+          folded
+        />
+      ) : null}
     </div>
   );
 }

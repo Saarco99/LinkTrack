@@ -26,6 +26,7 @@ export function InboxCheckPanel({
   recipientName,
   onApplyFix,
   readOnly = false,
+  folded = false,
 }: {
   subject: string;
   body: string;
@@ -34,6 +35,8 @@ export function InboxCheckPanel({
   recipientName?: string;
   onApplyFix?: (fix: DeliverabilityFix) => void;
   readOnly?: boolean;
+  /** Shows the result only, with the reasons behind a press. */
+  folded?: boolean;
 }) {
   const t = useTranslations("deliverability");
   const headingId = useId();
@@ -49,6 +52,44 @@ export function InboxCheckPanel({
     report.level,
   );
   const levelClass = ["text-success neon-text", "text-signal neon-text", "text-destructive"][level];
+
+  const details = (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <PreviewPart
+          label={t("preview.subject")}
+          text={subject}
+          part="subject"
+          findings={report.findings}
+        />
+        <PreviewPart label={t("preview.body")} text={body} part="body" findings={report.findings} />
+      </div>
+
+      <ul className="flex flex-col gap-2">
+        {report.findings.map((finding, index) => (
+          <Finding
+            key={`${finding.id}-${finding.part}-${index}`}
+            finding={finding}
+            onApplyFix={applyFix}
+            readOnly={readOnly}
+          />
+        ))}
+      </ul>
+    </>
+  );
+  if (folded) {
+    return (
+      <details className="border border-border">
+        <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+          {t("title")}: <span className={levelClass}>{t(`levels.${report.level}`)}</span>
+        </summary>
+        <div className="flex flex-col gap-3 p-3">
+          <p className="text-xs text-muted-foreground">{t("disclaimer")}</p>
+          {details}
+        </div>
+      </details>
+    );
+  }
 
   return (
     <section
@@ -92,26 +133,7 @@ export function InboxCheckPanel({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <PreviewPart
-          label={t("preview.subject")}
-          text={subject}
-          part="subject"
-          findings={report.findings}
-        />
-        <PreviewPart label={t("preview.body")} text={body} part="body" findings={report.findings} />
-      </div>
-
-      <ul className="flex flex-col gap-2">
-        {report.findings.map((finding, index) => (
-          <Finding
-            key={`${finding.id}-${finding.part}-${index}`}
-            finding={finding}
-            onApplyFix={applyFix}
-            readOnly={readOnly}
-          />
-        ))}
-      </ul>
+      {details}
     </section>
   );
 }

@@ -22,3 +22,9 @@ export function ProblemList({ problem }: { problem: RenderProblem }) {
     </Alert>
   );
 }
+
+/** The same reasons as plain lines, for a message's closed row. */
+export function ProblemLines({ problem }: { problem: RenderProblem }) {
+  const text = useTemplateText();
+  return text.problem(problem).map((line) => <span key={line}>{line}</span>);
+}

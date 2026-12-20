@@ -1559,12 +1559,13 @@
       "playLimitHint": "Each visit that starts the track counts as one play. You can change it per recipient later.",
       "noPlayLimit": "No limit",
       "playLimitOption": "{count, plural, one {# play} other {# plays}}",
-      "create": "Create campaign",
       "trackOrRelease": "Track or release",
       "trackOrReleaseHint": "A release is an EP or album: one private link with all its tracks.",
       "tracksGroup": "Tracks",
       "releasesGroup": "Releases",
-      "releaseOption": "{title} ({count, plural, one {# track} other {# tracks}})"
+      "releaseOption": "{title} ({count, plural, one {# track} other {# tracks}})",
+      "next": "Next: pick people",
+      "nothingSent": "Nothing is sent until you approve it in the last step."
     },
     "unmarkable": {
       "title": "This file can’t be marked",
@@ -1585,16 +1586,14 @@
     },
     "steps": {
       "label": "Campaign steps",
-      "item": "{number}. {step}",
-      "recipients": "Recipients",
+      "details": "Details",
+      "recipients": "People",
       "message": "Message",
-      "review": "Review and approve"
+      "review": "Review",
+      "done": ", done"
     },
     "recipients": {
-      "addedNotice": "{added, plural, =0 {Nothing added} one {# message added} other {# messages added}}{skipped, plural, =0 {.} one {, # skipped because it cannot be sent.} other {, # skipped because they cannot be sent.}}",
       "current": "In this campaign ({count, number})",
-      "next": "Next: write the message",
-      "none": "No recipients yet. Pick contacts below.",
       "add": "Add contacts",
       "filters": "Filter contacts",
       "search": "Search",
@@ -1608,7 +1607,6 @@
       "remove": "Remove",
       "removeNamed": "Remove {name} ({channel})",
       "selectAll": "Select all that can be added ({count, number})",
-      "addSelected": "{count, plural, =0 {Add selected} one {Add # contact} other {Add # contacts}}",
       "firstOnly": "Only the first {count, number} contacts are listed here. Search or choose a list to find the others.",
       "channelsHint": "Tick how each person gets the track. You can pick more than one: each way gets its own private link, so you see where they listened.",
       "sendBy": "Send by:",
@@ -1629,15 +1627,26 @@
         "limitOption": "{count, plural, one {# play} other {# plays}}",
         "playsUsed": "{plays, plural, =0 {Not played yet} one {Played once} other {Played # times}}",
         "playsUsedOf": "{plays, number} of {limit, number} plays used",
-        "save": "Save"
+        "saved": "Saved"
       },
       "genre": "Genre",
       "allGenres": "All genres",
-      "channelBounced": "{channel} (address does not exist)"
+      "channelBounced": "{channel} (address does not exist)",
+      "openContacts": "Open Contacts",
+      "pickedElsewhere": "{count, plural, one {# person you picked is not on this list. They are still picked.} other {# people you picked are not on this list. They are still picked.}}",
+      "clearPicks": "Clear all picks",
+      "bar": {
+        "nextWrite": "Next: write the message",
+        "nextCheck": "Next: check the message",
+        "addAndStay": "Add {count, number}, pick more",
+        "picked": "{count, plural, one {# person picked. Next adds them to the campaign.} other {# people picked. Next adds them to the campaign.}}",
+        "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
+        "pickFirst": "Pick at least one person first."
+      }
     },
     "message": {
-      "defaultSubject": "{track}: new music before release",
-      "defaultBody": "Hi {firstName},\n\nI wanted you to hear {track} before it comes out. Here is your private link:\n{listenLink}\n\nI would love to know what you think.\n\n{artist}",
+      "defaultSubject": "{firstName}, {track} before it's out",
+      "defaultBody": "Hi {firstName},\n\n{track} isn't released yet, and I'd like you to hear it.\n\nYou can listen here:\n{listenLink}\n\nWhat do you think of it?\n\nThank you,\n{artist}",
       "title": "Write your message",
       "intro": "Write it once. Everyone gets their own name and their own link. You can still change the message for one person on the next step.",
       "subject": "Subject",
@@ -1647,18 +1656,18 @@
       "starts": {
         "friend": {
           "label": "A friend",
-          "subject": "{firstName}, a new one before it's out",
-          "body": "Hey {firstName},\n\nThis is {track}. It isn't out yet, and I'd like you to hear it.\n\n{listenLink}\n\nTell me honestly what you think.\n\n{artist}"
+          "subject": "{firstName}, {track} before it's out",
+          "body": "Hi {firstName},\n\n{track} isn't released yet, and I'd value your opinion on it.\n\nYou can listen here:\n{listenLink}\n\nWhat do you think of it?\n\nThanks,\n{artist}"
         },
         "dj": {
           "label": "A DJ I don't know",
-          "subject": "{firstName}, a track that isn't out yet",
-          "body": "Hi {firstName},\n\nWe haven't met. I'm {artist}, and I make music.\n\nI have a track called {track} that isn't out yet, and I thought of you for it. This is your own private link:\n\n{listenLink}\n\nIf it's not for you, no problem. A short reply helps me either way.\n\n{artist}"
+          "subject": "{firstName}, {track} for your sets",
+          "body": "Hi {firstName},\n\nI'm {artist}. {track} isn't released yet, and I think it could suit your sets.\n\nYou can listen here:\n{listenLink}\n\nWould you play it? A one-line reply is enough.\n\nThank you,\n{artist}"
         },
         "label": {
           "label": "A label",
           "subject": "{firstName}, a demo from {artist}",
-          "body": "Hi {firstName},\n\nI'm {artist}, and I'd like to send you a demo: {track}. It isn't out yet.\n\nYou can listen here:\n\n{listenLink}\n\nIf you think it could fit your label, I'd be glad to hear from you. A short no is fine too.\n\n{artist}"
+          "body": "Hi {firstName},\n\nI'm {artist}, and I'd like to submit {track} for your label. It isn't released yet.\n\nYou can listen here:\n{listenLink}\n\nCould you let me know whether it is a fit?\n\nThank you for your time,\n{artist}"
         }
       },
       "replace": {
@@ -1708,13 +1717,14 @@
           "address_bounced": "An earlier email to {name} came back because the address does not exist, so nothing is sent until you change it."
         }
       },
-      "saveAndCheck": "{count, plural, one {Save and check the message} other {Save and check all #}}",
-      "save": "Save message",
-      "nothingSent": "Nothing is sent yet. You approve on the next step.",
-      "toReview": "Review messages",
-      "savedNotice": "Saved. {rendered, plural, =0 {No drafts changed} one {# draft updated} other {# drafts updated}}{personal, plural, =0 {.} one {; # personal message kept.} other {; # personal messages kept.}}",
+      "nothingSent": "Next saves your message. Nothing is sent yet.",
       "missingForAll": "{fields} has no value yet. Fill it in on the track or in your artist profile, or remove it from the message.",
-      "unrendered": "{count, plural, one {# message could not be written.} other {# messages could not be written.}}"
+      "unrendered": "{count, plural, one {# message could not be written. The review says why.} other {# messages could not be written. The review says why.}}",
+      "next": "{count, plural, one {Next: review the message} other {Next: review # messages}}",
+      "nextPeople": "Next: pick people",
+      "saveAndStay": "Save",
+      "nobodyYet": "Nobody is in this campaign yet. Pick people first, then review.",
+      "fixFirst": "Fix the problem shown under your text first."
     },
     "tags": {
       "first_name": "Name",
@@ -1813,11 +1823,31 @@
     },
     "review": {
       "noRecipients": "This campaign has no recipients yet.",
-      "addRecipients": "Add recipients",
+      "addRecipients": "Next: pick people",
       "noMessage": "The message is not written yet.",
-      "writeMessage": "Write the message",
-      "intro": "This is every message exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it. Approved emails then go out from your own address, one at a time.",
-      "approveAll": "{count, plural, =0 {Nothing to approve} one {Approve and send # message} other {Approve and send all # messages}}",
+      "writeMessage": "Next: write the message",
+      "intro": "Open a message to see it exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
+      "approveAll": {
+        "button": "{count, plural, one {Approve and send # message} other {Approve and send all # messages}}",
+        "ready": "{count, plural, one {# message is ready.} other {# messages are ready.}}{leftOut, plural, =0 {} one { # draft is not included.} other { # drafts are not included.}} Nothing is sent before you confirm.",
+        "noneReady": "{count, plural, one {# draft can’t be approved from here. Open it to see why.} other {# drafts can’t be approved from here. Open them to see why.}}",
+        "byHandNext": "Everything is approved. SoundCloud and Trackstack messages wait for you.",
+        "allDone": "Everything is approved. You can leave this page.",
+        "done": "{count, plural, =0 {Nothing was approved. The messages changed in the meantime.} one {# message approved.} other {# messages approved.}}",
+        "sendByHand": "{count, plural, one {Next: send # by hand} other {Next: send # by hand}}",
+        "title": "{count, plural, one {Approve and send # message?} other {Approve and send # messages?}}",
+        "emails": "{count, plural, one {# email goes out from {from} as soon as your sending pace allows.} other {# emails go out from {from}, one at a time, as soon as your sending pace allows.}}",
+        "emailsMorning": "{count, plural, one {# email goes out from {from}, in that person’s morning when their time zone is known.} other {# emails go out from {from}, one at a time, in each person’s morning when their time zone is known.}}",
+        "canCancel": "You can cancel an email until it goes out.",
+        "sendingPaused": "Sending is paused now, because your email account has a problem. Approved emails wait until you fix it in your email settings.",
+        "byHand": "{count, plural, one {# SoundCloud or Trackstack message is not sent for you. It goes to your send-by-hand list.} other {# SoundCloud or Trackstack messages are not sent for you. They go to your send-by-hand list.}}",
+        "alreadyReceived": "{count, plural, one {# of them goes to someone who already got this music.} other {# of them go to people who already got this music.}}",
+        "leftOut": "{count, plural, one {# draft is not included: it can’t be sent yet, or it is a follow-up you approve by itself.} other {# drafts are not included: they can’t be sent yet, or they are follow-ups you approve one by one.}}",
+        "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
+        "back": "Go back",
+        "confirm": "{count, plural, one {Yes, send # message} other {Yes, send # messages}}",
+        "approving": "Approving…"
+      },
       "erased": "Erased contact",
       "sentAt": "Sent {date}",
       "subject": "Subject:",
@@ -1986,11 +2016,18 @@
           "too_soon": "Wait half a minute between test emails."
         }
       },
-      "addressBounced": "An earlier email to this address came back because it does not exist, so this one cannot be approved. Change the address on the contact page."
+      "addressBounced": "An earlier email to this address came back because it does not exist, so this one cannot be approved. Change the address on the contact page.",
+      "saveEditFirst": "Save your changes first, then approve.",
+      "list": {
+        "heading": "{count, plural, one {# message} other {# messages}}",
+        "attention": "{count, plural, one {# needs a look} other {# need a look}}",
+        "openAll": "Open all",
+        "closeAll": "Close all"
+      }
     },
     "followUps": {
       "subjectPrefix": "Re: ",
-      "defaultBody": "Hi {firstName},\n\nJust checking in to see if you had a chance to listen. No pressure either way.\n\n{listenLink}"
+      "defaultBody": "Hi {firstName},\n\nI wanted to make sure this reached you. You can listen here:\n{listenLink}\n\nA short reply is welcome. If it isn't for you, no problem."
     },
     "presetsButton": "Presets",
     "presets": {
@@ -2071,7 +2108,18 @@
       },
       "canStillAdd": "{warning} You can still add them."
     },
-    "releaseBadge": "Release"
+    "releaseBadge": "Release",
+    "notice": {
+      "created": "Saved as a draft. Now pick who gets it.",
+      "added": "{added, plural, =0 {Nothing added} one {# message added} other {# messages added}}{skipped, plural, =0 {.} one {, # skipped because it cannot be sent.} other {, # skipped because they cannot be sent.}}",
+      "message": "Message saved. {updated, plural, =0 {No drafts changed} one {# draft updated} other {# drafts updated}}{kept, plural, =0 {.} one {; # personal message kept.} other {; # personal messages kept.}}"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "description": "Your last changes are not saved yet. If you leave now, they are lost.",
+      "stay": "Stay here",
+      "leave": "Leave without saving"
+    }
   },
   "optOut": {
     "metaTitle": "Stop messages",

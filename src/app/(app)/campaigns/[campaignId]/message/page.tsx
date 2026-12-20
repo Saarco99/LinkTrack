@@ -8,14 +8,15 @@ import { detectProvider } from "@/server/domain/email-providers";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import { getCampaign, getPreviewData } from "@/server/repositories/campaigns";
 import { listMessageTemplates } from "@/server/repositories/message-templates";
+import { parseStepNotice } from "@/server/domain/campaign-steps";
 import { saveTemplateAction } from "../../actions";
+import { StepNoticeBox } from "../../step-notice";
 import { ComposeForm } from "./compose-form";
 
-async function MessageStep({
-  params,
-}: Pick<PageProps<"/campaigns/[campaignId]/message">, "params">) {
-  const [{ campaignId }, { membership }, t] = await Promise.all([
+async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[campaignId]/message">) {
+  const [{ campaignId }, query, { membership }, t] = await Promise.all([
     params,
+    searchParams,
     requireMember(),
     getTranslations("campaigns.message"),
   ]);
@@ -36,9 +37,11 @@ async function MessageStep({
           body: normalizeLineBreaks(campaign.bodyTemplate),
         };
   const appUrl = env().APP_URL;
+  const notice = parseStepNotice(query);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-1 flex-col gap-6">
+      {notice ? <StepNoticeBox notice={notice} /> : null}
       <div className="flex flex-col gap-1">
         <h2 className="font-pixel text-2xl">{t("title")}</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
@@ -46,7 +49,6 @@ async function MessageStep({
       <ComposeForm
         action={saveTemplateAction.bind(null, campaignId)}
         saved={saved}
-        reviewHref={`/campaigns/${campaignId}/review`}
         recipientsHref={`/campaigns/${campaignId}/recipients`}
         templates={templates}
         preview={preview}
@@ -75,11 +77,12 @@ async function MessageStep({
 
 export default async function MessagePage({
   params,
+  searchParams,
 }: PageProps<"/campaigns/[campaignId]/message">) {
   const t = await getTranslations("common");
   return (
     <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
-      <MessageStep params={params} />
+      <MessageStep params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

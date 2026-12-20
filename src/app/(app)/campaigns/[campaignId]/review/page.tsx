@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
+import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -11,6 +12,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
+import { cn } from "@/lib/utils";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
 import { inboxCheckTemplate } from "@/server/domain/deliverability";
@@ -20,6 +22,14 @@ import {
   RERUN_SKIP_REASONS,
   type RerunNotice,
 } from "@/server/domain/campaign-rerun";
+import {
+  approvalSummary,
+  canApprove,
+  inApproveAll,
+  needsAttention,
+  type ReviewMessage,
+} from "@/server/domain/campaign-review";
+import { parseStepNotice } from "@/server/domain/campaign-steps";
 import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { isKnownTimeZone } from "@/server/domain/morning-delivery";
@@ -40,6 +50,7 @@ import {
   type RenderProblem,
 } from "@/server/repositories/campaigns";
 import {
+  approveAllAction,
   approveMessagesAction,
   cancelMessageAction,
   markMessageSentAction,
@@ -56,12 +67,18 @@ import { MorningSwitch } from "./morning-switch";
 import { MessageEditor } from "./message-editor";
 import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
-import { ProblemList } from "./problem-list";
+import { ApproveBar, ApproveOne } from "./approve";
+import { ProblemLines } from "./problem-list";
+import { ReviewList, type ReviewRow } from "./review-list";
+import { UnsavedEditsProvider } from "./unsaved-edits";
 import {
   loadListeningHeatMap,
   type ListeningHeatMap as ListeningHeatMapData,
 } from "@/server/services/heat-map";
 import { ReceivedWarningText } from "../../received-warning";
+import { StepBar, stepButtonClass } from "../../step-bar";
+import { StepNoticeBox } from "../../step-notice";
+import { MessagePaper } from "../message-paper";
 import { CampaignReportPanel } from "./campaign-report-panel";
 
 interface ReviewItem {
@@ -69,6 +86,23 @@ interface ReviewItem {
   /** The body exactly as it will be delivered, with the listening token masked. */
   preview: string | null;
   problem: RenderProblem | null;
+  /** They already got this track or release: worth a look before approving. */
+  received: ReceivedWarning | null;
+}
+
+function reviewFacts({ recipient, preview, received }: ReviewItem): ReviewMessage {
+  return {
+    kind: recipient.kind,
+    channel: recipient.channel,
+    state: recipient.state,
+    subject: recipient.subject,
+    toAddress: recipient.toAddress,
+    hasText: preview !== null,
+    notContactable: recipient.notContactable !== null,
+    addressBounced: recipient.addressBounced,
+    bounced: recipient.bounce !== null,
+    alreadyReceived: received !== null,
+  };
 }
 
 /** Where people listened, for each track of a release that somebody played. */
@@ -142,6 +176,8 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     optOutLine: campaign.optOutLine,
     mailingAddress: campaign.mailingAddress,
   };
+  const receivedBy = (recipient: CampaignRecipientView) =>
+    recipient.contactId ? (received.get(recipient.contactId) ?? null) : null;
   const items: ReviewItem[] = await Promise.all(
     recipients.map(async (recipient) => {
       if (recipient.body === null) {
@@ -149,36 +185,27 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           recipient.state === "draft"
             ? await renderProblemFor(workspaceId, recipient.messageId)
             : null;
-        return { recipient, preview: null, problem };
+        return { recipient, preview: null, problem, received: receivedBy(recipient) };
       }
       return {
         recipient,
         preview: previewStoredBody(recipient.body, recipient.channel, previewSettings),
         problem: null,
+        received: receivedBy(recipient),
       };
     }),
   );
-  // Follow-ups are approved one by one, never with "Approve all": each one
-  // goes to someone who has not answered yet, so the artist decides on each.
-  const ready = items.filter(
-    (item) =>
-      item.recipient.kind === "initial" &&
-      item.recipient.state === "draft" &&
-      item.preview !== null &&
-      item.recipient.notContactable === null &&
-      !item.recipient.addressBounced &&
-      (item.recipient.channel !== "email" ||
-        (item.recipient.subject !== null && item.recipient.toAddress !== null)),
-  );
+  const facts = items.map(reviewFacts);
+  const ready = items.filter((_item, index) => facts[index] && inApproveAll(facts[index]));
+  const notice = parseStepNotice(query);
 
   if (recipients.length === 0) {
     return (
-      <p className="text-muted-foreground">
-        {t("noRecipients")}{" "}
-        <Link href={`/campaigns/${campaignId}/recipients`} className="underline">
-          {t("addRecipients")}
-        </Link>
-      </p>
+      <EmptyReview
+        text={t("noRecipients")}
+        href={`/campaigns/${campaignId}/recipients`}
+        next={t("addRecipients")}
+      />
     );
   }
   if (
@@ -186,107 +213,198 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     recipients.every((recipient) => recipient.kind === "initial")
   ) {
     return (
-      <p className="text-muted-foreground">
-        {t("noMessage")}{" "}
-        <Link href={`/campaigns/${campaignId}/message`} className="underline">
-          {t("writeMessage")}
-        </Link>
-      </p>
+      <EmptyReview
+        text={t("noMessage")}
+        href={`/campaigns/${campaignId}/message`}
+        next={t("writeMessage")}
+      />
     );
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}
-      {/* The sample campaign is finished and fictional: nothing to approve or send. */}
-      {campaign.isSample ? null : (
+  const template = {
+    subject: normalizeLineBreaks(campaign.subjectTemplate ?? ""),
+    body: normalizeLineBreaks(campaign.bodyTemplate),
+  };
+  const waitingByHand = recipients.filter(
+    (recipient) => recipient.state === "awaiting_manual",
+  ).length;
+  const [tStates, tChannels] = await Promise.all([
+    getTranslations("campaigns.states"),
+    getTranslations("sent.channels"),
+  ]);
+  const rows: ReviewRow[] = items.map((item) => {
+    const { recipient } = item;
+    const message = reviewFacts(item);
+    return {
+      id: recipient.messageId,
+      name: recipient.name || t("erased"),
+      channel: tChannels(recipient.channel),
+      summary: recipient.subject ?? item.preview?.split("\n", 1)[0] ?? null,
+      attention: needsAttention(message),
+      badges: (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-4 pixel-box border p-4">
-            <div className="flex max-w-2xl flex-col gap-3">
-              <p className="text-sm text-muted-foreground">{t("intro")}</p>
-              {/* Without a time zone there is no morning to aim for. */}
-              {recipients.some(
-                (recipient) => recipient.channel === "email" && isKnownTimeZone(recipient.timeZone),
-              ) ? (
-                <MorningSwitch
-                  checked={campaign.deliverInMorning}
-                  action={setDeliverInMorningAction.bind(null, campaignId)}
-                />
-              ) : null}
-            </div>
-            {/* Only the messages shown on this page are approved, never drafts
-            added in another tab since it was loaded. */}
-            <form action={approveMessagesAction.bind(null, campaignId)}>
-              {ready.map((item) => (
-                <input
-                  key={item.recipient.messageId}
-                  type="hidden"
-                  name="messageId"
-                  value={item.recipient.messageId}
-                />
-              ))}
-              <Button type="submit" disabled={ready.length === 0}>
-                {t("approveAll", { count: ready.length })}
-              </Button>
-            </form>
-          </div>
-          <SendingStatus campaign={campaign} recipients={recipients} />
-          <SendByHandStatus
-            campaignId={campaignId}
-            waiting={recipients.filter((recipient) => recipient.state === "awaiting_manual").length}
-          />
+          {recipient.kind === "follow_up" ? (
+            <Badge variant="outline">{t("followUp.title")}</Badge>
+          ) : null}
+          <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
+            {tStates(recipient.state)}
+          </Badge>
+          {recipient.bounce ? <BounceBadge /> : null}
+          {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
+          {recipient.state === "sent" && recipient.notContactable === "opted_out" ? (
+            <Badge variant="destructive">{t("optedOutBadge")}</Badge>
+          ) : null}
         </>
-      )}
-      <CampaignReportPanel
-        campaignId={campaignId}
-        messages={report.messages}
-        heatMap={heatMap}
-        trackTitle={report.trackTitle}
-        releaseTracks={report.releaseTracks}
-        releaseHeatMaps={releaseHeatMaps}
-      />
-      {/* The worker sends in the background: keep the page current until it is done. */}
-      <AutoRefresh
-        active={recipients.some(
-          (recipient) =>
-            recipient.state === "approved" ||
-            recipient.state === "queued" ||
-            recipient.state === "sending",
+      ),
+      warnings: needsAttention(message) ? <RowWarnings item={item} /> : null,
+      body: (
+        <MessageBody
+          item={item}
+          approvable={canApprove(message)}
+          campaignId={campaignId}
+          from={campaign.accountFromName ?? campaign.accountFromEmail ?? ""}
+          timeZone={campaign.timeZone}
+          deliveryAt={deliveryTimes.get(recipient.messageId) ?? null}
+          deliverInMorning={campaign.deliverInMorning}
+          template={template}
+          inboxCheckSettings={inboxCheckSettings}
+          soundcloudLink={campaign.trackHasSoundCloudLink}
+          isRelease={campaign.releaseId !== null}
+          ownAddress={user.email}
+          readOnly={campaign.isSample}
+        />
+      ),
+    };
+  });
+
+  return (
+    <UnsavedEditsProvider>
+      <div className="flex flex-1 flex-col gap-6">
+        {notice ? <StepNoticeBox notice={notice} /> : null}
+        {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}
+        {/* The sample campaign is finished and fictional: nothing to approve or send. */}
+        {campaign.isSample ? null : (
+          <>
+            {facts.some((message) => message.state === "draft") ? (
+              <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
+            ) : null}
+            {/* Without a time zone there is no morning to aim for. */}
+            {recipients.some(
+              (recipient) => recipient.channel === "email" && isKnownTimeZone(recipient.timeZone),
+            ) ? (
+              <MorningSwitch
+                checked={campaign.deliverInMorning}
+                action={setDeliverInMorningAction.bind(null, campaignId)}
+              />
+            ) : null}
+            <SendingStatus campaign={campaign} recipients={recipients} />
+            <SendByHandStatus campaignId={campaignId} waiting={waitingByHand} />
+          </>
         )}
-      />
-      <ol className="flex flex-col gap-4">
-        {items.map((item) => (
-          <li key={item.recipient.messageId}>
-            <MessageCard
-              item={item}
-              received={
-                item.recipient.contactId ? (received.get(item.recipient.contactId) ?? null) : null
-              }
-              campaignId={campaignId}
-              timeZone={campaign.timeZone}
-              deliveryAt={deliveryTimes.get(item.recipient.messageId) ?? null}
-              deliverInMorning={campaign.deliverInMorning}
-              template={{
-                subject: normalizeLineBreaks(campaign.subjectTemplate ?? ""),
-                body: normalizeLineBreaks(campaign.bodyTemplate),
-              }}
-              inboxCheckSettings={inboxCheckSettings}
-              soundcloudLink={campaign.trackHasSoundCloudLink}
-              isRelease={campaign.releaseId !== null}
-              ownAddress={user.email}
-              readOnly={campaign.isSample}
-            />
-          </li>
-        ))}
-      </ol>
+        <CampaignReportPanel
+          campaignId={campaignId}
+          messages={report.messages}
+          heatMap={heatMap}
+          trackTitle={report.trackTitle}
+          releaseTracks={report.releaseTracks}
+          releaseHeatMaps={releaseHeatMaps}
+        />
+        {/* The worker sends in the background: keep the page current until it is done. */}
+        <AutoRefresh
+          active={recipients.some(
+            (recipient) =>
+              recipient.state === "approved" ||
+              recipient.state === "queued" ||
+              recipient.state === "sending",
+          )}
+        />
+        <ReviewList rows={rows} />
+        {campaign.isSample ? null : (
+          <ApproveBar
+            action={approveAllAction.bind(null, campaignId)}
+            messageIds={ready.map((item) => item.recipient.messageId)}
+            summary={approvalSummary(facts)}
+            from={campaign.accountFromEmail ?? ""}
+            deliverInMorning={campaign.deliverInMorning}
+            sendingWorks={campaign.accountStatus === "active"}
+            queueHref={`/sent/queue?campaign=${campaignId}`}
+            waitingByHand={waitingByHand}
+          />
+        )}
+      </div>
+    </UnsavedEditsProvider>
+  );
+}
+
+/** Nothing to review yet: the main button leads to the step that comes first. */
+function EmptyReview({ text, href, next }: { text: string; href: string; next: string }) {
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <p className="text-muted-foreground">{text}</p>
+      <StepBar>
+        <Link href={href} className={buttonVariants({ size: "lg", className: stepButtonClass })}>
+          {next}
+        </Link>
+      </StepBar>
     </div>
   );
 }
 
-async function MessageCard({
+/** Why a message needs attention, in full, so it is clear without opening the row. */
+async function RowWarnings({ item }: { item: ReviewItem }) {
+  const t = await getTranslations("campaigns.review");
+  const { recipient, problem, received } = item;
+  const isDraft = recipient.state === "draft";
+  return (
+    <>
+      {problem ? (
+        <Warning serious>
+          <ProblemLines problem={problem} />
+        </Warning>
+      ) : null}
+      {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
+        <Warning serious>{t(`notContactable.${recipient.notContactable}`)}</Warning>
+      ) : null}
+      {recipient.addressBounced && isDraft ? (
+        <Warning serious>{t("addressBounced")}</Warning>
+      ) : null}
+      {recipient.errorCode && recipient.state !== "sent" && !recipient.bounce ? (
+        <Warning serious>
+          <FailureText code={recipient.errorCode} />
+        </Warning>
+      ) : null}
+      {recipient.bounce ? (
+        <BounceReasonText reason={recipient.bounce.reason} contactId={recipient.contactId} />
+      ) : null}
+      {isDraft && received ? (
+        <Warning>
+          <ReceivedWarningText received={received} />
+        </Warning>
+      ) : null}
+    </>
+  );
+}
+
+function Warning({ serious = false, children }: { serious?: boolean; children: ReactNode }) {
+  return (
+    <p
+      className={cn(
+        "flex items-start gap-2 text-sm",
+        serious ? "text-destructive" : "font-medium text-signal",
+      )}
+    >
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span className="flex flex-col">{children}</span>
+    </p>
+  );
+}
+
+/** One message as it will arrive, with everything the artist can do with it. */
+async function MessageBody({
   item,
-  received,
+  approvable,
   campaignId,
+  from,
   timeZone,
   deliveryAt,
   deliverInMorning,
@@ -298,9 +416,10 @@ async function MessageCard({
   readOnly,
 }: {
   item: ReviewItem;
-  /** What this contact already got of the track, shown as a warning on a draft. */
-  received: ReceivedWarning | null;
+  approvable: boolean;
   campaignId: string;
+  /** The name the message comes from. */
+  from: string;
   timeZone: string;
   /** About when the email goes out (or would, if approved now); null when nothing is planned. */
   deliveryAt: Date | null;
@@ -315,14 +434,9 @@ async function MessageCard({
   /** Sample data: shown as it is, with nothing to send, test or schedule. */
   readOnly: boolean;
 }) {
-  const [t, tStates, tChannels, format] = await Promise.all([
-    getTranslations("campaigns.review"),
-    getTranslations("campaigns.states"),
-    getTranslations("sent.channels"),
-    getFormatter(),
-  ]);
+  const [t, format] = await Promise.all([getTranslations("campaigns.review"), getFormatter()]);
   const { recipient, preview, problem } = item;
-  const headingId = `message-${recipient.messageId}`;
+  const name = recipient.name || t("erased");
   const isDraft = recipient.state === "draft";
   // "UTC" is the column's default, not a choice: then the device's zone is used.
   const artistTimeZone = timeZone !== "UTC" && isKnownTimeZone(timeZone) ? timeZone : null;
@@ -330,42 +444,22 @@ async function MessageCard({
   const followUpsSentAfter = followUpSentAfter(new Date());
 
   return (
-    <article
-      id={recipient.messageId}
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 pixel-box border p-4"
-    >
-      <header className="flex flex-wrap items-center gap-3">
-        <h2 id={headingId} className="font-medium">
-          {recipient.name || t("erased")}
-          <span className="sr-only"> · {tChannels(recipient.channel)}</span>
-        </h2>
-        <Badge variant="outline" aria-hidden>
-          {tChannels(recipient.channel)}
-        </Badge>
-        {recipient.kind === "follow_up" ? (
-          <Badge variant="secondary">{t("followUp.title")}</Badge>
-        ) : null}
-        {recipient.toAddress ? (
-          <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
-        ) : null}
-        <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
-          {tStates(recipient.state)}
-        </Badge>
-        {recipient.bounce ? <BounceBadge /> : null}
-        {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
-        {recipient.state === "sent" && recipient.notContactable === "opted_out" ? (
-          <Badge variant="destructive">{t("optedOutBadge")}</Badge>
-        ) : null}
-        {recipient.sentAt ? (
-          <span className="text-sm text-muted-foreground">
-            {t("sentAt", {
-              date: format.dateTime(recipient.sentAt, { dateStyle: "medium", timeStyle: "short" }),
-            })}
-          </span>
-        ) : null}
-      </header>
-
+    <>
+      {recipient.toAddress || recipient.sentAt ? (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm break-all text-muted-foreground">
+          {recipient.toAddress ? <span>{recipient.toAddress}</span> : null}
+          {recipient.sentAt ? (
+            <span>
+              {t("sentAt", {
+                date: format.dateTime(recipient.sentAt, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }),
+              })}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       {recipient.reply ? (
         <div className="flex flex-col gap-1 border-s-2 border-success ps-3">
           <p className="font-pixel text-sm text-success">
@@ -383,28 +477,7 @@ async function MessageCard({
           ) : null}
         </div>
       ) : null}
-      {recipient.bounce ? (
-        <BounceReasonText reason={recipient.bounce.reason} contactId={recipient.contactId} />
-      ) : null}
-      {recipient.addressBounced && isDraft ? (
-        <p className="text-sm text-destructive">{t("addressBounced")}</p>
-      ) : null}
-      {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
-        <p className="text-sm text-destructive">
-          {t(`notContactable.${recipient.notContactable}`)}
-        </p>
-      ) : null}
-      {isDraft && received ? (
-        <p className="text-sm font-medium text-signal">
-          <ReceivedWarningText received={received} />
-        </p>
-      ) : null}
-      {deliveryAt &&
-      (recipient.state === "queued" ||
-        (isDraft &&
-          preview !== null &&
-          recipient.notContactable === null &&
-          !recipient.addressBounced)) ? (
+      {deliveryAt && (recipient.state === "queued" || approvable) ? (
         <DeliveryTime
           at={deliveryAt}
           draft={isDraft}
@@ -431,23 +504,102 @@ async function MessageCard({
           mentionMissingZone={deliverInMorning && !isKnownTimeZone(recipient.timeZone)}
         />
       ) : null}
-      {problem ? <ProblemList problem={problem} /> : null}
-      {recipient.errorCode && recipient.state !== "sent" && !recipient.bounce ? (
-        <p className="text-sm text-destructive">
-          <FailureText code={recipient.errorCode} />
-        </p>
-      ) : null}
 
       {preview !== null ? (
-        <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-3">
-          {recipient.subject !== null ? (
-            <p className="text-sm">
-              <span className="text-muted-foreground">{t("subject")} </span>
-              <span className="font-medium">{recipient.subject}</span>
-            </p>
-          ) : null}
-          <pre className="font-sans text-sm whitespace-pre-wrap">{preview}</pre>
-        </div>
+        <MessagePaper
+          channel={recipient.channel}
+          subject={recipient.subject}
+          from={from}
+          to={name}
+          body={preview}
+        />
+      ) : problem ? (
+        <p className="border-2 border-dashed border-border p-4 text-sm">{t("problemHint")}</p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {approvable ? (
+          <ApproveOne
+            action={approveMessagesAction.bind(null, campaignId)}
+            messageId={recipient.messageId}
+            name={name}
+          />
+        ) : null}
+        {recipient.state === "awaiting_manual" ? (
+          <Link href={`/sent/queue?campaign=${campaignId}`} className={buttonVariants()}>
+            {t("sendByHand")}
+          </Link>
+        ) : null}
+        {recipient.state === "approved" ||
+        recipient.state === "queued" ||
+        recipient.state === "awaiting_manual" ? (
+          <form action={cancelMessageAction.bind(null, recipient.messageId)}>
+            <Button type="submit" variant="outline">
+              {t("cancel")}
+            </Button>
+          </form>
+        ) : null}
+        {!readOnly && recipient.state === "sent" && recipient.reply === null ? (
+          <form action={markRepliedAction.bind(null, recipient.messageId)}>
+            <Button
+              type="submit"
+              variant="outline"
+
+              aria-label={t("markRepliedNamed", { name: recipient.name })}
+            >
+              {t("markReplied")}
+            </Button>
+          </form>
+        ) : null}
+        {recipient.state === "failed" && recipient.errorCode === "delivery_unknown" ? (
+          <form action={markMessageSentAction.bind(null, recipient.messageId)}>
+            <Button
+              type="submit"
+
+              aria-label={t("markSentNamed", { name: recipient.name })}
+            >
+              {t("markSent")}
+            </Button>
+          </form>
+        ) : null}
+        {recipient.state === "failed" || recipient.state === "cancelled" ? (
+          <form action={reopenMessageAction.bind(null, recipient.messageId)}>
+            <Button type="submit" variant="outline">
+              {t("reopen")}
+            </Button>
+          </form>
+        ) : null}
+        {isDraft && recipient.kind === "initial" ? (
+          <form action={resetMessageTextAction.bind(null, recipient.messageId)}>
+            <Button type="submit" variant="ghost">
+              {t("reset")}
+            </Button>
+          </form>
+        ) : null}
+      </div>
+
+      {isDraft ? (
+        <MessageEditor
+          // Remounts with the stored text after a save or a reset elsewhere.
+          key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
+          action={saveMessageTextAction.bind(null, recipient.messageId)}
+          messageId={recipient.messageId}
+          template={template}
+          checkOwnText={recipient.kind === "follow_up"}
+          settings={inboxCheckSettings}
+          recipientName={recipient.name}
+          subjectEnabled={recipient.channel === "email"}
+          showInboxCheck={recipient.channel === "email"}
+          soundcloudLink={soundcloudLink}
+          isRelease={isRelease}
+          initial={
+            recipient.body === null
+              ? template
+              : {
+                  subject: recipient.subject ?? "",
+                  body: normalizeLineBreaks(recipient.body),
+                }
+          }
+        />
       ) : null}
       {!readOnly &&
       !isDraft &&
@@ -461,6 +613,7 @@ async function MessageCard({
           settings={inboxCheckSettings}
           recipientName={recipient.name}
           readOnly
+          folded
         />
       ) : null}
       {!readOnly &&
@@ -486,100 +639,7 @@ async function MessageCard({
           timeZone={timeZone}
         />
       ) : null}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {isDraft &&
-        preview !== null &&
-        recipient.notContactable === null &&
-        !recipient.addressBounced ? (
-          <form action={approveMessagesAction.bind(null, campaignId)}>
-            <input type="hidden" name="messageId" value={recipient.messageId} />
-            <Button
-              type="submit"
-              size="sm"
-              aria-label={t("approveNamed", { name: recipient.name })}
-            >
-              {t("approve")}
-            </Button>
-          </form>
-        ) : null}
-        {recipient.state === "awaiting_manual" ? (
-          <Link
-            href={`/sent/queue?campaign=${campaignId}`}
-            className={buttonVariants({ size: "sm" })}
-          >
-            {t("sendByHand")}
-          </Link>
-        ) : null}
-        {recipient.state === "approved" ||
-        recipient.state === "queued" ||
-        recipient.state === "awaiting_manual" ? (
-          <form action={cancelMessageAction.bind(null, recipient.messageId)}>
-            <Button type="submit" variant="outline" size="sm">
-              {t("cancel")}
-            </Button>
-          </form>
-        ) : null}
-        {!readOnly && recipient.state === "sent" && recipient.reply === null ? (
-          <form action={markRepliedAction.bind(null, recipient.messageId)}>
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              aria-label={t("markRepliedNamed", { name: recipient.name })}
-            >
-              {t("markReplied")}
-            </Button>
-          </form>
-        ) : null}
-        {recipient.state === "failed" && recipient.errorCode === "delivery_unknown" ? (
-          <form action={markMessageSentAction.bind(null, recipient.messageId)}>
-            <Button
-              type="submit"
-              size="sm"
-              aria-label={t("markSentNamed", { name: recipient.name })}
-            >
-              {t("markSent")}
-            </Button>
-          </form>
-        ) : null}
-        {recipient.state === "failed" || recipient.state === "cancelled" ? (
-          <form action={reopenMessageAction.bind(null, recipient.messageId)}>
-            <Button type="submit" variant="outline" size="sm">
-              {t("reopen")}
-            </Button>
-          </form>
-        ) : null}
-        {isDraft && recipient.kind === "initial" ? (
-          <form action={resetMessageTextAction.bind(null, recipient.messageId)}>
-            <Button type="submit" variant="ghost" size="sm">
-              {t("reset")}
-            </Button>
-          </form>
-        ) : null}
-      </div>
-
-      {isDraft ? (
-        <MessageEditor
-          // Remounts with the stored text after a save or a reset elsewhere.
-          key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
-          action={saveMessageTextAction.bind(null, recipient.messageId)}
-          template={template}
-          checkOwnText={recipient.kind === "follow_up"}
-          settings={inboxCheckSettings}
-          recipientName={recipient.name}
-          subjectEnabled={recipient.channel === "email"}
-          showInboxCheck={recipient.channel === "email"}
-          soundcloudLink={soundcloudLink}
-          isRelease={isRelease}
-          initial={
-            recipient.body === null
-              ? template
-              : { subject: recipient.subject ?? "", body: recipient.body }
-          }
-        />
-      ) : null}
-    </article>
+    </>
   );
 }
 

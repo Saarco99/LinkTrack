@@ -107,6 +107,7 @@ export interface CampaignDetails {
   trackHasSoundCloudLink: boolean;
   channelAccountId: string | null;
   accountLabel: string | null;
+  accountFromName: string | null;
   accountFromEmail: string | null;
   accountListUnsubscribeHeader: boolean | null;
   accountNewlyConnected: boolean;
@@ -230,17 +231,21 @@ async function initialStateCounts(workspaceId: string, campaignIds: string[]) {
     .groupBy(campaignRecipient.campaignId, message.state);
 }
 
-/** What the campaign header shows: draft, sending, sent or cancelled. */
-export async function getCampaignDisplayStatus(
+/** What the campaign header shows: the status (draft, sending, sent or cancelled) and how far it is. */
+export async function getCampaignProgress(
   workspaceId: string,
   campaignId: string,
   stored: CampaignStatus,
-): Promise<CampaignStatus> {
+): Promise<{ status: CampaignStatus; recipients: number; drafts: number }> {
   const counts = await initialStateCounts(workspaceId, [campaignId]);
-  return campaignDisplayStatus(
-    stored,
-    Object.fromEntries(counts.map((entry) => [entry.state, entry.total])),
+  const states: Partial<Record<MessageState, number>> = Object.fromEntries(
+    counts.map((entry) => [entry.state, entry.total]),
   );
+  return {
+    status: campaignDisplayStatus(stored, states),
+    recipients: counts.reduce((sum, entry) => sum + entry.total, 0),
+    drafts: states.draft ?? 0,
+  };
 }
 
 export async function listCampaigns(workspaceId: string): Promise<CampaignSummary[]> {
@@ -297,6 +302,7 @@ export async function getCampaign(
       trackHasSoundCloudLink: hasSoundCloudLinkSql(campaign.workspaceId, campaign.trackId),
       channelAccountId: campaign.channelAccountId,
       accountLabel: channelAccount.label,
+      accountFromName: channelAccount.fromName,
       accountFromEmail: channelAccount.fromEmail,
       accountListUnsubscribeHeader: channelAccount.listUnsubscribeHeader,
       accountNewlyConnected: sql<boolean>`coalesce(

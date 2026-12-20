@@ -1,19 +1,19 @@
 "use client";
 
 import { Check, TriangleAlert } from "lucide-react";
-import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { useActionState, useMemo, useState } from "react";
-import { FormError } from "@/components/form-error";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { startTransition, useActionState, useCallback, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { cn } from "@/lib/utils";
+import type { OpenStep } from "@/server/domain/campaign-steps";
 import { messageParts, type MessageValues } from "@/server/domain/message-compose";
 import type { PreviewSettings } from "@/server/domain/message-preview";
 import type { PreviewData } from "@/server/repositories/campaigns";
 import { MessageFields, messageIsValid } from "../../message-fields";
 import { startTexts } from "../../start-texts";
+import { StepBar, stepButtonClass } from "../../step-bar";
+import { useStepGuard, type LeaveAnswer } from "../../step-guard";
 import { idleTemplateState, type TemplateState } from "../../template-state";
 import { useTemplateText } from "../../use-template-text";
 import {
@@ -28,7 +28,6 @@ import { StartFrom } from "./start-from";
 export function ComposeForm({
   action,
   saved,
-  reviewHref,
   recipientsHref,
   preview,
   previewSettings,
@@ -38,7 +37,6 @@ export function ComposeForm({
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   /** The saved message with LF line breaks; null when nothing is saved yet. */
   saved: MessageValues | null;
-  reviewHref: string;
   recipientsHref: string;
   preview: PreviewData;
   previewSettings: PreviewSettings;
@@ -57,6 +55,9 @@ export function ComposeForm({
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
   const recipientCount = preview.recipients.length;
   const valid = messageIsValid(values, { soundcloudLink });
+  // What a reload would bring back. The text offered at first is not a change.
+  const kept = saved ?? starts.friend;
+  const changed = values.subject !== kept.subject || values.body !== kept.body;
   const failed = state.status === "error" ? state : null;
   const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
   function applyFix(fix: DeliverabilityFix) {
@@ -90,8 +91,24 @@ export function ComposeForm({
     });
   }
 
+  // Another step in the step bar saves the text first, like the button.
+  const guard = useCallback(
+    (to: OpenStep): LeaveAnswer => {
+      if (!changed) return "go";
+      if (!valid) return "ask";
+      const data = new FormData();
+      data.set("subject", values.subject);
+      data.set("body", values.body);
+      data.set("then", to);
+      startTransition(() => formAction(data));
+      return "saving";
+    },
+    [changed, formAction, valid, values],
+  );
+  useStepGuard(guard);
+
   return (
-    <form action={formAction} className="flex flex-col gap-8" noValidate>
+    <form action={formAction} className="flex flex-1 flex-col gap-8" noValidate>
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           <StartFrom values={values} starts={starts} onPick={setValues} />
@@ -119,35 +136,6 @@ export function ComposeForm({
             recipientsHref={recipientsHref}
           />
           <CheckLine values={values} trackTitle={preview.track.title} />
-          <FormError message={errorText(failed?.formError) ?? null} />
-          {failed?.problem ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>
-                <ul className="list-disc ps-5">
-                  {text.problem(failed.problem).map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" size="lg" disabled={pending || !valid}>
-                {recipientCount > 0 ? t("saveAndCheck", { count: recipientCount }) : t("save")}
-              </Button>
-              {saved !== null || state.status === "saved" ? (
-                <Link
-                  href={reviewHref}
-                  className={buttonVariants({ variant: "outline", size: "lg" })}
-                >
-                  {t("toReview")}
-                </Link>
-              ) : null}
-            </div>
-            <p className="text-sm text-muted-foreground">{t("nothingSent")}</p>
-          </div>
-          {state.status === "saved" ? <SavedNotice state={state} reviewHref={reviewHref} /> : null}
         </div>
       </div>
 
@@ -158,6 +146,45 @@ export function ComposeForm({
         settings={inboxCheckSettings}
         onApplyFix={applyFix}
       />
+
+      <StepBar
+        note={valid ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet") : t("fixFirst")}
+        message={
+          failed?.formError || failed?.problem ? (
+            <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
+              {failed.formError ? <p>{errorText(failed.formError)}</p> : null}
+              {failed.problem
+                ? text.problem(failed.problem).map((line) => <p key={line}>{line}</p>)
+                : null}
+            </div>
+          ) : state.status === "saved" && !changed ? (
+            <SavedNotice state={state} />
+          ) : null
+        }
+      >
+        <Button
+          type="submit"
+          name="then"
+          // A message nobody gets has nothing to review yet.
+          value={recipientCount > 0 ? "review" : "recipients"}
+          size="lg"
+          disabled={pending || !valid}
+          className={stepButtonClass}
+        >
+          {recipientCount > 0 ? t("next", { count: recipientCount }) : t("nextPeople")}
+        </Button>
+        <Button
+          type="submit"
+          name="then"
+          value="stay"
+          size="lg"
+          variant="outline"
+          disabled={pending || !valid}
+          className="max-sm:px-3"
+        >
+          {t("saveAndStay")}
+        </Button>
+      </StepBar>
     </form>
   );
 }
@@ -186,31 +213,19 @@ function CheckLine({ values, trackTitle }: { values: MessageValues; trackTitle: 
   );
 }
 
-function SavedNotice({
-  state,
-  reviewHref,
-}: {
-  state: Extract<TemplateState, { status: "saved" }>;
-  reviewHref: string;
-}) {
+function SavedNotice({ state }: { state: Extract<TemplateState, { status: "saved" }> }) {
   const t = useTranslations("campaigns.message");
+  const tNotice = useTranslations("campaigns.notice");
   const text = useTemplateText();
   return (
-    <Alert role="status">
-      <AlertDescription className="flex flex-col gap-1">
-        <span>{t("savedNotice", { rendered: state.rendered, personal: state.personal })}</span>
-        {state.missing.length > 0 ? (
-          <span>{t("missingForAll", { fields: text.fields(state.missing) })}</span>
-        ) : null}
-        {state.unrendered > 0 ? (
-          <span>
-            {t("unrendered", { count: state.unrendered })}{" "}
-            <Link href={reviewHref} className="underline">
-              {t("toReview")}
-            </Link>
-          </span>
-        ) : null}
-      </AlertDescription>
-    </Alert>
+    <div role="status" className="flex flex-col gap-1 text-sm">
+      <p className="text-success">
+        {tNotice("message", { updated: state.rendered, kept: state.personal })}
+      </p>
+      {state.missing.length > 0 ? (
+        <p>{t("missingForAll", { fields: text.fields(state.missing) })}</p>
+      ) : null}
+      {state.unrendered > 0 ? <p>{t("unrendered", { count: state.unrendered })}</p> : null}
+    </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   type PreviewSettings,
 } from "@/server/domain/message-preview";
 import type { PreviewData, PreviewRecipient } from "@/server/repositories/campaigns";
+import { MessagePaper } from "../message-paper";
 import { useTemplateText } from "../../use-template-text";
 
 /**
@@ -115,7 +116,7 @@ export function MessagePreviewPanel({
   );
 }
 
-/** What the message looks like in an inbox: dark text on white, in the mail app's own font. */
+/** The message as it arrives, or why there is none yet. */
 function Paper({
   recipient,
   name,
@@ -130,7 +131,6 @@ function Paper({
   settings: PreviewSettings;
 }) {
   const t = useTranslations("campaigns.message.preview");
-  const tChannels = useTranslations("sent.channels");
   const text = useTemplateText();
 
   const preview = (): MessagePreview | null => {
@@ -162,39 +162,14 @@ function Paper({
     );
   }
   return (
-    <article className="bg-white p-5 font-[Helvetica,Arial,sans-serif] text-[15px] leading-relaxed break-words text-neutral-900">
-      <header className="mb-4 flex flex-col gap-1 border-b border-neutral-300 pb-3">
-        {recipient.channel === "email" ? (
-          <p dir="auto" className="text-[17px] leading-snug font-bold">
-            {message.subject === null || message.subject === "" ? (
-              <span className="font-normal text-neutral-500">{t("noSubject")}</span>
-            ) : (
-              message.subject
-            )}
-          </p>
-        ) : null}
-        <p className="text-sm text-neutral-600">
-          {recipient.channel === "email"
-            ? t("byEmail", { from: data.fromName ?? data.artist.displayName, to: recipient.name })
-            : t("direct", { to: recipient.name, channel: tChannels(recipient.channel) })}
-        </p>
-      </header>
-      <div dir="auto" className="whitespace-pre-wrap" data-testid="message-preview">
-        <WithLinks text={message.body} />
-      </div>
+    <article>
+      <MessagePaper
+        channel={recipient.channel}
+        subject={message.subject}
+        from={data.fromName ?? data.artist.displayName}
+        to={recipient.name}
+        body={message.body}
+      />
     </article>
-  );
-}
-
-/** Mail apps make addresses in plain text clickable; here they only look it. */
-function WithLinks({ text }: { text: string }) {
-  return text.split(/(https?:\/\/\S+)/g).map((part, index) =>
-    index % 2 === 1 ? (
-      <span key={index} className="break-all text-blue-700">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
   );
 }

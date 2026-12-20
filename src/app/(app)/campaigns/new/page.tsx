@@ -8,6 +8,7 @@ import { subjectValue } from "@/server/domain/campaign-subject";
 import { listReleaseChoices } from "@/server/repositories/releases";
 import { listAccountChoices, listTrackChoices } from "@/server/repositories/campaigns";
 import { trackLabel } from "../labels";
+import { StepNav } from "../step-nav";
 import { CampaignSettingsForm } from "./campaign-settings-form";
 
 export default async function NewCampaignPage({ searchParams }: PageProps<"/campaigns/new">) {
@@ -19,6 +20,10 @@ export default async function NewCampaignPage({ searchParams }: PageProps<"/camp
           ← {t("campaigns.backToList")}
         </Link>
         <PageTitle tagline="campaignNew">{t("campaigns.new")}</PageTitle>
+        <StepNav
+          campaignId={null}
+          done={{ details: false, recipients: false, message: false, review: false }}
+        />
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
         <NewCampaign searchParams={searchParams} />

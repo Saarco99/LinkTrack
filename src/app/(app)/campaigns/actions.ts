@@ -34,6 +34,12 @@ import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
 import { isSampleCampaign, isSampleMessage } from "@/server/repositories/sample-data";
 import { previewCampaignRerun, runCampaignAgain } from "@/server/services/campaign-rerun";
 import { parseSubjectValue } from "@/server/domain/campaign-subject";
+import {
+  OPEN_STEPS,
+  stepNoticeParams,
+  type OpenStep,
+  type StepNotice,
+} from "@/server/domain/campaign-steps";
 import { listReleaseChoices } from "@/server/repositories/releases";
 import { COPY_RECIPIENTS, rerunNoticeParams } from "@/server/domain/campaign-rerun";
 import { sendMessageToSelf } from "@/server/services/message-self-test";
@@ -69,10 +75,28 @@ export async function createCampaignAction(
   if (!created.ok) {
     return { status: "error", values, fieldErrors: { [created.field]: "invalidChoice" } };
   }
-  redirect(`/campaigns/${created.id}/recipients`);
+  redirect(stepUrl(created.id, "recipients", { kind: "created" }));
 }
 
-/** Adds the ticked channels: one message per contact and channel. */
+const stepTargetSchema = z.enum(["stay", ...OPEN_STEPS]).catch("stay");
+const PICKER_FILTERS = ["q", "tag", "genre"] as const;
+
+function stepUrl(
+  campaignId: string,
+  step: OpenStep,
+  notice: StepNotice | null,
+  query: Record<string, string> = {},
+): string {
+  const params = new URLSearchParams({ ...query, ...(notice ? stepNoticeParams(notice) : {}) });
+  const search = params.toString();
+  return `/campaigns/${campaignId}/${step}${search ? `?${search}` : ""}`;
+}
+
+/**
+ * Adds the ticked channels, one message per contact and channel, and opens the
+ * step in `then`. "stay" keeps the artist on the people step with the same
+ * filters, to pick more.
+ */
 export async function addRecipientsAction(campaignId: string, formData: FormData): Promise<void> {
   const { user, membership } = await requireMember();
   const picks = pickListSchema.safeParse(formData.getAll("recipient"));
@@ -83,7 +107,21 @@ export async function addRecipientsAction(campaignId: string, formData: FormData
     picks.data,
     user.id,
   );
-  redirect(`/campaigns/${campaignId}/recipients?added=${added}&skipped=${skipped}`);
+  // The step bar and the pages kept for "back" show what was there before.
+  refresh();
+  const notice: StepNotice | null =
+    picks.data.length > 0 ? { kind: "added", added, skipped } : null;
+  const then = stepTargetSchema.parse(formData.get("then"));
+  // When nobody could be added, the artist stays to see it and pick again.
+  if (then !== "stay" && (notice === null || added > 0)) {
+    redirect(stepUrl(campaignId, then, notice));
+  }
+  const filters: Record<string, string> = {};
+  for (const name of PICKER_FILTERS) {
+    const value = formData.get(name);
+    if (typeof value === "string" && value !== "") filters[name] = value.slice(0, 200);
+  }
+  redirect(stepUrl(campaignId, "recipients", notice, filters));
 }
 
 export async function removeRecipientAction(recipientId: string): Promise<void> {
@@ -144,6 +182,11 @@ export async function saveTemplateAction(
   }
   refresh();
   const { rendered, personal, unrendered, missing } = saved;
+  // Messages that could not be written are marked on the review step.
+  const then = stepTargetSchema.parse(formData.get("then"));
+  if (then !== "stay") {
+    redirect(stepUrl(campaignId, then, { kind: "message", updated: rendered, kept: personal }));
+  }
   return { status: "saved", rendered, personal, unrendered, missing };
 }
 
@@ -219,7 +262,8 @@ export async function resetMessageTextAction(messageId: string): Promise<void> {
 
 /**
  * Approves the messages listed in the form: the ones the artist was shown on
- * the review page, never drafts added since in another tab.
+ * the review page, never drafts added since in another tab. The same holds
+ * for "Approve all" below.
  */
 export async function approveMessagesAction(campaignId: string, formData: FormData): Promise<void> {
   const { user, membership } = await requireMember();
@@ -228,6 +272,21 @@ export async function approveMessagesAction(campaignId: string, formData: FormDa
   if (messageIds.data.length === 0) return;
   await approveMessages(membership.workspaceId, campaignId, messageIds.data, user.id);
   refresh();
+}
+
+/** "Approve all", after the artist confirmed it; says how many were approved. */
+export async function approveAllAction(
+  campaignId: string,
+  messageIds: readonly string[],
+): Promise<{ approved: number }> {
+  const { user, membership } = await requireMember();
+  const ids = idListSchema.safeParse(messageIds);
+  if (!idSchema.safeParse(campaignId).success || !ids.success || ids.data.length === 0) {
+    return { approved: 0 };
+  }
+  const result = await approveMessages(membership.workspaceId, campaignId, ids.data, user.id);
+  refresh();
+  return result;
 }
 
 /**

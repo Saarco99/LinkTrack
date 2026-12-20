@@ -1,5 +1,5 @@
 import type { useTranslations } from "next-intl";
-import type { StartKey, StartTexts } from "@/server/domain/message-compose";
+import type { MessageValues, StartKey, StartTexts } from "@/server/domain/message-compose";
 
 type Translate = ReturnType<typeof useTranslations<"campaigns.message.starts">>;
 
@@ -19,4 +19,24 @@ export function startTexts(t: Translate): StartTexts {
     body: t(`${key}.body`, fields),
   });
   return { friend: text("friend"), dj: text("dj"), label: text("label") };
+}
+
+/**
+ * The text a new preset starts with. A preset greets with the nickname, which
+ * is the first name for everyone without one.
+ */
+export function presetText(
+  t: ReturnType<typeof useTranslations<"campaigns.message">>,
+): MessageValues {
+  const firstName = "{{nickname}}";
+  const track = "{{track}}";
+  return {
+    subject: t("defaultSubject", { firstName, track }),
+    body: t("defaultBody", {
+      firstName,
+      track,
+      listenLink: "{{listen_link}}",
+      artist: "{{artist}}",
+    }),
+  };
 }

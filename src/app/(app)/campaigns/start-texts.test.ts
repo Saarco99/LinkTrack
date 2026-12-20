@@ -5,14 +5,21 @@ import { campaignLimits } from "@/server/domain/campaigns";
 import { checkDeliverability } from "@/server/domain/deliverability";
 import { parseTemplate } from "@/server/domain/merge-fields";
 import { START_KEYS, messageParts, textOverLimit } from "@/server/domain/message-compose";
-import { startTexts } from "./start-texts";
+import { presetText, startTexts } from "./start-texts";
 
 const starts = startTexts(
   createTranslator({ locale: "en", messages, namespace: "campaigns.message.starts" }),
 );
 
-describe.each(START_KEYS)("the starting text for %s", (key) => {
-  const { subject, body } = starts[key];
+const texts = [
+  ...START_KEYS.map((key) => [key, starts[key]] as const),
+  [
+    "a preset",
+    presetText(createTranslator({ locale: "en", messages, namespace: "campaigns.message" })),
+  ] as const,
+];
+
+describe.each(texts)("the starting text for %s", (_key, { subject, body }) => {
 
   it("has no problems and fits the limits", () => {
     // False is the strictest case: most tracks have no SoundCloud link.
@@ -32,7 +39,7 @@ describe.each(START_KEYS)("the starting text for %s", (key) => {
   });
 
   it("uses only fields that always have a value", () => {
-    const always = ["first_name", "track", "artist", "listen_link"];
+    const always = ["first_name", "nickname", "track", "artist", "listen_link"];
     const used = [
       ...parseTemplate(subject, "subject").fields,
       ...parseTemplate(body, "body").fields,
@@ -40,8 +47,14 @@ describe.each(START_KEYS)("the starting text for %s", (key) => {
     expect(used.filter((field) => !always.includes(field))).toEqual([]);
   });
 
+  it("is short and asks for one thing", () => {
+    expect(body.split(/\s+/).length).toBeLessThanOrEqual(45);
+    expect((body.match(/\?/g) ?? []).length).toBe(1);
+  });
+
   it("reads like one person writing to another", () => {
     expect(body.match(/!/g) ?? []).toHaveLength(0);
+    expect(body).not.toMatch(/\p{Extended_Pictographic}/u);
     const report = checkDeliverability({
       subject,
       body,

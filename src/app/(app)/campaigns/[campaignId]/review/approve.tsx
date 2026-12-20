@@ -1,0 +1,167 @@
+"use client";
+
+import { AlertDialog } from "@base-ui/react/alert-dialog";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useRef, useState, useTransition } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import type { ApprovalSummary } from "@/server/domain/campaign-review";
+import { StepBar, stepButtonClass } from "../../step-bar";
+import { dialogClass } from "../../step-guard";
+import { useUnsavedEdits } from "./unsaved-edits";
+
+/** Approves the one message it belongs to. */
+export function ApproveOne({
+  action,
+  messageId,
+  name,
+}: {
+  action: (formData: FormData) => Promise<void>;
+  messageId: string;
+  name: string;
+}) {
+  const t = useTranslations("campaigns.review");
+  const unsaved = useUnsavedEdits().ids.has(messageId);
+  return (
+    <form action={action} className="contents">
+      <input type="hidden" name="messageId" value={messageId} />
+      <Button type="submit" disabled={unsaved} aria-label={t("approveNamed", { name })}>
+        {t("approve")}
+      </Button>
+      {unsaved ? <span className="text-sm text-signal">{t("saveEditFirst")}</span> : null}
+    </form>
+  );
+}
+
+/**
+ * The review step's main button. It sits where "Next" sits on the steps
+ * before, so it never sends by itself: it first says how many messages go out
+ * and how, and asks.
+ */
+export function ApproveBar({
+  action,
+  messageIds,
+  summary,
+  from,
+  deliverInMorning,
+  sendingWorks,
+  queueHref,
+  waitingByHand,
+}: {
+  action: (messageIds: readonly string[]) => Promise<{ approved: number }>;
+  /** The messages shown on this page that are ready, never drafts added since. */
+  messageIds: readonly string[];
+  summary: ApprovalSummary;
+  from: string;
+  deliverInMorning: boolean;
+  /** False when the mail account is missing or paused. */
+  sendingWorks: boolean;
+  queueHref: string;
+  /** Approved SoundCloud and Trackstack messages the artist still has to send. */
+  waitingByHand: number;
+}) {
+  const t = useTranslations("campaigns.review.approveAll");
+  const unsaved = useUnsavedEdits().ids.size;
+  const [open, setOpen] = useState(false);
+  const [approved, setApproved] = useState<number | null>(null);
+  const [pending, startApproving] = useTransition();
+  const result = useRef<HTMLParagraphElement>(null);
+  const { total, emails, byHand, leftOut, alreadyReceived } = summary;
+
+  function approve() {
+    startApproving(async () => {
+      const outcome = await action(messageIds);
+      setApproved(outcome.approved);
+      setOpen(false);
+    });
+  }
+
+  const note =
+    total > 0
+      ? t("ready", { count: total, leftOut })
+      : leftOut > 0
+        ? t("noneReady", { count: leftOut })
+        : waitingByHand > 0
+          ? t("byHandNext")
+          : approved !== null
+            ? t("allDone")
+            : null;
+  // A campaign that is done has nothing left to press.
+  if (note === null && approved === null) return null;
+
+  return (
+    <>
+      <StepBar
+        note={note}
+        message={
+          <p
+            ref={result}
+            tabIndex={-1}
+            role="status"
+            className="text-sm text-success outline-none empty:hidden"
+          >
+            {approved !== null ? t("done", { count: approved }) : null}
+          </p>
+        }
+      >
+        {total > 0 ? (
+          <Button size="lg" className={stepButtonClass} onClick={() => setOpen(true)}>
+            {t("button", { count: total })}
+          </Button>
+        ) : waitingByHand > 0 ? (
+          <Link
+            href={queueHref}
+            className={buttonVariants({ size: "lg", className: stepButtonClass })}
+          >
+            {t("sendByHand", { count: waitingByHand })}
+          </Link>
+        ) : null}
+      </StepBar>
+
+      <AlertDialog.Root open={open} onOpenChange={setOpen}>
+        <AlertDialog.Portal>
+          <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/70" />
+          <AlertDialog.Popup
+            className={dialogClass}
+            // After approving, the button that opened this is gone.
+            finalFocus={() => (result.current?.textContent ? result.current : true)}
+          >
+            <AlertDialog.Title className="font-pixel text-xl">
+              {t("title", { count: total })}
+            </AlertDialog.Title>
+            <AlertDialog.Description
+              render={<div />}
+              className="flex flex-col gap-2 text-sm text-muted-foreground"
+            >
+              {emails > 0 ? (
+                <p>
+                  {t(deliverInMorning ? "emailsMorning" : "emails", { count: emails, from })}{" "}
+                  {t("canCancel")}
+                </p>
+              ) : null}
+              {emails > 0 && !sendingWorks ? (
+                <p className="text-destructive">{t("sendingPaused")}</p>
+              ) : null}
+              {byHand > 0 ? <p>{t("byHand", { count: byHand })}</p> : null}
+              {alreadyReceived > 0 ? (
+                <p className="text-signal">{t("alreadyReceived", { count: alreadyReceived })}</p>
+              ) : null}
+              {leftOut > 0 ? <p>{t("leftOut", { count: leftOut })}</p> : null}
+              {unsaved > 0 ? (
+                <p className="text-signal">{t("unsaved", { count: unsaved })}</p>
+              ) : null}
+            </AlertDialog.Description>
+            <div className="flex flex-wrap justify-end gap-2">
+              <AlertDialog.Close render={<Button variant="outline" />}>
+                {t("back")}
+              </AlertDialog.Close>
+              <Button disabled={pending || unsaved > 0} onClick={approve}>
+                {t(pending ? "approving" : "confirm", { count: total })}
+              </Button>
+            </div>
+          </AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    </>
+  );
+}
