@@ -21,6 +21,7 @@ import {
 import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
 import { uploadRoom } from "@/server/domain/storage-limit";
 import { streamSources } from "@/server/domain/stream-copy";
+import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { isSampleTrack } from "@/server/repositories/sample-data";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import {
@@ -40,7 +41,10 @@ export type UploadError = "not_found" | "empty" | "too_large" | "not_audio" | "s
 export type UploadResult = { ok: true; id: string } | { ok: false; error: UploadError };
 
 export interface StorageUsage {
+  /** Everything that counts towards the limit, `elsewhereBytes` included. */
   usedBytes: number;
+  /** The part in this person's other Basic accounts. */
+  elsewhereBytes: number;
   /** Null when there is no limit. */
   limitBytes: number | null;
 }
@@ -62,11 +66,47 @@ export async function workspaceStorageLimit(
   return planStorageLimit(plan, catalog);
 }
 
-export async function storageUsage(workspaceId: string): Promise<StorageUsage> {
-  return {
-    usedBytes: await workspaceUploadBytes(workspaceId),
-    limitBytes: await workspaceStorageLimit(workspaceId),
-  };
+/**
+ * Basic is one free allowance per person, not per account: accounts with the
+ * same mailbox share it, so a second one gives no extra room. Nobody is
+ * refused an account or loses a file, and a paid or given plan stands alone.
+ */
+async function basicBytesElsewhere(
+  workspaceId: string,
+  now?: Date,
+  plansOn?: boolean,
+): Promise<number> {
+  if ((await effectivePlan(workspaceId, now, plansOn)) !== "basic") return 0;
+  const others = await workspacesWithSameMailbox(workspaceId);
+  const bytes = await Promise.all(
+    others.map(async (other) =>
+      (await effectivePlan(other, now, plansOn)) === "basic" ? workspaceUploadBytes(other) : 0,
+    ),
+  );
+  return bytes.reduce((total, part) => total + part, 0);
+}
+
+export async function storageUsage(
+  workspaceId: string,
+  now?: Date,
+  plansOn?: boolean,
+): Promise<StorageUsage> {
+  const [own, elsewhereBytes, limitBytes] = await Promise.all([
+    workspaceUploadBytes(workspaceId),
+    basicBytesElsewhere(workspaceId, now, plansOn),
+    workspaceStorageLimit(workspaceId, now, plansOn),
+  ]);
+  return { usedBytes: own + elsewhereBytes, elsewhereBytes, limitBytes };
+}
+
+/** What this workspace itself may still store, next to the person's other accounts. */
+export async function workspaceUploadLimit(
+  workspaceId: string,
+  now?: Date,
+  plansOn?: boolean,
+): Promise<number | null> {
+  const { limitBytes, elsewhereBytes } = await storageUsage(workspaceId, now, plansOn);
+  return limitBytes === null ? null : Math.max(0, limitBytes - elsewhereBytes);
 }
 
 /** A display name only; the stored file is named by a random key. */
@@ -99,7 +139,7 @@ export async function uploadTrackAudio(
   if (input.body === null) return { ok: false, error: "empty" };
 
   const limitBytes =
-    storageLimit === undefined ? await workspaceStorageLimit(workspaceId) : storageLimit;
+    storageLimit === undefined ? await workspaceUploadLimit(workspaceId) : storageLimit;
   const room = uploadRoom({
     limitBytes,
     usedBytes: await workspaceUploadBytes(workspaceId),

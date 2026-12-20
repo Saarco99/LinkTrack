@@ -2,6 +2,7 @@ import { and, count, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { user, workspace, workspaceMember, type WorkspaceRole } from "@/server/db/schema";
 import { env } from "@/lib/env";
+import { isDisposableEmail } from "@/server/domain/disposable-email";
 import { decideSignUp, defaultWorkspaceName, type SignUpDecision } from "@/server/domain/signup";
 
 export async function countUsers(): Promise<number> {
@@ -21,6 +22,14 @@ export async function currentSignUpDecision(email?: string): Promise<SignUpDecis
     ownerEmail: config.OWNER_EMAIL,
     email,
   });
+}
+
+/**
+ * Throwaway addresses would give anyone as many free accounts as they like.
+ * Without plans an account is worth nothing extra, so any address may join.
+ */
+export function refusesDisposableEmail(email: string): boolean {
+  return env().PLANS_ENABLED && isDisposableEmail(email);
 }
 
 export async function createOwnedWorkspace(input: { userId: string; userName: string }) {

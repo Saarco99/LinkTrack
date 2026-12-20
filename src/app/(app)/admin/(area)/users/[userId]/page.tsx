@@ -8,6 +8,7 @@ import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
 import { isLiveStatus } from "@/server/domain/billing";
 import { getSubscription } from "@/server/repositories/billing-connection";
+import { accountsWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { servedBytesFor } from "@/server/repositories/traffic";
 import { getUserForAdminWithPlan } from "@/server/services/admin-users";
 import { planNames } from "@/server/services/plan-names";
@@ -31,12 +32,13 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
   if (!id.success) notFound();
   const target = await getUserForAdminWithPlan(id.data);
   if (!target) notFound();
-  const [t, format, names, served30d, subscription] = await Promise.all([
+  const [t, format, names, served30d, subscription, sameMailbox] = await Promise.all([
     getTranslations("admin.user"),
     getFormatter(),
     planNames(),
     servedLast30Days(target.workspaceId),
     target.workspaceId ? getSubscription(target.workspaceId) : null,
+    target.workspaceId ? accountsWithSameMailbox(target.workspaceId) : [],
   ]);
   const date = (value: Date | null) =>
     value ? format.dateTime(value, { dateStyle: "medium", timeStyle: "short" }) : t("never");
@@ -84,6 +86,25 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
         ))}
       </dl>
       <p className="text-xs text-muted-foreground">{t("privacy")}</p>
+
+      {sameMailbox.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="font-pixel text-base">{t("sameMailbox")}</h3>
+          <p className="text-sm text-muted-foreground">{t("sameMailboxExplain")}</p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {sameMailbox.map((account) => (
+              <li key={account.userId}>
+                <Link
+                  href={`/admin/users/${account.userId}`}
+                  className="break-all underline underline-offset-4"
+                >
+                  {account.email}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <PlanSection userId={target.id} workspaceId={target.workspaceId} names={names} />
 

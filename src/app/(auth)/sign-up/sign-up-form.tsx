@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
 import { CheckInbox } from "../check-inbox";
+import { isRefusedEmailAction } from "./actions";
 
 export function SignUpForm() {
   const t = useTranslations("auth");
@@ -23,6 +24,12 @@ export function SignUpForm() {
     const email = String(form.get("email"));
     setPending(true);
     setErrorKey(null);
+    // The sign-up refuses it too. Offline, that request gives the answer.
+    if (await isRefusedEmailAction(email).catch(() => false)) {
+      setErrorKey("disposableEmail");
+      setPending(false);
+      return;
+    }
     const { data, error } = await authClient.signUp.email({
       name: String(form.get("name")),
       email,

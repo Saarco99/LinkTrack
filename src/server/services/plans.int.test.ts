@@ -34,7 +34,11 @@ describe("workspaceStorageLimit", () => {
     expect(await effectivePlan(workspaceId)).toBe("unlimited");
     // STORAGE_LIMIT_MB's default.
     expect(await workspaceStorageLimit(workspaceId)).toBe(GB);
-    expect(await storageUsage(workspaceId)).toEqual({ usedBytes: 0, limitBytes: GB });
+    expect(await storageUsage(workspaceId)).toEqual({
+      usedBytes: 0,
+      elsewhereBytes: 0,
+      limitBytes: GB,
+    });
   });
 
   it("follows the plan once plans are on", async () => {

@@ -8,6 +8,7 @@ import { env } from "@/lib/env";
 import {
   ACCOUNT_SUSPENDED_CODE,
   AUTH_COOKIE_PREFIX,
+  DISPOSABLE_EMAIL_CODE,
   SIGNUP_CLOSED_CODE,
 } from "@/server/auth/constants";
 import {
@@ -19,7 +20,11 @@ import {
 import { logger } from "@/lib/logger";
 import { db } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
-import { createOwnedWorkspace, currentSignUpDecision } from "@/server/services/workspaces";
+import {
+  createOwnedWorkspace,
+  currentSignUpDecision,
+  refusesDisposableEmail,
+} from "@/server/services/workspaces";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
 import { googleProvider, refusesProviderSession } from "./google";
@@ -185,6 +190,12 @@ function createAuth() {
               throw new APIError("FORBIDDEN", {
                 code: SIGNUP_CLOSED_CODE,
                 message: "Sign-up is closed on this instance.",
+              });
+            }
+            if (refusesDisposableEmail(newUser.email)) {
+              throw new APIError("FORBIDDEN", {
+                code: DISPOSABLE_EMAIL_CODE,
+                message: "Throwaway email addresses cannot sign up.",
               });
             }
           },

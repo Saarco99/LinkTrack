@@ -72,7 +72,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/settings/plan">, "
       : t("renews", { plan, date: day(until) });
   };
 
-  const { usedBytes, limitBytes } = usage;
+  const { usedBytes, elsewhereBytes, limitBytes } = usage;
   const percent = limitBytes ? Math.min(100, Math.round((usedBytes / limitBytes) * 100)) : 0;
   const full = limitBytes !== null && usedBytes >= limitBytes;
   const usedLabel = t("used", {
@@ -133,6 +133,11 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/settings/plan">, "
               style={{ width: `${percent}%` }}
             />
           </div>
+          {elsewhereBytes > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("elsewhere", { size: byteSizeLabel(elsewhereBytes), basic: names.basic })}
+            </p>
+          ) : null}
           {full ? <p className="text-sm">{t("full")}</p> : null}
         </div>
         {subscribed && isOwner ? <ManageBillingButton /> : null}

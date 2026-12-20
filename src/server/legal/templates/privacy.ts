@@ -9,7 +9,7 @@ LinkTrack helps artists send unreleased music privately and see who listened. Th
 
 ## Your account
 
-Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset.
+Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We compare the mailboxes that accounts sign in with and send from, so that several free accounts of one person share one storage allowance.
 
 ## Signing in with another account
 

@@ -1,5 +1,6 @@
 export type AuthErrorKey =
   | "signupClosed"
+  | "disposableEmail"
   | "invalidCredentials"
   | "accountExists"
   | "passwordLength"
@@ -16,6 +17,7 @@ export type AuthErrorKey =
 
 const BY_CODE: Record<string, AuthErrorKey> = {
   SIGNUP_CLOSED: "signupClosed",
+  DISPOSABLE_EMAIL: "disposableEmail",
   INVALID_EMAIL_OR_PASSWORD: "invalidCredentials",
   INVALID_PASSWORD: "invalidCredentials",
   // Same wording whether or not the email exists, to avoid confirming accounts.

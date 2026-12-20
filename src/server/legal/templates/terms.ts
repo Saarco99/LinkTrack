@@ -32,7 +32,7 @@ Sending limits are the same on every plan. They protect everyone's mail from bei
 
 ## Plans and payment
 
-Basic is free. Paid plans add storage space and cost what the site shows when you buy. Payments are handled by [[name of the payment company]]; we never see your card details. A paid plan renews by itself until you cancel it, and you can cancel at any time. The plan then runs until the end of the period you paid for.
+Basic is free. Basic storage is meant once per person. Accounts that use the same mailbox share it. Paid plans add storage space and cost what the site shows when you buy. Payments are handled by [[name of the payment company]]; we never see your card details. A paid plan renews by itself until you cancel it, and you can cancel at any time. The plan then runs until the end of the period you paid for.
 
 If you move to a smaller plan or a payment fails, we do not delete your tracks for it. You cannot upload more until you are back under the plan's storage limit.
 
