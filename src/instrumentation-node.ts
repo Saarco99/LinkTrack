@@ -1,5 +1,6 @@
 import { EnvError, env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { allowSlowUploads } from "@/lib/request-timeout";
 import { startMarkedCopyCleanUp } from "@/server/services/marked-copies-clean-up";
 
 try {
@@ -15,3 +16,6 @@ try {
 
 // The web app makes the marked copies, so it also clears them.
 startMarkedCopyCleanUp();
+
+// Before the first request: a large file from a slow connection takes long.
+allowSlowUploads();
