@@ -155,6 +155,7 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - **Webhooks** follow Standard Webhooks: HMAC-SHA256 over `id.timestamp.body`, and the key is the decoded part after `whsec_`. Each needs an answer within 10 seconds and is tried 10 times. After 10 failed messages in a row Polar turns the endpoint off; "Send plans to Polar" turns it on again. Redirects are not followed, so a move to a new address needs that button too.
 - **Prices.** A subscription keeps the price it started with when the product's price changes. Plan changes happen in Polar's customer portal.
 - Not tried against the real Polar yet: the tests use a pretend one that answers like the API reference (`tests/e2e/support/fake-polar.ts`).
+- **Account review** (seen 2026-12-20 on the live sign-up form): a short description that mentions email made Polar's automatic check answer that email outreach for DJ promotions counts as unsolicited marketing and is not allowed, and that a manual review may follow. Approval is therefore open. Describe the product truthfully, email part included, and keep LinkTrack free of contact lists and lead finding: the review depends on it.
 
 ## 4. Tracking design (and the traps)
 
