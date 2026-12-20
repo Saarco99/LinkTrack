@@ -2,12 +2,19 @@ import { getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
 import { grantHasEnded } from "@/server/domain/plans";
 import type { AdminWorkspacePlan } from "@/server/services/admin-users";
+import type { PlanNames } from "@/server/services/plan-names";
 
 /** The account's plan and where it came from, and what the admin should notice about it. */
-export async function PlanBadges({ workspacePlan }: { workspacePlan: AdminWorkspacePlan }) {
-  const [t, plans] = await Promise.all([getTranslations("admin.plan"), getTranslations("plans")]);
+export async function PlanBadges({
+  workspacePlan,
+  names,
+}: {
+  workspacePlan: AdminWorkspacePlan;
+  names: PlanNames;
+}) {
+  const t = await getTranslations("admin.plan");
   const { plan, source, grant, overLimit } = workspacePlan;
-  const name = plan === "unlimited" ? t("unlimited") : plans(`${plan}.name`);
+  const name = plan === "unlimited" ? t("unlimited") : names[plan];
   const waiting = source === "unlimited" && grant && !grantHasEnded(grant, new Date());
   return (
     <>
@@ -15,7 +22,7 @@ export async function PlanBadges({ workspacePlan }: { workspacePlan: AdminWorksp
         {source === "paid" || source === "given" ? t(source, { plan: name }) : name}
       </Badge>
       {waiting ? (
-        <Badge variant="secondary">{t("waiting", { plan: plans(`${grant.plan}.name`) })}</Badge>
+        <Badge variant="secondary">{t("waiting", { plan: names[grant.plan] })}</Badge>
       ) : null}
       {overLimit ? <Badge variant="destructive">{t("overLimit")}</Badge> : null}
     </>

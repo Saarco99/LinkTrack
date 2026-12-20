@@ -136,6 +136,8 @@ export interface AdminAuditRow {
   targetEmail: string | null;
   /** The plan that was given or taken back; null for other actions. */
   plan: string | null;
+  /** The old and new plan settings, as stored; null for other actions. */
+  changes: unknown;
   note: string | null;
 }
 
@@ -156,6 +158,7 @@ export async function listAuditEvents(input: {
       targetId: adminAuditEvent.targetId,
       targetEmail: target.email,
       plan: sql<string | null>`${adminAuditEvent.details}->>'plan'`,
+      changes: sql<unknown>`${adminAuditEvent.details}->'changes'`,
       note: adminAuditEvent.note,
     })
     .from(adminAuditEvent)

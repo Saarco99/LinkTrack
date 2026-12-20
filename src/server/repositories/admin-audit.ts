@@ -1,11 +1,12 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { adminAuditEvent, type AdminAuditAction } from "@/server/db/schema";
+import { adminAuditEvent, type AdminAuditAction, type AdminAuditDetails } from "@/server/db/schema";
 
 type Executor = Pick<ReturnType<typeof db>, "insert">;
 
-export type AdminAuditTarget = "user" | "workspace" | "legal_page" | "subscription";
+export type AdminAuditTarget =
+  "user" | "workspace" | "legal_page" | "subscription" | "plan_catalog";
 
 export interface AdminAuditInput {
   /** Null when the action came from the server command line. */
@@ -14,8 +15,7 @@ export interface AdminAuditInput {
   targetType: AdminAuditTarget;
   targetId?: string;
   note?: string;
-  /** Ids and plan names only: never secrets, tokens, email bodies or audio URLs. */
-  details?: Record<string, string | number | boolean>;
+  details?: AdminAuditDetails;
 }
 
 export async function recordAdminAudit(event: AdminAuditInput, executor: Executor = db()) {

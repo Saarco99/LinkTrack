@@ -1,27 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
+import { PlanCard } from "@/components/plans/plan-card";
 import { Badge } from "@/components/ui/badge";
 import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { messageList } from "@/lib/message-list";
+import { shownPlans } from "@/server/domain/plan-settings";
+import { planCatalog } from "@/server/services/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("plans");
   return { title: t("metaTitle") };
 }
 
-/*
- * Plan limits from docs/superpowers/specs/2026-12-18-admin-and-plans-design.md
- * §6.1. Paid plans are not on sale, so this page names no price and has no
- * buy button; prices will come from the payment provider, never from here.
- */
-const PLANS = ["basic", "pro", "max"] as const;
+// The plans are read when someone opens the page, so a change in the admin area counts at once.
+export const instant = false;
 
+/** Nothing is on sale yet: a price shows only once an admin turned prices on, and nothing can be bought. */
 export default async function PlansPage() {
-  const t = await getTranslations("plans");
-  const site = await getTranslations("publicSite");
+  await connection();
+  const [t, site, catalog] = await Promise.all([
+    getTranslations("plans"),
+    getTranslations("publicSite"),
+    planCatalog(),
+  ]);
   return (
     <PublicShell current="plans">
       <div className="flex flex-col gap-4">
@@ -33,29 +38,19 @@ export default async function PlansPage() {
       </div>
 
       <ul aria-label={t("listLabel")} className="grid gap-5 md:grid-cols-3">
-        {PLANS.map((plan) => (
-          <li
-            key={plan}
-            aria-labelledby={`plan-${plan}`}
-            className="pixel-box flex flex-col gap-4 border bg-card p-5"
+        {shownPlans(catalog).map((plan) => (
+          <PlanCard
+            key={plan.id}
+            plan={plan}
+            heading="h2"
+            badge={plan.id === "basic" ? null : <Badge variant="secondary">{t("cardSoon")}</Badge>}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={`plan-${plan}`} className="font-pixel text-2xl">
-                {t(`${plan}.name`)}
-              </h2>
-              {plan === "basic" ? null : <Badge variant="secondary">{t("cardSoon")}</Badge>}
-            </div>
-            <p className="text-sm text-muted-foreground">{t(`${plan}.blurb`)}</p>
-            <div className="flex flex-col gap-1">
-              <span className="text-sm text-muted-foreground">{t("storage")}</span>
-              <span className="font-pixel text-4xl text-primary">{t(`${plan}.storage`)}</span>
-            </div>
-            {plan === "basic" ? (
+            {plan.id === "basic" ? (
               <Link href="/sign-up" className={buttonVariants({ className: "mt-auto self-start" })}>
                 {t("startFree")}
               </Link>
             ) : null}
-          </li>
+          </PlanCard>
         ))}
       </ul>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("storageHint")}</p>

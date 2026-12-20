@@ -3,27 +3,30 @@ import { Button } from "@/components/ui/button";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { GIVEN_PLAN_IDS, grantHasEnded } from "@/server/domain/plans";
 import { activeGrant, type ActiveGrant } from "@/server/repositories/billing";
-import { plansEnabled, planStorageLimit } from "@/server/services/plans";
+import type { PlanNames } from "@/server/services/plan-names";
+import { planCatalog, plansEnabled, planStorageLimit } from "@/server/services/plans";
 import { revokePlanAction } from "../actions";
 import { GrantForm } from "./grant-form";
 
 export async function PlanSection({
   userId,
   workspaceId,
+  names,
 }: {
   userId: string;
   workspaceId: string | null;
+  names: PlanNames;
 }) {
-  const [t, plans, grant] = await Promise.all([
+  const [t, catalog, grant] = await Promise.all([
     getTranslations("admin.plan"),
-    getTranslations("plans"),
+    planCatalog(),
     workspaceId ? activeGrant(workspaceId) : null,
   ]);
   const options = GIVEN_PLAN_IDS.map((plan) => ({
     value: plan,
     label: t("option", {
-      plan: plans(`${plan}.name`),
-      storage: byteSizeLabel(planStorageLimit(plan) ?? 0),
+      plan: names[plan],
+      storage: byteSizeLabel(planStorageLimit(plan, catalog) ?? 0),
     }),
   }));
   return (
@@ -37,7 +40,7 @@ export async function PlanSection({
       )}
       {workspaceId ? (
         <>
-          {grant ? <CurrentGrant userId={userId} grant={grant} /> : null}
+          {grant ? <CurrentGrant userId={userId} grant={grant} plan={names[grant.plan]} /> : null}
           <GrantForm userId={userId} options={options} />
         </>
       ) : (
@@ -47,13 +50,17 @@ export async function PlanSection({
   );
 }
 
-async function CurrentGrant({ userId, grant }: { userId: string; grant: ActiveGrant }) {
-  const [t, plans, format] = await Promise.all([
-    getTranslations("admin.plan"),
-    getTranslations("plans"),
-    getFormatter(),
-  ]);
-  const plan = plans(`${grant.plan}.name`);
+async function CurrentGrant({
+  userId,
+  grant,
+  plan,
+}: {
+  userId: string;
+  grant: ActiveGrant;
+  /** The plan's shown name. */
+  plan: string;
+}) {
+  const [t, format] = await Promise.all([getTranslations("admin.plan"), getFormatter()]);
   const ended = grantHasEnded(grant, new Date());
   // The end is stored as the last moment of a UTC day.
   const date = grant.endsAt

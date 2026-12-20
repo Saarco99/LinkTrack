@@ -10,6 +10,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { PlanChange } from "../../domain/plan-settings";
 import { user } from "./auth";
 import { workspaceIdColumn } from "./columns";
 
@@ -23,13 +24,16 @@ export const adminAuditAction = pgEnum("admin_audit_action", [
   "plan_granted",
   "plan_grant_revoked",
   "legal_page_published",
+  "plan_settings_changed",
   "billing_cancel_failed",
 ]);
+/** Ids, plan names and plan settings only: never secrets, tokens, email bodies or audio URLs. */
+export type AdminAuditDetails = Record<string, string | number | boolean | PlanChange[]>;
 export type AdminAuditAction = (typeof adminAuditAction.enumValues)[number];
 
 /**
  * Every platform admin action. A platform table, so it has no workspaceId
- * (like billing_event and legal_page, the exceptions to the multi-tenancy
+ * (like billing_event, legal_page and plan_catalog, the exceptions to the multi-tenancy
  * rule). Append-only: a trigger in the migration rejects UPDATE and DELETE.
  */
 export const adminAuditEvent = pgTable(
@@ -42,8 +46,7 @@ export const adminAuditEvent = pgTable(
     targetType: text().notNull(),
     targetId: text(),
     note: text(),
-    /** Ids and plan names only: never secrets, tokens, email bodies or audio URLs. */
-    details: jsonb().$type<Record<string, string | number | boolean>>().notNull().default({}),
+    details: jsonb().$type<AdminAuditDetails>().notNull().default({}),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

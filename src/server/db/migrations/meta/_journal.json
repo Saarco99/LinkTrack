@@ -260,6 +260,13 @@
       "when": 1797749015252,
       "tag": "0036_short_marks",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797761293262,
+      "tag": "0037_plan_settings",
+      "breakpoints": true
     }
   ]
 }

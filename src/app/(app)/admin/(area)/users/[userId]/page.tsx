@@ -8,6 +8,7 @@ import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
 import { servedBytesFor } from "@/server/repositories/traffic";
 import { getUserForAdminWithPlan } from "@/server/services/admin-users";
+import { planNames } from "@/server/services/plan-names";
 import { PlanBadges } from "../../plan-badges";
 import { signOutEverywhereAction, unsuspendUserAction } from "../actions";
 import { PlanSection } from "./plan-section";
@@ -28,9 +29,10 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
   if (!id.success) notFound();
   const target = await getUserForAdminWithPlan(id.data);
   if (!target) notFound();
-  const [t, format, served30d] = await Promise.all([
+  const [t, format, names, served30d] = await Promise.all([
     getTranslations("admin.user"),
     getFormatter(),
+    planNames(),
     servedLast30Days(target.workspaceId),
   ]);
   const date = (value: Date | null) =>
@@ -63,7 +65,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
           <h2 id="user-heading" className="min-w-0 font-pixel text-xl break-all">
             {target.email}
           </h2>
-          {target.workspacePlan ? <PlanBadges workspacePlan={target.workspacePlan} /> : null}
+          {target.workspacePlan ? (
+            <PlanBadges workspacePlan={target.workspacePlan} names={names} />
+          ) : null}
           {target.suspendedAt ? <Badge variant="destructive">{t("suspended")}</Badge> : null}
         </div>
       </div>
@@ -78,7 +82,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
       </dl>
       <p className="text-xs text-muted-foreground">{t("privacy")}</p>
 
-      <PlanSection userId={target.id} workspaceId={target.workspaceId} />
+      <PlanSection userId={target.id} workspaceId={target.workspaceId} names={names} />
 
       {target.suspendedAt ? (
         <div className="flex flex-col gap-3">

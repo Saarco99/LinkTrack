@@ -1,15 +1,23 @@
 import "server-only";
 import { env } from "@/lib/env";
 import {
-  entitlementsFor,
+  countOverLimit,
+  DEFAULT_PLAN_CATALOG,
+  type PlanCatalog,
+} from "@/server/domain/plan-settings";
+import {
+  PLAN_IDS,
   planStanding,
   resolvePlan,
   type EffectivePlan,
   type PlanGrant,
+  type PlanId,
   type PlanStanding,
 } from "@/server/domain/plans";
 import { storageLimitBytes } from "@/server/domain/storage-limit";
 import { getPlanInputs, listPlanInputs } from "@/server/repositories/billing";
+import { loadPlanCatalog } from "@/server/repositories/plan-settings";
+import { listWorkspacesAbove } from "@/server/repositories/storage-usage";
 
 /**
  * Whether plans count on this server (PLANS_ENABLED). Off, as on a self-hosted
@@ -28,9 +36,40 @@ export async function effectivePlan(
   return resolvePlan({ ...(await getPlanInputs(workspaceId)), plansEnabled: plansOn, now });
 }
 
+/**
+ * What the plans are called, cost and give, as an admin set them. It is read
+ * for every request, so a change counts at once. With plans off it is always
+ * the defaults in the code, so such a server never changes.
+ */
+export async function planCatalog(plansOn: boolean = plansEnabled()): Promise<PlanCatalog> {
+  return plansOn ? (await loadPlanCatalog()).catalog : DEFAULT_PLAN_CATALOG;
+}
+
 /** In bytes; null means no limit. Without plans it is the server's STORAGE_LIMIT_MB. */
-export function planStorageLimit(plan: EffectivePlan): number | null {
-  return storageLimitBytes(entitlementsFor(plan).storageMb ?? env().STORAGE_LIMIT_MB);
+export function planStorageLimit(plan: EffectivePlan, { plans }: PlanCatalog): number | null {
+  return storageLimitBytes(plan === "unlimited" ? env().STORAGE_LIMIT_MB : plans[plan].storageMb);
+}
+
+/**
+ * How many workspaces would store more than these limits allow, per plan they
+ * are on. Counted as if plans were on, so an admin can prepare before that.
+ */
+export async function workspacesOverLimit(
+  catalog: PlanCatalog,
+  now: Date = new Date(),
+): Promise<Record<PlanId, number>> {
+  const limits = PLAN_IDS.map((plan) => planStorageLimit(plan, catalog) ?? Infinity);
+  const large = await listWorkspacesAbove(Math.min(...limits));
+  const inputs = await listPlanInputs(large.map((workspace) => workspace.workspaceId));
+  return countOverLimit(
+    large.flatMap(({ workspaceId, usedBytes }) => {
+      const stored = inputs.get(workspaceId);
+      if (!stored) return [];
+      const plan = resolvePlan({ ...stored, plansEnabled: true, now });
+      return plan === "unlimited" ? [] : [{ plan, usedBytes }];
+    }),
+    catalog,
+  );
 }
 
 export interface WorkspacePlan extends PlanStanding {
@@ -45,13 +84,17 @@ export async function listWorkspacePlans(
   now: Date = new Date(),
   plansOn: boolean = plansEnabled(),
 ): Promise<Map<string, WorkspacePlan>> {
-  const inputs = await listPlanInputs(workspaceIds);
+  const [inputs, catalog] = await Promise.all([listPlanInputs(workspaceIds), planCatalog(plansOn)]);
   return new Map(
     [...inputs].map(([workspaceId, stored]) => {
       const standing = planStanding({ ...stored, plansEnabled: plansOn, now });
       return [
         workspaceId,
-        { ...standing, grant: stored.grant, storageLimitBytes: planStorageLimit(standing.plan) },
+        {
+          ...standing,
+          grant: stored.grant,
+          storageLimitBytes: planStorageLimit(standing.plan, catalog),
+        },
       ];
     }),
   );

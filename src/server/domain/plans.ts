@@ -13,34 +13,16 @@ export const SUBSCRIPTION_STATUSES = [
 ] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
-export interface Entitlements {
-  /** Null: the plan sets no limit, so the server's own STORAGE_LIMIT_MB applies. */
-  storageMb: number | null;
-  listCreditsPerMonth: number;
-  customBranding: boolean;
-  teamSeats: number;
-}
-
 /**
- * Plan limits are code, not settings, so a change is reviewed and the same on
- * every server (plans design §6.4). Sending pace and daily caps are not here
- * on purpose: they never depend on the plan (CLAUDE.md §2 rule 6).
+ * The storage each plan starts with, until an admin changes it under Admin,
+ * Plans (domain/plan-settings.ts). Sending pace and daily caps are not here on
+ * purpose: they never depend on the plan (CLAUDE.md §2 rule 6).
  */
-const ENTITLEMENTS: Record<EffectivePlan, Entitlements> = {
-  basic: { storageMb: 1024, listCreditsPerMonth: 0, customBranding: false, teamSeats: 1 },
-  pro: { storageMb: 10 * 1024, listCreditsPerMonth: 1, customBranding: true, teamSeats: 1 },
-  max: { storageMb: 50 * 1024, listCreditsPerMonth: 3, customBranding: true, teamSeats: 3 },
-  unlimited: {
-    storageMb: null,
-    listCreditsPerMonth: Number.MAX_SAFE_INTEGER,
-    customBranding: true,
-    teamSeats: Number.MAX_SAFE_INTEGER,
-  },
+export const DEFAULT_PLAN_STORAGE_MB: Record<PlanId, number> = {
+  basic: 1024,
+  pro: 10 * 1024,
+  max: 50 * 1024,
 };
-
-export function entitlementsFor(plan: EffectivePlan): Entitlements {
-  return ENTITLEMENTS[plan];
-}
 
 export function planRank(plan: PlanId): number {
   return PLAN_IDS.indexOf(plan);

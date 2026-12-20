@@ -4,8 +4,11 @@ import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/server/auth/admin";
 import { LEGAL_PAGE_SLUGS } from "@/server/domain/legal-pages";
+import { planChangeSchema } from "@/server/domain/plan-settings";
 import { PLAN_IDS } from "@/server/domain/plans";
 import { listAuditEvents, type AdminAuditRow } from "@/server/repositories/admin-users";
+import { planNames } from "@/server/services/plan-names";
+import { PlanChanges } from "../plans/plan-changes";
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -13,6 +16,7 @@ function first(value: string | string[] | undefined): string | undefined {
 
 const legalSlugSchema = z.enum(LEGAL_PAGE_SLUGS);
 const planSchema = z.enum(PLAN_IDS);
+const changesSchema = z.array(planChangeSchema);
 
 export const instant = false;
 
@@ -22,10 +26,10 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
   const target = z.uuid().safeParse(first(params.target));
   const pageNumber = Number(first(params.page));
   const page = Number.isInteger(pageNumber) && pageNumber > 0 ? Math.min(pageNumber, 10_000) : 1;
-  const [t, legalTitles, plans, format, result] = await Promise.all([
+  const [t, legalTitles, names, format, result] = await Promise.all([
     getTranslations("admin.audit"),
     getTranslations("legalPages.titles"),
-    getTranslations("plans"),
+    planNames(),
     getFormatter(),
     listAuditEvents({ targetId: target.success ? target.data : undefined, page }),
   ]);
@@ -43,7 +47,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
     const plan = planSchema.safeParse(row.plan);
     return [
       slug.success ? legalTitles(slug.data) : null,
-      plan.success ? plans(`${plan.data}.name`) : null,
+      plan.success ? names[plan.data] : null,
       row.targetEmail,
     ]
       .filter((part) => part !== null)
@@ -61,23 +65,30 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
         <p className="text-muted-foreground">{t("none")}</p>
       ) : (
         <ol className="flex flex-col gap-2">
-          {result.rows.map((row) => (
-            <li key={row.id} className="flex min-w-0 flex-col gap-1 pixel-box border bg-card p-3">
-              <p className="text-sm break-words">
-                <span className="font-medium">{t(`actions.${row.action}`)}</span>
-                {subjectOf(row)}
-              </p>
-              <p className="text-xs break-words text-muted-foreground">
-                {t("by", {
-                  who: row.actorEmail ?? t("serverCommand"),
-                  when: format.dateTime(row.createdAt, { dateStyle: "medium", timeStyle: "short" }),
-                })}
-              </p>
-              {row.note && row.note !== "cli" ? (
-                <p className="text-sm break-words">{row.note}</p>
-              ) : null}
-            </li>
-          ))}
+          {result.rows.map((row) => {
+            const changes = changesSchema.safeParse(row.changes);
+            return (
+              <li key={row.id} className="flex min-w-0 flex-col gap-1 pixel-box border bg-card p-3">
+                <p className="text-sm break-words">
+                  <span className="font-medium">{t(`actions.${row.action}`)}</span>
+                  {subjectOf(row)}
+                </p>
+                <p className="text-xs break-words text-muted-foreground">
+                  {t("by", {
+                    who: row.actorEmail ?? t("serverCommand"),
+                    when: format.dateTime(row.createdAt, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }),
+                  })}
+                </p>
+                {row.note && row.note !== "cli" ? (
+                  <p className="text-sm break-words">{row.note}</p>
+                ) : null}
+                {changes.success ? <PlanChanges changes={changes.data} names={names} /> : null}
+              </li>
+            );
+          })}
         </ol>
       )}
       <div className="flex gap-2">

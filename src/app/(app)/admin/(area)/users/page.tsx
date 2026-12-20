@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
 import { listUsersWithPlans } from "@/server/services/admin-users";
+import { planNames } from "@/server/services/plan-names";
 import { plansEnabled } from "@/server/services/plans";
 import { PlanBadges } from "../plan-badges";
 
@@ -34,9 +35,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   const params = await searchParams;
   const query = first(params.q)?.trim().slice(0, 200) || undefined;
   const page = pageOf(first(params.page));
-  const [t, format, result] = await Promise.all([
+  const [t, format, names, result] = await Promise.all([
     getTranslations("admin.users"),
     getFormatter(),
+    planNames(),
     listUsersWithPlans({ query, page }),
   ]);
 
@@ -88,7 +90,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {row.workspacePlan ? <PlanBadges workspacePlan={row.workspacePlan} /> : null}
+                {row.workspacePlan ? (
+                  <PlanBadges workspacePlan={row.workspacePlan} names={names} />
+                ) : null}
                 {row.suspendedAt ? <Badge variant="destructive">{t("suspended")}</Badge> : null}
                 {row.twoFactorEnabled ? <Badge variant="success">{t("twoFactor")}</Badge> : null}
               </div>

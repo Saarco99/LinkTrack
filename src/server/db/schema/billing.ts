@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   pgEnum,
@@ -11,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { PlanCurrency } from "../../domain/plan-settings";
 import { PLAN_IDS, SUBSCRIPTION_STATUSES } from "../../domain/plans";
 import { user } from "./auth";
 import { workspaceIdColumn } from "./columns";
@@ -87,5 +89,60 @@ export const billingEvent = pgTable(
   (table) => [
     unique("billing_event_provider_event_key").on(table.provider, table.providerEventId),
     index("billing_event_workspace_id_idx").on(table.workspaceId),
+  ],
+);
+
+/**
+ * What the plans share, set under Admin, Plans. One row for the whole site, or
+ * none while the defaults in the code apply. A platform table, like
+ * billing_event.
+ */
+export const planCatalog = pgTable(
+  "plan_catalog",
+  {
+    id: integer().primaryKey().default(1),
+    /** Three letters, such as USD. Every amount in plan_setting is in it. */
+    currency: text().$type<PlanCurrency>().notNull(),
+    showPrices: boolean().notNull().default(false),
+    /** Counts the saves, so two admins at once cannot overwrite each other unseen. */
+    version: integer().notNull(),
+    updatedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("plan_catalog_one_row_check", sql`${table.id} = 1`)],
+);
+
+/**
+ * One plan's texts, limit and prices. Nothing is sold yet. When a payment
+ * company is chosen, its price ids belong here, next to the amounts they stand
+ * for; such a price cannot be edited, so a new amount will need a new id.
+ */
+export const planSetting = pgTable(
+  "plan_setting",
+  {
+    plan: planId().primaryKey(),
+    catalogId: integer()
+      .notNull()
+      .default(1)
+      .references(() => planCatalog.id, { onDelete: "cascade" }),
+    /** Null: the app's own name and text. */
+    name: text(),
+    description: text(),
+    storageMb: integer().notNull(),
+    /** In the currency's smallest unit, such as cents. Null: not decided. */
+    monthlyPriceMinor: integer(),
+    yearlyPriceMinor: integer(),
+  },
+  (table) => [
+    // 0 would mean "no limit" where the limit is read.
+    check("plan_setting_storage_check", sql`${table.storageMb} > 0`),
+    check(
+      "plan_setting_price_check",
+      sql`${table.monthlyPriceMinor} > 0 and ${table.yearlyPriceMinor} > 0`,
+    ),
+    check(
+      "plan_setting_basic_free_check",
+      sql`${table.plan} <> 'basic' or (${table.monthlyPriceMinor} is null and ${table.yearlyPriceMinor} is null)`,
+    ),
   ],
 );

@@ -19,3 +19,25 @@ export async function workspaceUploadBytes(
     .where(eq(artistPicture.workspaceId, workspaceId));
   return Number(audio?.total ?? 0) + Number(pictures?.total ?? 0);
 }
+
+/** Workspaces that store more than this many bytes, across the site, for the admin area. */
+export async function listWorkspacesAbove(
+  bytes: number,
+): Promise<{ workspaceId: string; usedBytes: number }[]> {
+  const files = db()
+    .select({ workspaceId: trackAudio.workspaceId, sizeBytes: trackAudio.sizeBytes })
+    .from(trackAudio)
+    .unionAll(
+      db()
+        .select({ workspaceId: artistPicture.workspaceId, sizeBytes: artistPicture.sizeBytes })
+        .from(artistPicture),
+    )
+    .as("files");
+  const total = sql<string>`sum(${files.sizeBytes})`;
+  const rows = await db()
+    .select({ workspaceId: files.workspaceId, usedBytes: total })
+    .from(files)
+    .groupBy(files.workspaceId)
+    .having(sql`${total} > ${bytes}`);
+  return rows.map((row) => ({ ...row, usedBytes: Number(row.usedBytes) }));
+}

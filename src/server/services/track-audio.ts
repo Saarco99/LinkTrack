@@ -32,7 +32,7 @@ import {
 } from "@/server/repositories/track-audio";
 import { deleteUpload, newStorageKey, openUpload, writeUpload } from "@/server/storage/uploads";
 import { fileSize, readFileBytes, streamFileParts } from "@/server/storage/files";
-import { effectivePlan, planStorageLimit } from "./plans";
+import { effectivePlan, planCatalog, planStorageLimit } from "./plans";
 
 const log = logger.child({ component: "track-audio" });
 
@@ -55,7 +55,11 @@ export async function workspaceStorageLimit(
   now?: Date,
   billing?: boolean,
 ): Promise<number | null> {
-  return planStorageLimit(await effectivePlan(workspaceId, now, billing));
+  const [plan, catalog] = await Promise.all([
+    effectivePlan(workspaceId, now, billing),
+    planCatalog(billing),
+  ]);
+  return planStorageLimit(plan, catalog);
 }
 
 export async function storageUsage(workspaceId: string): Promise<StorageUsage> {

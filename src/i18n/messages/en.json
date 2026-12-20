@@ -523,19 +523,19 @@
     "listLabel": "Plans",
     "storage": "Upload storage",
     "storageHint": "For the WAV and MP3 files you upload, and your profile picture. SoundCloud and Dropbox links don’t use storage.",
+    "priceFree": "Free",
+    "priceMonth": "{price} a month",
+    "priceYear": "or {price} a year",
     "basic": {
       "name": "Basic",
-      "storage": "1 GB",
       "blurb": "For your first promos."
     },
     "pro": {
       "name": "Pro",
-      "storage": "10 GB",
       "blurb": "For a growing catalogue of tracks."
     },
     "max": {
       "name": "Max",
-      "storage": "50 GB",
       "blurb": "For artists who send lots of WAV files."
     },
     "startFree": "Create a free account",
@@ -546,15 +546,15 @@
       "Nothing is ever sent without your approval."
     ],
     "comingHeading": "Coming later",
-    "coming": "Ready-made lists of label demo addresses, your own colours and logo on listening pages, and team seats. They will show here once they are ready.",
+    "coming": "Your own colours and logo on listening pages, and team seats. They will show here once they are ready.",
     "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: you set the storage limit yourself."
   },
   "planSettings": {
     "title": "Your plan",
     "current": "You are on {plan}",
-    "basicNote": "Every account starts on Basic. It includes every LinkTrack feature.",
+    "basicNote": "Every account starts on {basic}. It includes every LinkTrack feature.",
     "givenForever": "This plan was given to you. It has no end date.",
-    "givenUntil": "This plan was given to you. It lasts until {date}, then you go back to Basic. Your tracks stay.",
+    "givenUntil": "This plan was given to you. It lasts until {date}, then you go back to {basic}. Your tracks stay.",
     "paidNote": "Thank you for supporting LinkTrack.",
     "storageHeading": "Upload storage",
     "used": "{used} of {limit} used",
@@ -3086,6 +3086,7 @@
       "overview": "Overview",
       "health": "System health",
       "users": "Users",
+      "plans": "Plans",
       "legal": "Legal pages",
       "audit": "Log"
     },
@@ -3220,6 +3221,93 @@
         "unknown": "Something went wrong. Try again."
       }
     },
+    "plans": {
+      "heading": "Plans",
+      "explain": "What each plan is called, what it gives and what it costs. You see a preview before anything changes. Nothing can be bought yet: LinkTrack does not take payments.",
+      "plansOff": "Plans are off on this server. You can prepare everything here, but artists and visitors keep seeing the standard plans, without prices, until plans are turned on.",
+      "legends": {
+        "basic": "Plan 1: for everyone",
+        "pro": "Plan 2",
+        "max": "Plan 3"
+      },
+      "name": "Name",
+      "description": "One line about it",
+      "storage": "Upload storage (GB)",
+      "basicFree": "Free. Every account has this plan without paying, so it has no price.",
+      "monthlyPrice": "Price per month",
+      "yearlyPrice": "Price per year",
+      "currency": "Currency",
+      "currencyHint": "For every plan. Changing it keeps the numbers and does not convert them.",
+      "currencies": {
+        "USD": "US dollar (USD)",
+        "EUR": "Euro (EUR)",
+        "GBP": "British pound (GBP)",
+        "ILS": "Israeli shekel (ILS)",
+        "CAD": "Canadian dollar (CAD)",
+        "AUD": "Australian dollar (AUD)",
+        "CHF": "Swiss franc (CHF)",
+        "JPY": "Japanese yen (JPY)"
+      },
+      "showPrices": "Show prices",
+      "showPricesHint": "Off: only admins see the prices. On: they show on the public Plans page and on each artist’s plan page.",
+      "preview": "Preview changes",
+      "confirm": "Save and use now",
+      "backToEditing": "Back to editing",
+      "saved": "Saved. Artists see this now.",
+      "savedPlansOff": "Saved. Artists see this once plans are turned on.",
+      "previewStep": {
+        "heading": "Check before you save",
+        "pricesShown": "Artists and visitors will see the plans like this, with prices.",
+        "pricesHidden": "Artists and visitors will see the plans like this. Prices stay hidden.",
+        "plansOff": "Plans are off on this server. Artists and visitors will see this once plans are turned on.",
+        "listLabel": "Preview of the plans",
+        "changesHeading": "What changes",
+        "overHeading": "Accounts over the new limits",
+        "overNone": "None. Every account fits.",
+        "overLine": "{plan}: {count, plural, one {# account stores} other {# accounts store}} more than the new limit.",
+        "overSafe": "They keep everything, and it all still plays and downloads. They only cannot upload more until they make room."
+      },
+      "changes": {
+        "planLine": "{plan}, {field}: {from} → {to}",
+        "siteLine": "{field}: {from} → {to}",
+        "noPrice": "no price",
+        "on": "on",
+        "off": "off",
+        "fields": {
+          "currency": "Currency",
+          "showPrices": "Show prices",
+          "name": "name",
+          "description": "line about it",
+          "storageMb": "upload storage",
+          "monthlyPriceMinor": "price per month",
+          "yearlyPriceMinor": "price per year"
+        }
+      },
+      "sameHeading": "The same on every plan",
+      "same": "Every feature that exists today, how fast email goes out and how many messages an artist can send a day. Paying never means sending more.",
+      "unbuiltHeading": "Not built yet",
+      "unbuilt": "These are ideas for paid plans. Nothing in the app gives or checks them, so they cannot be set here.",
+      "unbuiltBranding": "Your own colours and logo on listening pages",
+      "unbuiltSeats": "Team seats",
+      "errors": {
+        "name_required": "Write a name.",
+        "name_too_long": "Keep the name under 25 characters.",
+        "name_taken": "Another plan has this name.",
+        "description_required": "Write one line about the plan.",
+        "description_too_long": "Keep it under 121 characters.",
+        "storage_invalid": "Write a number of GB from 0.1 to 10,000, with at most one decimal and no comma for thousands.",
+        "storage_order": "This plan must give at least as much as the plan before it.",
+        "price_invalid": "Write a price above 0, such as 7 or 7.50. Leave it empty if you have not decided.",
+        "price_too_high": "This price is too high. The most is 10,000.",
+        "price_missing": "Write a monthly price, or turn “Show prices” off.",
+        "yearly_too_high": "A year costs more than 12 months here. Lower it or leave it empty.",
+        "currency_invalid": "Choose a currency.",
+        "fix_fields": "Not ready yet. Fix the marked fields and preview again.",
+        "changed_meanwhile": "Someone else changed the plans while you were here. Nothing was saved. Check your values and preview again.",
+        "no_changes": "Nothing changed, so there is nothing to save.",
+        "unknown": "Something went wrong. Try again."
+      }
+    },
     "legal": {
       "heading": "Legal pages",
       "explain": "The terms, privacy policy and refund policy of this site. Each starts from a template. The templates are not legal advice: read them, change them, and have a lawyer review them. Visitors see a page only after you publish it.",
@@ -3269,6 +3357,7 @@
         "plan_granted": "Plan given",
         "plan_grant_revoked": "Given plan removed",
         "legal_page_published": "Legal page published",
+        "plan_settings_changed": "Plans changed",
         "billing_cancel_failed": "Billing could not be stopped"
       }
     },

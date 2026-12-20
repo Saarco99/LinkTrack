@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/page-title";
+import { PlanCard } from "@/components/plans/plan-card";
 import { Badge } from "@/components/ui/badge";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireMember } from "@/server/auth/session";
-import { PLAN_IDS } from "@/server/domain/plans";
-import { plansEnabled, planStorageLimit, workspacePlan } from "@/server/services/plans";
+import { shownPlans } from "@/server/domain/plan-settings";
+import { planNames } from "@/server/services/plan-names";
+import { planCatalog, plansEnabled, workspacePlan } from "@/server/services/plans";
 import { storageUsage } from "@/server/services/track-audio";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,8 +30,10 @@ async function PlanContent() {
   const { membership } = await requireMember();
   // Without plans there is nothing to show, so there is no such page.
   if (!plansEnabled()) notFound();
-  const [standing, usage, t, plans, format] = await Promise.all([
+  const [standing, catalog, names, usage, t, plans, format] = await Promise.all([
     workspacePlan(membership.workspaceId),
+    planCatalog(),
+    planNames(),
     storageUsage(membership.workspaceId),
     getTranslations("planSettings"),
     getTranslations("plans"),
@@ -46,12 +50,13 @@ async function PlanContent() {
   });
   const note = () => {
     if (standing.source === "paid") return t("paidNote");
-    if (standing.source !== "given") return t("basicNote");
+    if (standing.source !== "given") return t("basicNote", { basic: names.basic });
     const endsAt = standing.grant?.endsAt;
     // The end is stored as the last moment of a UTC day.
     return endsAt
       ? t("givenUntil", {
           date: format.dateTime(endsAt, { dateStyle: "medium", timeZone: "UTC" }),
+          basic: names.basic,
         })
       : t("givenForever");
   };
@@ -66,7 +71,7 @@ async function PlanContent() {
       >
         <div className="flex flex-col gap-2">
           <h2 id="current-plan" className="font-pixel text-2xl">
-            {t("current", { plan: plans(`${standing.plan}.name`) })}
+            {t("current", { plan: names[standing.plan] })}
           </h2>
           <p className="max-w-prose text-sm text-muted-foreground">{note()}</p>
         </div>
@@ -98,27 +103,18 @@ async function PlanContent() {
           {t("allHeading")}
         </h2>
         <ul className="grid gap-4 sm:grid-cols-3">
-          {PLAN_IDS.map((plan) => (
-            <li
-              key={plan}
-              aria-labelledby={`plan-${plan}`}
-              className="flex flex-col gap-3 pixel-box border bg-card p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 id={`plan-${plan}`} className="font-pixel text-xl">
-                  {plans(`${plan}.name`)}
-                </h3>
-                {plan === standing.plan ? (
+          {shownPlans(catalog).map((plan) => (
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              badge={
+                plan.id === standing.plan ? (
                   <Badge>{t("yours")}</Badge>
-                ) : plan === "basic" ? null : (
+                ) : plan.id === "basic" ? null : (
                   <Badge variant="secondary">{plans("cardSoon")}</Badge>
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground">{plans(`${plan}.blurb`)}</p>
-              <p className="font-pixel text-3xl text-primary">
-                {byteSizeLabel(planStorageLimit(plan) ?? 0)}
-              </p>
-            </li>
+                )
+              }
+            />
           ))}
         </ul>
         <p className="max-w-prose text-sm text-muted-foreground">{plans("storageHint")}</p>

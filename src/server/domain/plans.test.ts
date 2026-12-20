@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   PAST_DUE_GRACE_DAYS,
   PLAN_IDS,
-  entitlementsFor,
   planRank,
   planEndOfDay,
   planStanding,
@@ -24,36 +23,6 @@ const paid = (
 function resolve(input: Partial<PlanInputs>) {
   return resolvePlan({ plansEnabled: true, subscription: null, grant: null, now, ...input });
 }
-
-describe("entitlementsFor", () => {
-  it("gives each plan the limits from the plans design", () => {
-    expect(PLAN_IDS.map((plan) => [plan, entitlementsFor(plan)])).toEqual([
-      ["basic", { storageMb: 1024, listCreditsPerMonth: 0, customBranding: false, teamSeats: 1 }],
-      ["pro", { storageMb: 10_240, listCreditsPerMonth: 1, customBranding: true, teamSeats: 1 }],
-      ["max", { storageMb: 51_200, listCreditsPerMonth: 3, customBranding: true, teamSeats: 3 }],
-    ]);
-  });
-
-  it("locks nothing on a server without billing", () => {
-    expect(entitlementsFor("unlimited")).toEqual({
-      storageMb: null,
-      listCreditsPerMonth: Number.MAX_SAFE_INTEGER,
-      customBranding: true,
-      teamSeats: Number.MAX_SAFE_INTEGER,
-    });
-  });
-
-  it("says nothing about sending: pace and caps are the same on every plan", () => {
-    for (const plan of [...PLAN_IDS, "unlimited"] as const) {
-      expect(Object.keys(entitlementsFor(plan)).sort()).toEqual([
-        "customBranding",
-        "listCreditsPerMonth",
-        "storageMb",
-        "teamSeats",
-      ]);
-    }
-  });
-});
 
 describe("planRank", () => {
   it("orders the plans", () => {
