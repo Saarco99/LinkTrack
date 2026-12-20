@@ -1,7 +1,8 @@
 import "server-only";
 import { and, arrayContains, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { channelAccount, campaignPreset, contact, track } from "@/server/db/schema";
+import { campaignPreset, channelAccount, contact, release, track } from "@/server/db/schema";
+import type { CampaignSubject } from "@/server/domain/campaign-subject";
 import type { CampaignPresetInput } from "@/server/domain/campaigns";
 import { addRecipients, createCampaign, saveCampaignTemplate } from "./campaigns";
 
@@ -121,32 +122,44 @@ export type DraftFromPresetResult =
   | { ok: true; campaignId: string; added: number; skipped: number }
   | { ok: false; error: "not_found" | "no_account" };
 
+/** The title the campaign is named after; a track's with its version. */
+async function subjectName(workspaceId: string, subject: CampaignSubject): Promise<string | null> {
+  if (subject.releaseId !== undefined) {
+    const [row] = await db()
+      .select({ title: release.title })
+      .from(release)
+      .where(and(eq(release.workspaceId, workspaceId), eq(release.id, subject.releaseId)));
+    return row?.title ?? null;
+  }
+  const [row] = await db()
+    .select({ title: track.title, version: track.version })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, subject.trackId)));
+  if (!row) return null;
+  return row.version ? `${row.title} (${row.version})` : row.title;
+}
+
 /**
  * Builds a whole campaign from a preset: settings, the message, and everyone
- * on the preset's list who may receive the track, each with a drafted
+ * on the preset's list who may receive the track or release, each with a drafted
  * message. Nothing is approved or sent: the artist reviews it first.
  */
 export async function draftCampaignFromPreset(
   workspaceId: string,
   presetId: string,
-  trackId: string,
+  subject: CampaignSubject,
   actorUserId: string,
 ): Promise<DraftFromPresetResult> {
   const preset = await getPreset(workspaceId, presetId);
   if (!preset) return { ok: false, error: "not_found" };
   if (!preset.channelAccountId) return { ok: false, error: "no_account" };
-  const [trackRow] = await db()
-    .select({ title: track.title, version: track.version })
-    .from(track)
-    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
-  if (!trackRow) return { ok: false, error: "not_found" };
-
-  const title = trackRow.version ? `${trackRow.title} (${trackRow.version})` : trackRow.title;
+  const title = await subjectName(workspaceId, subject);
+  if (title === null) return { ok: false, error: "not_found" };
   const created = await createCampaign(
     workspaceId,
     {
       name: `${title}: ${preset.name}`.slice(0, 120),
-      trackId,
+      ...subject,
       channelAccountId: preset.channelAccountId,
       linkExpiryDays: preset.linkExpiryDays,
       allowDownload: preset.allowDownload,
@@ -202,7 +215,7 @@ export async function draftCampaignsForNewTrack(
     .orderBy(asc(campaignPreset.name));
   const drafted: string[] = [];
   for (const preset of presets) {
-    const result = await draftCampaignFromPreset(workspaceId, preset.id, trackId, actorUserId);
+    const result = await draftCampaignFromPreset(workspaceId, preset.id, { trackId }, actorUserId);
     if (result.ok) drafted.push(result.campaignId);
   }
   return drafted;

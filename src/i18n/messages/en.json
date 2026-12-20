@@ -874,7 +874,10 @@
       "highlightAfterEnd": "The highlight must be before the end of the track.",
       "invalidChoice": "Choose one of the options.",
       "generic": "Something went wrong. Please try again.",
-      "notFound": "This item no longer exists."
+      "notFound": "This item no longer exists.",
+      "tooFewTracks": "Add at least 2 tracks.",
+      "tooManyTracks": "A release can have up to 20 tracks.",
+      "duplicateTrack": "Each track can be on the release once."
     }
   },
   "tracks": {
@@ -1112,7 +1115,8 @@
       "title": "Report preview",
       "description": "This is what people with one of this track's report links see.",
       "back": "Back to the track"
-    }
+    },
+    "allReleases": "Releases"
   },
   "leaks": {
     "title": "Find the leak",
@@ -2574,7 +2578,10 @@
     "admin": "behind the decks..",
     "guide": "read the manual..",
     "features": "what’s in the box..",
-    "plans": "pick your size.."
+    "plans": "pick your size..",
+    "releases": "records in one piece..",
+    "release": "one link, every track..",
+    "releaseNew": "press the record.."
   },
   "accountEmails": {
     "verify": {
@@ -2954,6 +2961,60 @@
         "theo": "Strong groove. Could the intro be 16 bars shorter for a label edit?"
       },
       "replySnippet": "Thanks for sending this! Can I get a WAV for my set on Saturday?"
+    }
+  },
+  "releases": {
+    "title": "Releases",
+    "description": "A release is an EP or album: 2 to 20 of your tracks, sent as one private link. Your tracks stay as they are in your library.",
+    "new": "New release",
+    "empty": "No releases yet. Put tracks together to send an EP or album with one link.",
+    "emptyArchived": "No archived releases.",
+    "showArchived": "Show archived releases",
+    "showActive": "Show active releases",
+    "archivedHeading": "Archived releases",
+    "trackCount": "{count, plural, one {# track} other {# tracks}}",
+    "backToTracks": "All tracks",
+    "backToList": "All releases",
+    "createTitle": "New release",
+    "needTracks": "A release needs at least 2 tracks. Add your tracks first, then put them together here.",
+    "addTrack": "Add a track",
+    "archive": "Archive release",
+    "unarchive": "Restore release",
+    "archivedNotice": "This release is archived. It cannot be used in new campaigns. Links you already sent keep working.",
+    "created": "Your release is saved. You can send it now.",
+    "send": {
+      "heading": "Send this release",
+      "start": "Start a campaign",
+      "withPreset": "Send to {preset}",
+      "hint": "Everyone gets one private link with all the tracks. Nothing is sent until you approve it."
+    },
+    "form": {
+      "heading": "Title and tracks",
+      "title": "Release title",
+      "titleHint": "People see this title on the listening page. The “Track” field in your messages uses it too.",
+      "tracks": "Tracks in the order they play ({count} of {max})",
+      "noTracks": "No tracks on this release yet. Add at least 2.",
+      "pick": "Track to add",
+      "pickHint": "A track can be on several releases.",
+      "choose": "Choose a track",
+      "noneLeft": "All your tracks are on this release.",
+      "full": "This release is full: it has 20 tracks.",
+      "add": "Add track",
+      "moveUp": "Move {title} up",
+      "moveDown": "Move {title} down",
+      "drag": "Drag to change the order",
+      "remove": "Remove {title}",
+      "moved": "{title} is now track {position} of {count}.",
+      "added": "{title} was added as track {position}.",
+      "removed": "{title} was removed.",
+      "archived": "Archived",
+      "noAudio": "Nothing to play yet. Add its file or stream link.",
+      "live": "{count, plural, one {# person has} other {# people have}} a link to this release. They see your changes as soon as you save.",
+      "create": "Create release",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "trackUnavailable": "One of these tracks is archived or no longer in your library. Remove it, then save again."
     }
   }
 }

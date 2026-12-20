@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { parseSubjectValue } from "@/server/domain/campaign-subject";
 import { campaignPresetSchema, PRESET_FIELDS } from "@/server/domain/campaigns";
 import {
   deletePreset,
@@ -47,16 +48,16 @@ export async function deletePresetAction(presetId: string): Promise<void> {
   redirect("/campaigns/presets");
 }
 
-/** One click from a track: a whole campaign drafted, opened at its review step. */
+/** One click from a track or a release: a whole campaign drafted, opened at its review step. */
 export async function draftFromPresetAction(formData: FormData): Promise<void> {
   const { user, membership } = await requireMember();
   const presetId = idSchema.safeParse(formData.get("presetId"));
-  const trackId = idSchema.safeParse(formData.get("trackId"));
-  if (!presetId.success || !trackId.success) return;
+  const subject = parseSubjectValue(formData.get("trackId"));
+  if (!presetId.success || !subject) return;
   const result = await draftCampaignFromPreset(
     membership.workspaceId,
     presetId.data,
-    trackId.data,
+    subject,
     user.id,
   );
   if (!result.ok) return;

@@ -71,7 +71,7 @@ describe("campaign presets", () => {
     const saved = await savePreset(workspaceId, null, preset(accountId));
     if (!saved.ok) throw new Error(saved.error);
 
-    const drafted = await draftCampaignFromPreset(workspaceId, saved.id, trackId, userId);
+    const drafted = await draftCampaignFromPreset(workspaceId, saved.id, { trackId }, userId);
     if (!drafted.ok) throw new Error(drafted.error);
     expect(drafted).toMatchObject({ added: 2, skipped: 0 });
     expect(await getCampaign(workspaceId, drafted.campaignId)).toMatchObject({
@@ -108,7 +108,7 @@ describe("campaign presets", () => {
     });
     const saved = await savePreset(workspaceId, null, preset(accountId));
     if (!saved.ok) throw new Error(saved.error);
-    expect(await draftCampaignFromPreset(other, saved.id, trackId, userId)).toEqual({
+    expect(await draftCampaignFromPreset(other, saved.id, { trackId }, userId)).toEqual({
       ok: false,
       error: "not_found",
     });

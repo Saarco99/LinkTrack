@@ -26,6 +26,9 @@ export default async function TracksPage({ searchParams }: PageProps<"/tracks">)
           <Suspense fallback={null}>
             <FindLeakLink />
           </Suspense>
+          <Link href="/tracks/releases" className={buttonVariants({ variant: "outline" })}>
+            {t("tracks.allReleases")}
+          </Link>
           <Link href="/tracks/new" className={buttonVariants()}>
             {t("tracks.new")}
           </Link>
