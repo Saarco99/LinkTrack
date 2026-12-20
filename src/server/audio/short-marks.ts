@@ -235,7 +235,11 @@ function markParts(
     ) {
       throw new MarkingError("failed");
     }
-    const sound = (await readFile(marked)).subarray(result.start, result.start + result.bytes);
+    // Work files are made at run time; the build must not look for them.
+    const sound = (await readFile(/* turbopackIgnore: true */ marked)).subarray(
+      result.start,
+      result.start + result.bytes,
+    );
     let at = 0;
     const parts = originals.map((original) => {
       const part = fadedInto(original, sound.subarray(at, at + original.length), format);
