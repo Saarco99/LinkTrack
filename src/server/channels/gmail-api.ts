@@ -346,6 +346,10 @@ const RATE_LIMIT_REASONS = new Set([
   "dailyLimitExceeded",
 ]);
 
+// The two ways Gmail says the recipient's address is the problem. Anything
+// broader would block a contact because of a fault in the request itself.
+const RECIPIENT_REFUSED = /^(invalid to header|recipient address required)\b/i;
+
 /**
  * Sorts a refused users.messages.send for the message state machine, from
  * Google's error guide (checked 2026-12-20,
@@ -380,7 +384,7 @@ export function classifyGmailSendError(status: number, body: unknown): SendFailu
     };
   }
   if (status === 400) {
-    if (/\b(to|recipient)\b/i.test(text)) {
+    if (RECIPIENT_REFUSED.test(text)) {
       // Google's text helps sort the bounce, and is dropped right after.
       const bounce = { reason: bounceReasonOf(null, text), status: null };
       return { kind: "rejected", code: "recipient_refused", replyCode: status, bounce };

@@ -348,6 +348,24 @@ describe("classifyGmailSendError", () => {
       bounce: { reason: "other", status: null },
     });
     expect(JSON.stringify(outcome)).not.toContain("avery");
+    expect(
+      classifyGmailSendError(400, error(400, "invalidArgument", "Recipient address required")),
+    ).toMatchObject({ code: "recipient_refused", bounce: { reason: "other" } });
+  });
+
+  it("never blames the recipient for a problem with the request itself", () => {
+    for (const message of [
+      "Failed to decode the raw message",
+      "Message too large to send",
+      "Invalid Reply-To header",
+      "Request contains an invalid argument: refer to the recipient limits",
+    ]) {
+      expect(classifyGmailSendError(400, error(400, "invalidArgument", message))).toEqual({
+        kind: "rejected",
+        code: "invalid_message",
+        replyCode: 400,
+      });
+    }
   });
 
   it("fails other bad requests as unsendable", () => {
