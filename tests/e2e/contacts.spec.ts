@@ -18,7 +18,7 @@ async function createContact(page: Page, fields: Record<string, string>) {
 }
 
 test("an artist adds, finds and edits contacts", async ({ page }) => {
-  await signInAsNewMember(page);
+  await signInAsNewMember(page, { ownWorkspace: true });
   await page.getByRole("link", { name: "Contacts", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Contacts" })).toBeVisible();
 
@@ -57,7 +57,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(rows.filter({ hasText: "Mara Example" })).toBeVisible();
   await expect(rows.filter({ hasText: "Theo Example" })).toBeVisible();
 
-  await page.getByLabel("List").selectOption("techno");
+  await page.getByLabel("List", { exact: true }).selectOption("techno");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(rows.filter({ hasText: "Mara Example" })).toBeVisible();
   await expect(rows.filter({ hasText: "Theo Example" })).toHaveCount(0);
@@ -65,7 +65,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await page.getByRole("link", { name: "Clear filters" }).click();
   // The form must empty too, or the next search would filter by the old list again.
   await expect(page).toHaveURL(/\/contacts$/);
-  await expect(page.getByLabel("List")).toHaveValue("");
+  await expect(page.getByLabel("List", { exact: true })).toHaveValue("");
   await page.getByLabel("Search by name, email or link").fill("theo");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(rows.filter({ hasText: "Theo Example" })).toBeVisible();
@@ -82,7 +82,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
 });
 
 test("an artist imports contacts from a CSV file", async ({ page }) => {
-  await signInAsNewMember(page);
+  await signInAsNewMember(page, { ownWorkspace: true });
   const file = {
     name: "promo-list.csv",
     mimeType: "text/csv",
@@ -123,7 +123,7 @@ test("an artist imports contacts from a CSV file", async ({ page }) => {
 });
 
 test("an artist deletes a contact and their personal data", async ({ page }) => {
-  await signInAsNewMember(page);
+  await signInAsNewMember(page, { ownWorkspace: true });
   await createContact(page, { Name: "Lena Example", Email: "lena@example.com" });
   await expect(page.getByRole("heading", { name: "Lena Example" })).toBeVisible();
 

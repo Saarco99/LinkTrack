@@ -166,8 +166,8 @@ test("a list names its last campaign and starts the next one", async ({ page }) 
   await page.getByRole("link", { name: "Send a track to this list" }).click();
   await expect(page.getByText("The people on your list “labels” will be ready")).toBeVisible();
   await page.getByLabel("Campaign name").fill("Summer promo");
-  await page.getByRole("button", { name: "Create campaign" }).click();
-  await expect(page).toHaveURL(/\/recipients\?tag=labels$/);
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+  await expect(page).toHaveURL(/\/recipients\?tag=labels(&|$)/);
   await expect(page.getByText("Ines Example").first()).toBeVisible();
 });
 
