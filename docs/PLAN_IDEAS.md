@@ -28,6 +28,12 @@ day of building, M a few days, L a week or more.
 | 10 | **Help from a person**: a setup call and answers first | Artists who find email setup hard | Guided setup and the guide | Your own time, the dearest cost here; about 30 minutes each | S | Max, limited places |
 | 11 | **Check many files at once in Find the leak** | Labels that find several leaked files | Checking one file at a time | Heavy on the processor: files must wait in line | S | Max |
 | 12 | **Move old uploads to cheaper storage** ("archiving") | You, not the artist: nobody pays for it | Uploads on the server's disk, and a small streaming copy of each WAV | See below: saves nothing today | L | Not a plan benefit |
+| 13 | **LinkTrack sends for you** (no app password): mail goes out through a sending service from an address on linktrack.app or the artist's own domain, and replies go to the artist's own inbox | Artists who find email setup hard, or have no Gmail | Email sending, pacing, caps and the opt-out line | A sending service: well under $1 per 1,000 emails; the real cost is guarding a shared reputation | L, after linktrack.app has SPF, DKIM and DMARC | Pro, same daily caps as everyone |
+
+Idea 13 never sends as the artist's own Gmail or Hotmail address: mail claiming to be from
+@gmail.com that does not come from Google's servers fails its checks and lands in spam or is
+refused. It sells convenience, never volume. One careless artist hurts every artist on the
+shared address, so it needs strict caps, quick suspension and bounce and complaint handling first.
 
 My pick for a first paid offer: **1, 2 and 6 for Pro; 1 and 4 for Max.**
 
