@@ -22,7 +22,7 @@ Refunds go to the card or account you paid with, through [[name of the payment c
 
 ## Cancelling instead
 
-You can cancel a paid plan at any time. It stays active until the end of the period you paid for and is not charged again. Your account then moves to Basic. Nothing you stored is deleted, but you cannot upload more while you are over the Basic storage limit.
+You can cancel a paid plan at any time. It stays active until the end of the period you paid for and is not charged again. Your account then moves to Basic. Nothing you stored is deleted, but you cannot upload more while you are over the Basic storage limit, and your listening pages go back to the LinkTrack look.
 
 ## If something went wrong
 

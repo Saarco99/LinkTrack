@@ -3,7 +3,7 @@ import { Pool, type PoolClient } from "pg";
 import { encrypt } from "@/server/crypto/encryption";
 import { createKeyring } from "@/server/crypto/keyring";
 import { generateListenToken } from "@/server/crypto/tokens";
-import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY } from "../config";
+import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY, E2E_MAIL_DATABASE_URL } from "../config";
 
 // Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
 
@@ -20,6 +20,12 @@ export interface LinkAccess {
   feedbackBeforeDownload?: boolean;
   playLimit?: number | null;
   plays?: number;
+}
+
+/** Which of the suite's two servers the link is for. */
+export interface LinkPlace {
+  secondInstance?: boolean;
+  state?: "open" | "revoked";
 }
 
 /**
@@ -148,12 +154,16 @@ async function seedLink(
   workspaceId: string,
   subject: { trackId: string } | { releaseId: string },
   access: LinkAccess,
+  { secondInstance = false, state = "open" }: LinkPlace = {},
 ): Promise<SeededLink> {
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  const pool = new Pool({
+    connectionString: secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
+    max: 1,
+  });
   const client = await pool.connect();
   const { token, hash } = generateListenToken();
   try {
-    const linkId = await insertLink(client, workspaceId, subject, hash, "open", access);
+    const linkId = await insertLink(client, workspaceId, subject, hash, state, access);
     return { token, linkId };
   } finally {
     client.release();
@@ -166,8 +176,9 @@ export function seedListenLinkForTrack(
   workspaceId: string,
   trackId: string,
   access: LinkAccess = {},
+  place: LinkPlace = {},
 ): Promise<SeededLink> {
-  return seedLink(workspaceId, { trackId }, access);
+  return seedLink(workspaceId, { trackId }, access, place);
 }
 
 /** One listening link for a whole release. */
@@ -175,8 +186,9 @@ export function seedListenLinkForRelease(
   workspaceId: string,
   releaseId: string,
   access: LinkAccess = {},
+  place: LinkPlace = {},
 ): Promise<SeededLink> {
-  return seedLink(workspaceId, { releaseId }, access);
+  return seedLink(workspaceId, { releaseId }, access, place);
 }
 
 /** The link's aggregates and feedback, as the dashboard will read them. */

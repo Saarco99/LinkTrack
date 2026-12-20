@@ -31,7 +31,7 @@ const external = process.env.E2E_EXTERNAL_BASE_URL;
 // Connect Gmail on against a fake Google, and without the programs that mark
 // downloads. They run only against the instances this config starts.
 const SECOND_INSTANCE_SPECS =
-  /(?:account-emails|billing|plans|server-alerts|without-marks|gmail-connect)\.spec\.ts/;
+  /(?:account-emails|billing|listening-look|plans|server-alerts|without-marks|gmail-connect)\.spec\.ts/;
 
 // Stand-ins for audiowmark and LAME, found like the real ones.
 const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));

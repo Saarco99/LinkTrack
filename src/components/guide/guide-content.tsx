@@ -11,6 +11,7 @@ const SECTIONS = [
   "account",
   "sampleData",
   "profile",
+  "look",
   "email",
   "tracks",
   "releases",

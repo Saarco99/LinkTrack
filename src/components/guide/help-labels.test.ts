@@ -39,6 +39,11 @@ describe("help texts use the labels on the screen", () => {
   });
 
   it.each([
+    [sections.look, nav.look],
+    [sections.look, messages.look.logo.add],
+    [sections.look, messages.look.save],
+    [sections.look, messages.look.back.button],
+    [sections.plan, nav.look],
     [sections.sampleData, sampleData.card.add],
     [sections.sampleData, sampleData.banner.remove],
     [sections.releases, tracks.allReleases],

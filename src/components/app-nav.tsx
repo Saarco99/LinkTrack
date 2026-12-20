@@ -23,6 +23,7 @@ type NavKey =
   | "contacts"
   | "leaks"
   | "profile"
+  | "look"
   | "email"
   | "security"
   | "plan"
@@ -38,6 +39,7 @@ const MAIN: { key: NavKey; href: string; icon: PixelIconName }[] = [
 ];
 const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "profile", href: "/settings/profile", icon: "user" },
+  { key: "look", href: "/settings/look", icon: "brush" },
   { key: "email", href: "/settings/email", icon: "mail" },
   { key: "security", href: "/settings/security", icon: "shield" },
 ];

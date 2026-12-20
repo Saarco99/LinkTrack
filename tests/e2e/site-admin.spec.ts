@@ -112,6 +112,9 @@ test("an admin gives an artist a plan and takes it back, with no effect while pl
   await expect(artistPage.getByText("0 MB of your 1 GB used.")).toBeVisible();
   await expect(artistPage.getByText(/upgrade|\bPro\b|your plan/i)).toHaveCount(0);
   await expect(artistPage.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
+  await artistPage.goto("/settings/look");
+  await expect(artistPage.getByRole("button", { name: "Save my look" })).toBeVisible();
+  await expect(artistPage.getByText(/upgrade|\bPro\b|your plan/i)).toHaveCount(0);
   await artistPage.goto("/settings/plan");
   await expect(artistPage.getByRole("heading", { name: "Your plan" })).toHaveCount(0);
   await artistPage.context().close();

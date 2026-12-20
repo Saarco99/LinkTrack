@@ -134,6 +134,18 @@
           "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
         ]
       },
+      "look": {
+        "title": "Give your listening pages your own look",
+        "intro": "Your listening pages can have your colours and your logo. You see a live preview while you choose.",
+        "steps": [
+          "Open Settings, then Look.",
+          "Press one of the ready-made looks, or choose a background and your colour. If your colour is hard to read on that background, LinkTrack uses a lighter or darker shade of it for text, and tells you.",
+          "Press Add a logo. A PNG with a see-through background works best.",
+          "Press Save my look. All your listening pages change at once, also the links you already sent.",
+          "To undo it, hold Back to the LinkTrack look.",
+          "If your LinkTrack has plans, saving is part of the paid ones. You can try everything first."
+        ]
+      },
       "email": {
         "title": "Connect your email",
         "intro": "LinkTrack sends your promos from your own email address, one at a time, so they arrive like a personal message from you. You only connect your email once.",
@@ -367,12 +379,13 @@
       },
       "plan": {
         "title": "Your plan and storage",
-        "intro": "Every plan has every feature. The difference is how much room you have for the audio files you upload.",
+        "intro": "Everything you need to send and follow your promos is on every plan. Paid plans give you more room for the audio files you upload, and your own colours and logo.",
         "steps": [
           "Open Settings, then Plan. You see your plan and how much of your storage is used.",
           "Every account starts on Basic, with 1 GB. Pro has 10 GB and Max has 50 GB.",
+          "Pro and Max also include your own colours and logo on your listening pages, under Settings, then Look. If a paid plan ends, your pages go back to the LinkTrack look. Your own look is kept and comes back with the plan.",
           "Pro and Max are not on sale yet, so there is nothing to buy.",
-          "Your audio files and your profile picture use storage. SoundCloud and Dropbox links don’t.",
+          "Your audio files, your profile picture and your logo use storage. SoundCloud and Dropbox links don’t.",
           "If your storage is full, new uploads are refused, but everything you uploaded still plays. To make room, remove the audio from a track you no longer send."
         ]
       }
@@ -488,6 +501,7 @@
         "title": "Built for artists, not agencies",
         "points": [
           "Look around with sample data before you add anything of your own.",
+          "Your own colours and logo on your listening pages, with a live preview. On a LinkTrack with plans, this is part of the paid ones.",
           "Send an EP or album: 2 to 20 tracks behind one private link, with results for every track.",
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
           "Upload WAV or MP3 files. Listeners of a WAV hear a 320 kbps MP3 copy, and downloads stay in the original format.",
@@ -706,6 +720,7 @@
     "contacts": "Contacts",
     "leaks": "Find the leak",
     "profile": "Profile",
+    "look": "Look",
     "email": "Email",
     "security": "Security",
     "plan": "Plan",
@@ -1173,7 +1188,7 @@
       "waiting": "Waiting for the upload before it…",
       "leave": "You can leave this page: the upload goes on while this tab stays open.",
       "retry": "Try again",
-      "storage": "{used} of your {limit} used. Audio files and your profile picture count toward it.",
+      "storage": "{used} of your {limit} used. Audio files, your profile picture and your logo count toward it.",
       "errors": {
         "not_audio": "This file is not a WAV or MP3. Export the track as WAV or MP3 and try again.",
         "too_large": "This file is larger than 300 MB. Try an MP3, or a shorter WAV.",
@@ -1416,6 +1431,86 @@
         "not_found": "Your workspace could not be found. Reload the page and try again.",
         "failed": "The picture could not be uploaded. Check your connection and try again."
       }
+    }
+  },
+  "look": {
+    "title": "Your look",
+    "description": "Choose the colours and logo for your listening pages. The preview shows what people see when they open your link.",
+    "tryItOut": "Try everything here. Saving your look for the people you send to is part of {plan}.",
+    "keptForLater": "Your look is saved, but your listening pages use the LinkTrack look now. Your own look comes back when you are on {plan} again.",
+    "preview": {
+      "heading": "Preview",
+      "label": "Preview of your listening page. It changes as you choose.",
+      "track": "Night Drive",
+      "version": "Extended Mix",
+      "recipient": "Lena"
+    },
+    "ready": {
+      "heading": "Pick a look",
+      "acid": "Acid",
+      "ice": "Ice",
+      "sunset": "Sunset",
+      "rose": "Rose",
+      "ink": "Ink",
+      "lagoon": "Lagoon"
+    },
+    "own": {
+      "heading": "Or make your own",
+      "background": "Background",
+      "backgrounds": {
+        "black": "Black",
+        "night": "Night",
+        "plum": "Plum",
+        "white": "White",
+        "cream": "Cream",
+        "mist": "Mist"
+      },
+      "accent": "Your colour",
+      "accentHint": "Press the square to pick any colour."
+    },
+    "shade": {
+      "same": "Easy to read. Your colour is used as you picked it.",
+      "text": {
+        "lighter": "Your colour is too dark to read as text here, so text and lines use a lighter shade of it. Buttons keep your colour.",
+        "darker": "Your colour is too light to read as text here, so text and lines use a darker shade of it. Buttons keep your colour."
+      },
+      "all": {
+        "lighter": "Your colour would disappear on this background, so the page uses lighter shades of it.",
+        "darker": "Your colour would disappear on this background, so the page uses darker shades of it."
+      }
+    },
+    "logo": {
+      "heading": "Your logo",
+      "hint": "Shown at the top of your listening pages. A PNG with a see-through background works best. Wide, tall and square logos all fit.",
+      "add": "Add a logo",
+      "change": "Change logo",
+      "remove": "Remove logo",
+      "choose": "Choose a logo",
+      "errors": {
+        "not_image": "This file is not a picture. Choose a PNG, WebP or JPEG.",
+        "svg": "SVG files can’t be used here. Save your logo as a PNG and choose that one.",
+        "unreadable": "This picture could not be opened in your browser. Try a PNG or JPEG.",
+        "blank": "This picture is empty: there is nothing to see in it. Choose another one.",
+        "too_small": "This logo is too small or too thin to show well. Choose a larger one."
+      }
+    },
+    "save": "Save my look",
+    "saving": "Saving…",
+    "saved": "Saved. All your listening pages use it now, also the links you already sent.",
+    "back": {
+      "button": "Back to the LinkTrack look",
+      "hint": "Hold the button to delete your colours and logo and go back to the LinkTrack look.",
+      "confirm": "Delete your colours and logo and go back to the LinkTrack look?",
+      "done": "Your listening pages use the LinkTrack look again."
+    },
+    "plan": {
+      "title": "This is part of {plan}",
+      "body": "Your own colours and logo come with {plan}. Nothing was saved, and your listening pages stay as they are.",
+      "link": "See the plans"
+    },
+    "errors": {
+      "logo_invalid": "This logo could not be saved. Choose another file.",
+      "failed": "Your look was not saved. Please try again."
     }
   },
   "contacts": {
@@ -3164,6 +3259,7 @@
     "preset": "one-click send..",
     "templates": "your go-to words..",
     "profile": "the name on the record..",
+    "look": "dress up the record..",
     "email": "your outbox..",
     "security": "keep the vault locked..",
     "plan": "room and looks..",
@@ -3215,7 +3311,7 @@
     },
     "content": {
       "heading": "What you add",
-      "body": "Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them. Your artist profile (name, picture, bio and links) also shows on the listening pages you send. A profile picture is stored without the camera details or location a photo can carry."
+      "body": "Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them. Your artist profile (name, picture, bio and links) also shows on the listening pages you send, with your logo if you add one. A profile picture and a logo are stored without the camera details or location a photo can carry."
     },
     "recipients": {
       "heading": "People you send music to",

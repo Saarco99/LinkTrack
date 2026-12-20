@@ -17,7 +17,7 @@ Your name, email address and password (stored only as a secure hash), and your t
 
 ## What you add
 
-Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them. The person who runs this LinkTrack sees account facts such as your email address, plan and storage used, but the admin screens never show your contacts, messages or tracks. Your artist profile (name, picture, bio and links) also shows on the listening pages you send. A profile picture is stored without the camera details or location a photo can carry.
+Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them. The person who runs this LinkTrack sees account facts such as your email address, plan and storage used, but the admin screens never show your contacts, messages or tracks. Your artist profile (name, picture, bio and links) also shows on the listening pages you send, with your logo if you add one. A profile picture and a logo are stored without the camera details or location a photo can carry.
 
 ## People you send music to
 
