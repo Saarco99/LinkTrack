@@ -125,6 +125,18 @@ describe("parseEnv", () => {
     ]);
   });
 
+  it("leaves Connect Gmail off by default and accepts a fake Google only on this machine", () => {
+    expect(parseEnv(valid).GMAIL_CONNECT_ENABLED).toBe(false);
+    expect(parseEnv({ ...valid, GMAIL_CONNECT_ENABLED: "true" }).GMAIL_CONNECT_ENABLED).toBe(true);
+    expect(
+      parseEnv({ ...valid, GMAIL_CONNECT_FAKE_GOOGLE_URL: "http://localhost:3302" })
+        .GMAIL_CONNECT_FAKE_GOOGLE_URL,
+    ).toBe("http://localhost:3302");
+    expect(
+      issuesOf({ ...valid, GMAIL_CONNECT_FAKE_GOOGLE_URL: "https://google.example.com" }),
+    ).toEqual(["GMAIL_CONNECT_FAKE_GOOGLE_URL: must be a http://localhost URL"]);
+  });
+
   it("rejects a mailer host with a scheme and a From name on two lines", () => {
     const issues = issuesOf({
       ...valid,

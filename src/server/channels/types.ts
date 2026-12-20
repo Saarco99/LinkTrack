@@ -43,6 +43,10 @@ export type DeliveryFailureCode =
   | "recipient_refused"
   | "message_refused"
   | "invalid_message"
+  /** Gmail: Google no longer lets LinkTrack send for this account. */
+  | "access_revoked"
+  /** Gmail: a sending limit was reached. Not a bounce: the message waits. */
+  | "rate_limited"
   | "unexpected";
 
 export interface DeliveryFailure {

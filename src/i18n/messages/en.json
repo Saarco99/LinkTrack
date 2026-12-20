@@ -2415,6 +2415,8 @@
       "recipient_refused": "The server refused the recipient's address.",
       "message_refused": "The server refused the message.",
       "invalid_message": "The message could not be sent as it was written.",
+      "access_revoked": "Google no longer lets LinkTrack send from this Gmail. Connect Gmail again in Email settings.",
+      "rate_limited": "Gmail's daily sending limit was reached. LinkTrack waits and tries again later.",
       "unexpected": "Something unexpected went wrong. Try again."
     },
     "testEmail": {

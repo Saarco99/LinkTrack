@@ -84,6 +84,21 @@ export const envSchema = z
     // set turns it on, neither leaves it off (docs/DEPLOY.md).
     GOOGLE_CLIENT_ID: oneLine.pipe(z.string().min(1).max(300)).optional(),
     GOOGLE_CLIENT_SECRET: oneLine.pipe(z.string().min(1).max(300)).optional(),
+    // "Connect Gmail" in Email settings: sends through the Gmail API with the
+    // same Google client, asking only for the gmail.send scope. Also needs
+    // both GOOGLE_CLIENT_ values (docs/DEPLOY.md, section 5a).
+    GMAIL_CONNECT_ENABLED: booleanFlag,
+    // Testing only: sends every Google request of "Connect Gmail" (consent
+    // page, tokens, sending, revoking) to a fake Google on this machine.
+    // Anything but localhost is refused, so a stray value can never hand
+    // tokens to a third party.
+    GMAIL_CONNECT_FAKE_GOOGLE_URL: z
+      .url({
+        protocol: /^https?$/,
+        hostname: /^(localhost|127\.0\.0\.1)$/,
+        error: "must be a http://localhost URL",
+      })
+      .optional(),
   })
   .superRefine((value, context) => {
     if (value.SYSTEM_SMTP_HOST && !value.SYSTEM_MAIL_FROM) {

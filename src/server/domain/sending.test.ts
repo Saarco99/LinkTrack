@@ -65,12 +65,24 @@ describe("resolveAttempt", () => {
     );
     expect(result).toEqual({ event: "fail", code: "unreachable", pauseAccount: false });
   });
+
+  it("waits at least an hour after a Gmail sending limit, without pausing the account", () => {
+    const result = resolveAttempt({ kind: "temporary", code: "rate_limited" }, 1, now);
+    expect(result).toEqual({
+      event: "requeue",
+      code: "rate_limited",
+      retryAt: new Date(now.getTime() + 60 * 60 * 1000),
+      pauseAccount: false,
+    });
+  });
 });
 
 describe("needsArtistAttention", () => {
   it("is true only for problems in the settings", () => {
     expect(needsArtistAttention("auth_failed")).toBe(true);
     expect(needsArtistAttention("sender_refused")).toBe(true);
+    expect(needsArtistAttention("access_revoked")).toBe(true);
+    expect(needsArtistAttention("rate_limited")).toBe(false);
     expect(needsArtistAttention("timeout")).toBe(false);
     expect(needsArtistAttention("recipient_refused")).toBe(false);
   });

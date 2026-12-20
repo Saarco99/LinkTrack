@@ -67,7 +67,7 @@ const oneLine = (max: number) =>
     .max(max)
     .refine((value) => !/[\r\n]/.test(value));
 
-const outgoingMessageSchema = z.object({
+export const outgoingMessageSchema = z.object({
   messageId: z.uuid(),
   to: z.object({
     address: z.string().max(254).regex(z.regexes.email),

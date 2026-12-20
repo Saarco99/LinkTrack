@@ -673,6 +673,8 @@ const DELIVERY_FAILURES = new Set<string>([
   "recipient_refused",
   "message_refused",
   "invalid_message",
+  "access_revoked",
+  "rate_limited",
   "unexpected",
 ] satisfies DeliveryFailureCode[]);
 const OWN_FAILURES = new Set([

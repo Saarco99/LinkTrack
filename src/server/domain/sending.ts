@@ -14,6 +14,12 @@ export const STUCK_SENDING_MS = 15 * 60 * 1000;
 const RETRY_BASE_MS = 60 * 1000;
 const RETRY_MAX_MS = 60 * 60 * 1000;
 
+/**
+ * Gmail's sending limits are per day and "can persist for hours" (Google's
+ * error guide, checked 2026-12-20), so a limit waits at least this long.
+ */
+export const RATE_LIMIT_WAIT_MS = 60 * 60 * 1000;
+
 /** The wait before the next attempt: 1, 2, 4, 8 … minutes, at most an hour. */
 export function retryDelayMs(attempts: number): number {
   const exponent = Math.max(0, attempts - 1);
@@ -31,6 +37,7 @@ const ARTIST_FIXES: ReadonlySet<DeliveryFailureCode> = new Set([
   "host_not_found",
   "tls_error",
   "sender_refused",
+  "access_revoked",
 ]);
 
 export function needsArtistAttention(code: DeliveryFailureCode): boolean {
@@ -80,7 +87,13 @@ export function resolveAttempt(
       return {
         event: "requeue",
         code: outcome.code,
-        retryAt: new Date(now.getTime() + retryDelayMs(attempts)),
+        retryAt: new Date(
+          now.getTime() +
+            Math.max(
+              retryDelayMs(attempts),
+              outcome.code === "rate_limited" ? RATE_LIMIT_WAIT_MS : 0,
+            ),
+        ),
         pauseAccount,
       };
     }
