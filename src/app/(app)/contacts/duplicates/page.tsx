@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { PageTitle } from "@/components/page-title";
 import { EmptyState } from "@/components/pixel/empty-state";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
@@ -26,7 +27,7 @@ export default async function DuplicatesPage() {
         <PageTitle tagline="duplicates">{t("contacts.duplicates.title")}</PageTitle>
         <p className="max-w-2xl text-muted-foreground">{t("contacts.duplicates.description")}</p>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <PairList />
       </Suspense>
     </>

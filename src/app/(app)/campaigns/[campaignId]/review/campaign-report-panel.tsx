@@ -96,7 +96,7 @@ export async function CampaignReportPanel({
                   className="h-2 overflow-hidden bg-muted"
                 >
                   <div
-                    className="h-full bg-signal transition-[width]"
+                    className="animate-fill h-full bg-signal transition-[width]"
                     style={{ width: `${percent}%` }}
                   />
                 </div>

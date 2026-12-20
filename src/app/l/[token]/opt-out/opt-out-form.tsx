@@ -28,7 +28,7 @@ export function OptOutForm({
       <p>{t("explanation")}</p>
       <p className="text-sm text-muted-foreground">{t("privacy")}</p>
       <FormError message={state.status === "error" ? t("error") : null} />
-      <Button type="submit" size="lg" className="self-start" disabled={pending}>
+      <Button type="submit" size="lg" className="self-start" pending={pending}>
         {pending ? t("pending") : t("confirm")}
       </Button>
     </form>

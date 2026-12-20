@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { LinkUnavailable, ListenFooter, ListenShell } from "@/components/listen/listen-layout";
 import { SoundCloudHandoff } from "@/components/listen/soundcloud-handoff";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { loadSoundCloudHandoff } from "@/server/services/listening";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,7 +31,7 @@ export default async function SoundCloudHandoffRoute({
     <Suspense
       fallback={
         <ListenShell>
-          <p className="text-muted-foreground">{t("loading")}</p>
+          <PageLoading>{t("loading")}</PageLoading>
         </ListenShell>
       }
     >

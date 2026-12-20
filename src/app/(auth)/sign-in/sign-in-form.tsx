@@ -66,7 +66,7 @@ export function SignInForm() {
         autoComplete="current-password"
         required
       />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? t("signIn.pending") : t("signIn.submit")}
       </Button>
     </form>

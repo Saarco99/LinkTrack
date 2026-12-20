@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
@@ -12,7 +13,7 @@ export default async function SecurityPage() {
   return (
     <>
       <PageTitle tagline="security">{t("security.title")}</PageTitle>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <SecurityContent />
       </Suspense>
     </>

@@ -11,6 +11,7 @@ import { ListenVisit, VisitLink } from "@/components/listen/listen-visit";
 import { ListeningPlayer } from "@/components/listen/listening-player";
 import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import type { FormValues } from "@/lib/form";
@@ -40,7 +41,7 @@ export default async function ListeningPageRoute({ params }: PageProps<"/l/[toke
     <Suspense
       fallback={
         <ListenShell>
-          <p className="text-muted-foreground">{t("loading")}</p>
+          <PageLoading>{t("loading")}</PageLoading>
         </ListenShell>
       }
     >

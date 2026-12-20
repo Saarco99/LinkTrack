@@ -47,7 +47,7 @@ export function CreatePasswordForm({ email }: { email: string }) {
             maxLength={PASSWORD_MAX_LENGTH}
             required
           />
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" pending={pending}>
             {pending ? t("security.createPassword.pending") : t("security.createPassword.submit")}
           </Button>
         </form>

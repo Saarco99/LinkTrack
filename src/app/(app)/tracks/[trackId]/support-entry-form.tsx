@@ -104,7 +104,7 @@ export function SupportEntryForm({
         />
       </div>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {mode === "add"
             ? pending
               ? t("form.adding")

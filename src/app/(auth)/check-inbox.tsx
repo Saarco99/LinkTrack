@@ -59,7 +59,7 @@ export function CheckInbox({
         {resent ? t("checkInbox.resent") : null}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={resend} disabled={pending}>
+        <Button type="button" variant="outline" onClick={resend} pending={pending}>
           {pending ? t("checkInbox.resending") : t("checkInbox.resend")}
         </Button>
         <Button type="button" variant="ghost" onClick={onBack}>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { FormField, SelectField } from "@/components/form-field";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -239,7 +240,7 @@ export default async function RecipientsPage({
 }: PageProps<"/campaigns/[campaignId]/recipients">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <RecipientsStep params={params} searchParams={searchParams} />
     </Suspense>
   );

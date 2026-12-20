@@ -46,7 +46,7 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
         </div>
       </fieldset>
       <div className="flex items-center gap-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? t("saving") : t("save")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">

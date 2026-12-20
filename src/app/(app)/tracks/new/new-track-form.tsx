@@ -107,7 +107,7 @@ export function NewTrackForm() {
               }}
             />
           </div>
-          <Button type="submit" variant="secondary" disabled={pending || link.trim() === ""}>
+          <Button type="submit" variant="secondary" pending={pending} disabled={link.trim() === ""}>
             {pending ? t("looking") : t("fill")}
           </Button>
         </form>

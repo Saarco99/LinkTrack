@@ -96,14 +96,21 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex items-center gap-3 px-3 py-2 font-pixel text-sm transition-colors",
+        "group relative flex items-center gap-3 px-3 py-2 font-pixel text-sm transition-colors active:bg-sidebar-accent",
         "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         active
           ? "bg-sidebar-accent text-foreground before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:bg-primary"
           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
       )}
     >
-      <PixelIcon name={item.icon} className={cn(active && "text-primary")} />
+      <PixelIcon
+        name={item.icon}
+        className={cn(
+          active
+            ? "animate-hop text-primary"
+            : "motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5",
+        )}
+      />
       {t(item.key)}
     </Link>
   );
@@ -270,14 +277,20 @@ export function AppNav({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex flex-col items-center gap-1.5 py-2.5 font-pixel text-[0.65rem] leading-none",
+                    "group relative flex flex-col items-center gap-1.5 py-2.5 font-pixel text-[0.65rem] leading-none [-webkit-tap-highlight-color:transparent] active:bg-sidebar-accent",
                     "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset",
                     active
                       ? "text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <PixelIcon name={item.icon} className="size-5" />
+                  <PixelIcon
+                    name={item.icon}
+                    className={cn(
+                      "size-5 motion-safe:group-active:scale-90",
+                      active && "animate-hop",
+                    )}
+                  />
                   {t(item.key)}
                 </Link>
               </li>

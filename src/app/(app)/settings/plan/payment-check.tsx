@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { checkPaymentAction } from "./actions";
 
 const TRIES = 10;
@@ -39,7 +40,11 @@ export function PaymentCheck() {
   }, [router]);
 
   return (
-    <p role="status" className="max-w-prose pixel-box border bg-card p-4 text-sm">
+    <p
+      role="status"
+      className="flex max-w-prose items-center gap-3 pixel-box border bg-card p-4 text-sm"
+    >
+      {late ? null : <PixelEqualizer className="h-5 shrink-0" />}
       {late ? t("late") : t("checking")}
     </p>
   );

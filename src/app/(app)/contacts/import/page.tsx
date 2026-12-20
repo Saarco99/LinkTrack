@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -26,7 +27,7 @@ export default async function ImportContactsPage() {
           {t("contacts.import.rules", { maxRows: contactCsvLimits.maxRows })}
         </p>
       </section>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <ImportSection />
       </Suspense>
     </>

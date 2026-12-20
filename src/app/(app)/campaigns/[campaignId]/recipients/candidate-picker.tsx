@@ -80,6 +80,8 @@ export function CandidatePicker({
     undefined,
   );
   const [selected, setSelected] = useState<Selection>(new Map());
+  /** Which of the two buttons was pressed, so only that one looks busy. */
+  const [pressed, setPressed] = useState<"next" | "stay">("next");
   const [seenReset, setSeenReset] = useState(resetKey);
   if (resetKey !== seenReset) {
     setSeenReset(resetKey);
@@ -320,7 +322,9 @@ export function CandidatePicker({
           name="then"
           value="message"
           size="lg"
+          pending={pending && pressed === "next"}
           disabled={pending || (chosen === 0 && inCampaign === 0)}
+          onClick={() => setPressed("next")}
           className={stepButtonClass}
         >
           {t(messageWritten ? "bar.nextCheck" : "bar.nextWrite")}
@@ -333,7 +337,9 @@ export function CandidatePicker({
             value="stay"
             size="lg"
             variant="outline"
+            pending={pending && pressed === "stay"}
             disabled={pending}
+            onClick={() => setPressed("stay")}
             className="max-sm:px-3"
           >
             {t.rich("bar.addAndStay", {

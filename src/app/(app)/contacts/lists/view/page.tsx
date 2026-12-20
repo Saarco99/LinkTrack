@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { FormField, SelectField } from "@/components/form-field";
 import { ListPager } from "@/components/list-pager";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { normalizeListName } from "@/server/domain/contacts/lists";
@@ -30,7 +31,7 @@ export default async function ListPage({ searchParams }: PageProps<"/contacts/li
       <Link href="/contacts/lists" className="text-sm text-muted-foreground hover:text-foreground">
         ← {t("contacts.lists.backToLists")}
       </Link>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <ContactListView searchParams={searchParams} />
       </Suspense>
     </>

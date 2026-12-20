@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { PlanCard } from "@/components/plans/plan-card";
 import { Badge } from "@/components/ui/badge";
 import { byteSizeLabel } from "@/lib/byte-size";
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PlanPage({ searchParams }: PageProps<"/settings/plan">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <PlanContent searchParams={searchParams} />
     </Suspense>
   );
@@ -98,9 +99,12 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/settings/plan">, "
 
       {checkout === "done" ? <PaymentCheck /> : null}
       {paid === "1" && subscribed ? (
-        <p role="status" className="max-w-prose pixel-box border bg-card p-4 text-sm">
-          {t("payment.done", { plan: names[subscription.plan] })}
-        </p>
+        <div className="relative max-w-prose animate-rise">
+          <p role="status" className="pixel-box-match bg-card p-4">
+            {t("payment.done", { plan: names[subscription.plan] })}
+          </p>
+          <span aria-hidden className="pointer-events-none absolute start-1/2 top-0 pixel-burst" />
+        </div>
       ) : null}
 
       <section
@@ -129,7 +133,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/settings/plan">, "
             className="h-3 border bg-background"
           >
             <div
-              className={full ? "h-full bg-destructive" : "h-full bg-primary"}
+              className={`animate-fill h-full ${full ? "bg-destructive" : "bg-primary"}`}
               style={{ width: `${percent}%` }}
             />
           </div>

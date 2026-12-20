@@ -5,6 +5,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { ContactAvatar } from "@/components/contact-avatar";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
@@ -28,7 +29,7 @@ export default async function ContactPage({
 }: PageProps<"/contacts/[contactId]">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <ContactDetail params={params} searchParams={searchParams} />
     </Suspense>
   );

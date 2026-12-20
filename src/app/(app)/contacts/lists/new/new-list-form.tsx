@@ -36,7 +36,7 @@ export function NewListForm({ people }: { people: Person[] }) {
           {pickError}
         </p>
       ) : null}
-      <Button type="submit" disabled={pending || people.length === 0} className="self-start">
+      <Button type="submit" pending={pending} disabled={people.length === 0} className="self-start">
         {t("create")}
       </Button>
     </form>

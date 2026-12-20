@@ -7,6 +7,7 @@ import { WaveformPlayer } from "@/components/audio/waveform-player";
 import type { PlayerQueueTrack } from "@/server/domain/audio-queue";
 import { trackAudioSrc } from "@/server/domain/stream-copy";
 import { EmptyState } from "@/components/pixel/empty-state";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { TrackArtwork } from "@/components/track-artwork";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,7 +35,7 @@ export default async function TracksPage({ searchParams }: PageProps<"/tracks">)
           </Link>
         </div>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <TrackList searchParams={searchParams} />
       </Suspense>
     </>

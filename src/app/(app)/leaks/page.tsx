@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { LeakFinder } from "./leak-finder";
@@ -16,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LeaksPage() {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <Leaks />
     </Suspense>
   );

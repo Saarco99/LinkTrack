@@ -134,7 +134,7 @@ export function TrackForm({
         maxLength={5000}
       />
       <div className="flex items-center gap-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {mode === "create"
             ? t(pending ? "tracks.form.creating" : "tracks.form.create")
             : t(pending ? "tracks.form.saving" : "tracks.form.save")}

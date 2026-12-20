@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { optOutSenderName } from "@/server/services/opt-out";
 import { confirmOptOutAction } from "./actions";
 import { OptOutForm } from "./opt-out-form";
@@ -25,7 +26,7 @@ export default async function OptOutPage({ params }: PageProps<"/l/[token]/opt-o
   const t = await getTranslations("common");
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center p-6">
-      <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
         <OptOutContent params={params} />
       </Suspense>
     </main>

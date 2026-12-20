@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
 import { getCampaign, listCampaignRecipients } from "@/server/repositories/campaigns";
 
@@ -22,7 +23,7 @@ async function CampaignEntry({
 export default async function CampaignPage({ params }: PageProps<"/campaigns/[campaignId]">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <CampaignEntry params={params} />
     </Suspense>
   );

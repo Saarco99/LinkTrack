@@ -44,7 +44,7 @@ export function AccountChecks({ ownAddress }: { ownAddress: string }) {
       </form>
 
       <form action={testEmailAction} className="flex flex-col items-start gap-2">
-        <Button type="submit" variant="outline" disabled={sending}>
+        <Button type="submit" variant="outline" pending={sending}>
           {sending ? t("sending") : t("sendTestEmail")}
         </Button>
         <p className="text-xs text-muted-foreground">

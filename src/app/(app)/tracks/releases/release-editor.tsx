@@ -264,7 +264,7 @@ export function ReleaseEditor({
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? t("saving") : t(mode === "create" ? "create" : "save")}
         </Button>
         {state.status === "saved" && !pending ? (

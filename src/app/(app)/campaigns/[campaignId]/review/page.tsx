@@ -39,6 +39,7 @@ import {
   InboxCheckPanel,
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { getCampaignReport, type CampaignReport } from "@/server/repositories/campaign-report";
 import {
   type CampaignDetails,
@@ -815,7 +816,7 @@ export default async function ReviewPage({
 }: PageProps<"/campaigns/[campaignId]/review">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <ReviewStep params={params} searchParams={searchParams} />
     </Suspense>
   );

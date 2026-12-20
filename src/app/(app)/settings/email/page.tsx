@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
 import { EMAIL_ACCOUNT_DEFAULTS } from "@/server/domain/email-account";
 import { PixelIcon } from "@/components/pixel/icons";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { detectProvider, presetOf, type GuidedProvider } from "@/server/domain/email-providers";
@@ -35,7 +36,7 @@ export default async function EmailSettingsPage({ searchParams }: PageProps<"/se
           {t("emailAccount.setupHelp")}
         </Link>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <EmailContent searchParams={searchParams} />
       </Suspense>
     </>

@@ -134,7 +134,7 @@ export function TwoFactorSettings({
               maxLength={6}
               required
             />
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" pending={pending}>
               {pending ? t("security.twoFactor.verifying") : t("security.twoFactor.verify")}
             </Button>
           </form>
@@ -147,7 +147,7 @@ export function TwoFactorSettings({
               autoComplete="current-password"
               required
             />
-            <Button type="submit" variant={enabled ? "destructive" : "default"} disabled={pending}>
+            <Button type="submit" variant={enabled ? "destructive" : "default"} pending={pending}>
               {enabled
                 ? pending
                   ? t("security.twoFactor.disabling")

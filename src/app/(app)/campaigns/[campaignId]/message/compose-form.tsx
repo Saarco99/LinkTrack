@@ -52,6 +52,8 @@ export function ComposeForm({
   const [state, formAction, pending] = useActionState(action, idleTemplateState);
   // Controlled, so React's reset after the action leaves the text in place.
   const [values, setValues] = useState<MessageValues>(saved ?? starts.friend);
+  /** Which of the two buttons was pressed, so only that one looks busy. */
+  const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
   const recipientCount = preview.recipients.length;
   const valid = messageIsValid(values, { soundcloudLink });
@@ -168,7 +170,9 @@ export function ComposeForm({
           // A message nobody gets has nothing to review yet.
           value={recipientCount > 0 ? "review" : "recipients"}
           size="lg"
+          pending={pending && pressed === "next"}
           disabled={pending || !valid}
+          onClick={() => setPressed("next")}
           className={stepButtonClass}
         >
           {recipientCount > 0 ? t("next", { count: recipientCount }) : t("nextPeople")}
@@ -179,7 +183,9 @@ export function ComposeForm({
           value="stay"
           size="lg"
           variant="outline"
+          pending={pending && pressed === "stay"}
           disabled={pending || !valid}
+          onClick={() => setPressed("stay")}
           className="max-sm:px-3"
         >
           {t("saveAndStay")}

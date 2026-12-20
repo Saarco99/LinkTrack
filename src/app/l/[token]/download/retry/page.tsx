@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { LinkUnavailable, ListenFooter, ListenShell } from "@/components/listen/listen-layout";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { openListenLink } from "@/server/services/listening";
 
@@ -29,7 +30,7 @@ export default async function DownloadRetryRoute({
     <Suspense
       fallback={
         <ListenShell>
-          <p className="text-muted-foreground">{t("loading")}</p>
+          <PageLoading>{t("loading")}</PageLoading>
         </ListenShell>
       }
     >

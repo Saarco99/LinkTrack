@@ -142,8 +142,13 @@ test("an artist adds a profile picture that shows in the app and on listening pa
 
   // Removing the picture brings the initials back everywhere, and the old URL is gone.
   await page.setViewportSize({ width: 1280, height: 800 });
-  page.once("dialog", (dialog) => void dialog.accept());
-  await picture.getByRole("button", { name: "Remove", exact: true }).click();
+  // A quick press only explains; holding the button removes it.
+  const remove = picture.getByRole("button", { name: "Remove", exact: true });
+  await remove.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Hold the Remove button" }),
+  ).toBeVisible();
+  await remove.click({ delay: 1200 });
   await expect(page.getByText("Picture removed.")).toBeVisible();
   await expect(sidebarAvatar).toHaveText("NL");
   await expect(picture.getByRole("img", { name: "Nova Lights" })).toHaveText("NL");

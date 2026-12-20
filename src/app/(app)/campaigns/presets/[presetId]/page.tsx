@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -21,7 +22,7 @@ export default async function PresetPage({ params }: PageProps<"/campaigns/prese
       >
         ← {t("campaigns.presets.backToList")}
       </Link>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <EditPreset params={params} />
       </Suspense>
     </>

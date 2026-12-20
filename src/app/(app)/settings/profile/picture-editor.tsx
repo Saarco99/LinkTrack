@@ -12,6 +12,7 @@ import {
   type PointerEvent,
 } from "react";
 import { ArtistAvatar } from "@/components/artist-avatar";
+import { HoldButton } from "@/components/hold-button";
 import { Button } from "@/components/ui/button";
 import { cropSquare, pictureLimits, pictureZoom } from "@/server/domain/artist-picture";
 import { removePictureAction } from "./actions";
@@ -72,7 +73,7 @@ export function PictureEditor({ name, pictureId }: { name: string; pictureId: st
   const input = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [error, setError] = useState<PictureError | null>(null);
-  const [notice, setNotice] = useState<"saved" | "removed" | null>(null);
+  const [notice, setNotice] = useState<"saved" | "removed" | "removeHint" | null>(null);
   const [removing, startRemoving] = useTransition();
 
   // The object URL lives as long as the editor shows the photo.
@@ -109,14 +110,17 @@ export function PictureEditor({ name, pictureId }: { name: string; pictureId: st
               {pictureId ? t("change") : t("add")}
             </Button>
             {pictureId ? (
-              <Button
-                type="button"
+              <HoldButton
                 variant="ghost"
                 size="sm"
+                pending={removing}
                 disabled={busy}
-                onClick={() => {
-                  if (!window.confirm(t("removeConfirm"))) return;
+                hint={t("removeHint")}
+                question={t("removeConfirm")}
+                onShortPress={() => setNotice("removeHint")}
+                onHold={() => {
                   setError(null);
+                  setNotice(null);
                   startRemoving(async () => {
                     await removePictureAction();
                     setNotice("removed");
@@ -124,7 +128,7 @@ export function PictureEditor({ name, pictureId }: { name: string; pictureId: st
                 }}
               >
                 {t("remove")}
-              </Button>
+              </HoldButton>
             ) : null}
           </div>
         </div>
@@ -315,7 +319,7 @@ function Cropper({
         />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={saving} onClick={() => void save()}>
+        <Button type="button" pending={saving} onClick={() => void save()}>
           {saving ? t("saving") : t("save")}
         </Button>
         <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>

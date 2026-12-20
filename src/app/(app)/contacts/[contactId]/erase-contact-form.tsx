@@ -37,7 +37,7 @@ export function EraseContactForm({
           label={t("confirm", { name })}
           error={state.status === "error" ? errorText(state.fieldErrors.confirm) : undefined}
         />
-        <Button type="submit" variant="destructive" disabled={pending} className="self-start">
+        <Button type="submit" variant="destructive" pending={pending} className="self-start">
           {pending ? t("deleting") : t("button")}
         </Button>
       </form>

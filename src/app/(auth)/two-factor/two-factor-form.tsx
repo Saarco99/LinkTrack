@@ -68,7 +68,7 @@ export function TwoFactorForm() {
           autoFocus
         />
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? t("twoFactor.pending") : t("twoFactor.submit")}
       </Button>
       <Button type="button" variant="link" onClick={switchMethod}>

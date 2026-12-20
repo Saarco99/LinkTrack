@@ -40,7 +40,7 @@ export function GoogleSignIn() {
   return (
     <div className="flex flex-col gap-3">
       <FormError message={errorKey ? t(`errors.${errorKey}`) : null} />
-      <Button type="button" variant="outline" onClick={onClick} disabled={pending}>
+      <Button type="button" variant="outline" onClick={onClick} pending={pending}>
         {pending ? t("google.pending") : t("google.continue")}
       </Button>
       <p className="text-center text-xs text-muted-foreground">{t("google.or")}</p>

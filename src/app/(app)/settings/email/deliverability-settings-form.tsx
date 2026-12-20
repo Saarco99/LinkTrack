@@ -112,7 +112,7 @@ export function DeliverabilitySettingsForm({
             {t("saved")}
           </p>
         ) : null}
-        <Button type="submit" className="self-start" disabled={saving}>
+        <Button type="submit" className="self-start" pending={saving}>
           {saving ? t("saving") : t("save")}
         </Button>
       </form>

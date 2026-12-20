@@ -102,7 +102,12 @@ export function PresetForm({
         hint={t("autoDraftHint")}
         defaultChecked={value("autoDraftOnNewTrack") === "on"}
       />
-      <Button type="submit" disabled={pending || !messageIsValid(message)} className="self-start">
+      <Button
+        type="submit"
+        pending={pending}
+        disabled={!messageIsValid(message)}
+        className="self-start"
+      >
         {t("save")}
       </Button>
     </form>

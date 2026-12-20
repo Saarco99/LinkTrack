@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
@@ -34,7 +35,7 @@ import { SampleBadge } from "../../sample-data/sample-badge";
 export default async function TrackPage({ params, searchParams }: PageProps<"/tracks/[trackId]">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <TrackDetail params={params} searchParams={searchParams} />
     </Suspense>
   );

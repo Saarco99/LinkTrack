@@ -134,7 +134,7 @@ export function AddToListForm({
             </div>
           ) : null}
           <div className="flex gap-2">
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" pending={pending}>
               {t("submit")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setAll(false)}>

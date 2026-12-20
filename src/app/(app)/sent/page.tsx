@@ -8,6 +8,7 @@ import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
@@ -71,7 +72,7 @@ export default async function SentPage({ searchParams }: PageProps<"/sent">) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageTitle tagline="sent">{(await getTranslations("sent"))("title")}</PageTitle>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{common("loading")}</p>}>
+      <Suspense fallback={<PageLoading>{common("loading")}</PageLoading>}>
         <SentContent searchParams={searchParams} />
       </Suspense>
     </>

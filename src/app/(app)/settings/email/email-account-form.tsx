@@ -162,7 +162,7 @@ export function EmailAccountForm({
       </fieldset>
 
       <div className="flex items-center gap-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? t("saving") : t("save")}
         </Button>
       </div>

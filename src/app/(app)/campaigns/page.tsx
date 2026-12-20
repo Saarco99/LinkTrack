@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/page-title";
 import { EmptyState } from "@/components/pixel/empty-state";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -30,7 +31,7 @@ export default async function CampaignsPage() {
           </Link>
         </div>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <CampaignList />
       </Suspense>
     </>

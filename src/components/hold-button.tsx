@@ -1,0 +1,130 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type ComponentProps, type PointerEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const HOLD_MS = 900;
+
+/**
+ * Screen readers and voice control press a button without holding it. Their
+ * pointer has no size, or no pressure.
+ */
+function isAssisted(event: PointerEvent): boolean {
+  return (
+    (event.width === 0 && event.height === 0) ||
+    (event.pointerType === "mouse" && event.pressure === 0)
+  );
+}
+
+/**
+ * For something that cannot be undone: hold it until the bar is full. Letting
+ * go early does nothing but explain. Works with a finger, a mouse, Enter and
+ * Space; a press that cannot be held asks with the browser's own question.
+ */
+export function HoldButton({
+  onHold,
+  onShortPress,
+  hint,
+  question,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof Button>, "onClick" | "type"> & {
+  onHold: () => void;
+  /** Let go too early: the place to show the hint. */
+  onShortPress: () => void;
+  hint: string;
+  question: string;
+}) {
+  const hintId = useId();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A finger, mouse or key started this press, so its click is not a question. */
+  const held = useRef(false);
+  const [holding, setHolding] = useState(false);
+
+  const stop = () => {
+    if (timer.current === null) return false;
+    clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+    return true;
+  };
+  const start = () => {
+    held.current = true;
+    if (timer.current !== null) return;
+    setHolding(true);
+    timer.current = setTimeout(() => {
+      stop();
+      navigator.vibrate?.(20);
+      onHold();
+    }, HOLD_MS);
+  };
+  const letGo = () => {
+    if (stop()) onShortPress();
+  };
+  /** Something else took over, such as a scroll or a switch to another app. */
+  const abandon = () => {
+    stop();
+    held.current = false;
+  };
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return (
+    <>
+      <Button
+        {...props}
+        type="button"
+        aria-describedby={hintId}
+        // A long press must not open a menu, select text or scroll the page.
+        className={cn(
+          "relative touch-none overflow-hidden [-webkit-touch-callout:none]",
+          className,
+        )}
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          held.current = false;
+          if (event.button === 0 && !isAssisted(event)) start();
+        }}
+        onPointerUp={letGo}
+        onPointerLeave={letGo}
+        onPointerCancel={abandon}
+        onBlur={abandon}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          if (!event.repeat) start();
+        }}
+        onKeyUp={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          letGo();
+          held.current = false;
+        }}
+        onClick={() => {
+          if (!held.current && window.confirm(question)) onHold();
+          held.current = false;
+        }}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-0 origin-left bg-destructive/60 rtl:origin-right",
+            holding
+              ? "scale-x-100 transition-transform duration-900 ease-linear"
+              : "scale-x-0 transition-transform duration-150",
+          )}
+        />
+        <span className="relative">{children}</span>
+      </Button>
+      <span id={hintId} className="sr-only">
+        {hint}
+      </span>
+    </>
+  );
+}

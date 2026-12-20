@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -21,7 +22,7 @@ export default async function NewPresetPage() {
         </Link>
         <PageTitle tagline="presetNew">{t("campaigns.presets.new")}</PageTitle>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <NewPreset />
       </Suspense>
     </>

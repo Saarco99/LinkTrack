@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useTransition, type DragEvent } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
+import { HoldButton } from "@/components/hold-button";
 import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -102,6 +103,7 @@ export function AudioUpload({
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [dragging, setDragging] = useState(false);
   const [removing, startRemoving] = useTransition();
+  const [letGo, setLetGo] = useState(false);
 
   const upload = async (file: File) => {
     if (!looksLikeAudio(file)) return setStatus({ kind: "error", error: "not_audio" });
@@ -205,20 +207,26 @@ export function AudioUpload({
               >
                 {t("replace")}
               </Button>
-              <Button
-                type="button"
+              <HoldButton
                 variant="ghost"
                 size="sm"
+                pending={removing}
                 disabled={busy}
-                onClick={() => {
-                  if (!window.confirm(t("removeConfirm"))) return;
+                hint={t("removeHint")}
+                question={t("removeConfirm")}
+                onShortPress={() => setLetGo(true)}
+                onHold={() => {
+                  setLetGo(false);
                   startRemoving(() => removeTrackAudioAction(trackId));
                 }}
               >
                 {t("remove")}
-              </Button>
+              </HoldButton>
             </div>
           </div>
+          <p role="status" className="text-sm text-muted-foreground empty:hidden">
+            {letGo ? t("removeHint") : null}
+          </p>
           {audio.streamSizeBytes === null ? null : (
             <p className="text-sm text-muted-foreground">
               {t("streamCopy", { size: (audio.streamSizeBytes / MB).toFixed(1) })}

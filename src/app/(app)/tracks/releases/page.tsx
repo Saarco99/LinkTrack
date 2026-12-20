@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/page-title";
 import { EmptyState } from "@/components/pixel/empty-state";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { listReleases } from "@/server/repositories/releases";
@@ -23,7 +24,7 @@ export default async function ReleasesPage({ searchParams }: PageProps<"/tracks/
         </div>
       </div>
       <p className="max-w-prose text-muted-foreground">{t("releases.description")}</p>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <ReleaseList searchParams={searchParams} />
       </Suspense>
     </>

@@ -113,7 +113,7 @@ export function SentTilesEditor({ selected }: { selected: readonly SentTileKey[]
           {announcement}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" pending={saving}>
             {t("editor.save")}
           </Button>
           <Button

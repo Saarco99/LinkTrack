@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { env } from "@/lib/env";
 import { requireMember } from "@/server/auth/session";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
@@ -22,7 +23,7 @@ export default async function SendByHandPage({ searchParams }: PageProps<"/sent/
   return (
     <>
       <PageTitle tagline="queue">{t("title")}</PageTitle>
-      <Suspense fallback={<p className="text-muted-foreground">{common("loading")}</p>}>
+      <Suspense fallback={<PageLoading>{common("loading")}</PageLoading>}>
         <QueueContent searchParams={searchParams} />
       </Suspense>
     </>

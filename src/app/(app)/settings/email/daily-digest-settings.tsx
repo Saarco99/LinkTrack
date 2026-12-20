@@ -32,7 +32,7 @@ export function DailyDigestSettings({
       {canChange ? (
         <form action={saveAction} className="flex flex-col items-start gap-2">
           <input type="hidden" name="enabled" value={enabled ? "off" : "on"} />
-          <Button type="submit" variant={enabled ? "secondary" : "default"} disabled={saving}>
+          <Button type="submit" variant={enabled ? "secondary" : "default"} pending={saving}>
             {enabled ? t("turnOff") : t("turnOn")}
           </Button>
           {state.status === "error" ? (

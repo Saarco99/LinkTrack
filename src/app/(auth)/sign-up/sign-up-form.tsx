@@ -67,7 +67,7 @@ export function SignUpForm() {
         maxLength={128}
         required
       />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? t("signUp.pending") : t("signUp.submit")}
       </Button>
     </form>

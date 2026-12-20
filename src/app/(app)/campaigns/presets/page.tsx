@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -24,7 +25,7 @@ export default async function PresetsPage({ searchParams }: PageProps<"/campaign
         </div>
         <p className="max-w-2xl text-muted-foreground">{t("campaigns.presets.description")}</p>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <Presets searchParams={searchParams} />
       </Suspense>
     </>

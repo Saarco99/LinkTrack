@@ -155,7 +155,7 @@ export function ApproveBar({
               <AlertDialog.Close render={<Button variant="outline" />}>
                 {t("back")}
               </AlertDialog.Close>
-              <Button disabled={pending || unsaved > 0} onClick={approve}>
+              <Button pending={pending} disabled={unsaved > 0} onClick={approve}>
                 {t(pending ? "approving" : "confirm", { count: total })}
               </Button>
             </div>

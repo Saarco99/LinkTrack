@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -21,7 +22,7 @@ export default async function CampaignLayout({
   children,
 }: LayoutProps<"/campaigns/[campaignId]">) {
   const t = await getTranslations();
-  const loading = <p className="text-muted-foreground">{t("common.loading")}</p>;
+  const loading = <PageLoading>{t("common.loading")}</PageLoading>;
   return (
     <StepGuardProvider>
       <div className="flex flex-col gap-2">

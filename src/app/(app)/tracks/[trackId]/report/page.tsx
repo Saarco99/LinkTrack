@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { TrackReportView } from "@/components/report/track-report-view";
 import { requireMember } from "@/server/auth/session";
 import { buildTrackReport } from "@/server/services/track-report";
@@ -13,7 +14,7 @@ export default async function TrackReportPreviewPage({
 }: PageProps<"/tracks/[trackId]/report">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <Preview params={params} />
     </Suspense>
   );

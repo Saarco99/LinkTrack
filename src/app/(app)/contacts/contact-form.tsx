@@ -240,7 +240,7 @@ export function ContactForm({
           {t("form.saved")}
         </p>
       ) : null}
-      <Button type="submit" disabled={pending} className="self-start">
+      <Button type="submit" pending={pending} className="self-start">
         {mode === "create"
           ? pending
             ? t("form.creating")

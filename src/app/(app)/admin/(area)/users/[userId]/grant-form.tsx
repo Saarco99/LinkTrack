@@ -68,7 +68,7 @@ export function GrantForm({
       />
       <FormError message={errorText(failed?.formError) ?? null} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {t("give")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">

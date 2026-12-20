@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { EmptyState } from "@/components/pixel/empty-state";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { listContactLists } from "@/server/repositories/contact-lists";
 import { listHref } from "./add-to-list-state";
 import { LastCampaign } from "./last-campaign";
@@ -26,7 +27,7 @@ export default async function ContactListsPage({ searchParams }: PageProps<"/con
         </div>
         <p className="text-muted-foreground">{t("contacts.lists.description")}</p>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <Lists searchParams={searchParams} />
       </Suspense>
     </>

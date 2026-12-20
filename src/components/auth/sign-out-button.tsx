@@ -17,7 +17,7 @@ export function SignOutButton({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Button type="button" variant="ghost" size="sm" onClick={signOut} disabled={pending}>
+    <Button type="button" variant="ghost" size="sm" onClick={signOut} pending={pending}>
       {children}
     </Button>
   );

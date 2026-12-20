@@ -56,8 +56,8 @@ export function StartFrom({
       </div>
       <AlertDialog.Root open={open} onOpenChange={setOpen}>
         <AlertDialog.Portal>
-          <AlertDialog.Backdrop className="fixed inset-0 bg-black/70" />
-          <AlertDialog.Popup className="fixed inset-x-4 top-1/2 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground">
+          <AlertDialog.Backdrop className="fixed inset-0 bg-black/70 motion-safe:animate-in motion-safe:fade-in" />
+          <AlertDialog.Popup className="animate-rise fixed inset-x-4 top-1/2 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground">
             <AlertDialog.Title className="font-pixel text-xl">
               {t("replace.title")}
             </AlertDialog.Title>

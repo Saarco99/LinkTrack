@@ -3,6 +3,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useTranslations } from "next-intl";
 import { useActionState, useId, useState, useTransition } from "react";
+import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -79,13 +80,16 @@ export function CopyCampaign({
         {t("button")}
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 bg-black/70" />
-        <AlertDialog.Popup className="fixed inset-x-4 top-1/2 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground">
+        <AlertDialog.Backdrop className="fixed inset-0 bg-black/70 motion-safe:animate-in motion-safe:fade-in" />
+        <AlertDialog.Popup className="animate-rise fixed inset-x-4 top-1/2 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground">
           {loading || data === null ? (
             <>
               <AlertDialog.Title className="font-pixel text-xl">{t("title")}</AlertDialog.Title>
               <AlertDialog.Description role="status" className="text-sm text-muted-foreground">
-                {t("loading")}
+                <span className="animate-late flex items-center gap-3">
+                  <PixelEqualizer className="h-5" />
+                  {t("loading")}
+                </span>
               </AlertDialog.Description>
               {close}
             </>
@@ -179,7 +183,7 @@ function CopySteps({
         {/* The confirm button sits where "Continue" was not, so a double
             tap on the first step never makes the copy. */}
         <div className="flex flex-wrap justify-start gap-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" pending={pending}>
             {pending ? t("making") : t("confirm")}
           </Button>
           <AlertDialog.Close render={<Button variant="outline" />}>{t("cancel")}</AlertDialog.Close>

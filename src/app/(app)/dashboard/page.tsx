@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
@@ -18,7 +19,7 @@ import { SampleDataCard } from "../sample-data/sample-data-card";
 export default async function HomePage() {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <Home />
     </Suspense>
   );

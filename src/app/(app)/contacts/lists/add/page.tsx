@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -15,7 +16,7 @@ import { PeoplePicker } from "../people-picker";
 export default async function AddToListPage({ searchParams }: PageProps<"/contacts/lists/add">) {
   const t = await getTranslations();
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
       <AddPeople searchParams={searchParams} />
     </Suspense>
   );

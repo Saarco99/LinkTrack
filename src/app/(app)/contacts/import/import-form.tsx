@@ -55,7 +55,7 @@ export function ImportForm({ maxBytes, maxRows }: { maxBytes: number; maxRows: n
       <form action={check} className="flex flex-col gap-4" noValidate>
         <FileErrorMessage error={fileError} maxRows={maxRows} />
         <FormField id="file" type="file" label={t("file")} accept=".csv,.tsv,.txt,text/csv" />
-        <Button type="submit" variant="secondary" disabled={pending} className="self-start">
+        <Button type="submit" variant="secondary" pending={pending} className="self-start">
           {pending ? t("checking") : t("check")}
         </Button>
       </form>
@@ -198,7 +198,7 @@ function PreviewView({
 
       {counts.new > 0 ? (
         <form action={onImport}>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" pending={pending}>
             {pending ? t("import.importing") : t("import.importButton", { count: counts.new })}
           </Button>
         </form>

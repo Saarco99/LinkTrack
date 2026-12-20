@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import type { BillingInterval } from "@/server/domain/billing";
@@ -27,6 +27,7 @@ export function BuyButtons({
 }) {
   const t = useTranslations("planSettings.buy");
   const [state, action, pending] = useActionState(buyPlanAction, idle);
+  const [pressed, setPressed] = useState<BillingInterval | null>(null);
   return (
     <form action={action} className="mt-auto flex flex-col gap-2">
       <input type="hidden" name="plan" value={plan} />
@@ -36,7 +37,9 @@ export function BuyButtons({
           type="submit"
           name="interval"
           value={interval}
+          pending={pending && pressed === interval}
           disabled={pending}
+          onClick={() => setPressed(interval)}
           className="h-auto min-h-10 whitespace-normal"
         >
           {t(interval, { plan: name })}
@@ -52,7 +55,7 @@ export function ManageBillingButton() {
   const [state, action, pending] = useActionState(manageBillingAction, idle);
   return (
     <form action={action} className="flex flex-col items-start gap-2">
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" pending={pending}>
         {t("manage")}
       </Button>
       <p className="max-w-prose text-sm text-muted-foreground">{t("manageHint")}</p>

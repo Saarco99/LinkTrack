@@ -75,7 +75,7 @@ export function FollowUpScheduleForm({
           {errors[state.reason]}
         </p>
       ) : null}
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" size="sm" pending={pending}>
         {t("save")}
       </Button>
     </form>

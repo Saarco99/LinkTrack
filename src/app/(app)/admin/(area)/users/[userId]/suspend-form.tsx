@@ -40,7 +40,7 @@ export function SuspendForm({ userId }: { userId: string }) {
         defaultValue={failed?.values.reason ?? ""}
       />
       <FormError message={message} />
-      <Button type="submit" variant="destructive" disabled={pending} className="self-start">
+      <Button type="submit" variant="destructive" pending={pending} className="self-start">
         {t("suspend")}
       </Button>
     </form>

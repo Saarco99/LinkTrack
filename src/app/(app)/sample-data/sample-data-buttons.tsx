@@ -11,7 +11,7 @@ export function AddSampleDataButton() {
   const [state, formAction, pending] = useActionState(addSampleDataAction, idleSampleData);
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="secondary" pending={pending}>
         {pending ? t("card.adding") : t("card.add")}
       </Button>
       <p role="status" aria-live="polite" className="text-sm text-destructive">
@@ -26,7 +26,7 @@ export function RemoveSampleDataButton() {
   const [state, formAction, pending] = useActionState(removeSampleDataAction, idleSampleData);
   return (
     <form action={formAction} className="flex flex-col items-start gap-1 sm:items-end">
-      <Button type="submit" variant="outline" size="sm" disabled={pending}>
+      <Button type="submit" variant="outline" size="sm" pending={pending}>
         {pending ? t("banner.removing") : t("banner.remove")}
       </Button>
       <p role="status" aria-live="polite" className="text-sm text-destructive">

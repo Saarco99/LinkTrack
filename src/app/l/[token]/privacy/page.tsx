@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { LinkUnavailable, ListenShell } from "@/components/listen/listen-layout";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { loadPrivacyNotice } from "@/server/services/listening";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,7 +17,7 @@ export default async function PrivacyNoticePage({ params }: PageProps<"/l/[token
     <Suspense
       fallback={
         <ListenShell>
-          <p className="text-muted-foreground">{t("loading")}</p>
+          <PageLoading>{t("loading")}</PageLoading>
         </ListenShell>
       }
     >

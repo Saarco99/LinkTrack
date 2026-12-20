@@ -220,7 +220,7 @@ function SaveAsTemplate({ values, canSave }: { values: MessageValues; canSave: b
               <Dialog.Close render={<Button type="button" variant="outline" />}>
                 {t("cancel")}
               </Dialog.Close>
-              <Button type="button" disabled={pending} onClick={save}>
+              <Button type="button" pending={pending} onClick={save}>
                 {pending ? t("saving") : t("saveConfirm")}
               </Button>
             </div>

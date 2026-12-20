@@ -45,7 +45,7 @@ export function ForgotPasswordForm() {
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <FormError message={errorKey ? t(`errors.${errorKey}`) : null} />
       <FormField id="email" label={t("fields.email")} type="email" autoComplete="email" required />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? t("forgotPassword.pending") : t("forgotPassword.submit")}
       </Button>
     </form>

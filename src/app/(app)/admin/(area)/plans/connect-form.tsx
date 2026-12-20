@@ -13,7 +13,7 @@ export function ConnectForm() {
   const [state, action, pending] = useActionState(connectBillingAction, idle);
   return (
     <form action={action} className="flex flex-col items-start gap-2">
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? t("sending") : t("send")}
       </Button>
       <FormError message={state.status === "error" ? t(`errors.${state.code}`) : null} />

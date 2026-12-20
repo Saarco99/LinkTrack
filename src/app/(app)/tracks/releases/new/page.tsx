@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/page-title";
 import { EmptyState } from "@/components/pixel/empty-state";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { releaseTrackBounds } from "@/server/domain/release-order";
@@ -23,7 +24,7 @@ export default async function NewReleasePage() {
         </Link>
         <PageTitle tagline="releaseNew">{t("releases.createTitle")}</PageTitle>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <NewRelease />
       </Suspense>
     </>

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
 import { env } from "@/lib/env";
 import { detectProvider } from "@/server/domain/email-providers";
@@ -81,7 +82,7 @@ export default async function MessagePage({
 }: PageProps<"/campaigns/[campaignId]/message">) {
   const t = await getTranslations("common");
   return (
-    <Suspense fallback={<p className="text-muted-foreground">{t("loading")}</p>}>
+    <Suspense fallback={<PageLoading>{t("loading")}</PageLoading>}>
       <MessageStep params={params} searchParams={searchParams} />
     </Suspense>
   );

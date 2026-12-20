@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { FormField, SelectField } from "@/components/form-field";
 import { ListPager } from "@/components/list-pager";
+import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           </Link>
         </div>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <ContactList searchParams={searchParams} />
       </Suspense>
     </>

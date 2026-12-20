@@ -61,7 +61,7 @@ export function TicketForm({
       />
       <FormError message={errorText(failed?.formError) ?? null} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {t("save")}
         </Button>
         <p role="status" className="text-sm text-success">

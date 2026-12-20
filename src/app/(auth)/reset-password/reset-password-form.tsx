@@ -79,7 +79,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         maxLength={PASSWORD_MAX_LENGTH}
         required
       />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? t("resetPassword.pending") : t("resetPassword.submit")}
       </Button>
     </form>

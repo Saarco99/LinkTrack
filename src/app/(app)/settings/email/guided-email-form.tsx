@@ -146,7 +146,7 @@ export function GuidedEmailForm({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={pending || provider === ""}>
+        <Button type="submit" pending={pending} disabled={provider === ""}>
           {pending ? t("connecting") : t("connect")}
         </Button>
         {canCancel ? (

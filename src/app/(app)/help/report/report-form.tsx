@@ -47,7 +47,7 @@ export function ReportForm({ page }: { page: string }) {
       <p className="text-xs text-muted-foreground">{t("privacy")}</p>
       <FormError message={errorText(failed?.formError) ?? null} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {t("send")}
         </Button>
         <p role="status" className="text-sm text-success">

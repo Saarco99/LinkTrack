@@ -19,7 +19,7 @@ export function SendToMyself({ messageId, ownAddress }: { messageId: string; own
   );
   return (
     <form action={formAction} className="flex flex-col items-start gap-1 text-sm">
-      <Button type="submit" variant="outline" size="sm" disabled={pending}>
+      <Button type="submit" variant="outline" size="sm" pending={pending}>
         {pending ? t("sending") : t("button")}
       </Button>
       <p className="text-xs text-muted-foreground">{t("hint", { address: ownAddress })}</p>

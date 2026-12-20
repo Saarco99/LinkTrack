@@ -31,7 +31,7 @@ export function RenameListForm({
           error={errorText(failed?.fieldErrors.name)}
         />
       </div>
-      <Button type="submit" variant="secondary" disabled={pending} className="mb-6">
+      <Button type="submit" variant="secondary" pending={pending} className="mb-6">
         {t("save")}
       </Button>
     </form>

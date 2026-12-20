@@ -117,8 +117,16 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
 
   // Removing the file leaves the track without a player.
   await page.goto(`/tracks/${trackId}`);
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name: "Remove", exact: true }).first().click();
+  const remove = page.getByRole("button", { name: "Remove", exact: true }).first();
+  await remove.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Hold the Remove button" }),
+  ).toBeVisible();
+  // Held with the keyboard, for people who use no mouse.
+  await remove.focus();
+  await page.keyboard.down("Enter");
+  await expect(page.getByText("Choose a file or drop it here")).toBeVisible();
+  await page.keyboard.up("Enter");
   await expect(page.getByText("Choose a file or drop it here")).toBeVisible();
   const gone = await page.request.get(`/api/tracks/${trackId}/audio`);
   expect(gone.status()).toBe(404);

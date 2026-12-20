@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -26,7 +27,7 @@ export default async function NewCampaignPage({ searchParams }: PageProps<"/camp
           done={{ details: false, recipients: false, message: false, review: false }}
         />
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <NewCampaign searchParams={searchParams} />
       </Suspense>
     </>

@@ -47,7 +47,7 @@ export function EmailPasswordLink({ email }: { email: string }) {
         type="button"
         variant="outline"
         className="h-auto min-h-9 whitespace-normal"
-        disabled={pending}
+        pending={pending}
         onClick={send}
       >
         {pending ? t("security.unknownPassword.sending") : t("security.unknownPassword.send")}

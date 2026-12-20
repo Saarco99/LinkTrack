@@ -123,7 +123,7 @@ export function CampaignSettingsForm({
         />
       </div>
       <StepBar note={t("nothingSent")}>
-        <Button type="submit" size="lg" disabled={pending} className={stepButtonClass}>
+        <Button type="submit" size="lg" pending={pending} className={stepButtonClass}>
           {t("next")}
         </Button>
       </StepBar>
