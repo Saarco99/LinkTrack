@@ -87,7 +87,6 @@ export async function PublicShell({
               </li>
             </ul>
           </nav>
-          <p className="text-sm text-muted-foreground">{t("openSource")}</p>
         </div>
       </footer>
     </div>

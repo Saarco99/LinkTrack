@@ -18,8 +18,7 @@
     "signIn": "Sign in",
     "signUp": "Create account",
     "footerLabel": "More about LinkTrack",
-    "privacy": "Privacy policy",
-    "openSource": "LinkTrack is open source: anyone can run their own copy on their own server."
+    "privacy": "Privacy policy"
   },
   "landing": {
     "leaks": {
@@ -502,7 +501,6 @@
         "title": "Your contacts stay yours",
         "points": [
           "No shared DJ pool: your contacts are never sold or reused.",
-          "LinkTrack is open source. Anyone can run their own copy on their own server.",
           "Two-factor authentication keeps your account safe."
         ]
       }
