@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { useSelection } from "../use-selection";
+import { SELECTION_BAR_CLASS, useSelection } from "../use-selection";
 
 /** The people on one page of a list, each with a tick, and "Remove selected from list". */
 export function RemoveFromListForm({
@@ -38,7 +38,7 @@ export function RemoveFromListForm({
       </div>
       {children}
       {picked > 0 ? (
-        <div className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
+        <div className={SELECTION_BAR_CLASS}>
           <Button type="submit" variant="outline">
             {t("removeSelected")}
           </Button>

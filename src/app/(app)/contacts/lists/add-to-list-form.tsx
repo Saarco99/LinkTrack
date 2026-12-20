@@ -6,12 +6,13 @@ import { startTransition, useActionState, useEffect, useState, type ReactNode } 
 import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { contactLimits } from "@/server/domain/contacts/contact-input";
 import { NEW_LIST } from "@/server/domain/contacts/lists";
 import { addContactsToListAction } from "./actions";
 import { idleAddToListState, listHref } from "./add-to-list-state";
 import { useListErrorText } from "./use-list-error-text";
-import { useSelection } from "./use-selection";
+import { SELECTION_BAR_CLASS, useSelection } from "./use-selection";
 
 /**
  * Wraps the contacts screen's people so each can be ticked, with a bar that
@@ -96,9 +97,13 @@ export function AddToListForm({
         </div>
       ) : null}
       {children}
-      {/* Stays in reach at the bottom of the screen while the artist ticks people further down. */}
       {picked > 0 ? (
-        <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur sm:flex-row sm:flex-wrap sm:items-end">
+        <div
+          className={cn(
+            SELECTION_BAR_CLASS,
+            "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end",
+          )}
+        >
           <p role="status" className="text-sm font-medium sm:self-center">
             {t("picked", { count: picked })}
           </p>
