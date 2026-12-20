@@ -102,7 +102,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   // Ticking a contact picks their email; each channel has its own box.
   await expect(page.getByLabel(`Email for Wren Sample ${suffix}`)).toBeChecked();
   await page.getByLabel(`Juno Sample ${suffix}`, { exact: true }).check();
-  await page.getByRole("button", { name: "Add 2, pick more" }).click();
+  await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 messages added." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "In this campaign (2)" })).toBeVisible();
 

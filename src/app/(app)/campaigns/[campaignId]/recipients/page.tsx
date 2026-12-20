@@ -72,7 +72,7 @@ async function RecipientsStep({
   const base = `/campaigns/${campaignId}/recipients`;
 
   return (
-    <div className="flex flex-1 flex-col gap-8">
+    <div className="flex flex-col gap-8">
       {justCopied && notice === null ? (
         <Alert role="status" className="border-2 border-signal">
           <AlertDescription className="flex flex-col gap-1">
@@ -84,7 +84,7 @@ async function RecipientsStep({
       {/* Keyed, so a second round of picks is told, and read out, again. */}
       {notice ? <StepNoticeBox key={resetKey} notice={notice} /> : null}
 
-      <section aria-labelledby="add-heading" className="flex flex-1 flex-col gap-4">
+      <section aria-labelledby="add-heading" className="flex flex-col gap-4">
         <h2 id="add-heading" className="font-pixel text-xl">
           {t("add")}
         </h2>

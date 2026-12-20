@@ -127,7 +127,7 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   await page.getByLabel(mara, { exact: true }).check();
   await expect(page.getByLabel(`Email for ${mara}`)).toBeChecked();
   await page.getByLabel(`SoundCloud for ${mara}`).check();
-  await page.getByRole("button", { name: "Add 2, pick more" }).click();
+  await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "In this campaign (3)" })).toBeVisible();
   // Every channel Mara has is now in the campaign.

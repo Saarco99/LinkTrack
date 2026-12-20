@@ -172,7 +172,7 @@
         "steps": [
           "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track and the email account to send from.",
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
-          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link. Press Next to add them and go on, or Add, pick more to stay.",
+          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
           "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it.",
           "To start from an earlier campaign, press Copy on it. Choose the track and whether the same people get it again. The copy is a draft, so you check and approve every message again."
@@ -1566,7 +1566,7 @@
       "releasesGroup": "Releases",
       "releaseOption": "{title} ({count, plural, one {# track} other {# tracks}})",
       "next": "Next: pick people",
-      "nothingSent": "Nothing is sent until you approve it in the last step."
+      "nothingSent": "Nothing is sent until you approve it."
     },
     "unmarkable": {
       "title": "This file can’t be marked",
@@ -1639,8 +1639,8 @@
       "bar": {
         "nextWrite": "Next: write the message",
         "nextCheck": "Next: check the message",
-        "addAndStay": "Add {count, number}, pick more",
-        "picked": "{count, plural, one {# person picked. Next adds them to the campaign.} other {# people picked. Next adds them to the campaign.}}",
+        "addAndStay": "Add {count, number}<stay> and pick more</stay>",
+        "picked": "{count, plural, one {# person picked. Next adds them.} other {# people picked. Next adds them.}}",
         "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
         "pickFirst": "Pick at least one person first."
       }
@@ -1830,7 +1830,7 @@
       "intro": "Open a message to see it exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
       "approveAll": {
         "button": "{count, plural, one {Approve and send # message} other {Approve and send all # messages}}",
-        "ready": "{count, plural, one {# message is ready.} other {# messages are ready.}}{leftOut, plural, =0 {} one { # draft is not included.} other { # drafts are not included.}} Nothing is sent before you confirm.",
+        "ready": "{count, number} ready{leftOut, plural, =0 {} other {, # not included}}. You confirm before anything is sent.",
         "noneReady": "{count, plural, one {# draft can’t be approved from here. Open it to see why.} other {# drafts can’t be approved from here. Open them to see why.}}",
         "byHandNext": "Everything is approved. SoundCloud and Trackstack messages wait for you.",
         "allDone": "Everything is approved. You can leave this page.",

@@ -74,7 +74,8 @@ async function prepareReview(page: Page, trackTitle: string): Promise<void> {
   await expect(
     page.getByRole("status").filter({ hasText: "Message saved. 2 drafts updated." }),
   ).toBeVisible();
-  await openMessage(page, "Mara Example");
+  const mara = await openMessage(page, "Mara Example");
+  await mara.getByText("Inbox check:").click();
 }
 
 async function settleFonts(page: Page): Promise<void> {

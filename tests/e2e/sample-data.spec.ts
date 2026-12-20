@@ -41,9 +41,11 @@ test("a new artist looks around with sample data, then removes it in one click",
   await page.getByRole("link", { name: "Night Signal: first listeners" }).first().click();
   await expect(page).toHaveURL(/\/review$/);
   await expect(page.getByText("This is a sample campaign")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Approve/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Run again/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /replied/i })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open all" }).click();
+  await expect(page.getByTestId("message-preview").first()).toBeVisible();
+  for (const name of [/Approve/, /Copy/, /as replied/, /Send this message/, /Edit/]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  }
   await expect(page.getByRole("article", { name: /Juno Achterberg/ })).toContainText("Opted out");
   await page.goto(page.url().replace("/review", "/recipients"));
   await expect(page).toHaveURL(/\/review$/);

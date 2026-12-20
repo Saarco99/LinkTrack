@@ -43,7 +43,7 @@ export function CampaignSettingsForm({
   }, [state]);
 
   return (
-    <form ref={form} action={formAction} className="flex flex-1 flex-col gap-8" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>
       <div className="flex max-w-xl flex-col gap-5">
         <FormError message={errorText(failed?.formError) ?? null} />
         <FormField

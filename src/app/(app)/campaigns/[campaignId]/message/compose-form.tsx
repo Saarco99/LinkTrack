@@ -108,7 +108,7 @@ export function ComposeForm({
   useStepGuard(guard);
 
   return (
-    <form action={formAction} className="flex flex-1 flex-col gap-8" noValidate>
+    <form action={formAction} className="flex flex-col gap-8" noValidate>
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           <StartFrom values={values} starts={starts} onPick={setValues} />

@@ -54,6 +54,16 @@ export function ReviewList({ rows }: { rows: readonly ReviewRow[] }) {
       ?.focus({ preventScroll: true });
   }, [rows]);
 
+  // The page streams in after the browser looked for the message to scroll to.
+  useEffect(() => {
+    const linked = window.location.hash.slice(1);
+    const row = linked
+      ? list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(linked)}"]`)
+      : null;
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "start" });
+  }, []);
+
   return (
     <section aria-labelledby="messages-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -132,7 +142,7 @@ function MessageRow({
     <article
       id={row.id}
       aria-labelledby={nameId}
-      className={cn("scroll-mt-4", row.attention && "border-s-4 border-signal")}
+      className={row.attention ? "border-s-4 border-signal" : undefined}
     >
       <h3>
         <button
@@ -142,7 +152,7 @@ function MessageRow({
           aria-controls={bodyId}
           aria-describedby={row.warnings ? warningsId : undefined}
           onClick={onToggle}
-          className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+          className="flex w-full scroll-mt-4 items-center gap-3 px-4 py-3 text-start hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -169,7 +179,11 @@ function MessageRow({
           {row.warnings}
         </div>
       ) : null}
-      <div id={bodyId} hidden={!open} className={cn("px-4 pb-4", open && "flex flex-col gap-4")}>
+      <div
+        id={bodyId}
+        hidden={!open}
+        className={cn("px-4 pt-2 pb-4", open && "flex flex-col gap-4")}
+      >
         {opened ? row.body : null}
       </div>
     </article>

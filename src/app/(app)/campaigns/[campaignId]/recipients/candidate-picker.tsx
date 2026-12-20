@@ -166,7 +166,7 @@ export function CandidatePicker({
   useStepGuard(guard);
 
   return (
-    <div className="flex flex-1 flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <form id={formId} action={formAction} className="flex flex-col gap-3">
         {Object.entries(filters).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
@@ -336,7 +336,11 @@ export function CandidatePicker({
             disabled={pending}
             className="max-sm:px-3"
           >
-            {t("bar.addAndStay", { count: chosen })}
+            {t.rich("bar.addAndStay", {
+              count: chosen,
+              // Both buttons fit one line on a phone, so the main one stays where it is.
+              stay: (words) => <span className="max-sm:sr-only">{words}</span>,
+            })}
           </Button>
         ) : null}
       </StepBar>

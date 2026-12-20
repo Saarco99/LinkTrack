@@ -77,6 +77,10 @@
   animation: eq-bounce 0.9s steps(4, end) infinite;
   transform-origin: bottom;
 }
+/* A focused control is never left behind the campaign steps' bar (and phones' tab bar). */
+html:has([data-step-bar]) {
+  scroll-padding-bottom: 12rem;
+}
 /*
  * The 8-bit box: a 2px edge drawn with four offset shadows, which leaves the
  * corners notched. It composes with Tailwind's focus rings.

@@ -23,6 +23,8 @@ async function shot(page: Page, name: string): Promise<void> {
     ["desktop", DESKTOP],
   ] as const) {
     await page.setViewportSize(viewport);
+    // Buttons ease into their new width.
+    await page.waitForTimeout(400);
     await page.screenshot({ path: `${folder}/${name}-${size}.png` });
   }
 }
@@ -48,10 +50,10 @@ test("the steps lead on, and the main button stays in one place", async ({ page 
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await seedCampaign(workspaceId, []);
   await addContacts(workspaceId, [
-    ["Mara Example", "DJs"],
-    ["Ines Example", "DJs"],
-    ["Theo Example", "Labels"],
-    ["Luca Example", "Labels"],
+    ["Mara Example", "djs"],
+    ["Ines Example", "djs"],
+    ["Theo Example", "labels"],
+    ["Luca Example", "labels"],
   ]);
   await page.setViewportSize(SMALL_PHONE);
 
@@ -79,22 +81,23 @@ test("the steps lead on, and the main button stays in one place", async ({ page 
   expect(await buttonPlace(page, /^Next: write the message$/)).toEqual(place);
 
   // Picks from one list stay while another list is open.
-  await page.getByLabel("List", { exact: true }).selectOption("DJs");
+  await page.getByLabel("List", { exact: true }).selectOption("djs");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByLabel("Theo Example", { exact: true })).toHaveCount(0);
   await page.getByLabel("Mara Example", { exact: true }).check();
-  await page.getByLabel("List", { exact: true }).selectOption("Labels");
+  await page.getByLabel("List", { exact: true }).selectOption("labels");
   await page.getByRole("button", { name: "Apply" }).click();
   await page.getByLabel("Theo Example", { exact: true }).check();
   await expect(page.getByText("1 person you picked is not on this list.")).toBeVisible();
   await expect(page.getByText("2 people picked.")).toBeVisible();
+  expect(await buttonPlace(page, /^Next: write the message$/)).toEqual(place);
   await shot(page, "02-people-picked");
   await page.setViewportSize(SMALL_PHONE);
 
   // Staying adds both and keeps the list that was open.
-  await page.getByRole("button", { name: "Add 2, pick more" }).click();
+  await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 messages added." })).toBeFocused();
-  await expect(page).toHaveURL(/\/recipients\?tag=Labels$/);
+  await expect(page).toHaveURL(/\/recipients\?tag=labels$/);
   await expect(page.getByRole("heading", { name: "In this campaign (2)" })).toBeVisible();
   await expect(page.getByText("2 messages in this campaign.")).toBeVisible();
   await expect(page.getByRole("button", { name: /pick more$/ })).toHaveCount(0);
@@ -135,7 +138,7 @@ test("the steps lead on, and the main button stays in one place", async ({ page 
 test("the step bar keeps what was picked and written", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
-  await addContacts(workspaceId, [["Theo Example", "Labels"]]);
+  await addContacts(workspaceId, [["Theo Example", "labels"]]);
   const steps = page.getByRole("navigation", { name: "Campaign steps" });
 
   await page.goto(`/campaigns/${campaignId}/recipients`);
@@ -222,6 +225,7 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await expect(row).toHaveAttribute("aria-expanded", "true");
   await expect(first.getByTestId("message-preview")).toContainText("Hi Person 001,");
   await expect(first.getByTestId("message-preview")).toContainText("/l/••••••••/opt-out");
+  if (process.env.E2E_SHOTS) await row.evaluate((element) => element.scrollIntoView());
   await shot(page, "07-review-open");
   await page.setViewportSize(DESKTOP);
   await page.keyboard.press("Tab");

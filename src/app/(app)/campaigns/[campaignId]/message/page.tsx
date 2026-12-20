@@ -40,7 +40,7 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
   const notice = parseStepNotice(query);
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {notice ? <StepNoticeBox notice={notice} /> : null}
       <div className="flex flex-col gap-1">
         <h2 className="font-pixel text-2xl">{t("title")}</h2>

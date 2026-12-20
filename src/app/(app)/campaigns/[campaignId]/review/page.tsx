@@ -279,7 +279,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
 
   return (
     <UnsavedEditsProvider>
-      <div className="flex flex-1 flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {notice ? <StepNoticeBox notice={notice} /> : null}
         {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}
         {/* The sample campaign is finished and fictional: nothing to approve or send. */}
@@ -339,7 +339,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
 /** Nothing to review yet: the main button leads to the step that comes first. */
 function EmptyReview({ text, href, next }: { text: string; href: string; next: string }) {
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <p className="text-muted-foreground">{text}</p>
       <StepBar>
         <Link href={href} className={buttonVariants({ size: "lg", className: stepButtonClass })}>
