@@ -45,6 +45,13 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+test("a throwaway address is refused at once, and can be corrected", async ({ page }) => {
+  await signUp(page, { ...artist, email: "echo@mailinator.com" });
+  await expect(page.getByRole("alert").filter({ hasText: "throwaway email" })).toBeVisible();
+  await expect(page.getByLabel("Artist or display name")).toHaveValue(artist.name);
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toHaveCount(0);
+});
+
 test("a new artist confirms their address before getting in", async ({ page }) => {
   await signUp(page, artist);
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
