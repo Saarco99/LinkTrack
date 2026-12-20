@@ -83,6 +83,7 @@ test("lists fit an iPhone screen without sideways scrolling", async ({ page }) =
     "/sent",
     "/sent/queue",
     "/dashboard",
+    "/help/report",
     `${campaignHref}/recipients`,
     `${campaignHref}/message`,
     `${campaignHref}/review`,
