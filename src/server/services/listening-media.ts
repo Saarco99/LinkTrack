@@ -244,6 +244,8 @@ export function notPreparedResponse(
 export async function streamDownloadFile(
   input: {
     token: string;
+    /** Which track of a release (`track`); left out for a single track. */
+    track?: string | null;
     expires: string | null;
     signature: string | null;
     range: string | null;
@@ -257,8 +259,10 @@ export async function streamDownloadFile(
 ): Promise<Response> {
   const link = await openListenLink(input.token, input.now);
   if (!link?.allowDownload) return unavailableResponse();
-  if (!verifyDownload(link.id, input, input.now)) return unavailableResponse();
-  const details = await getDownloadTrackDetails(link.workspaceId, link.id);
+  const trackId = trackParam(input.track);
+  if (trackId === undefined) return unavailableResponse();
+  if (!verifyDownload({ linkId: link.id, trackId }, input, input.now)) return unavailableResponse();
+  const details = await getDownloadTrackDetails(link.workspaceId, link.id, trackId);
   if (!details) return unavailableResponse();
   const source = await loadDownloadSource(link.workspaceId, details.trackId);
   if (!source) return unavailableResponse();

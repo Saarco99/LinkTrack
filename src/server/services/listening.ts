@@ -557,6 +557,8 @@ const UNAVAILABLE = { ok: false, reason: "unavailable" } as const;
 export async function startDownload(
   input: {
     token: string;
+    /** Which track of a release (`track`); left out for a single track. */
+    track?: string | null;
     signedSessionId: string | null;
     headers: Headers;
     now?: Date;
@@ -566,7 +568,9 @@ export async function startDownload(
   const now = input.now ?? new Date();
   const link = await openListenLink(input.token, now);
   if (!link?.allowDownload) return UNAVAILABLE;
-  const linkTrack = await getLinkTrack(link.workspaceId, link.id);
+  const releaseTrackId = trackParam(input.track);
+  if (releaseTrackId === undefined) return UNAVAILABLE;
+  const linkTrack = await getLinkTrack(link.workspaceId, link.id, releaseTrackId);
   if (!linkTrack) return UNAVAILABLE;
   const feedback = link.feedbackBeforeDownload
     ? await getFeedback(link.workspaceId, link.id)
@@ -590,14 +594,15 @@ export async function startDownload(
     !classifyUserAgent(input.headers.get("user-agent")).isBot &&
     !(await isArtistVisitor(input.headers, link.workspaceId))
   ) {
-    counted = await recordDownload(link.workspaceId, link.id, claim.sessionId, now);
+    counted = await recordDownload(link.workspaceId, link.id, claim.sessionId, now, releaseTrackId);
     if (counted && prepared.kind === "marked") {
       await recordMarkedDownload(link.workspaceId, prepared.markId, now);
     }
   }
 
-  const grant = signDownload(link.id, now);
+  const grant = signDownload({ linkId: link.id, trackId: releaseTrackId }, now);
   const query = new URLSearchParams({
+    ...(releaseTrackId === null ? {} : { [TRACK_PARAM]: releaseTrackId }),
     expires: String(grant.expires),
     signature: grant.signature,
   });

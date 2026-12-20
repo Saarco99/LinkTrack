@@ -6,15 +6,24 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   browserHeaders,
   createListenFixture,
+  createReleaseFixture,
   DROPBOX_DOWNLOAD_URL,
   memberHeaders,
   type ListenFixture,
+  type ReleaseFixture,
 } from "@tests/integration/listening-fixtures";
 import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
 import { signDownload, signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { downloadMark, listenLink } from "@/server/db/schema";
-import { acceptBeacon, loadListeningPage, loadPrivacyNotice, startDownload } from "./listening";
+import { downloadMark, listenLink, listenLinkTrack, releaseTrack } from "@/server/db/schema";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import {
+  acceptBeacon,
+  loadListeningPage,
+  loadPrivacyNotice,
+  startDownload,
+  submitFeedback,
+} from "./listening";
 import { streamDownloadFile, type Fetch } from "./listening-media";
 import { campaignDownloadIsUnmarkable } from "./marked-downloads";
 import { uploadTrackAudio } from "./track-audio";
@@ -63,7 +72,7 @@ const start = async (
   );
 
 function file(fixture: ListenFixture, range: string | null = null, fetchImpl: Fetch = noFetch) {
-  const grant = signDownload(fixture.linkId);
+  const grant = signDownload({ linkId: fixture.linkId });
   return streamDownloadFile(
     {
       token: fixture.token,
@@ -177,6 +186,128 @@ describe("downloads of an uploaded file", () => {
   });
 });
 
+describe("downloads of a release", () => {
+  async function uploadedRelease(feedbackBeforeDownload = false): Promise<ReleaseFixture> {
+    const fixture = await createReleaseFixture({
+      titles: ["Night Drive", "Slow Tide"],
+      allowDownload: true,
+      downloadUrl: null,
+      feedbackBeforeDownload,
+    });
+    for (const trackId of fixture.trackIds) {
+      const result = await uploadTrackAudio(fixture.workspaceId, trackId, {
+        fileName: "master.wav",
+        body: new Blob([new Uint8Array(quietWav())]).stream(),
+      });
+      if (!result.ok) throw new Error(result.error);
+    }
+    return fixture;
+  }
+
+  const startTrack = async (fixture: ReleaseFixture, track?: string) =>
+    startDownload(
+      {
+        token: fixture.token,
+        signedSessionId: await visit(fixture),
+        headers: browserHeaders(),
+        ...(track === undefined ? {} : { track }),
+      },
+      { tool, fetchImpl: noFetch },
+    );
+
+  /** Follows the address the button's answer leads to. */
+  const follow = (token: string, location: string, track?: string) => {
+    const query = new URL(location, "http://localhost").searchParams;
+    return streamDownloadFile(
+      {
+        token,
+        track: track ?? query.get("track"),
+        expires: query.get("expires"),
+        signature: query.get("signature"),
+        range: null,
+      },
+      { tool, fetchImpl: noFetch },
+    );
+  };
+
+  it("are one marked file per track, counted per track", async () => {
+    const fixture = await uploadedRelease();
+    const [first = "", second = ""] = fixture.trackIds;
+    const started = [await startTrack(fixture, first), await startTrack(fixture, second)];
+    const files = await Promise.all(
+      started.map(async (result) => {
+        if (!result.ok) throw new Error(result.reason);
+        expect(result.counted).toBe(true);
+        const response = await follow(fixture.token, result.location);
+        expect(response.status).toBe(200);
+        return bytesOf(response);
+      }),
+    );
+    const marks = await db()
+      .select()
+      .from(downloadMark)
+      .where(eq(downloadMark.listenLinkId, fixture.linkId));
+    expect(marks).toHaveLength(2);
+    expect(new Set(marks.map((mark) => mark.mark)).size).toBe(2);
+    for (const [index, trackId] of fixture.trackIds.entries()) {
+      const mark = marks.find((row) => row.trackId === trackId)?.mark ?? "missing";
+      const bytes = files[index] ?? Buffer.alloc(0);
+      expect(bytes.includes(mark)).toBe(true);
+    }
+    expect(await downloadsOf(fixture)).toBe(2);
+    const perTrack = await db()
+      .select({ trackId: listenLinkTrack.trackId, downloads: listenLinkTrack.downloads })
+      .from(listenLinkTrack)
+      .where(eq(listenLinkTrack.listenLinkId, fixture.linkId));
+    expect(new Map(perTrack.map((row) => [row.trackId, row.downloads]))).toEqual(
+      new Map([
+        [first, 1],
+        [second, 1],
+      ]),
+    );
+  });
+
+  it("refuse a track that is not on the release, and a grant of another track", async () => {
+    const fixture = await uploadedRelease();
+    const [first = "", second = ""] = fixture.trackIds;
+    const other = await uploaded("other.wav", quietWav());
+    for (const track of [other.trackId, "not-an-id", "", undefined]) {
+      expect(await startTrack(fixture, track)).toEqual({ ok: false, reason: "unavailable" });
+    }
+    const started = await startTrack(fixture, first);
+    if (!started.ok) throw new Error(started.reason);
+    expect((await follow(fixture.token, started.location, second)).status).toBe(404);
+    expect(await downloadsOf(fixture)).toBe(1);
+  });
+
+  it("stop when the track leaves the release", async () => {
+    const fixture = await uploadedRelease();
+    const [first = ""] = fixture.trackIds;
+    const started = await startTrack(fixture, first);
+    if (!started.ok) throw new Error(started.reason);
+    await db().delete(releaseTrack).where(eq(releaseTrack.trackId, first));
+    expect((await follow(fixture.token, started.location)).status).toBe(404);
+  });
+
+  it("all unlock with one feedback when the campaign asks for it first", async () => {
+    const fixture = await uploadedRelease(true);
+    const states = async () =>
+      (await loadListeningPage(fixture.token, browserHeaders(), new Date(), { tool }))?.tracks.map(
+        (track) => track.download,
+      );
+    expect(await states()).toEqual(["needs_feedback", "needs_feedback"]);
+    expect((await startTrack(fixture, fixture.trackIds[0])).ok).toBe(false);
+    await submitFeedback({
+      token: fixture.token,
+      feedback: feedbackInputSchema.parse({ rating: "5", comment: "Strong from start to end." }),
+      signedSessionId: null,
+      headers: browserHeaders(),
+    });
+    expect(await states()).toEqual(["ready", "ready"]);
+    expect((await startTrack(fixture, fixture.trackIds[1])).ok).toBe(true);
+  });
+});
+
 describe("when marking fails", () => {
   it("sends no file, counts no download and says to try again", async () => {
     const fixture = await uploaded("night.wav", quietWav());
@@ -271,7 +402,7 @@ describe("downloads from a Dropbox link", () => {
 describe("a server without the marking programs", () => {
   it("sends the upload as before and makes no mark", async () => {
     const fixture = await uploaded("night.wav", quietWav());
-    const grant = signDownload(fixture.linkId);
+    const grant = signDownload({ linkId: fixture.linkId });
     expect(
       await startDownload(
         { token: fixture.token, signedSessionId: await visit(fixture), headers: browserHeaders() },

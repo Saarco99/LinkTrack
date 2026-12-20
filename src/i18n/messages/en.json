@@ -2536,6 +2536,7 @@
       "download": "Download {track}",
       "downloadsHint": "The artist allows you to download these tracks, one at a time.",
       "downloadsMarked": "Your downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
+      "someDownloadsMarked": "Some of these downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "downloadsLocked": "Rate the release and leave a comment to unlock the downloads."
     }
   },

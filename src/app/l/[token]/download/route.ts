@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { notPreparedResponse, unavailableResponse } from "@/server/services/listening-media";
-import { startDownload } from "@/server/services/listening";
+import { startDownload, TRACK_PARAM } from "@/server/services/listening";
 
 /**
  * Logs the download, then redirects to a short-lived URL for the file
@@ -8,9 +8,11 @@ import { startDownload } from "@/server/services/listening";
  */
 export async function GET(request: NextRequest, context: RouteContext<"/l/[token]/download">) {
   const { token } = await context.params;
+  const query = request.nextUrl.searchParams;
   const started = await startDownload({
     token,
-    signedSessionId: request.nextUrl.searchParams.get("s"),
+    track: query.get(TRACK_PARAM),
+    signedSessionId: query.get("s"),
     headers: request.headers,
   });
   if (!started.ok) {

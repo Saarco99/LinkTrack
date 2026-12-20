@@ -3,7 +3,11 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorkspace } from "@tests/integration/fixtures";
-import { createListenFixture, type ListenFixture } from "@tests/integration/listening-fixtures";
+import {
+  createListenFixture,
+  createReleaseFixture,
+  type ListenFixture,
+} from "@tests/integration/listening-fixtures";
 import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
 import { MarkingError } from "@/server/audio/marking-tool";
 import { signDownload } from "@/server/crypto/listening";
@@ -34,11 +38,12 @@ async function trackFor(wav = quietWav()): Promise<ListenFixture> {
 }
 
 /** The file the recipient of this link gets. */
-async function downloadOf(fixture: ListenFixture): Promise<Buffer> {
-  const grant = signDownload(fixture.linkId);
+async function downloadOf(fixture: ListenFixture, releaseTrackId?: string): Promise<Buffer> {
+  const grant = signDownload({ linkId: fixture.linkId, trackId: releaseTrackId ?? null });
   const response = await streamDownloadFile(
     {
       token: fixture.token,
+      track: releaseTrackId ?? null,
       expires: String(grant.expires),
       signature: grant.signature,
       range: null,
@@ -78,6 +83,44 @@ describe("checking a leaked file", () => {
     // The quick search found it, so the slow one never ran.
     expect(tool.searches).toEqual([false]);
     expect(await leftovers()).toEqual([]);
+  });
+
+  it("names the right person and the right track of a release", async () => {
+    const avery = await createReleaseFixture({
+      titles: ["Night Drive", "Slow Tide"],
+      allowDownload: true,
+      downloadUrl: null,
+    });
+    const [first = "", second = ""] = avery.trackIds;
+    for (const trackId of avery.trackIds) {
+      await uploadTrackAudio(avery.workspaceId, trackId, {
+        fileName: "master.wav",
+        body: bodyOf(quietWav()),
+      });
+    }
+    const jonas = await createListenFixture({
+      workspaceId: avery.workspaceId,
+      reuse: { trackId: first, campaignId: avery.campaignId },
+      contactName: "Jonas Example",
+      allowDownload: true,
+    });
+    const copies = [
+      { fixture: avery, trackId: first, name: "Avery Quinn", title: "Night Drive" },
+      { fixture: avery, trackId: second, name: "Avery Quinn", title: "Slow Tide" },
+      { fixture: jonas, trackId: first, name: "Jonas Example", title: "Night Drive" },
+      { fixture: jonas, trackId: second, name: "Jonas Example", title: "Slow Tide" },
+    ];
+    const files: Buffer[] = [];
+    for (const { fixture, trackId } of copies) files.push(await downloadOf(fixture, trackId));
+    for (const [index, { name, title }] of copies.entries()) {
+      expect(await start(avery.workspaceId, files[index] ?? Buffer.alloc(0))).toMatchObject({
+        ok: true,
+      });
+      expect(await resultOf(avery.workspaceId)).toMatchObject({
+        state: "done",
+        matches: [{ trackTitle: title, recipientName: name }],
+      });
+    }
   });
 
   it("tries again for a changed speed, then says no mark was found", async () => {

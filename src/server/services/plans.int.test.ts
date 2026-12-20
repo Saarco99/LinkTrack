@@ -93,7 +93,7 @@ describe("a workspace that drops below what it stores", () => {
     const played = await streamAudio({ token, range: null });
     expect(played.status).toBe(200);
     expect((await played.arrayBuffer()).byteLength).toBe(108);
-    const signed = signDownload(linkId);
+    const signed = signDownload({ linkId });
     const downloaded = await streamDownloadFile({
       token,
       expires: String(signed.expires),

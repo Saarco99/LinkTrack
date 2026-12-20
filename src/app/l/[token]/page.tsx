@@ -247,16 +247,24 @@ async function TrackListening({ page, token }: { page: ListeningPage; token: str
 async function ReleaseListening({ page, token }: { page: ListeningPage; token: string }) {
   const t = await getTranslations("listen");
   const { tracks } = page;
+  const ready = tracks.filter((track) => track.download === "ready");
+  const marked = ready.filter((track) => track.downloadIsMarked);
   return (
     <>
       {tracks.some((track) => track.download === "needs_feedback") ? (
         <DownloadLocked text={t("release.downloadsLocked")} />
       ) : null}
-      {tracks.some((track) => track.download === "ready") ? (
+      {ready.length > 0 ? (
         <div className="flex flex-col gap-1 text-sm">
           <p className="text-muted-foreground">{t("release.downloadsHint")}</p>
-          {tracks.some((track) => track.downloadIsMarked) ? (
-            <p>{t("release.downloadsMarked")}</p>
+          {marked.length > 0 ? (
+            <p>
+              {t(
+                marked.length === ready.length
+                  ? "release.downloadsMarked"
+                  : "release.someDownloadsMarked",
+              )}
+            </p>
           ) : null}
         </div>
       ) : null}

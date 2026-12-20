@@ -121,7 +121,7 @@ describe("streamAudio", () => {
 describe("streamDownloadFile", () => {
   it("serves the file as an attachment for a valid grant", async () => {
     const fixture = await createListenFixture({ allowDownload: true });
-    const grant = signDownload(fixture.linkId);
+    const grant = signDownload({ linkId: fixture.linkId });
     const fetchMock = upstream({ status: 200, headers: { "content-type": "audio/wav" } });
     const response = await streamDownloadFile(
       {
@@ -145,7 +145,7 @@ describe("streamDownloadFile", () => {
     const other = await createListenFixture({ allowDownload: true });
     const disabled = await createListenFixture();
     const fetchMock = upstream();
-    const otherGrant = signDownload(other.linkId);
+    const otherGrant = signDownload({ linkId: other.linkId });
     const cases = [
       { token: fixture.token, expires: null, signature: null },
       { token: fixture.token, expires: String(Date.now() + 60_000), signature: "x".repeat(43) },
@@ -155,7 +155,7 @@ describe("streamDownloadFile", () => {
         signature: otherGrant.signature,
       },
       (() => {
-        const grant = signDownload(disabled.linkId);
+        const grant = signDownload({ linkId: disabled.linkId });
         return {
           token: disabled.token,
           expires: String(grant.expires),
@@ -284,7 +284,7 @@ describe("audio served per workspace", () => {
 
   it("counts downloads and nothing for refused requests", async () => {
     const fixture = await createListenFixture({ allowDownload: true });
-    const grant = signDownload(fixture.linkId);
+    const grant = signDownload({ linkId: fixture.linkId });
     await sent(
       streamDownloadFile(
         {

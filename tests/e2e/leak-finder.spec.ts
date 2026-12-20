@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { noiseWav } from "../marks/generated-sound";
-import { seedListenLinkForTrack } from "./support/listening";
+import { seedListenLinkForRelease, seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { releaseOf, shot } from "./support/releases";
 
 // The suite's own server has stand-ins for the marking programs. Against a
 // Docker instance (E2E_EXTERNAL_BASE_URL) the same specs use the real ones,
@@ -99,6 +100,42 @@ test("a leaked download names the person whose copy it was, only in that workspa
   await expect(other.getByRole("heading", { name: "No mark found" })).toBeVisible(RESULT);
   await expect(other.getByText("Avery Quinn")).toHaveCount(0);
   await other.context().close();
+});
+
+test("a leaked track of a release names the person and the right track", async ({
+  page,
+  browser,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const trackIds = [
+    await addTrack(page, "Night Ferry", noiseWav(30)),
+    await addTrack(page, "Harbor Glass", noiseWav(30, { seed: 2 })),
+  ];
+  const releaseId = await releaseOf(workspaceId, "Harbour Lights EP", trackIds);
+  const { token } = await seedListenLinkForRelease(workspaceId, releaseId, {
+    allowDownload: true,
+  });
+
+  const context = await browser.newContext();
+  const listener = await context.newPage();
+  await listener.goto(`/l/${token}`);
+  await expect(
+    listener.getByText("Your downloads carry an inaudible mark that is unique to you."),
+  ).toBeVisible();
+  const [file] = await Promise.all([
+    listener.waitForEvent("download", RESULT),
+    listener.getByRole("link", { name: "Download Harbor Glass" }).click(),
+  ]);
+  const leaked = await readFile((await file.path()) ?? "");
+  await context.close();
+
+  await openLeaks(page);
+  await dropFile(page, "found-online.wav", leaked);
+  await expect(page.getByRole("heading", { name: "Match found" })).toBeVisible(RESULT);
+  await expect(page.getByRole("region", { name: "Find the leak" })).toContainText(
+    /This file came from Avery Quinn’s copy of Harbor Glass, first downloaded on .+ at .+\./,
+  );
+  await shot(page, "11-leak-names-person-and-track");
 });
 
 test("a file that is not audio is refused with a way forward", async ({ page }) => {

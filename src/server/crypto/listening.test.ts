@@ -60,26 +60,35 @@ describe("listen session ids", () => {
 
 describe("download grants", () => {
   it("are valid for their link until they expire", () => {
-    const grant = signDownload(linkId, now, ring);
+    const grant = signDownload({ linkId }, now, ring);
     const asQuery = { expires: String(grant.expires), signature: grant.signature };
-    expect(verifyDownload(linkId, asQuery, now, ring)).toBe(true);
-    expect(verifyDownload(randomUUID(), asQuery, now, ring)).toBe(false);
+    expect(verifyDownload({ linkId }, asQuery, now, ring)).toBe(true);
+    expect(verifyDownload({ linkId: randomUUID() }, asQuery, now, ring)).toBe(false);
     const expired = new Date(now.getTime() + DOWNLOAD_URL_TTL_MS);
-    expect(verifyDownload(linkId, asQuery, expired, ring)).toBe(false);
+    expect(verifyDownload({ linkId }, asQuery, expired, ring)).toBe(false);
+  });
+
+  it("are for one track of a release only", () => {
+    const [first, second] = [randomUUID(), randomUUID()];
+    const grant = signDownload({ linkId, trackId: first }, now, ring);
+    const asQuery = { expires: String(grant.expires), signature: grant.signature };
+    expect(verifyDownload({ linkId, trackId: first }, asQuery, now, ring)).toBe(true);
+    expect(verifyDownload({ linkId, trackId: second }, asQuery, now, ring)).toBe(false);
+    expect(verifyDownload({ linkId }, asQuery, now, ring)).toBe(false);
   });
 
   it("refuses a pushed-back expiry, missing parts and foreign keys", () => {
-    const grant = signDownload(linkId, now, ring);
+    const grant = signDownload({ linkId }, now, ring);
     const extended = { expires: String(grant.expires + 1000), signature: grant.signature };
-    expect(verifyDownload(linkId, extended, now, ring)).toBe(false);
-    expect(verifyDownload(linkId, { expires: null, signature: grant.signature }, now, ring)).toBe(
-      false,
-    );
+    expect(verifyDownload({ linkId }, extended, now, ring)).toBe(false);
     expect(
-      verifyDownload(linkId, { expires: String(grant.expires), signature: null }, now, ring),
+      verifyDownload({ linkId }, { expires: null, signature: grant.signature }, now, ring),
+    ).toBe(false);
+    expect(
+      verifyDownload({ linkId }, { expires: String(grant.expires), signature: null }, now, ring),
     ).toBe(false);
     const asQuery = { expires: String(grant.expires), signature: grant.signature };
-    expect(verifyDownload(linkId, asQuery, now, createKeyring(keyB))).toBe(false);
+    expect(verifyDownload({ linkId }, asQuery, now, createKeyring(keyB))).toBe(false);
   });
 });
 

@@ -73,21 +73,32 @@ export interface DownloadGrant {
   signature: string;
 }
 
-/** A short-lived grant for one link's file, so /download can log once and redirect. */
+/** The file a grant is for. `trackId` says which track of a release; a single track has none. */
+export interface DownloadTarget {
+  linkId: string;
+  trackId?: string | null;
+}
+
+const grantPayload = ({ linkId, trackId }: DownloadTarget, expires: string) =>
+  trackId ? `${linkId}.${trackId}.${expires}` : `${linkId}.${expires}`;
+
+/** A short-lived grant for one file of a link, so /download can log once and redirect. */
 export function signDownload(
-  linkId: string,
+  target: DownloadTarget,
   now: Date = new Date(),
   ring: Keyring = keyring(),
 ): DownloadGrant {
   const expires = now.getTime() + DOWNLOAD_URL_TTL_MS;
   return {
     expires,
-    signature: mac(ring.current, DOWNLOAD_INFO, `${linkId}.${expires}`).toString("base64url"),
+    signature: mac(ring.current, DOWNLOAD_INFO, grantPayload(target, String(expires))).toString(
+      "base64url",
+    ),
   };
 }
 
 export function verifyDownload(
-  linkId: string,
+  target: DownloadTarget,
   grant: { expires: string | null; signature: string | null },
   now: Date = new Date(),
   ring: Keyring = keyring(),
@@ -97,7 +108,7 @@ export function verifyDownload(
   if (expires <= now.getTime() || expires > now.getTime() + DOWNLOAD_URL_TTL_MS + CLOCK_SKEW_MS) {
     return false;
   }
-  return verifyMac(ring, DOWNLOAD_INFO, `${linkId}.${grant.expires}`, grant.signature);
+  return verifyMac(ring, DOWNLOAD_INFO, grantPayload(target, grant.expires), grant.signature);
 }
 
 /**

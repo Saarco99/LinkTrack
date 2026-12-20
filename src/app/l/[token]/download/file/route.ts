@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getTranslations } from "next-intl/server";
+import { TRACK_PARAM } from "@/server/services/listening";
 import { streamDownloadFile } from "@/server/services/listening-media";
 
 /**
@@ -12,6 +13,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/l/[token
   const t = await getTranslations("listen.download");
   return streamDownloadFile({
     token,
+    track: query.get(TRACK_PARAM),
     expires: query.get("expires"),
     signature: query.get("signature"),
     range: request.headers.get("range"),
