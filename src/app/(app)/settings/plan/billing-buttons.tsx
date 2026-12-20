@@ -37,7 +37,6 @@ export function BuyButtons({
           name="interval"
           value={interval}
           disabled={pending}
-          variant={interval === "monthly" ? "default" : "outline"}
           className="h-auto min-h-10 whitespace-normal"
         >
           {t(interval, { plan: name })}
