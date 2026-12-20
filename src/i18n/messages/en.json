@@ -2996,7 +2996,8 @@
     "plans": "pick your size..",
     "releases": "records in one piece..",
     "release": "one link, every track..",
-    "releaseNew": "press the record.."
+    "releaseNew": "press the record..",
+    "report": "tell us what broke.."
   },
   "accountEmails": {
     "verify": {
@@ -3088,7 +3089,8 @@
       "users": "Users",
       "plans": "Plans",
       "legal": "Legal pages",
-      "audit": "Log"
+      "audit": "Log",
+      "tickets": "Problem reports"
     },
     "overview": {
       "heading": "How the site is doing",
@@ -3367,6 +3369,42 @@
       "title": "Turn on two-step sign-in",
       "explain": "The admin area can suspend accounts, so it only opens when your account uses two-step sign-in. Turn it on, then come back.",
       "action": "Turn on two-step sign-in"
+    },
+    "tickets": {
+      "heading": "Problem reports",
+      "explain": "What artists reported from Report a problem. They see your answer in the app.",
+      "filterLabel": "Show",
+      "filters": {
+        "open": "Open",
+        "answered": "Answered",
+        "closed": "Closed",
+        "all": "All"
+      },
+      "none": "No reports here.",
+      "rowLine": "{email} · {when}",
+      "previous": "Previous",
+      "next": "Next",
+      "back": "All problem reports",
+      "ticketHeading": "Problem report",
+      "from": "From",
+      "sentOn": "Sent",
+      "page": "Page",
+      "version": "App version",
+      "unknown": "Not known",
+      "message": "What happened",
+      "reply": "Your answer",
+      "replyHint": "The artist sees this in the app. Leave it empty to keep the answer already sent.",
+      "statusLabel": "Status",
+      "save": "Save",
+      "saved": "Saved.",
+      "emailNote": "When you save a new answer, the artist also gets a short email saying there is an answer (if this site can send email). The email does not include your words.",
+      "errors": {
+        "reply_required": "Write an answer before marking it answered.",
+        "too_long": "That is too long. Keep it under 4,000 characters.",
+        "status": "Pick a status.",
+        "not_found": "This report no longer exists.",
+        "unknown": "That did not work. Try again."
+      }
     }
   },
   "heatMap": {
@@ -3522,5 +3560,41 @@
       "saved": "Changes saved.",
       "trackUnavailable": "One of these tracks is archived or no longer in your library. Remove it, then save again."
     }
+  },
+  "tickets": {
+    "metaTitle": "Report a problem",
+    "title": "Report a problem",
+    "intro": "Something not working as it should? Tell us what happened. The people who run LinkTrack read every report and answer here.",
+    "helpCardHeading": "Something not working?",
+    "helpCardText": "Tell us what went wrong and we will answer you here in the app.",
+    "helpCardLink": "Report a problem",
+    "message": "What happened?",
+    "messageHint": "What did you do, and what went wrong? Up to 4,000 characters.",
+    "page": "Which page were you on?",
+    "pageHint": "Filled in for you. Change it if it happened somewhere else.",
+    "privacy": "We keep only what you write here, the page and the app version. Not your device or where you are.",
+    "send": "Send report",
+    "sent": "Thanks. Your report was sent. You will see the answer below.",
+    "errors": {
+      "required": "Write what happened.",
+      "too_long": "That is too long. Keep it under 4,000 characters.",
+      "rate_limited": "You sent several reports in the last hour. Please wait a little before sending another.",
+      "unknown": "That did not work. Try again."
+    },
+    "yours": "Your reports",
+    "none": "You have not reported a problem yet.",
+    "sentOn": "Sent {when}",
+    "onPage": "Page: {page}",
+    "answer": "Answer",
+    "answeredOn": "Answered {when}",
+    "status": {
+      "open": "Open",
+      "answered": "Answered",
+      "closed": "Closed"
+    }
+  },
+  "ticketEmail": {
+    "subject": "Your LinkTrack problem report has an answer",
+    "body": "Hi {name},\n\nthere is an answer to the problem you reported. Read it in LinkTrack:\n\n{url}\n\nThanks for telling us."
   }
 }

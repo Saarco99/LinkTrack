@@ -185,7 +185,7 @@ test.describe("signed in", () => {
     await signInAsNewMember(page, { ownWorkspace: true });
     await page.goto("/dashboard");
     await page.getByRole("link", { name: "Help" }).first().click();
-    await expect(page).toHaveURL(/\/help$/);
+    await expect(page).toHaveURL(/\/help\?from=%2Fdashboard$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "How to use LinkTrack" }),
     ).toBeVisible();

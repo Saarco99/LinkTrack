@@ -67,6 +67,16 @@ function useIsActive() {
   return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/**
+ * Help remembers the page it was opened from (the path only), so "Report a
+ * problem" can fill it in.
+ */
+function useHelpHref() {
+  const pathname = usePathname();
+  if (pathname === HELP.href || pathname.startsWith(`${HELP.href}/`)) return HELP.href;
+  return `${HELP.href}?${new URLSearchParams({ from: pathname }).toString()}`;
+}
+
 function useSignOut() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -118,6 +128,7 @@ export function AppNav({
   const inSettings = isActive("/settings") || isActive("/admin");
   const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
   const { signOut, pending } = useSignOut();
+  const helpHref = useHelpHref();
 
   return (
     <>
@@ -148,7 +159,7 @@ export function AppNav({
               ))}
             </ul>
           </div>
-          <SidebarLink item={HELP} active={isActive(HELP.href)} />
+          <SidebarLink item={{ ...HELP, href: helpHref }} active={isActive(HELP.href)} />
         </nav>
         <div className="flex items-center gap-2 border-t border-sidebar-border px-3 pt-4">
           <Link
@@ -181,7 +192,7 @@ export function AppNav({
           </Link>
           <div className="flex items-center gap-1">
             <Link
-              href={HELP.href}
+              href={helpHref}
               aria-label={t("help")}
               title={t("help")}
               aria-current={isActive(HELP.href) ? "page" : undefined}
