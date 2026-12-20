@@ -99,3 +99,25 @@ export function planStanding({ plansEnabled, subscription, grant, now }: PlanInp
 export function resolvePlan(input: PlanInputs): EffectivePlan {
   return planStanding(input).plan;
 }
+
+/**
+ * What a paid plan gives besides storage (plan-settings.ts). To add one: name
+ * it here, say which plans have it, check it with `includesBenefit` on the
+ * server, and write its line under "plans.benefits" in the messages. The plan
+ * cards then list it. Nothing that is free today may become one.
+ */
+export const PLAN_BENEFITS = ["ownLook"] as const;
+export type PlanBenefit = (typeof PLAN_BENEFITS)[number];
+
+/** The lowest plan with each benefit. A higher plan never gives less. */
+const BENEFIT_FROM: Record<PlanBenefit, GivenPlanId> = { ownLook: "pro" };
+
+export const lowestPlanWith = (benefit: PlanBenefit): GivenPlanId => BENEFIT_FROM[benefit];
+
+export function includesBenefit(plan: EffectivePlan, benefit: PlanBenefit): boolean {
+  return plan === "unlimited" || planRank(plan) >= planRank(BENEFIT_FROM[benefit]);
+}
+
+export function benefitsOf(plan: PlanId): PlanBenefit[] {
+  return PLAN_BENEFITS.filter((benefit) => includesBenefit(plan, benefit));
+}

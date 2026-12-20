@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  benefitsOf,
+  includesBenefit,
   PAST_DUE_GRACE_DAYS,
+  PLAN_BENEFITS,
   PLAN_IDS,
   planRank,
   planEndOfDay,
@@ -113,5 +116,24 @@ describe("planEndOfDay", () => {
       });
     expect(on("2026-12-31T23:59:59Z")).toBe("pro");
     expect(on("2027-01-01T00:00:00Z")).toBe("basic");
+  });
+});
+
+describe("benefits", () => {
+  it("gives the artist's own look to Pro and Max, not to Basic", () => {
+    expect(benefitsOf("basic")).toEqual([]);
+    expect(benefitsOf("pro")).toEqual(["ownLook"]);
+    expect(benefitsOf("max")).toEqual(["ownLook"]);
+  });
+
+  it("locks nothing on a server without plans", () => {
+    for (const benefit of PLAN_BENEFITS) expect(includesBenefit("unlimited", benefit)).toBe(true);
+  });
+
+  it("never gives a higher plan less", () => {
+    PLAN_IDS.slice(1).forEach((plan, index) => {
+      const lower = PLAN_IDS[index];
+      if (lower) expect(benefitsOf(plan)).toEqual(expect.arrayContaining(benefitsOf(lower)));
+    });
   });
 });

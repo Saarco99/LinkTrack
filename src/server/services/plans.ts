@@ -6,10 +6,12 @@ import {
   type PlanCatalog,
 } from "@/server/domain/plan-settings";
 import {
+  includesBenefit,
   PLAN_IDS,
   planStanding,
   resolvePlan,
   type EffectivePlan,
+  type PlanBenefit,
   type PlanGrant,
   type PlanId,
   type PlanStanding,
@@ -34,6 +36,16 @@ export async function effectivePlan(
   plansOn: boolean = plansEnabled(),
 ): Promise<EffectivePlan> {
   return resolvePlan({ ...(await getPlanInputs(workspaceId)), plansEnabled: plansOn, now });
+}
+
+/** Whether the workspace's plan gives this now. Always yes with plans off. */
+export async function hasBenefit(
+  workspaceId: string,
+  benefit: PlanBenefit,
+  now?: Date,
+  plansOn?: boolean,
+): Promise<boolean> {
+  return includesBenefit(await effectivePlan(workspaceId, now, plansOn), benefit);
 }
 
 /**

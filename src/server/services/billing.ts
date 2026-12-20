@@ -25,6 +25,7 @@ import {
   type PlanText,
   type PricedPlanId,
 } from "@/server/domain/plan-settings";
+import { benefitsOf } from "@/server/domain/plans";
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
 import {
   deleteSandboxSubscriptions,
@@ -114,7 +115,7 @@ export async function connectBilling(
   provider: BillingProvider | null = billingProvider(),
 ): Promise<ConnectBillingResult> {
   if (!provider) return { ok: false, code: "no_key" };
-  const t = await getTranslations("planSettings");
+  const [t, plans] = await Promise.all([getTranslations("planSettings"), getTranslations("plans")]);
   return db().transaction(async (tx): Promise<ConnectBillingResult> => {
     const lock = await tx.execute<{ locked: boolean }>(
       sql`select pg_try_advisory_xact_lock(hashtext(${CONNECT_LOCK})) as locked`,
@@ -162,6 +163,9 @@ export async function connectBilling(
           name: t(`product.${interval}`, { plan: name ?? input.ownText[plan].name }),
           description: t("product.description", {
             storage: byteSizeLabel(storageMb * 1024 * 1024),
+            benefits: benefitsOf(plan)
+              .map((benefit) => plans(`benefits.${benefit}`))
+              .join(". "),
             description: description ?? input.ownText[plan].description,
           }),
           amountMinor,

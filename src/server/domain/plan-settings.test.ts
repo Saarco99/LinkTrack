@@ -50,10 +50,11 @@ const errorsOf = (changes: Record<string, string | undefined>) => {
 
 describe("the defaults", () => {
   it("give 1, 10 and 50 GB, the app's own names and no price", () => {
+    const untouched = { name: null, description: null, price: { kind: "hidden" } };
     expect(shownPlans(DEFAULT_PLAN_CATALOG)).toEqual([
-      { id: "basic", name: null, description: null, storageMb: 1024, price: { kind: "hidden" } },
-      { id: "pro", name: null, description: null, storageMb: 10_240, price: { kind: "hidden" } },
-      { id: "max", name: null, description: null, storageMb: 51_200, price: { kind: "hidden" } },
+      { id: "basic", ...untouched, storageMb: 1024, benefits: [] },
+      { id: "pro", ...untouched, storageMb: 10_240, benefits: ["ownLook"] },
+      { id: "max", ...untouched, storageMb: 51_200, benefits: ["ownLook"] },
     ]);
   });
 

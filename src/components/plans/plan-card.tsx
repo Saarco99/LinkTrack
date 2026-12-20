@@ -40,6 +40,21 @@ export function PlanCard({
           {byteSizeLabel(plan.storageMb * MB)}
         </span>
       </div>
+      {plan.benefits.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">{t("benefitsLabel")}</span>
+          <ul className="flex flex-col gap-1 text-sm">
+            {plan.benefits.map((benefit) => (
+              <li key={benefit} className="flex gap-2">
+                <span aria-hidden className="text-primary">
+                  ▸
+                </span>
+                <span className="min-w-0">{t(`benefits.${benefit}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {children}
     </li>
   );

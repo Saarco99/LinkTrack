@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { DEFAULT_PLAN_STORAGE_MB, PLAN_IDS, type PlanId } from "./plans";
+import {
+  benefitsOf,
+  DEFAULT_PLAN_STORAGE_MB,
+  PLAN_IDS,
+  type PlanBenefit,
+  type PlanId,
+} from "./plans";
 
 /** The site uses one of these for every plan. */
 export const PLAN_CURRENCIES = ["USD", "EUR", "GBP", "ILS", "CAD", "AUD", "CHF", "JPY"] as const;
@@ -335,6 +341,8 @@ export interface ShownPlan {
   name: string | null;
   description: string | null;
   storageMb: number;
+  /** What it gives besides storage; the plans' own list, not a setting. */
+  benefits: PlanBenefit[];
   price: ShownPrice;
 }
 
@@ -356,7 +364,7 @@ export function shownPlans({ plans, currency, showPrices }: PlanCatalog): ShownP
         yearlyMinor: yearlyPriceMinor,
       };
     };
-    return { id, name, description, storageMb, price: price() };
+    return { id, name, description, storageMb, benefits: benefitsOf(id), price: price() };
   });
 }
 

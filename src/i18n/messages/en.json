@@ -514,13 +514,17 @@
   "plans": {
     "metaTitle": "Plans",
     "title": "Plans",
-    "intro": "Every plan gets every LinkTrack feature. The only difference today is how much room you have for the audio files you upload.",
+    "intro": "Sending, listening stats and everything else you need for your promos are on every plan. Paid plans give you more room for audio files, and your own colours and logo on your listening pages.",
     "soon": "Paid plans open soon",
     "cardSoon": "Opens soon",
     "soonNote": "Paid plans are not on sale yet, so there is nothing to buy. Create a free account and start sending.",
     "listLabel": "Plans",
     "storage": "Upload storage",
-    "storageHint": "For the WAV and MP3 files you upload, and your profile picture. SoundCloud and Dropbox links don’t use storage.",
+    "benefitsLabel": "Also included",
+    "benefits": {
+      "ownLook": "Your own colours and logo on your listening pages"
+    },
+    "storageHint": "For the WAV and MP3 files you upload, your profile picture and your logo. SoundCloud and Dropbox links don’t use storage.",
     "priceFree": "Free",
     "priceMonth": "{price} a month",
     "priceYear": "or {price} a year",
@@ -539,20 +543,20 @@
     "startFree": "Create a free account",
     "includedHeading": "Included on every plan",
     "included": [
-      "Every feature: private listening links, listening stats, campaigns, contacts, the Inbox check and the send-by-hand list.",
+      "Everything you need to send and follow a promo: private listening links, listening stats, campaigns, contacts, the Inbox check and the send-by-hand list.",
       "The same sending limits on every plan. They protect your inbox placement, so paying more never means sending faster.",
       "Nothing is ever sent without your approval."
     ],
     "comingHeading": "Coming later",
-    "coming": "Your own colours and logo on listening pages, and team seats. They will show here once they are ready.",
-    "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: you set the storage limit yourself.",
-    "saleNote": "Start free and move up when you need more room. You can cancel any time. Tax may be added when you pay, depending on your country.",
+    "coming": "Team seats. They will show here once they are ready.",
+    "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: nothing is locked, and you set the storage limit yourself.",
+    "saleNote": "Start free and move up when you need more room or want your own look. You can cancel any time. Tax may be added when you pay, depending on your country.",
     "choose": "Choose {plan}"
   },
   "planSettings": {
     "title": "Your plan",
     "current": "You are on {plan}",
-    "basicNote": "Every account starts on {basic}. It includes every LinkTrack feature.",
+    "basicNote": "Every account starts on {basic}. It has everything you need to send your promos and follow them.",
     "givenForever": "This plan was given to you. It has no end date.",
     "givenUntil": "This plan was given to you. It lasts until {date}, then you go back to {basic}. Your tracks stay.",
     "paidNote": "Thank you for supporting LinkTrack.",
@@ -586,7 +590,7 @@
     "product": {
       "monthly": "LinkTrack {plan}, monthly",
       "yearly": "LinkTrack {plan}, yearly",
-      "description": "{storage} of upload storage. {description}"
+      "description": "{storage} of upload storage. {benefits}. {description}"
     }
   },
   "common": {
@@ -3160,7 +3164,7 @@
     "profile": "the name on the record..",
     "email": "your outbox..",
     "security": "keep the vault locked..",
-    "plan": "room for your tracks..",
+    "plan": "room and looks..",
     "signIn": "back to the booth..",
     "signUp": "press start..",
     "twoFactor": "prove it’s you..",
@@ -3502,10 +3506,11 @@
         }
       },
       "sameHeading": "The same on every plan",
-      "same": "Every feature that exists today, how fast email goes out and how many messages an artist can send a day. Paying never means sending more.",
+      "same": "Everything an artist needs to send and follow promos, how fast email goes out and how many messages they can send a day. Paying never means sending more.",
+      "benefitsHeading": "Besides storage",
+      "benefits": "What else a plan gives is built into the app, so it is not a setting here. The plan cards list it for artists.",
       "unbuiltHeading": "Not built yet",
       "unbuilt": "These are ideas for paid plans. Nothing in the app gives or checks them, so they cannot be set here.",
-      "unbuiltBranding": "Your own colours and logo on listening pages",
       "unbuiltSeats": "Team seats",
       "errors": {
         "name_required": "Write a name.",

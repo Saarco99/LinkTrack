@@ -67,6 +67,12 @@ export default async function AdminPlansPage() {
 
       <PaymentsSection />
 
+      <section aria-labelledby="benefits-heading" className="flex max-w-prose flex-col gap-2">
+        <h3 id="benefits-heading" className="font-pixel text-base">
+          {t("benefitsHeading")}
+        </h3>
+        <p className="text-sm text-muted-foreground">{t("benefits")}</p>
+      </section>
       <section aria-labelledby="same-heading" className="flex max-w-prose flex-col gap-2">
         <h3 id="same-heading" className="font-pixel text-base">
           {t("sameHeading")}
@@ -79,7 +85,6 @@ export default async function AdminPlansPage() {
         </h3>
         <p className="text-sm text-muted-foreground">{t("unbuilt")}</p>
         <ul className="list-disc ps-5 text-sm text-muted-foreground">
-          <li>{t("unbuiltBranding")}</li>
           <li>{t("unbuiltSeats")}</li>
         </ul>
       </section>
