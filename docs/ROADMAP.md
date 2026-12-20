@@ -42,6 +42,7 @@ Everything from the feature menu that exists in the code today.
 | 19 | Warm contacts | First-party data only |
 | 20 | Daily digest | Opt-in |
 | 21 | Genres and tags on contacts | |
+| new | Better list pages | Each list has its own page (paged, search, order), "Add to list" from the contacts screen, last campaign per list, start a campaign from a list. Built 2026-12-20 |
 | 22 | Duplicate finder | Merge or dismiss |
 | 26 | Campaign report | Funnel plus CSV |
 | 27 | Listening heat map | Track page and campaign results: parts heard and replayed, by number of people, from three listeners up. Built 2026-12-19 |
