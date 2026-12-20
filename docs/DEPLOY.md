@@ -108,6 +108,47 @@ New Google accounts follow the same sign-up rule as everyone else
 same email only when that email was confirmed in LinkTrack. An account with
 two-step sign-in must keep using its password and code.
 
+## 5a. Connect Gmail (optional, needs Google's review for the public)
+
+Lets artists connect their Gmail in Settings → Email with one button, instead
+of creating an app password. LinkTrack asks Google only for permission to
+**send** (the `gmail.send` scope) plus which address was connected; it can
+never read anyone's email. It uses the same Google client as section 5.
+
+1. Do section 5 first (the Google client and its ID and secret in `.env`).
+2. In Google Cloud, open **APIs & Services → Library**, search for
+   **Gmail API** and click **Enable**.
+3. In **Google Auth Platform → Data Access**, click **Add or remove scopes**,
+   tick `.../auth/gmail.send` ("Send email on your behalf"), and save. Do not
+   add `https://mail.google.com/` or any read scope.
+4. In **Clients**, open the web client and add a second authorized redirect
+   URI: `https://your-address/api/email/gmail/callback`.
+5. Add `GMAIL_CONNECT_ENABLED=true` to `.env` and run
+   `sudo ./scripts/server/update.sh`. The worker gets the Google client too,
+   because it sends the emails.
+6. **Before the public can use it, Google must verify the app.** `gmail.send`
+   is a *sensitive* scope. In **Google Auth Platform → Verification Center**,
+   submit the app: Google asks for the home page and privacy policy (step 1 of
+   section 5), a short screen recording of Connect Gmail from start to finish,
+   and a sentence on why LinkTrack needs to send (it sends the promos the artist
+   approved, from the artist's own address). Review takes days to weeks.
+7. **Until then:** while the app is in **Testing** (Audience page), only the
+   Google accounts listed under **Test users** (up to 100) can connect, and
+   their connection **stops working after 7 days**; they then see "Connect
+   Gmail again". If you publish without verification, artists see Google's
+   "Google hasn't verified this app" warning, and at most 100 people can
+   connect. Anyone who connected during Testing must connect again after the
+   app is published.
+
+If Google withdraws the permission (the artist removed it in their Google
+Account, changed their password, or 7 days ran out in Testing), sending from
+that account pauses and Settings → Email shows "Connect Gmail again". Emails
+waiting to go out stay queued. Replies are only spotted when the artist also
+adds an app password on the same screen; otherwise they mark replies by hand.
+
+Turning `GMAIL_CONNECT_ENABLED` off hides the button; already connected
+accounts keep sending as long as the Google client is set.
+
 ## Change the web address
 
 To move a running site, for example from a free test address to your own domain:
