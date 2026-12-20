@@ -67,6 +67,9 @@ export const envSchema = z
     // Optional, for the admin health screen: the file scripts/server/backup.sh
     // touches after each backup, and the running code's version.
     BACKUP_STATUS_FILE: z.string().optional(),
+    // Optional, for the worker: where it asks whether the web app still answers,
+    // so it can email the site admins when it does not (docker-compose.yml).
+    WEB_HEALTH_URL: z.url({ protocol: /^https?$/ }).optional(),
     APP_VERSION: oneLine.optional(),
     // The instance's own mailbox for account emails (address confirmation,
     // password reset). Optional: without a host, those features stay off.

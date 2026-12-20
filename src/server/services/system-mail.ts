@@ -15,7 +15,8 @@ import type {
 const log = logger.child({ component: "system-mail" });
 
 /**
- * The instance's own mailbox, used for account emails and artist digests.
+ * The instance's own mailbox, used for account emails, artist digests and
+ * server alerts to the site admins.
  * Artists' promos never go through it: they leave from each artist's own
  * account. Null when the instance has none.
  */
@@ -56,7 +57,8 @@ export interface DailyDigestEmail {
   replies: number;
 }
 
-export type SystemEmailKind = AccountEmail["kind"] | "dailyDigest" | "ticketAnswered";
+export type SystemEmailKind =
+  AccountEmail["kind"] | "dailyDigest" | "ticketAnswered" | "serverAlert";
 
 const LOG_SUBJECT: Record<SystemEmailKind, string> = {
   verify: "account email",
@@ -64,6 +66,7 @@ const LOG_SUBJECT: Record<SystemEmailKind, string> = {
   existingAccount: "account email",
   dailyDigest: "daily digest email",
   ticketAnswered: "ticket answer email",
+  serverAlert: "server alert email",
 };
 
 /** Plain text, like the promos: no HTML, images or tracking. */

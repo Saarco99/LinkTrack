@@ -2657,6 +2657,49 @@
     "replies": "Replies: {count}",
     "footer": "This is your daily LinkTrack digest. You can turn it off in Email settings."
   },
+  "serverAlerts": {
+    "greeting": "Hi {name},",
+    "onlyOnce": "You get this email once. The next one comes when the problem is over.",
+    "onlyOnceAgain": "This problem was fixed less than a day ago and is back. To keep your inbox quiet, the next email comes after a whole day without it.",
+    "moreHelp": "If that does not help, the guide docs/DEPLOY.md has a part called “When you get an alert”.",
+    "footer": "See how the server is doing, or turn these emails off: {url}",
+    "backup": {
+      "subject": "LinkTrack: the nightly backup is missing",
+      "what": "The last backup of your LinkTrack server finished on {when}. There should be a new one every night. If the server broke now, everything newer than that backup would be lost.",
+      "whatNever": "Your LinkTrack server has not finished a backup yet. There should be a new one every night. If the server broke now, everything on it would be lost.",
+      "todo": "What to do: make a backup now. If it stops, its last lines say why. On the server, run:\n\ncd ~/LinkTrack\nsudo ./scripts/server/backup.sh",
+      "fixedSubject": "LinkTrack: backups work again",
+      "fixed": "A new backup of your LinkTrack server has finished. You do not need to do anything."
+    },
+    "disk": {
+      "subject": "LinkTrack: the disk is almost full",
+      "what": "The disk of your LinkTrack server is almost full: {free} free of {total}. When nothing is left, the whole site stops.",
+      "todo": "What to do: remove the files that old updates left behind. This is safe, only the next update takes longer. On the server, run:\n\nsudo docker builder prune -af",
+      "fixedSubject": "LinkTrack: the disk has room again",
+      "fixed": "The disk of your LinkTrack server has enough free space again. You do not need to do anything."
+    },
+    "sending": {
+      "subject": "LinkTrack: emails are not going out",
+      "stopped": "The part of your LinkTrack server that sends emails has stopped. It was last seen on {when}. The website still opens, but approved emails wait and new replies do not show up.",
+      "stoppedNever": "The part of your LinkTrack server that sends emails has never started. The website opens, but approved emails wait and new replies do not show up.",
+      "stuck": "The part of your LinkTrack server that sends emails is running, but it is stuck. Emails have been waiting since {when}.",
+      "todo": "What to do: restart it. Nothing is lost, and waiting emails go out after that. On the server, run:\n\ncd ~/LinkTrack\nsudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml restart worker",
+      "fixedSubject": "LinkTrack: emails go out again",
+      "fixed": "Your LinkTrack server sends emails again, and the waiting ones go out now. You do not need to do anything."
+    },
+    "website": {
+      "subject": "LinkTrack: the website does not open",
+      "what": "The website of your LinkTrack server has not answered since {when}. Artists cannot sign in, and listening links do not open.",
+      "todo": "What to do: restart it. On the server, run:\n\ncd ~/LinkTrack\nsudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml restart web",
+      "fixedSubject": "LinkTrack: the website opens again",
+      "fixed": "The website of your LinkTrack server answers again, and listening links open. You do not need to do anything."
+    },
+    "test": {
+      "subject": "LinkTrack: this is a test alert",
+      "what": "This is the test you asked for. Nothing is wrong with your LinkTrack server.",
+      "todo": "A real alert looks like this one. If you found it in spam, mark it as not spam, so you do not miss a real one."
+    }
+  },
   "deliverability": {
     "title": "Inbox check",
     "disclaimer": "Known signals only. Gmail and other providers keep their rules private, so this is not a guarantee of inbox placement.",
@@ -3266,6 +3309,7 @@
       "databaseDetail": "{size}, answered in {ms} ms.",
       "migrationsDetail": "{count, plural, one {# update applied.} other {# updates applied.}}",
       "workerDetail": "Last check-in {when}.",
+      "workerLate": "Last check-in {when}. Emails have been waiting since {since}.",
       "jobsFailedDetail": "{count, plural, =0 {None in the last 24 hours.} one {# in the last 24 hours.} other {# in the last 24 hours.}}",
       "diskDetail": "{free} free of {total}. Plans can promise more storage than the disk holds, so add space before this fills up.",
       "diskUnknown": "The uploads disk could not be read.",
@@ -3275,7 +3319,35 @@
       "backupDetail": "Finished {when}.",
       "versionDetail": "Running {version}.",
       "never": "never",
-      "countsOnly": "Counts only: the admin area never shows artists' contacts, messages or tracks."
+      "countsOnly": "Counts only: the admin area never shows artists' contacts, messages or tracks.",
+      "alerts": {
+        "heading": "Email me when something breaks",
+        "on": "On",
+        "off": "Off",
+        "what": "You get one email when a problem starts, and one when it is over:",
+        "kinds": {
+          "backup": "the nightly backup is missing",
+          "disk": "the disk is almost full",
+          "sending": "emails are not going out",
+          "website": "the website does not answer"
+        },
+        "limit": "If the whole server is down, it cannot email you. The guide docs/DEPLOY.md shows a free way to hear about that too.",
+        "noMailer": "This server has no mailbox to send from, so it cannot email you. The guide docs/DEPLOY.md shows how to add one, under “Account emails”.",
+        "to": "They go to {email}.",
+        "turnedOff": "You turned them off, so nothing goes to {email}.",
+        "others": "Also sent to: {emails}.",
+        "unconfirmed": "You do not get them yet, because {email} is not confirmed. Sign out and sign in again, and LinkTrack emails you a link to confirm it.",
+        "turnOn": "Turn on",
+        "turnOff": "Turn off",
+        "test": "Send me a test alert",
+        "testSent": "Sent to {email}. Look in your inbox, and in spam.",
+        "errors": {
+          "no_mailer": "This server has no mailbox to send from.",
+          "not_confirmed": "Your email address is not confirmed yet, so nothing can be sent to it.",
+          "too_many": "That was enough tests for now. Try again in an hour.",
+          "not_sent": "The email could not be sent. Check the SYSTEM_SMTP lines in the server’s settings file, .env."
+        }
+      }
     },
     "users": {
       "heading": "Users",

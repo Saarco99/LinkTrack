@@ -16,20 +16,32 @@ export function accountEmailRecipientHash(address: string): string {
   return blindIndex("account-email", address.trim().toLowerCase());
 }
 
+/** Test alerts an admin may send themselves per hour: enough to fix a mailer. */
+export const TEST_ALERTS_PER_ADMIN = 5;
+
+/** Counted apart from account emails, so testing never blocks a password reset. */
+export function takeTestAlertAllowance(userId: string): Promise<boolean> {
+  return takeAllowance(`test-alert:${userId}`, TEST_ALERTS_PER_ADMIN);
+}
+
 /**
  * Counts one more account email for the address and tells whether it may go
  * out. Expired windows are deleted first, so an address whose window has
  * passed starts again at one.
  */
-export async function takeAccountEmailAllowance(address: string): Promise<boolean> {
-  const { max, windowSeconds } = ACCOUNT_EMAILS_PER_ADDRESS;
+export function takeAccountEmailAllowance(address: string): Promise<boolean> {
+  return takeAllowance(address, ACCOUNT_EMAILS_PER_ADDRESS.max);
+}
+
+async function takeAllowance(recipient: string, max: number): Promise<boolean> {
+  const { windowSeconds } = ACCOUNT_EMAILS_PER_ADDRESS;
   const windowStartedBefore = sql`now() - make_interval(secs => ${windowSeconds})`;
   await db()
     .delete(accountEmailLimit)
     .where(lt(accountEmailLimit.windowStart, windowStartedBefore));
   const [row] = await db()
     .insert(accountEmailLimit)
-    .values({ recipientHash: accountEmailRecipientHash(address) })
+    .values({ recipientHash: accountEmailRecipientHash(recipient) })
     .onConflictDoUpdate({
       target: accountEmailLimit.recipientHash,
       set: { count: sql`${accountEmailLimit.count} + 1` },

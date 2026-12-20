@@ -2,6 +2,7 @@ import { EnvError, env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { allowSlowUploads } from "@/lib/request-timeout";
 import { startMarkedCopyCleanUp } from "@/server/services/marked-copies-clean-up";
+import { startServerAlertChecks } from "@/server/services/server-alerts";
 
 try {
   env();
@@ -19,3 +20,6 @@ startMarkedCopyCleanUp();
 
 // Before the first request: a large file from a slow connection takes long.
 allowSlowUploads();
+
+// Here and not in the worker, which cannot report that it stopped itself.
+startServerAlertChecks();

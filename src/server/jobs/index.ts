@@ -8,6 +8,7 @@ import { fillContactPictures } from "@/server/services/contact-pictures";
 import { sendDailyDigests } from "@/server/services/daily-digest";
 import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
+import { checkServerAlerts, readWebsite } from "@/server/services/server-alerts";
 import { makeStreamCopies, removeLeftoverEncodings } from "@/server/services/stream-copies";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
 import { systemMailEnabled } from "@/server/services/system-mail";
@@ -54,6 +55,7 @@ import {
   FOLLOW_UP_DRAFT_SCHEDULE,
   runFollowUpDraftSweep,
 } from "./follow-ups";
+import { WEBSITE_CHECK_QUEUE, WEBSITE_CHECK_SCHEDULE } from "./website-check";
 
 export interface JobDeps {
   pingDatabase: HealthCheckDeps["pingDatabase"];
@@ -75,6 +77,10 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     });
   });
   await boss.send(HEALTH_QUEUE, { trigger: "startup" } satisfies HealthJobData);
+
+  await boss.createQueue(WEBSITE_CHECK_QUEUE);
+  await boss.schedule(WEBSITE_CHECK_QUEUE, WEBSITE_CHECK_SCHEDULE, {});
+  await boss.work(WEBSITE_CHECK_QUEUE, () => checkServerAlerts(new Date(), () => readWebsite()));
 
   await registerEmailJobs(boss, deps.logger);
   await boss.createQueue(FOLLOW_UP_DRAFT_QUEUE);

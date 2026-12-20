@@ -10,9 +10,12 @@ function byAge(last: Date | null, now: Date, okWithin: number, warnWithin: numbe
   return age <= warnWithin ? "warn" : "bad";
 }
 
+// "bad" is also when the site admins get an email (server-alerts.ts), so the
+// screen and the email never disagree.
+
 /** Plans can promise more storage than the disk holds, so the admin is warned early. */
 export function diskStatus(usedRatio: number): HealthStatus {
-  if (usedRatio >= 0.95) return "bad";
+  if (usedRatio >= 0.9) return "bad";
   return usedRatio >= 0.8 ? "warn" : "ok";
 }
 
@@ -21,7 +24,25 @@ export function workerStatus(lastHeartbeat: Date | null, now: Date): HealthStatu
   return byAge(lastHeartbeat, now, 10 * MINUTE, 30 * MINUTE);
 }
 
-/** Backups run nightly; a little slack for a slow night, then one missed night warns. */
+export interface SendingState {
+  /** When the worker last finished its health job, or null when it never has. */
+  lastHeartbeat: Date | null;
+  /** The last moment its email jobs were on time, or null when it had none yet. */
+  onTimeAt: Date | null;
+}
+
+/**
+ * The worker can be alive and still not send: its queue is stuck, or the job
+ * that looks for waiting emails keeps failing.
+ */
+export function sendingStatus(state: SendingState, now: Date): HealthStatus {
+  const alive = workerStatus(state.lastHeartbeat, now);
+  if (alive === "bad" || state.onTimeAt === null) return alive;
+  const queue = workerStatus(state.onTimeAt, now);
+  return queue === "ok" ? alive : queue;
+}
+
+/** Backups run nightly; a little slack for a slow night, then one missed night is bad. */
 export function backupStatus(newest: Date | null, now: Date): HealthStatus {
-  return byAge(newest, now, 26 * HOUR, 50 * HOUR);
+  return byAge(newest, now, 26 * HOUR, 30 * HOUR);
 }

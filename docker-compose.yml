@@ -105,6 +105,9 @@ services:
       <<: [*app-env, *system-mail-env, *google-env]
       # The worker makes the lighter MP3 copies of uploaded WAV files.
       UPLOADS_DIR: /app/data/uploads
+      # Where it asks whether the web app answers, to email the site admins
+      # when it does not.
+      WEB_HEALTH_URL: http://web:3000/api/health
     volumes:
       - uploads:/app/data/uploads
     depends_on:
