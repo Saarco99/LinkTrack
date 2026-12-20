@@ -60,7 +60,7 @@ export function GmailConnectCard({ defaultName }: { defaultName: string }) {
         <Button
           type="submit"
           size="lg"
-          disabled={pending}
+          pending={pending}
           className="w-full sm:w-auto sm:self-start"
         >
           {pending ? t("connecting") : t("connect")}
@@ -78,7 +78,7 @@ export function GmailReconnectButton({ fromName }: { fromName: string }) {
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
       <input type="hidden" name="fromName" value={fromName} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? t("connecting") : t("reconnect")}
       </Button>
       <FormError message={formError ? t(`errors.${formError}`) : null} />
@@ -108,7 +108,7 @@ export function GmailRepliesForm({ repliesOn }: { repliesOn: boolean }) {
       <form action={formAction} className="flex flex-col items-start gap-2">
         <p className="text-sm">{t("on")}</p>
         <input type="hidden" name="intent" value="off" />
-        <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+        <Button type="submit" variant="ghost" size="sm" pending={pending}>
           {pending ? t("saving") : t("turnOff")}
         </Button>
         <FormError message={formError ? t(`errors.${formError}`) : null} />
@@ -145,7 +145,7 @@ export function GmailRepliesForm({ repliesOn }: { repliesOn: boolean }) {
           maxLength={500}
           error={fieldError ? t(`errors.${fieldError}`) : undefined}
         />
-        <Button type="submit" variant="outline" disabled={pending} className="self-start">
+        <Button type="submit" variant="outline" pending={pending} className="self-start">
           {pending ? t("saving") : t("save")}
         </Button>
       </form>
@@ -160,7 +160,7 @@ export function GmailDisconnectButton() {
   const [state, formAction, pending] = useActionState(disconnectGmailAction, idleDisconnect);
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" pending={pending}>
         {pending ? t("working") : t("button")}
       </Button>
       <p className="text-xs text-muted-foreground">{t("hint")}</p>

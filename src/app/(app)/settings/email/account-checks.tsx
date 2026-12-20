@@ -33,7 +33,7 @@ export function AccountChecks({
     <div className="flex flex-col gap-4">
       {connectionTest ? (
         <form action={checkAction} className="flex flex-col items-start gap-2">
-          <Button type="submit" variant="outline" disabled={checking}>
+          <Button type="submit" variant="outline" pending={checking}>
             {checking ? t("testing") : t("test")}
           </Button>
           <div role="status" className="text-sm">
