@@ -60,6 +60,7 @@ Also built outside the menu:
 - Google sign-in;
 - reusable message templates and "Copy" on every campaign (built 2026-12-19);
 - email confirmation and password reset;
+- the leak finder in the side menu, and on Home on phones (built 2026-12-19);
 - sample data for new artists: "See it with sample data" on Home fills an
   empty workspace with a made-up track, eight made-up people and a finished
   campaign, and one click removes it (built 2026-12-19);
@@ -92,21 +93,19 @@ Also built outside the menu:
 Do these before inviting artists to rely on the hosted site. Items marked
 **(you)** need the maintainer; the rest can be built.
 
-1. **Security headers on the live site:** HSTS, `X-Content-Type-Options`,
-   `Referrer-Policy`, framing protection, then a Content Security Policy in
-   report-only mode first. In `deploy/Caddyfile` and the app. *About half a
-   day.* (Security assessment, findings 1 and 2.)
-2. **Check two server settings (you, 2 minutes):** `APP_URL` starts with
-   `https://`, and port 3000 is closed on the VM firewall.
-3. **Fix the Google sign-in redirect (you, 2 minutes):** set
-   `https://link-track.duckdns.org/api/auth/callback/google` in Google Cloud.
-4. **Own domain and mail (you):**
-   - buy a domain;
+1. **Content Security Policy for the app pages:** listening pages and shared
+   reports have a strict one; the rest of the app has none yet. Start in
+   report-only mode. HSTS, `X-Content-Type-Options`, `Referrer-Policy` and
+   framing protection are done (2026-12-18). (Security assessment, findings
+   1 and 2.)
+2. **Check two server settings (you, 2 minutes):** `APP_URL` is
+   `https://linktrack.app`, and port 3000 is closed on the VM firewall.
+3. **Check the Google sign-in redirect (you, 2 minutes):** Google Cloud must
+   list `https://linktrack.app/api/auth/callback/google`.
+4. **Mail for the domain (you):** the site runs at linktrack.app, so the
+   domain is done. Still to do:
    - choose the account-email sender;
    - publish SPF, DKIM and DMARC.
-
-   The free duckdns.org name hurts email delivery. Paid label lists also
-   need the domain.
 5. **License, name and contacts (you):**
    - choose the license;
    - check the name and trademarks;
@@ -114,7 +113,9 @@ Do these before inviting artists to rely on the hosted site. Items marked
 
    These are in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 6. **Terms, privacy, refunds and acceptable use.**
-   - Drafted as part of the plans work; the maintainer approves them.
+   - Templates for terms, privacy and refunds are in the admin area. The
+     maintainer edits and publishes them; nothing is published by itself.
+   - There is no template for acceptable use yet.
    - Have a lawyer review them before taking money.
    - The hosted privacy notice must explain who handles artists' data.
 7. **Off-server backups and a restore drill:**
@@ -125,12 +126,9 @@ Do these before inviting artists to rely on the hosted site. Items marked
    - an uptime check, plus an email when backups go stale, the disk fills
      or the worker stops;
    - the admin health screen shows these, but someone has to look.
-9. **Out-of-date text:**
-   - WHY_LINKTRACK.md still calls the send queue and reports "planned";
-   - FEATURE_IDEAS.md checkboxes don't match the code (this roadmap
-     replaces them as the status record).
-10. **Copilot's security fixes:** headers on app pages and HSTS (done,
-    2026-12-18).
+9. **Out-of-date text:** done 2026-12-19. WHY_LINKTRACK.md, the
+   FEATURE_IDEAS.md checkboxes, the guide and the features page match what
+   is built.
 
 ## 5. Next: after a small pilot
 
@@ -139,7 +137,7 @@ from these with the pilot's feedback.
 
 | # | Feature | Why | Effort |
 |---|---|---|---|
-| new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs the domain and a sending service | L |
+| new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs a sending service | L |
 | new | Object storage for uploads | Needed once plans promise more storage than the disk holds | M |
 | new | Stronger leak finder engine | Since 2026-12-20 the mark sits in a few short windows of the quieter parts, and is found in whole tracks and usually in half of one; the maintainer accepts that only whole tracks over 2:30 are covered. Improve finding clips, pieces that were sped up or pitched, and re-recorded audio, without making the mark louder or longer | M–L |
 

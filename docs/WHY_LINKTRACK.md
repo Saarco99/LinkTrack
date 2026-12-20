@@ -36,12 +36,16 @@ Each recipient gets their own private listening page. LinkTrack records, for tha
 
 That turns "I sent it to 80 people" into "12 listened to the end, 5 will play it, 3 replied."
 
+Once three people have listened, a heat map of the track shows which parts people heard and which they played again.
+
+You can also keep a list of the radio shows, sets and charts that played the track, and share a read-only report with a label or the press. LinkTrack never guesses a play: you add each one. Names and quotes appear only for people who agreed to be credited.
+
 ### 3. Your unreleased music stays under your control
 
 - Every link is unguessable, belongs to one person, expires, and can be turned off at any time.
 - Downloads are off by default. You can allow them per person, or only after they leave feedback.
 - Play limits cap how often a link can be played.
-- Downloaded files carry the right artist and title tags.
+- Downloaded files carry the right artist and title tags, and stay in the original format. Listeners of a WAV hear a 320 kbps MP3 copy.
 - No third-party trackers run on the listening page, and audio links never appear in logs.
 
 ### 4. It respects the people you send to
@@ -58,6 +62,11 @@ This protects your reputation with the people who matter most to your career.
 - A guided Gmail, iCloud or Yahoo setup.
 - A waveform player for your WAV and MP3 files.
 - Fill in a track from its SoundCloud link.
+- A message editor with coloured tags and a live preview of what each person gets.
+- Message templates, and a Copy button that starts a new campaign from an old one.
+- Emails that arrive in each person's morning, when you turn it on and know their time zone.
+- EPs and albums: 2 to 20 of your tracks behind one private link, with results for each track.
+- Sample data, to look around before adding a track.
 - Contact lists and saved "one-click" sends.
 - Warm contacts: people who listen to the end show up first next time.
 - A duplicate finder.
@@ -67,7 +76,6 @@ This protects your reputation with the people who matter most to your career.
 
 - **No DJ pool.** LinkTrack doesn't give you contacts. It helps you reach the ones you have. Sharing DJs between friends is being reconsidered (see the [roadmap](ROADMAP.md)).
 - **No direct DJ-software integration** such as rekordbox. That needs partner deals.
-- **No report to share with others yet.** The Sent page shows your own results; a shareable support log is on the [roadmap](ROADMAP.md).
 
 ## In one sentence
 
