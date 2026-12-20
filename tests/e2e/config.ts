@@ -35,6 +35,11 @@ const mailDatabase = new URL(E2E_DATABASE_URL);
 mailDatabase.pathname = mailDatabase.pathname.replace(/_e2e$/, "_mail_e2e");
 export const E2E_MAIL_DATABASE_URL = mailDatabase.toString();
 
+// A fake Google for the Connect Gmail spec (tests/support/fake-google.ts). The
+// second instance sends every Google request there, so no test reaches Google.
+export const E2E_FAKE_GOOGLE_PORT = E2E_PORT + 2;
+export const E2E_FAKE_GOOGLE_URL = `http://127.0.0.1:${E2E_FAKE_GOOGLE_PORT}`;
+
 // A pretend payment company for the billing spec, on this machine only. The
 // spec starts it; the second instance is told its address.
 export const E2E_FAKE_POLAR_PORT = E2E_PORT + 3;

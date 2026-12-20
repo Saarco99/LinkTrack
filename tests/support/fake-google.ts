@@ -19,6 +19,8 @@ export interface FakeGoogleOptions {
   grantSend: boolean;
   /** Answer the next sends with this status and body instead of accepting them. */
   sendFailures: { status: number; body: unknown }[];
+  /** Answer revoke requests with a 503, as when Google is down. */
+  revokeFails: boolean;
 }
 
 export interface FakeGoogle {
@@ -66,6 +68,7 @@ export async function startFakeGoogle(
     consent: "allow",
     grantSend: true,
     sendFailures: [],
+    revokeFails: false,
     ...initial,
   };
   const codes = new Map<string, { challenge: string; email: string; grantSend: boolean }>();
@@ -145,6 +148,7 @@ export async function startFakeGoogle(
       return json(response, 200, { access_token: accessToken, expires_in: 3599 });
     }
     if (url.pathname === "/revoke") {
+      if (options.revokeFails) return json(response, 503, {});
       const token = new URLSearchParams(body).get("token") ?? "";
       revoked.add(accessTokens.get(token) ?? token);
       fake.revoked.push(token);

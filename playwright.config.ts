@@ -9,6 +9,7 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 const {
   E2E_AUTH_SECRET,
   E2E_BASE_URL,
+  E2E_FAKE_GOOGLE_URL,
   E2E_DATABASE_URL,
   E2E_ENCRYPTION_KEY,
   E2E_FAKE_POLAR_URL,
@@ -19,15 +20,18 @@ const {
   E2E_UPLOADS_DIR,
 } = await import("./tests/e2e/config");
 const { MAILPIT_SMTP_HOST, MAILPIT_SMTP_PORT } = await import("./tests/support/mailpit");
+const { FAKE_GOOGLE_CLIENT_ID, FAKE_GOOGLE_CLIENT_SECRET } =
+  await import("./tests/support/fake-google");
 
 // Point the suite at an instance that is already running, such as a fresh
 // `docker compose up`. Its database must be empty: the suite signs up the owner.
 const external = process.env.E2E_EXTERNAL_BASE_URL;
 
 // These specs need the second instance: one with a mailer and with plans on,
-// and without the programs that mark downloads. They run only against the instances this
-// config starts.
-const SECOND_INSTANCE_SPECS = /(?:account-emails|billing|plans|without-marks)\.spec\.ts/;
+// Connect Gmail on against a fake Google, and without the programs that mark
+// downloads. They run only against the instances this config starts.
+const SECOND_INSTANCE_SPECS =
+  /(?:account-emails|billing|plans|without-marks|gmail-connect)\.spec\.ts/;
 
 // Stand-ins for audiowmark and LAME, found like the real ones.
 const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));
@@ -55,6 +59,12 @@ const serverEnv = {
   POLAR_ACCESS_TOKEN: "",
   POLAR_SANDBOX: "",
   POLAR_FAKE_URL: "",
+  // Likewise a real Google client: Connect Gmail and Google sign-in stay off,
+  // except on the second instance, which talks to a fake Google.
+  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_SECRET: "",
+  GMAIL_CONNECT_ENABLED: "false",
+  GMAIL_CONNECT_FAKE_GOOGLE_URL: "",
 };
 
 export default defineConfig({
@@ -105,6 +115,10 @@ export default defineConfig({
                 SYSTEM_SMTP_USERNAME: "accounts@example.com",
                 SYSTEM_SMTP_PASSWORD: "mailpit-accepts-any-password",
                 SYSTEM_MAIL_FROM: "accounts@example.com",
+                GOOGLE_CLIENT_ID: FAKE_GOOGLE_CLIENT_ID,
+                GOOGLE_CLIENT_SECRET: FAKE_GOOGLE_CLIENT_SECRET,
+                GMAIL_CONNECT_ENABLED: "true",
+                GMAIL_CONNECT_FAKE_GOOGLE_URL: E2E_FAKE_GOOGLE_URL,
               },
             },
           },
