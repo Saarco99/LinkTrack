@@ -3,6 +3,7 @@ import { and, count, eq, gte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistPicture,
+  listeningLook,
   message,
   session,
   suppression,
@@ -82,6 +83,9 @@ export async function adminOverview(now: Date): Promise<AdminOverview> {
   const [pictures] = await db()
     .select({ total: sql<string>`coalesce(sum(${artistPicture.sizeBytes}), 0)::bigint` })
     .from(artistPicture);
+  const [logos] = await db()
+    .select({ total: sql<string>`coalesce(sum(${listeningLook.logoSizeBytes}), 0)::bigint` })
+    .from(listeningLook);
 
   return {
     signUps7d,
@@ -92,6 +96,7 @@ export async function adminOverview(now: Date): Promise<AdminOverview> {
     bounced7d,
     complaints7d: optOuts?.complaints ?? 0,
     optOuts7d: optOuts?.optOuts ?? 0,
-    uploadsBytes: Number(audio?.total ?? 0) + Number(pictures?.total ?? 0),
+    uploadsBytes:
+      Number(audio?.total ?? 0) + Number(pictures?.total ?? 0) + Number(logos?.total ?? 0),
   };
 }

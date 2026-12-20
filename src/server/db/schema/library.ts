@@ -16,6 +16,9 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { HexColor } from "../../domain/color";
+import { LOGO_TONES } from "../../domain/listening-logo";
+import { LOOK_BACKGROUNDS } from "../../domain/listening-look";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { workspace } from "./workspace";
 
@@ -66,6 +69,51 @@ export const artistPicture = pgTable(
       sql`${table.contentType} in ('image/webp', 'image/jpeg')`,
     ),
     check("artist_picture_size_check", sql`${table.sizeBytes} > 0`),
+  ],
+);
+
+export const lookBackground = pgEnum("look_background", LOOK_BACKGROUNDS);
+export const logoTone = pgEnum("logo_tone", LOGO_TONES);
+
+/**
+ * The artist's own look for their listening pages, one per workspace. It stays
+ * here when the plan that shows it ends, and comes back with the plan. The
+ * logo is all there or not at all; its `publicId` works like the picture's.
+ */
+export const listeningLook = pgTable(
+  "listening_look",
+  {
+    workspaceId: uuid()
+      .primaryKey()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    accent: text().$type<HexColor>().notNull(),
+    background: lookBackground().notNull(),
+    logoPublicId: text(),
+    logoStorageKey: text(),
+    logoContentType: text(),
+    logoSizeBytes: integer(),
+    logoWidth: integer(),
+    logoHeight: integer(),
+    logoTone: logoTone(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("listening_look_logo_public_id_key").on(table.logoPublicId),
+    unique("listening_look_logo_storage_key_key").on(table.logoStorageKey),
+    // The accent ends up in a page's CSS, so nothing but a colour is ever stored.
+    check("listening_look_accent_check", sql`${table.accent} ~ '^#[0-9a-f]{6}$'`),
+    check(
+      "listening_look_logo_complete_check",
+      sql`num_nonnulls(${table.logoPublicId}, ${table.logoStorageKey}, ${table.logoContentType}, ${table.logoSizeBytes}, ${table.logoWidth}, ${table.logoHeight}, ${table.logoTone}) in (0, 7)`,
+    ),
+    check(
+      "listening_look_logo_content_type_check",
+      sql`${table.logoContentType} in ('image/webp', 'image/png')`,
+    ),
+    check(
+      "listening_look_logo_size_check",
+      sql`${table.logoSizeBytes} > 0 and ${table.logoWidth} > 0 and ${table.logoHeight} > 0`,
+    ),
   ],
 );
 

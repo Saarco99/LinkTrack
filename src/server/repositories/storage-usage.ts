@@ -1,10 +1,10 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { artistPicture, trackAudio } from "@/server/db/schema";
+import { artistPicture, listeningLook, trackAudio } from "@/server/db/schema";
 import type { Executor } from "./messages";
 
-/** Bytes of every file the workspace has stored: track audio and profile pictures. */
+/** Bytes of every file the workspace has stored: track audio, profile pictures and logos. */
 export async function workspaceUploadBytes(
   workspaceId: string,
   executor: Executor = db(),
@@ -17,7 +17,11 @@ export async function workspaceUploadBytes(
     .select({ total: sql<string>`coalesce(sum(${artistPicture.sizeBytes}), 0)::bigint` })
     .from(artistPicture)
     .where(eq(artistPicture.workspaceId, workspaceId));
-  return Number(audio?.total ?? 0) + Number(pictures?.total ?? 0);
+  const [logos] = await executor
+    .select({ total: sql<string>`coalesce(sum(${listeningLook.logoSizeBytes}), 0)::bigint` })
+    .from(listeningLook)
+    .where(eq(listeningLook.workspaceId, workspaceId));
+  return Number(audio?.total ?? 0) + Number(pictures?.total ?? 0) + Number(logos?.total ?? 0);
 }
 
 /** Workspaces that store more than this many bytes, across the site, for the admin area. */
@@ -31,6 +35,14 @@ export async function listWorkspacesAbove(
       db()
         .select({ workspaceId: artistPicture.workspaceId, sizeBytes: artistPicture.sizeBytes })
         .from(artistPicture),
+    )
+    .unionAll(
+      db()
+        .select({
+          workspaceId: listeningLook.workspaceId,
+          sizeBytes: sql<number>`coalesce(${listeningLook.logoSizeBytes}, 0)`,
+        })
+        .from(listeningLook),
     )
     .as("files");
   const total = sql<string>`sum(${files.sizeBytes})`;

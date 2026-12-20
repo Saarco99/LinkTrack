@@ -19,6 +19,7 @@ import {
   downloadMark,
   feedback,
   listenEvent,
+  listeningLook,
   listenLink,
   listenLinkToken,
   listenLinkTrack,
@@ -154,6 +155,18 @@ export async function createFullTree(workspaceId: string) {
     storageKey: `${workspaceId}/${randomUUID()}.webp`,
     contentType: "image/webp",
     sizeBytes: 1024,
+  });
+  await database.insert(listeningLook).values({
+    workspaceId,
+    accent: "#5ad1ff",
+    background: "night",
+    logoPublicId: randomBytes(16).toString("base64url"),
+    logoStorageKey: `${workspaceId}/${randomUUID()}.png`,
+    logoContentType: "image/png",
+    logoSizeBytes: 1024,
+    logoWidth: 320,
+    logoHeight: 96,
+    logoTone: "light",
   });
   await database
     .insert(digestDelivery)

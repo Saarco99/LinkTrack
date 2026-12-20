@@ -4,6 +4,7 @@ import { db } from "@/server/db/client";
 import {
   adminAuditEvent,
   artistPicture,
+  listeningLook,
   session,
   trackAudio,
   user,
@@ -41,6 +42,7 @@ const ownWorkspace = sql<string | null>`(
 const storageOf = (workspaceId: SQL) => sql<string>`(
   coalesce((select sum(${trackAudio.sizeBytes}) from ${trackAudio} where ${trackAudio.workspaceId} = ${workspaceId}), 0)
   + coalesce((select sum(${artistPicture.sizeBytes}) from ${artistPicture} where ${artistPicture.workspaceId} = ${workspaceId}), 0)
+  + coalesce((select sum(${listeningLook.logoSizeBytes}) from ${listeningLook} where ${listeningLook.workspaceId} = ${workspaceId}), 0)
 )::bigint`;
 
 // Sessions are deleted at sign-out and expiry, so this is the newest one still known.
