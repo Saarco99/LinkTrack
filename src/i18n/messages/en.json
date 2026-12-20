@@ -154,7 +154,7 @@
           "The quickest way: paste the track’s SoundCloud link under Start from SoundCloud and press Fill in details. LinkTrack fills in the title, version, artist, artwork and description, and saves the link. Private (secret) links work too.",
           "On your phone: in the SoundCloud app, press Share, then Copy link, and paste what you copied. You can paste the whole text, like “Listen to … on #SoundCloud”: LinkTrack finds the link in it.",
           "Check the details, like the BPM, key, genre, length and release date, and press Create track. Under Highlight you can enter the best moment, like 2:15, so listeners can jump straight to it.",
-          "To upload the music itself, open the track and press Add audio. Choose a WAV or MP3 file of up to 300 MB. It plays with a waveform, here and on each person’s listening page.",
+          "To upload the music itself, open the track and press Add audio. Choose a WAV or MP3 file of up to 300 MB. It plays with a waveform, here and on each person’s listening page. The upload goes on while you use other pages. Only keep the tab open until it is done.",
           "Uploaded a WAV? LinkTrack makes a 320 kbps MP3 copy of it, and that is what people hear, because it uses less data. Downloads stay in the original format. The track page tells you once the copy is in use.",
           "To add a link instead, paste a SoundCloud track link or a Dropbox file link under Audio links. A Dropbox link can also be used for downloads.",
           "Good to know: uploaded files count toward your storage, shown under the upload box. A SoundCloud secret link can’t be taken back from one person, and Dropbox pauses a shared link for 24 hours if it is played too much in one day."
@@ -1153,6 +1153,9 @@
       "uploading": "Upload progress",
       "progress": "Uploading… {percent}%",
       "processing": "Almost done…",
+      "waiting": "Waiting for the upload before it…",
+      "leave": "You can leave this page: the upload goes on while this tab stays open.",
+      "retry": "Try again",
       "storage": "{used} of your {limit} used. Audio files and your profile picture count toward it.",
       "errors": {
         "not_audio": "This file is not a WAV or MP3. Export the track as WAV or MP3 and try again.",
@@ -1277,6 +1280,33 @@
       "back": "Back to the track"
     },
     "allReleases": "Releases"
+  },
+  "uploads": {
+    "label": "Uploads",
+    "progress": "Upload of {track}",
+    "percent": "{percent}%",
+    "waiting": "Waiting",
+    "finishing": "Almost done…",
+    "done": "Uploaded",
+    "failed": "Not uploaded",
+    "keepOpen": "Keep this tab open until it’s done.",
+    "cancel": "Cancel",
+    "cancelLabel": "Cancel the upload of {track}",
+    "retry": "Try again",
+    "retryLabel": "Try to upload {track} again",
+    "close": "Close",
+    "closeLabel": "Close the message about {track}",
+    "news": {
+      "started": "Uploading {track}. It goes on while you use LinkTrack in this tab.",
+      "done": "{track} is uploaded.",
+      "failed": "{track} was not uploaded."
+    },
+    "signOut": {
+      "title": "Stop the upload?",
+      "text": "A file is still uploading. Signing out stops it, and you would have to start it again.",
+      "stay": "Stay signed in",
+      "leave": "Stop and sign out"
+    }
   },
   "leaks": {
     "title": "Find the leak",

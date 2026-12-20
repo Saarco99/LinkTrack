@@ -59,4 +59,4 @@ export function useSelection(total: number) {
  * artist ticks people further down, above the phone tab bar and the mini player.
  */
 export const SELECTION_BAR_CLASS =
-  "sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom)+var(--mini-player-space,0px))] z-10 -mx-1 border-t border-border bg-background/95 px-1 py-3 backdrop-blur md:bottom-[var(--mini-player-space,0px)]";
+  "sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom)+var(--dock-space))] z-10 -mx-1 border-t border-border bg-background/95 px-1 py-3 backdrop-blur md:bottom-[var(--dock-space)]";

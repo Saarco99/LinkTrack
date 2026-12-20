@@ -23,7 +23,7 @@ export function StepBar({
       <div aria-hidden className="h-24 shrink-0" />
       <div
         data-step-bar
-        className="fixed start-0 end-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--mini-player-space,0px))] z-10 border-t border-border bg-background md:start-60 md:bottom-[var(--mini-player-space,0px)]"
+        className="fixed start-0 end-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--dock-space))] z-10 border-t border-border bg-background md:start-60 md:bottom-[var(--dock-space)]"
       >
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-5 pt-2.5 pb-3.5 md:px-10">
           {message}

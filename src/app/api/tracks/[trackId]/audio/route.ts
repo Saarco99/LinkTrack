@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { findMember } from "@/server/auth/session";
 import { getTrackAudio } from "@/server/repositories/track-audio";
 import { wantsStreamCopy } from "@/server/domain/stream-copy";
-import { streamResponse, uploadTrackAudio } from "@/server/services/track-audio";
+import { streamResponse, uploadTrackAudio, type UploadResult } from "@/server/services/track-audio";
 
 const trackIdSchema = z.uuid();
 
@@ -22,6 +22,11 @@ function fileNameFrom(request: Request): string | null {
   }
 }
 
+/** Node's error for a request whose sender went away before the end. */
+function wasCutOff(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ECONNRESET";
+}
+
 /**
  * Uploads a WAV or MP3 for one of the artist's tracks, streamed straight to
  * storage. Only this app's own pages may call it: browsers always send Origin
@@ -34,10 +39,18 @@ export async function PUT(request: Request, context: RouteContext<"/api/tracks/[
   const trackId = trackIdSchema.safeParse((await context.params).trackId);
   if (!trackId.success) return answer(404);
 
-  const result = await uploadTrackAudio(member.membership.workspaceId, trackId.data, {
-    fileName: fileNameFrom(request),
-    body: request.body,
-  });
+  let result: UploadResult;
+  try {
+    result = await uploadTrackAudio(member.membership.workspaceId, trackId.data, {
+      fileName: fileNameFrom(request),
+      body: request.body,
+    });
+  } catch (error) {
+    // Cancelled, or the connection dropped. Nothing was kept and nobody is
+    // left to answer, so it is no error for the log.
+    if (wasCutOff(error)) return answer(400);
+    throw error;
+  }
   if (result.ok) return answer(201, { id: result.id });
   const status = { not_found: 404, empty: 400, too_large: 413, storage_full: 413, not_audio: 415 }[
     result.error

@@ -8,25 +8,22 @@ import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { HoldButton } from "@/components/hold-button";
 import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
+import { UploadBar } from "@/components/uploads/upload-widget";
+import { uploads, useUploads } from "@/components/uploads/uploads";
 import { cn } from "@/lib/utils";
-import { audioLimits, isLegacyWaveform } from "@/server/domain/audio";
+import { isLegacyWaveform } from "@/server/domain/audio";
 import { trackAudioSrc } from "@/server/domain/stream-copy";
+import {
+  canRetry,
+  isRunning,
+  uploadProblem,
+  type UploadFailure,
+} from "@/server/domain/upload-queue";
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import type { StorageUsage } from "@/server/services/track-audio";
 import { removeTrackAudioAction, saveWaveformAction } from "../actions";
 
-type UploadError = "not_audio" | "too_large" | "storage_full" | "empty" | "not_found" | "failed";
-type Status =
-  { kind: "idle" } | { kind: "uploading"; percent: number } | { kind: "error"; error: UploadError };
-
 const ACCEPT = ".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg";
-
-function looksLikeAudio(file: File): boolean {
-  return (
-    /\.(wav|mp3)$/i.test(file.name) ||
-    ["audio/wav", "audio/x-wav", "audio/mpeg"].includes(file.type)
-  );
-}
 
 const MB = 1024 * 1024;
 
@@ -36,30 +33,6 @@ function sizeLabel(bytes: number): { amount: string; unit: "MB" | "GB" } {
     return { amount: (bytes / (1024 * MB)).toFixed(1).replace(/\.0$/, ""), unit: "GB" };
   }
   return { amount: String(Math.ceil(bytes / MB)), unit: "MB" };
-}
-
-function send(
-  trackId: string,
-  file: File,
-  onProgress: (percent: number) => void,
-): Promise<{ ok: true; id: string } | { ok: false; error: UploadError }> {
-  return new Promise((resolve) => {
-    // XHR rather than fetch: it reports upload progress.
-    const request = new XMLHttpRequest();
-    request.open("PUT", `/api/tracks/${trackId}/audio`);
-    request.setRequestHeader("x-file-name", encodeURIComponent(file.name));
-    request.responseType = "json";
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    request.onload = () => {
-      const body = (request.response ?? {}) as { id?: string; error?: UploadError };
-      if (request.status === 201 && body.id) resolve({ ok: true, id: body.id });
-      else resolve({ ok: false, error: body.error ?? "failed" });
-    };
-    request.onerror = () => resolve({ ok: false, error: "failed" });
-    request.send(file);
-  });
 }
 
 export function AudioUpload({
@@ -81,30 +54,22 @@ export function AudioUpload({
   const router = useRouter();
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  /** A file refused before it was sent. */
+  const [refused, setRefused] = useState<UploadFailure | null>(null);
   const [dragging, setDragging] = useState(false);
   const [removing, startRemoving] = useTransition();
   const [letGo, setLetGo] = useState(false);
 
-  const upload = async (file: File) => {
-    if (!looksLikeAudio(file)) return setStatus({ kind: "error", error: "not_audio" });
-    if (file.size > audioLimits.maxBytes) return setStatus({ kind: "error", error: "too_large" });
-    // The server checks again; this only saves waiting for an upload it would refuse.
-    if (
-      storage.limitBytes !== null &&
-      storage.usedBytes - (audio?.sizeBytes ?? 0) + file.size > storage.limitBytes
-    ) {
-      return setStatus({ kind: "error", error: "storage_full" });
-    }
-    setStatus({ kind: "uploading", percent: 0 });
-    const [result, waveform] = await Promise.all([
-      send(trackId, file, (percent) => setStatus({ kind: "uploading", percent })),
-      waveformOf(file),
-    ]);
-    if (!result.ok) return setStatus({ kind: "error", error: result.error });
-    if (waveform) await saveWaveformAction(trackId, result.id, waveform);
-    setStatus({ kind: "idle" });
-    router.refresh();
+  const current = useUploads().find((upload) => upload.trackId === trackId);
+  const uploading = current !== undefined && isRunning(current);
+  const problem = refused ?? (current?.phase === "failed" ? current.error : null);
+
+  const upload = (file: File) => {
+    if (uploading) return;
+    const error = uploadProblem(file, { ...storage, replacingBytes: audio?.sizeBytes ?? 0 });
+    setRefused(error);
+    if (error) return;
+    uploads.add({ trackId, trackTitle, limitBytes: storage.limitBytes }, file);
   };
 
   const used = sizeLabel(storage.usedBytes);
@@ -116,7 +81,7 @@ export function AudioUpload({
     event.preventDefault();
     setDragging(false);
     const file = event.dataTransfer.files[0];
-    if (file) void upload(file);
+    if (file) upload(file);
   };
 
   // Waveforms saved in an older format draw as a flat block on loud tracks.
@@ -124,7 +89,8 @@ export function AudioUpload({
   // upload would, so nobody has to upload again.
   const redrawn = useRef<string | null>(null);
   useEffect(() => {
-    if (!audio || redrawn.current === audio.id) return;
+    // A running upload is about to save its own waveform.
+    if (!audio || uploading || redrawn.current === audio.id) return;
     if (audio.peaks !== null && !isLegacyWaveform(audio.peaks)) return;
     redrawn.current = audio.id;
     const controller = new AbortController();
@@ -151,9 +117,9 @@ export function AudioUpload({
       // Interrupted before it finished: let the next run start over.
       if (!finished) redrawn.current = null;
     };
-  }, [audio, trackId, router]);
+  }, [audio, trackId, router, uploading]);
 
-  const busy = status.kind === "uploading" || removing;
+  const busy = uploading || removing;
 
   return (
     <div className="flex flex-col gap-4">
@@ -243,28 +209,40 @@ export function AudioUpload({
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
-            if (file) void upload(file);
+            if (file) upload(file);
           }}
         />
       </label>
 
-      {status.kind === "uploading" ? (
-        <div className="flex flex-col gap-1" role="status">
-          <progress
-            value={status.percent}
-            max={100}
-            aria-label={t("uploading")}
-            className="h-2 w-full overflow-hidden rounded-full accent-waveform-played"
-          />
-          <span className="text-sm text-muted-foreground">
-            {status.percent < 100 ? t("progress", { percent: status.percent }) : t("processing")}
-          </span>
+      {uploading ? (
+        <div className="flex flex-col gap-2">
+          <UploadBar upload={current} label={t("uploading")} className="h-3" />
+          <p className="text-sm text-muted-foreground">
+            {current.phase === "waiting"
+              ? t("waiting")
+              : current.phase === "finishing"
+                ? t("processing")
+                : t("progress", { percent: current.percent })}
+          </p>
+          <p className="text-sm text-muted-foreground">{t("leave")}</p>
         </div>
       ) : null}
-      {status.kind === "error" ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`errors.${status.error}`, { limit: limitText })}
-        </p>
+      {problem ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-sm text-destructive">
+            {t(`errors.${problem}`, { limit: limitText })}
+          </p>
+          {refused === null && current && canRetry(current) ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => uploads.retry(current.id)}
+            >
+              {t("retry")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {storage.limitBytes !== null ? (
         <p className="text-sm text-muted-foreground">

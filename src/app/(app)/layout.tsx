@@ -19,6 +19,7 @@ async function NavForMember() {
   ]);
   return (
     <AppNav
+      userId={user.id}
       userName={profile?.displayName ?? user.name}
       pictureId={pictureId}
       showLeaks={showLeaks}
@@ -40,7 +41,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         >
           <NavForMember />
         </Suspense>
-        <main className="page-enter mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-[calc(7rem+var(--mini-player-space,0px))] md:px-10 md:pt-10 md:pb-[calc(2.5rem+var(--mini-player-space,0px))]">
+        <main className="page-enter mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-[calc(7rem+var(--dock-space))] md:px-10 md:pt-10 md:pb-[calc(2.5rem+var(--dock-space))]">
           <Suspense fallback={null}>
             <SampleDataBanner />
           </Suspense>

@@ -292,6 +292,18 @@ html:has([data-step-bar]) {
   }
 }
 
+/*
+ * What is docked at the bottom of every app page, above the phones' tab bar:
+ * the small player and the uploads. Pages and their own bars stay clear of it.
+ * On wide screens the uploads sit in the sidebar and take no room here.
+ */
+:root {
+  --dock-space: calc(var(--mini-player-space, 0px) + var(--upload-space, 0px));
+  @media (width >= 48rem) {
+    --dock-space: var(--mini-player-space, 0px);
+  }
+}
+
 :root {
   --pixel-edge: oklch(0 0 0 / 18%);
   --pixel-edges:

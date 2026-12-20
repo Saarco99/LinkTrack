@@ -4,9 +4,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { UploadWidget } from "@/components/uploads/upload-widget";
+import { uploads } from "@/components/uploads/uploads";
+import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
@@ -80,13 +84,52 @@ function useHelpHref() {
 function useSignOut() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const signOut = async () => {
+  const [asking, setAsking] = useState(false);
+  const leave = async () => {
+    setAsking(false);
     setPending(true);
+    uploads.stopAll();
     await authClient.signOut();
     router.push("/sign-in");
     router.refresh();
   };
-  return { signOut, pending };
+  const signOut = () => {
+    if (uploads.isBusy()) setAsking(true);
+    else void leave();
+  };
+  return { signOut, pending, asking, setAsking, leave };
+}
+
+/** Signing out ends a running upload, so it asks first. */
+function StopUploadQuestion({
+  open,
+  onOpenChange,
+  onLeave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onLeave: () => void;
+}) {
+  const t = useTranslations("uploads.signOut");
+  return (
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+      <AlertDialog.Portal>
+        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/70 motion-safe:animate-in motion-safe:fade-in" />
+        <AlertDialog.Popup className="animate-rise fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground">
+          <AlertDialog.Title className="font-pixel text-xl">{t("title")}</AlertDialog.Title>
+          <AlertDialog.Description className="text-sm text-muted-foreground">
+            {t("text")}
+          </AlertDialog.Description>
+          <div className="flex flex-wrap justify-end gap-2">
+            <AlertDialog.Close render={<Button variant="outline" />}>{t("stay")}</AlertDialog.Close>
+            <Button variant="destructive" onClick={onLeave}>
+              {t("leave")}
+            </Button>
+          </div>
+        </AlertDialog.Popup>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
 }
 
 function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: boolean }) {
@@ -118,12 +161,14 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
 
 /** The left sidebar on wide screens; on phones, a top bar and a bottom tab bar. */
 export function AppNav({
+  userId,
   userName,
   pictureId,
   showLeaks = false,
   showPlan = false,
   showAdmin = false,
 }: {
+  userId: string;
   userName: string;
   pictureId: string | null;
   showLeaks?: boolean;
@@ -134,7 +179,7 @@ export function AppNav({
   const isActive = useIsActive();
   const inSettings = isActive("/settings") || isActive("/admin");
   const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
-  const { signOut, pending } = useSignOut();
+  const { signOut, pending, asking, setAsking, leave } = useSignOut();
   const helpHref = useHelpHref();
 
   return (
@@ -146,7 +191,10 @@ export function AppNav({
         >
           <Logo />
         </Link>
-        <nav aria-label={t("label")} className="flex flex-1 flex-col gap-6">
+        <nav
+          aria-label={t("label")}
+          className="-m-1 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-1 pb-[calc(var(--upload-space,0px)+0.25rem)]"
+        >
           <ul className="flex flex-col gap-1">
             {(showLeaks ? [...MAIN, LEAKS] : MAIN).map((item) => (
               <li key={item.key}>
@@ -298,6 +346,9 @@ export function AppNav({
           })}
         </ul>
       </nav>
+
+      <UploadWidget userId={userId} />
+      <StopUploadQuestion open={asking} onOpenChange={setAsking} onLeave={leave} />
     </>
   );
 }

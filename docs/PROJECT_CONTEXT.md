@@ -170,6 +170,25 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - Not tried against the real Polar yet: the tests use a pretend one that answers like the API reference (`tests/e2e/support/fake-polar.ts`).
 - **Account review** (seen 2026-12-20 on the live sign-up form): a short description that mentions email made Polar's automatic check answer that email outreach for DJ promotions counts as unsolicited marketing and is not allowed, and that a manual review may follow. Approval is therefore open. Describe the product truthfully, email part included, and keep LinkTrack free of contact lists and lead finding: the review depends on it.
 
+### 3.8 Uploads: what makes them slow (measured 2026-12-20)
+Measured on the maintainer's Mac with a generated 200 MB WAV (24-bit noise), the standalone build, Chromium, and Caddy 2.11.9 in Docker. Delay was added by a small relay, which does not imitate packet loss.
+- **The artist's own upload speed is the limit.** 200 MB takes about 2 min 50 s at 10 Mbit/s, 85 s at 20 and 34 s at 50, whatever LinkTrack does. At a simulated 50 Mbit/s the browser needed 35.8 s. A 320 kbit/s MP3 of the same track is about a seventh of a 24-bit WAV and goes that much faster.
+- **The server is not.** It took the same file in 0.36 s: the body streams to disk in pieces, with no copy in memory, no hashing, and no buffering in `proxy.ts`, which does not match `/api`. Through Chromium it took 0.9 s.
+- **Node cut off every request after 5 minutes** (`http.Server.requestTimeout`, 300 s by default; Next.js standalone has no setting for it). A 200 MB upload at 4.6 Mbit/s ended with `408` after 326 s and 187 MB, and started again from zero. `src/lib/request-timeout.ts` raises the limit to one hour: 300 MB at 0.7 Mbit/s. The same upload then finished after 366 s.
+- **Drawing the waveform** did not slow the upload, but the browser's decoder took about 420 MB of extra memory for that file and froze the page for 0.3 s. WAVs are now read in 1 MB pieces (`src/server/domain/wav-levels.ts`): no extra memory seen, and no pause over 50 ms during an upload at 50 Mbit/s. MP3s still go through the decoder.
+- **HTTP/2 has a ceiling on fast, distant connections.** Caddy takes at most 1 MB per round trip on one connection, and its Caddyfile has no option for it (checked on caddyserver.com/docs/caddyfile/options). Chromium through Caddy, 50 MB:
+
+  | Round trip | HTTP/1.1 | HTTP/2 | HTTP/3 |
+  |---|---|---|---|
+  | 50 ms | 439 Mbit/s | 146 | 140 |
+  | 100 ms | 418 | 78 | 120 |
+  | 200 ms | 430 | 40 | 80 |
+
+  It matters only to an artist whose upload speed is above those numbers. Turning HTTP/2 off (`protocols h1 h3`) would lift it, but changes how every page loads, so it is left as it is until the maintainer decides.
+- **Not built: resumable upload.** A dropped connection starts the file again. Sending it in pieces needs a table of open uploads, checks of size and storage for each piece, a clean-up job for abandoned parts and a resuming client: about the size of this change again. It would not make a good connection faster.
+- **Not built: FLAC.** Packing a WAV as FLAC in the browser would save roughly 30 to 50% for most music (not measured here), but needs an encoder in the page, and the server would have to unpack it again for players, marks and downloads. The maintainer decides.
+- **The tab must stay open.** Uploads live outside the pages, so moving around the app keeps them going, but closing or reloading the tab ends them. Phones may also pause a page in the background or behind a locked screen (not tested).
+
 ## 4. Tracking design (and the traps)
 
 **Source of truth = the per-recipient listening page `/l/{token}`.** Email opens are not reliable:
