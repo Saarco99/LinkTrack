@@ -174,6 +174,15 @@ Artists promote unreleased music by sending private links to DJs (for support in
 
 **Play limits** (2026-12-16): `campaign.play_limit` is the default for new recipients, copied into `listen_link.play_limit`, which the artist can change per recipient at any time. One play is one listening session with a `play_start` event, so the limit counts visits that started the track. When `plays` reaches the limit, the page shows a note instead of the player and `/l/{token}/audio` refuses new sessions; it still serves a session that already recorded `play_start` (so the last allowed play can seek and finish), and always serves the artist. With a limit set, the audio URL carries the page's signed session (`?s=`). This is a soft limit: it relies on the page's beacons, and the SoundCloud widget cannot be capped at the stream, only hidden. Listening links are now created together with the campaign recipient (token still issued only on delivery), so these settings exist before sending.
 
+**Releases (EPs and albums)** (2026-12-20): a campaign sends one track or one release, and a person has one listening link either way. Everything is measured per track; the link keeps the totals.
+
+- *Events:* a beacon from a release page names its `track`, and only a track that is on the link's release now is accepted; `page_view` belongs to the page. Depth, listened time and the heard parts follow the same rules as above, per track, and all tracks of a visit together must fit in the time that passed. A track counts as played when its sound starts, also when the player moved on to it by itself: the depth says how much was really heard. Opening a row, seeking or clicking never counts.
+- *Totals on the link:* `plays` counts visits that played at least one track, so a play limit still counts visits and the visit that used the last play can hear the whole release. `listened_ms` and `downloads` are sums. `completed_at` is set once every track now on the release was heard to the end. `max_depth_percent` is the average over the tracks (one of four heard whole is 25 %) and never goes down. `feedback.will_play` is the best answer over the tracks.
+- *One visit, one play:* the daily digest and Home count a visit that played several tracks once (`repositories/first-play.ts`).
+- *One track in several places:* a track's heat map, shared report and support log suggestions include what happened to it in releases. The release's rating, comment and credit are about the whole release, so they never appear as one track's. There is no shared report for a whole release yet.
+- *Live edits:* a change to a release shows at once on links already sent. A track that leaves stops playing and downloading; its numbers stay and the report says "No longer on the release".
+- *Security:* audio, artwork and download addresses carry `track`; any track outside the link's release gets the closed-link answer, and the short-lived download signature covers the track. A release has no SoundCloud hand-off, because `{{soundcloud_link}}` is about one track. The fields for BPM, key, genre, best moment and version have no value for a release either, and the message screen does not offer them.
+
 **SoundCloud link** (2026-12-17): `{{soundcloud_link}}` goes through a hand-off page on the listening link, so a press is counted as "Went to SoundCloud": an open, never a play. Details in ADR-0002, note of 2026-12-17.
 
 **Sent squares** (2026-12-17, maintainer request): the Sent page's squares are counted over the same messages its filters select (state, campaign, track, result), and the filters sit above them. Send volume squares count messages; outcome squares count campaign recipients once (a follow-up shares its recipient's link, feedback and replies) and show their share of the people reached, or "Nobody reached yet" instead of 0 %. "Went to SoundCloud" is its own square and is never part of "Played", which counts only plays on the listening page; "Downloaded" counts downloads through `/l/{token}/download`. "Emails left today" belongs to the email accounts and is the one square the filters do not change. Each member picks and orders their squares (`member_preference.sent_tiles`, per workspace and user, null = defaults; unknown keys are ignored so a removed square cannot break the page). Plays on soundcloud.com and bounces are not shown: LinkTrack cannot see the first and does not detect the second yet.
@@ -208,13 +217,17 @@ Contact(id, workspaceId, name, alias, role[dj|producer|label|other], email, soun
         doNotContact, optedOutAt, lastContactedAt)
 ChannelAccount(id, workspaceId, type[smtp_imap|gmail_api], fromName, fromEmail, credentials(encrypted), dailyCap, paceMinSec, paceMaxSec)
 Template(id, workspaceId, name, channel, subject, body, version)
-Campaign(id, workspaceId, trackId, name, status, scheduledAt, defaults{expiryDays, allowDownload})
+Release(id, workspaceId, title, archivedAt)   # EP or album, 2026-12-20
+ReleaseTrack(releaseId, trackId, position[1..20])
+Campaign(id, workspaceId, trackId | releaseId, name, status, scheduledAt, defaults{expiryDays, allowDownload})
 CampaignRecipient(id, campaignId, contactId, channel, listenLinkId)
 Message(id, campaignRecipientId, subject, body, renderedBody, state, approvedAt, sentAt, error, providerMessageId, threadId, idempotencyKey,
         bouncedAt, bounceReason, bounceStatus)   # bounce tracked apart from state, like replies (2026-12-17)
 ListenLink(id, campaignRecipientId, tokenHash, expiresAt, revokedAt, allowDownload)
-ListenEvent(id, listenLinkId, type, value, sessionId, uaClass, ipHash, createdAt)
-Feedback(id, listenLinkId, rating, willPlay, preferredVersion, comment, publicCredit, createdAt)
+ListenEvent(id, listenLinkId, type, value, sessionId, trackId?, uaClass, ipHash, createdAt)   # trackId only on a release
+ListenLinkTrack(listenLinkId, trackId, plays, maxDepthPercent, listenedMs, completedAt, downloads, willPlay)   # releases only
+ListenSessionTrack(listenSessionId, trackId, listenedMs, heard)   # releases only
+Feedback(id, listenLinkId, rating, willPlay, favoriteTrackId?, preferredVersion, comment, publicCredit, createdAt)
 Reply(id, messageId, receivedAt, snippet, source[imap|gmail|manual])
 DownloadMark(id, workspaceId, listenLinkId, trackId, mark(random, unique), firstDownloadedAt, lastDownloadedAt)   # leak finder, 2026-12-18
 WatermarkKey(id, workspaceId, keyEncrypted)   # one per workspace
@@ -332,6 +345,7 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 ## 11. Glossary
 
 - **Promo:** an unreleased track sent to DJs or press before release.
+- **Release:** an EP or album: 2 to 20 of the artist's own tracks under one title, sent as one promo.
 - **Demo:** an unsigned track sent to a label for consideration.
 - **Support / support list:** DJs who play or say they will play the track. Used in label pitches and press.
 - **Secret link:** SoundCloud private-track URL containing an `s-` token.

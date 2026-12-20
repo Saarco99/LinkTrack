@@ -187,3 +187,21 @@ Besides primary keys and the unique constraints above:
 
 - **No `ON DELETE SET NULL` on `campaign_recipient.contact_id`.** On a composite foreign key it would null `workspace_id` too. The key now blocks deleting a referenced contact, and erasure clears the reference explicitly in the same transaction, which also keeps erasure a deliberate act.
 - **Added** `track.duration_seconds` (to cap listening time), `listen_link.token_issued_at`, separate enums where the allowed values differ (`delivery_channel` and `suppression_channel`, `transition_actor` and `audit_actor`), IMAP settings that are all present or all absent, and the extra indexes in §8.
+
+## Addition of 2026-12-20: releases (migration `0035_releases`)
+
+An EP or album is a `release` (a title) with `release_track` rows (`position` 1 to 20, at most 20 tracks, each once). Tracks are only referenced, so they stay unchanged and may be on several releases.
+
+- **A campaign has one subject.** `campaign.track_id` became nullable beside a new `campaign.release_id`, and a check allows exactly one of them. Lists left-join both and show the title of whichever is there (`repositories/campaign-subject.ts`).
+- **One link per recipient, as before.** `listen_link` keeps the totals, so every list, filter and limit that reads a link works for both kinds. What each track did is in `listen_link_track` (per link) and `listen_session_track` (per visit, with the heard parts). Single-track links have no such rows: their numbers stay where they always were, so nothing had to be copied or recomputed.
+- **Events name their track.** `listen_event.track_id` is null for the page and for single-track links. "Once per session" is now two partial unique indexes: one for events without a track, with the old meaning, and one per session and track.
+- **Feedback stays one row per link**, with an optional `favorite_track_id`.
+- **Marks needed no change:** `download_mark` was already unique per link and track.
+
+`src/server/db/releases-migration.int.test.ts` writes a campaign, link, visits, feedback and a mark in the shape before the migration, migrates, and checks that every value is still there, that the report, Sent and heat map read the same, and that the link already sent still opens and goes on counting.
+
+Alternatives considered:
+
+- **Treat every campaign as a release of one track.** One code path, but it rewrites every existing row and puts a join between each link and its numbers.
+- **One link per track and recipient.** The old tables would do, but people would get up to 20 links and one play limit would become 20.
+- **Copy the track list into the campaign when it is sent.** Sent links would never change, but a fixed typo or a replaced track would not reach anyone.
