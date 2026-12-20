@@ -5,7 +5,7 @@ import { requireMember } from "@/server/auth/session";
 import { cleanPagePath } from "@/server/domain/support-tickets";
 import { listOwnTickets } from "@/server/repositories/support-tickets";
 import { ReportForm } from "./report-form";
-import { TicketStatusBadge } from "./ticket-status-badge";
+import { TicketStatusBadge } from "@/components/ticket-status-badge";
 
 export const instant = false;
 

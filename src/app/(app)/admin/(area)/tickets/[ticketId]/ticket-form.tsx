@@ -1,0 +1,74 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useActionState } from "react";
+import { FormError } from "@/components/form-error";
+import { SelectField, TextareaField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { idleFormState } from "@/lib/form";
+import {
+  TICKET_REPLY_MAX,
+  TICKET_STATUSES,
+  type TicketStatus,
+} from "@/server/domain/support-tickets";
+import { updateTicketAction } from "../actions";
+
+const KNOWN_ERRORS = ["reply_required", "too_long", "status", "not_found"] as const;
+type KnownError = (typeof KNOWN_ERRORS)[number];
+
+function isKnown(code: string): code is KnownError {
+  return (KNOWN_ERRORS as readonly string[]).includes(code);
+}
+
+export function TicketForm({
+  ticketId,
+  reply,
+  status,
+}: {
+  ticketId: string;
+  reply: string | null;
+  status: TicketStatus;
+}) {
+  const t = useTranslations("admin.tickets");
+  const statusLabel = useTranslations("tickets.status");
+  const [state, formAction, pending] = useActionState(
+    updateTicketAction.bind(null, ticketId),
+    idleFormState,
+  );
+  const failed = state.status === "error" ? state : null;
+  const errorText = (code: string | undefined) =>
+    code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : undefined;
+  // A ticket without an answer yet is most likely being answered now.
+  const suggested: TicketStatus = status === "open" ? "answered" : status;
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4" noValidate>
+      <TextareaField
+        id="reply"
+        label={t("reply")}
+        hint={t("replyHint")}
+        error={errorText(failed?.fieldErrors.reply)}
+        defaultValue={failed?.values.reply ?? reply ?? ""}
+        maxLength={TICKET_REPLY_MAX}
+        rows={6}
+      />
+      <SelectField
+        id="status"
+        label={t("statusLabel")}
+        error={errorText(failed?.fieldErrors.status)}
+        defaultValue={failed?.values.status ?? suggested}
+        options={TICKET_STATUSES.map((value) => ({ value, label: statusLabel(value) }))}
+      />
+      <FormError message={errorText(failed?.formError) ?? null} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={pending}>
+          {t("save")}
+        </Button>
+        <p role="status" className="text-sm text-success">
+          {state.status === "saved" ? t("saved") : null}
+        </p>
+      </div>
+      <p className="max-w-prose text-xs text-muted-foreground">{t("emailNote")}</p>
+    </form>
+  );
+}

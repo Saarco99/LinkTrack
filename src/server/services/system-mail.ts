@@ -56,7 +56,15 @@ export interface DailyDigestEmail {
   replies: number;
 }
 
-export type SystemEmailKind = AccountEmail["kind"] | "dailyDigest";
+export type SystemEmailKind = AccountEmail["kind"] | "dailyDigest" | "ticketAnswered";
+
+const LOG_SUBJECT: Record<SystemEmailKind, string> = {
+  verify: "account email",
+  reset: "account email",
+  existingAccount: "account email",
+  dailyDigest: "daily digest email",
+  ticketAnswered: "ticket answer email",
+};
 
 /** Plain text, like the promos: no HTML, images or tracking. */
 export function composeAccountEmail(email: AccountEmail): { subject: string; body: string } {
@@ -109,6 +117,18 @@ export function composeDailyDigestEmail(email: DailyDigestEmail): {
       t("footer"),
     ].join("\n"),
   };
+}
+
+/**
+ * Tells an artist their problem report was answered. The answer stays in the
+ * app, behind sign-in: the email only points there.
+ */
+export function composeTicketAnsweredEmail(email: { name: string; url: string }): {
+  subject: string;
+  body: string;
+} {
+  const t = createTranslator({ locale: defaultLocale, messages, namespace: "ticketEmail" });
+  return { subject: t("subject"), body: t("body", { name: email.name, url: email.url }) };
 }
 
 function safeDisplayName(value: string): string {
@@ -167,11 +187,9 @@ export async function sendSystemEmail(
       ...email,
     });
     if (outcome.kind === "sent") {
-      log.info(kind === "dailyDigest" ? "daily digest email sent" : "account email sent", {
-        kind,
-      });
+      log.info(`${LOG_SUBJECT[kind]} sent`, { kind });
     } else {
-      log.warn(kind === "dailyDigest" ? "daily digest email not sent" : "account email not sent", {
+      log.warn(`${LOG_SUBJECT[kind]} not sent`, {
         kind,
         outcome: outcome.kind,
         code: outcome.code,
@@ -180,10 +198,7 @@ export async function sendSystemEmail(
     return systemOutcomeOf(outcome);
   } catch (error) {
     // The adapter never throws, so this came before anything was sent.
-    log.error(kind === "dailyDigest" ? "daily digest email failed" : "account email failed", {
-      kind,
-      error,
-    });
+    log.error(`${LOG_SUBJECT[kind]} failed`, { kind, error });
     return { kind: "not_sent", code: "unexpected", retryable: true };
   }
 }

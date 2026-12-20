@@ -9,6 +9,7 @@ import type {
 import {
   composeAccountEmail,
   composeDailyDigestEmail,
+  composeTicketAnsweredEmail,
   sendAccountEmail,
   sendSystemEmail,
   systemMailAccount,
@@ -89,6 +90,18 @@ describe("composeAccountEmail", () => {
     });
     expect(email.body).toContain("https://linktrack.example.com/sign-in");
     expect(email.body).toContain("https://linktrack.example.com/forgot-password");
+  });
+});
+
+describe("composeTicketAnsweredEmail", () => {
+  it("says there is an answer and links to it, without the answer itself", () => {
+    const email = composeTicketAnsweredEmail({
+      name: "Nova",
+      url: "https://app.example.com/help/report",
+    });
+    expect(email.subject).toBe("Your LinkTrack problem report has an answer");
+    expect(email.body).toContain("Hi Nova,");
+    expect(email.body).toContain("https://app.example.com/help/report");
   });
 });
 
