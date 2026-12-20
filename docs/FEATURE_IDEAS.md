@@ -79,7 +79,7 @@ These finished the core loop. All five are built (2026-12-18).
 
 | # | Built | Feature | What it does | Seen in | Effort | Rules |
 |---|---|---|---|---|---|---|
-| 23 | [ ] | Listening page look | Your colours, cover, photo and short bio on the page recipients see. The photo, bio, links and artwork are there; your own colours are not built. | Inflyte, Haulix | M | Fits |
+| 23 | [x] | Listening page look | Your colours, logo, cover, photo and short bio on the page recipients see. Colours and logo are part of Pro and Max where plans are on (built 2026-12-20). | Inflyte, Haulix | M | Fits |
 | 24 | [ ] | Press kit | Attach a bio, press photos and links that recipients can open from the listening page. | Haulix attachments | S | Fits |
 | 25 | [ ] | Release day | On release day, swap the private link for the public one and draft a "it's out" note to everyone who supported it. You approve each note. | Inflyte pre-saves | M | Fits as drafts |
 

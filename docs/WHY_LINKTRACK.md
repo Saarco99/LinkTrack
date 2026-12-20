@@ -61,6 +61,7 @@ This protects your reputation with the people who matter most to your career.
 - Simple screens with no jargon.
 - A guided Gmail, iCloud or Yahoo setup.
 - A waveform player for your WAV and MP3 files.
+- Your own colours and logo on your listening pages.
 - Fill in a track from its SoundCloud link.
 - A message editor with coloured tags and a live preview of what each person gets.
 - Message templates, and a Copy button that starts a new campaign from an old one.

@@ -61,6 +61,7 @@ Also built outside the menu:
 - profile picture;
 - 1 GB upload limit;
 - Google sign-in;
+- own colours and logo on listening pages, part of Pro and Max (built 2026-12-20);
 - reusable message templates and "Copy" on every campaign (built 2026-12-19);
 - email confirmation and password reset;
 - the leak finder in the side menu, and on Home on phones (built 2026-12-19);
@@ -84,7 +85,7 @@ Also built outside the menu:
 
 | Feature | Why |
 |---|---|
-| 23 Listening page colours and bio, 24 press kit, 25 release day | Maintainer left section F out (2026-12-16). Colours and logo may come back as a Pro feature. |
+| 24 press kit, 25 release day | Maintainer left section F out (2026-12-16). 23, colours and logo on the listening page, came back as a Pro feature. |
 | 17 AI first lines | Only if free; no free provider, so not now. |
 | Automatic follow-ups | Breaks rule 1: nothing is sent without approval. |
 | Automated SoundCloud or Instagram messages | Breaks those platforms' rules (rule 2). |

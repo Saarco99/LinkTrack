@@ -24,9 +24,10 @@ LinkTrack is built for independent artists who want personal outreach without lo
 - **Leak finder:** every WAV and MP3 download carries an inaudible mark that is unique to one recipient's link, and recipients are told so. Drop a leaked file on the Find the leak page to see whose copy it was. It names the copy, not the person who leaked it, and does not cover recordings of the stream. Included in the Docker image; from source it needs [audiowmark](https://github.com/swesterfeld/audiowmark) and LAME on the `PATH`.
 - **Lighter streaming:** listening pages stream a 320 kbit/s MP3 copy of each uploaded WAV, made in the background, so a listen uses about a quarter of the data or less. Downloads stay the original file. Included in the Docker image; from source the worker needs LAME on the `PATH`, and without it the WAV streams as it is.
 - **Artist profile:** name, bio, links and a profile picture (cropped in the browser, metadata stripped), shown in the app and on listening pages.
+- **Your own look:** colours and a logo on every listening page, with a live preview. Ready-made looks or your own colour; LinkTrack picks shades that stay readable on every combination. On a site with plans on, saving one is part of Pro and Max.
 - **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
 
-Email is sent automatically; SoundCloud and Trackstack messages are sent by the artist from the send-by-hand list. Sent includes the contact timeline, and each campaign review includes its results and CSV export. See the [feature ideas](docs/FEATURE_IDEAS.md); section F is not approved.
+Email is sent automatically; SoundCloud and Trackstack messages are sent by the artist from the send-by-hand list. Sent includes the contact timeline, and each campaign review includes its results and CSV export. See the [feature ideas](docs/FEATURE_IDEAS.md); the rest of section F is not approved.
 
 ## Screenshots
 
@@ -133,7 +134,7 @@ The web app handles the UI and authenticated actions. A separate worker sends ap
 
 ## Roadmap
 
-See [FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md) for proposed work. It is a candidate list rather than a promise; section F is explicitly unapproved.
+See [FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md) for proposed work. It is a candidate list rather than a promise; the unbuilt part of section F is explicitly unapproved.
 
 ## Documentation
 

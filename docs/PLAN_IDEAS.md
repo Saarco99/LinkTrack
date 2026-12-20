@@ -17,7 +17,7 @@ day of building, M a few days, L a week or more.
 | # | Benefit | Who wants it | What exists already | Cost to run | Size | Suggested plan |
 |---|---|---|---|---|---|---|
 | 1 | **More upload storage** | Artists who send WAV files | Works today: 1, 10 and 50 GB | Up to about $1 a month for 10 GB and $5 for 50 GB, if full | Built | Pro and Max |
-| 2 | **Your colours and logo on the listening page** | Artists with a visual style; every label | The listening page, and profile picture uploads | Almost nothing | M | Pro |
+| 2 | **Your colours and logo on the listening page** | Artists with a visual style; every label | Works since 2026-12-20: Settings, Look | Almost nothing | Built | Pro and Max |
 | 3 | **Press kit page** (bio, photos, links) | Artists who pitch to press, radio and bookers | Profile, links and picture; no press kit page | Almost nothing: photos count towards storage | M | A simple one on Basic, more photos on Pro |
 | 4 | **Team seats** | Labels and managers who work together | The database already knows members and roles; no way to invite anyone | Almost nothing | L | Max |
 | 5 | **Several artist names in one account** | Producers with two projects; small labels | One profile per account | Almost nothing | L | Max |
@@ -40,7 +40,7 @@ shared address, so it needs strict caps, quick suspension and bounce and complai
 My pick for a first paid offer: **1, 2 and 6 for Pro; 1 and 4 for Max.**
 
 Custom colours and press kits were left out of the roadmap on 2026-12-16 as
-part of section F; choosing 2 or 3 reopens that.
+part of section F. The maintainer chose 2 on 2026-12-20; 3 is still left out.
 
 ## Archiving: does it save money?
 
