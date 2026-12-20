@@ -1,6 +1,6 @@
 # Roadmap
 
-Where LinkTrack stands and what comes next. Updated 2026-12-19.
+Where LinkTrack stands and what comes next. Updated 2026-12-20.
 
 It merges three sources:
 
@@ -62,7 +62,9 @@ Also built outside the menu:
 - email confirmation and password reset;
 - sample data for new artists: "See it with sample data" on Home fills an
   empty workspace with a made-up track, eight made-up people and a finished
-  campaign, and one click removes it (built 2026-12-19).
+  campaign, and one click removes it (built 2026-12-19);
+- campaign steps that lead on by themselves, a review step with one closed row
+  per message, and shorter starting texts (built 2026-12-20).
 
 ## 2. In progress
 

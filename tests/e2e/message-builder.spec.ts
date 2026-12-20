@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { query, seedCampaign, type Person, type SeedOptions } from "./support/campaign-message";
+import { openMessage as openRow } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -36,7 +37,7 @@ test("an artist writes a message with tags and sees what each person gets", asyn
     "aria-pressed",
     "true",
   );
-  await expect(preview).toContainText("Maya, a new one before it's out");
+  await expect(preview).toContainText("Maya, Night Drive (Extended Mix) before it's out");
   await expect(page.getByText("Has a name, a track and a listening link")).toBeVisible();
 
   // Typed, inserted and typed-as-code fields all become tags.
@@ -85,10 +86,10 @@ test("an artist writes a message with tags and sees what each person gets", asyn
   await expect(page.getByRole("button", { name: "Next person" })).toBeDisabled();
   const zoeText = await preview.getByTestId("message-preview").innerText();
 
-  await expect(page.getByText("Nothing is sent yet. You approve on the next step.")).toBeVisible();
-  await page.getByRole("button", { name: "Save and check all 3" }).click();
+  await expect(page.getByText("Next saves your message. Nothing is sent yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Saved. 3 drafts updated." }),
+    page.getByRole("status").filter({ hasText: "Message saved. 3 drafts updated." }),
   ).toBeVisible();
 
   // Stored in the same format as before.
@@ -102,10 +103,10 @@ test("an artist writes a message with tags and sees what each person gets", asyn
   );
 
   // The review step shows the same text, still waiting for approval.
-  await page.getByRole("link", { name: "Review messages" }).first().click();
-  const zoe = page.getByRole("article", { name: "Zoe Example" });
+  await page.getByRole("button", { name: "Next: review 3 messages" }).click();
+  const zoe = await openRow(page, "Zoe Example");
   await expect(zoe).toContainText("For Zoe, from Nova Lights");
-  expect(await zoe.locator("pre").innerText()).toBe(zoeText);
+  expect(await zoe.getByTestId("message-preview").innerText()).toBe(zoeText);
   await expect(zoe.getByText("Draft", { exact: true })).toBeVisible();
 
   // A message of their own is kept, and the preview says so.
@@ -115,7 +116,7 @@ test("an artist writes a message with tags and sees what each person gets", asyn
     zoe.getByRole("textbox", { name: "Message" }).locator("[data-field=listen_link]"),
   ).toHaveText("Listening link");
   await zoe.getByRole("button", { name: "Save this message" }).click();
-  await expect(zoe.locator("pre")).toContainText("Only for you, Zoe:");
+  await expect(zoe.getByTestId("message-preview")).toContainText("Only for you, Zoe:");
   await page.goto(`/campaigns/${campaignId}/message`);
   await expect(body).toContainText("Here is Track:");
   await page.getByRole("button", { name: "Next person" }).click();
@@ -219,12 +220,12 @@ test("starting texts fill the message and never replace own words without asking
 
   // Nobody is in the campaign yet: the preview says that it is an example.
   await expect(preview).toContainText("Nobody is in this campaign yet");
-  await expect(preview).toContainText("Hey Sam,");
-  await expect(page.getByRole("button", { name: "Save message" })).toBeEnabled();
+  await expect(preview).toContainText("Hi Sam,");
+  await expect(page.getByRole("button", { name: "Next: pick people" })).toBeEnabled();
 
   await dj.click();
   await expect(dj).toHaveAttribute("aria-pressed", "true");
-  await expect(body).toContainText("We haven't met. I'm My name");
+  await expect(body).toContainText("I'm My name. Track isn't released yet");
 
   await subject.fill("My own subject");
   await label.click();
@@ -239,7 +240,7 @@ test("starting texts fill the message and never replace own words without asking
 
 test("the composer says in plain words what is wrong", async ({ page }) => {
   const { subject, body, preview } = await openMessage(page, [{ name: "Maya Stone" }]);
-  const save = page.getByRole("button", { name: "Save and check the message" });
+  const save = page.getByRole("button", { name: "Next: review the message" });
 
   // A value nobody filled in.
   await body.fill("Hi {{first_name}}, it runs at {{bpm}} BPM:\n{{listen_link}}");

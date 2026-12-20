@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { seedContacts } from "./support/contacts";
+import { openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedRelease, seedReleaseResults, seedSender, seedTracks, shot } from "./support/releases";
 
@@ -146,12 +147,11 @@ test("send a release: pick it, write the message, and see it exactly as it goes 
   );
   await page.getByLabel("Campaign name").fill("EP promo");
   await shot(page, "05-new-campaign");
-  await page.getByRole("button", { name: "Create campaign" }).click();
+  await page.getByRole("button", { name: "Next: pick people" }).click();
 
   await expect(page.getByText("Release:")).toBeVisible();
   await page.getByRole("checkbox", { name: "Email for Mara Example" }).check();
-  await page.getByRole("button", { name: "Add 1 contact" }).click();
-  await page.getByRole("link", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: write the message" }).click();
 
   // The message has the release's title, and no button for one track's BPM or key.
   await expect(page.getByRole("article")).toContainText("Harbour Lights EP");
@@ -161,9 +161,8 @@ test("send a release: pick it, write the message, and see it exactly as it goes 
     await expect(page.getByRole("button", { name: `Add ${field}` })).toHaveCount(0);
   }
   await shot(page, "06-release-message");
-  await page.getByRole("button", { name: "Save and check the message" }).click();
-  await page.getByRole("link", { name: "Review messages" }).click();
-  const message = page.getByRole("article", { name: "Mara Example" });
+  await page.getByRole("button", { name: "Next: review the message" }).click();
+  const message = await openMessage(page, "Mara Example");
   await expect(message).toContainText("Harbour Lights EP");
   await expect(message).toContainText("Draft");
   await shot(page, "07-release-review");

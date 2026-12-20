@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedContacts } from "./support/contacts";
 
@@ -56,13 +57,12 @@ async function prepareReview(page: Page, trackTitle: string): Promise<void> {
     .selectOption({ label: `${trackTitle} (Extended Mix) (no streaming link yet)` });
   await page.getByLabel("Send from").selectOption({ label: "Nova Studio <nova@example.com>" });
   await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
-  await page.getByRole("button", { name: "Create campaign" }).click();
+  await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
 
   await page.getByLabel("Mara Example", { exact: true }).check();
   await page.getByLabel("Ines Example", { exact: true }).check();
-  await page.getByRole("button", { name: "Add 2 contacts" }).click();
-  await page.getByRole("link", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: write the message" }).click();
 
   await page
     .getByRole("textbox", { name: "Subject" })
@@ -70,12 +70,11 @@ async function prepareReview(page: Page, trackTitle: string): Promise<void> {
   await page
     .getByRole("textbox", { name: "Message" })
     .fill("Hi {{first_name}},\n\nI thought this might fit your sets:\n{{listen_link}}\n\n— Nova");
-  await page.getByRole("button", { name: "Save and check all 2" }).click();
+  await page.getByRole("button", { name: "Next: review 2 messages" }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Saved. 2 drafts updated." }),
+    page.getByRole("status").filter({ hasText: "Message saved. 2 drafts updated." }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Review messages" }).first().click();
-  await expect(page.getByRole("article", { name: "Mara Example" })).toBeVisible();
+  await openMessage(page, "Mara Example");
 }
 
 async function settleFonts(page: Page): Promise<void> {

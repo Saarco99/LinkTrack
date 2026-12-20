@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -113,7 +114,7 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
     .getByLabel("Track", { exact: true })
     .selectOption({ label: `${trackTitle} (no streaming link yet)` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
-  await page.getByRole("button", { name: "Create campaign" }).click();
+  await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
 
   // Recipients: one contact on two channels; a warning that never blocks.
@@ -126,19 +127,18 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   await page.getByLabel(mara, { exact: true }).check();
   await expect(page.getByLabel(`Email for ${mara}`)).toBeChecked();
   await page.getByLabel(`SoundCloud for ${mara}`).check();
-  await page.getByRole("button", { name: "Add 2 contacts" }).click();
+  await page.getByRole("button", { name: "Add 2, pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "In this campaign (3)" })).toBeVisible();
   // Every channel Mara has is now in the campaign.
   await expect(page.getByLabel(mara, { exact: true })).toBeDisabled();
 
-  await page.getByRole("link", { name: "Next: write the message" }).click();
-  await page.getByRole("button", { name: "Save and check all 3" }).click();
-  await page.getByRole("link", { name: "Review messages" }).first().click();
-  const soundcloudCard = page.getByRole("article", { name: `${mara} · SoundCloud` });
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: review 3 messages" }).click();
+  const soundcloudCard = await openMessage(page, `${mara} · SoundCloud`);
   await expect(soundcloudCard).toContainText("/l/••••••••");
   await expect(soundcloudCard).not.toContainText("Subject");
-  await page.getByRole("button", { name: "Approve and send all 3 messages" }).click();
+  await approveAll(page, 3);
 
   // Email joins the paced queue (the worker does not run here); SoundCloud waits for the artist.
   await expect(

@@ -23,6 +23,7 @@ import {
   cancelMessage,
   createCampaign,
   getCampaign,
+  getCampaignProgress,
   getPreviewData,
   listCampaignRecipients,
   listCampaigns,
@@ -115,6 +116,29 @@ describe("campaigns", () => {
     });
     expect(await getCampaign(other, campaignId)).toBeNull();
     expect((await listCampaigns(workspaceId)).map((row) => row.id)).toEqual([campaignId]);
+  });
+
+  it("counts the people and the messages that still need approval, per workspace", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    expect(await getCampaignProgress(workspaceId, campaignId, "draft")).toEqual({
+      status: "draft",
+      recipients: 0,
+      drafts: 0,
+    });
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    const ines = await contactIn(workspaceId, { name: "Ines Example", email: "ines@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara, ines], userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    const [first] = await listCampaignRecipients(workspaceId, campaignId);
+    await approveMessages(workspaceId, campaignId, [first?.messageId ?? ""], userId);
+    expect(await getCampaignProgress(workspaceId, campaignId, "draft")).toMatchObject({
+      recipients: 2,
+      drafts: 1,
+    });
+    expect(await getCampaignProgress(await createWorkspace(), campaignId, "draft")).toMatchObject({
+      recipients: 0,
+      drafts: 0,
+    });
   });
 
   it("adds only contacts who may receive the track, as drafts", async () => {

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -73,8 +74,9 @@ async function createCampaign(page: Page, { suffix, trackTitle }: Library) {
     .selectOption({ label: `${trackTitle} (Extended Mix) (no streaming link yet)` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
   await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
-  await page.getByRole("button", { name: "Create campaign" }).click();
+  await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
+  await expect(page.getByRole("status").filter({ hasText: "Saved as a draft." })).toBeFocused();
   await expect(page.getByRole("heading", { name: `Promo ${suffix}` })).toBeVisible();
 }
 
@@ -100,26 +102,29 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   // Ticking a contact picks their email; each channel has its own box.
   await expect(page.getByLabel(`Email for Wren Sample ${suffix}`)).toBeChecked();
   await page.getByLabel(`Juno Sample ${suffix}`, { exact: true }).check();
-  await page.getByRole("button", { name: "Add 2 contacts" }).click();
+  await page.getByRole("button", { name: "Add 2, pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 messages added." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "In this campaign (2)" })).toBeVisible();
 
   // Each recipient's link starts from the campaign's settings and can be changed alone.
   await expect(page.getByText("up to 3 plays each")).toBeVisible();
-  const junoAccess = page.getByRole("form", { name: `Listening link for Juno Sample ${suffix}` });
+  const junoAccess = page.getByRole("group", { name: `Listening link for Juno Sample ${suffix}` });
   await expect(junoAccess.getByLabel("Plays")).toHaveValue("3");
   await expect(junoAccess.getByText("0 of 3 plays used")).toBeVisible();
   await expect(junoAccess.getByLabel("Download")).not.toBeChecked();
   await junoAccess.getByLabel("Download").check();
   await junoAccess.getByLabel("Plays").selectOption({ label: "No limit" });
-  await junoAccess.getByRole("button", { name: "Save" }).click();
+  // Both are saved as they are changed.
+  await expect(junoAccess.getByRole("status")).toHaveText("Saved");
   await expect(junoAccess.getByText("Not played yet")).toBeVisible();
+  await page.reload();
   await expect(junoAccess.getByLabel("Download")).toBeChecked();
-  const wrenAccess = page.getByRole("form", { name: `Listening link for Wren Sample ${suffix}` });
+  await expect(junoAccess.getByLabel("Plays")).toHaveValue("");
+  const wrenAccess = page.getByRole("group", { name: `Listening link for Wren Sample ${suffix}` });
   await expect(wrenAccess.getByLabel("Plays")).toHaveValue("3");
 
   // Message: live checks before anything is saved.
-  await page.getByRole("link", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: write the message" }).click();
   const subject = page.getByRole("textbox", { name: "Subject" });
   await subject.fill("EXCLUSIVE PREMIERE!!!");
   await expect(page.getByText("Subject has promotional wording or styling")).toBeVisible();
@@ -130,26 +135,26 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
 
   await subject.fill("{{nope}} for {{first_name}}");
   await expect(page.getByText("LinkTrack can't fill in “nope”.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save and check all 2" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Next: review 2 messages" })).toBeDisabled();
   await subject.fill("{{track}} for ");
   await page.getByRole("button", { name: "Add Name" }).click();
   await expect(subject).toHaveText("Track for Name");
-  await page.getByRole("button", { name: "Save and check all 2" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Saved. 2 drafts updated." }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Next: review 2 messages" }).click();
 
   // Review: each message as delivered, with the private link masked.
-  await page.getByRole("link", { name: "Review messages" }).first().click();
-  const wren = page.getByRole("article", { name: `Wren Sample ${suffix}` });
+  await expect(page).toHaveURL(/\/review$/);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Message saved. 2 drafts updated." }),
+  ).toBeVisible();
+  const wren = await openMessage(page, `Wren Sample ${suffix}`);
   await expect(wren).toContainText(`${trackTitle} (Extended Mix) for Wren`);
-  await expect(wren).toContainText("Hey Wren,");
+  await expect(wren).toContainText("Hi Wren,");
   await expect(wren).toContainText("/l/••••••••");
   await expect(wren).toContainText("Not for you? Let me know here:");
   await expect(wren).toContainText("/l/••••••••/opt-out");
 
   // A personal text for one recipient.
-  const juno = page.getByRole("article", { name: `Juno Sample ${suffix}` });
+  const juno = await openMessage(page, `Juno Sample ${suffix}`);
   await juno.getByText("Edit this message").click();
   await juno
     .getByRole("textbox", { name: "Message" })
@@ -157,14 +162,15 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await juno.getByRole("button", { name: "Save this message" }).click();
   await expect(juno).toContainText("Juno, this one is for your Sunday set:");
 
-  await page.getByRole("button", { name: "Approve and send all 2 messages" }).click();
+  await approveAll(page, 2);
   await expect(wren.getByText("Waiting to send", { exact: true })).toBeVisible();
   await expect(juno.getByText("Waiting to send", { exact: true })).toBeVisible();
   // The worker is not running here, so both stay in the paced queue.
   const sending = page.getByRole("region", { name: "Sending" });
   await expect(sending.getByRole("status")).toHaveText("0 sent, 2 waiting to send.");
   await expect(sending).toContainText("at most 50 a day");
-  await expect(page.getByRole("button", { name: "Nothing to approve" })).toBeDisabled();
+  await expect(page.getByText("Everything is approved.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Approve and send/ })).toHaveCount(0);
 
   // Cancelling and reopening needs a new approval.
   await wren.getByRole("button", { name: "Cancel" }).click();
@@ -197,6 +203,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   }
   await page.reload();
   await page.setViewportSize({ width: 390, height: 844 });
+  await openMessage(page, `Juno Sample ${suffix}`);
   const schedule = juno.getByRole("form", { name: "Follow-up draft date and time" });
   await expect(schedule).toBeVisible();
   const scheduleBounds = await schedule.boundingBox();

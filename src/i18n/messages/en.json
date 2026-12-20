@@ -172,7 +172,7 @@
         "steps": [
           "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track and the email account to send from.",
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
-          "Next, pick the recipients. Search, or filter by list or genre, and tick the people you want. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link.",
+          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud or Trackstack. Each way gets its own private link. Press Next to add them and go on, or Add, pick more to stay.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
           "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it.",
           "To start from an earlier campaign, press Copy on it. Choose the track and whether the same people get it again. The copy is a draft, so you check and approve every message again."
@@ -188,17 +188,18 @@
           "Always include the private listening link. It gives every person their own link, which is how LinkTrack sees who listened. Don’t paste a listening link by hand.",
           "If the track has a SoundCloud link, More also has SoundCloud link, which opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
           "The preview shows the message as each person gets it. Use the arrows to go from person to person. If something has no value for someone, such as a missing BPM, the preview says so.",
-          "Press Save and check all. Nothing is sent: you read and approve the messages on the next step."
+          "Press Next to save the message and go on. Nothing is sent: you read and approve the messages on the next step."
         ]
       },
       "review": {
         "title": "Review and approve",
         "intro": "Nothing is ever sent until you approve it. The review step shows every message exactly as each person will get it.",
         "steps": [
-          "Read through the messages. To change the message for one person, press Edit this message, then Save this message. Use the shared message puts the shared one back.",
+          "Every message is one closed row, with the person’s name, the subject and whether it is ready. Press a row to read the whole message. A row that needs a look says why, without opening it.",
+          "To change the message for one person, press Edit this message, then Save this message. Use the shared message puts the shared one back.",
           "Look at the Inbox check. It rates your message as Looks personal, Might land in Promotions or Risk of spam, explains why, and offers fixes. It is a checklist of known signals, not a promise.",
           "Press Send this message to myself to see the exact email in your own inbox first.",
-          "Press Approve and send on one message, or Approve and send all to approve every message at once."
+          "Press Approve and send on one message, or Approve and send all for every message that is ready. LinkTrack first says how many go out and what happens next, and asks you to confirm."
         ]
       },
       "sending": {

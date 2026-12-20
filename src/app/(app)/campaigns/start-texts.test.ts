@@ -20,7 +20,6 @@ const texts = [
 ];
 
 describe.each(texts)("the starting text for %s", (_key, { subject, body }) => {
-
   it("has no problems and fits the limits", () => {
     // False is the strictest case: most tracks have no SoundCloud link.
     const options = { soundcloudLink: false };

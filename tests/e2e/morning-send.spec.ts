@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -124,8 +125,8 @@ test("an artist can have approved emails wait for each person's morning", async 
   await morning.check();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
-  const wren = page.getByRole("article", { name: `Wren Sample ${suffix}` });
-  const juno = page.getByRole("article", { name: `Juno Sample ${suffix}` });
+  const wren = await openMessage(page, `Wren Sample ${suffix}`);
+  const juno = await openMessage(page, `Juno Sample ${suffix}`);
   await expect(wren).toContainText(/If you approve now: goes out about .+ GMT\+4 · .+ their time/);
   await expect(juno).toContainText(/If you approve now: goes out about .+ · no time zone/);
   await page.screenshot({
@@ -133,7 +134,7 @@ test("an artist can have approved emails wait for each person's morning", async 
     fullPage: true,
   });
 
-  await page.getByRole("button", { name: "Approve and send all 2 messages" }).click();
+  await approveAll(page, 2);
   await expect(wren.getByText("Waiting to send", { exact: true })).toBeVisible();
   await expect(wren).toContainText(/Goes out about .+ GMT\+4 · .+ their time/);
   const sending = page.getByRole("region", { name: "Sending" });

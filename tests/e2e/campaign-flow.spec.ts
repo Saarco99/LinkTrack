@@ -1,0 +1,280 @@
+import { expect, test, type Page } from "@playwright/test";
+import { query, seedCampaign } from "./support/campaign-message";
+import { openMessage } from "./support/campaign-review";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+test.skip(
+  !canReachDatabase,
+  "set E2E_DATABASE_URL and E2E_AUTH_SECRET to the external instance's database and secret",
+);
+
+// Fictional people and example.com addresses only (CLAUDE.md §9). Campaigns
+// are written directly; this spec is about the way through them, and sends nothing.
+
+const SMALL_PHONE = { width: 360, height: 740 };
+const DESKTOP = { width: 1280, height: 900 };
+
+/** Set E2E_SHOTS to a folder to keep a picture of each screen at both sizes. */
+async function shot(page: Page, name: string): Promise<void> {
+  const folder = process.env.E2E_SHOTS;
+  if (!folder) return;
+  for (const [size, viewport] of [
+    ["phone", SMALL_PHONE],
+    ["desktop", DESKTOP],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    await page.screenshot({ path: `${folder}/${name}-${size}.png` });
+  }
+}
+
+async function addContacts(workspaceId: string, people: readonly [string, string][]) {
+  for (const [name, tag] of people) {
+    await query(
+      `insert into contact (workspace_id, name, email, email_normalized, tags)
+       values ($1, $2, $3, $3, array[$4])`,
+      [workspaceId, name, `${name.split(" ")[0]?.toLowerCase()}@example.com`, tag],
+    );
+  }
+}
+
+/** The main button's place on the screen, which must not change between steps. */
+async function buttonPlace(page: Page, name: RegExp) {
+  const box = await page.getByRole("button", { name }).boundingBox();
+  if (!box) throw new Error("the main button is not on the screen");
+  return { x: Math.round(box.x), bottom: Math.round(box.y + box.height) };
+}
+
+test("the steps lead on, and the main button stays in one place", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedCampaign(workspaceId, []);
+  await addContacts(workspaceId, [
+    ["Mara Example", "DJs"],
+    ["Ines Example", "DJs"],
+    ["Theo Example", "Labels"],
+    ["Luca Example", "Labels"],
+  ]);
+  await page.setViewportSize(SMALL_PHONE);
+
+  await page.goto("/campaigns/new");
+  const steps = page.getByRole("navigation", { name: "Campaign steps" });
+  await expect(steps.locator("[aria-current=step]")).toContainText("Details");
+  const place = await buttonPlace(page, /^Next: pick people$/);
+
+  // The field that needs a change is brought into view.
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+  await expect(page.getByLabel("Campaign name")).toBeFocused();
+  await shot(page, "01-details-error");
+  await page.setViewportSize(SMALL_PHONE);
+  await page.getByLabel("Campaign name").fill("Summer promo");
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+
+  // People: nobody picked yet, so there is nowhere to go on to.
+  const notice = page.getByRole("status").filter({ hasText: "Saved as a draft." });
+  await expect(notice).toBeFocused();
+  await expect(page).toHaveURL(/\/recipients$/);
+  await expect(steps.getByText("Details, done")).toBeVisible();
+  const next = page.getByRole("button", { name: "Next: write the message" });
+  await expect(next).toBeDisabled();
+  await expect(page.getByText("Pick at least one person first.")).toBeVisible();
+  expect(await buttonPlace(page, /^Next: write the message$/)).toEqual(place);
+
+  // Picks from one list stay while another list is open.
+  await page.getByLabel("List", { exact: true }).selectOption("DJs");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByLabel("Theo Example", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Mara Example", { exact: true }).check();
+  await page.getByLabel("List", { exact: true }).selectOption("Labels");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByLabel("Theo Example", { exact: true }).check();
+  await expect(page.getByText("1 person you picked is not on this list.")).toBeVisible();
+  await expect(page.getByText("2 people picked.")).toBeVisible();
+  await shot(page, "02-people-picked");
+  await page.setViewportSize(SMALL_PHONE);
+
+  // Staying adds both and keeps the list that was open.
+  await page.getByRole("button", { name: "Add 2, pick more" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 messages added." })).toBeFocused();
+  await expect(page).toHaveURL(/\/recipients\?tag=Labels$/);
+  await expect(page.getByRole("heading", { name: "In this campaign (2)" })).toBeVisible();
+  await expect(page.getByText("2 messages in this campaign.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /pick more$/ })).toHaveCount(0);
+  await expect(steps.getByText("People, done")).toBeVisible();
+  await shot(page, "03-people-added");
+  await page.setViewportSize(SMALL_PHONE);
+
+  // Going on adds what is picked too.
+  await page.getByLabel("Luca Example", { exact: true }).check();
+  await next.click();
+  await expect(page).toHaveURL(/\/message$/);
+  await expect(page.getByRole("status").filter({ hasText: "1 message added." })).toBeFocused();
+  expect(await buttonPlace(page, /^Next: review 3 messages$/)).toEqual(place);
+  await shot(page, "04-message");
+  await page.setViewportSize(SMALL_PHONE);
+
+  await page.getByRole("button", { name: "Next: review 3 messages" }).click();
+  await expect(page).toHaveURL(/\/review$/);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Message saved. 3 drafts updated." }),
+  ).toBeFocused();
+  await expect(steps.getByText("Message, done")).toBeVisible();
+  expect(await buttonPlace(page, /^Approve and send all 3 messages$/)).toEqual(place);
+  await shot(page, "05-review");
+
+  // Nothing was approved on the way here.
+  const states = await query<{ state: string }>(
+    `select m.state from message m where m.workspace_id = $1`,
+    [workspaceId],
+  );
+  expect(states.map((row) => row.state)).toEqual(["draft", "draft", "draft"]);
+  // Reloading does not say again that something was saved.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "3 messages" })).toBeVisible();
+  await expect(page.getByText("Message saved.")).toHaveCount(0);
+});
+
+test("the step bar keeps what was picked and written", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  await addContacts(workspaceId, [["Theo Example", "Labels"]]);
+  const steps = page.getByRole("navigation", { name: "Campaign steps" });
+
+  await page.goto(`/campaigns/${campaignId}/recipients`);
+  await page.getByLabel("Theo Example", { exact: true }).check();
+  await steps.getByRole("link", { name: "Message" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 message added." })).toBeVisible();
+
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  await subject.fill("For {{first_name}}");
+  await steps.getByRole("link", { name: "Review" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Maya Stone" })).toContainText("For Maya");
+
+  // Text with a problem cannot be saved, so the artist decides.
+  await steps.getByRole("link", { name: "Message" }).click();
+  await subject.fill("For {{nope}}");
+  await steps.getByRole("link", { name: "People" }).click();
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await expect(subject).toHaveText("For {{nope}}");
+  await steps.getByRole("link", { name: "People" }).click();
+  await leave.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/recipients$/);
+});
+
+async function seedHundred(workspaceId: string): Promise<string> {
+  const campaignId = await seedCampaign(workspaceId, []);
+  await query(
+    `with people as (
+       insert into contact (workspace_id, name, email, email_normalized, do_not_contact)
+       select $1::uuid, 'Person ' || lpad(n::text, 3, '0'), 'p' || n || '@example.com',
+         'p' || n || '@example.com', n = 2
+       from generate_series(1, 100) n returning id, name, email
+     ), places as (
+       insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel,
+         display_name_snapshot)
+       select $1::uuid, $2::uuid, id, 'email', name from people returning id, contact_id
+     )
+     insert into message (workspace_id, campaign_recipient_id, channel_account_id, to_address,
+       subject, body)
+     select $1::uuid, places.id, (select channel_account_id from campaign where id = $2::uuid),
+       people.email,
+       case when people.name = 'Person 003' then null else people.name || ', Night Drive' end,
+       case when people.name = 'Person 003' then null
+         else 'Hi ' || people.name || E',\\n\\nYou can listen here:\\n{{listen_link}}' end
+     from places join people on people.id = places.contact_id`,
+    [workspaceId, campaignId],
+  );
+  await query(
+    `update campaign set subject_template = '{{first_name}}, Night Drive',
+       body_template = E'Hi {{first_name}}, {{bpm}}:\\n{{listen_link}}' where id = $1`,
+    [campaignId],
+  );
+  return campaignId;
+}
+
+test("a hundred messages stay readable, and a row opens the whole message", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedHundred(workspaceId);
+  await page.goto(`/campaigns/${campaignId}/review`);
+  await expect(page.getByRole("heading", { name: "100 messages" })).toBeVisible();
+
+  // Closed rows hold no message text, and still say what is wrong.
+  await expect(page.getByTestId("message-preview")).toHaveCount(0);
+  const refused = page.getByRole("article", { name: "Person 002" });
+  await expect(refused).toContainText("Marked do not contact: this message cannot be approved.");
+  const unwritten = page.getByRole("article", { name: "Person 003" });
+  await expect(unwritten).toContainText("No value for BPM.");
+  await expect(unwritten.getByRole("heading").getByRole("button")).toHaveAccessibleDescription(
+    "No value for BPM.",
+  );
+  await shot(page, "06-review-100");
+  await page.setViewportSize(DESKTOP);
+  await page.getByRole("button", { name: "2 need a look" }).click();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await page.getByRole("button", { name: "2 need a look" }).click();
+  await expect(page.getByRole("article")).toHaveCount(100);
+
+  // By keyboard: open, read, approve; the focus stays on this person.
+  const first = page.getByRole("article", { name: "Person 001" });
+  const row = first.getByRole("heading").getByRole("button");
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(first.getByTestId("message-preview")).toContainText("Hi Person 001,");
+  await expect(first.getByTestId("message-preview")).toContainText("/l/••••••••/opt-out");
+  await shot(page, "07-review-open");
+  await page.setViewportSize(DESKTOP);
+  await page.keyboard.press("Tab");
+  await expect(first.getByRole("button", { name: /^Approve and send/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(first.getByText("Waiting to send", { exact: true })).toBeVisible();
+  await expect(row).toBeFocused();
+
+  // A change that is not saved is never approved over.
+  const fourth = await openMessage(page, "Person 004");
+  await fourth.getByText("Edit this message").click();
+  await fourth.getByRole("textbox", { name: "Message" }).fill("Only for you:\n{{listen_link}}");
+  await expect(fourth.getByRole("button", { name: /^Approve and send/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
+  const question = page.getByRole("alertdialog", { name: "Approve and send 97 messages?" });
+  await expect(question).toContainText("97 emails go out from nova@example.com, one at a time");
+  await expect(question).toContainText("2 drafts are not included");
+  await expect(question.getByRole("button", { name: "Yes, send 97 messages" })).toBeDisabled();
+  await question.getByRole("button", { name: "Go back" }).click();
+  // Closing the row keeps the text.
+  const fourthRow = fourth.getByRole("heading").getByRole("button");
+  await fourthRow.click();
+  await fourthRow.click();
+  await expect(fourth.getByRole("textbox", { name: "Message" })).toContainText("Only for you:");
+  await fourth.getByRole("button", { name: "Save this message" }).click();
+  await expect(fourth.getByTestId("message-preview")).toContainText("Only for you:");
+  await expect(fourthRow).toBeFocused();
+
+  await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
+  await shot(page, "08-approve-all");
+  await page.setViewportSize(DESKTOP);
+  await question.getByRole("button", { name: "Yes, send 97 messages" }).click();
+  const result = page.getByRole("status").filter({ hasText: "97 messages approved." });
+  await expect(result).toBeFocused();
+  await shot(page, "09-approved");
+  await page.setViewportSize(DESKTOP);
+
+  await page.getByRole("button", { name: "Open all" }).click();
+  await expect(page.getByTestId("message-preview")).toHaveCount(99);
+  await page.getByRole("button", { name: "Close all" }).click();
+  await expect(page.getByTestId("message-preview").first()).toBeHidden();
+});
+
+test("a link to one message opens its row", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedHundred(workspaceId);
+  const [message] = await query<{ id: string }>(
+    `select m.id from message m where m.workspace_id = $1 and m.subject = 'Person 050, Night Drive'`,
+    [workspaceId],
+  );
+  await page.goto(`/campaigns/${campaignId}/review#${message?.id}`);
+  const person = page.getByRole("article", { name: "Person 050" });
+  await expect(person.getByTestId("message-preview")).toContainText("Hi Person 050,");
+  await expect(person).toBeInViewport();
+  await expect(page.getByTestId("message-preview")).toHaveCount(1);
+});

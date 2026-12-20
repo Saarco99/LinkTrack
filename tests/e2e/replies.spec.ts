@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentCampaign } from "./support/replies";
 
@@ -15,12 +16,12 @@ test("the artist sees who replied and logs a reply by hand", async ({ page }) =>
   const sending = page.getByRole("region", { name: "Sending" });
   await expect(sending.getByRole("status")).toHaveText("2 sent, 0 waiting to send.");
 
-  const mara = page.getByRole("article", { name: "Mara Example" });
+  const mara = await openMessage(page, "Mara Example");
   await expect(mara.getByText("Replied", { exact: true })).toBeVisible();
   await expect(mara.getByText("“Love it, playing it Saturday!”")).toBeVisible();
   await expect(mara.getByRole("button", { name: /Mark .* as replied/ })).toHaveCount(0);
 
-  const ines = page.getByRole("article", { name: "Ines Example" });
+  const ines = await openMessage(page, "Ines Example");
   await expect(ines.getByText("Replied", { exact: true })).toHaveCount(0);
   await ines.getByRole("button", { name: "Mark Ines Example as replied" }).click();
   await expect(ines.getByText("Replied", { exact: true })).toBeVisible();
