@@ -3358,7 +3358,9 @@
         "plan_grant_revoked": "Given plan removed",
         "legal_page_published": "Legal page published",
         "plan_settings_changed": "Plans changed",
-        "billing_cancel_failed": "Billing could not be stopped"
+        "billing_cancel_failed": "Billing could not be stopped",
+        "ticket_answered": "Problem report answered",
+        "ticket_status_changed": "Problem report status changed"
       }
     },
     "twoFactor": {

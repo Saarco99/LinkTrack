@@ -12,3 +12,4 @@ export * from "./admin";
 export * from "./billing";
 export * from "./legal";
 export * from "./support";
+export * from "./tickets";

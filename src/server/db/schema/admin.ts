@@ -26,6 +26,8 @@ export const adminAuditAction = pgEnum("admin_audit_action", [
   "legal_page_published",
   "plan_settings_changed",
   "billing_cancel_failed",
+  "ticket_answered",
+  "ticket_status_changed",
 ]);
 /** Ids, plan names and plan settings only: never secrets, tokens, email bodies or audio URLs. */
 export type AdminAuditDetails = Record<string, string | number | boolean | PlanChange[]>;
