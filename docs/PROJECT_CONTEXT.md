@@ -45,10 +45,12 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - **oEmbed on a profile URL (checked 2026-12-16 against a public profile, `soundcloud.com/soundcloud`):** returns 200 with `title` and `author_name` both set to the display name, `author_url` (the canonical profile URL), `description` (the profile bio) and `thumbnail_url` (the profile picture, `https://i1.sndcdn.com/avatars-…-t500x500.jpg`). The widget iframe src carries `url=https://api.soundcloud.com/users/<id>`, which tells a profile from a track (`/tracks/`) or playlist (`/playlists/`). A profile that does not exist returns 404. Accounts without an uploaded picture are expected to get SoundCloud's default avatar under `/images/default_avatar…`; LinkTrack treats that as no picture.
   - **Missing pictures (2026-12-18):** the worker looks up active contacts that have a profile link and no picture, such as imported ones: one request a second, at most 30 a minute across the instance, stopping after three failures in a row. It sends SoundCloud only the public profile link. A profile that answers is not asked again until the contact is saved again (`contact.soundcloud_avatar_checked_at`).
   - **Contact profile lookup (2026-12-16)** uses this to show the person's SoundCloud name and picture when the artist adds or edits a contact. Only the profile URL goes to SoundCloud, from the server, when the artist leaves the field or presses "Check". LinkTrack stores only the picture URL (100×100 "large" size, https on `sndcdn.com`, checked by the database), not the bio or the display name; the name only fills an empty name field. The browser loads the picture from `sndcdn.com` on the artist's own pages, never on listening pages.
+- **Official API re-checked (2026-12-20, OpenAPI explorer):** still no endpoint that sends or reads messages, so sending stays in the assisted queue. It does offer a signed-in artist's own tracks with their comments, favoriters and reposters, the followers and followings of a user, `/me/activities` and uploads. That could show which contacts liked, reposted or commented on a track, or follow the artist; it never shows who played a private link. It needs a registered app, and the docs recommend requesting the key with an Artist Pro account. Not built: the maintainer decides.
 - The SoundCloud API's own stats don't break plays down per listener, so per-recipient analytics **must** come from LinkTrack's listening page.
 
 ### 3.2 Trackstack
-- No public send API was found (Dec 2026). The help center mentions a developer platform. Re-check `help.trackstack.app` before Phase 2.
+- No public send API was found (re-checked 2026-12-20). The help center is now at `www.trackstack.app/help`; `help.trackstack.app` no longer exists.
+- **Terms (read 2026-12-20):** automated use needs Trackstack's written consent, and there is no sign-in for third-party apps. "Custom integrations" are listed only in the Enterprise plan. Automatic sending or reading results back is therefore off the table unless Trackstack gives written permission.
 - Recipients share **public inbox links**. The assisted queue opens that link and the artist submits the track there.
 - Trackstack has its own feedback and stats. LinkTrack records only "sent" and manual status updates for this channel, unless the artist also includes their LinkTrack listening link.
 
@@ -68,6 +70,7 @@ Artists promote unreleased music by sending private links to DJs (for support in
 - `gmail.send` is a **sensitive** scope (send only, no reading). Reading replies needs `gmail.readonly` or `gmail.metadata`. Those are **restricted** scopes and need a paid security assessment for public apps.
 - ⚠️ An OAuth app left in **"Testing"** status gets refresh tokens that **expire after 7 days**. Self-hosters must create their own Google Cloud OAuth client and set it to **"In production"** (the unverified-app warning is acceptable for personal use, up to 100 users). They must re-connect after publishing, because tokens issued during Testing still expire.
 - Using SMTP through OAuth needs the broad `https://mail.google.com/` scope (restricted). Avoid it.
+- **What "Connect Gmail" with `gmail.send` alone gives up (2026-12-20):** Google verifies the app without a paid assessment, but LinkTrack could not read the inbox, so replies and bounces would not be detected unless the artist also adds an app password. The sending limit is the same as with SMTP.
 - **Conclusion:** SMTP/IMAP with an app password is the simplest and most portable default. Gmail API is an optional extra.
 
 **Deliverability rules (Gmail/Yahoo sender requirements since Feb 2024; re-checked 2026-12-15 against Google's sender guidelines and FAQ, Yahoo's sender best practices and RFC 8058):**
@@ -362,8 +365,9 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 - SoundCloud Direct Messages: https://help.soundcloud.com/hc/en-us/articles/10643669361435
 - SoundCloud API group (messaging not in API): https://groups.google.com/g/soundcloudapi/c/uBY5G-hityg
 - SoundCloud developer docs: https://developers.soundcloud.com/docs/api
+- SoundCloud API explorer (read 2026-12-20): https://developers.soundcloud.com/docs/api/explorer/open-api
 - SoundCloud Widget API: https://developers.soundcloud.com/docs/api/html5-widget
-- Trackstack: https://trackstack.app/ · Inbox: https://trackstack.app/products/inbox · Help: https://help.trackstack.app/llms-full.txt
+- Trackstack: https://trackstack.app/ · Inbox: https://trackstack.app/products/inbox · Help: https://www.trackstack.app/help · Terms (read 2026-12-20): https://www.trackstack.app/terms
 - Inflyte: https://inflyteapp.com/ · FAQ: https://inflyteapp.com/faq · Promo engine: https://plus.inflyteapp.com/the-feedback-loop-that-actually-works-inside-inflytes-promo-engine/
 - DropTrack: https://droptrack.freshdesk.com/support/solutions/articles/9000029462-how-does-droptrack-work- · Reviews: https://www.g2.com/products/droptrack/reviews
 - Gmail API scopes: https://developers.google.com/workspace/gmail/api/auth/scopes
