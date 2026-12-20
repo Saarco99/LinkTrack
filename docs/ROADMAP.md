@@ -75,7 +75,7 @@ Also built outside the menu:
 | Work | State |
 |---|---|
 | **Admin area:** overview, system health, users, suspend, log | Done and reviewed, merged 2026-12-18 |
-| **Plans and payments:** Basic / Pro / Max (Basic was called Free until 2026-12-18) | Started ([plan](superpowers/plans/2026-12-18-admin-and-plans.md)): plan limits, given plans, the artist's Plan page (on with `PLANS_ENABLED`) and the editable legal pages are built. Admin, Plans sets names, storage and prices (built 2026-12-20; prices are hidden until an admin shows them). Ideas for more benefits: [PLAN_IDEAS.md](PLAN_IDEAS.md). Taking payments and Upgrade wait for the choice of payment company. |
+| **Plans and payments:** Basic / Pro / Max (Basic was called Free until 2026-12-18) | Started ([plan](superpowers/plans/2026-12-18-admin-and-plans.md)): plan limits, given plans, the artist's Plan page (on with `PLANS_ENABLED`) and the editable legal pages are built. Admin, Plans sets names, storage and prices (built 2026-12-20; prices are hidden until an admin shows them). Ideas for more benefits: [PLAN_IDEAS.md](PLAN_IDEAS.md). Buying a plan through Polar is built (2026-12-20) and off until the server has a key ([DEPLOY.md](DEPLOY.md), "Selling plans"); it has not been tried with the real Polar yet. |
 | **Public pages:** guide, features, plans, landing links | Done, merged 2026-12-18 |
 | **Launch video** | Waiting for the production data files and three answers |
 

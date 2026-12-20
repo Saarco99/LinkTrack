@@ -237,6 +237,12 @@ on every instance. The admin's lever for a single artist is "give a plan".
 
 ### 6.5 Payment provider
 
+> **Changed 2026-12-20:** the first adapter is **Polar**, not Stripe, because
+> Stripe does not take sellers in the maintainer's country. Product ids and the
+> webhook secret are made from the admin area and kept in `billing_connection`,
+> not in env. Current facts: `docs/PROJECT_CONTEXT.md` §3.7. The text below is
+> the plan from before that.
+
 **Lemon Squeezy is not an option:** it closed to new sellers on
 2026-11-16 and stops processing on 2027-03-31.
 

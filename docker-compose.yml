@@ -69,6 +69,9 @@ services:
       # "Continue with Google" (optional); only the web app signs people in.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Selling plans through Polar (optional); only the web app talks to it.
+      POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
+      POLAR_SANDBOX: ${POLAR_SANDBOX:-false}
     volumes:
       - uploads:/app/data/uploads
     ports:

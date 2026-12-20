@@ -182,7 +182,7 @@ This is a public open-source repository. The history must be clean and professio
 Refs #<issue>
 ```
 - Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `revert`. Breaking changes use `!` plus a `BREAKING CHANGE:` footer.
-- Scopes: `campaigns`, `contacts`, `tracks`, `listen`, `tracking`, `email`, `soundcloud`, `trackstack`, `dashboard`, `auth`, `db`, `jobs`, `ui`, `i18n`, `deploy`, `deps`.
+- Scopes: `campaigns`, `contacts`, `tracks`, `listen`, `tracking`, `billing`, `email`, `soundcloud`, `trackstack`, `dashboard`, `auth`, `db`, `jobs`, `ui`, `i18n`, `deploy`, `deps`.
 - Atomic commits: one logical change each, and each commit builds and passes tests.
 - Commit at logical checkpoints without asking. **Ask before** `git push`, opening or merging PRs, tagging, or releasing.
 

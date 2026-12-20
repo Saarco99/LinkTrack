@@ -217,7 +217,7 @@ plan is saved but changes nothing. To turn them on, set `PLANS_ENABLED=true` in
 `.env` and start the app again. Every account is then on Basic (1 GB of uploads)
 unless it was given Pro (10 GB) or Max (50 GB; you can change these sizes, see below), and artists see their plan under
 **Settings → Plan**. Nothing is deleted, but check the free disk space on the
-health screen before you give large plans. LinkTrack cannot take payments yet.
+health screen before you give large plans.
 
 ### Changing plans and prices
 
@@ -225,8 +225,66 @@ health screen before you give large plans. LinkTrack cannot take payments yet.
 what it costs. Check the preview, then press **Save and use now**: it counts at
 once, without a restart. Lowering a limit deletes nothing; accounts over it only
 cannot upload more. Prices stay hidden until you tick **Show prices**, and
-nothing can be bought yet. While plans are off you can prepare all of this, but
+nothing can be bought until you finish the steps in the next section. While plans are off you can prepare all of this, but
 artists and visitors see no difference.
+
+### Selling plans
+
+Artists pay through [Polar](https://polar.sh). Polar is the legal seller: it
+takes the card, adds sales tax, sends the invoices and pays you out. LinkTrack
+never sees a card. It costs nothing until you sell. Polar then keeps 5% and
+50 cents of each payment, and 1.5% more for cards from outside the US (checked
+2026-12-20). How to report this income is a question for your accountant.
+
+Try it first on Polar's test site, [sandbox.polar.sh](https://sandbox.polar.sh),
+where no money moves. It has its own account and its own key.
+
+1. Make an account at Polar and an organization for your site.
+2. In Polar, open **Settings → Access Tokens** and create a token. Choose **No
+   expiration** and these permissions: `products:read`, `products:write`,
+   `checkouts:write`, `customer_sessions:write`, `customers:read`,
+   `subscriptions:read`, `subscriptions:write`, `webhooks:read` and
+   `webhooks:write`. Copy it; Polar shows it once.
+3. On the server, open the settings with `nano ~/LinkTrack/.env` and add these
+   lines. Leave `POLAR_SANDBOX=true` out when the key is from the real site.
+
+   ```
+   PLANS_ENABLED=true
+   POLAR_ACCESS_TOKEN=the key you copied
+   POLAR_SANDBOX=true
+   ```
+
+4. Restart the app: `cd ~/LinkTrack && sudo ./scripts/server/update.sh`.
+5. In LinkTrack, open **Admin → Plans**, set the prices, tick **Show prices**
+   and save.
+6. Publish the three legal pages (next section). Your privacy policy must name
+   Polar as the payment company.
+7. Back in **Admin → Plans**, press **Send plans to Polar** under **Payments**.
+   It creates the products and tells Polar where to report payments, so there
+   is nothing to copy between the two sites.
+
+Then buy a plan yourself under **Settings → Plan**, with a second account. On
+the test site, use the card number `4242 4242 4242 4242` with any future date.
+
+To take real money, do steps 2 to 4 again with a key from the real site and
+without `POLAR_SANDBOX`, and press **Send plans to Polar** again. LinkTrack then
+forgets the purchases made on the test site. In Polar, open **Finance →
+Account**, finish the checklist (your identity, a payout account, what you sell,
+your website and a support email) and press **Submit for review**. Nobody can
+pay before Polar approves the account. Polar looks more closely at marketing
+tools, so describe LinkTrack as it is: private listening links for unreleased
+music, which artists send one at a time to people they choose.
+
+Good to know:
+
+- After you change a price or the site's address, press **Send plans to Polar**
+  again. Nobody can buy until you do. Artists who already pay keep their price.
+- Artists change plan, change card and cancel in Polar, through **Manage
+  billing** on their plan page. A canceled plan lasts until its paid time ends.
+- When a card fails, the plan stays for a few more days while Polar tries again.
+- Suspending an account also stops its plan from renewing. If that did not work,
+  the account's page in **Admin → Users** says so: cancel it in Polar.
+- To stop selling, untick **Show prices**. Plans already paid for go on.
 
 ### Legal pages
 
