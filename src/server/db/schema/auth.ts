@@ -35,6 +35,8 @@ export const user = pgTable("user", {
   platformRole: text(),
   suspendedAt: timestamp({ withTimezone: true }),
   suspendReason: text(),
+  /** Whether a platform admin gets an email when the server has a problem. */
+  serverAlerts: boolean().notNull().default(true),
   ...timestamps,
 });
 

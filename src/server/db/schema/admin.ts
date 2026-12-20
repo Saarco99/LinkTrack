@@ -72,3 +72,25 @@ export const workspaceTrafficDaily = pgTable(
   },
   (table) => [primaryKey({ columns: [table.workspaceId, table.day] })],
 );
+
+export const serverAlertKind = pgEnum("server_alert_kind", [
+  "backup",
+  "disk",
+  "sending",
+  "website",
+]);
+
+/**
+ * Problems with the server itself that the admins are told about by email, one
+ * row per kind (src/server/domain/server-alerts.ts explains the times). In the
+ * database so that a restart, or a second process that checks at the same
+ * moment, never sends an alert again. A platform table.
+ */
+export const serverAlert = pgTable("server_alert", {
+  kind: serverAlertKind().primaryKey(),
+  since: timestamp({ withTimezone: true }),
+  reportedAt: timestamp({ withTimezone: true }),
+  fineSince: timestamp({ withTimezone: true }),
+  lastAttemptAt: timestamp({ withTimezone: true }),
+  clearedAt: timestamp({ withTimezone: true }),
+});

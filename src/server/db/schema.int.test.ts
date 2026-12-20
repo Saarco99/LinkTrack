@@ -38,6 +38,7 @@ const GLOBAL_TABLES = new Set([
   "legal_page",
   "plan_catalog",
   "plan_setting",
+  "server_alert",
 ]);
 
 async function domainTables(): Promise<string[]> {
