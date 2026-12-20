@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import {
   useCallback,
   useEffect,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import { SharedWaveformPlayer } from "./shared-waveform-player";
 import { useOptionalAppPlayer, type PlayerQueueTrack } from "./player-context";
+import { useLockScreen } from "./use-lock-screen";
 import { WaveformCanvas } from "./waveform-canvas";
 
 /** Hooks for listen tracking; positions and lengths in milliseconds. */
@@ -34,6 +36,11 @@ export interface WaveformPlayerProps extends PlaybackEvents {
   peaks: readonly number[] | null;
   trackId?: string;
   artworkUrl?: string | null;
+  /** Shown on the phone's lock screen under the title. */
+  artist?: string | null;
+  /** The tracks before and after, for the lock screen's buttons (a release). */
+  onPreviousTrack?: (() => void) | null;
+  onNextTrack?: (() => void) | null;
   queue?: readonly PlayerQueueTrack[];
   /** Known up front for uploads, so the player shows the length before loading. */
   durationMs: number | null;
@@ -50,6 +57,8 @@ const SEEK_STEP_MS = 5000;
 
 // One track plays at a time across every player on the page.
 let playing: HTMLAudioElement | null = null;
+/** The player the lock screen follows: the one started last. */
+let lockScreenOwner: string | null = null;
 
 export function WaveformPlayer({ ...props }: WaveformPlayerProps) {
   const player = useOptionalAppPlayer();
@@ -63,6 +72,10 @@ export function WaveformPlayer({ ...props }: WaveformPlayerProps) {
 function StandaloneWaveformPlayer({
   src,
   title,
+  artist = null,
+  artworkUrl = null,
+  onPreviousTrack = null,
+  onNextTrack = null,
   peaks,
   durationMs: knownDurationMs,
   size = "full",
@@ -84,6 +97,8 @@ function StandaloneWaveformPlayer({
   const [loadedDurationMs, setLoadedDurationMs] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  const playerId = useId();
+  const [started, setStarted] = useState(false);
 
   // The next track of a release comes into the same player, and the same audio
   // element: phones let only an element that was tapped once start by itself.
@@ -213,6 +228,21 @@ function StandaloneWaveformPlayer({
     }
   };
 
+  useLockScreen({
+    active: started && lockScreenOwner === playerId,
+    track: { title, artist, artworkUrl },
+    isPlaying,
+    positionMs,
+    durationMs,
+    controls: {
+      play,
+      pause: () => audioRef.current?.pause(),
+      seekTo: (target) => seekTo(target, false),
+      previous: onPreviousTrack,
+      next: onNextTrack,
+    },
+  });
+
   const compact = size === "compact";
   const total = durationMs > 0 ? formatPlayTime(durationMs) : "–:––";
   const current = formatPlayTime(positionMs);
@@ -280,6 +310,8 @@ function StandaloneWaveformPlayer({
           if (Number.isFinite(seconds)) setLoadedDurationMs(seconds * 1000);
         }}
         onPlay={(event) => {
+          lockScreenOwner = playerId;
+          setStarted(true);
           setIsPlaying(true);
           setFailed(false);
           onPlay?.(event.currentTarget.currentTime * 1000);

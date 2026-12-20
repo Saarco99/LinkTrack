@@ -207,6 +207,8 @@ async function TrackListening({ page, token }: { page: ListeningPage; token: str
         token={token}
         player={track.player}
         trackName={trackName(track)}
+        artist={page.content.artistName}
+        artworkUrl={track.hasArtwork ? `/l/${token}/artwork` : null}
         highlight={highlightOf(track)}
       />
       {track.download === "ready" ? (
@@ -271,6 +273,7 @@ async function ReleaseListening({ page, token }: { page: ListeningPage; token: s
       ) : null}
       <ReleasePlayer
         token={token}
+        artistName={page.content.artistName}
         tracks={tracks.map((track) => ({
           id: track.trackId,
           name: trackName(track),

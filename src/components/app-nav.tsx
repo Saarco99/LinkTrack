@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { ArtistAvatar } from "@/components/artist-avatar";
+import { useOptionalAppPlayer } from "@/components/audio/player-context";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { UploadWidget } from "@/components/uploads/upload-widget";
@@ -181,6 +182,9 @@ export function AppNav({
   const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
   const { signOut, pending, asking, setAsking, leave } = useSignOut();
   const helpHref = useHelpHref();
+  const player = useOptionalAppPlayer();
+  const setArtistName = player?.setArtistName;
+  useEffect(() => setArtistName?.(userName), [setArtistName, userName]);
 
   return (
     <>

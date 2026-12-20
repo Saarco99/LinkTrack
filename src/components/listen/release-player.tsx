@@ -38,11 +38,14 @@ const isPlayable = (player: Player) => player.kind === "audio" || player.kind ==
  */
 export function ReleasePlayer({
   token,
+  artistName,
   tracks,
   willPlayAction,
   disabled,
 }: {
   token: string;
+  /** The name at the top of the page. */
+  artistName: string | null;
   tracks: readonly ReleasePlayerTrack[];
   willPlayAction: (state: WillPlayState, formData: FormData) => Promise<WillPlayState>;
   /** The artist is previewing the page. */
@@ -87,6 +90,10 @@ export function ReleasePlayer({
     const next = tracks.slice(currentIndex + 1).find((track) => isPlayable(playerOf(track)));
     if (next) start(next);
   };
+  const previousTrack = tracks
+    .slice(0, currentIndex)
+    .findLast((track) => isPlayable(playerOf(track)));
+  const nextTrack = tracks.slice(currentIndex + 1).find((track) => isPlayable(playerOf(track)));
   const player = playerOf(current);
 
   return (
@@ -106,6 +113,10 @@ export function ReleasePlayer({
           controls={controls}
           onPlayingChange={setIsPlaying}
           onEnded={startNext}
+          artist={current.artist ?? artistName}
+          artworkUrl={current.artworkSrc}
+          onPreviousTrack={previousTrack ? () => start(previousTrack) : null}
+          onNextTrack={nextTrack ? () => start(nextTrack) : null}
         />
       </div>
       <ol aria-label={t("trackList")} className="flex flex-col divide-y divide-border border-t">

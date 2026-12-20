@@ -135,11 +135,15 @@ export function ListeningPlayer({
   token,
   player: latestPlayer,
   trackName,
+  artist,
+  artworkUrl,
   highlight,
 }: {
   token: string;
   player: Player;
   trackName: string;
+  artist: string | null;
+  artworkUrl: string | null;
   /** The "best moment", in seconds and as shown (m:ss). */
   highlight: { seconds: number; label: string } | null;
 }) {
@@ -148,7 +152,14 @@ export function ListeningPlayer({
   // The audio address can name the visit too; a new one would stop the music.
   const [player] = useState(latestPlayer);
   return (
-    <TrackPlayer player={player} tracker={tracker} trackName={trackName} highlight={highlight} />
+    <TrackPlayer
+      player={player}
+      tracker={tracker}
+      trackName={trackName}
+      artist={artist}
+      artworkUrl={artworkUrl}
+      highlight={highlight}
+    />
   );
 }
 
@@ -157,14 +168,23 @@ export function TrackPlayer({
   player,
   tracker,
   trackName,
+  artist,
+  artworkUrl,
   highlight,
   controls,
   onPlayingChange,
   onEnded,
+  onPreviousTrack = null,
+  onNextTrack = null,
 }: {
   player: Player;
   tracker: ListenTracker;
   trackName: string;
+  artist: string | null;
+  artworkUrl: string | null;
+  /** Lock screen buttons of a release; null where there is no such track. */
+  onPreviousTrack?: (() => void) | null;
+  onNextTrack?: (() => void) | null;
   highlight: { seconds: number; label: string } | null;
   controls?: Ref<PlayerControls>;
   onPlayingChange?: (playing: boolean) => void;
@@ -190,6 +210,10 @@ export function TrackPlayer({
       <WaveformPlayer
         src={player.src}
         title={trackName}
+        artist={artist}
+        artworkUrl={artworkUrl}
+        onPreviousTrack={onPreviousTrack}
+        onNextTrack={onNextTrack}
         peaks={player.peaks}
         durationMs={player.durationMs}
         highlightSeconds={highlight?.seconds ?? null}

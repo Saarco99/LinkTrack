@@ -30,6 +30,8 @@ export interface AppPlayer {
   setVolume(volume: number): void;
   toggleMute(): void;
   close(): void;
+  /** The name the phone's lock screen shows under the track title. */
+  setArtistName(name: string): void;
 }
 
 export const PlayerContext = createContext<AppPlayer | null>(null);

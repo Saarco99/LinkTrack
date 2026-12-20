@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { nextQueueIndex, previousQueueIndex } from "@/server/domain/audio-queue";
 import { PlayerContext, type AppPlayer, type PlayerQueueTrack } from "./player-context";
 import { MiniPlayer } from "./mini-player";
+import { useLockScreen } from "./use-lock-screen";
 
 interface PlaybackState {
   track: PlayerQueueTrack | null;
@@ -47,6 +48,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [state, setState] = useState(initialPlaybackState);
   const stateRef = useRef(state);
+  const [artistName, setArtistName] = useState<string | null>(null);
 
   const update = useCallback((patch: Partial<PlaybackState>) => {
     const next = { ...stateRef.current, ...patch };
@@ -230,6 +232,40 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [togglePlayback]);
 
+  const { track, queue, queueIndex } = state;
+  useLockScreen({
+    active: track !== null,
+    track: {
+      title: track?.title ?? "",
+      artist: artistName,
+      artworkUrl: track?.artworkUrl ?? null,
+    },
+    isPlaying: state.isPlaying,
+    positionMs: state.positionMs,
+    durationMs: state.durationMs,
+    controls: {
+      play: playCurrent,
+      pause: () => audioRef.current?.pause(),
+      seekTo: (positionMs) => {
+        const current = stateRef.current;
+        if (current.track) {
+          selectTrack(
+            current.track,
+            current.queue,
+            current.queueIndex,
+            positionMs,
+            current.isPlaying,
+          );
+        }
+      },
+      previous:
+        previousQueueIndex(queueIndex, queue.length) === null
+          ? null
+          : () => moveInQueue("previous"),
+      next: nextQueueIndex(queueIndex, queue.length) === null ? null : () => moveInQueue("next"),
+    },
+  });
+
   const value = useMemo<AppPlayer>(
     () => ({
       ...state,
@@ -242,6 +278,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setVolume,
       toggleMute,
       close,
+      setArtistName,
     }),
     [
       close,
