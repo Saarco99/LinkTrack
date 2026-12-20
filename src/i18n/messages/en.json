@@ -324,7 +324,7 @@
         "title": "Replies",
         "intro": "Replies come straight to your own inbox, like any other email.",
         "steps": [
-          "If you connected Gmail, iCloud Mail or Yahoo Mail with the simple setup, LinkTrack notices replies to your promos and marks them as Replied.",
+          "If you connected Gmail, iCloud Mail or Yahoo Mail with an app password, LinkTrack notices replies to your promos and marks them as Replied.",
           "If not, or if someone answered another way, press Mark as replied on the campaign’s review step.",
           "Replies show on Home, in Sent and in the contact’s timeline, and follow-up drafts skip people who replied."
         ]
@@ -2554,7 +2554,8 @@
       "reconnect": "Connect Gmail again",
       "useAppPassword": "Use an app password instead",
       "through": "Sent through your Gmail, connected with Google.",
-      "repliesOff": "Replies and bounced emails are not picked up: mark replies by hand. To have LinkTrack spot them, add an app password below.",
+      "repliesOff": "Replies and bounced emails are not picked up: mark replies by hand. With an app password below, LinkTrack can also look for them in your inbox.",
+      "repliesOn": "LinkTrack looks for replies in your inbox.",
       "problemHint": "Google no longer lets LinkTrack send from this Gmail. Connect Gmail again to keep sending.",
       "notices": {
         "connected": "Gmail is connected. Send yourself a test email to see it work.",
@@ -2575,17 +2576,17 @@
         "tooLong": "Use 100 characters or fewer."
       },
       "replies": {
-        "heading": "Spot replies automatically (optional)",
-        "why": "Connecting with Google only lets LinkTrack send. To notice replies and bounced emails, LinkTrack needs an app password for reading your inbox.",
+        "heading": "Look for replies in your inbox (optional)",
+        "why": "Connecting with Google only lets LinkTrack send. With an app password, it can also look for replies and bounced emails in your inbox. This is new with Connect Gmail and can miss them, so keep checking your inbox too.",
         "step1": "Make sure 2-Step Verification is on for your Google Account.",
         "step2": "Open Google's app password page, type LinkTrack as the name and click Create.",
         "step3": "Paste the 16-letter password here.",
         "openPage": "Open Google's app password page",
         "appPassword": "App password",
-        "save": "Turn on reply spotting",
+        "save": "Look for replies",
         "saving": "Saving…",
-        "on": "Replies and bounced emails are picked up for you.",
-        "turnOff": "Turn off reply spotting",
+        "on": "LinkTrack looks for replies and bounced emails too. With Connect Gmail it can still miss them, so check your inbox and mark those replies by hand.",
+        "turnOff": "Stop looking for replies",
         "saved": "Saved.",
         "errors": {
           "required": "Paste the app password.",

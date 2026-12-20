@@ -274,11 +274,9 @@ async function ConnectedEmail({
               : provider
                 ? t("connected.through", { service: t(`guided.providers.${provider}`) })
                 : t("connected.through", { service: account.smtp?.host ?? "" })}{" "}
-            {account.imap
-              ? t("connected.repliesOn")
-              : gmail
-                ? t("gmail.repliesOff")
-                : t("connected.repliesOff")}
+            {gmail
+              ? t(account.imap ? "gmail.repliesOn" : "gmail.repliesOff")
+              : t(account.imap ? "connected.repliesOn" : "connected.repliesOff")}
           </p>
           <p className="text-sm text-muted-foreground">
             {needsReconnect ? t("gmail.problemHint") : t(`connected.hint.${state}`)}

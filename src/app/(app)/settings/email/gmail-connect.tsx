@@ -95,7 +95,11 @@ const repliesError = (code: string | undefined): RepliesErrorCode | undefined =>
     ? code
     : undefined;
 
-/** The optional app password that lets a connected Gmail spot replies and bounces. */
+/**
+ * The optional app password for looking for replies and bounces. The copy
+ * promises no more than that: Gmail may replace the Message-ID they are
+ * matched by (docs/PROJECT_CONTEXT.md §3.3).
+ */
 export function GmailRepliesForm({ repliesOn }: { repliesOn: boolean }) {
   const t = useTranslations("emailAccount.gmail.replies");
   const [state, formAction, pending] = useActionState(saveGmailRepliesAction, idleFormState);

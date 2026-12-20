@@ -58,9 +58,12 @@ test("an artist connects Gmail with one button, tests it and disconnects", async
   expect(google.sent.at(-1)?.raw).toContain(`From: Nova Lights <${address}>`);
 
   await page.getByLabel("App password").fill("abcd efgh ijkl mnop");
-  await page.getByRole("button", { name: "Turn on reply spotting" }).click();
-  await expect(page.getByText("Replies and bounced emails are picked up for you.")).toBeVisible();
-  await expect(page.getByText("Replies are picked up for you.")).toBeVisible();
+  await page.getByRole("button", { name: "Look for replies" }).click();
+  await expect(page.getByText(/With Connect Gmail it can still miss them/)).toBeVisible();
+  await expect(page.getByText(/LinkTrack looks for replies in your inbox\./)).toBeVisible();
+  // Nothing proves yet that every reply is matched, so the card may not say so.
+  await expect(page.getByText("Replies are picked up for you.")).toHaveCount(0);
+  await shot(page, "2b-replies-phone");
 
   const token = google.refreshTokens.at(-1);
   await page.getByRole("button", { name: "Disconnect Gmail" }).click();
