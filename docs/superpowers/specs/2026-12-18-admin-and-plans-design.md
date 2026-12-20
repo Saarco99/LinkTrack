@@ -221,6 +221,17 @@ beyond what is needed for the Billing screen (amount, currency, status).
 
 ### 6.4 Plan limits are code, not admin-editable
 
+> **Replaced on 2026-12-20 by the maintainer:** names, storage and prices are
+> set under Admin, Plans, with a preview, a confirmation and a log entry. The
+> values in code are the defaults. This also changes non-goal 3 in section 3
+> and, until payments exist, "prices live only in the payment provider" in 6.1.
+> When a provider is added, its price ids go in `plan_setting`, next to the
+> amounts. The unused limits for credits, branding and seats left the code; a
+> benefit returns when the app enforces it. Paid-list credits are off the plans
+> because contact data is never sold; section 9 needs a new decision.
+
+The original decision was:
+
 A limit change is a code change with a test, so it is reviewed and the same
 on every instance. The admin's lever for a single artist is "give a plan".
 

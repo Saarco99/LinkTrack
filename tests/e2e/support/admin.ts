@@ -1,8 +1,11 @@
 import { Pool } from "pg";
-import { E2E_DATABASE_URL } from "../config";
+import { E2E_DATABASE_URL, E2E_MAIL_DATABASE_URL } from "../config";
 
-async function withPool<T>(work: (pool: Pool) => Promise<T>): Promise<T> {
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+async function withPool<T>(
+  work: (pool: Pool) => Promise<T>,
+  connectionString = E2E_DATABASE_URL,
+): Promise<T> {
+  const pool = new Pool({ connectionString, max: 1 });
   try {
     return await work(pool);
   } finally {
@@ -17,29 +20,44 @@ async function withPool<T>(work: (pool: Pool) => Promise<T>): Promise<T> {
  */
 export async function setPlatformAccess(
   userId: string,
-  access: { admin: boolean; twoFactor: boolean },
+  access: { admin: boolean; twoFactor: boolean; secondInstance?: boolean },
 ): Promise<void> {
-  await withPool((pool) =>
-    pool.query(`update "user" set platform_role = $2, two_factor_enabled = $3 where id = $1`, [
-      userId,
-      access.admin ? "admin" : null,
-      access.twoFactor,
-    ]),
+  await withPool(
+    (pool) =>
+      pool.query(`update "user" set platform_role = $2, two_factor_enabled = $3 where id = $1`, [
+        userId,
+        access.admin ? "admin" : null,
+        access.twoFactor,
+      ]),
+    access.secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
   );
 }
 
-export async function emailOf(userId: string): Promise<string> {
-  return withPool(async (pool) => {
-    const result = await pool.query<{ email: string }>(`select email from "user" where id = $1`, [
-      userId,
-    ]);
-    const email = result.rows[0]?.email;
-    if (!email) throw new Error("no such e2e user");
-    return email;
-  });
+export async function emailOf(
+  userId: string,
+  options: { secondInstance?: boolean } = {},
+): Promise<string> {
+  return withPool(
+    async (pool) => {
+      const result = await pool.query<{ email: string }>(`select email from "user" where id = $1`, [
+        userId,
+      ]);
+      const email = result.rows[0]?.email;
+      if (!email) throw new Error("no such e2e user");
+      return email;
+    },
+    options.secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
+  );
 }
 
 /** The site's legal pages are shared by every spec, so a spec leaves none behind. */
 export async function clearLegalPages(): Promise<void> {
   await withPool((pool) => pool.query("delete from legal_page"));
+}
+
+/** Puts the plans back to the defaults in the code, on both instances. */
+export async function clearPlanSettings(): Promise<void> {
+  for (const url of [E2E_DATABASE_URL, E2E_MAIL_DATABASE_URL]) {
+    await withPool((pool) => pool.query("delete from plan_catalog"), url);
+  }
 }

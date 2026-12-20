@@ -192,7 +192,7 @@ function Preview({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h3 ref={heading} tabIndex={-1} className="font-pixel text-lg outline-none">
+        <h3 ref={heading} tabIndex={-1} className="scroll-mt-44 font-pixel text-lg outline-none">
           {t("heading")}
         </h3>
         <p className="max-w-prose text-sm text-muted-foreground">

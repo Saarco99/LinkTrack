@@ -215,9 +215,18 @@ with a reason and, if you like, a last day. It counts only while plans are on.
 Plans are off by default: every account uses `STORAGE_LIMIT_MB`, and a given
 plan is saved but changes nothing. To turn them on, set `PLANS_ENABLED=true` in
 `.env` and start the app again. Every account is then on Basic (1 GB of uploads)
-unless it was given Pro (10 GB) or Max (50 GB), and artists see their plan under
+unless it was given Pro (10 GB) or Max (50 GB; you can change these sizes, see below), and artists see their plan under
 **Settings → Plan**. Nothing is deleted, but check the free disk space on the
 health screen before you give large plans. LinkTrack cannot take payments yet.
+
+### Changing plans and prices
+
+**Admin → Plans** sets what each plan is called, how much storage it gives and
+what it costs. Check the preview, then press **Save and use now**: it counts at
+once, without a restart. Lowering a limit deletes nothing; accounts over it only
+cannot upload more. Prices stay hidden until you tick **Show prices**, and
+nothing can be bought yet. While plans are off you can prepare all of this, but
+artists and visitors see no difference.
 
 ### Legal pages
 

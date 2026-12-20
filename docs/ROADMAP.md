@@ -74,7 +74,7 @@ Also built outside the menu:
 | Work | State |
 |---|---|
 | **Admin area:** overview, system health, users, suspend, log | Done and reviewed, merged 2026-12-18 |
-| **Plans and payments:** Basic / Pro / Max (Basic was called Free until 2026-12-18) | Started ([plan](superpowers/plans/2026-12-18-admin-and-plans.md)): plan limits, given plans, the artist's Plan page (on with `PLANS_ENABLED`) and the editable legal pages are built. Taking payments, prices and Upgrade wait for the choice of payment company. |
+| **Plans and payments:** Basic / Pro / Max (Basic was called Free until 2026-12-18) | Started ([plan](superpowers/plans/2026-12-18-admin-and-plans.md)): plan limits, given plans, the artist's Plan page (on with `PLANS_ENABLED`) and the editable legal pages are built. Admin, Plans sets names, storage and prices (built 2026-12-20; prices are hidden until an admin shows them). Ideas for more benefits: [PLAN_IDEAS.md](PLAN_IDEAS.md). Taking payments and Upgrade wait for the choice of payment company. |
 | **Public pages:** guide, features, plans, landing links | Done, merged 2026-12-18 |
 | **Launch video** | Waiting for the production data files and three answers |
 
@@ -139,8 +139,8 @@ from these with the pilot's feedback.
 
 | # | Feature | Why | Effort |
 |---|---|---|---|
-| new | Paid label demo lists | Agreed design (see the admin and plans design, §9); needs a sending service | L |
-| new | Object storage for uploads | Needed once plans promise more storage than the disk holds | M |
+| new | Paid label demo lists | To confirm: the 2026-12-18 design (§9) agreed on it, but the plans rules of 2026-12-20 say contact data is never sold. Not offered on any plan or page until decided | L |
+| new | Object storage for uploads | Saves no money at today's size; look again around 100 GB of uploads ([estimate](PLAN_IDEAS.md#archiving-does-it-save-money)) | M |
 | new | Stronger leak finder engine | Since 2026-12-20 the mark sits in a few short windows of the quieter parts, and is found in whole tracks and usually in half of one; the maintainer accepts that only whole tracks over 2:30 are covered. Improve finding clips, pieces that were sped up or pitched, and re-recorded audio, without making the mark louder or longer | M–L |
 
 ## 5a. To reconsider: sharing DJs between artists
