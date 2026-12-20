@@ -1876,6 +1876,7 @@
         "heading": "Sending",
         "progress": "{sent, plural, one {# sent} other {# sent}}, {waiting, plural, one {# waiting to send} other {# waiting to send}}.",
         "pace": "One email every {min}–{max} seconds from {email}, at most {cap} a day, so they arrive like personal mail.",
+        "changeLimit": "Change the daily limit",
         "paused": "Sending is paused: {reason}",
         "pausedFix": "Fix it in your email settings and sending picks up again.",
         "fixSettings": "Open email settings",

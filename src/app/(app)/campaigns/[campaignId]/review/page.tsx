@@ -766,7 +766,10 @@ async function SendingStatus({
             max: campaign.accountPace.maxSeconds,
             cap: campaign.accountPace.dailyCap,
             email: campaign.accountFromEmail ?? "",
-          })}
+          })}{" "}
+          <Link href="/settings/email" className="underline underline-offset-4">
+            {t("changeLimit")}
+          </Link>
         </p>
       ) : null}
     </section>
