@@ -221,6 +221,8 @@ describe("campaigns from before releases, after the migration", () => {
       campaign: ["release_id"],
       listen_event: ["track_id"],
       feedback: ["favorite_track_id"],
+      // From 0036: marks made before short marks keep theirs and get none.
+      download_mark: ["short_mark"],
     });
   });
 

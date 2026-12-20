@@ -24,6 +24,7 @@ import {
   listenLinkTrack,
   listenSession,
   listenSessionTrack,
+  markPlan,
   memberPreference,
   message,
   messageTemplate,
@@ -264,6 +265,15 @@ export async function createFullTree(workspaceId: string) {
     listenLinkId: linkId,
     trackId,
     mark: randomBytes(16).toString("hex"),
+    shortMark: randomBytes(3).toString("hex").slice(0, 5),
+  });
+  await database.insert(markPlan).values({
+    workspaceId,
+    trackId,
+    audio: "fixture-audio",
+    seconds: 180,
+    sets: [[10, 50, 90, 130]],
+    outline: "AAEC",
   });
   await database.insert(watermarkKey).values({
     workspaceId,
