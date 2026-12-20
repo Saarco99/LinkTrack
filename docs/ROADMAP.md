@@ -126,10 +126,10 @@ Do these before inviting artists to rely on the hosted site. Items marked
    - backups copied to a Cloud Storage bucket;
    - one witnessed restore of the database and audio to a spare machine,
      with the time it took written down.
-8. **Alerts, not just a health screen:**
-   - an uptime check, plus an email when backups go stale, the disk fills
-     or the worker stops;
-   - the admin health screen shows these, but someone has to look.
+8. **Alerts, not just a health screen:** built 2026-12-20. The server emails
+   its admins when a backup is missing, the disk fills, emails stop or the
+   website does not answer. Still to do by hand: a free outside check for when
+   the whole server is down ([DEPLOY.md](DEPLOY.md#when-the-whole-server-is-down-free)).
 9. **Out-of-date text:** done 2026-12-19. WHY_LINKTRACK.md, the
    FEATURE_IDEAS.md checkboxes, the guide and the features page match what
    is built.

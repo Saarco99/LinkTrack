@@ -81,7 +81,7 @@ cannot be read after moving to a new server.
 
 ## 4. Account emails (optional)
 
-For sign-up confirmation and password reset emails, add the instance mailer
+For sign-up confirmation and password reset emails, and for [email alerts](#email-alerts) when the server has a problem, add the instance mailer
 to `.env` (`nano ~/LinkTrack/.env`; the lines are already there, commented
 out) and run `sudo ./scripts/server/update.sh`. A dedicated Gmail account with
 an app password works; see `.env.example`.
@@ -270,6 +270,56 @@ Then turn on two-step sign-in under **Settings → Security**, and an
 **Admin** link appears in the menu. If you signed up with Google, that page
 asks you to create a password first. Nobody can become an admin from the
 website itself. To take the role away, add `--revoke` to the same command.
+
+### Email alerts
+
+The server emails you when:
+
+- the nightly backup is missing (none for 30 hours)
+- the disk is almost full (90% used)
+- emails are not going out
+- the website does not answer
+
+You get one email when a problem starts and one when it is over. An update or a
+restart causes none. You need two things:
+
+1. the instance mailer (section 4)
+2. an admin account with a confirmed email address
+
+Then open **Admin → System health** and press **Send me a test alert**. If it is
+in spam, mark it as not spam. Alerts are on for every admin; **Turn off** on the
+same page stops them for you only.
+
+#### When you get an alert
+
+Open the server's terminal (**SSH** next to the VM in the Google Cloud console)
+and run the command from the email. If that does not help:
+
+- **The nightly backup is missing:** read the last lines of
+  `sudo ./scripts/server/backup.sh`. "No space left on device" means the disk is
+  full, see below.
+- **The disk is almost full:** make it bigger. In Google Cloud, open **Compute
+  Engine → Disks**, choose the disk, **Edit**, type a larger size and save. Then
+  restart the VM. A disk can grow but never shrink, and 10 GB more costs about $1
+  a month. Or keep fewer backups: set `BACKUP_KEEP_DAYS=7` in `.env`, and the
+  next backup removes the older ones.
+- **Emails are not going out**, or **the website does not answer:** look at the
+  logs, see [When something is wrong](#when-something-is-wrong).
+
+#### When the whole server is down (free)
+
+A server that is off cannot send email. The same goes for a stopped database, a
+web address or HTTPS certificate that does not work, and a mailbox that refuses
+to send. Only something outside the server notices those. LinkTrack does not
+include such a service. One free way is [UptimeRobot](https://uptimerobot.com):
+its free plan checks an address every 5 minutes (checked 2026-12-20).
+
+1. Make an account there with your email address.
+2. Add a monitor of the type **HTTP(s)** for
+   `https://your-address/api/health`, and choose email as the alert.
+
+That address says only "ok" or "unavailable". UptimeRobot learns your web address
+and your email address, nothing about your artists or their contacts.
 
 ### Giving an artist a plan
 
