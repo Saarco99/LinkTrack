@@ -10,6 +10,7 @@ import {
   MERGE_FIELDS,
   findUntrackedLinks,
   isBodyOnlyField,
+  isTrackOnlyField,
   parseTemplate,
   type MergeField,
   type TemplateOptions,
@@ -41,6 +42,7 @@ export function MessageFields({
   onChange,
   errors,
   soundcloudLink,
+  isRelease = false,
   withSubject = true,
 }: {
   values: MessageValues;
@@ -49,6 +51,8 @@ export function MessageFields({
   errors?: Partial<Record<Part, string>>;
   /** Whether the campaign's track has a SoundCloud link; left out when no track is known. */
   soundcloudLink?: boolean;
+  /** A release has a title only, so the buttons for a single track's details are left out. */
+  isRelease?: boolean;
   /** False for SoundCloud and Trackstack messages, which have no subject line. */
   withSubject?: boolean;
 }) {
@@ -111,6 +115,7 @@ export function MessageFields({
       <AddFields
         target={withSubject ? target : "body"}
         soundcloudLink={soundcloudLink === true}
+        isRelease={isRelease}
         onAdd={insert}
       />
     </>
@@ -195,10 +200,12 @@ function TagField({
 function AddFields({
   target,
   soundcloudLink,
+  isRelease,
   onAdd,
 }: {
   target: Part;
   soundcloudLink: boolean;
+  isRelease: boolean;
   onAdd: (field: MergeField) => void;
 }) {
   const t = useTranslations("campaigns.message");
@@ -206,7 +213,10 @@ function AddFields({
   const labels = useFieldLabels();
   const listId = useId();
   const [open, setOpen] = useState(false);
-  const more = MORE_FIELDS.filter((field) => field !== "soundcloud_link" || soundcloudLink);
+  const more = MORE_FIELDS.filter(
+    (field) =>
+      (field !== "soundcloud_link" || soundcloudLink) && !(isRelease && isTrackOnlyField(field)),
+  );
 
   const addButton = (field: MergeField) => (
     <Button

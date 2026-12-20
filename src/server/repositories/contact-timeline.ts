@@ -10,12 +10,14 @@ import {
   listenSession,
   message,
   messageTransition,
+  release,
   reply,
   track,
 } from "@/server/db/schema";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
 import type { MessageState } from "@/server/domain/message-state";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 interface TimelineBase {
   id: string;
@@ -69,7 +71,7 @@ export async function getContactTimeline(
         happenedAt: messageTransition.createdAt,
         state: messageTransition.toState,
         campaignName: campaign.name,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         channel: campaignRecipient.channel,
       })
       .from(messageTransition)
@@ -94,10 +96,8 @@ export async function getContactTimeline(
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .where(
         and(
           eq(messageTransition.workspaceId, workspaceId),
@@ -111,7 +111,7 @@ export async function getContactTimeline(
         type: listenEvent.type,
         happenedAt: listenEvent.createdAt,
         campaignName: campaign.name,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         channel: campaignRecipient.channel,
       })
       .from(listenEvent)
@@ -143,10 +143,8 @@ export async function getContactTimeline(
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .where(
         and(
           eq(listenEvent.workspaceId, workspaceId),
@@ -163,7 +161,7 @@ export async function getContactTimeline(
         willPlay: feedback.willPlay,
         comment: feedback.comment,
         campaignName: campaign.name,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         channel: campaignRecipient.channel,
       })
       .from(feedback)
@@ -188,10 +186,8 @@ export async function getContactTimeline(
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .where(and(eq(feedback.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)))
       .orderBy(desc(feedback.updatedAt)),
     database
@@ -200,7 +196,7 @@ export async function getContactTimeline(
         happenedAt: reply.receivedAt,
         snippet: reply.snippet,
         campaignName: campaign.name,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         channel: campaignRecipient.channel,
       })
       .from(reply)
@@ -222,10 +218,8 @@ export async function getContactTimeline(
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .where(and(eq(reply.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)))
       .orderBy(desc(reply.receivedAt)),
     database
@@ -234,7 +228,7 @@ export async function getContactTimeline(
         happenedAt: message.bouncedAt,
         reason: message.bounceReason,
         campaignName: campaign.name,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         channel: campaignRecipient.channel,
       })
       .from(message)
@@ -252,10 +246,8 @@ export async function getContactTimeline(
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .where(
         and(
           eq(message.workspaceId, workspaceId),

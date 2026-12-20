@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { ListPager } from "@/components/list-pager";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
 import { pageWindow } from "@/lib/pages";
 import { RECIPIENT_CHANNELS, type RecipientChannel } from "@/server/domain/campaigns";
+import { ReceivedWarningText } from "../../received-warning";
 import type { RecipientCandidate } from "@/server/repositories/campaigns";
 
 const PAGE_SIZE = 20;
@@ -37,7 +38,6 @@ export function CandidatePicker({
 }) {
   const t = useTranslations("campaigns.recipients");
   const tChannels = useTranslations("sent.channels");
-  const format = useFormatter();
   const addable = candidates.filter(
     (candidate) => candidate.block === null && candidate.defaultChannel !== null,
   );
@@ -166,16 +166,7 @@ export function CandidatePicker({
               </div>
               {candidate.receivedTrack && !blocked ? (
                 <p className="ps-7 text-sm font-medium text-signal">
-                  {candidate.receivedTrack.sentAt
-                    ? t("receivedWarning", {
-                        channel: tChannels(candidate.receivedTrack.channel),
-                        date: format.dateTime(candidate.receivedTrack.sentAt, {
-                          dateStyle: "medium",
-                        }),
-                      })
-                    : t("onItsWayWarning", {
-                        channel: tChannels(candidate.receivedTrack.channel),
-                      })}
+                  <ReceivedWarningText received={candidate.receivedTrack} stillAddable />
                 </p>
               ) : null}
               {!blocked && shown.length > 0 ? (

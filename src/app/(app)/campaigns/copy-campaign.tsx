@@ -5,9 +5,14 @@ import { useTranslations } from "next-intl";
 import { useActionState, useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { RERUN_SKIP_REASONS, type CopyRecipients } from "@/server/domain/campaign-rerun";
+import { subjectValue } from "@/server/domain/campaign-subject";
 import { copyCampaignAction, copyDialogDataAction } from "./actions";
 import { trackLabel } from "./labels";
 import { idleRunAgainState, type CopyDialogData } from "./run-again-state";
@@ -134,20 +139,25 @@ function CopySteps({
 }) {
   const t = useTranslations("campaigns.runAgain");
   const trackFieldId = useId();
-  const { preview, tracks } = data;
+  const { preview, tracks, releases } = data;
+  const original = subjectValue(preview.subject);
   const originalOffered =
-    !preview.trackArchived && tracks.some((choice) => choice.id === preview.trackId);
-  const [trackId, setTrackId] = useState(originalOffered ? preview.trackId : "");
+    !preview.subjectArchived &&
+    (preview.subject.releaseId === undefined
+      ? tracks.some((choice) => choice.id === preview.subject.trackId)
+      : releases.some((choice) => choice.id === preview.subject.releaseId));
+  const isRelease = preview.subject.releaseId !== undefined;
+  const [subject, setSubject] = useState(originalOffered ? original : "");
   const nobodyLeft = preview.carried === 0;
   const [recipients, setRecipients] = useState<CopyRecipients>(nobodyLeft ? "new" : "same");
-  const sameTrack = trackId === preview.trackId;
+  const sameSubject = subject === original;
   const same = recipients === "same";
   const skipped = RERUN_SKIP_REASONS.filter((reason) => preview.skipped[reason] > 0);
 
   if (step === "confirm") {
     return (
       <form action={formAction} className="flex flex-col gap-4">
-        <input type="hidden" name="trackId" value={trackId} />
+        <input type="hidden" name="trackId" value={subject} />
         <input type="hidden" name="recipients" value={recipients} />
         <AlertDialog.Title
           ref={focusTitle}
@@ -188,15 +198,15 @@ function CopySteps({
       </AlertDialog.Description>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor={trackFieldId}>{t("track")}</Label>
-        {tracks.length === 0 ? (
+        <Label htmlFor={trackFieldId}>{t(releases.length > 0 ? "trackOrRelease" : "track")}</Label>
+        {tracks.length + releases.length === 0 ? (
           <p className="text-sm text-destructive">{t("noTracks")}</p>
         ) : (
           <NativeSelect
             id={trackFieldId}
             className="w-full"
-            value={trackId}
-            onChange={(event) => setTrackId(event.target.value)}
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
           >
             {originalOffered ? null : (
               <NativeSelectOption value="" disabled>
@@ -208,10 +218,24 @@ function CopySteps({
                 {trackLabel(choice.title, choice.version)}
               </NativeSelectOption>
             ))}
+            {releases.length > 0 ? (
+              <NativeSelectOptGroup label={t("releases")}>
+                {releases.map((choice) => (
+                  <NativeSelectOption
+                    key={choice.id}
+                    value={subjectValue({ releaseId: choice.id })}
+                  >
+                    {choice.title}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelectOptGroup>
+            ) : null}
           </NativeSelect>
         )}
-        {preview.trackArchived ? (
-          <p className="text-xs text-muted-foreground">{t("trackArchived")}</p>
+        {preview.subjectArchived ? (
+          <p className="text-xs text-muted-foreground">
+            {t(isRelease ? "releaseArchived" : "trackArchived")}
+          </p>
         ) : null}
       </div>
 
@@ -245,13 +269,15 @@ function CopySteps({
       </fieldset>
 
       <div className="flex flex-col gap-2 border-2 border-signal bg-signal/10 p-3 text-sm">
-        {same && sameTrack && preview.alreadyReceived > 0 ? (
+        {same && sameSubject && preview.alreadyReceived > 0 ? (
           <p className="font-medium text-signal">
-            {t("alreadyReceived", { count: preview.alreadyReceived })}
+            {t(isRelease ? "alreadyReceivedRelease" : "alreadyReceived", {
+              count: preview.alreadyReceived,
+            })}
           </p>
         ) : null}
-        {same && !sameTrack && trackId !== "" ? (
-          <p className="font-medium">{t("otherTrack")}</p>
+        {same && !sameSubject && subject !== "" ? (
+          <p className="font-medium">{t(releases.length > 0 ? "otherSubject" : "otherTrack")}</p>
         ) : null}
         {same && skipped.length > 0 ? (
           <ul className="flex list-disc flex-col gap-1 ps-5">
@@ -267,7 +293,7 @@ function CopySteps({
 
       <div className="flex flex-wrap justify-end gap-2">
         <AlertDialog.Close render={<Button variant="outline" />}>{t("cancel")}</AlertDialog.Close>
-        <Button type="button" variant="secondary" disabled={trackId === ""} onClick={onContinue}>
+        <Button type="button" variant="secondary" disabled={subject === ""} onClick={onContinue}>
           {t("continue")}
         </Button>
       </div>

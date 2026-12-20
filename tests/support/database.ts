@@ -3,11 +3,19 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, Pool } from "pg";
 
-/**
- * Drops and recreates a throwaway test database, then applies every migration.
- * The name check keeps a misconfigured URL from wiping a real database.
- */
+const MIGRATIONS_FOLDER = path.resolve("src/server/db/migrations");
+
+/** Drops and recreates a throwaway test database, then applies every migration. */
 export async function resetTestDatabase(url: string, requiredSuffix: "_e2e" | "_test") {
+  await recreateTestDatabase(url, requiredSuffix);
+  await applyMigrations(url);
+}
+
+/**
+ * Drops a throwaway test database and creates it again, empty. The name check
+ * keeps a misconfigured URL from wiping a real database.
+ */
+export async function recreateTestDatabase(url: string, requiredSuffix: "_e2e" | "_test") {
   const target = new URL(url);
   const database = target.pathname.slice(1);
   if (!/^[a-z0-9_]+$/.test(database) || !database.endsWith(requiredSuffix)) {
@@ -26,12 +34,13 @@ export async function resetTestDatabase(url: string, requiredSuffix: "_e2e" | "_
   } finally {
     await client.end();
   }
+}
 
-  const pool = new Pool({ connectionString: target.toString(), max: 1 });
+/** Applies the migrations a database does not have yet: all of them, or a folder's. */
+export async function applyMigrations(url: string, migrationsFolder = MIGRATIONS_FOLDER) {
+  const pool = new Pool({ connectionString: url, max: 1 });
   try {
-    await migrate(drizzle({ client: pool }), {
-      migrationsFolder: path.resolve("src/server/db/migrations"),
-    });
+    await migrate(drizzle({ client: pool }), { migrationsFolder });
   } finally {
     await pool.end();
   }

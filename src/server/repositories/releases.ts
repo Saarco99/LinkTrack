@@ -1,0 +1,286 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { db } from "@/server/db/client";
+import {
+  campaign,
+  campaignRecipient,
+  listenLink,
+  release,
+  releaseTrack,
+  track,
+  trackAsset,
+  trackAudio,
+} from "@/server/db/schema";
+import type { ReleaseInput } from "@/server/domain/releases";
+import type { Executor } from "./listen-links";
+
+export interface ReleaseSummary {
+  id: string;
+  title: string;
+  archivedAt: Date | null;
+  tracks: number;
+}
+
+export interface ReleaseTrackView {
+  trackId: string;
+  title: string;
+  version: string | null;
+  artworkUrl: string | null;
+  durationSeconds: number | null;
+  /** Archived in the library; it still plays in the release. */
+  isArchived: boolean;
+  /** A file or a stream link, so the listening page has something to play. */
+  hasAudio: boolean;
+}
+
+export interface ReleaseDetails {
+  id: string;
+  title: string;
+  archivedAt: Date | null;
+  /** In the order they play. */
+  tracks: ReleaseTrackView[];
+}
+
+const trackOfRelease = and(
+  eq(track.workspaceId, releaseTrack.workspaceId),
+  eq(track.id, releaseTrack.trackId),
+);
+
+const hasAudio = sql<boolean>`(
+  exists (
+    select 1 from ${trackAudio}
+    where ${trackAudio.workspaceId} = ${track.workspaceId} and ${trackAudio.trackId} = ${track.id}
+  ) or exists (
+    select 1 from ${trackAsset}
+    where ${trackAsset.workspaceId} = ${track.workspaceId} and ${trackAsset.trackId} = ${track.id}
+      and ${trackAsset.purpose} = 'stream' and ${trackAsset.isPrimary}
+  )
+)`;
+
+const trackColumns = {
+  trackId: track.id,
+  title: track.title,
+  version: track.version,
+  artworkUrl: track.artworkUrl,
+  durationSeconds: track.durationSeconds,
+  isArchived: sql<boolean>`${track.archivedAt} is not null`,
+  hasAudio,
+};
+
+export async function listReleases(
+  workspaceId: string,
+  options: { archived: boolean },
+): Promise<ReleaseSummary[]> {
+  const database = db();
+  return database
+    .select({
+      id: release.id,
+      title: release.title,
+      archivedAt: release.archivedAt,
+      tracks: database.$count(
+        releaseTrack,
+        and(eq(releaseTrack.workspaceId, workspaceId), eq(releaseTrack.releaseId, release.id)),
+      ),
+    })
+    .from(release)
+    .where(
+      and(
+        eq(release.workspaceId, workspaceId),
+        options.archived ? isNotNull(release.archivedAt) : isNull(release.archivedAt),
+      ),
+    )
+    .orderBy(desc(release.updatedAt));
+}
+
+export async function getRelease(
+  workspaceId: string,
+  releaseId: string,
+): Promise<ReleaseDetails | null> {
+  const database = db();
+  const [row] = await database
+    .select({ id: release.id, title: release.title, archivedAt: release.archivedAt })
+    .from(release)
+    .where(and(eq(release.workspaceId, workspaceId), eq(release.id, releaseId)));
+  if (!row) return null;
+  return { ...row, tracks: await listReleaseTracks(workspaceId, releaseId) };
+}
+
+/** The release's tracks in the order they play. */
+export async function listReleaseTracks(
+  workspaceId: string,
+  releaseId: string,
+): Promise<ReleaseTrackView[]> {
+  return db()
+    .select(trackColumns)
+    .from(releaseTrack)
+    .innerJoin(track, trackOfRelease)
+    .where(and(eq(releaseTrack.workspaceId, workspaceId), eq(releaseTrack.releaseId, releaseId)))
+    .orderBy(asc(releaseTrack.position));
+}
+
+/** Tracks the editor can add: the artist's own, not archived and not the sample. */
+export async function listTracksForRelease(workspaceId: string): Promise<ReleaseTrackView[]> {
+  return db()
+    .select(trackColumns)
+    .from(track)
+    .where(
+      and(eq(track.workspaceId, workspaceId), isNull(track.archivedAt), eq(track.isSample, false)),
+    )
+    .orderBy(asc(sql`lower(${track.title})`));
+}
+
+/**
+ * Whether every track may be in the release: the workspace's own, not the
+ * sample, and not archived unless the release already had it.
+ */
+async function tracksAreUsable(
+  executor: Executor,
+  workspaceId: string,
+  trackIds: readonly string[],
+  releaseId: string | null,
+): Promise<boolean> {
+  const alreadyIn =
+    releaseId === null
+      ? undefined
+      : inArray(
+          track.id,
+          executor
+            .select({ id: releaseTrack.trackId })
+            .from(releaseTrack)
+            .where(
+              and(eq(releaseTrack.workspaceId, workspaceId), eq(releaseTrack.releaseId, releaseId)),
+            ),
+        );
+  const rows = await executor
+    .select({ id: track.id })
+    .from(track)
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        inArray(track.id, [...trackIds]),
+        eq(track.isSample, false),
+        or(isNull(track.archivedAt), alreadyIn),
+      ),
+    );
+  return rows.length === new Set(trackIds).size;
+}
+
+function trackRows(workspaceId: string, releaseId: string, trackIds: readonly string[]) {
+  return trackIds.map((trackId, index) => ({
+    workspaceId,
+    releaseId,
+    trackId,
+    position: index + 1,
+  }));
+}
+
+export type SaveReleaseResult =
+  { ok: true; id: string } | { ok: false; error: "not_found" | "track_unavailable" };
+
+export async function createRelease(
+  workspaceId: string,
+  input: ReleaseInput,
+): Promise<SaveReleaseResult> {
+  return db().transaction(async (tx) => {
+    if (!(await tracksAreUsable(tx, workspaceId, input.trackIds, null))) {
+      return { ok: false, error: "track_unavailable" };
+    }
+    const [row] = await tx
+      .insert(release)
+      .values({ workspaceId, title: input.title })
+      .returning({ id: release.id });
+    if (!row) throw new Error("release insert returned no row");
+    await tx.insert(releaseTrack).values(trackRows(workspaceId, row.id, input.trackIds));
+    return { ok: true, id: row.id };
+  });
+}
+
+/**
+ * Replaces the title and the track list. Links already sent show the new list
+ * at once; what people did with a removed track stays in the statistics,
+ * which point at the track and not at its place in the list.
+ */
+export async function updateRelease(
+  workspaceId: string,
+  releaseId: string,
+  input: ReleaseInput,
+): Promise<SaveReleaseResult> {
+  return db().transaction(async (tx) => {
+    // Locked, so two saves replace the list one after the other.
+    const [row] = await tx
+      .select({ id: release.id })
+      .from(release)
+      .where(and(eq(release.workspaceId, workspaceId), eq(release.id, releaseId)))
+      .for("update");
+    if (!row) return { ok: false, error: "not_found" };
+    if (!(await tracksAreUsable(tx, workspaceId, input.trackIds, releaseId))) {
+      return { ok: false, error: "track_unavailable" };
+    }
+    await tx
+      .update(release)
+      .set({ title: input.title, updatedAt: new Date() })
+      .where(and(eq(release.workspaceId, workspaceId), eq(release.id, releaseId)));
+    await tx
+      .delete(releaseTrack)
+      .where(and(eq(releaseTrack.workspaceId, workspaceId), eq(releaseTrack.releaseId, releaseId)));
+    await tx.insert(releaseTrack).values(trackRows(workspaceId, releaseId, input.trackIds));
+    return { ok: true, id: releaseId };
+  });
+}
+
+export async function setReleaseArchived(
+  workspaceId: string,
+  releaseId: string,
+  archived: boolean,
+): Promise<boolean> {
+  const updated = await db()
+    .update(release)
+    .set({ archivedAt: archived ? new Date() : null })
+    .where(and(eq(release.workspaceId, workspaceId), eq(release.id, releaseId)))
+    .returning({ id: release.id });
+  return updated.length > 0;
+}
+
+/** People who already have a link to this release: they see every change at once. */
+export async function countReleaseLinks(workspaceId: string, releaseId: string): Promise<number> {
+  const [row] = await db()
+    .select({ total: sql<number>`count(*)::int` })
+    .from(listenLink)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+        eq(campaignRecipient.id, listenLink.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .where(
+      and(
+        eq(listenLink.workspaceId, workspaceId),
+        eq(campaign.releaseId, releaseId),
+        isNotNull(listenLink.tokenIssuedAt),
+        isNull(listenLink.revokedAt),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
+export interface ReleaseChoice {
+  id: string;
+  title: string;
+  tracks: number;
+}
+
+/** Releases a new campaign can send. */
+export async function listReleaseChoices(workspaceId: string): Promise<ReleaseChoice[]> {
+  const rows = await listReleases(workspaceId, { archived: false });
+  return rows
+    .map(({ id, title, tracks }) => ({ id, title, tracks }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}

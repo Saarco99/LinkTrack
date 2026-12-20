@@ -233,6 +233,21 @@ export function isLinkField(field: MergeField): field is LinkField {
   return LINK_FIELDS.has(field);
 }
 
+// A release has a title; these belong to one track of it.
+const TRACK_ONLY_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>([
+  "track_version",
+  "bpm",
+  "key",
+  "genre",
+  "best_moment",
+  "soundcloud_link",
+]);
+
+/** Whether a field has no value when the campaign sends a release. */
+export function isTrackOnlyField(field: MergeField): boolean {
+  return TRACK_ONLY_FIELDS.has(field);
+}
+
 /** Whether a field can only go in the message, not in the subject. */
 export function isBodyOnlyField(field: MergeField): boolean {
   return BODY_ONLY_FIELDS.has(field);
@@ -301,6 +316,11 @@ export interface MergeData {
   artist: { displayName: string; signature?: string | null };
   track: {
     title: string;
+    /**
+     * The title is a release's (an EP or album). It has no version, BPM, key
+     * or best moment of its own, so those fields stay without a value.
+     */
+    isRelease?: boolean;
     version?: string | null;
     bpm?: number | null;
     musicalKey?: string | null;

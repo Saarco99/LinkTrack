@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -20,6 +21,8 @@ import { campaignRecipient, message } from "./campaigns";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { track } from "./library";
 import { workspace } from "./workspace";
+
+export const willPlay = pgEnum("will_play", ["yes", "maybe", "no"]);
 
 export const listenLink = pgTable(
   "listen_link",
@@ -38,6 +41,9 @@ export const listenLink = pgTable(
      */
     playLimit: integer(),
     // Aggregates, updated with each accepted event. They outlive raw events.
+    // On a link to a release they are its totals: plays counts visits that
+    // played any of its tracks (so a play limit still counts visits), depth is
+    // the average over the tracks, and completed means every track was heard.
     firstViewedAt: timestamp({ withTimezone: true }),
     lastActivityAt: timestamp({ withTimezone: true }),
     sessions: integer().notNull().default(0),
@@ -144,6 +150,85 @@ export const listenSession = pgTable(
   ],
 );
 
+/**
+ * What one recipient did with one track of a release. A link to a single
+ * track has no such rows: its numbers are the link's own. Like those, they
+ * outlive raw visits.
+ */
+export const listenLinkTrack = pgTable(
+  "listen_link_track",
+  {
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    trackId: uuid().notNull(),
+    /** Visits that played this track. */
+    plays: integer().notNull().default(0),
+    maxDepthPercent: smallint().notNull().default(0),
+    listenedMs: bigint({ mode: "number" }).notNull().default(0),
+    completedAt: timestamp({ withTimezone: true }),
+    downloads: integer().notNull().default(0),
+    /** "Will you play it?" for this track. The best one is copied to `feedback`. */
+    willPlay: willPlay(),
+    ...timestamps,
+  },
+  (table) => [
+    primaryKey({
+      name: "listen_link_track_pkey",
+      columns: [table.listenLinkId, table.trackId],
+    }),
+    foreignKey({
+      name: "listen_link_track_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "listen_link_track_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    index("listen_link_track_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
+    check(
+      "listen_link_track_max_depth_percent_check",
+      sql`${table.maxDepthPercent} between 0 and 100`,
+    ),
+    check(
+      "listen_link_track_counters_check",
+      sql`${table.plays} >= 0 and ${table.downloads} >= 0 and ${table.listenedMs} >= 0`,
+    ),
+  ],
+);
+
+/** One visit's listening to one track of a release; it goes with the visit. */
+export const listenSessionTrack = pgTable(
+  "listen_session_track",
+  {
+    workspaceId: workspaceIdColumn(),
+    listenSessionId: uuid().notNull(),
+    trackId: uuid().notNull(),
+    listenedMs: integer().notNull().default(0),
+    /** As `listen_session.heard`, for this track. */
+    heard: jsonb().$type<(readonly [number, number, number])[]>(),
+  },
+  (table) => [
+    primaryKey({
+      name: "listen_session_track_pkey",
+      columns: [table.listenSessionId, table.trackId],
+    }),
+    foreignKey({
+      name: "listen_session_track_listen_session_fk",
+      columns: [table.workspaceId, table.listenSessionId],
+      foreignColumns: [listenSession.workspaceId, listenSession.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "listen_session_track_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    index("listen_session_track_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
+    check("listen_session_track_listened_ms_check", sql`${table.listenedMs} >= 0`),
+  ],
+);
+
 export const listenEventType = pgEnum("listen_event_type", [
   "page_view",
   "play_start",
@@ -163,6 +248,8 @@ export const listenEvent = pgTable(
     workspaceId: workspaceIdColumn(),
     listenSessionId: uuid().notNull(),
     type: listenEventType().notNull(),
+    /** The track of a release it happened on. Null: the page, or a single-track link. */
+    trackId: uuid(),
     positionMs: integer(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -178,7 +265,16 @@ export const listenEvent = pgTable(
     // adds it.
     uniqueIndex("listen_event_once_per_session_key")
       .on(table.listenSessionId, table.type)
-      .where(sql`${table.type} not in ('download', 'feedback')`),
+      .where(sql`${table.type} not in ('download', 'feedback') and ${table.trackId} is null`),
+    // In a release, once per session and track.
+    uniqueIndex("listen_event_once_per_session_track_key")
+      .on(table.listenSessionId, table.trackId, table.type)
+      .where(sql`${table.type} not in ('download', 'feedback') and ${table.trackId} is not null`),
+    foreignKey({
+      name: "listen_event_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
     index("listen_event_listen_session_id_created_at_idx").on(
       table.listenSessionId,
       table.createdAt,
@@ -187,8 +283,6 @@ export const listenEvent = pgTable(
   ],
 );
 
-export const willPlay = pgEnum("will_play", ["yes", "maybe", "no"]);
-
 export const feedback = pgTable(
   "feedback",
   {
@@ -196,7 +290,10 @@ export const feedback = pgTable(
     workspaceId: workspaceIdColumn(),
     listenLinkId: uuid().notNull(),
     rating: smallint(),
+    /** For a release: the best answer given for any of its tracks. */
     willPlay: willPlay(),
+    /** The track of a release they liked best; null for a single track. */
+    favoriteTrackId: uuid(),
     preferredVersion: text(),
     comment: text(),
     /** Consent to appear on the artist's public support list. */
@@ -216,6 +313,11 @@ export const feedback = pgTable(
       columns: [table.workspaceId, table.listenLinkId],
       foreignColumns: [listenLink.workspaceId, listenLink.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "feedback_favorite_track_fk",
+      columns: [table.workspaceId, table.favoriteTrackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }),
     check("feedback_rating_check", sql`${table.rating} between 1 and 5`),
     check("feedback_comment_length_check", sql`char_length(${table.comment}) <= 2000`),
   ],

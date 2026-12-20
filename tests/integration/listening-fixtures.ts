@@ -19,7 +19,7 @@ import {
   user,
   workspaceMember,
 } from "@/server/db/schema";
-import { createWorkspace } from "./fixtures";
+import { createRelease, createWorkspace } from "./fixtures";
 import { integrationEnv } from "./config";
 
 // Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
@@ -51,6 +51,8 @@ export interface ListenFixtureOptions {
   linkExpiryDays?: number;
   /** Another recipient of an existing track (and campaign), instead of new ones. */
   reuse?: { trackId: string; campaignId?: string; contactId?: string };
+  /** The campaign sends this release instead of the track. */
+  releaseId?: string;
 }
 
 export interface ListenFixture {
@@ -70,41 +72,29 @@ function one<T>(rows: T[]): T {
   return row;
 }
 
-/** A campaign recipient with a listening link, inserted the way the send job will leave it. */
-export async function createListenFixture(
-  options: ListenFixtureOptions = {},
-): Promise<ListenFixture> {
+/** A track with the stream and download files the options ask for. */
+async function insertTrack(
+  workspaceId: string,
+  options: ListenFixtureOptions,
+  title = "Night Drive",
+): Promise<string> {
   const database = db();
-  const workspaceId = options.workspaceId ?? (await createWorkspace("Listening fixture"));
-  await database
-    .insert(artistProfile)
-    .values({ workspaceId, displayName: "Nova Lights", bio: "Melodic techno from nowhere." })
-    .onConflictDoNothing();
-  const reuse = options.reuse;
-  const trackId =
-    reuse?.trackId ??
-    one(
-      await database
-        .insert(track)
-        .values({
-          workspaceId,
-          title: "Night Drive",
-          version: "Extended Mix",
-          bpm: 124,
-          musicalKey: "8A",
-          durationSeconds: options.durationSeconds === undefined ? 300 : options.durationSeconds,
-          highlightSeconds: 135,
-          artworkUrl: options.artworkUrl ?? null,
-        })
-        .returning({ id: track.id }),
-    ).id;
-
-  // A reused track keeps the assets it has.
-  const stream = reuse
-    ? null
-    : options.stream === undefined
-      ? { kind: "dropbox" as const }
-      : options.stream;
+  const trackId = one(
+    await database
+      .insert(track)
+      .values({
+        workspaceId,
+        title,
+        version: "Extended Mix",
+        bpm: 124,
+        musicalKey: "8A",
+        durationSeconds: options.durationSeconds === undefined ? 300 : options.durationSeconds,
+        highlightSeconds: 135,
+        artworkUrl: options.artworkUrl ?? null,
+      })
+      .returning({ id: track.id }),
+  ).id;
+  const stream = options.stream === undefined ? { kind: "dropbox" as const } : options.stream;
   if (stream) {
     const url = stream.url ?? DROPBOX_STREAM_URL;
     await database.insert(trackAsset).values({
@@ -118,7 +108,7 @@ export async function createListenFixture(
       isPrimary: true,
     });
   }
-  if (!reuse && options.downloadUrl !== null) {
+  if (options.downloadUrl !== null) {
     await database.insert(trackAsset).values({
       workspaceId,
       trackId,
@@ -128,6 +118,46 @@ export async function createListenFixture(
       urlDisplay: "redacted",
     });
   }
+  return trackId;
+}
+
+export interface ReleaseFixture extends ListenFixture {
+  releaseId: string;
+  /** In the order they play. `trackId` is the first. */
+  trackIds: string[];
+}
+
+/** A recipient of a release with one link, like `createListenFixture` for a track. */
+export async function createReleaseFixture({
+  titles = ["Night Drive", "Slow Tide", "Glass Harbour"],
+  ...options
+}: Omit<ListenFixtureOptions, "reuse"> & { titles?: string[] } = {}): Promise<ReleaseFixture> {
+  const workspaceId = options.workspaceId ?? (await createWorkspace("Release fixture"));
+  const trackIds: string[] = [];
+  for (const title of titles) trackIds.push(await insertTrack(workspaceId, options, title));
+  const releaseId = await createRelease(workspaceId, trackIds);
+  const [trackId = ""] = trackIds;
+  const fixture = await createListenFixture({
+    ...options,
+    workspaceId,
+    releaseId,
+    reuse: { trackId },
+  });
+  return { ...fixture, releaseId, trackIds };
+}
+
+/** A campaign recipient with a listening link, inserted the way the send job will leave it. */
+export async function createListenFixture(
+  options: ListenFixtureOptions = {},
+): Promise<ListenFixture> {
+  const database = db();
+  const workspaceId = options.workspaceId ?? (await createWorkspace("Listening fixture"));
+  await database
+    .insert(artistProfile)
+    .values({ workspaceId, displayName: "Nova Lights", bio: "Melodic techno from nowhere." })
+    .onConflictDoNothing();
+  const reuse = options.reuse;
+  const trackId = reuse?.trackId ?? (await insertTrack(workspaceId, options));
 
   const email = `avery-${randomUUID()}@example.com`;
   const contactId =
@@ -150,7 +180,7 @@ export async function createListenFixture(
         .insert(campaign)
         .values({
           workspaceId,
-          trackId,
+          ...(options.releaseId ? { releaseId: options.releaseId } : { trackId }),
           name: "Night Drive promo",
           linkExpiryDays: options.linkExpiryDays ?? 30,
           feedbackBeforeDownload: options.feedbackBeforeDownload ?? false,

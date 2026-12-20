@@ -10,6 +10,7 @@ import {
   feedback,
   listenLink,
   message,
+  release,
   reply,
   track,
   workspace,
@@ -18,6 +19,7 @@ import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
 import type { MessageState } from "@/server/domain/message-state";
 import { emailsLeftToday, type SentTileCounts } from "@/server/domain/sent-tiles";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 export const SENT_PAGE_SIZE = 50;
 
@@ -71,7 +73,9 @@ export interface SentFilters {
   page: number;
   state?: MessageState;
   campaignId?: string;
+  /** Campaigns of this one track. Its plays inside a release are on the campaign's report. */
   trackId?: string;
+  releaseId?: string;
   result?: SentResultFilter;
 }
 
@@ -82,7 +86,10 @@ export interface SentMessageRow {
   avatarUrl: string | null;
   campaignId: string;
   campaignName: string;
-  trackId: string;
+  /** Null when the campaign sends a release. */
+  trackId: string | null;
+  releaseId: string | null;
+  /** The track's title, or the release's. */
   trackTitle: string;
   trackVersion: string | null;
   channel: DeliveryChannel;
@@ -117,6 +124,7 @@ export interface SentPage {
 export interface SentFilterOptions {
   campaigns: { id: string; name: string }[];
   tracks: { id: string; title: string }[];
+  releases: { id: string; title: string }[];
 }
 
 function messageConditions(
@@ -127,6 +135,7 @@ function messageConditions(
   if (filters.state) conditions.push(eq(message.state, filters.state));
   if (filters.campaignId) conditions.push(eq(campaign.id, filters.campaignId));
   if (filters.trackId) conditions.push(eq(campaign.trackId, filters.trackId));
+  if (filters.releaseId) conditions.push(eq(campaign.releaseId, filters.releaseId));
 
   switch (filters.result) {
     case "not_opened":
@@ -223,8 +232,9 @@ export async function listSentMessages(
       avatarUrl: contact.soundcloudAvatarUrl,
       campaignId: campaign.id,
       campaignName: campaign.name,
-      trackId: track.id,
-      trackTitle: track.title,
+      trackId: campaign.trackId,
+      releaseId: campaign.releaseId,
+      trackTitle: subjectTitle,
       trackVersion: track.version,
       channel: campaignRecipient.channel,
       state: message.state,
@@ -258,10 +268,8 @@ export async function listSentMessages(
         eq(campaign.id, campaignRecipient.campaignId),
       ),
     )
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-    )
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
     .leftJoin(
       contact,
       and(
@@ -323,7 +331,7 @@ export async function listSentMessages(
  */
 async function showsSampleNumbers(
   workspaceId: string,
-  { campaignId, trackId }: Pick<SentFilters, "campaignId" | "trackId">,
+  { campaignId, trackId, releaseId }: Pick<SentFilters, "campaignId" | "trackId" | "releaseId">,
 ): Promise<boolean> {
   const kinds = await db()
     .selectDistinct({ isSample: campaign.isSample })
@@ -347,6 +355,7 @@ async function showsSampleNumbers(
         eq(message.workspaceId, workspaceId),
         campaignId ? eq(campaign.id, campaignId) : undefined,
         trackId ? eq(campaign.trackId, trackId) : undefined,
+        releaseId ? eq(campaign.releaseId, releaseId) : undefined,
       ),
     );
   return kinds.length === 1 && kinds[0]?.isSample === true;
@@ -473,7 +482,7 @@ export async function getSentTileCounts(
 
 export async function getSentFilterOptions(workspaceId: string): Promise<SentFilterOptions> {
   const database = db();
-  const [campaigns, tracks] = await Promise.all([
+  const [campaigns, tracks, releases] = await Promise.all([
     database
       .selectDistinct({ id: campaign.id, name: campaign.name })
       .from(campaign)
@@ -516,6 +525,29 @@ export async function getSentFilterOptions(workspaceId: string): Promise<SentFil
       )
       .where(eq(track.workspaceId, workspaceId))
       .orderBy(asc(track.title)),
+    database
+      .selectDistinct({ id: release.id, title: release.title })
+      .from(release)
+      .innerJoin(
+        campaign,
+        and(eq(campaign.workspaceId, release.workspaceId), eq(campaign.releaseId, release.id)),
+      )
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, campaign.workspaceId),
+          eq(campaignRecipient.campaignId, campaign.id),
+        ),
+      )
+      .innerJoin(
+        message,
+        and(
+          eq(message.workspaceId, campaignRecipient.workspaceId),
+          eq(message.campaignRecipientId, campaignRecipient.id),
+        ),
+      )
+      .where(eq(release.workspaceId, workspaceId))
+      .orderBy(asc(release.title)),
   ]);
-  return { campaigns, tracks };
+  return { campaigns, tracks, releases };
 }

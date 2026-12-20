@@ -429,8 +429,8 @@ describe("campaigns", () => {
     if (!second.ok) throw new Error(second.field);
     const candidates = await listRecipientCandidates(workspaceId, second.id, {});
     expect(candidates.map(({ block, receivedTrack }) => ({ block, receivedTrack }))).toEqual([
-      { block: null, receivedTrack: { channel: "email", sentAt: null } },
-      { block: null, receivedTrack: { channel: "email", sentAt: null } },
+      { block: null, receivedTrack: { channel: "email", sentAt: null, what: "track" } },
+      { block: null, receivedTrack: { channel: "email", sentAt: null, what: "track" } },
     ]);
     expect(
       await addRecipients(

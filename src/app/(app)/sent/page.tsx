@@ -12,6 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import type { DeliveryFailureCode } from "@/server/channels/types";
+import {
+  parseSubjectValue,
+  subjectValue,
+  type CampaignSubject,
+} from "@/server/domain/campaign-subject";
 import { MESSAGE_STATES, type MessageState } from "@/server/domain/message-state";
 import { computeSentTiles, type SentTile, type SentTileKey } from "@/server/domain/sent-tiles";
 import { countAssistedQueue } from "@/server/repositories/assisted-queue";
@@ -25,6 +30,7 @@ import {
   type SentFilters,
   type SentMessageRow,
 } from "@/server/repositories/sent";
+import { subjectHref } from "../campaigns/labels";
 import { markMessageSentAction, reopenMessageAction } from "../campaigns/actions";
 import { SentTilesEditor } from "./sent-tiles-editor";
 
@@ -40,11 +46,18 @@ function parsePage(value: string | undefined): number {
   return Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 10_000) : 1;
 }
 
+/** The track or release in the filters; the form lists both in one menu. */
+function filterSubject({ trackId, releaseId }: SentFilters): CampaignSubject | null {
+  if (releaseId) return { releaseId };
+  return trackId ? { trackId } : null;
+}
+
 function buildHref(filters: SentFilters, page: number): string {
   const params = new URLSearchParams();
   if (filters.state) params.set("state", filters.state);
   if (filters.campaignId) params.set("campaign", filters.campaignId);
-  if (filters.trackId) params.set("track", filters.trackId);
+  const subject = filterSubject(filters);
+  if (subject) params.set("track", subjectValue(subject));
   if (filters.result) params.set("result", filters.result);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
@@ -74,12 +87,12 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   const parsedState = stateSchema.safeParse(first(query.state));
   const parsedResult = resultSchema.safeParse(first(query.result));
   const campaign = first(query.campaign);
-  const track = first(query.track);
+  const subject = parseSubjectValue(first(query.track));
   const filters: SentFilters = {
     page: parsePage(first(query.page)),
     ...(parsedState.success ? { state: parsedState.data } : {}),
     ...(campaign && z.uuid().safeParse(campaign).success ? { campaignId: campaign } : {}),
-    ...(track && z.uuid().safeParse(track).success ? { trackId: track } : {}),
+    ...subject,
     ...(parsedResult.success ? { result: parsedResult.data } : {}),
   };
   const [page, counts, tileChoice, options] = await Promise.all([
@@ -88,9 +101,7 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     getSentTilesChoice(membership.workspaceId, user.id),
     getSentFilterOptions(membership.workspaceId),
   ]);
-  const filtered = Boolean(
-    filters.state || filters.campaignId || filters.trackId || filters.result,
-  );
+  const filtered = Boolean(filters.state || filters.campaignId || subject || filters.result);
   const waitingByHand = await countAssistedQueue(membership.workspaceId);
   const downloadsOn = await listDownloadEnabledMessages(
     membership.workspaceId,
@@ -136,10 +147,10 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
           </select>
         </label>
         <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
-          <span>{t("filters.track")}</span>
+          <span>{t(options.releases.length > 0 ? "filters.trackOrRelease" : "filters.track")}</span>
           <select
             name="track"
-            defaultValue={filters.trackId ?? ""}
+            defaultValue={subject ? subjectValue(subject) : ""}
             className="h-10 border bg-background px-2"
           >
             <option value="">{t("filters.allTracks")}</option>
@@ -148,6 +159,15 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
                 {item.title}
               </option>
             ))}
+            {options.releases.length > 0 ? (
+              <optgroup label={t("filters.releases")}>
+                {options.releases.map((item) => (
+                  <option key={item.id} value={subjectValue({ releaseId: item.id })}>
+                    {item.title}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
           </select>
         </label>
         <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
@@ -331,7 +351,7 @@ async function SentMessageCard({
             <span className="font-medium">{name}</span>
           )}
           <p className="text-sm text-muted-foreground">
-            <Link href={`/tracks/${row.trackId}`} className="hover:underline">
+            <Link href={subjectHref(row)} className="hover:underline">
               {row.trackTitle}
               {row.trackVersion ? ` (${row.trackVersion})` : ""}
             </Link>

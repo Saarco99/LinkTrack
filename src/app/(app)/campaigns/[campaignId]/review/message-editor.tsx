@@ -25,6 +25,7 @@ export function MessageEditor({
   showInboxCheck,
   checkOwnText = false,
   soundcloudLink,
+  isRelease,
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   initial: { subject: string; body: string };
@@ -37,6 +38,8 @@ export function MessageEditor({
   checkOwnText?: boolean;
   /** The campaign's track has a SoundCloud link, so `{{soundcloud_link}}` works. */
   soundcloudLink: boolean;
+  /** The campaign sends a release, which has no BPM, key or version of its own. */
+  isRelease: boolean;
 }) {
   const t = useTranslations("campaigns.review");
   const errorText = useErrorText();
@@ -112,6 +115,7 @@ export function MessageEditor({
                 body: errorText(failed?.fieldErrors.body),
               }}
               soundcloudLink={soundcloudLink}
+              isRelease={isRelease}
               withSubject={subjectEnabled}
             />
           ) : null}

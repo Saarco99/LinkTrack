@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
-import { CheckboxField, FormField, SelectField } from "@/components/form-field";
+import { CheckboxField, FormField, SelectField, type SelectOption } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { idleFormState } from "@/lib/form";
@@ -11,16 +11,19 @@ import { campaignLimits } from "@/server/domain/campaigns";
 import { createCampaignAction } from "../actions";
 import { playLimitOptions } from "../play-limit-options";
 
-type Option = { value: string; label: string };
-
 const DEFAULT_EXPIRY_DAYS = "30";
 
 export function CampaignSettingsForm({
   tracks,
+  releases,
+  selected,
   accounts,
 }: {
-  tracks: Option[];
-  accounts: Option[];
+  tracks: SelectOption[];
+  releases: SelectOption[];
+  /** Picked on the release's own page. */
+  selected: string | null;
+  accounts: SelectOption[];
 }) {
   const t = useTranslations("campaigns.settings");
   const errorText = useErrorText();
@@ -43,9 +46,17 @@ export function CampaignSettingsForm({
       />
       <SelectField
         id="trackId"
-        label={t("track")}
-        defaultValue={value("trackId", tracks[0]?.value ?? "")}
-        options={tracks}
+        label={t(releases.length > 0 ? "trackOrRelease" : "track")}
+        hint={releases.length > 0 ? t("trackOrReleaseHint") : undefined}
+        defaultValue={value("trackId", selected ?? tracks[0]?.value ?? "")}
+        {...(releases.length > 0
+          ? {
+              groups: [
+                { label: t("tracksGroup"), options: tracks },
+                { label: t("releasesGroup"), options: releases },
+              ],
+            }
+          : { options: tracks })}
         error={error("trackId")}
       />
       <SelectField

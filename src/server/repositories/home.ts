@@ -11,10 +11,12 @@ import {
   listenLink,
   listenSession,
   message,
+  release,
   reply,
   track,
 } from "@/server/db/schema";
 import { messageInSample, notSampleMessage } from "./sample-data";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 export interface HomeSummary {
   /**
@@ -206,7 +208,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         messageId: message.id,
         contactName: contact.name,
         snapshot: campaignRecipient.displayNameSnapshot,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         isSample: campaign.isSample,
         event: listenEvent.type,
         happenedAt: listenEvent.createdAt,
@@ -249,10 +251,8 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .leftJoin(
         contact,
         and(
@@ -274,7 +274,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         messageId: message.id,
         contactName: contact.name,
         snapshot: campaignRecipient.displayNameSnapshot,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         isSample: campaign.isSample,
         happenedAt: feedback.updatedAt,
       })
@@ -309,10 +309,8 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .leftJoin(
         contact,
         and(
@@ -329,7 +327,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         messageId: message.id,
         contactName: contact.name,
         snapshot: campaignRecipient.displayNameSnapshot,
-        trackTitle: track.title,
+        trackTitle: subjectTitle,
         isSample: campaign.isSample,
         happenedAt: reply.receivedAt,
       })
@@ -352,10 +350,8 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(
-        track,
-        and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-      )
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
       .leftJoin(
         contact,
         and(

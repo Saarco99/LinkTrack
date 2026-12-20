@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -8,8 +8,10 @@ import {
   listenLink,
   message,
   messageTransition,
+  release,
   track,
 } from "@/server/db/schema";
+import { sameSubject, subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
   emptySkipCounts,
   planCampaignRerun,
@@ -19,7 +21,8 @@ import {
   type RerunSourceRecipient,
 } from "@/server/domain/campaign-rerun";
 import { creationRecord, deliveryModeOf } from "@/server/domain/message-state";
-import { resetMessageText } from "@/server/repositories/campaigns";
+import { releaseOfCampaign, trackOfCampaign } from "@/server/repositories/campaign-subject";
+import { resetMessageText, subjectIsUsable } from "@/server/repositories/campaigns";
 import type { Executor } from "@/server/repositories/messages";
 import { findNotContactable } from "./suppression";
 
@@ -39,18 +42,17 @@ export interface RerunPreview {
   /** Of those, the contacts who already got the original's track from it. */
   alreadyReceived: number;
   skipped: RerunSkipCounts;
-  /** The original's track; it cannot be picked for the copy once archived. */
-  trackId: string;
-  trackArchived: boolean;
+  /** The original's track or release; it cannot be picked for the copy once archived. */
+  subject: CampaignSubject;
+  subjectArchived: boolean;
 }
 
-export interface CopyOptions {
+/** Who and how, with what the copy sends: the original's track or release, or another one. */
+export type CopyOptions = {
   actorUserId: string;
   formatName: (name: string) => string;
-  /** The copy's track: the original's or another one in the workspace. */
-  trackId: string;
   recipients: CopyRecipients;
-}
+} & CampaignSubject;
 
 export type RunAgainResult =
   | { ok: true; id: string; copied: number; skipped: RerunSkipCounts }
@@ -69,7 +71,8 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
     .select({
       name: campaign.name,
       trackId: campaign.trackId,
-      trackArchivedAt: track.archivedAt,
+      releaseId: campaign.releaseId,
+      subjectArchivedAt: sql<Date | null>`coalesce(${release.archivedAt}, ${track.archivedAt})`,
       channelAccountId: campaign.channelAccountId,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
@@ -79,10 +82,8 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       playLimit: campaign.playLimit,
     })
     .from(campaign)
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-    )
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
     .where(
       and(
         eq(campaign.workspaceId, workspaceId),
@@ -90,7 +91,6 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
         isNull(campaign.archivedAt),
         // The sample campaign cannot be run again: its track and people are fictional.
         eq(campaign.isSample, false),
-        eq(track.isSample, false),
       ),
     );
   if (!source) return null;
@@ -194,32 +194,17 @@ export async function previewCampaignRerun(
     people: plan.people,
     alreadyReceived: plan.alreadyReceived,
     skipped: plan.skipped,
-    trackId: loaded.source.trackId,
-    trackArchived: loaded.source.trackArchivedAt !== null,
+    subject: subjectOf(loaded.source),
+    subjectArchived: loaded.source.subjectArchivedAt !== null,
   };
-}
-
-async function trackIsUsable(executor: Executor, workspaceId: string, trackId: string) {
-  const [row] = await executor
-    .select({ id: track.id })
-    .from(track)
-    .where(
-      and(
-        eq(track.workspaceId, workspaceId),
-        eq(track.id, trackId),
-        isNull(track.archivedAt),
-        eq(track.isSample, false),
-      ),
-    );
-  return row !== undefined;
 }
 
 /**
  * Makes a new draft campaign from another one: the same mail account,
- * message and link settings, on the chosen track. With the same people, each
+ * message and link settings, on the chosen track or release. With the same people, each
  * one is copied on the same channel; a message keeps the text the original
- * had (a personal text stays personal) and is a draft again. On another
- * track every message gets the shared message instead, because a personal
+ * had (a personal text stays personal) and is a draft again. On something
+ * else every message gets the shared message instead, because a personal
  * text was written about the old track. `formatName` words the copy's name
  * in the artist's language. "Deliver in each person's morning" starts off:
  * it is ticked per campaign, and the dialog would not show it being on.
@@ -234,10 +219,10 @@ export async function runCampaignAgain(
     const loaded = await loadSource(tx, workspaceId, campaignId);
     if (!loaded) return { ok: false, error: "not_found" };
     const { source, recipients } = loaded;
-    if (!(await trackIsUsable(tx, workspaceId, options.trackId))) {
+    if (!(await subjectIsUsable(tx, workspaceId, options))) {
       return { ok: false, error: "track_unavailable" };
     }
-    const sameTrack = options.trackId === source.trackId;
+    const keepsSubject = sameSubject(options, subjectOf(source));
     const plan =
       options.recipients === "same"
         ? planCampaignRerun(recipients)
@@ -250,7 +235,8 @@ export async function runCampaignAgain(
       .insert(campaign)
       .values({
         workspaceId,
-        trackId: options.trackId,
+        trackId: options.trackId ?? null,
+        releaseId: options.releaseId ?? null,
         name: rerunCampaignName(source.name, options.formatName),
         channelAccountId: source.channelAccountId,
         subjectTemplate: source.subjectTemplate,
@@ -288,7 +274,7 @@ export async function runCampaignAgain(
         playLimit: original.allowDownload === null ? source.playLimit : original.playLimit,
       });
       // Stored bodies hold the {{listen_link}} placeholder, never a token.
-      const keepText = sameTrack && original.body !== null;
+      const keepText = keepsSubject && original.body !== null;
       const [draft] = await tx
         .insert(message)
         .values({

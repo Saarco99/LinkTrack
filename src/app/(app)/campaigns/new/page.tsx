@@ -4,11 +4,13 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { requireMember } from "@/server/auth/session";
+import { subjectValue } from "@/server/domain/campaign-subject";
+import { listReleaseChoices } from "@/server/repositories/releases";
 import { listAccountChoices, listTrackChoices } from "@/server/repositories/campaigns";
 import { trackLabel } from "../labels";
 import { CampaignSettingsForm } from "./campaign-settings-form";
 
-export default async function NewCampaignPage() {
+export default async function NewCampaignPage({ searchParams }: PageProps<"/campaigns/new">) {
   const t = await getTranslations();
   return (
     <>
@@ -19,16 +21,21 @@ export default async function NewCampaignPage() {
         <PageTitle tagline="campaignNew">{t("campaigns.new")}</PageTitle>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">{t("common.loading")}</p>}>
-        <NewCampaign />
+        <NewCampaign searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function NewCampaign() {
-  const [{ membership }, t] = await Promise.all([requireMember(), getTranslations("campaigns")]);
-  const [tracks, accounts] = await Promise.all([
+async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "searchParams">) {
+  const [{ send }, { membership }, t] = await Promise.all([
+    searchParams,
+    requireMember(),
+    getTranslations("campaigns"),
+  ]);
+  const [tracks, releases, accounts] = await Promise.all([
     listTrackChoices(membership.workspaceId),
+    listReleaseChoices(membership.workspaceId),
     listAccountChoices(membership.workspaceId),
   ]);
 
@@ -58,14 +65,23 @@ async function NewCampaign() {
     );
   }
 
+  const trackOptions = tracks.map((track) => ({
+    value: track.id,
+    label: track.hasStream
+      ? trackLabel(track.title, track.version)
+      : t("settings.trackWithoutStream", { track: trackLabel(track.title, track.version) }),
+  }));
+  const releaseOptions = releases.map((release) => ({
+    value: subjectValue({ releaseId: release.id }),
+    label: t("settings.releaseOption", { title: release.title, count: release.tracks }),
+  }));
   return (
     <CampaignSettingsForm
-      tracks={tracks.map((track) => ({
-        value: track.id,
-        label: track.hasStream
-          ? trackLabel(track.title, track.version)
-          : t("settings.trackWithoutStream", { track: trackLabel(track.title, track.version) }),
-      }))}
+      tracks={trackOptions}
+      releases={releaseOptions}
+      selected={
+        [...trackOptions, ...releaseOptions].find((option) => option.value === send)?.value ?? null
+      }
       accounts={accounts.map((account) => ({
         value: account.id,
         label: `${account.label} <${account.fromEmail}>`,

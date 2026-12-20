@@ -107,6 +107,7 @@ export function ComposeForm({
             onChange={setValues}
             errors={{ subject: fieldError("subject"), body: fieldError("body") }}
             soundcloudLink={soundcloudLink}
+            isRelease={preview.track.isRelease === true}
           />
         </div>
 

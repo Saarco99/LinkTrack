@@ -55,6 +55,11 @@ export const beaconSchema = z.strictObject({
     )
     .max(MAX_HEARD_RUNS)
     .optional(),
+  /**
+   * On a release: the track that the play, the depth, the listened time and
+   * the heard parts belong to. One batch is about one track at most.
+   */
+  track: z.uuid().optional(),
 });
 export type Beacon = z.infer<typeof beaconSchema>;
 
@@ -63,6 +68,11 @@ export interface BeaconContext {
   /** Milestones the session already has. */
   recorded: ReadonlySet<ListenMilestone>;
   sessionListenedMs: number;
+  /**
+   * What this visit already listened to on the release's other tracks. One
+   * player plays at a time, so all of it together must fit in the visit.
+   */
+  otherListenedMs?: number;
   /** When the page rendered, from the signed session id. */
   issuedAt: Date;
   now: Date;
@@ -118,7 +128,7 @@ export function planBeacon(
 
   let listenedMs = context.sessionListenedMs;
   const wallClockMs = listeningWallClockMs(context.issuedAt, context.now);
-  if (played && beacon.listenedMs <= wallClockMs) {
+  if (played && beacon.listenedMs + (context.otherListenedMs ?? 0) <= wallClockMs) {
     const cap =
       context.trackDurationMs === null
         ? Number.POSITIVE_INFINITY

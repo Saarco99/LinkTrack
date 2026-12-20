@@ -652,7 +652,9 @@
       "result": "Result",
       "allResults": "All results",
       "apply": "Apply",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "trackOrRelease": "Track or release",
+      "releases": "Releases"
     },
     "results": {
       "not_opened": "Link not opened",
@@ -1540,11 +1542,18 @@
       "playLimitHint": "Each visit that starts the track counts as one play. You can change it per recipient later.",
       "noPlayLimit": "No limit",
       "playLimitOption": "{count, plural, one {# play} other {# plays}}",
-      "create": "Create campaign"
+      "create": "Create campaign",
+      "trackOrRelease": "Track or release",
+      "trackOrReleaseHint": "A release is an EP or album: one private link with all its tracks.",
+      "tracksGroup": "Tracks",
+      "releasesGroup": "Releases",
+      "releaseOption": "{title} ({count, plural, one {# track} other {# tracks}})"
     },
     "unmarkable": {
       "title": "This file can’t be marked",
-      "description": "People can download it, but a leaked copy can’t be traced to anyone. To get marked downloads, use a WAV or MP3 for this track’s download."
+      "description": "People can download it, but a leaked copy can’t be traced to anyone. To get marked downloads, use a WAV or MP3 for this track’s download.",
+      "releaseTitle": "Some files can’t be marked",
+      "releaseDescription": "People can download every track, but a leaked copy of an unmarked one can’t be traced to anyone. To get marked downloads, use a WAV or MP3 for the download of every track on this release."
     },
     "header": {
       "track": "Track:",
@@ -1554,7 +1563,8 @@
       "linkTerms": "expire after {days, plural, one {# day} other {# days}}, downloads {download, select, on {on} feedback {after feedback} other {off}}",
       "plays": "Plays:",
       "noPlayLimit": "no limit",
-      "playLimit": "up to {count, plural, one {# play} other {# plays}} each"
+      "playLimit": "up to {count, plural, one {# play} other {# plays}} each",
+      "release": "Release:"
     },
     "steps": {
       "label": "Campaign steps",
@@ -1594,8 +1604,6 @@
         "already_added": "Already in this campaign",
         "email_bounced": "Email address does not exist"
       },
-      "receivedWarning": "Already got this track by {channel} on {date}. You can still add them.",
-      "onItsWayWarning": "This track is already on its way to them by {channel}. You can still add them.",
       "access": {
         "label": "Listening link for {name} by {channel}",
         "download": "Download",
@@ -1779,11 +1787,14 @@
         "title": "This is a new copy. Nothing has been sent.",
         "copied": "{count, plural, one {# message is waiting for you.} other {# messages are waiting for you.}} Check each one, then approve it when you are ready.",
         "pickPeople": "Pick who gets it. Then write or check the message, and approve each one before anything is sent."
-      }
+      },
+      "trackOrRelease": "Track or release",
+      "releases": "Releases",
+      "releaseArchived": "The release of this campaign is archived. Pick something else to send.",
+      "alreadyReceivedRelease": "{count, plural, one {# person on it already got this release or one of its tracks.} other {# people on it already got this release or one of its tracks.}} Their messages will say so when you review them.",
+      "otherSubject": "On another track or release, everyone gets your shared message. Personal messages are not copied."
     },
     "review": {
-      "receivedWarning": "Already got this track by {channel} on {date}.",
-      "onItsWayWarning": "This track is already on its way to them by {channel}.",
       "noRecipients": "This campaign has no recipients yet.",
       "addRecipients": "Add recipients",
       "noMessage": "The message is not written yet.",
@@ -1993,6 +2004,21 @@
         "invalid": "This message can't be saved as a template yet. Fix the problems shown under it first.",
         "not_found": "This template no longer exists."
       }
+    },
+    "received": {
+      "track": {
+        "sent": "Already got this track by {channel} on {date}.",
+        "onItsWay": "This track is already on its way to them by {channel}."
+      },
+      "release": {
+        "sent": "Already got this release by {channel} on {date}.",
+        "onItsWay": "This release is already on its way to them by {channel}."
+      },
+      "release_track": {
+        "sent": "Already got a track of this release by {channel} on {date}.",
+        "onItsWay": "A track of this release is already on its way to them by {channel}."
+      },
+      "canStillAdd": "{warning} You can still add them."
     }
   },
   "optOut": {

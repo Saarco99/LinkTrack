@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseSubjectValue, type CampaignSubject } from "./campaign-subject";
 import { parsePlayLimit } from "./listening/access";
 
 /** Settings fields of the campaign form, in form order. */
@@ -32,7 +33,10 @@ const requiredText = (max: number) =>
  */
 export const campaignSettingsSchema = z.object({
   name: requiredText(campaignLimits.name),
-  trackId: z.uuid({ error: "invalidChoice" }),
+  /** A track, or a release written as `release:<id>` (campaign-subject.ts). */
+  trackId: z
+    .string({ error: "invalidChoice" })
+    .refine((value) => parseSubjectValue(value) !== null, { error: "invalidChoice" }),
   channelAccountId: z.uuid({ error: "invalidChoice" }),
   linkExpiryDays: z.coerce
     .number({ error: "invalidNumber" })
@@ -195,6 +199,32 @@ export function receivedTrackWarning(deliveries: readonly TrackDelivery[]): Trac
     }
   }
   return latest;
+}
+
+/** An earlier message, and whether it had all of what this campaign sends. */
+export interface ReceivedDelivery extends TrackDelivery {
+  /** False when it had only some of the release's tracks. */
+  whole: boolean;
+}
+
+/** What the contact already has: this track, this release, or a track of this release. */
+export type ReceivedWarning = TrackDelivery & { what: "track" | "release" | "release_track" };
+
+/** The whole release says more than one of its tracks, so it wins over a later single track. */
+export function receivedSubjectWarning(
+  subject: CampaignSubject,
+  deliveries: readonly ReceivedDelivery[],
+): ReceivedWarning | null {
+  const pick = (whole: boolean) =>
+    receivedTrackWarning(
+      deliveries
+        .filter((delivery) => delivery.whole === whole)
+        .map(({ channel, sentAt }) => ({ channel, sentAt })),
+    );
+  const all = pick(true);
+  if (all) return { ...all, what: subject.releaseId === undefined ? "track" : "release" };
+  const some = pick(false);
+  return some ? { ...some, what: "release_track" } : null;
 }
 
 /** One ticked channel of one contact, as the picker submits it: `<contactId>:<channel>`. */

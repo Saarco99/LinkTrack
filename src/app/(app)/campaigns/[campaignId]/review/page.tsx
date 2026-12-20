@@ -20,7 +20,7 @@ import {
   RERUN_SKIP_REASONS,
   type RerunNotice,
 } from "@/server/domain/campaign-rerun";
-import type { TrackDelivery } from "@/server/domain/campaigns";
+import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { isKnownTimeZone } from "@/server/domain/morning-delivery";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
@@ -58,6 +58,7 @@ import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
 import { ProblemList } from "./problem-list";
 import { loadListeningHeatMap } from "@/server/services/heat-map";
+import { ReceivedWarningText } from "../../received-warning";
 import { CampaignReportPanel } from "./campaign-report-panel";
 
 interface ReviewItem {
@@ -94,7 +95,10 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           recipients,
         })
       : new Map<string, Date>();
-  const heatMap = await loadListeningHeatMap(workspaceId, campaign.trackId, campaignId);
+  const heatMap =
+    campaign.trackId === null
+      ? null
+      : await loadListeningHeatMap(workspaceId, campaign.trackId, campaignId);
 
   const appUrl = env().APP_URL;
   const inboxCheckSettings: InboxCheckSettings = {
@@ -245,6 +249,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
               }}
               inboxCheckSettings={inboxCheckSettings}
               soundcloudLink={campaign.trackHasSoundCloudLink}
+              isRelease={campaign.releaseId !== null}
               ownAddress={user.email}
               readOnly={campaign.isSample}
             />
@@ -265,12 +270,13 @@ async function MessageCard({
   template,
   inboxCheckSettings,
   soundcloudLink,
+  isRelease,
   ownAddress,
   readOnly,
 }: {
   item: ReviewItem;
   /** What this contact already got of the track, shown as a warning on a draft. */
-  received: TrackDelivery | null;
+  received: ReceivedWarning | null;
   campaignId: string;
   timeZone: string;
   /** About when the email goes out (or would, if approved now); null when nothing is planned. */
@@ -280,6 +286,7 @@ async function MessageCard({
   template: { subject: string; body: string };
   inboxCheckSettings: InboxCheckSettings;
   soundcloudLink: boolean;
+  isRelease: boolean;
   /** The signed-in artist's address, where "Send this message to myself" goes. */
   ownAddress: string;
   /** Sample data: shown as it is, with nothing to send, test or schedule. */
@@ -366,12 +373,7 @@ async function MessageCard({
       ) : null}
       {isDraft && received ? (
         <p className="text-sm font-medium text-signal">
-          {received.sentAt
-            ? t("receivedWarning", {
-                channel: tChannels(received.channel),
-                date: format.dateTime(received.sentAt, { dateStyle: "medium" }),
-              })
-            : t("onItsWayWarning", { channel: tChannels(received.channel) })}
+          <ReceivedWarningText received={received} />
         </p>
       ) : null}
       {deliveryAt &&
@@ -546,6 +548,7 @@ async function MessageCard({
           subjectEnabled={recipient.channel === "email"}
           showInboxCheck={recipient.channel === "email"}
           soundcloudLink={soundcloudLink}
+          isRelease={isRelease}
           initial={
             recipient.body === null
               ? template

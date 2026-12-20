@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   createContact,
   createFullTree,
+  createRelease,
   createTrack,
   createWorkspace,
   expectPgError,
@@ -94,6 +95,13 @@ describe("workspace scoping (ADR-0003 §1)", () => {
         .values({ workspaceId: workspaceB, trackId: trackInA, name: "Leak", linkExpiryDays: 30 }),
       PG_FOREIGN_KEY_VIOLATION,
     );
+  });
+
+  it("rejects a release that holds another workspace's track", async () => {
+    const workspaceA = await createWorkspace("A");
+    const workspaceB = await createWorkspace("B");
+    const trackInA = await createTrack(workspaceA);
+    await expectPgError(createRelease(workspaceB, [trackInA]), PG_FOREIGN_KEY_VIOLATION);
   });
 
   it("rejects a recipient that points at another workspace's contact", async () => {
@@ -225,6 +233,35 @@ describe("constraints", () => {
     await createContact(workspaceA, email);
     await createContact(workspaceB, email);
     await expectPgError(createContact(workspaceA, email), PG_UNIQUE_VIOLATION);
+  });
+
+  it("makes a campaign send one track or one release, never both or neither", async () => {
+    const workspaceId = await createWorkspace();
+    const { trackId, releaseId } = await createFullTree(workspaceId);
+    const values = { workspaceId, name: "Promo", linkExpiryDays: 30 };
+    await db()
+      .insert(campaign)
+      .values({ ...values, releaseId });
+    await expectPgError(
+      db()
+        .insert(campaign)
+        .values({ ...values, releaseId, trackId }),
+      PG_CHECK_VIOLATION,
+    );
+    await expectPgError(db().insert(campaign).values(values), PG_CHECK_VIOLATION);
+  });
+
+  it("records a milestone once per session and track of a release", async () => {
+    const workspaceId = await createWorkspace();
+    const { sessionId, trackId } = await createFullTree(workspaceId);
+    const other = await createTrack(workspaceId, "Other");
+    const event = { workspaceId, listenSessionId: sessionId, type: "play_start" } as const;
+    await db()
+      .insert(listenEvent)
+      .values([event, { ...event, trackId }, { ...event, trackId: other }]);
+    for (const again of [event, { ...event, trackId }]) {
+      await expectPgError(db().insert(listenEvent).values(again), PG_UNIQUE_VIOLATION);
+    }
   });
 
   it("enforces value checks", async () => {

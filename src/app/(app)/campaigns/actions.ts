@@ -33,6 +33,8 @@ import {
 import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
 import { isSampleCampaign, isSampleMessage } from "@/server/repositories/sample-data";
 import { previewCampaignRerun, runCampaignAgain } from "@/server/services/campaign-rerun";
+import { parseSubjectValue } from "@/server/domain/campaign-subject";
+import { listReleaseChoices } from "@/server/repositories/releases";
 import { COPY_RECIPIENTS, rerunNoticeParams } from "@/server/domain/campaign-rerun";
 import { sendMessageToSelf } from "@/server/services/message-self-test";
 import type { SelfTestState } from "./self-test-state";
@@ -56,7 +58,14 @@ export async function createCampaignAction(
   if (!parsed.success) {
     return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   }
-  const created = await createCampaign(membership.workspaceId, parsed.data, user.id);
+  const { trackId, ...settings } = parsed.data;
+  const subject = parseSubjectValue(trackId);
+  if (!subject) return { status: "error", values, fieldErrors: { trackId: "invalidChoice" } };
+  const created = await createCampaign(
+    membership.workspaceId,
+    { ...settings, ...subject },
+    user.id,
+  );
   if (!created.ok) {
     return { status: "error", values, fieldErrors: { [created.field]: "invalidChoice" } };
   }
@@ -271,19 +280,21 @@ export async function markRepliedAction(messageId: string): Promise<void> {
 export async function copyDialogDataAction(campaignId: string): Promise<CopyDialogData | null> {
   const { membership } = await requireMember();
   if (!idSchema.safeParse(campaignId).success) return null;
-  const [preview, tracks] = await Promise.all([
+  const [preview, tracks, releases] = await Promise.all([
     previewCampaignRerun(membership.workspaceId, campaignId),
     listTrackChoices(membership.workspaceId),
+    listReleaseChoices(membership.workspaceId),
   ]);
   if (!preview) return null;
   return {
     preview,
     tracks: tracks.map(({ id, title, version }) => ({ id, title, version })),
+    releases: releases.map(({ id, title }) => ({ id, title })),
   };
 }
 
 const copyFormSchema = z.object({
-  trackId: z.uuid(),
+  subject: z.string(),
   recipients: z.enum(COPY_RECIPIENTS),
 });
 
@@ -303,15 +314,17 @@ export async function copyCampaignAction(
     return { status: "error", reason: "not_found" };
   }
   const choice = copyFormSchema.safeParse({
-    trackId: formData.get("trackId"),
+    subject: formData.get("trackId"),
     recipients: formData.get("recipients"),
   });
-  if (!choice.success) return { status: "error", reason: "track_unavailable" };
+  const subject = choice.success ? parseSubjectValue(choice.data.subject) : null;
+  if (!choice.success || !subject) return { status: "error", reason: "track_unavailable" };
   const t = await getTranslations("campaigns.runAgain");
   const result = await runCampaignAgain(membership.workspaceId, campaignId, {
     actorUserId: user.id,
     formatName: (name) => t("copyName", { name }),
-    ...choice.data,
+    recipients: choice.data.recipients,
+    ...subject,
   });
   if (!result.ok) return { status: "error", reason: result.error };
   if (choice.data.recipients === "new") redirect(`/campaigns/${result.id}/recipients?copy=1`);

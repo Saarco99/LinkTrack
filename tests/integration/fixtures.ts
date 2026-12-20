@@ -21,11 +21,15 @@ import {
   listenEvent,
   listenLink,
   listenLinkToken,
+  listenLinkTrack,
   listenSession,
+  listenSessionTrack,
   memberPreference,
   message,
   messageTemplate,
   messageTransition,
+  release,
+  releaseTrack,
   reply,
   supportEntry,
   suppression,
@@ -58,6 +62,23 @@ export async function createWorkspace(name = "Fixture workspace"): Promise<strin
 export async function createTrack(workspaceId: string, title = "Night Drive"): Promise<string> {
   return one(await db().insert(track).values({ workspaceId, title }).returning({ id: track.id }))
     .id;
+}
+
+/** A release (an EP or album) with the given tracks, in that order. */
+export async function createRelease(
+  workspaceId: string,
+  trackIds: readonly string[],
+  title = "Night Drive EP",
+): Promise<string> {
+  const releaseId = one(
+    await db().insert(release).values({ workspaceId, title }).returning({ id: release.id }),
+  ).id;
+  await db()
+    .insert(releaseTrack)
+    .values(
+      trackIds.map((trackId, index) => ({ workspaceId, releaseId, trackId, position: index + 1 })),
+    );
+  return releaseId;
 }
 
 export async function createContact(
@@ -164,6 +185,10 @@ export async function createFullTree(workspaceId: string) {
     contentType: "audio/wav",
     sizeBytes: 44,
   });
+  const releaseId = await createRelease(workspaceId, [
+    trackId,
+    await createTrack(workspaceId, "Slow Tide"),
+  ]);
   const contactId = await createContact(workspaceId);
   const lookalikeId = await createContact(workspaceId);
   const [contactAId, contactBId] =
@@ -249,7 +274,15 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(listenEvent)
     .values({ workspaceId, listenSessionId: sessionId, type: "page_view" });
-  await database.insert(feedback).values({ workspaceId, listenLinkId: linkId, rating: 5 });
+  await database
+    .insert(listenSessionTrack)
+    .values({ workspaceId, listenSessionId: sessionId, trackId, listenedMs: 1000 });
+  await database
+    .insert(listenLinkTrack)
+    .values({ workspaceId, listenLinkId: linkId, trackId, plays: 1 });
+  await database
+    .insert(feedback)
+    .values({ workspaceId, listenLinkId: linkId, rating: 5, favoriteTrackId: trackId });
   await database
     .insert(supportEntry)
     .values({ workspaceId, trackId, contactId, kind: "radio", playedOn: "2026-12-12" });
@@ -269,6 +302,7 @@ export async function createFullTree(workspaceId: string) {
   return {
     ownerId,
     trackId,
+    releaseId,
     contactId,
     channelAccountId,
     campaignId,

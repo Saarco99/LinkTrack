@@ -8,6 +8,7 @@ import {
   contact,
   listenLinkToken,
   message,
+  release,
   track,
   workspace,
 } from "@/server/db/schema";
@@ -27,6 +28,7 @@ import { followUpStillWanted } from "./follow-ups";
 import { storeListenToken } from "./listen-links";
 import { applyMessageTransition, type Executor } from "./messages";
 import { ensureListenLink, markContacted } from "./sending";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 /*
  * The send-by-hand list: approved SoundCloud and Trackstack messages in
@@ -102,7 +104,7 @@ export async function listAssistedQueue(
       messageId: message.id,
       campaignId: campaign.id,
       campaignName: campaign.name,
-      trackTitle: track.title,
+      trackTitle: subjectTitle,
       trackVersion: track.version,
       contactId: campaignRecipient.contactId,
       name: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
@@ -117,10 +119,8 @@ export async function listAssistedQueue(
     .from(message)
     .innerJoin(campaignRecipient, recipientOfMessage)
     .innerJoin(campaign, campaignOfRecipient)
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-    )
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
     .leftJoin(contact, contactOfRecipient)
     .where(waitingIn(workspaceId, filter.campaignId))
     .orderBy(asc(message.queuedAt), asc(message.id))

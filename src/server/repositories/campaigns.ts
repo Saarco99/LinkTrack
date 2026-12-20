@@ -16,6 +16,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
@@ -28,6 +29,8 @@ import {
   listenLink,
   message,
   messageTransition,
+  release,
+  releaseTrack,
   reply,
   track,
   trackAsset,
@@ -36,14 +39,16 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { BounceReason } from "@/server/domain/bounces";
+import { subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
   campaignDisplayStatus,
   channelStatuses,
   defaultChannel,
-  receivedTrackWarning,
+  receivedSubjectWarning,
   recipientBlock,
   type ChannelStatus,
-  type TrackDelivery,
+  type ReceivedDelivery,
+  type ReceivedWarning,
   type RecipientChannel,
   type CampaignSettings,
   type CampaignTemplate,
@@ -67,6 +72,9 @@ import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+
+const otherReleaseTrack = alias(releaseTrack, "other_release_track");
 
 export type CampaignStatus = (typeof campaignStatus.enumValues)[number];
 
@@ -74,8 +82,10 @@ export interface CampaignSummary {
   id: string;
   name: string;
   status: CampaignStatus;
+  /** The track's title, or the release's. */
   trackTitle: string;
   trackVersion: string | null;
+  isRelease: boolean;
   createdAt: Date;
   recipients: number;
   states: Partial<Record<MessageState, number>>;
@@ -87,7 +97,10 @@ export interface CampaignDetails {
   name: string;
   timeZone: string;
   status: CampaignStatus;
-  trackId: string;
+  /** Null when the campaign sends a release. */
+  trackId: string | null;
+  releaseId: string | null;
+  /** The track's title, or the release's. */
   trackTitle: string;
   trackVersion: string | null;
   /** The track has a SoundCloud link, so `{{soundcloud_link}}` can be used. */
@@ -182,8 +195,8 @@ export interface RecipientCandidate {
   /** Ticked when the artist picks the contact; null when no channel is left. */
   defaultChannel: RecipientChannel | null;
   block: RecipientBlock | null;
-  /** They already got this track: a warning, never a block. */
-  receivedTrack: TrackDelivery | null;
+  /** They already got this track or release: a warning, never a block. */
+  receivedTrack: ReceivedWarning | null;
 }
 
 /** States in which a message has left, or will leave, without further approval. */
@@ -237,16 +250,15 @@ export async function listCampaigns(workspaceId: string): Promise<CampaignSummar
       id: campaign.id,
       name: campaign.name,
       status: campaign.status,
-      trackTitle: track.title,
+      trackTitle: subjectTitle,
       trackVersion: track.version,
+      isRelease: sql<boolean>`${campaign.releaseId} is not null`,
       createdAt: campaign.createdAt,
       isSample: campaign.isSample,
     })
     .from(campaign)
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-    )
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
     .where(and(eq(campaign.workspaceId, workspaceId), isNull(campaign.archivedAt)))
     .orderBy(desc(campaign.createdAt));
   if (campaigns.length === 0) return [];
@@ -279,7 +291,8 @@ export async function getCampaign(
       timeZone: workspace.timezone,
       status: campaign.status,
       trackId: campaign.trackId,
-      trackTitle: track.title,
+      releaseId: campaign.releaseId,
+      trackTitle: subjectTitle,
       trackVersion: track.version,
       trackHasSoundCloudLink: hasSoundCloudLinkSql(campaign.workspaceId, campaign.trackId),
       channelAccountId: campaign.channelAccountId,
@@ -310,10 +323,8 @@ export async function getCampaign(
     })
     .from(campaign)
     .innerJoin(workspace, eq(workspace.id, campaign.workspaceId))
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-    )
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
     .leftJoin(
       channelAccount,
       and(
@@ -391,26 +402,51 @@ export async function listAccountChoices(workspaceId: string): Promise<AccountCh
 export type CreateCampaignResult =
   { ok: true; id: string } | { ok: false; field: "trackId" | "channelAccountId" };
 
-/** Creates a draft campaign. The track and account must belong to the workspace. */
-export async function createCampaign(
+/** Whether a campaign can send it: in the workspace, not archived and not sample data. */
+export async function subjectIsUsable(
+  executor: Executor,
   workspaceId: string,
-  settings: Omit<CampaignSettings, "feedbackBeforeDownload" | "playLimit"> &
-    Partial<Pick<CampaignSettings, "feedbackBeforeDownload" | "playLimit">>,
-  createdBy: string,
-): Promise<CreateCampaignResult> {
-  const database = db();
-  const [trackRow] = await database
+  subject: CampaignSubject,
+): Promise<boolean> {
+  if (subject.releaseId !== undefined) {
+    const [row] = await executor
+      .select({ id: release.id })
+      .from(release)
+      .where(
+        and(
+          eq(release.workspaceId, workspaceId),
+          eq(release.id, subject.releaseId),
+          isNull(release.archivedAt),
+        ),
+      );
+    return row !== undefined;
+  }
+  const [row] = await executor
     .select({ id: track.id })
     .from(track)
     .where(
       and(
         eq(track.workspaceId, workspaceId),
-        eq(track.id, settings.trackId),
+        eq(track.id, subject.trackId),
         isNull(track.archivedAt),
         eq(track.isSample, false),
       ),
     );
-  if (!trackRow) return { ok: false, field: "trackId" };
+  return row !== undefined;
+}
+
+/** Creates a draft campaign. Its track or release and its account must belong to the workspace. */
+export async function createCampaign(
+  workspaceId: string,
+  settings: Omit<CampaignSettings, "trackId" | "feedbackBeforeDownload" | "playLimit"> &
+    Partial<Pick<CampaignSettings, "feedbackBeforeDownload" | "playLimit">> &
+    CampaignSubject,
+  createdBy: string,
+): Promise<CreateCampaignResult> {
+  const database = db();
+  if (!(await subjectIsUsable(database, workspaceId, settings))) {
+    return { ok: false, field: "trackId" };
+  }
   const [accountRow] = await database
     .select({ id: channelAccount.id })
     .from(channelAccount)
@@ -427,7 +463,8 @@ export async function createCampaign(
     .values({
       workspaceId,
       name: settings.name,
-      trackId: settings.trackId,
+      trackId: settings.trackId ?? null,
+      releaseId: settings.releaseId ?? null,
       channelAccountId: settings.channelAccountId,
       linkExpiryDays: settings.linkExpiryDays,
       allowDownload: settings.allowDownload,
@@ -445,10 +482,46 @@ interface RenderContext {
   track: MergeData["track"];
 }
 
+/**
+ * What the track fields are filled from. A release has a title only: its
+ * tracks each have their own version, BPM and key, so those fields have no
+ * value, and there is no one SoundCloud page to open.
+ */
+async function subjectForMessages(
+  executor: Executor,
+  workspaceId: string,
+  subject: CampaignSubject,
+): Promise<MergeData["track"]> {
+  if (subject.releaseId !== undefined) {
+    const [row] = await executor
+      .select({ title: release.title })
+      .from(release)
+      .where(and(eq(release.workspaceId, workspaceId), eq(release.id, subject.releaseId)));
+    if (!row) throw new Error("campaign release not found");
+    return { title: row.title, isRelease: true, hasSoundCloudLink: false };
+  }
+  const [row] = await executor
+    .select({
+      title: track.title,
+      version: track.version,
+      bpm: track.bpm,
+      musicalKey: track.musicalKey,
+      genre: track.genre,
+      highlightSeconds: track.highlightSeconds,
+    })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, subject.trackId)));
+  if (!row) throw new Error("campaign track not found");
+  return {
+    ...row,
+    hasSoundCloudLink: await trackHasSoundCloudLink(workspaceId, subject.trackId, executor),
+  };
+}
+
 async function renderContext(
   executor: Executor,
   workspaceId: string,
-  trackId: string,
+  subject: CampaignSubject,
 ): Promise<RenderContext> {
   const [profile] = await executor
     .select({ displayName: artistProfile.displayName, signature: artistProfile.signature })
@@ -465,25 +538,12 @@ async function renderContext(
     .where(eq(workspace.id, workspaceId))
     .orderBy(asc(workspaceMember.createdAt))
     .limit(1);
-  const [trackRow] = await executor
-    .select({
-      title: track.title,
-      version: track.version,
-      bpm: track.bpm,
-      musicalKey: track.musicalKey,
-      genre: track.genre,
-      highlightSeconds: track.highlightSeconds,
-    })
-    .from(track)
-    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
-  if (!trackRow) throw new Error("campaign track not found");
-  const hasSoundCloudLink = await trackHasSoundCloudLink(workspaceId, trackId, executor);
   return {
     artist: {
       displayName: profile?.displayName ?? owner?.name ?? "",
       signature: profile?.signature ?? null,
     },
-    track: { ...trackRow, hasSoundCloudLink },
+    track: await subjectForMessages(executor, workspaceId, subject),
   };
 }
 
@@ -552,22 +612,60 @@ async function addedChannelsOf(
   return added;
 }
 
+/** Campaigns that sent this track or release, or (part of) it inside a release. */
+function campaignsWith(
+  executor: Executor,
+  workspaceId: string,
+  subject: CampaignSubject,
+): SQL | undefined {
+  const inWorkspace = eq(releaseTrack.workspaceId, workspaceId);
+  if (subject.releaseId === undefined) {
+    const releases = executor
+      .select({ id: releaseTrack.releaseId })
+      .from(releaseTrack)
+      .where(and(inWorkspace, eq(releaseTrack.trackId, subject.trackId)));
+    return or(eq(campaign.trackId, subject.trackId), inArray(campaign.releaseId, releases));
+  }
+  const tracks = () =>
+    executor
+      .select({ id: releaseTrack.trackId })
+      .from(releaseTrack)
+      .where(and(inWorkspace, eq(releaseTrack.releaseId, subject.releaseId)));
+  const releases = executor
+    .select({ id: otherReleaseTrack.releaseId })
+    .from(otherReleaseTrack)
+    .where(
+      and(
+        eq(otherReleaseTrack.workspaceId, workspaceId),
+        inArray(otherReleaseTrack.trackId, tracks()),
+      ),
+    );
+  return or(
+    eq(campaign.releaseId, subject.releaseId),
+    inArray(campaign.trackId, tracks()),
+    inArray(campaign.releaseId, releases),
+  );
+}
+
 /**
- * What each contact already got of this track, in any campaign, this one
- * included (another channel): approved, waiting or sent messages.
+ * What each contact already got of this track or release, in any campaign,
+ * this one included (another channel): approved, waiting or sent messages. A
+ * track also counts when it came in a release, and a release also warns when
+ * the contact already has one of its tracks.
  */
 async function receivedTrackOf(
   executor: Executor,
   workspaceId: string,
-  trackId: string,
+  subject: CampaignSubject,
   contactIds: readonly string[],
-): Promise<Map<string, TrackDelivery>> {
+): Promise<Map<string, ReceivedWarning>> {
   if (contactIds.length === 0) return new Map();
   const rows = await executor
     .select({
       contactId: campaignRecipient.contactId,
       channel: campaignRecipient.channel,
       sentAt: message.sentAt,
+      releaseId: campaign.releaseId,
     })
     .from(campaignRecipient)
     .innerJoin(
@@ -588,18 +686,19 @@ async function receivedTrackOf(
       and(
         eq(campaignRecipient.workspaceId, workspaceId),
         inArray(campaignRecipient.contactId, [...contactIds]),
-        eq(campaign.trackId, trackId),
+        campaignsWith(executor, workspaceId, subject),
         inArray(message.state, COMMITTED_STATES),
       ),
     );
-  const byContact = new Map<string, TrackDelivery[]>();
-  for (const { contactId, ...delivery } of rows) {
+  const byContact = new Map<string, ReceivedDelivery[]>();
+  for (const { contactId, releaseId, ...delivery } of rows) {
     if (contactId === null) continue;
-    byContact.set(contactId, [...(byContact.get(contactId) ?? []), delivery]);
+    const whole = subject.releaseId === undefined || releaseId === subject.releaseId;
+    byContact.set(contactId, [...(byContact.get(contactId) ?? []), { ...delivery, whole }]);
   }
-  const warnings = new Map<string, TrackDelivery>();
+  const warnings = new Map<string, ReceivedWarning>();
   for (const [contactId, deliveries] of byContact) {
-    const warning = receivedTrackWarning(deliveries);
+    const warning = receivedSubjectWarning(subject, deliveries);
     if (warning) warnings.set(contactId, warning);
   }
   return warnings;
@@ -611,7 +710,7 @@ export const CANDIDATE_LIMIT = 500;
 async function selectCandidates(
   executor: Executor,
   workspaceId: string,
-  target: { campaignId: string; trackId: string },
+  target: { campaignId: string; subject: CampaignSubject },
   where: (SQL | undefined)[],
 ): Promise<RecipientCandidate[]> {
   const rows = await executor
@@ -643,7 +742,7 @@ async function selectCandidates(
   // One after the other: the executor may be a transaction, which runs one query at a time.
   const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });
   const added = await addedChannelsOf(executor, workspaceId, target.campaignId, ids);
-  const received = await receivedTrackOf(executor, workspaceId, target.trackId, ids);
+  const received = await receivedTrackOf(executor, workspaceId, target.subject, ids);
   return rows.map(({ doNotContact, preferredChannel, emailBounced, ...row }) => {
     const channels = channelStatuses({
       ...row,
@@ -672,7 +771,7 @@ export async function listRecipientCandidates(
 ): Promise<RecipientCandidate[]> {
   const database = db();
   const [campaignRow] = await database
-    .select({ trackId: campaign.trackId })
+    .select({ trackId: campaign.trackId, releaseId: campaign.releaseId })
     .from(campaign)
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
   if (!campaignRow) return [];
@@ -691,7 +790,12 @@ export async function listRecipientCandidates(
   }
   if (filter.tag) where.push(arrayContains(contact.tags, [filter.tag.toLowerCase()]));
   if (filter.genre) where.push(arrayContains(contact.genres, [filter.genre.toLowerCase()]));
-  return selectCandidates(database, workspaceId, { campaignId, ...campaignRow }, where);
+  return selectCandidates(
+    database,
+    workspaceId,
+    { campaignId, subject: subjectOf(campaignRow) },
+    where,
+  );
 }
 
 /** The address a message on this channel goes to; assisted channels open it for the artist. */
@@ -744,6 +848,7 @@ export async function addRecipientChannels(
     const [campaignRow] = await tx
       .select({
         trackId: campaign.trackId,
+        releaseId: campaign.releaseId,
         channelAccountId: campaign.channelAccountId,
         subjectTemplate: campaign.subjectTemplate,
         bodyTemplate: campaign.bodyTemplate,
@@ -764,12 +869,12 @@ export async function addRecipientChannels(
 
     const candidates = new Map(
       (
-        await selectCandidates(tx, workspaceId, { campaignId, trackId: campaignRow.trackId }, [
+        await selectCandidates(tx, workspaceId, { campaignId, subject: subjectOf(campaignRow) }, [
           inArray(contact.id, [...new Set(unique.map((pick) => pick.contactId))]),
         ])
       ).map((candidate) => [candidate.contactId, candidate]),
     );
-    const context = await renderContext(tx, workspaceId, campaignRow.trackId);
+    const context = await renderContext(tx, workspaceId, subjectOf(campaignRow));
     const template = templateOf(campaignRow);
 
     let added = 0;
@@ -929,10 +1034,10 @@ export async function listCampaignRecipients(
 export async function listReceivedTrack(
   workspaceId: string,
   campaignId: string,
-): Promise<Map<string, TrackDelivery>> {
+): Promise<Map<string, ReceivedWarning>> {
   const database = db();
   const [campaignRow] = await database
-    .select({ trackId: campaign.trackId })
+    .select({ trackId: campaign.trackId, releaseId: campaign.releaseId })
     .from(campaign)
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
   if (!campaignRow) return new Map();
@@ -949,7 +1054,7 @@ export async function listReceivedTrack(
   return receivedTrackOf(
     database,
     workspaceId,
-    campaignRow.trackId,
+    subjectOf(campaignRow),
     recipients.flatMap((row) => (row.contactId ? [row.contactId] : [])),
   );
 }
@@ -1038,6 +1143,7 @@ export async function saveCampaignTemplate(
     const [campaignRow] = await tx
       .select({
         trackId: campaign.trackId,
+        releaseId: campaign.releaseId,
         subjectTemplate: campaign.subjectTemplate,
         bodyTemplate: campaign.bodyTemplate,
       })
@@ -1045,7 +1151,7 @@ export async function saveCampaignTemplate(
       .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
       .for("update");
     if (!campaignRow) return { ok: false, error: "not_found" };
-    const context = await renderContext(tx, workspaceId, campaignRow.trackId);
+    const context = await renderContext(tx, workspaceId, subjectOf(campaignRow));
 
     // Problems in the template itself are reported before anything is saved.
     const sample = renderForStorage(template, {
@@ -1162,6 +1268,7 @@ export async function getPreviewData(
   const [campaignRow] = await database
     .select({
       trackId: campaign.trackId,
+      releaseId: campaign.releaseId,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
       fromName: channelAccount.fromName,
@@ -1176,7 +1283,7 @@ export async function getPreviewData(
     )
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
   if (!campaignRow) return null;
-  const context = await renderContext(database, workspaceId, campaignRow.trackId);
+  const context = await renderContext(database, workspaceId, subjectOf(campaignRow));
   const rows = await database
     .select({
       messageId: message.id,
@@ -1241,6 +1348,7 @@ async function draftWithContext(executor: Executor, workspaceId: string, message
     .select({
       campaignId: campaignRecipient.campaignId,
       trackId: campaign.trackId,
+      releaseId: campaign.releaseId,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
       name: contact.name,
@@ -1294,7 +1402,7 @@ export async function saveMessageText(
     const draft = await draftWithContext(tx, workspaceId, messageId);
     if (!draft) return { ok: false, error: "not_found" };
     if (draft.state !== "draft") return { ok: false, error: "not_a_draft" };
-    const context = await renderContext(tx, workspaceId, draft.trackId);
+    const context = await renderContext(tx, workspaceId, subjectOf(draft));
     // SoundCloud and Trackstack messages have no subject line.
     const own: MessageTemplate = draft.channel === "email" ? text : { ...text, subject: null };
     const result = renderForStorage(own, {
@@ -1315,7 +1423,7 @@ export async function resetMessageText(workspaceId: string, messageId: string): 
   return db().transaction(async (tx) => {
     const draft = await draftWithContext(tx, workspaceId, messageId);
     if (!draft || draft.state !== "draft" || draft.kind !== "initial") return false;
-    const context = await renderContext(tx, workspaceId, draft.trackId);
+    const context = await renderContext(tx, workspaceId, subjectOf(draft));
     const rendered = render(templateFor(draft.channel, templateOf(draft)), draft, context);
     await tx
       .update(message)
@@ -1342,7 +1450,7 @@ export async function renderProblemFor(
   const result = render(
     templateFor(draft.channel, template),
     draft,
-    await renderContext(database, workspaceId, draft.trackId),
+    await renderContext(database, workspaceId, subjectOf(draft)),
   );
   return result === null || result.ok ? null : result;
 }

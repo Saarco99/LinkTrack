@@ -19,7 +19,7 @@ import { user } from "./auth";
 import { channelAccount } from "./channels";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { contact, deliveryChannel } from "./contacts";
-import { track } from "./library";
+import { release, track } from "./library";
 
 export const campaignStatus = pgEnum("campaign_status", [
   "draft",
@@ -33,7 +33,9 @@ export const campaign = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
-    trackId: uuid().notNull(),
+    /** What the campaign sends: one track or one release, never both. */
+    trackId: uuid(),
+    releaseId: uuid(),
     name: text().notNull(),
     /** Null for campaigns that only use assisted channels. */
     channelAccountId: uuid(),
@@ -69,12 +71,19 @@ export const campaign = pgTable(
       foreignColumns: [track.workspaceId, track.id],
     }),
     foreignKey({
+      name: "campaign_release_fk",
+      columns: [table.workspaceId, table.releaseId],
+      foreignColumns: [release.workspaceId, release.id],
+    }),
+    foreignKey({
       name: "campaign_channel_account_fk",
       columns: [table.workspaceId, table.channelAccountId],
       foreignColumns: [channelAccount.workspaceId, channelAccount.id],
     }),
     index("campaign_workspace_id_archived_at_idx").on(table.workspaceId, table.archivedAt),
     check("campaign_link_expiry_days_check", sql`${table.linkExpiryDays} between 1 and 365`),
+    index("campaign_workspace_id_release_id_idx").on(table.workspaceId, table.releaseId),
+    check("campaign_subject_check", sql`num_nonnulls(${table.trackId}, ${table.releaseId}) = 1`),
     check("campaign_play_limit_check", sql`${table.playLimit} between 1 and 100`),
   ],
 );

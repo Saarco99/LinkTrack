@@ -179,8 +179,8 @@ describe("copy a campaign", () => {
       people: 3,
       alreadyReceived: 0,
       skipped: NO_SKIPS,
-      trackId,
-      trackArchived: false,
+      subject: { trackId },
+      subjectArchived: false,
     });
     const result = await runCampaignAgain(workspaceId, campaignId, {
       actorUserId: userId,
@@ -201,8 +201,8 @@ describe("copy a campaign", () => {
       people: 2,
       alreadyReceived: 1,
       skipped: { ...NO_SKIPS, opted_out: 1 },
-      trackId,
-      trackArchived: false,
+      subject: { trackId },
+      subjectArchived: false,
     });
     const result = await runCampaignAgain(workspaceId, campaignId, {
       actorUserId: userId,
@@ -320,8 +320,8 @@ describe("copy a campaign", () => {
       people: 2,
       alreadyReceived: 1,
       skipped: { ...NO_SKIPS, do_not_contact: 1, no_address: 1 },
-      trackId,
-      trackArchived: false,
+      subject: { trackId },
+      subjectArchived: false,
     });
   });
 
@@ -441,7 +441,7 @@ describe("copy a campaign", () => {
     await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, trackId));
     expect(await copy(trackId)).toEqual({ ok: false, error: "track_unavailable" });
     expect(await previewCampaignRerun(workspaceId, campaignId)).toMatchObject({
-      trackArchived: true,
+      subjectArchived: true,
     });
     expect(
       await db().select().from(campaign).where(eq(campaign.workspaceId, workspaceId)),

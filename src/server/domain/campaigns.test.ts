@@ -8,6 +8,7 @@ import {
   defaultChannel,
   recipientAccessSchema,
   recipientBlock,
+  receivedSubjectWarning,
   receivedTrackWarning,
   recipientPickSchema,
 } from "./campaigns";
@@ -118,6 +119,19 @@ describe("campaignSettingsSchema", () => {
         campaignSettingsSchema.safeParse({ ...base, name: "x".repeat(121), linkExpiryDays: "1" }),
       ),
     ).toEqual([["name", "tooLong"]]);
+  });
+});
+
+describe("campaignSettingsSchema: what is sent", () => {
+  const settings = { name: "Promo", channelAccountId, linkExpiryDays: "30" };
+
+  it("takes a track or a release, and nothing else", () => {
+    for (const value of [trackId, `release:${trackId}`]) {
+      expect(campaignSettingsSchema.parse({ ...settings, trackId: value }).trackId).toBe(value);
+    }
+    for (const value of ["", "release:", `album:${trackId}`, "release:night-drive"]) {
+      expect(campaignSettingsSchema.safeParse({ ...settings, trackId: value }).success).toBe(false);
+    }
   });
 });
 
@@ -289,6 +303,35 @@ describe("receivedTrackWarning", () => {
       channel: "trackstack",
       sentAt: null,
     });
+  });
+});
+
+describe("receivedSubjectWarning", () => {
+  const early = new Date("2026-12-01T10:00:00Z");
+  const late = new Date("2026-12-10T10:00:00Z");
+  const release = { releaseId: trackId };
+
+  it("is null when the contact never got any of it", () => {
+    expect(receivedSubjectWarning({ trackId }, [])).toBeNull();
+    expect(receivedSubjectWarning(release, [])).toBeNull();
+  });
+
+  it("says that a track came before, also inside a release", () => {
+    expect(
+      receivedSubjectWarning({ trackId }, [{ channel: "email", sentAt: early, whole: true }]),
+    ).toEqual({ channel: "email", sentAt: early, what: "track" });
+  });
+
+  it("tells the whole release apart from one track of it, and puts it first", () => {
+    const some = { channel: "soundcloud", sentAt: late, whole: false } as const;
+    expect(receivedSubjectWarning(release, [some])).toEqual({
+      channel: "soundcloud",
+      sentAt: late,
+      what: "release_track",
+    });
+    expect(
+      receivedSubjectWarning(release, [some, { channel: "email", sentAt: early, whole: true }]),
+    ).toEqual({ channel: "email", sentAt: early, what: "release" });
   });
 });
 

@@ -16,4 +16,5 @@ export interface CopyTrackChoice {
 export interface CopyDialogData {
   preview: RerunPreview;
   tracks: CopyTrackChoice[];
+  releases: { id: string; title: string }[];
 }

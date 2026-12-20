@@ -333,6 +333,7 @@ describe("the artist's warning about a file that cannot be marked", () => {
     const campaign = {
       id: fixture.campaignId,
       trackId: fixture.trackId,
+      releaseId: null,
       allowDownload: options.campaignAllows,
     };
     return campaignDownloadIsUnmarkable(fixture.workspaceId, campaign, { tool: using });

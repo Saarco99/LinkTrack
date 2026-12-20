@@ -1,7 +1,11 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 
 interface FieldProps {
@@ -85,15 +89,23 @@ export function TextareaField({
   );
 }
 
+export type SelectOption = { value: string; label: string };
+export type SelectGroup = { label: string; options: SelectOption[] };
+
 export function SelectField({
   id,
   label,
   hint,
   error,
-  options,
+  options = [],
+  groups = [],
   ...selectProps
 }: FieldProps &
-  Omit<ComponentProps<"select">, "size"> & { options: { value: string; label: string }[] }) {
+  Omit<ComponentProps<"select">, "size"> & {
+    options?: SelectOption[];
+    /** Options under a heading each, after the plain ones. */
+    groups?: SelectGroup[];
+  }) {
   return (
     <FieldShell id={id} label={label} hint={hint} error={error}>
       <NativeSelect
@@ -108,6 +120,15 @@ export function SelectField({
           <NativeSelectOption key={option.value} value={option.value}>
             {option.label}
           </NativeSelectOption>
+        ))}
+        {groups.map((group) => (
+          <NativeSelectOptGroup key={group.label} label={group.label}>
+            {group.options.map((option) => (
+              <NativeSelectOption key={option.value} value={option.value}>
+                {option.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelectOptGroup>
         ))}
       </NativeSelect>
     </FieldShell>

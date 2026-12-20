@@ -246,6 +246,13 @@
       "when": 1797692086145,
       "tag": "0034_sample_data",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797693443505,
+      "tag": "0035_releases",
+      "breakpoints": true
     }
   ]
 }

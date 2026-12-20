@@ -33,6 +33,9 @@ describe("beaconSchema", () => {
     expect(beaconSchema.safeParse({ ...beacon, heard: [[0, 1000, 1]] }).success).toBe(true);
     expect(beaconSchema.safeParse({ ...beacon, heard: [[0, 1000, 3]] }).success).toBe(false);
     expect(beaconSchema.safeParse({ ...beacon, heard: [[0, 1000]] }).success).toBe(false);
+    const track = "0b8f0a3e-6d55-4c7e-9a43-6f2d1b0c9e11";
+    expect(beaconSchema.safeParse({ ...beacon, track }).success).toBe(true);
+    expect(beaconSchema.safeParse({ ...beacon, track: "night-drive" }).success).toBe(false);
     expect(
       beaconSchema.safeParse({ ...beacon, heard: Array.from({ length: 33 }, () => [0, 1, 1]) })
         .success,
@@ -191,6 +194,15 @@ describe("planBeacon: listened time", () => {
       listenedMs: 0,
       listenedDeltaMs: 0,
     });
+  });
+
+  it("makes the tracks of a release share the visit's time", () => {
+    const beacon = { visible: true, events: [], listenedMs: 40_000 };
+    const played = new Set<ListenMilestone>(["page_view", "play_start"]);
+    const plan = (otherListenedMs: number) =>
+      planBeacon(beacon, context({ recorded: played, otherListenedMs, now: at(60) }));
+    expect(plan(25_000)).toMatchObject({ listenedMs: 40_000 });
+    expect(plan(25_001)).toMatchObject({ listenedMs: 0 });
   });
 
   it("ignores listened time without a play start", () => {

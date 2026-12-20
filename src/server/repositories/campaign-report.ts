@@ -9,12 +9,14 @@ import {
   feedback,
   listenLink,
   message,
+  release,
   reply,
   track,
 } from "@/server/db/schema";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
 import type { MessageState } from "@/server/domain/message-state";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 const repliedMessage = alias(message, "replied_message");
 
@@ -77,7 +79,7 @@ export async function getCampaignReport(
     .select({
       campaignId: campaign.id,
       campaignName: campaign.name,
-      trackTitle: track.title,
+      trackTitle: subjectTitle,
       trackVersion: track.version,
       messageId: message.id,
       recipientId: campaignRecipient.id,
@@ -98,10 +100,8 @@ export async function getCampaignReport(
       bounceReason: message.bounceReason,
     })
     .from(campaign)
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, campaign.workspaceId), eq(track.id, campaign.trackId)),
-    )
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
     .leftJoin(
       campaignRecipient,
       and(

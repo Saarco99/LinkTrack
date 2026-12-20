@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
   unique,
@@ -189,5 +190,54 @@ export const trackAudio = pgTable(
       "track_audio_stream_check",
       sql`(${table.streamKey} is null) = (${table.streamSizeBytes} is null) and (${table.streamSizeBytes} is null or ${table.streamSizeBytes} > 0)`,
     ),
+  ],
+);
+
+/**
+ * An EP or album: the artist's own tracks under one title, in a chosen order.
+ * The tracks stay in the library as they are and can be in several releases.
+ */
+export const release = pgTable(
+  "release",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    title: text().notNull(),
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("release_workspace_id_id_key").on(table.workspaceId, table.id),
+    index("release_workspace_id_archived_at_idx").on(table.workspaceId, table.archivedAt),
+  ],
+);
+
+export const releaseTrack = pgTable(
+  "release_track",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    releaseId: uuid().notNull(),
+    trackId: uuid().notNull(),
+    /** The place in the track list, from 1. */
+    position: smallint().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("release_track_release_id_track_id_key").on(table.releaseId, table.trackId),
+    unique("release_track_release_id_position_key").on(table.releaseId, table.position),
+    foreignKey({
+      name: "release_track_release_fk",
+      columns: [table.workspaceId, table.releaseId],
+      foreignColumns: [release.workspaceId, release.id],
+    }).onDelete("cascade"),
+    // No cascade, like campaign_track_fk: a track in use is archived, not deleted.
+    foreignKey({
+      name: "release_track_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }),
+    index("release_track_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
+    check("release_track_position_check", sql`${table.position} between 1 and 20`),
   ],
 );

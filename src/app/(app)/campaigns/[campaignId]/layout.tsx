@@ -67,7 +67,7 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
         <div className="flex gap-1">
-          <dt>{t("header.track")}</dt>
+          <dt>{t(campaign.releaseId === null ? "header.track" : "header.release")}</dt>
           <dd className="text-foreground">
             {trackLabel(campaign.trackTitle, campaign.trackVersion)}
           </dd>
@@ -100,8 +100,16 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
       </dl>
       {unmarkable ? (
         <Alert role="note">
-          <AlertTitle>{t("unmarkable.title")}</AlertTitle>
-          <AlertDescription>{t("unmarkable.description")}</AlertDescription>
+          <AlertTitle>
+            {t(campaign.releaseId === null ? "unmarkable.title" : "unmarkable.releaseTitle")}
+          </AlertTitle>
+          <AlertDescription>
+            {t(
+              campaign.releaseId === null
+                ? "unmarkable.description"
+                : "unmarkable.releaseDescription",
+            )}
+          </AlertDescription>
         </Alert>
       ) : null}
       {campaign.isSample ? (
