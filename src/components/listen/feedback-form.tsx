@@ -79,7 +79,7 @@ function Choice({
       />
       <Label
         htmlFor={id}
-        className="min-w-11 cursor-pointer justify-center pixel-box border px-3 py-2 text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+        className="min-w-11 cursor-pointer justify-center pixel-box border px-3 py-2 text-sm peer-checked:border-primary-ink peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
       >
         {label}
       </Label>
@@ -180,7 +180,7 @@ export function FeedbackForm({
               type="checkbox"
               defaultChecked={values.publicCredit === "on"}
               aria-describedby="publicCredit-hint"
-              className="mt-0.5 size-4 accent-primary"
+              className="mt-0.5 size-4 accent-primary-ink"
             />
             <Label htmlFor="publicCredit">{t("publicCredit")}</Label>
           </div>

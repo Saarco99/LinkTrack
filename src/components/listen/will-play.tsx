@@ -62,7 +62,7 @@ export function WillPlay({
                 chosen
                   ? answer === "yes"
                     ? "border-success bg-success/15 text-success"
-                    : "border-primary bg-primary/15 text-primary"
+                    : "border-primary-ink bg-primary/15 text-primary-ink"
                   : "bg-card hover:bg-muted",
               )}
             >

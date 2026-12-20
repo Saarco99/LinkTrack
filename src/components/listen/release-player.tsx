@@ -137,7 +137,7 @@ export function ReleasePlayer({
                     onClick={() => (active ? controls.current?.pause() : start(track))}
                     className={cn(
                       "grid size-11 shrink-0 place-items-center border pixel-box outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                      isCurrent ? "border-primary text-primary" : "hover:bg-muted",
+                      isCurrent ? "border-primary-ink text-primary-ink" : "hover:bg-muted",
                     )}
                   >
                     <PixelIcon name={active ? "pause" : "play"} className="size-4" />
@@ -145,7 +145,7 @@ export function ReleasePlayer({
                 ) : null}
                 {track.artworkSrc ? <ArtworkImage src={track.artworkSrc} alt="" size="sm" /> : null}
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <p className={cn("font-medium break-words", isCurrent && "text-primary")}>
+                  <p className={cn("font-medium break-words", isCurrent && "text-primary-ink")}>
                     <span className="text-muted-foreground">{index + 1}. </span>
                     {track.name}
                   </p>

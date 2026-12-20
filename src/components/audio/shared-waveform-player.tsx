@@ -3,10 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
-import { PixelIcon } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import type { AppPlayer, PlayerQueueTrack } from "./player-context";
+import { PlayButton } from "./play-button";
 import type { WaveformPlayerProps } from "./waveform-player";
 import { WaveformCanvas } from "./waveform-canvas";
 
@@ -114,17 +114,12 @@ export function SharedWaveformPlayer({
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-3">
-        <button
-          type="button"
+        <PlayButton
+          label={t(isPlaying ? "pause" : "play", { track: title })}
+          playing={isPlaying}
+          compact={compact}
           onClick={toggle}
-          aria-label={t(isPlaying ? "pause" : "play", { track: title })}
-          className={cn(
-            "grid shrink-0 place-items-center bg-waveform-played text-neutral-950 shadow-[0_3px_0_0_oklch(0.5_0.15_40)] transition-transform hover:scale-105 active:translate-y-[3px] active:shadow-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-            compact ? "size-9" : "size-12",
-          )}
-        >
-          <PixelIcon name={isPlaying ? "pause" : "play"} className="size-5" />
-        </button>
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div
             role="slider"

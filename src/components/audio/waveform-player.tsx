@@ -13,10 +13,10 @@ import {
   type Ref,
 } from "react";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
-import { PixelIcon } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import { SharedWaveformPlayer } from "./shared-waveform-player";
+import { PlayButton } from "./play-button";
 import { useOptionalAppPlayer, type PlayerQueueTrack } from "./player-context";
 import { useLockScreen } from "./use-lock-screen";
 import { WaveformCanvas } from "./waveform-canvas";
@@ -250,24 +250,12 @@ function StandaloneWaveformPlayer({
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-3">
-        <button
-          type="button"
+        <PlayButton
+          label={t(isPlaying ? "pause" : "play", { track: title })}
+          playing={isPlaying}
+          compact={compact}
           onClick={toggle}
-          aria-label={t(isPlaying ? "pause" : "play", { track: title })}
-          className={cn(
-            "grid shrink-0 place-items-center bg-waveform-played shadow-[0_3px_0_0_oklch(0.5_0.15_40)] active:translate-y-[3px] active:shadow-none text-neutral-950 transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-            compact ? "size-9" : "size-12",
-          )}
-        >
-          {isPlaying ? (
-            <PixelIcon name="pause" className={compact ? "size-4" : "size-5"} />
-          ) : (
-            <PixelIcon
-              name="play"
-              className={cn(compact ? "size-4" : "size-5", "translate-x-px")}
-            />
-          )}
-        </button>
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div
             role="slider"

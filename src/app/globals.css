@@ -34,6 +34,9 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  /* The accent as text and thin lines. An artist's own look may need another shade for those. */
+  --color-primary-ink: var(--primary-ink);
   --color-waveform-played: var(--waveform-played);
   --color-heat-0: var(--heat-0);
   --color-heat-1: var(--heat-1);
@@ -236,6 +239,20 @@ html:has([data-step-bar]) {
     var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
     var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
+/* A faint dot grid, like graph paper on an old screen. */
+@utility dot-grid {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+/*
+ * For the whole page, and for a part of the app that shows an artist's own look
+ * (domain/listening-look.ts): the edges take the colour of where they are declared.
+ */
+@utility look-scope {
+  --pixel-edges:
+    0 -2px 0 0 var(--pixel-edge), 0 2px 0 0 var(--pixel-edge), -2px 0 0 0 var(--pixel-edge),
+    2px 0 0 0 var(--pixel-edge);
+}
 /* The same box lit up, for the one thing on a page that must stand out. */
 @utility pixel-box-lit {
   border-radius: 0;
@@ -305,10 +322,8 @@ html:has([data-step-bar]) {
 }
 
 :root {
+  @apply look-scope;
   --pixel-edge: oklch(0 0 0 / 18%);
-  --pixel-edges:
-    0 -2px 0 0 var(--pixel-edge), 0 2px 0 0 var(--pixel-edge), -2px 0 0 0 var(--pixel-edge),
-    2px 0 0 0 var(--pixel-edge);
   --signal: oklch(0.55 0.22 305);
   --success: oklch(0.55 0.17 145);
   --signal-foreground: oklch(0.99 0 0);
@@ -330,6 +345,10 @@ html:has([data-step-bar]) {
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+  --primary-hover: oklch(0.3 0 0);
+  --primary-edge: oklch(0.5 0.15 40);
+  --primary-ink: oklch(0.205 0 0);
+  --grid-dot: oklch(1 0 0 / 4.5%);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -381,6 +400,8 @@ html:has([data-step-bar]) {
   --popover-foreground: oklch(0.97 0.003 80);
   --primary: oklch(0.72 0.19 45);
   --primary-foreground: oklch(0.17 0.02 45);
+  --primary-hover: oklch(0.77 0.18 47);
+  --primary-ink: oklch(0.72 0.19 45);
   --secondary: oklch(0.25 0.006 60);
   --secondary-foreground: oklch(0.97 0.003 80);
   --muted: oklch(0.22 0.005 60);
@@ -411,10 +432,7 @@ html:has([data-step-bar]) {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
-    /* A faint dot grid, like graph paper on an old screen. */
-    background-image: radial-gradient(oklch(1 0 0 / 4.5%) 1px, transparent 1px);
-    background-size: 18px 18px;
+    @apply bg-background text-foreground dot-grid;
   }
   html {
     @apply font-sans;
