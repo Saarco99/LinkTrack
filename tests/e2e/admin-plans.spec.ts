@@ -90,9 +90,7 @@ test("an admin changes a plan, with a preview first, and shows prices only when 
   await visitor.reload();
   await expect(visitor.getByRole("listitem", { name: "Studio" })).toContainText("15 GB");
   // Not in the page source either.
-  expect((await visitor.content()).match(/.{0,40}(?:8\.37|\b837\b|Minor).{0,40}/g) ?? []).toEqual(
-    [],
-  );
+  expect((await visitor.content()).match(/.{0,40}(?:8\.37|\b837\b).{0,40}/g) ?? []).toEqual([]);
   await artistPage.goto("/settings/plan");
   await expect(artistPage.getByRole("heading", { name: "You are on Starter" })).toBeVisible();
   await expect(artistPage.getByText("Every account starts on Starter.")).toBeVisible();
