@@ -8,7 +8,7 @@ import { ContactAvatar } from "@/components/contact-avatar";
 import { FormField, SelectField } from "@/components/form-field";
 import { ListPager } from "@/components/list-pager";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
@@ -17,6 +17,8 @@ import { rankByWarmth, warmContactIds, type Warmth } from "@/server/domain/conta
 import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { SampleBadge } from "../sample-data/sample-badge";
+import { AddToListForm } from "./lists/add-to-list-form";
+import { listHref } from "./lists/add-to-list-state";
 import {
   listContactGenres,
   listContacts,
@@ -141,8 +143,17 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
         <EmptyState>
           {filtered ? t("emptyFiltered") : showArchived ? t("emptyArchived") : t("empty")}
         </EmptyState>
+      ) : showArchived ? (
+        <ContactTable contacts={contacts} warmth={warmth} selectable={false} />
       ) : (
-        <ContactTable contacts={contacts} warmth={warmth} />
+        <AddToListForm
+          // Another page or filter: start with nobody ticked.
+          key={contacts.map((contact) => contact.id).join()}
+          lists={tags}
+          people={contacts.filter((contact) => !contact.isSample).length}
+        >
+          <ContactTable contacts={contacts} warmth={warmth} selectable />
+        </AddToListForm>
       )}
       <ListPager window={pages} hrefFor={hrefFor} />
       <Link
@@ -269,10 +280,28 @@ async function Filters({
 }
 
 /** Name, nickname and the badges next to it, shared by the phone cards and the table. */
-async function ContactName({ contact, warm }: { contact: ContactSummary; warm: boolean }) {
+async function ContactName({
+  contact,
+  warm,
+  selectable,
+}: {
+  contact: ContactSummary;
+  warm: boolean;
+  selectable: boolean;
+}) {
   const t = await getTranslations("contacts");
   return (
     <div className="flex min-w-0 items-start gap-3">
+      {/* Sample people are made up and never messaged, so they go on no list. */}
+      {selectable && !contact.isSample ? (
+        <input
+          type="checkbox"
+          name="contactId"
+          value={contact.id}
+          aria-label={t("addToList.selectPerson", { name: contact.name })}
+          className="mt-2 size-5 shrink-0 accent-primary"
+        />
+      ) : null}
       <ContactAvatar url={contact.soundcloudAvatarUrl} />
       <div className="min-w-0 break-words">
         <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
@@ -326,7 +355,9 @@ function TagBadges({ tags }: { tags: string[] }) {
     <ul className="flex flex-wrap gap-1">
       {tags.map((tag) => (
         <li key={tag}>
-          <Badge variant="secondary">{tag}</Badge>
+          <Link href={listHref(tag)} className={badgeVariants({ variant: "secondary" })}>
+            {tag}
+          </Link>
         </li>
       ))}
     </ul>
@@ -336,9 +367,12 @@ function TagBadges({ tags }: { tags: string[] }) {
 async function ContactTable({
   contacts,
   warmth,
+  selectable,
 }: {
   contacts: ContactSummary[];
   warmth: ReadonlyMap<string, Warmth>;
+  /** Ticks for "Add to list"; archived contacts are on no list. */
+  selectable: boolean;
 }) {
   const [t, format] = await Promise.all([getTranslations("contacts"), getFormatter()]);
   const lastContacted = (contact: ContactSummary) =>
@@ -351,7 +385,11 @@ async function ContactTable({
       <ul aria-label={t("listLabel")} className="flex flex-col gap-3 md:hidden">
         {contacts.map((contact) => (
           <li key={contact.id} className="flex flex-col gap-2 pixel-box border p-4">
-            <ContactName contact={contact} warm={warmth.get(contact.id)?.warm ?? false} />
+            <ContactName
+              contact={contact}
+              warm={warmth.get(contact.id)?.warm ?? false}
+              selectable={selectable}
+            />
             <p className="text-sm text-muted-foreground">
               {t("cardMeta", {
                 role: t(`roles.${contact.role}`),
@@ -388,7 +426,11 @@ async function ContactTable({
             {contacts.map((contact) => (
               <tr key={contact.id} className="border-t border-border align-top">
                 <td className="px-4 py-2">
-                  <ContactName contact={contact} warm={warmth.get(contact.id)?.warm ?? false} />
+                  <ContactName
+                    contact={contact}
+                    warm={warmth.get(contact.id)?.warm ?? false}
+                    selectable={selectable}
+                  />
                 </td>
                 <td className="px-4 py-2">
                   {t(`roles.${contact.role}`)}

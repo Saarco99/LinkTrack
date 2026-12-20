@@ -1,47 +1,85 @@
 import "server-only";
-import { and, arrayContains, asc, count, eq, inArray, isNull, not, sql } from "drizzle-orm";
+import { and, arrayContains, asc, count, desc, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { contact } from "@/server/db/schema";
+import { campaign, campaignRecipient, contact } from "@/server/db/schema";
 import { contactLimits } from "@/server/domain/contacts/contact-input";
-import { normalizeLabels, splitLabelList } from "@/server/domain/contacts/normalize";
 
 /*
- * Contact lists are the contacts' tags under a friendlier name: one concept
- * instead of two, already filled by CSV imports and already searchable with a
- * GIN index. A list exists while at least one contact is on it.
+ * Contact lists are the contacts' tags under a friendlier name (see
+ * `src/server/domain/contacts/lists.ts`). A list exists while at least one
+ * contact is on it.
  */
 
 export interface ContactListSummary {
   name: string;
   members: number;
-}
-
-export type ListNameResult = { ok: true; name: string } | { ok: false; error: ListNameError };
-export type ListNameError = "required" | "too_long" | "invalid";
-
-/** A list name in its stored form: one label, trimmed and lowercased. */
-export function normalizeListName(value: string): ListNameResult {
-  const parts = splitLabelList(value);
-  // Separators would split it into several lists when contacts are edited.
-  if (parts.length > 1) return { ok: false, error: "invalid" };
-  const result = normalizeLabels(parts, { maxItems: 1, maxLength: contactLimits.tags.maxLength });
-  if (!result.ok) return { ok: false, error: "too_long" };
-  const [name] = result.value;
-  return name ? { ok: true, name } : { ok: false, error: "required" };
+  /**
+   * The newest of the artist's campaigns that had someone from the list in
+   * it. Lists are labels, so this is "these people were in", not "picked by
+   * list". Sample campaigns are made up and never count.
+   */
+  lastCampaign: { id: string; name: string; createdAt: Date } | null;
 }
 
 const active = (workspaceId: string) =>
   and(eq(contact.workspaceId, workspaceId), isNull(contact.archivedAt));
 
 export async function listContactLists(workspaceId: string): Promise<ContactListSummary[]> {
-  const name = sql<string>`unnest(${contact.tags})`.as("name");
-  const tagged = db().select({ name }).from(contact).where(active(workspaceId)).as("tagged");
-  const rows = await db()
-    .select({ name: tagged.name, members: count() })
-    .from(tagged)
-    .groupBy(tagged.name)
-    .orderBy(asc(tagged.name));
-  return rows;
+  return summaries(workspaceId);
+}
+
+/** One list, or null when nobody active is on it (a list exists only through its people). */
+export async function getContactList(
+  workspaceId: string,
+  name: string,
+): Promise<ContactListSummary | null> {
+  const [list] = await summaries(workspaceId, name);
+  return list ?? null;
+}
+
+async function summaries(workspaceId: string, only?: string): Promise<ContactListSummary[]> {
+  const scope = only
+    ? and(active(workspaceId), arrayContains(contact.tags, [only]))
+    : active(workspaceId);
+  // Not "name": the campaign join has a column of that name too.
+  const name = sql<string>`unnest(${contact.tags})`.as("list_name");
+  const tagged = db().select({ id: contact.id, name }).from(contact).where(scope).as("tagged");
+  const named = only ? eq(tagged.name, only) : undefined;
+  const [counts, latest] = await Promise.all([
+    db()
+      .select({ name: tagged.name, members: count() })
+      .from(tagged)
+      .where(named)
+      .groupBy(tagged.name)
+      .orderBy(asc(tagged.name)),
+    db()
+      .selectDistinctOn([tagged.name], {
+        list: tagged.name,
+        id: campaign.id,
+        name: campaign.name,
+        createdAt: campaign.createdAt,
+      })
+      .from(tagged)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.contactId, tagged.id),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+          eq(campaign.isSample, false),
+        ),
+      )
+      .where(named)
+      .orderBy(tagged.name, desc(campaign.createdAt), desc(campaign.id)),
+  ]);
+  const lastByList = new Map(latest.map(({ list, ...last }) => [list, last] as const));
+  return counts.map((row) => ({ ...row, lastCampaign: lastByList.get(row.name) ?? null }));
 }
 
 /**
@@ -58,6 +96,8 @@ export async function addToList(
   return db().transaction(async (tx) => {
     const target = and(
       active(workspaceId),
+      // Sample people are made up and never messaged, so a list has no use for them.
+      eq(contact.isSample, false),
       inArray(contact.id, ids),
       not(arrayContains(contact.tags, [list])),
     );

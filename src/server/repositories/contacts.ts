@@ -79,6 +79,8 @@ export interface ContactListFilter {
   rankedIds?: readonly string[];
   /** One page of the list. Left out, everyone is returned. */
   page?: number;
+  /** By name (the default), or most recently contacted first. Ranked ids still come first. */
+  sort?: "name" | "lastContacted";
 }
 
 export const CONTACTS_PAGE_SIZE = 50;
@@ -207,7 +209,12 @@ export async function listContacts(
     .from(contact)
     .where(and(...conditions))
     // array_position is null for unranked contacts, and ascending order puts nulls last.
-    .orderBy(...ranked, asc(sql`lower(${contact.name})`), asc(contact.id))
+    .orderBy(
+      ...ranked,
+      ...(filter.sort === "lastContacted" ? [sql`${contact.lastContactedAt} desc nulls last`] : []),
+      asc(sql`lower(${contact.name})`),
+      asc(contact.id),
+    )
     .$dynamic();
   if (pages)
     return { contacts: await select.limit(CONTACTS_PAGE_SIZE).offset(pages.offset), pages };

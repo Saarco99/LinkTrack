@@ -5,7 +5,10 @@ import { Suspense } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
+import { EmptyState } from "@/components/pixel/empty-state";
 import { listContactLists } from "@/server/repositories/contact-lists";
+import { listHref } from "./add-to-list-state";
+import { LastCampaign } from "./last-campaign";
 
 export default async function ContactListsPage({ searchParams }: PageProps<"/contacts/lists">) {
   const t = await getTranslations();
@@ -37,28 +40,25 @@ async function Lists({ searchParams }: Pick<PageProps<"/contacts/lists">, "searc
     getTranslations("contacts.lists"),
   ]);
   const lists = await listContactLists(membership.workspaceId);
+  const notice = params.deleted === "1" ? t("deleted") : params.ended === "1" ? t("ended") : null;
   return (
     <>
-      {params.deleted === "1" ? (
+      {notice ? (
         <Alert role="status">
-          <AlertDescription>{t("deleted")}</AlertDescription>
+          <AlertDescription>{notice}</AlertDescription>
         </Alert>
       ) : null}
       {lists.length === 0 ? (
-        <p className="text-muted-foreground">{t("empty")}</p>
+        <EmptyState>{t("empty")}</EmptyState>
       ) : (
-        <ul className="divide-y divide-border pixel-box border">
+        <ul aria-label={t("title")} className="grid gap-3 sm:grid-cols-2">
           {lists.map((list) => (
-            <li key={list.name} className="flex items-center justify-between gap-4 px-4 py-3">
-              <Link
-                href={`/contacts/lists/edit?name=${encodeURIComponent(list.name)}`}
-                className="font-medium hover:underline"
-              >
+            <li key={list.name} className="flex flex-col gap-1 pixel-box border p-4">
+              <Link href={listHref(list.name)} className="font-medium break-words hover:underline">
                 {list.name}
               </Link>
-              <span className="text-sm text-muted-foreground">
-                {t("members", { count: list.members })}
-              </span>
+              <span className="text-sm">{t("members", { count: list.members })}</span>
+              <LastCampaign last={list.lastCampaign} />
             </li>
           ))}
         </ul>
