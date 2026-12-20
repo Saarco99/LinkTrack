@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedContacts } from "./support/contacts";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
-import { seedTracks, shot } from "./support/releases";
+import { seedRelease, seedSender, seedTracks, shot } from "./support/releases";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -124,4 +125,48 @@ test("the release editor fits a phone, with buttons a thumb can press", async ({
   } finally {
     await phone.close();
   }
+});
+
+test("send a release: pick it, write the message, and see it exactly as it goes out", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { releaseId } = await seedRelease(workspaceId, "Harbour Lights EP", [
+    "Night Drive",
+    "Slow Tide",
+  ]);
+  await seedSender(workspaceId);
+  await seedContacts(workspaceId, [{ name: "Mara Example", email: "mara@example.com" }]);
+
+  await page.goto(`/tracks/releases/${releaseId}`);
+  await page.getByRole("link", { name: "Start a campaign" }).click();
+  await expect(page.getByRole("combobox", { name: "Track or release" })).toHaveValue(
+    `release:${releaseId}`,
+  );
+  await page.getByLabel("Campaign name").fill("EP promo");
+  await shot(page, "05-new-campaign");
+  await page.getByRole("button", { name: "Create campaign" }).click();
+
+  await expect(page.getByText("Release:")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Email for Mara Example" }).check();
+  await page.getByRole("button", { name: "Add 1 contact" }).click();
+  await page.getByRole("link", { name: "Next: write the message" }).click();
+
+  // The message has the release's title, and no button for one track's BPM or key.
+  await expect(page.getByRole("article")).toContainText("Harbour Lights EP");
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("button", { name: "Add Nickname" })).toBeVisible();
+  for (const field of ["BPM", "Key", "Best moment", "SoundCloud link"]) {
+    await expect(page.getByRole("button", { name: `Add ${field}` })).toHaveCount(0);
+  }
+  await shot(page, "06-release-message");
+  await page.getByRole("button", { name: "Save and check the message" }).click();
+  await page.getByRole("link", { name: "Review messages" }).click();
+  const message = page.getByRole("article", { name: "Mara Example" });
+  await expect(message).toContainText("Harbour Lights EP");
+  await expect(message).toContainText("Draft");
+  await shot(page, "07-release-review");
+
+  await page.goto("/campaigns");
+  await expect(page.getByRole("row").filter({ hasText: "EP promo" })).toContainText("Release");
 });

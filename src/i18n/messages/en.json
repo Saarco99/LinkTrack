@@ -1784,7 +1784,7 @@
       "copyName": "{name} (copy)",
       "errors": {
         "not_found": "This campaign no longer exists.",
-        "track_unavailable": "That track is archived or was removed. Pick another one.",
+        "track_unavailable": "That track or release is archived or was removed. Pick another one.",
         "nobody_left": "Nobody on this campaign can get it again."
       },
       "notice": {
@@ -2023,7 +2023,8 @@
         "onItsWay": "A track of this release is already on its way to them by {channel}."
       },
       "canStillAdd": "{warning} You can still add them."
-    }
+    },
+    "releaseBadge": "Release"
   },
   "optOut": {
     "metaTitle": "Stop messages",

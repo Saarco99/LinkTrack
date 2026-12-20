@@ -61,6 +61,7 @@ async function CampaignList() {
               </Link>
               <div className="flex shrink-0 gap-1">
                 {campaign.isSample ? <SampleBadge /> : null}
+                {campaign.isRelease ? <Badge variant="secondary">{t("releaseBadge")}</Badge> : null}
                 <Badge variant="outline">{t(`status.${campaign.status}`)}</Badge>
               </div>
             </div>
@@ -122,6 +123,11 @@ async function CampaignList() {
                 </td>
                 <td className="px-4 py-2">
                   {trackLabel(campaign.trackTitle, campaign.trackVersion)}
+                  {campaign.isRelease ? (
+                    <Badge variant="secondary" className="ms-2">
+                      {t("releaseBadge")}
+                    </Badge>
+                  ) : null}
                 </td>
                 <td className="px-4 py-2">
                   {campaign.recipients === 0 ? (
