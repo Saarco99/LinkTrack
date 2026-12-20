@@ -45,6 +45,8 @@ export interface CampaignReportMessage {
   tracks: ReadonlyMap<string, TrackListening>;
   favoriteTrackId: string | null;
   replied: boolean;
+  canDownload: boolean;
+  downloads: number;
   /** Why the email came back undelivered; null when it did not. */
   bounceReason: BounceReason | null;
 }
@@ -185,6 +187,8 @@ export async function getCampaignReport(
       plays: sql<number>`coalesce(${listenLink.plays}, 0)`,
       maxDepthPercent: sql<number>`coalesce(${listenLink.maxDepthPercent}, 0)`,
       completedAt: listenLink.completedAt,
+      canDownload: sql<boolean>`coalesce(${listenLink.allowDownload}, false)`,
+      downloads: sql<number>`coalesce(${listenLink.downloads}, 0)`,
       feedbackId: feedback.id,
       feedbackRating: feedback.rating,
       feedbackWillPlay: feedback.willPlay,
@@ -265,6 +269,8 @@ export async function getCampaignReport(
       tracks: (row.listenLinkId && listening.get(row.listenLinkId)) || NO_TRACKS,
       favoriteTrackId: row.favoriteTrackId,
       replied: Boolean(row.replied),
+      canDownload: row.canDownload,
+      downloads: row.downloads,
       bounceReason: row.bounceReason,
     });
   }

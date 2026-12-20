@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useId } from "react";
 import { cn } from "@/lib/utils";
+import { useListenVisit } from "./listen-visit";
 
 const ANSWERS = ["yes", "maybe", "no"] as const;
 type Answer = (typeof ANSWERS)[number];
@@ -17,13 +18,11 @@ export type WillPlayState =
  */
 export function WillPlay({
   action,
-  sessionId,
   initial,
   disabled,
   track,
 }: {
   action: (state: WillPlayState, formData: FormData) => Promise<WillPlayState>;
-  sessionId: string;
   initial: Answer | null;
   /** The artist is previewing the page. */
   disabled: boolean;
@@ -31,6 +30,7 @@ export function WillPlay({
   track?: { id: string; name: string };
 }) {
   const t = useTranslations("listen.willPlay");
+  const visit = useListenVisit();
   const [state, formAction, pending] = useActionState(action, {
     status: "idle",
     answer: initial,
@@ -39,7 +39,7 @@ export function WillPlay({
   const compact = track !== undefined;
   return (
     <form action={formAction} className={cn("flex flex-col", compact ? "gap-2" : "gap-3")}>
-      <input type="hidden" name="sid" value={sessionId} />
+      <input type="hidden" name="sid" value={visit} />
       {track ? <input type="hidden" name="trackId" value={track.id} /> : null}
       <p id={labelId} className={compact ? "text-sm text-muted-foreground" : "font-pixel text-lg"}>
         {t("question")}

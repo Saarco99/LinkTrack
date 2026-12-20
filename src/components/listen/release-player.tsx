@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ArtworkImage } from "./artwork-image";
 import { ReleaseTracker } from "./listen-tracker";
+import { useListenVisit } from "./listen-visit";
 import { TrackPlayer, useBeacons, type Player, type PlayerControls } from "./listening-player";
 import { WillPlay, type WillPlayState } from "./will-play";
 
@@ -37,28 +38,23 @@ const isPlayable = (player: Player) => player.kind === "audio" || player.kind ==
  */
 export function ReleasePlayer({
   token,
-  sessionId: currentSessionId,
   tracks,
   willPlayAction,
   disabled,
 }: {
   token: string;
-  sessionId: string;
   tracks: readonly ReleasePlayerTrack[];
   willPlayAction: (state: WillPlayState, formData: FormData) => Promise<WillPlayState>;
   /** The artist is previewing the page. */
   disabled: boolean;
 }) {
   const t = useTranslations("listen.release");
-  const tracker = useBeacons(token, () => new ReleaseTracker(currentSessionId));
-  // Sending feedback renders the page again with a new visit in its addresses.
-  // The players keep theirs, so the music does not start over, and a download
-  // counts in the visit that is listening.
-  const [visit] = useState(() => ({
-    sessionId: currentSessionId,
-    players: new Map(tracks.map((track) => [track.id, track.player])),
-  }));
-  const playerOf = (track: ReleasePlayerTrack) => visit.players.get(track.id) ?? track.player;
+  const visit = useListenVisit();
+  const tracker = useBeacons(token, () => new ReleaseTracker(visit));
+  // Sending feedback renders the page again with a new visit in the audio
+  // addresses. The players keep theirs, so the music does not start over.
+  const [players] = useState(() => new Map(tracks.map((track) => [track.id, track.player])));
+  const playerOf = (track: ReleasePlayerTrack) => players.get(track.id) ?? track.player;
   const [currentId, setCurrentId] = useState(
     () => (tracks.find((track) => isPlayable(track.player)) ?? tracks[0])?.id,
   );
@@ -159,14 +155,13 @@ export function ReleasePlayer({
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <WillPlay
                   action={willPlayAction}
-                  sessionId={visit.sessionId}
                   initial={track.willPlay}
                   disabled={disabled}
                   track={{ id: track.id, name: track.name }}
                 />
                 {track.canDownload ? (
                   <a
-                    href={`/l/${token}/download?${new URLSearchParams({ track: track.id, s: visit.sessionId })}`}
+                    href={`/l/${token}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
                     aria-label={t("download", { track: track.name })}
                     className={buttonVariants({ variant: "outline" })}
                   >

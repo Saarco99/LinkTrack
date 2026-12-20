@@ -10,6 +10,8 @@ describe("summarizeCampaignReport", () => {
       completed: false,
       gaveFeedback: false,
       replied: false,
+      canDownload: false,
+      downloads: 0,
     };
     expect(
       summarizeCampaignReport([
@@ -31,6 +33,8 @@ describe("summarizeCampaignReport", () => {
           completed: false,
           gaveFeedback: false,
           replied: false,
+          canDownload: false,
+          downloads: 0,
           bounceReason: null,
         },
       ]),
@@ -42,6 +46,7 @@ describe("summarizeCampaignReport", () => {
       completed: 0,
       feedback: 0,
       replied: 0,
+      downloaded: null,
       bounced: 0,
     });
   });
@@ -57,6 +62,8 @@ describe("summarizeCampaignReport", () => {
           completed: true,
           gaveFeedback: true,
           replied: false,
+          canDownload: false,
+          downloads: 0,
           bounceReason: null,
         },
         {
@@ -67,6 +74,8 @@ describe("summarizeCampaignReport", () => {
           completed: false,
           gaveFeedback: false,
           replied: true,
+          canDownload: false,
+          downloads: 0,
           bounceReason: null,
         },
         {
@@ -77,6 +86,8 @@ describe("summarizeCampaignReport", () => {
           completed: true,
           gaveFeedback: true,
           replied: true,
+          canDownload: false,
+          downloads: 0,
           bounceReason: null,
         },
       ]),
@@ -88,8 +99,31 @@ describe("summarizeCampaignReport", () => {
       completed: 1,
       feedback: 1,
       replied: 1,
+      downloaded: null,
       bounced: 0,
     });
+  });
+
+  it("counts people who downloaded once each, and says nothing where nobody could", () => {
+    const outcome = {
+      state: "sent" as const,
+      opened: true,
+      wentToSoundCloud: false,
+      plays: 0,
+      completed: false,
+      gaveFeedback: false,
+      replied: false,
+      bounceReason: null,
+    };
+    const summary = (...links: { canDownload: boolean; downloads: number }[]) =>
+      summarizeCampaignReport(links.map((link) => ({ ...outcome, ...link }))).downloaded;
+    expect(summary({ canDownload: true, downloads: 3 }, { canDownload: true, downloads: 0 })).toBe(
+      1,
+    );
+    expect(summary({ canDownload: true, downloads: 0 })).toBe(0);
+    expect(summary({ canDownload: false, downloads: 0 })).toBeNull();
+    // Downloads were switched off after this person took the file.
+    expect(summary({ canDownload: false, downloads: 1 })).toBe(1);
   });
 
   it("returns zero counts for campaigns with no delivered messages", () => {
@@ -101,6 +135,7 @@ describe("summarizeCampaignReport", () => {
       completed: 0,
       feedback: 0,
       replied: 0,
+      downloaded: null,
       bounced: 0,
     });
   });

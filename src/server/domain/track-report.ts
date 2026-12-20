@@ -6,7 +6,11 @@ import type { SupportKind } from "./support-log";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One delivered-or-not message for the track, as the campaign report sees it. */
-export interface TrackReportMessage extends CampaignReportOutcome {
+export interface TrackReportMessage extends Omit<
+  CampaignReportOutcome,
+  // A shared report does not say how many people took a file.
+  "canDownload" | "downloads"
+> {
   /** The contact, or the campaign recipient once the contact is gone. */
   personId: string;
   feedbackRating: number | null;
@@ -53,6 +57,8 @@ export function summarizeTrackReport(messages: readonly TrackReportMessage[]): T
       completed: own.some((message) => message.completed),
       gaveFeedback: own.some((message) => message.gaveFeedback),
       replied: own.some((message) => message.replied),
+      canDownload: false,
+      downloads: 0,
       bounceReason: null,
     });
     if (own.some((message) => message.feedbackWillPlay === "yes")) willPlay += 1;

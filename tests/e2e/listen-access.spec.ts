@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { pulseWav } from "./support/audio";
-import { seedListenLink, seedListenLinkForTrack } from "./support/listening";
+import { readListenLink, seedListenLink, seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -24,7 +24,7 @@ test("a recipient gives feedback to unlock a tagged download of the upload", asy
     .setInputFiles({ name: "tide.wav", mimeType: "audio/wav", buffer: pulseWav(2) });
   await expect(page.getByRole("slider", { name: "Position in Tide Line" })).toBeVisible();
 
-  const { token } = await seedListenLinkForTrack(workspaceId, trackId, {
+  const { token, linkId } = await seedListenLinkForTrack(workspaceId, trackId, {
     allowDownload: true,
     feedbackBeforeDownload: true,
   });
@@ -54,6 +54,9 @@ test("a recipient gives feedback to unlock a tagged download of the upload", asy
   expect(bytes.includes(Buffer.from("id3 "))).toBe(true);
   expect(bytes.includes(Buffer.from("Tide Line"))).toBe(true);
   expect(bytes.length).toBeGreaterThan(pulseWav(2).length);
+
+  // Sending feedback renders the page again; the download still belongs to the visit.
+  expect((await readListenLink(linkId)).link).toMatchObject({ downloads: 1, sessions: 1 });
   await recipient.close();
 });
 

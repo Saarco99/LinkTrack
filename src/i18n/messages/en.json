@@ -1899,6 +1899,7 @@
           "opened": "Opened the link",
           "played": "Played",
           "completed": "Listened to the end",
+          "downloaded": "Downloaded",
           "feedback": "Gave feedback",
           "replied": "Replied"
         },
@@ -1926,6 +1927,7 @@
           },
           "wentToSoundCloud": "Went to SoundCloud",
           "bounced": "Bounced",
+          "downloads": "Downloads",
           "trackPlays": "{track}: plays",
           "trackHeard": "{track}: heard (%)",
           "trackCompleted": "{track}: listened to the end",

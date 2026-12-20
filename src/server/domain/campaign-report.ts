@@ -10,6 +10,9 @@ export interface CampaignReportOutcome {
   completed: boolean;
   gaveFeedback: boolean;
   replied: boolean;
+  /** Their link lets them download; someone who did may have lost that since. */
+  canDownload: boolean;
+  downloads: number;
   bounceReason: BounceReason | null;
 }
 
@@ -21,6 +24,8 @@ export interface CampaignReportSummary {
   completed: number;
   feedback: number;
   replied: number;
+  /** Null when nobody could download: a 0 would read as "nobody wanted it". */
+  downloaded: number | null;
   /**
    * Emails that came back undelivered, refused at once (failed) or reported
    * later (still counted as sent: they did leave).
@@ -40,6 +45,9 @@ export function summarizeCampaignReport(
     completed: sent.filter((message) => message.completed).length,
     feedback: sent.filter((message) => message.gaveFeedback).length,
     replied: sent.filter((message) => message.replied).length,
+    downloaded: sent.some((message) => message.canDownload || message.downloads > 0)
+      ? sent.filter((message) => message.downloads > 0).length
+      : null,
     bounced: messages.filter((message) => message.bounceReason !== null).length,
   };
 }

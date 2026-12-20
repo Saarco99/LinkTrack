@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useErrorText } from "@/components/use-error-text";
 import type messages from "@/i18n/messages/en.json";
 import type { FormValues } from "@/lib/form";
+import { useListenVisit } from "./listen-visit";
 
 type FeedbackErrorKey = keyof (typeof messages)["listen"]["feedback"]["errors"];
 
@@ -88,13 +89,11 @@ function Choice({
 
 export function FeedbackForm({
   action,
-  sessionId,
   initial,
   disabled,
   tracks = null,
 }: {
   action: (state: FeedbackFormState, formData: FormData) => Promise<FeedbackFormState>;
-  sessionId: string;
   /** The feedback already saved for this link, as form values. */
   initial: FormValues | null;
   /** The artist is previewing the page. */
@@ -103,6 +102,7 @@ export function FeedbackForm({
   tracks?: readonly { id: string; name: string }[] | null;
 }) {
   const t = useTranslations("listen.feedback");
+  const visit = useListenVisit();
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFeedbackState);
 
@@ -124,7 +124,7 @@ export function FeedbackForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
-      <input type="hidden" name="sid" value={sessionId} />
+      <input type="hidden" name="sid" value={visit} />
       <fieldset disabled={disabled || pending} className="flex flex-col gap-6">
         <ChoiceGroup legend={t("rating")} error={fieldError("rating")} errorId="rating-error">
           {RATINGS.map((value) => (

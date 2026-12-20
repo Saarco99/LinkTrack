@@ -32,6 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Downloads made after sending feedback are counted now. Sending feedback renders the listening page again, and the download button then belonged to a visit nobody had reported, so the download was left out everywhere. The same change keeps the music playing when someone sends feedback on a link with a play limit.
+- Campaign results show how many people downloaded the track, where the link allows it, and the CSV has a Downloads column.
 - "Clear filters" on Contacts and on a campaign's people step now empties the filter boxes too. Before, a box could keep the old choice, and the next search quietly used it again.
 - The Security page now helps artists who are asked to confirm a password they don't know, such as those who always sign in with Google: a button emails them a link to set a new one, and then they can turn on two-factor authentication.
 - Contacts added from a CSV file now get their SoundCloud profile picture, and so do contacts saved before the picture check finished. The worker looks missing pictures up about 30 a minute through SoundCloud's official oEmbed, including for contacts you already have.

@@ -102,6 +102,7 @@ describe("campaign report repository", () => {
       completed: 1,
       feedback: 1,
       replied: 1,
+      downloaded: null,
       bounced: 0,
     });
     expect(await getCampaignReport(otherWorkspaceId, campaignRow.id)).toBeNull();

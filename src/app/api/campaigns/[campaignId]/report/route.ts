@@ -48,6 +48,7 @@ export async function GET(
     t("channel"),
     t("wentToSoundCloud"),
     t("bounced"),
+    t("downloads"),
     ...releaseTracks.flatMap((track) => {
       const name = { track: reportTrackName(track) };
       return [
@@ -78,6 +79,7 @@ export async function GET(
     tChannels(message.channel),
     message.wentToSoundCloud ? t("yes") : t("no"),
     message.bounceReason ? tBounces(message.bounceReason) : "",
+    String(message.downloads),
     ...releaseTracks.flatMap((track) => {
       const heard = message.tracks.get(track.id);
       return [

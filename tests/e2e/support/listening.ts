@@ -186,8 +186,11 @@ export async function readListenLink(linkId: string) {
     const link = await pool.query<{
       sessions: number;
       plays: number;
+      downloads: number;
       first_viewed_at: Date | null;
-    }>("select sessions, plays, first_viewed_at from listen_link where id = $1", [linkId]);
+    }>("select sessions, plays, downloads, first_viewed_at from listen_link where id = $1", [
+      linkId,
+    ]);
     const feedback = await pool.query<{ rating: number | null; will_play: string | null }>(
       "select rating, will_play from feedback where listen_link_id = $1",
       [linkId],

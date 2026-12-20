@@ -8,7 +8,15 @@ import type { CampaignReportMessage } from "@/server/repositories/campaign-repor
 import type { ListeningHeatMap as HeatMapData } from "@/server/services/heat-map";
 import { ReleaseTracksReport } from "./release-tracks-report";
 
-const STAGES = ["sent", "opened", "played", "completed", "feedback", "replied"] as const;
+const STAGES = [
+  "sent",
+  "opened",
+  "played",
+  "completed",
+  "downloaded",
+  "feedback",
+  "replied",
+] as const;
 
 export async function CampaignReportPanel({
   campaignId,
@@ -69,6 +77,7 @@ export async function CampaignReportPanel({
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {STAGES.map((stage) => {
             const value = counts[stage];
+            if (value === null) return null;
             const percent = Math.round((value / counts.sent) * 100);
             return (
               <li key={stage} className="pixel-box flex flex-col gap-2 border p-3">

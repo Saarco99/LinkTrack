@@ -40,6 +40,11 @@ test("campaign review shows the funnel and exports recipient outcomes", async ({
     "1",
   );
 
+  await expect(report.getByRole("progressbar", { name: "Downloaded" })).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+
   const downloadPromise = page.waitForEvent("download");
   await report.getByRole("link", { name: "Download CSV" }).click();
   const download = await downloadPromise;

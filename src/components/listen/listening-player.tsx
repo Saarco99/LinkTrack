@@ -6,6 +6,7 @@ import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { Button } from "@/components/ui/button";
 import { SOUNDCLOUD_WIDGET_API_URL } from "@/lib/soundcloud-widget";
 import { ListenTracker, type BeaconBatch, type BeaconSource } from "./listen-tracker";
+import { useListenVisit } from "./listen-visit";
 
 /** While something is new (listening time, a milestone), it goes out this often. */
 const FLUSH_INTERVAL_MS = 10_000;
@@ -132,19 +133,20 @@ export function useBeacons<Source extends BeaconSource>(token: string, create: (
 
 export function ListeningPlayer({
   token,
-  sessionId,
-  player,
+  player: latestPlayer,
   trackName,
   highlight,
 }: {
   token: string;
-  sessionId: string;
   player: Player;
   trackName: string;
   /** The "best moment", in seconds and as shown (m:ss). */
   highlight: { seconds: number; label: string } | null;
 }) {
-  const tracker = useBeacons(token, () => new ListenTracker(sessionId));
+  const visit = useListenVisit();
+  const tracker = useBeacons(token, () => new ListenTracker(visit));
+  // The audio address can name the visit too; a new one would stop the music.
+  const [player] = useState(latestPlayer);
   return (
     <TrackPlayer player={player} tracker={tracker} trackName={trackName} highlight={highlight} />
   );

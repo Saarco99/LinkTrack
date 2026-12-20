@@ -7,6 +7,7 @@ import { ArtistAvatar } from "@/components/artist-avatar";
 import { ArtworkImage } from "@/components/listen/artwork-image";
 import { FeedbackForm } from "@/components/listen/feedback-form";
 import { ListenFooter, LinkUnavailable, ListenShell } from "@/components/listen/listen-layout";
+import { ListenVisit, VisitLink } from "@/components/listen/listen-visit";
 import { ListeningPlayer } from "@/components/listen/listening-player";
 import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
@@ -59,67 +60,68 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
 
   return (
     <ListenShell>
-      {release ? (
-        <ReleaseHeader page={page} title={release.title} />
-      ) : (
-        <TrackHeader page={page} token={token} />
-      )}
-
-      <div className="flex flex-col gap-1">
+      <ListenVisit sessionId={page.sessionId}>
         {release ? (
-          <p>
-            {page.firstName
-              ? t("release.greeting", { name: page.firstName })
-              : t("release.greetingNoName")}
-          </p>
+          <ReleaseHeader page={page} title={release.title} />
         ) : (
-          <p>{page.firstName ? t("greeting", { name: page.firstName }) : t("greetingNoName")}</p>
+          <TrackHeader page={page} token={token} />
         )}
-        <p className="text-sm text-muted-foreground">{t("privateNote")}</p>
-      </div>
 
-      {page.artistPreview ? (
-        <Alert>
-          <AlertDescription>{t("artistPreview")}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <section
-        aria-labelledby="player-heading"
-        className="flex flex-col gap-4 pixel-box border bg-card p-5"
-      >
-        <h2 id="player-heading" className="font-pixel text-xl">
-          {t("player.heading")}
-        </h2>
-        {release ? (
-          <ReleaseListening page={page} token={token} />
-        ) : (
-          <TrackListening page={page} token={token} />
-        )}
-      </section>
-
-      <section
-        aria-labelledby="feedback-heading"
-        className="flex flex-col gap-4 pixel-box border bg-card p-5"
-      >
         <div className="flex flex-col gap-1">
-          <h2 id="feedback-heading" className="font-pixel text-xl">
-            {t("feedback.heading")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("feedback.description")}</p>
+          {release ? (
+            <p>
+              {page.firstName
+                ? t("release.greeting", { name: page.firstName })
+                : t("release.greetingNoName")}
+            </p>
+          ) : (
+            <p>{page.firstName ? t("greeting", { name: page.firstName }) : t("greetingNoName")}</p>
+          )}
+          <p className="text-sm text-muted-foreground">{t("privateNote")}</p>
         </div>
-        <FeedbackForm
-          action={submitFeedbackAction.bind(null, token)}
-          sessionId={page.sessionId}
-          initial={feedbackValues(page.feedback)}
-          disabled={page.artistPreview}
-          tracks={
-            release
-              ? page.tracks.map((track) => ({ id: track.trackId, name: trackName(track) }))
-              : null
-          }
-        />
-      </section>
+
+        {page.artistPreview ? (
+          <Alert>
+            <AlertDescription>{t("artistPreview")}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <section
+          aria-labelledby="player-heading"
+          className="flex flex-col gap-4 pixel-box border bg-card p-5"
+        >
+          <h2 id="player-heading" className="font-pixel text-xl">
+            {t("player.heading")}
+          </h2>
+          {release ? (
+            <ReleaseListening page={page} token={token} />
+          ) : (
+            <TrackListening page={page} token={token} />
+          )}
+        </section>
+
+        <section
+          aria-labelledby="feedback-heading"
+          className="flex flex-col gap-4 pixel-box border bg-card p-5"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 id="feedback-heading" className="font-pixel text-xl">
+              {t("feedback.heading")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("feedback.description")}</p>
+          </div>
+          <FeedbackForm
+            action={submitFeedbackAction.bind(null, token)}
+            initial={feedbackValues(page.feedback)}
+            disabled={page.artistPreview}
+            tracks={
+              release
+                ? page.tracks.map((track) => ({ id: track.trackId, name: trackName(track) }))
+                : null
+            }
+          />
+        </section>
+      </ListenVisit>
 
       <ArtistAbout page={page} />
       <ListenFooter token={token} />
@@ -202,40 +204,38 @@ async function TrackListening({ page, token }: { page: ListeningPage; token: str
     <>
       <ListeningPlayer
         token={token}
-        sessionId={page.sessionId}
         player={track.player}
         trackName={trackName(track)}
         highlight={highlightOf(track)}
       />
       {track.download === "ready" ? (
         <div className="flex flex-wrap items-center gap-3">
-          <a
-            href={`/l/${token}/download?${new URLSearchParams({ s: page.sessionId })}`}
+          <VisitLink
+            path={`/l/${token}/download`}
             className={buttonVariants({ variant: "outline" })}
           >
             {t("download.button")}
-          </a>
+          </VisitLink>
           <p className="text-xs text-muted-foreground">{t("download.hint")}</p>
           {track.downloadIsMarked ? <p className="w-full text-sm">{t("download.marked")}</p> : null}
         </div>
       ) : null}
       {page.soundcloudLink ? (
         <div className="flex flex-wrap items-center gap-3">
-          <a
-            href={`/l/${token}/soundcloud?${new URLSearchParams({ s: page.sessionId })}`}
+          <VisitLink
+            path={`/l/${token}/soundcloud`}
             target="_blank"
             rel="noopener noreferrer"
             className={buttonVariants({ variant: "outline" })}
           >
             {t("openInSoundCloud.button")}
-          </a>
+          </VisitLink>
           <p className="text-xs text-muted-foreground">{t("openInSoundCloud.hint")}</p>
         </div>
       ) : null}
       {track.download === "needs_feedback" ? <DownloadLocked text={t("download.locked")} /> : null}
       <WillPlay
         action={submitWillPlayAction.bind(null, token)}
-        sessionId={page.sessionId}
         initial={track.willPlay}
         disabled={page.artistPreview}
       />
@@ -270,7 +270,6 @@ async function ReleaseListening({ page, token }: { page: ListeningPage; token: s
       ) : null}
       <ReleasePlayer
         token={token}
-        sessionId={page.sessionId}
         tracks={tracks.map((track) => ({
           id: track.trackId,
           name: trackName(track),
