@@ -144,8 +144,8 @@ copy with silent breaks were lost (15 of 16 each). Every other check passed.
   of a 1:40 track). Under about 15 s there is no room and the old mark is used.
 - *Silence:* never marked. A track that is silent all through gets the old
   mark, which silence cannot carry either; as before, it cannot be traced.
-- *Quiet parts:* audiowmark changes each band by a fixed ratio, so the mark is
-  always about 31 dB below the sound of its window. In a quiet window it is
+- *Quiet parts:* audiowmark changes each band by a small ratio, so the mark
+  stays 30 to 40 dB below the sound of its window. In a quiet window it is
   quieter in absolute terms (-61 to -69 dB RMS against -51 dB in a loud one),
   but nothing louder masks it. Windows below -60 dB in the mark's range are
   left out for that reason, and because the mark does not survive there.
