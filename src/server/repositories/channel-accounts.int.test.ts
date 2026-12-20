@@ -121,6 +121,7 @@ describe("email account repository", () => {
     const { id } = await saved(workspaceId, await createUser(), form);
     expect(await getEmailAccountCredentials(workspaceId, id)).toEqual({
       id,
+      method: "smtp",
       fromName: "Nova Lights",
       fromEmail: "nova@example.com",
       listUnsubscribeHeader: false,
