@@ -2095,7 +2095,8 @@
         "follow_up_not_needed": "Not sent: they opened your track, replied or lost access before this follow-up went out.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
         "generic": "It was not sent: {reason}",
-        "address_bounced": "Not sent: an earlier email to this address came back because it does not exist. Change the address on the contact page."
+        "address_bounced": "Not sent: an earlier email to this address came back because it does not exist. Change the address on the contact page.",
+        "gmail_disconnected": "Gmail is disconnected."
       },
       "replied": "Replied {date}",
       "repliedByHand": "Marked as replied {date}",
@@ -2565,7 +2566,8 @@
         "scope_missing": "Google did not give permission to send. Try again and tick the box that lets LinkTrack send email.",
         "no_refresh_token": "Google did not give lasting access. Try Connect Gmail again.",
         "email_unconfirmed": "Google did not confirm the Gmail address. Try again, or use another way below.",
-        "failed": "Gmail could not be connected. Try again in a minute."
+        "failed": "Gmail could not be connected. Try again in a minute.",
+        "not_revoked": "Disconnected here, but Google could not be reached to remove the permission. Remove LinkTrack at myaccount.google.com/permissions."
       },
       "errors": {
         "gmailOff": "Connect Gmail is not available on this site.",
@@ -2596,7 +2598,6 @@
         "button": "Disconnect Gmail",
         "working": "Disconnecting…",
         "hint": "LinkTrack stops sending and Google forgets the permission. Emails waiting to go out stay queued.",
-        "notRevoked": "Disconnected here, but Google could not be reached to remove the permission. Remove LinkTrack at myaccount.google.com/permissions.",
         "noGmail": "There is no connected Gmail."
       }
     }

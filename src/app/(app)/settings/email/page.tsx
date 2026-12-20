@@ -191,6 +191,7 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
 const GMAIL_NOTICES = [
   "connected",
   "disconnected",
+  "not_revoked",
   "off",
   "cancelled",
   "expired",

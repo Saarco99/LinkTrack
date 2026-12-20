@@ -165,7 +165,6 @@ export function GmailDisconnectButton() {
       </Button>
       <p className="text-xs text-muted-foreground">{t("hint")}</p>
       <div role="status" className="text-sm">
-        {state.status === "not_revoked" ? <p className="text-signal">{t("notRevoked")}</p> : null}
         {state.status === "error" ? <p className="text-destructive">{t("noGmail")}</p> : null}
       </div>
     </form>

@@ -192,18 +192,15 @@ export async function startGmailConnectAction(
   redirect(start.url);
 }
 
-export type GmailDisconnectState =
-  | { status: "idle" }
-  | { status: "error"; error: "no_gmail" }
-  /** Deleted here, but Google could not be told: the artist can remove it there. */
-  | { status: "not_revoked" };
+export type GmailDisconnectState = { status: "idle" } | { status: "error"; error: "no_gmail" };
 
 export async function disconnectGmailAction(): Promise<GmailDisconnectState> {
   const { user, membership } = await requireMember();
   const result = await disconnectGmail(membership.workspaceId, user.id);
   if (!result.ok) return { status: "error", error: result.error };
-  if (!result.revokedAtGoogle) return { status: "not_revoked" };
-  redirect("/settings/email?gmail=disconnected");
+  // Deleted here either way. If Google could not be told, the page says where
+  // the artist can remove the permission.
+  redirect(`/settings/email?gmail=${result.revokedAtGoogle ? "disconnected" : "not_revoked"}`);
 }
 
 /** Reply detection for a connected Gmail: an app password for IMAP, or off. */

@@ -40,6 +40,7 @@ import {
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
 import { PageLoading } from "@/components/pixel/page-loading";
+import { GMAIL_DISCONNECTED } from "@/server/repositories/channel-accounts";
 import { getCampaignReport, type CampaignReport } from "@/server/repositories/campaign-report";
 import {
   type CampaignDetails,
@@ -730,7 +731,8 @@ async function SendingStatus({
     (recipient) =>
       recipient.state === "queued" && recipient.sendAfter !== null && recipient.sendAfter > now,
   ).length;
-  const paused = campaign.accountStatus === "error";
+  // "paused" is a Gmail the artist disconnected: emails wait there too.
+  const paused = campaign.accountStatus === "error" || campaign.accountStatus === "paused";
   return (
     <section
       aria-labelledby="sending-heading"
@@ -807,6 +809,7 @@ async function accountProblem(code: string | null): Promise<string> {
     getTranslations("emailAccount.results"),
   ]);
   if (code === "credentials_unreadable") return t("credentials_unreadable");
+  if (code === GMAIL_DISCONNECTED) return t("gmail_disconnected");
   return tResults(
     code && DELIVERY_FAILURES.has(code) ? (code as DeliveryFailureCode) : "unexpected",
   );
