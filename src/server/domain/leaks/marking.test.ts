@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { markedFileName, markedFormatFor, marksFrom, sniffLeakFormat } from "./marking";
+import {
+  markedFileName,
+  markedFormatFor,
+  marksFrom,
+  SHORT_MARK_BITS,
+  shortMarkOf,
+  shortMarksFrom,
+  sniffLeakFormat,
+} from "./marking";
 
 describe("markedFormatFor", () => {
   it("keeps WAV as WAV and MP3 as MP3", () => {
@@ -53,6 +61,23 @@ describe("marksFrom", () => {
 
   it("leaves out patterns that are not a 128-bit mark", () => {
     expect(marksFrom({ matches: [{ bits: "abcd" }, { bits: REAL }] })).toEqual([REAL]);
+  });
+});
+
+describe("short marks", () => {
+  it("are five hex digits made from any random number, never all zeros", () => {
+    expect(shortMarkOf(0x4c1d9)).toBe("4c1d9");
+    expect(shortMarkOf(10)).toBe("0000a");
+    expect(shortMarkOf(2 ** SHORT_MARK_BITS - 1)).toBe("fffff");
+    expect(shortMarkOf(0)).toBe("00001");
+  });
+
+  it("are read from the answer like long ones, and never mixed with them", () => {
+    const answer = { matches: [{ bits: "4C1D9" }, { bits: "4c1d9" }, { bits: REAL }] };
+    expect(shortMarksFrom(answer)).toEqual(["4c1d9"]);
+    expect(marksFrom(answer)).toEqual([REAL]);
+    expect(shortMarksFrom({ matches: [] })).toEqual([]);
+    expect(shortMarksFrom("pattern")).toBeNull();
   });
 });
 

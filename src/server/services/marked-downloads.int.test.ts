@@ -12,10 +12,17 @@ import {
   type ListenFixture,
   type ReleaseFixture,
 } from "@tests/integration/listening-fixtures";
+import { noiseWav } from "@tests/marks/generated-sound";
 import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
 import { signDownload, signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { downloadMark, listenLink, listenLinkTrack, releaseTrack } from "@/server/db/schema";
+import {
+  downloadMark,
+  listenLink,
+  listenLinkTrack,
+  markPlan,
+  releaseTrack,
+} from "@/server/db/schema";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback";
 import {
   acceptBeacon,
@@ -183,6 +190,51 @@ describe("downloads of an uploaded file", () => {
     expect(response.headers.get("content-disposition")).toContain(".mp3");
     expect(tool.added[0]!.format).toBe("mp3");
     expect((await bytesOf(response)).subarray(0, 3).toString()).toBe("ID3");
+  });
+});
+
+describe("downloads of a whole track", () => {
+  const HEADER = 44;
+  const FRAME_BYTES = 4;
+  const master = noiseWav(60, { sampleRate: 8000 });
+
+  it("change a few short windows, and not a sample in between", async () => {
+    const fixture = await uploaded("night.wav", master);
+    const copy = await bytesOf(await file(fixture));
+    let changed = 0;
+    for (let at = HEADER; at < master.length; at += FRAME_BYTES) {
+      if (master.readInt32LE(at) !== copy.readInt32LE(at)) changed += 1;
+    }
+    expect(changed).toBeGreaterThan(0);
+    expect(changed / (master.length / FRAME_BYTES)).toBeLessThan(0.14);
+    expect(copy.includes((await markOf(fixture))!.shortMark!)).toBe(true);
+    expect(tool.added).toEqual([]);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("remember the windows, so the next person's copy has them in the same places", async () => {
+    const fixture = await uploaded("night.wav", master);
+    await file(fixture);
+    const [plan] = await db().select().from(markPlan).where(eq(markPlan.trackId, fixture.trackId));
+    expect(plan).toMatchObject({ workspaceId: fixture.workspaceId, seconds: 60 });
+    const second = await createListenFixture({
+      workspaceId: fixture.workspaceId,
+      reuse: { trackId: fixture.trackId, campaignId: fixture.campaignId },
+      allowDownload: true,
+    });
+    await file(second);
+    expect(tool.addedShort).toHaveLength(2);
+    expect(new Set(tool.addedShort).size).toBe(2);
+    const plans = await db().select().from(markPlan).where(eq(markPlan.trackId, fixture.trackId));
+    expect(plans).toEqual([plan]);
+  });
+
+  it("are marked from start to end when short marks cannot be read back", async () => {
+    tool.weakClips = 100;
+    const fixture = await uploaded("night.wav", master);
+    const copy = await bytesOf(await file(fixture));
+    expect(tool.added).toEqual([{ format: "wav", mark: (await markOf(fixture))!.mark }]);
+    expect(copy.includes((await markOf(fixture))!.mark)).toBe(true);
   });
 });
 

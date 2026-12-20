@@ -86,13 +86,21 @@ export async function runPipe(
   try {
     const exits = Promise.all(children.map(ended));
     const first = children[0]?.stdin;
+    // Half the sound must never pass for a finished file.
+    const watched = async function* (sound: AsyncIterable<Buffer>) {
+      try {
+        yield* sound;
+      } catch (error) {
+        inputError = error;
+        killAll();
+      }
+    };
     const feeding =
       input && first
-        ? pipeline(Readable.from(input, { objectMode: false }), first).catch((error: unknown) => {
-            // Half the sound must never pass for a finished file.
-            inputError = error;
-            killAll();
-          })
+        ? pipeline(Readable.from(watched(input), { objectMode: false }), first).catch(
+            // The program stopped reading; its exit code says why.
+            () => undefined,
+          )
         : undefined;
     const pipes = children.slice(1).map((child, index) => {
       const from = children[index]?.stdout;
@@ -103,10 +111,8 @@ export async function runPipe(
     await Promise.all([feeding, ...pipes]);
     if (timedOut) throw new ProgramError("timeout");
     if (signal?.aborted) throw new ProgramError("stopped");
-    if (inputError instanceof ProgramError) throw inputError;
-    if (inputError !== undefined || codes.some((code) => code !== 0)) {
-      throw new ProgramError("failed");
-    }
+    if (inputError !== undefined) throw inputError;
+    if (codes.some((code) => code !== 0)) throw new ProgramError("failed");
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", killAll);

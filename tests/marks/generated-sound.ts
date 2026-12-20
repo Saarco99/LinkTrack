@@ -6,9 +6,15 @@
  */
 export function noiseWav(
   seconds: number,
-  options: { seed?: number; sampleRate?: number; bits?: 16 | 24 } = {},
+  options: {
+    seed?: number;
+    sampleRate?: number;
+    bits?: 16 | 24;
+    /** How loud the sound is at a second, 1 unless given: breaks, drops and silence. */
+    level?: (second: number) => number;
+  } = {},
 ): Buffer {
-  const { sampleRate = 44_100, bits = 16 } = options;
+  const { sampleRate = 44_100, bits = 16, level = () => 1 } = options;
   const channels = 2;
   const bytes = bits / 8;
   const frames = seconds * sampleRate;
@@ -16,7 +22,8 @@ export function noiseWav(
   const loudest = 2 ** (bits - 1) - 1;
   let state = options.seed ?? 1;
   for (let frame = 0; frame < frames; frame += 1) {
-    const loudness = 0.15 + 0.25 * Math.exp(-(((frame / sampleRate) * 2) % 1) * 4);
+    const second = frame / sampleRate;
+    const loudness = level(second) * (0.15 + 0.25 * Math.exp(-((second * 2) % 1) * 4));
     for (let channel = 0; channel < channels; channel += 1) {
       state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
       const value = Math.round((state / 2 ** 31 - 1) * loudness * loudest);

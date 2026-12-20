@@ -8,11 +8,13 @@ import {
   createReleaseFixture,
   type ListenFixture,
 } from "@tests/integration/listening-fixtures";
+import { noiseWav } from "@tests/marks/generated-sound";
 import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
 import { MarkingError } from "@/server/audio/marking-tool";
 import { signDownload } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { listenLink } from "@/server/db/schema";
+import { downloadMark, listenLink } from "@/server/db/schema";
+import { ensureWatermarkKey } from "@/server/repositories/download-marks";
 import { latestLeakCheck, startLeakCheck } from "./leak-checks";
 import { streamDownloadFile } from "./listening-media";
 import { uploadTrackAudio } from "./track-audio";
@@ -83,6 +85,38 @@ describe("checking a leaked file", () => {
     // The quick search found it, so the slow one never ran.
     expect(tool.searches).toEqual([false]);
     expect(await leftovers()).toEqual([]);
+  });
+
+  it("finds the short mark of a whole track without the slower searches", async () => {
+    const fixture = await trackFor(noiseWav(60, { sampleRate: 8000 }));
+    const leaked = await downloadOf(fixture);
+    expect(tool.added).toEqual([]);
+    await start(fixture.workspaceId, leaked);
+    expect(await resultOf(fixture.workspaceId)).toMatchObject({
+      state: "done",
+      matches: [{ trackTitle: "Night Drive", recipientName: "Avery Quinn" }],
+    });
+    expect(tool.searches).toEqual([]);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("still finds a copy from before short marks, marked from start to end", async () => {
+    const master = noiseWav(60, { sampleRate: 8000 });
+    const fixture = await trackFor(master);
+    await downloadOf(fixture);
+    const [row] = await db()
+      .select()
+      .from(downloadMark)
+      .where(eq(downloadMark.listenLinkId, fixture.linkId));
+    const key = await ensureWatermarkKey(fixture.workspaceId);
+    const old = Buffer.from(master);
+    old.write(`{{${key.slice(0, 8)}:${row?.mark}}}`, 64);
+    await start(fixture.workspaceId, old);
+    expect(await resultOf(fixture.workspaceId)).toMatchObject({
+      state: "done",
+      matches: [{ recipientName: "Avery Quinn" }],
+    });
+    expect(tool.searches).toEqual([false]);
   });
 
   it("names the right person and the right track of a release", async () => {

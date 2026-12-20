@@ -1,4 +1,4 @@
-import { copyFile, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { MarkingError, type MarkingTool } from "@/server/audio/marking-tool";
 
 /*
@@ -23,6 +23,8 @@ export interface FakeMarkingTool extends MarkingTool {
   shortSearches: number;
   /** Makes short marks unreadable this many times, as a dense master would. */
   weakClips: number;
+  /** What every file that is no WAV is heard as; without it, silence. */
+  heard: Buffer | null;
   /** Makes every call fail, as a broken or overloaded program would. */
   broken: boolean;
 }
@@ -35,6 +37,7 @@ export function createFakeMarkingTool(options: { delayMs?: number } = {}): FakeM
     searches: [],
     shortSearches: 0,
     weakClips: 0,
+    heard: null,
     broken: false,
     async add({ input, output, format, key, mark }) {
       tool.added.push({ format, mark });
@@ -74,15 +77,16 @@ export function createFakeMarkingTool(options: { delayMs?: number } = {}): FakeM
         .filter((match) => match[1] === key.slice(0, FINGERPRINT_LENGTH))
         .map((match) => match[2] ?? "");
     },
-    // Whatever is no WAV holds no sound here: the mark then runs through all of it.
+    // Without sound there is no window, so the mark runs from start to end.
     async *decode(input) {
       await readFile(input);
       if (tool.broken) throw new MarkingError("failed");
-      yield quietWav(0);
+      yield tool.heard ?? quietWav(0);
     },
+    /** The sound as it came: an MP3 in name only. */
     async encodeMp3({ input, output }) {
-      if (typeof input !== "string") throw new Error("the stand-in never streams an MP3");
-      await copyFile(input, output);
+      if (tool.broken) throw new MarkingError("failed");
+      await writeFile(output, typeof input === "string" ? await readFile(input) : input);
     },
   };
   return tool;

@@ -185,6 +185,90 @@ describe("find", () => {
   });
 });
 
+describe("a short mark", () => {
+  const clip = () => path.join(dir, "in.wav");
+
+  it("is hidden as loud as a long one, in the program's short form", async () => {
+    await recordingAudiowmark();
+    const output = path.join(dir, "out.wav");
+    await (await tool()).addShort({ input: clip(), output, key: KEY, mark: "4c1d9" });
+    const { args, key } = await seen();
+    expect(args[args.indexOf("--short") + 1]).toBe("20");
+    expect(args[args.indexOf("--strength") + 1]).toBe(String(MARK_STRENGTH));
+    expect(args).toContain("--test-no-limiter");
+    expect(args.slice(-3)).toEqual([clip(), output, "4c1d9"]);
+    expect(key).toContain(`key ${KEY}`);
+    expect(await readdir(scratch)).toEqual([]);
+  });
+
+  it("is read with the same form, and a long pattern is none", async () => {
+    await recordingAudiowmark();
+    expect(await (await tool()).findShort({ input: clip(), key: KEY })).toEqual([]);
+    expect((await seen()).args).toContain("--short");
+    await program(
+      "audiowmark",
+      `${START}
+fs.writeFileSync(args[args.indexOf("--json") + 1], JSON.stringify({ matches: [{ bits: "4c1d9" }] }));`,
+    );
+    expect(await (await tool()).findShort({ input: clip(), key: KEY })).toEqual(["4c1d9"]);
+  });
+});
+
+describe("decode", () => {
+  const heard = async (from: AsyncIterable<Buffer>) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of from) chunks.push(chunk);
+    return Buffer.concat(chunks).toString();
+  };
+
+  it("gives the sound as it comes, and fails at the end when the program did", async () => {
+    await program("audiowmark", 'process.stdout.write("SOUND");');
+    expect(await heard((await tool()).decode("in.flac"))).toBe("SOUND");
+    await program("audiowmark", 'process.stdout.write("SOU"); process.exitCode = 1;');
+    await expect(heard((await tool()).decode("in.flac"))).rejects.toMatchObject({
+      reason: "failed",
+    });
+  });
+
+  it("stops the program when nobody reads on, and when it takes too long", async () => {
+    await program("audiowmark", 'setInterval(() => process.stdout.write("SOUND"), 5);');
+    for await (const chunk of (await tool()).decode("in.flac")) {
+      expect(chunk.toString()).toContain("SOUND");
+      break;
+    }
+    await expect(heard((await tool({ timeoutMs: 300 })).decode("in.flac"))).rejects.toMatchObject({
+      reason: "timeout",
+    });
+  });
+});
+
+describe("encodeMp3", () => {
+  const output = () => path.join(dir, "out.mp3");
+  async function* sound(...parts: (string | Error)[]) {
+    for (const part of parts) {
+      await Promise.resolve();
+      if (part instanceof Error) throw part;
+      yield Buffer.from(part);
+    }
+  }
+
+  it("encodes sound as it is made", async () => {
+    await copyingLame();
+    const input = sound("SOUND", "+marked");
+    await (await tool()).encodeMp3({ input, output: output(), kbits: 320 });
+    expect(await readFile(output(), "utf8")).toBe("mp3:SOUND+marked");
+  });
+
+  it("fails when the sound breaks off, instead of keeping half of it", async () => {
+    await copyingLame();
+    for (const error of [new MarkingError("timeout"), new Error("disk")]) {
+      const input = sound("SOUND", error);
+      const run = (await tool()).encodeMp3({ input, output: output(), kbits: 320 });
+      await expect(run).rejects.toBe(error);
+    }
+  });
+});
+
 describe("findMarkingPrograms", () => {
   it("needs both programs on the path", async () => {
     expect(await findMarkingPrograms(bin)).toBeNull();
