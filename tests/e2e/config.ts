@@ -44,3 +44,8 @@ export const E2E_FAKE_GOOGLE_URL = `http://127.0.0.1:${E2E_FAKE_GOOGLE_PORT}`;
 // spec starts it; the second instance is told its address.
 export const E2E_FAKE_POLAR_PORT = E2E_PORT + 3;
 export const E2E_FAKE_POLAR_URL = `http://localhost:${E2E_FAKE_POLAR_PORT}`;
+
+// A fake SoundCloud for the Connect SoundCloud spec (tests/support/fake-soundcloud.ts).
+// The second instance sends every SoundCloud request there.
+export const E2E_FAKE_SOUNDCLOUD_PORT = E2E_PORT + 4;
+export const E2E_FAKE_SOUNDCLOUD_URL = `http://127.0.0.1:${E2E_FAKE_SOUNDCLOUD_PORT}`;

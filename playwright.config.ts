@@ -13,6 +13,7 @@ const {
   E2E_DATABASE_URL,
   E2E_ENCRYPTION_KEY,
   E2E_FAKE_POLAR_URL,
+  E2E_FAKE_SOUNDCLOUD_URL,
   E2E_MAIL_BASE_URL,
   E2E_MAIL_DATABASE_URL,
   E2E_MAIL_PORT,
@@ -22,16 +23,18 @@ const {
 const { MAILPIT_SMTP_HOST, MAILPIT_SMTP_PORT } = await import("./tests/support/mailpit");
 const { FAKE_GOOGLE_CLIENT_ID, FAKE_GOOGLE_CLIENT_SECRET } =
   await import("./tests/support/fake-google");
+const { FAKE_SOUNDCLOUD_CLIENT_ID, FAKE_SOUNDCLOUD_CLIENT_SECRET } =
+  await import("./tests/support/fake-soundcloud");
 
 // Point the suite at an instance that is already running, such as a fresh
 // `docker compose up`. Its database must be empty: the suite signs up the owner.
 const external = process.env.E2E_EXTERNAL_BASE_URL;
 
 // These specs need the second instance: one with a mailer and with plans on,
-// Connect Gmail on against a fake Google, and without the programs that mark
-// downloads. They run only against the instances this config starts.
+// Connect Gmail on against a fake Google, Connect SoundCloud on against a fake
+// SoundCloud, and without the programs that mark downloads. They run only against the instances this config starts.
 const SECOND_INSTANCE_SPECS =
-  /(?:account-emails|billing|listening-look|plans|server-alerts|without-marks|gmail-connect)\.spec\.ts/;
+  /(?:account-emails|billing|listening-look|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect)\.spec\.ts/;
 
 // Stand-ins for audiowmark and LAME, found like the real ones.
 const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));
@@ -65,6 +68,10 @@ const serverEnv = {
   GOOGLE_CLIENT_SECRET: "",
   GMAIL_CONNECT_ENABLED: "false",
   GMAIL_CONNECT_FAKE_GOOGLE_URL: "",
+  // And SoundCloud: on only on the second instance, against a fake.
+  SOUNDCLOUD_CLIENT_ID: "",
+  SOUNDCLOUD_CLIENT_SECRET: "",
+  SOUNDCLOUD_FAKE_URL: "",
 };
 
 export default defineConfig({
@@ -119,6 +126,9 @@ export default defineConfig({
                 GOOGLE_CLIENT_SECRET: FAKE_GOOGLE_CLIENT_SECRET,
                 GMAIL_CONNECT_ENABLED: "true",
                 GMAIL_CONNECT_FAKE_GOOGLE_URL: E2E_FAKE_GOOGLE_URL,
+                SOUNDCLOUD_CLIENT_ID: FAKE_SOUNDCLOUD_CLIENT_ID,
+                SOUNDCLOUD_CLIENT_SECRET: FAKE_SOUNDCLOUD_CLIENT_SECRET,
+                SOUNDCLOUD_FAKE_URL: E2E_FAKE_SOUNDCLOUD_URL,
               },
             },
           },
