@@ -25,7 +25,7 @@ import {
   user,
   workspaceMember,
 } from "@/server/db/schema";
-import { eraseContact } from "@/server/repositories/contacts";
+import { eraseContact, updateContact } from "@/server/repositories/contacts";
 import {
   contactSoundCloudFacts,
   getSoundCloudCheck,
@@ -329,6 +329,46 @@ describe("a check", () => {
         .from(soundcloudSignal)
         .where(eq(soundcloudSignal.workspaceId, who.workspaceId)),
     ).toEqual([]);
+  });
+
+  it("forgets a contact's facts when their SoundCloud profile changes", async () => {
+    const who = await member();
+    const theo = await addContact(who.workspaceId, "Theo Example", "dj_theo");
+    soundcloud.options.followers = ["dj_theo"];
+    await connect(who);
+    await runCheck(who.workspaceId);
+    const same = {
+      name: "Theo Example",
+      alias: null,
+      role: "dj",
+      email: null,
+      emailNormalized: null,
+      soundcloudUrl: "https://soundcloud.com/dj_theo",
+      soundcloudUrlNormalized: "https://soundcloud.com/dj_theo",
+      trackstackInboxUrl: null,
+      instagramHandle: null,
+      country: null,
+      timezone: null,
+      genres: [],
+      tags: [],
+      tier: null,
+      preferredChannel: null,
+      labelDemoPolicy: null,
+      notes: "Met at a festival",
+      doNotContact: false,
+    } as const;
+    const facts = () => contactSoundCloudFacts(who.workspaceId, who.sessionId, theo);
+    await updateContact(who.workspaceId, theo, { ...same, genres: [], tags: [] });
+    expect((await facts())?.facts).toHaveLength(1);
+    const moved = "https://soundcloud.com/theo_new";
+    await updateContact(who.workspaceId, theo, {
+      ...same,
+      genres: [],
+      tags: [],
+      soundcloudUrl: moved,
+      soundcloudUrlNormalized: moved,
+    });
+    expect((await facts())?.facts).toEqual([]);
   });
 
   it("goes at sign-out and after 12 hours", async () => {

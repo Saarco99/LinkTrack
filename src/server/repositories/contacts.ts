@@ -25,6 +25,7 @@ import {
   listenSession,
   message,
   reply,
+  soundcloudSignal,
 } from "@/server/db/schema";
 import type { ContactInput, ContactRole } from "@/server/domain/contacts/contact-input";
 import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
@@ -303,24 +304,43 @@ export async function updateContact(
   input: ContactRecord,
 ): Promise<ContactSaveResult> {
   try {
-    const [row] = await db()
-      .update(contact)
-      .set({
-        ...columnsFrom(input),
-        // The bounce warning is about the old address: a new one starts clean.
-        emailBouncedAt: sql`case when ${contact.emailNormalized} is not distinct from ${input.emailNormalized} then ${contact.emailBouncedAt} end`,
-        updatedAt: new Date(),
-      })
-      // Sample rows are read-only: a real person typed over one would go with the sample data.
-      .where(
-        and(
-          eq(contact.workspaceId, workspaceId),
-          eq(contact.id, contactId),
-          eq(contact.isSample, false),
-        ),
-      )
-      .returning({ id: contact.id });
-    return row ? { ok: true, id: row.id } : { ok: false, error: "not_found" };
+    return await db().transaction(async (tx) => {
+      const [before] = await tx
+        .select({ profile: contact.soundcloudUrlNormalized })
+        .from(contact)
+        .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+        .for("update");
+      const [row] = await tx
+        .update(contact)
+        .set({
+          ...columnsFrom(input),
+          // The bounce warning is about the old address: a new one starts clean.
+          emailBouncedAt: sql`case when ${contact.emailNormalized} is not distinct from ${input.emailNormalized} then ${contact.emailBouncedAt} end`,
+          updatedAt: new Date(),
+        })
+        // Sample rows are read-only: a real person typed over one would go with the sample data.
+        .where(
+          and(
+            eq(contact.workspaceId, workspaceId),
+            eq(contact.id, contactId),
+            eq(contact.isSample, false),
+          ),
+        )
+        .returning({ id: contact.id });
+      if (!row) return { ok: false, error: "not_found" } as const;
+      // What SoundCloud said about the old profile is not about this person any more.
+      if (before?.profile !== input.soundcloudUrlNormalized) {
+        await tx
+          .delete(soundcloudSignal)
+          .where(
+            and(
+              eq(soundcloudSignal.workspaceId, workspaceId),
+              eq(soundcloudSignal.contactId, row.id),
+            ),
+          );
+      }
+      return { ok: true, id: row.id } as const;
+    });
   } catch (error) {
     const field = duplicateFieldOf(error);
     if (field) return { ok: false, error: "duplicate", field };
