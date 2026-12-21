@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { bounceReasonOf } from "@/server/domain/bounces";
 import type { SendFailureOutcome } from "./mail-failures";
@@ -48,11 +47,6 @@ export interface GoogleClient {
   clientSecret: string;
   endpoints: GoogleEndpoints;
   fetch: typeof fetch;
-}
-
-/** PKCE S256 (RFC 7636): the challenge sent to Google for a verifier kept here. */
-export function codeChallengeOf(verifier: string): string {
-  return createHash("sha256").update(verifier).digest("base64url");
 }
 
 /** The Google consent page for "Connect Gmail". */

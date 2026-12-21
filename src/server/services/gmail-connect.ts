@@ -1,16 +1,16 @@
 import "server-only";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
   authorizationUrl,
-  codeChallengeOf,
   exchangeCode,
   revokeToken,
   type GoogleClient,
 } from "@/server/channels/gmail-api";
 import { decrypt, encrypt } from "@/server/crypto/encryption";
+import { codeChallengeOf, sameState } from "@/server/crypto/oauth";
 import { disconnectGmailAccount, saveGmailAccount } from "@/server/repositories/channel-accounts";
 import { gmailClient } from "./email-adapters";
 
@@ -99,12 +99,6 @@ function readPending(cookie: string | undefined): PendingConnect | null {
   } catch {
     return null;
   }
-}
-
-function sameState(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 /**

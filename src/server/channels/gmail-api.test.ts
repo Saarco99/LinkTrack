@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   authorizationUrl,
   classifyGmailSendError,
-  codeChallengeOf,
   emailOfIdToken,
   exchangeCode,
   GMAIL_SEND_SCOPE,
@@ -106,14 +105,6 @@ describe("authorizationUrl", () => {
     });
     expect(params.scope).not.toContain("mail.google.com");
     expect(params.scope).not.toContain("readonly");
-  });
-});
-
-describe("codeChallengeOf", () => {
-  it("matches the S256 example of RFC 7636 appendix B", () => {
-    expect(codeChallengeOf("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe(
-      "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
-    );
   });
 });
 
