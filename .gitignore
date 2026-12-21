@@ -20,11 +20,23 @@
 
 # misc
 .DS_Store
-*.pem
+Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
+*.log
 npm-debug.log*
 .pnpm-debug.log*
+
+# editors (personal settings, not shared)
+.vscode/
+.idea/
+*.swp
+
+# keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
 
 # never commit audio or database dumps
 /data/
@@ -34,11 +46,18 @@ npm-debug.log*
 *.mp3
 *.flac
 *.m4a
+*.ogg
+*.opus
+*.aac
 *.sql.gz
 *.dump
+/backups/
 
 # local Claude Code settings (personal, not shared)
 .claude/settings.local.json
 
 # Worktrees that local coding agents create inside the repository
 .claude/worktrees/
+
+# Notes and drafts that local coding tools keep inside the repository
+.superpowers/
