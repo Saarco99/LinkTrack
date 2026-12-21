@@ -192,13 +192,14 @@ describe("campaigns", () => {
     expect(transitions).toEqual([{ from: null, to: "draft" }]);
   });
 
-  it("adds a contact once per channel, each with its own message and link", async () => {
+  it("adds a contact once per channel, Instagram too, each with its own message and link", async () => {
     const { workspaceId, userId, campaignId } = await setup();
     const mara = await contactIn(workspaceId, {
       name: "Mara Example",
       email: "mara@example.com",
       soundcloudUrl: "mara-example",
       trackstackInboxUrl: "https://tstack.link/mara-example",
+      instagramHandle: "@Mara.Example",
     });
 
     expect(
@@ -215,7 +216,12 @@ describe("campaigns", () => {
     ).toEqual({ added: 2, skipped: 0 });
     const [candidate] = await listRecipientCandidates(workspaceId, campaignId, {});
     expect(candidate).toMatchObject({
-      channels: { email: "already_added", soundcloud: "already_added", trackstack: "available" },
+      channels: {
+        email: "already_added",
+        soundcloud: "already_added",
+        trackstack: "available",
+        instagram: "available",
+      },
       defaultChannel: "trackstack",
       block: null,
     });
@@ -226,10 +232,11 @@ describe("campaigns", () => {
         [
           { contactId: mara, channel: "email" },
           { contactId: mara, channel: "trackstack" },
+          { contactId: mara, channel: "instagram" },
         ],
         userId,
       ),
-    ).toEqual({ added: 1, skipped: 1 });
+    ).toEqual({ added: 2, skipped: 1 });
     expect((await listRecipientCandidates(workspaceId, campaignId, {}))[0]?.block).toBe(
       "already_added",
     );
@@ -248,6 +255,7 @@ describe("campaigns", () => {
     });
     expect(byChannel.soundcloud?.body).toContain("Hi Mara,");
     expect(byChannel.trackstack?.toAddress).toBe("https://tstack.link/mara-example");
+    expect(byChannel.instagram).toMatchObject({ toAddress: "mara.example", subject: null });
     const accounts = await db()
       .select({ channelAccountId: message.channelAccountId })
       .from(message)
@@ -257,10 +265,10 @@ describe("campaigns", () => {
       .select({ id: listenLink.id })
       .from(listenLink)
       .where(eq(listenLink.workspaceId, workspaceId));
-    expect(links).toHaveLength(3);
+    expect(links).toHaveLength(4);
 
     // Approval sends email to the paced queue and the others to the send-by-hand list.
-    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 3 });
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 4 });
     const states = Object.fromEntries(
       (await listCampaignRecipients(workspaceId, campaignId)).map((row) => [
         row.channel,
@@ -271,6 +279,7 @@ describe("campaigns", () => {
       email: "queued",
       soundcloud: "awaiting_manual",
       trackstack: "awaiting_manual",
+      instagram: "awaiting_manual",
     });
   });
 

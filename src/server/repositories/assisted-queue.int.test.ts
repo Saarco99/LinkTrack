@@ -27,7 +27,11 @@ import {
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { copyAssistedMessage } from "@/server/services/assisted-queue";
 import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
-import { recordOptOut } from "@/server/services/suppression";
+import {
+  findNotContactable,
+  recordOptOut,
+  recordRecipientOptOut,
+} from "@/server/services/suppression";
 import { saveArtistProfile } from "./artist-profile";
 import {
   countAssistedQueue,
@@ -405,6 +409,63 @@ describe("assisted queue", () => {
       state: "cancelled",
       errorCode: "follow_up_not_needed",
     });
+  });
+
+  it("sends an Instagram message by hand: chat link, private link, opt-out, mark as sent", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const kai = await contactIn(workspaceId, {
+      name: "Kai Example",
+      instagramHandle: "https://www.instagram.com/Kai.Example/",
+    });
+    await addRecipientChannels(
+      workspaceId,
+      campaignId,
+      [{ contactId: kai, channel: "instagram" }],
+      userId,
+    );
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const instagram = (await listCampaignRecipients(workspaceId, campaignId)).find(
+      (row) => row.channel === "instagram",
+    );
+    if (!instagram) throw new Error("no Instagram recipient");
+    // No subject, and it waits for the artist instead of the send job.
+    expect(instagram).toMatchObject({
+      subject: null,
+      toAddress: "kai.example",
+      state: "awaiting_manual",
+    });
+
+    expect(
+      (await listAssistedQueue(workspaceId)).find((item) => item.channel === "instagram"),
+    ).toMatchObject({
+      messageId: instagram.messageId,
+      profileUrl: "https://ig.me/m/kai.example",
+      instagramProfileUrl: "https://www.instagram.com/kai.example/",
+    });
+
+    const copied = await copyAssistedMessage(workspaceId, instagram.messageId, {
+      appUrl: APP_URL,
+    });
+    if (!copied.ok) throw new Error(copied.error);
+    const token = tokenIn(copied.text);
+    expect(copied.text).toContain("Hi Kai,");
+    expect(copied.text).toContain(`${APP_URL}/l/${token}/opt-out`);
+    expect(copied.profileUrl).toBe("https://ig.me/m/kai.example");
+
+    expect(await markAssistedSent(workspaceId, instagram.messageId, userId)).toEqual({
+      ok: true,
+    });
+    expect(await stateOf(instagram.messageId)).toMatchObject({ state: "sent" });
+
+    // Opting out from the listening page blocks the handle, also on a new contact.
+    expect(
+      await recordRecipientOptOut(workspaceId, instagram.recipientId, "listening_page"),
+    ).toMatchObject({ ok: true });
+    const again = await contactIn(workspaceId, {
+      name: "Kai Again",
+      instagramHandle: "@kai.example",
+    });
+    expect((await findNotContactable(workspaceId, [kai, again])).get(again)).toBe("opted_out");
   });
 
   it("removes a message from the list without sending it", async () => {
