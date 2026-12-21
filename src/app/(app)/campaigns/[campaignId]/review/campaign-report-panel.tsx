@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { buttonVariants } from "@/components/ui/button";
 import { summarizeCampaignReport } from "@/server/domain/campaign-report";
+import { answerColumns } from "@/server/domain/own-questions";
 import { summarizeReleaseTracks, type ReportTrack } from "@/server/domain/release-report";
 import type { CampaignReportMessage } from "@/server/repositories/campaign-report";
 import type { ListeningHeatMap as HeatMapData } from "@/server/services/heat-map";
@@ -110,6 +111,7 @@ export async function CampaignReportPanel({
           {t("wentToSoundCloud", { count: counts.wentToSoundCloud })}
         </p>
       ) : null}
+      <OwnAnswers messages={messages} />
       {releaseTracks && counts.sent > 0 ? (
         <ReleaseTracksReport
           tracks={summarizeReleaseTracks(releaseTracks, messages)}
@@ -129,6 +131,54 @@ export async function CampaignReportPanel({
           />
         </section>
       ) : null}
+    </section>
+  );
+}
+
+/** Answers to the artist's own questions, by question as it was asked, with who gave them. */
+async function OwnAnswers({ messages }: { messages: readonly CampaignReportMessage[] }) {
+  const questions = answerColumns(messages.flatMap((message) => message.answers));
+  if (questions.length === 0) return null;
+  const t = await getTranslations("campaigns.review.report.answers");
+  return (
+    <section aria-labelledby="campaign-answers-heading" className="flex flex-col gap-3">
+      <div>
+        <h3 id="campaign-answers-heading" className="font-pixel text-lg">
+          {t("heading")}
+        </h3>
+        <p className="text-sm text-muted-foreground">{t("description")}</p>
+      </div>
+      {questions.map(({ questionId, questionText }, index) => {
+        const given = messages.flatMap((message) =>
+          message.answers
+            .filter(
+              (answer) => answer.questionId === questionId && answer.questionText === questionText,
+            )
+            .map((answer) => ({ id: message.id, name: message.recipientName, ...answer })),
+        );
+        return (
+          <section
+            key={`${questionId}-${index}`}
+            aria-label={questionText}
+            className="pixel-box flex flex-col gap-2 border p-3"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="font-medium break-words">{questionText}</h4>
+              <span className="text-xs text-muted-foreground">
+                {t("count", { count: given.length })}
+              </span>
+            </div>
+            <ul className="flex flex-col gap-1 text-sm">
+              {given.map((answer) => (
+                <li key={answer.id} className="break-words">
+                  <span className="text-muted-foreground">{answer.name}: </span>
+                  {answer.answer}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </section>
   );
 }

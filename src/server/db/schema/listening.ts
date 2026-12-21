@@ -324,6 +324,41 @@ export const feedback = pgTable(
   ],
 );
 
+export const questionKind = pgEnum("question_kind", ["text", "choice"]);
+
+/**
+ * A recipient's answer to one of the artist's own questions (listening_extras).
+ * It keeps a copy of the question as it was asked, so editing or removing the
+ * question later changes nothing here. Personal data: it goes with the link,
+ * and erasing the contact deletes it.
+ */
+export const feedbackAnswer = pgTable(
+  "feedback_answer",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    /** The question's own id, which stays the same when its words change. */
+    questionId: uuid().notNull(),
+    questionText: text().notNull(),
+    questionKind: questionKind().notNull(),
+    answer: text().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("feedback_answer_link_question_key").on(table.listenLinkId, table.questionId),
+    foreignKey({
+      name: "feedback_answer_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    check(
+      "feedback_answer_length_check",
+      sql`char_length(${table.answer}) between 1 and 300 and char_length(${table.questionText}) between 1 and 200`,
+    ),
+  ],
+);
+
 /**
  * The inaudible mark in one person's downloads of one track. It is random, so
  * a leaked file tells a stranger nothing; only this row says whose copy it

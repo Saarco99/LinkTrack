@@ -4,7 +4,10 @@ import { db } from "@/server/db/client";
 import { artistPicture, listeningLook, trackAudio } from "@/server/db/schema";
 import type { Executor } from "./messages";
 
-/** Bytes of every file the workspace has stored: track audio, profile pictures and logos. */
+/** The look's logo and background picture together. */
+const lookFileBytes = sql<number>`coalesce(${listeningLook.logoSizeBytes}, 0) + coalesce(${listeningLook.backdropSizeBytes}, 0)`;
+
+/** Bytes of every file the workspace has stored: track audio, profile pictures, logos and background pictures. */
 export async function workspaceUploadBytes(
   workspaceId: string,
   executor: Executor = db(),
@@ -18,7 +21,7 @@ export async function workspaceUploadBytes(
     .from(artistPicture)
     .where(eq(artistPicture.workspaceId, workspaceId));
   const [logos] = await executor
-    .select({ total: sql<string>`coalesce(sum(${listeningLook.logoSizeBytes}), 0)::bigint` })
+    .select({ total: sql<string>`coalesce(sum(${lookFileBytes}), 0)::bigint` })
     .from(listeningLook)
     .where(eq(listeningLook.workspaceId, workspaceId));
   return Number(audio?.total ?? 0) + Number(pictures?.total ?? 0) + Number(logos?.total ?? 0);
@@ -40,7 +43,7 @@ export async function listWorkspacesAbove(
       db()
         .select({
           workspaceId: listeningLook.workspaceId,
-          sizeBytes: sql<number>`coalesce(${listeningLook.logoSizeBytes}, 0)`,
+          sizeBytes: lookFileBytes,
         })
         .from(listeningLook),
     )

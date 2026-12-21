@@ -66,9 +66,10 @@ describe("ownQuestionsSchema", () => {
       ["Club", "x".repeat(questionLimits.choiceMax + 1)],
     ];
     for (const choices of tries) {
-      expect(ownQuestionsSchema.safeParse([choice(ID.one, "Q?", choices)]).success, choices).toBe(
-        false,
-      );
+      expect(
+        ownQuestionsSchema.safeParse([choice(ID.one, "Q?", choices)]).success,
+        choices.join(),
+      ).toBe(false);
     }
   });
 

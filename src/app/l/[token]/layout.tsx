@@ -30,7 +30,7 @@ export default async function ListeningLayout({ children, params }: LayoutProps<
   const { token } = await params;
   return (
     <>
-      <LookStyle look={await lookOfListenToken(token)} />
+      <LookStyle look={await lookOfListenToken(token)} withBackdrop />
       {children}
     </>
   );

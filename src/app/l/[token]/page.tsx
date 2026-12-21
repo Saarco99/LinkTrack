@@ -18,8 +18,11 @@ import {
   ListenSection,
   ListenShell,
 } from "@/components/listen/listen-layout";
+import { ListenBackdrop } from "@/components/listen/listen-backdrop";
 import { ListenVisit, VisitLink } from "@/components/listen/listen-visit";
 import { ListeningPlayer } from "@/components/listen/listening-player";
+import { MoreFromMeSection } from "@/components/listen/more-from-me";
+import { OwnQuestionsForm } from "@/components/listen/own-questions-form";
 import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
 import { PageLoading } from "@/components/pixel/page-loading";
@@ -34,9 +37,12 @@ import {
   type ListeningPage,
   type ListeningTrack,
 } from "@/server/services/listening";
-import { shownLogoOf } from "@/server/domain/listening-look";
+import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
+import { artistBackdropPath } from "@/server/domain/listening-style";
+import { initialAnswers } from "@/server/domain/own-questions";
 import { lookOfListenToken } from "@/server/services/listening-look";
-import { submitFeedbackAction, submitWillPlayAction } from "./actions";
+import { extrasOfListenToken } from "@/server/services/page-extras";
+import { submitAnswersAction, submitFeedbackAction, submitWillPlayAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen");
@@ -67,9 +73,10 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
-  const [page, look] = await Promise.all([
+  const [page, look, extras] = await Promise.all([
     loadListeningPage(token, requestHeaders),
     lookOfListenToken(token),
+    extrasOfListenToken(token),
   ]);
   if (!page) return <LinkUnavailable />;
   const t = await getTranslations("listen");
@@ -82,8 +89,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
     logo: shownLogoOf(look),
   };
 
+  const backdrop = backdropOf(look, page, token);
+
   return (
     <ListenShell>
+      {backdrop ? <ListenBackdrop {...backdrop} /> : null}
       <ListenVisit sessionId={page.sessionId}>
         {release ? (
           <ReleaseHeading artist={artist} title={release.title} trackCount={page.tracks.length} />
@@ -134,12 +144,47 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             }
           />
         </ListenSection>
+
+        {extras.questions.length > 0 ? (
+          <ListenSection
+            id="own-questions-heading"
+            title={t("ownQuestions.heading")}
+            description={t("ownQuestions.description")}
+          >
+            <OwnQuestionsForm
+              questions={extras.questions}
+              action={submitAnswersAction.bind(null, token)}
+              initial={initialAnswers(extras.questions, extras.answers)}
+              disabled={page.artistPreview}
+            />
+          </ListenSection>
+        ) : null}
       </ListenVisit>
 
       <ArtistAbout page={page} />
+      <MoreFromMeSection links={extras.moreFromMe} artistName={profileName ?? artistName} />
       <ListenFooter token={token} />
     </ListenShell>
   );
+}
+
+/** The picture behind the page, when the look has one and there is a picture to show. */
+function backdropOf(
+  look: SavedLook | null,
+  page: ListeningPage,
+  token: string,
+): { src: string; blur: boolean } | null {
+  const backdrop = look?.style.backdrop;
+  if (backdrop?.kind === "picture") {
+    return { src: artistBackdropPath(backdrop.picture.id), blur: false };
+  }
+  if (backdrop?.kind !== "artwork") return null;
+  const withArtwork = page.tracks.find((track) => track.hasArtwork);
+  if (!withArtwork) return null;
+  const src = page.content.release
+    ? `/l/${token}/artwork?${new URLSearchParams({ track: withArtwork.trackId })}`
+    : `/l/${token}/artwork`;
+  return { src, blur: true };
 }
 
 function trackName({ title, version }: ListeningTrack): string {

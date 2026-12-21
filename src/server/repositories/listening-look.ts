@@ -4,8 +4,11 @@ import { db } from "@/server/db/client";
 import { listeningLook, workspace } from "@/server/db/schema";
 import { isHexColor } from "@/server/domain/color";
 import type { LookColors, LookLogo, SavedLook } from "@/server/domain/listening-look";
+import type { BackdropPicture, HeadingFont, SavedBackdrop } from "@/server/domain/listening-style";
+import type { SavedExtras } from "@/server/domain/page-extras";
+import { storeListeningExtras } from "./listening-extras";
 
-interface LogoFile {
+interface StoredFile {
   storageKey: string;
   contentType: string;
 }
@@ -20,6 +23,11 @@ export async function getListeningLook(workspaceId: string): Promise<SavedLook |
       width: listeningLook.logoWidth,
       height: listeningLook.logoHeight,
       tone: listeningLook.logoTone,
+      font: listeningLook.headingFont,
+      backdrop: listeningLook.backdrop,
+      backdropId: listeningLook.backdropPublicId,
+      backdropWidth: listeningLook.backdropWidth,
+      backdropHeight: listeningLook.backdropHeight,
     })
     .from(listeningLook)
     .where(eq(listeningLook.workspaceId, workspaceId));
@@ -28,11 +36,29 @@ export async function getListeningLook(workspaceId: string): Promise<SavedLook |
   if (!row || !isHexColor(row.accent)) return null;
   const { accent, background, id, width, height, tone } = row;
   const hasLogo = id !== null && width !== null && height !== null && tone !== null;
-  return { accent, background, logo: hasLogo ? { id, width, height, tone } : null };
+  return {
+    accent,
+    background,
+    logo: hasLogo ? { id, width, height, tone } : null,
+    style: { font: row.font, backdrop: backdropOf(row) },
+  };
+}
+
+function backdropOf(row: {
+  backdrop: SavedBackdrop["kind"];
+  backdropId: string | null;
+  backdropWidth: number | null;
+  backdropHeight: number | null;
+}): SavedBackdrop {
+  if (row.backdrop !== "picture") return { kind: row.backdrop };
+  const { backdropId: id, backdropWidth: width, backdropHeight: height } = row;
+  // The database keeps the picture complete; without one the page is plain.
+  if (id === null || width === null || height === null) return { kind: "plain" };
+  return { kind: "picture", picture: { id, width, height } };
 }
 
 /** The logo behind a public URL, looked up by its random id alone, like the picture. */
-export async function findLogo(publicId: string): Promise<LogoFile | null> {
+export async function findLogo(publicId: string): Promise<StoredFile | null> {
   const [row] = await db()
     .select({
       storageKey: listeningLook.logoStorageKey,
@@ -44,12 +70,42 @@ export async function findLogo(publicId: string): Promise<LogoFile | null> {
   return { storageKey: row.storageKey, contentType: row.contentType };
 }
 
-export interface NewLogo extends LookLogo, LogoFile {
+/** The background picture behind a public URL, the same way. */
+export async function findBackdrop(publicId: string): Promise<StoredFile | null> {
+  const [row] = await db()
+    .select({
+      storageKey: listeningLook.backdropStorageKey,
+      contentType: listeningLook.backdropContentType,
+    })
+    .from(listeningLook)
+    .where(eq(listeningLook.backdropPublicId, publicId));
+  if (!row || row.storageKey === null || row.contentType === null) return null;
+  return { storageKey: row.storageKey, contentType: row.contentType };
+}
+
+export interface NewLogo extends LookLogo, StoredFile {
+  sizeBytes: number;
+}
+
+export interface NewBackdrop extends BackdropPicture, StoredFile {
   sizeBytes: number;
 }
 
 /** "keep" leaves the logo as it is, null takes it away, and a new one replaces it. */
 export type LogoChange = "keep" | null | NewLogo;
+
+/** A picture is "keep" (the one saved) or a new one; any other background drops it. */
+export type BackdropChange =
+  { kind: "plain" | "artwork" } | { kind: "picture"; picture: "keep" | NewBackdrop };
+
+export interface LookChanges {
+  colors: LookColors;
+  logo: LogoChange;
+  /** Left out: the font and the background stay as they are. */
+  style?: { font: HeadingFont; backdrop: BackdropChange };
+  /** Left out: the questions and links stay as they are. */
+  extras?: SavedExtras;
+}
 
 const logoColumns = (logo: NewLogo | null) => ({
   logoPublicId: logo?.id ?? null,
@@ -61,16 +117,27 @@ const logoColumns = (logo: NewLogo | null) => ({
   logoTone: logo?.tone ?? null,
 });
 
+const backdropColumns = (picture: NewBackdrop | null) => ({
+  backdropPublicId: picture?.id ?? null,
+  backdropStorageKey: picture?.storageKey ?? null,
+  backdropContentType: picture?.contentType ?? null,
+  backdropSizeBytes: picture?.sizeBytes ?? null,
+  backdropWidth: picture?.width ?? null,
+  backdropHeight: picture?.height ?? null,
+});
+
+export type StoreLookResult =
+  /** Keys of files nothing uses any more, for the caller to delete once this has committed. */
+  { ok: true; unusedKeys: string[] } | { ok: false; error: "not_found" | "no_backdrop" };
+
 /**
- * Saves the colours and the logo together. Returns the key of a file nothing
- * uses any more, for the caller to delete once this has committed; null when
- * the workspace is gone.
+ * Saves the colours, the logo, the style and the extras together. A picture
+ * that is to be kept must be there; nothing is saved when it is not.
  */
 export async function storeListeningLook(
   workspaceId: string,
-  { accent, background }: LookColors,
-  logo: LogoChange,
-): Promise<{ unusedKey: string | null } | null> {
+  { colors: { accent, background }, logo, style, extras }: LookChanges,
+): Promise<StoreLookResult> {
   return db().transaction(async (tx) => {
     // Locking the workspace makes two saves at once take turns.
     const [owner] = await tx
@@ -78,12 +145,38 @@ export async function storeListeningLook(
       .from(workspace)
       .where(eq(workspace.id, workspaceId))
       .for("update");
-    if (!owner) return null;
+    if (!owner) return { ok: false, error: "not_found" };
     const [old] = await tx
-      .select({ storageKey: listeningLook.logoStorageKey })
+      .select({
+        logoKey: listeningLook.logoStorageKey,
+        backdropKey: listeningLook.backdropStorageKey,
+      })
       .from(listeningLook)
       .where(eq(listeningLook.workspaceId, workspaceId));
-    const values = { accent, background, ...(logo === "keep" ? {} : logoColumns(logo)) };
+    const unusedKeys: string[] = [];
+    if (logo !== "keep" && old?.logoKey) unusedKeys.push(old.logoKey);
+
+    let styleValues = {};
+    if (style) {
+      const { backdrop } = style;
+      const keepsPicture = backdrop.kind === "picture" && backdrop.picture === "keep";
+      if (keepsPicture && !old?.backdropKey) return { ok: false, error: "no_backdrop" };
+      if (!keepsPicture && old?.backdropKey) unusedKeys.push(old.backdropKey);
+      const newPicture =
+        backdrop.kind === "picture" && backdrop.picture !== "keep" ? backdrop.picture : null;
+      styleValues = {
+        headingFont: style.font,
+        backdrop: backdrop.kind,
+        ...(keepsPicture ? {} : backdropColumns(newPicture)),
+      };
+    }
+
+    const values = {
+      accent,
+      background,
+      ...(logo === "keep" ? {} : logoColumns(logo)),
+      ...styleValues,
+    };
     await tx
       .insert(listeningLook)
       .values({ workspaceId, ...values })
@@ -91,17 +184,19 @@ export async function storeListeningLook(
         target: listeningLook.workspaceId,
         set: { ...values, updatedAt: new Date() },
       });
-    return { unusedKey: logo === "keep" ? null : (old?.storageKey ?? null) };
+    if (extras) await storeListeningExtras(tx, workspaceId, extras);
+    return { ok: true, unusedKeys };
   });
 }
 
-/** Forgets the look. Returns the logo's file key, or null when there was no look. */
+/** Forgets the look. Returns the keys of its files, or null when there was no look. */
 export async function deleteListeningLook(
   workspaceId: string,
-): Promise<{ unusedKey: string | null } | null> {
+): Promise<{ unusedKeys: string[] } | null> {
   const [row] = await db()
     .delete(listeningLook)
     .where(eq(listeningLook.workspaceId, workspaceId))
-    .returning({ unusedKey: listeningLook.logoStorageKey });
-  return row ?? null;
+    .returning({ logo: listeningLook.logoStorageKey, backdrop: listeningLook.backdropStorageKey });
+  if (!row) return null;
+  return { unusedKeys: [row.logo, row.backdrop].filter((key) => key !== null) };
 }

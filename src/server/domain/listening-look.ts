@@ -9,6 +9,7 @@ import {
   type HexColor,
 } from "./color";
 import { artistLogoPath, logoLimits, LOGO_TONES, type LogoTone } from "./listening-logo";
+import type { SavedStyle } from "./listening-style";
 
 /*
  * The artist's own look for the pages recipients see. The artist makes two
@@ -34,6 +35,8 @@ export interface LookLogo {
 
 export interface SavedLook extends LookColors {
   logo: LookLogo | null;
+  /** The heading font and the background (listening-style.ts), a paid extra of its own. */
+  style: SavedStyle;
 }
 
 /** LinkTrack's own look, as close as one colour on one background comes to it. */

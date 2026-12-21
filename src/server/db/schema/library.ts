@@ -19,6 +19,9 @@ import {
 import type { HexColor } from "../../domain/color";
 import { LOGO_TONES } from "../../domain/listening-logo";
 import { LOOK_BACKGROUNDS } from "../../domain/listening-look";
+import { BACKDROP_KINDS, HEADING_FONTS } from "../../domain/listening-style";
+import type { ReleasedLink } from "../../domain/more-from-me";
+import type { OwnQuestion } from "../../domain/own-questions";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { workspace } from "./workspace";
 
@@ -74,6 +77,8 @@ export const artistPicture = pgTable(
 
 export const lookBackground = pgEnum("look_background", LOOK_BACKGROUNDS);
 export const logoTone = pgEnum("logo_tone", LOGO_TONES);
+export const headingFont = pgEnum("heading_font", HEADING_FONTS);
+export const lookBackdrop = pgEnum("look_backdrop", BACKDROP_KINDS);
 
 /**
  * The artist's own look for their listening pages, one per workspace. It stays
@@ -95,6 +100,16 @@ export const listeningLook = pgTable(
     logoWidth: integer(),
     logoHeight: integer(),
     logoTone: logoTone(),
+    /** A paid extra like the rest of the look (`pageStyle`); "pixel" is LinkTrack's own. */
+    headingFont: headingFont().notNull().default("pixel"),
+    backdrop: lookBackdrop().notNull().default("plain"),
+    /** The own background picture, kept like the logo; there only while `backdrop` is "picture". */
+    backdropPublicId: text(),
+    backdropStorageKey: text(),
+    backdropContentType: text(),
+    backdropSizeBytes: integer(),
+    backdropWidth: integer(),
+    backdropHeight: integer(),
     ...timestamps,
   },
   (table) => [
@@ -113,6 +128,53 @@ export const listeningLook = pgTable(
     check(
       "listening_look_logo_size_check",
       sql`${table.logoSizeBytes} > 0 and ${table.logoWidth} > 0 and ${table.logoHeight} > 0`,
+    ),
+    unique("listening_look_backdrop_public_id_key").on(table.backdropPublicId),
+    unique("listening_look_backdrop_storage_key_key").on(table.backdropStorageKey),
+    check(
+      "listening_look_backdrop_picture_check",
+      sql`num_nonnulls(${table.backdropPublicId}, ${table.backdropStorageKey}, ${table.backdropContentType}, ${table.backdropSizeBytes}, ${table.backdropWidth}, ${table.backdropHeight}) = case when ${table.backdrop} = 'picture' then 6 else 0 end`,
+    ),
+    check(
+      "listening_look_backdrop_content_type_check",
+      sql`${table.backdropContentType} in ('image/webp', 'image/jpeg')`,
+    ),
+    check(
+      "listening_look_backdrop_size_check",
+      sql`${table.backdropSizeBytes} > 0 and ${table.backdropWidth} > 0 and ${table.backdropHeight} > 0`,
+    ),
+  ],
+);
+
+/**
+ * What the artist adds to their listening pages besides the look, one row per
+ * workspace: questions of their own and the "More from me" links. Like the
+ * look, it stays when the plan ends and comes back with the plan. Both lists
+ * are checked with Zod on the way in and again on the way out.
+ */
+export const listeningExtras = pgTable(
+  "listening_extras",
+  {
+    workspaceId: uuid()
+      .primaryKey()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    questions: jsonb().$type<OwnQuestion[]>().notNull().default([]),
+    pressKitUrl: text(),
+    releasedLinks: jsonb().$type<ReleasedLink[]>().notNull().default([]),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "listening_extras_questions_check",
+      sql`jsonb_typeof(${table.questions}) = 'array' and jsonb_array_length(${table.questions}) <= 3`,
+    ),
+    check(
+      "listening_extras_released_links_check",
+      sql`jsonb_typeof(${table.releasedLinks}) = 'array' and jsonb_array_length(${table.releasedLinks}) <= 3`,
+    ),
+    check(
+      "listening_extras_press_kit_url_check",
+      sql`${table.pressKitUrl} ~ '^https://' and char_length(${table.pressKitUrl}) <= 500`,
     ),
   ],
 );

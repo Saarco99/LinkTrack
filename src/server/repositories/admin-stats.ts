@@ -84,7 +84,9 @@ export async function adminOverview(now: Date): Promise<AdminOverview> {
     .select({ total: sql<string>`coalesce(sum(${artistPicture.sizeBytes}), 0)::bigint` })
     .from(artistPicture);
   const [logos] = await db()
-    .select({ total: sql<string>`coalesce(sum(${listeningLook.logoSizeBytes}), 0)::bigint` })
+    .select({
+      total: sql<string>`coalesce(sum(coalesce(${listeningLook.logoSizeBytes}, 0) + coalesce(${listeningLook.backdropSizeBytes}, 0)), 0)::bigint`,
+    })
     .from(listeningLook);
 
   return {

@@ -1816,6 +1816,7 @@
       "downloaded": "Downloaded the track",
       "feedback": "Left feedback",
       "feedbackWithRating": "Left feedback · {rating}/5",
+      "answered": "Answered your questions",
       "replied": "Replied",
       "willPlay": {
         "yes": "They said they will play it",
@@ -2281,6 +2282,11 @@
         "title": "Campaign results",
         "description": "First-party listening and response results for messages LinkTrack marked as sent.",
         "downloadCsv": "Download CSV",
+        "answers": {
+          "heading": "Answers to your questions",
+          "description": "Each answer is shown under the question as it was asked then.",
+          "count": "{count, plural, one {# answer} other {# answers}}"
+        },
         "stages": {
           "sent": "Sent",
           "opened": "Opened the link",
@@ -3231,6 +3237,29 @@
       "downloadsMarked": "Your downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "someDownloadsMarked": "Some of these downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "downloadsLocked": "Rate the release and leave a comment to unlock the downloads."
+    },
+    "ownQuestions": {
+      "heading": "A few more questions",
+      "description": "The artist asks these too. Answer any you like; only the artist sees your answers.",
+      "textHint": "Up to {max} characters.",
+      "submit": "Send answers",
+      "update": "Update answers",
+      "pending": "Sending…",
+      "saved": "Thank you. Your answers were saved.",
+      "errors": {
+        "emptyAnswers": "Answer at least one question before sending.",
+        "tooLong": "This answer is too long.",
+        "invalidChoice": "Choose one of the buttons.",
+        "unavailable": "This link is no longer available, so your answers were not saved.",
+        "preview": "Answers are off while you are signed in to this workspace.",
+        "failed": "Your answers were not saved. Please try again."
+      }
+    },
+    "moreFromMe": {
+      "heading": "More from {artist}",
+      "headingNoName": "More from the artist",
+      "pressKit": "Press kit",
+      "releasedHint": "Released music. Links open in a new tab."
     }
   },
   "player": {

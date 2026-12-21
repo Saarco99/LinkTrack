@@ -21,6 +21,7 @@ import {
   contact,
   downloadMark,
   feedback,
+  feedbackAnswer,
   listenLink,
   listenSession,
   message,
@@ -365,8 +366,8 @@ export async function setContactArchived(
  * Erases a contact and their personal data (ADR-0003 §7), in one transaction:
  * campaign recipients are unlinked and lose their name snapshot, messages lose
  * their address, subject and body, replies lose their snippet, feedback loses
- * its comment and credit, and listening sessions (with their events) and
- * support log entries are deleted. Anonymous counts and message states stay, so campaign totals do
+ * its comment and credit, and answers to the artist's own questions,
+ * listening sessions (with their events) and support log entries are deleted. Anonymous counts and message states stay, so campaign totals do
  * not change. Opt-outs in `suppression` are kept on purpose: keeping the
  * objection is what lets LinkTrack keep honouring it. The audit entry holds
  * no contact data.
@@ -449,6 +450,15 @@ export async function eraseContact(
           })
           .where(
             and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
+          );
+        // Free words about the track, like the comment: nothing of them stays.
+        await tx
+          .delete(feedbackAnswer)
+          .where(
+            and(
+              eq(feedbackAnswer.workspaceId, workspaceId),
+              inArray(feedbackAnswer.listenLinkId, linkIds),
+            ),
           );
         // The anonymous link stays, so its marks would still trace a leaked
         // copy back to this person's download.

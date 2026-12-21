@@ -6,6 +6,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { getDirection } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import { LINKTRACK_PAGE_COLOR } from "@/server/domain/listening-look";
+import { headingFontVariables } from "./heading-fonts";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,6 +31,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         "dark h-full font-sans antialiased",
         GeistSans.variable,
         GeistPixelSquare.variable,
+        headingFontVariables,
       )}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">

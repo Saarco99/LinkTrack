@@ -443,6 +443,15 @@ html:has([data-step-bar]) {
 }
 
 /*
+ * An artist's heading font on their listening pages (domain/listening-style.ts):
+ * the page or the preview sets --heading-font, everywhere else it is unset and
+ * headings keep the pixel font. Outside any layer, so it wins over `font-pixel`.
+ */
+:is(h1, h2, h3).font-pixel {
+  font-family: var(--heading-font, var(--font-geist-pixel-square));
+}
+
+/*
  * Shared track reports print as dark text on white paper, whatever the theme:
  * browsers leave backgrounds out by default, and light text would vanish.
  */

@@ -13,9 +13,14 @@ import {
 } from "@/components/listen/listen-layout";
 import { ListenVisit } from "@/components/listen/listen-visit";
 import { LookPart } from "@/components/listen/look-part";
+import { MoreFromMeSection } from "@/components/listen/more-from-me";
+import { OwnQuestionsForm } from "@/components/listen/own-questions-form";
 import { WillPlay } from "@/components/listen/will-play";
 import { cn } from "@/lib/utils";
 import type { LookColors, ShownLogo } from "@/server/domain/listening-look";
+import type { BackdropKind, HeadingFont } from "@/server/domain/listening-style";
+import type { MoreFromMe } from "@/server/domain/more-from-me";
+import type { OwnQuestion } from "@/server/domain/own-questions";
 
 /** A made-up track: a quiet start, a build, a break and a drop. */
 const PEAKS = Array.from({ length: 400 }, (_, index) => {
@@ -26,6 +31,16 @@ const PEAKS = Array.from({ length: 400 }, (_, index) => {
 });
 const PLAYED = 0.4;
 
+/** What the preview shows besides the colours and the logo. */
+export interface PreviewExtras {
+  font: HeadingFont;
+  backdrop: BackdropKind;
+  /** The picture for a "picture" background: a new one or the one saved. */
+  pictureSrc: string | null;
+  questions: readonly OwnQuestion[];
+  moreFromMe: MoreFromMe;
+}
+
 /**
  * The listening page itself, at the size of a phone: the same parts recipients
  * see, with a made-up track. Nothing in it can be pressed; it only scrolls.
@@ -34,13 +49,16 @@ export function LookPreview({
   look,
   logo,
   artist,
+  extras,
 }: {
   look: LookColors;
   logo: ShownLogo | null;
   artist: { name: string; pictureId: string | null };
+  extras: PreviewExtras;
 }) {
   const t = useTranslations("listen");
   const tPreview = useTranslations("look.preview");
+  const backdrop = extras.backdrop === "plain" ? null : extras.backdrop;
   return (
     <div
       role="group"
@@ -49,7 +67,26 @@ export function LookPreview({
       tabIndex={0}
       className="h-[min(34rem,70svh)] w-full overflow-y-auto overscroll-contain pixel-box border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-160"
     >
-      <LookPart look={look} className="flex min-h-full flex-col">
+      <LookPart
+        look={look}
+        style={{ font: extras.font, backdrop: backdrop !== null }}
+        className="relative isolate flex min-h-full flex-col"
+      >
+        {backdrop === "artwork" ? (
+          // The made-up track has no artwork: blurred colours stand in for it.
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 overflow-hidden bg-linear-to-br from-primary via-background to-success"
+          >
+            <div className="absolute inset-0 bg-background opacity-(--backdrop-tint)" />
+          </div>
+        ) : backdrop === "picture" && extras.pictureSrc ? (
+          <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a blob or same-origin file */}
+            <img src={extras.pictureSrc} alt="" className="size-full object-cover" />
+            <div className="absolute inset-0 bg-background opacity-(--backdrop-tint)" />
+          </div>
+        ) : null}
         <div inert className="flex flex-1 flex-col">
           <ListenShell as="div">
             <ListenVisit sessionId="preview">
@@ -81,7 +118,24 @@ export function LookPreview({
               >
                 <FeedbackForm action={keep} initial={{ rating: "5" }} disabled={false} />
               </ListenSection>
+              {extras.questions.length > 0 ? (
+                <ListenSection
+                  id="preview-own-questions"
+                  title={t("ownQuestions.heading")}
+                  description={t("ownQuestions.description")}
+                >
+                  <OwnQuestionsForm
+                    // Typing a question draws the form again with its new words.
+                    key={JSON.stringify(extras.questions)}
+                    questions={extras.questions}
+                    action={keep}
+                    initial={{}}
+                    disabled={false}
+                  />
+                </ListenSection>
+              ) : null}
             </ListenVisit>
+            <MoreFromMeSection links={extras.moreFromMe} artistName={artist.name} />
             <ListenFooter token="preview" />
           </ListenShell>
         </div>

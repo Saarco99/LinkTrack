@@ -1,16 +1,30 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
-import { isPictureId } from "@/server/domain/artist-picture";
+import {
+  isPictureId,
+  PICTURE_CONTENT_TYPES,
+  PICTURE_EXTENSIONS,
+} from "@/server/domain/artist-picture";
 import { isLogoSize, LOGO_CONTENT_TYPES, logoLimits } from "@/server/domain/listening-logo";
 import type { LookInput, SavedLook } from "@/server/domain/listening-look";
-import { cleanLogo } from "@/server/domain/picture-container";
+import {
+  backdropLimits,
+  isBackdropSize,
+  shownStyleOf,
+  type StyleInput,
+} from "@/server/domain/listening-style";
+import { benefitsUsedBy, EMPTY_EXTRAS, type SavedExtras } from "@/server/domain/page-extras";
+import { cleanLogo, cleanPicture } from "@/server/domain/picture-container";
 import {
   deleteListeningLook,
+  findBackdrop,
   findLogo,
   getListeningLook,
   storeListeningLook,
+  type BackdropChange,
   type LogoChange,
+  type NewBackdrop,
   type NewLogo,
 } from "@/server/repositories/listening-look";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
@@ -22,7 +36,8 @@ import { openReportLink } from "./track-report";
 /**
  * The look recipients see now: the saved one while the plan includes it, else
  * null, which is LinkTrack's own. The plan is checked on every page, so a plan
- * that ends or starts counts at once, and nothing saved is ever deleted.
+ * that ends or starts counts at once, and nothing saved is ever deleted. The
+ * font and the background are a benefit of their own, checked the same way.
  */
 export async function shownLook(
   workspaceId: string,
@@ -31,7 +46,11 @@ export async function shownLook(
 ): Promise<SavedLook | null> {
   const look = await getListeningLook(workspaceId);
   if (!look) return null;
-  return (await hasBenefit(workspaceId, "ownLook", now, plansOn)) ? look : null;
+  const [ownLook, pageStyle] = await Promise.all([
+    hasBenefit(workspaceId, "ownLook", now, plansOn),
+    hasBenefit(workspaceId, "pageStyle", now, plansOn),
+  ]);
+  return ownLook ? { ...look, style: shownStyleOf(look.style, pageStyle) } : null;
 }
 
 /*
@@ -78,48 +97,121 @@ async function keepLogo(
   };
 }
 
-export type SaveLookResult =
-  { ok: true } | { ok: false; error: "plan_needed" | "logo_invalid" | "not_found" };
+/**
+ * Keeps the background picture the artist's browser shrank and re-encoded,
+ * checked the same way as the logo: by its bytes and its size in pixels.
+ */
+async function keepBackdrop(workspaceId: string, file: Blob): Promise<NewBackdrop | null> {
+  const picture = cleanPicture(new Uint8Array(await file.arrayBuffer()));
+  if (!picture || !isBackdropSize(picture)) return null;
+  const written = await writeUpload(new Blob([new Uint8Array(picture.bytes)]).stream(), {
+    maxBytes: backdropLimits.maxBytes,
+    keyFor: () => newStorageKey(workspaceId, PICTURE_EXTENSIONS[picture.format]),
+  });
+  if (!written.ok) return null;
+  return {
+    id: randomBytes(16).toString("base64url"),
+    width: picture.width,
+    height: picture.height,
+    storageKey: written.key,
+    contentType: PICTURE_CONTENT_TYPES[picture.format],
+    sizeBytes: written.sizeBytes,
+  };
+}
 
-/** Saves colours and logo together, for a plan that includes it. */
+export type SaveLookResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error: "plan_needed" | "logo_invalid" | "backdrop_invalid" | "not_found";
+    };
+
+/** What one save of the Look page carries. Left out: the style or extras stay as they are. */
+export type LookSave = LookInput & { style?: StyleInput; extras?: SavedExtras };
+
+/**
+ * Saves colours, logo, style and extras together, for a plan that includes
+ * everything that is used. Otherwise nothing at all is saved.
+ */
 export async function saveListeningLook(
   workspaceId: string,
-  input: LookInput,
+  input: LookSave,
   now?: Date,
   plansOn?: boolean,
 ): Promise<SaveLookResult> {
-  if (!(await hasBenefit(workspaceId, "ownLook", now, plansOn))) {
-    return { ok: false, error: "plan_needed" };
-  }
+  const used = benefitsUsedBy(
+    {
+      font: input.style?.headingFont ?? "pixel",
+      backdrop: input.style?.backdrop ?? "plain",
+    },
+    input.extras ?? EMPTY_EXTRAS,
+  );
+  const included = await Promise.all(
+    used.map((benefit) => hasBenefit(workspaceId, benefit, now, plansOn)),
+  );
+  if (included.includes(false)) return { ok: false, error: "plan_needed" };
+
+  const newKeys: string[] = [];
+  const dropNew = () => Promise.all(newKeys.map(removeImageFile));
   let logo: LogoChange = input.logoChange === "remove" ? null : "keep";
   if (input.logoChange === "replace") {
     const kept = input.logo ? await keepLogo(workspaceId, input.logo, input.logoTone) : null;
     if (!kept) return { ok: false, error: "logo_invalid" };
     logo = kept;
+    newKeys.push(kept.storageKey);
   }
-  const newKey = logo !== null && logo !== "keep" ? logo.storageKey : null;
+  let backdrop: BackdropChange | null = null;
+  if (input.style) {
+    const { backdrop: kind, backdropChange, backdropPicture } = input.style;
+    if (kind !== "picture") backdrop = { kind };
+    else if (backdropChange === "keep") backdrop = { kind, picture: "keep" };
+    else {
+      const kept = backdropPicture ? await keepBackdrop(workspaceId, backdropPicture) : null;
+      if (!kept) {
+        await dropNew();
+        return { ok: false, error: "backdrop_invalid" };
+      }
+      backdrop = { kind, picture: kept };
+      newKeys.push(kept.storageKey);
+    }
+  }
+
   let saved: Awaited<ReturnType<typeof storeListeningLook>>;
   try {
-    saved = await storeListeningLook(workspaceId, input, logo);
+    saved = await storeListeningLook(workspaceId, {
+      colors: input,
+      logo,
+      ...(input.style && backdrop ? { style: { font: input.style.headingFont, backdrop } } : {}),
+      ...(input.extras ? { extras: input.extras } : {}),
+    });
   } catch (error) {
-    if (newKey !== null) await removeImageFile(newKey);
+    await dropNew();
     throw error;
   }
-  if (!saved) {
-    if (newKey !== null) await removeImageFile(newKey);
-    return { ok: false, error: "not_found" };
+  if (!saved.ok) {
+    await dropNew();
+    return { ok: false, error: saved.error === "no_backdrop" ? "backdrop_invalid" : saved.error };
   }
-  if (saved.unusedKey !== null) await removeImageFile(saved.unusedKey);
+  await Promise.all(saved.unusedKeys.map(removeImageFile));
   return { ok: true };
 }
 
-/** Back to the LinkTrack look. Open to every plan: it only takes something away. */
+/**
+ * Back to the LinkTrack look: colours, logo, font and background. Open to
+ * every plan: it only takes something away. Questions and links are not part
+ * of the look and stay.
+ */
 export async function removeListeningLook(workspaceId: string): Promise<void> {
   const removed = await deleteListeningLook(workspaceId);
-  if (removed && removed.unusedKey !== null) await removeImageFile(removed.unusedKey);
+  if (removed) await Promise.all(removed.unusedKeys.map(removeImageFile));
 }
 
 /** The logo for its public URL. */
 export async function artistLogoResponse(publicId: string): Promise<Response> {
   return publicImageResponse(isPictureId(publicId) ? await findLogo(publicId) : null);
+}
+
+/** The background picture for its public URL. */
+export async function artistBackdropResponse(publicId: string): Promise<Response> {
+  return publicImageResponse(isPictureId(publicId) ? await findBackdrop(publicId) : null);
 }
