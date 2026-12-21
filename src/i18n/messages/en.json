@@ -1531,7 +1531,7 @@
     },
     "font": {
       "heading": "Heading font",
-      "hint": "For the titles on your listening pages. The text stays easy to read.",
+      "hint": "For the titles on your listening pages. Other words keep the usual font.",
       "sample": "Night Drive",
       "names": {
         "pixel": "Pixel (LinkTrack)",
@@ -1543,7 +1543,7 @@
     },
     "backdrop": {
       "heading": "Page background",
-      "hint": "A layer in your page colour lies over the picture, so every word stays easy to read.",
+      "hint": "A layer in your page colour lies over the picture, so all words stay readable.",
       "kinds": {
         "plain": "Just the colour",
         "artwork": "The track's artwork, blurred",
@@ -1570,7 +1570,7 @@
     "questions": {
       "heading": "Your own questions",
       "hint": "Up to 3 questions, shown under the usual feedback. The usual questions stay as they are. Answers show in your campaign results, the CSV and each contact's page.",
-      "label": "Question {number}",
+      "label": "Question {number} and its answers",
       "text": "Question {number}",
       "kind": "How people answer",
       "kinds": {

@@ -401,6 +401,7 @@ export function LookEditor({
           disabled={busy}
           onChange={(next) => {
             edit();
+            setExtrasErrors({});
             setQuestions(next);
           }}
         />
@@ -411,6 +412,7 @@ export function LookEditor({
           disabled={busy}
           onChange={(next) => {
             edit();
+            setExtrasErrors({});
             setLinks(next);
           }}
         />

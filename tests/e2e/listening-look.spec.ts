@@ -243,7 +243,7 @@ test("an artist on Pro gives their pages a look, recipients see it, and it goes 
   expect(await backgroundOf(recipient.page)).toMatch(LINKTRACK_BACKGROUND);
   await expect(recipient.page.getByRole("img", { name: "Nova Lights logo" })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText(/Your own look comes back when you are on Pro again/)).toBeVisible();
+  await expect(page.getByText(/They come back when you are on Pro again/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Ice" })).toHaveAttribute("aria-pressed", "true");
 
   await query(`update workspace_plan_grant set ends_at = null where workspace_id = $1`, [
