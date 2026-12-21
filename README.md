@@ -4,7 +4,7 @@ Send unreleased music to hand-picked DJs, producers and labels from your own ema
 
 LinkTrack is built for independent artists who want personal outreach without losing track of their music, contacts or responses. Every message stays a draft until you approve it. The project is in early development; the license and public repository are not finalized.
 
-**CI:** [GitHub Actions workflow](.github/workflows/ci.yml). A live status badge will be added when the repository is published; see [open questions](docs/OPEN_QUESTIONS.md).
+**CI:** [GitHub Actions workflow](.github/workflows/ci.yml). A live status badge will be added when the repository is published.
 
 ## What works today
 
@@ -138,4 +138,4 @@ See [FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md) for proposed work. It is a candida
 
 ## Documentation
 
-Start at the [documentation index](docs/README.md). The separate programs in the Docker image, the fonts, icons and lists inside the app, and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). The project does not yet have a LICENSE file; the maintainer's license decision is tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+Start at the [documentation index](docs/README.md). The separate programs in the Docker image, the fonts, icons and lists inside the app, and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). LinkTrack is licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only): you may use, change and share it, and if you run a changed version as a service for others, you must offer them its source code.

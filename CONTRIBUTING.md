@@ -77,7 +77,7 @@ The data model is described in [ADR-0003](docs/adr/0003-data-model.md). In short
 
 ## Dependencies
 
-New dependencies need a reason in the PR description. Prefer well-maintained, permissively licensed packages that are compatible with the project's eventual license. The maintainer's license decision is open; see [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md). pnpm blocks install scripts unless they are allowed in `pnpm-workspace.yaml`, and refuses versions published in the last 24 hours. Do not weaken either setting without explaining why in the PR.
+New dependencies need a reason in the PR description. Prefer well-maintained, permissively licensed packages that are compatible with the project's license, AGPL-3.0-only. pnpm blocks install scripts unless they are allowed in `pnpm-workspace.yaml`, and refuses versions published in the last 24 hours. Do not weaken either setting without explaining why in the PR.
 
 ## Commits and pull requests
 
@@ -89,4 +89,4 @@ New dependencies need a reason in the PR description. Prefer well-maintained, pe
 
 ## License
 
-The maintainer has not finalized the project license, and there is no `LICENSE` file yet. See [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md); do not treat the earlier AGPL-3.0-only draft as a final decision.
+LinkTrack is licensed under [AGPL-3.0-only](LICENSE). By contributing, you agree that your contribution is licensed under the same terms.

@@ -4,7 +4,7 @@ LinkTrack handles unreleased music, private listening links, mail credentials an
 
 ## Reporting a vulnerability
 
-**Do not open a public issue.** Once the repository is published, report privately through its **Security** tab using **Report a vulnerability**. This creates a private advisory that only the maintainers can see. A private reporting contact for the pre-publication period still needs to be chosen; see [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md).
+**Do not open a public issue.** Email **security@linktrack.app**, or report privately through the repository's **Security** tab using **Report a vulnerability**, which creates a private advisory that only the maintainers can see.
 
 Please include:
 
