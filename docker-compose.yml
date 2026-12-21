@@ -24,6 +24,12 @@ x-google-env: &google-env
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   GMAIL_CONNECT_ENABLED: ${GMAIL_CONNECT_ENABLED:-false}
 
+x-soundcloud-env: &soundcloud-env
+  # "Connect SoundCloud" (docs/DEPLOY.md, section 5b): the web app signs
+  # artists in at SoundCloud, the worker runs the checks.
+  SOUNDCLOUD_CLIENT_ID: ${SOUNDCLOUD_CLIENT_ID:-}
+  SOUNDCLOUD_CLIENT_SECRET: ${SOUNDCLOUD_CLIENT_SECRET:-}
+
 # The instance mailer. The web app sends account emails (address
 # confirmation, password reset), the worker sends opt-in daily digests; the
 # migrate step needs neither, so it does not get the mailbox password.
@@ -71,8 +77,9 @@ services:
     image: linktrack-web:local
     restart: unless-stopped
     environment:
-      # Google: "Continue with Google" and "Connect Gmail" (both optional).
-      <<: [*app-env, *system-mail-env, *google-env]
+      # Google: "Continue with Google" and "Connect Gmail"; SoundCloud: "Connect
+      # SoundCloud" (all optional).
+      <<: [*app-env, *system-mail-env, *google-env, *soundcloud-env]
       UPLOADS_DIR: /app/data/uploads
       # Selling plans through Polar (optional); only the web app talks to it.
       POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
@@ -102,7 +109,7 @@ services:
     image: linktrack-worker:local
     restart: unless-stopped
     environment:
-      <<: [*app-env, *system-mail-env, *google-env]
+      <<: [*app-env, *system-mail-env, *google-env, *soundcloud-env]
       # The worker makes the lighter MP3 copies of uploaded WAV files.
       UPLOADS_DIR: /app/data/uploads
       # Where it asks whether the web app answers, to email the site admins

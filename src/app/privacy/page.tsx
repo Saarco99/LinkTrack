@@ -8,6 +8,7 @@ import { LegalPage } from "@/components/legal/legal-page";
 import { env } from "@/lib/env";
 import { getPublishedLegalPage } from "@/server/repositories/legal-pages";
 import { marksAreOn } from "@/server/services/marked-downloads";
+import { soundCloudEnabled } from "@/server/services/soundcloud-connect";
 
 // Waits for the database, so a published page never flashes the built-in text.
 export const instant = false;
@@ -24,6 +25,7 @@ const SECTIONS = [
   "recipients",
   "marks",
   "email",
+  "soundcloud",
   "noThirdParties",
   "keeping",
 ] as const;
@@ -43,7 +45,10 @@ export default async function PrivacyPolicyPage() {
 async function BuiltInPrivacyPolicy() {
   const t = await getTranslations("privacyPolicy");
   const marks = await marksAreOn();
-  const sections = marks ? SECTIONS : SECTIONS.filter((section) => section !== "marks");
+  const soundcloud = soundCloudEnabled();
+  const sections = SECTIONS.filter(
+    (section) => (section !== "marks" || marks) && (section !== "soundcloud" || soundcloud),
+  );
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">
       <Link href="/" className="self-start">

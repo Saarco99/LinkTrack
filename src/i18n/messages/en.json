@@ -341,6 +341,18 @@
           "Replies show on Home, in Sent and in the contact’s timeline, and follow-up drafts skip people who replied."
         ]
       },
+      "soundcloud": {
+        "title": "See your contacts on SoundCloud",
+        "intro": "Connect your SoundCloud account to see which of your contacts follow you, or liked, reposted or commented on your tracks there. It only reads; LinkTrack never posts, likes, follows or sends messages on SoundCloud.",
+        "steps": [
+          "Open Settings, then Profile, and choose Connect SoundCloud. SoundCloud asks you to sign in and allow LinkTrack.",
+          "LinkTrack checks right away, and again when you choose Check now (once every 15 minutes).",
+          "For a contact to be found, their SoundCloud profile link must be saved on the contact. For a track, its SoundCloud link must be saved on the track.",
+          "A contact’s page and a track’s page show what LinkTrack found in a box called On SoundCloud. These are SoundCloud’s numbers, so they are never counted as plays.",
+          "Results last for your sign-in only: they are deleted when you sign out or after 12 hours. Check again to see them.",
+          "Disconnect SoundCloud deletes everything LinkTrack fetched from SoundCloud."
+        ]
+      },
       "leaks": {
         "title": "Find out whose copy leaked",
         "intro": "Every WAV or MP3 downloaded from a listening page carries a mark you can’t hear. It is different for each person’s link. If your unreleased track turns up online, you can see whose copy it was.",
@@ -3325,6 +3337,10 @@
       "heading": "Email",
       "body": "Your promos leave from your own email account, with the server details you enter. Your mail password is stored encrypted and is never shown again."
     },
+    "soundcloud": {
+      "heading": "Connect SoundCloud",
+      "body": "If you connect your SoundCloud account, LinkTrack signs in with SoundCloud’s own page and keeps the access it gives, encrypted. It reads your followers and the likes, reposts and comments on your tracks there, and keeps only which of your own contacts are among them and the totals, never other people’s names or the text of comments. Those results last for your sign-in only and are deleted when you sign out or after 12 hours. Disconnect deletes the access and everything LinkTrack fetched. SoundCloud’s own terms and privacy policy also apply."
+    },
     "noThirdParties": {
       "heading": "No selling, no ads, no trackers",
       "body": "LinkTrack does not sell or share your data, shows no ads, and uses no third-party analytics or trackers."
@@ -3982,7 +3998,7 @@
     "notices": {
       "connected": "SoundCloud is connected. LinkTrack is checking it now.",
       "disconnected": "SoundCloud is disconnected, and everything LinkTrack read is deleted.",
-      "not_ended": "Disconnected and deleted here, but SoundCloud could not be reached to end the access. Remove LinkTrack under Settings, Apps on soundcloud.com.",
+      "not_ended": "Disconnected and deleted here, but SoundCloud could not be reached to end the access. Remove LinkTrack from the connected apps in your SoundCloud settings.",
       "off": "Connect SoundCloud is not available on this site.",
       "cancelled": "You stopped on SoundCloud's page, so nothing was connected.",
       "expired": "That took too long or was started in another browser. Try Connect SoundCloud again.",

@@ -77,6 +77,10 @@ describe("help texts use the labels on the screen", () => {
     [sections.leaks, nav.leaks],
     [sections.leaks, tracks.findLeak],
     [sections.plan, nav.plan],
+    [sections.soundcloud, messages.soundcloud.connect],
+    [sections.soundcloud, messages.soundcloud.checkNow],
+    [sections.soundcloud, messages.soundcloud.signal.heading],
+    [sections.soundcloud, messages.soundcloud.disconnect.button],
   ])("guide part %#: %s", (section, label) => {
     expect(textOf(section)).toContain(plain(label));
   });

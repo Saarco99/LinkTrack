@@ -117,6 +117,9 @@ BACKUP_KEEP_DAYS=14
 # GOOGLE_CLIENT_SECRET=
 # "Connect Gmail" in Email settings (docs/DEPLOY.md, section 5a):
 # GMAIL_CONNECT_ENABLED=false
+# "Connect SoundCloud" in Settings, Profile (docs/DEPLOY.md, section 5b):
+# SOUNDCLOUD_CLIENT_ID=
+# SOUNDCLOUD_CLIENT_SECRET=
 ENV
   owner="$(stat -c %U "$REPO_DIR")"
   chown "$owner" "$REPO_DIR/.env"

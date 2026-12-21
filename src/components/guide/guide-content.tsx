@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { messageList } from "@/lib/message-list";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
+import { soundCloudEnabled } from "@/server/services/soundcloud-connect";
 import { Steps } from "./email-setup-help";
 
 /** The order a new artist goes through LinkTrack, first sign-up to first reply. */
@@ -28,6 +29,7 @@ const SECTIONS = [
   "heatMap",
   "support",
   "replies",
+  "soundcloud",
   "leaks",
   "optOuts",
   "emailSettings",
@@ -52,7 +54,7 @@ function anchor(section: (typeof SECTIONS)[number]): string {
  * The user manual. One copy, shown signed out at /guide and inside the app at
  * /help, so the two never drift apart. The last part reuses the inbox
  * placement help that the email settings link to. The parts about the
- * leak finder and the Plan page are there only on servers that have them.
+ * leak finder, Connect SoundCloud and the Plan page are there only on servers that have them.
  */
 export async function GuideContent({
   emailHelpHref,
@@ -65,8 +67,12 @@ export async function GuideContent({
   await connection();
   const marks = await marksAreOn();
   const plans = plansEnabled();
+  const soundcloud = soundCloudEnabled();
   const sections = SECTIONS.filter(
-    (section) => (section !== "leaks" || marks) && (section !== "plan" || plans),
+    (section) =>
+      (section !== "leaks" || marks) &&
+      (section !== "plan" || plans) &&
+      (section !== "soundcloud" || soundcloud),
   );
   const contents = [
     ...sections.map((section) => ({ id: anchor(section), title: t(`sections.${section}.title`) })),

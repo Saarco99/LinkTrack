@@ -172,6 +172,76 @@ yours, answer it from there, and see if it becomes Replied.
 Turning `GMAIL_CONNECT_ENABLED` off hides the button; already connected
 accounts keep sending as long as the Google client is set.
 
+## 5b. Connect SoundCloud (optional, free, needs SoundCloud Artist Pro)
+
+Lets artists see which of **their own contacts** follow them on SoundCloud, or
+liked, reposted or commented on their tracks there. LinkTrack only reads, through
+SoundCloud's official API; it never posts, likes, follows or sends messages. It
+cannot show who played a track: nobody can, through SoundCloud's API.
+
+You need one "app key" from SoundCloud for the whole server. SoundCloud gives
+keys only to accounts with an **Artist Pro** plan (checked 2026-12-20,
+developers.soundcloud.com/docs/api/register-app).
+
+1. Sign in to soundcloud.com with your Artist Pro account and open
+   **https://soundcloud.com/you/apps**. Choose to register a new app.
+2. Fill in:
+   - **Name:** the name of your site, for example "Promo desk". It must
+     **not** contain the word "SoundCloud" (their rule).
+   - **Website:** your address, for example `https://promo.yourname.com`.
+   - **Redirect URI:** `https://your-address/api/soundcloud/callback`, with
+     your own address. It must match exactly, `https://` included.
+   - **Description:** for example "Shows an artist which of their contacts
+     follow them or liked their tracks. Read only."
+3. Accept SoundCloud's API terms and save. SoundCloud shows a **Client ID** and
+   a **Client Secret**. Keep the secret private, like a password.
+
+   Another way, if you are comfortable with a terminal: SoundCloud's own helper
+   registers the app from your computer, signed in through your browser:
+   `curl -fsSL https://raw.githubusercontent.com/soundcloud/api/master/scripts/sc-api-auth.mjs | node --input-type=module - --remote --name "Promo desk" --website https://your-address --description "Read only"`.
+   Its `update-redirect --redirect-uri https://your-address/api/soundcloud/callback`
+   command changes the redirect URI later.
+4. On the server, add both to `.env`:
+
+   ```
+   SOUNDCLOUD_CLIENT_ID=the-client-id
+   SOUNDCLOUD_CLIENT_SECRET=the-client-secret
+   ```
+
+   and run `sudo ./scripts/server/update.sh`. The **Connect SoundCloud** box then
+   shows under Settings → Profile, the guide explains it, and the built-in
+   privacy page gets a paragraph about it.
+5. Try it with your own account: Connect SoundCloud, wait a minute, then open
+   a contact whose SoundCloud profile is saved.
+
+**What SoundCloud's terms ask of you, the person who runs the server**
+(developers.soundcloud.com/docs/api/terms-of-use, read 2026-12-20):
+
+- **A privacy policy that covers it.** The built-in privacy page does. If you
+  published your own under Admin → Legal pages, add a paragraph like the
+  built-in one.
+- **No charge for it.** Connect SoundCloud must stay on every plan, the free
+  one included, because the terms forbid selling what SoundCloud already shows
+  for free.
+- **No history.** SoundCloud allows only "session-based caching", so results
+  last for the artist's sign-in and at most 12 hours. Do not change that
+  without SoundCloud's written permission.
+- **Never feed it to AI**, and never use it to send promos nobody asked for.
+- **A data breach** that touches SoundCloud data must be reported to
+  SoundCloud within 24 hours.
+- **The SoundCloud logo** that LinkTrack shows is SoundCloud's own, unaltered.
+
+**One key, one budget.** SoundCloud limits each app, not each artist: about
+100 requests a minute and, for likes, about 500 lists a day. LinkTrack checks
+one artist at a time, one request a second, and stops at SoundCloud's limits;
+an artist then sees "SoundCloud asked LinkTrack to slow down" and can check
+again later. With many artists on one server, checks may wait for each other.
+
+If an artist removes LinkTrack from their SoundCloud settings, the box says
+the access ended and everything fetched is deleted. Removing both values from
+`.env` hides the box; connections stay in the database, unused, until the
+artist disconnects or you remove the key from SoundCloud.
+
 ## Change the web address
 
 To move a running site, for example from a free test address to your own domain:
@@ -182,6 +252,8 @@ To move a running site, for example from a free test address to your own domain:
 2. If you use Google sign-in, add the new address next to the old one in
    Google Cloud: the authorized domain, the JavaScript origin and the redirect
    URI (section 5).
+   If you use Connect SoundCloud, change its redirect URI at SoundCloud too
+   (section 5b); SoundCloud keeps one per app.
 3. On the server:
 
    ```bash
