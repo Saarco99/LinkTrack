@@ -9,6 +9,7 @@ import { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
+import { TrackSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { formatDuration } from "@/server/domain/tracks";
@@ -62,7 +63,7 @@ async function TrackDetail({
   params,
   searchParams,
 }: Pick<PageProps<"/tracks/[trackId]">, "params" | "searchParams">) {
-  const [{ trackId }, query, { membership }, t] = await Promise.all([
+  const [{ trackId }, query, { membership, sessionId }, t] = await Promise.all([
     params,
     searchParams,
     requireMember(),
@@ -177,6 +178,11 @@ async function TrackDetail({
           </div>
         </section>
       ) : null}
+
+      <TrackSoundCloudSignals
+        scope={{ workspaceId: membership.workspaceId, sessionId, now }}
+        trackId={track.id}
+      />
 
       <section aria-labelledby="send-heading" className="flex flex-col gap-3">
         <h2 id="send-heading" className="font-pixel text-xl">

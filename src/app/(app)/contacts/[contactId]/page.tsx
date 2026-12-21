@@ -2,9 +2,11 @@ import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { z } from "zod";
 import { ContactAvatar } from "@/components/contact-avatar";
+import { ContactSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -60,7 +62,7 @@ async function ContactDetail({
   params,
   searchParams,
 }: Pick<PageProps<"/contacts/[contactId]">, "params" | "searchParams">) {
-  const [{ contactId }, query, { membership }, t, format] = await Promise.all([
+  const [{ contactId }, query, { membership, sessionId }, t, format] = await Promise.all([
     params,
     searchParams,
     requireMember(),
@@ -75,6 +77,9 @@ async function ContactDetail({
   ]);
   if (!contact) notFound();
   const archived = contact.archivedAt !== null;
+  // "Now" for the SoundCloud results, which last 12 hours.
+  await io();
+  const now = new Date();
 
   return (
     <>
@@ -125,6 +130,13 @@ async function ContactDetail({
       ) : null}
       <ListeningSummary warmth={warmth.get(contact.id) ?? NO_WARMTH} />
       <ContactTimeline items={timeline} />
+      {contact.isSample ? null : (
+        <ContactSoundCloudSignals
+          scope={{ workspaceId: membership.workspaceId, sessionId, now }}
+          contactId={contact.id}
+          profileUrl={contact.soundcloudUrl}
+        />
+      )}
       {/* Read-only: a real person typed over a sample one would go with the sample data. */}
       {contact.isSample ? null : (
         <>

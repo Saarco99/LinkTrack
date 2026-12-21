@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
+import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
@@ -7,8 +8,9 @@ import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { PictureEditor } from "./picture-editor";
 import { ProfileForm } from "./profile-form";
+import { SoundCloudSection } from "./soundcloud-section";
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: PageProps<"/settings/profile">) {
   const t = await getTranslations();
   return (
     <>
@@ -17,14 +19,19 @@ export default async function ProfilePage() {
         <p className="text-muted-foreground">{t("profile.description")}</p>
       </div>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
-        <ProfileContent />
+        <ProfileContent searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function ProfileContent() {
-  const { user, membership } = await requireMember();
+async function ProfileContent({
+  searchParams,
+}: Pick<PageProps<"/settings/profile">, "searchParams">) {
+  const [{ user, membership, sessionId }, query] = await Promise.all([
+    requireMember(),
+    searchParams,
+  ]);
   const [profile, pictureId] = await Promise.all([
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
@@ -32,6 +39,8 @@ async function ProfileContent() {
   const links = profile?.links ?? {};
   // Until the profile is saved, the account name is the best guess.
   const displayName = profile?.displayName ?? user.name;
+  // "Now" for the SoundCloud results, which last 12 hours.
+  await io();
   return (
     <>
       <PictureEditor name={displayName} pictureId={pictureId} />
@@ -47,6 +56,12 @@ async function ProfileContent() {
           bandcamp: links.bandcamp ?? "",
           website: links.website ?? "",
         }}
+      />
+      <SoundCloudSection
+        workspaceId={membership.workspaceId}
+        sessionId={sessionId}
+        outcome={query.soundcloud}
+        now={new Date()}
       />
     </>
   );

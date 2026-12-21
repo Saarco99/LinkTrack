@@ -3946,5 +3946,74 @@
   "ticketEmail": {
     "subject": "Your LinkTrack problem report has an answer",
     "body": "Hi {name},\n\nthere is an answer to the problem you reported. Read it in LinkTrack:\n\n{url}\n\nThanks for telling us."
+  },
+  "soundcloud": {
+    "heading": "SoundCloud",
+    "intro": "See which of your contacts follow you on SoundCloud, or liked, reposted or commented on your tracks in LinkTrack.",
+    "reads": "When you connect, LinkTrack reads your SoundCloud profile, your followers, and who liked, reposted or commented on your tracks that are in LinkTrack. It keeps only what is about your own contacts, and only while you're signed in, for 12 hours at most. Everyone else is just a number.",
+    "never": "It only reads. It never posts, likes, follows or sends messages, and it can't see who played a private link: your listening pages do that.",
+    "privacy": "Privacy policy",
+    "connect": "Connect SoundCloud",
+    "connecting": "Opening SoundCloud…",
+    "connectedAs": "Connected as {name}",
+    "revoked": "SoundCloud no longer lets LinkTrack read your account, so everything it had read is deleted. Connect again to see it.",
+    "status": {
+      "none": "Nothing checked since you signed in.",
+      "waiting": "Checking SoundCloud… This takes about a minute.",
+      "done": "Checked {time}: {following, plural, =0 {none of your contacts follow you} one {# contact follows you} other {# contacts follow you}}, and {onTracks, plural, =0 {none liked, reposted or commented on your tracks} one {# liked, reposted or commented on your tracks} other {# liked, reposted or commented on your tracks}}.",
+      "failed": "The last check did not work."
+    },
+    "problems": {
+      "rate_limited": "SoundCloud asked LinkTrack to slow down. Try again in an hour.",
+      "unreachable": "SoundCloud could not be reached. Try again later.",
+      "refused": "SoundCloud did not accept the request. If it happens again, report a problem.",
+      "too_long": "You have more followers or tracks than one check reads, so some may be missing."
+    },
+    "partial": "Some results may be missing: {reason}",
+    "checkNow": "Check now",
+    "checking": "Starting…",
+    "checkAgainAt": "You can check again at {time}.",
+    "keptFor": "Results are deleted when you sign out, or after 12 hours.",
+    "disconnect": {
+      "button": "Disconnect SoundCloud",
+      "working": "Disconnecting…",
+      "hint": "LinkTrack deletes everything it read and asks SoundCloud to end its access."
+    },
+    "notices": {
+      "connected": "SoundCloud is connected. LinkTrack is checking it now.",
+      "disconnected": "SoundCloud is disconnected, and everything LinkTrack read is deleted.",
+      "not_ended": "Disconnected and deleted here, but SoundCloud could not be reached to end the access. Remove LinkTrack under Settings, Apps on soundcloud.com.",
+      "off": "Connect SoundCloud is not available on this site.",
+      "cancelled": "You stopped on SoundCloud's page, so nothing was connected.",
+      "expired": "That took too long or was started in another browser. Try Connect SoundCloud again.",
+      "mismatch": "That answer from SoundCloud did not match this sign-in. Try Connect SoundCloud again.",
+      "failed": "SoundCloud could not be connected. Try again in a minute."
+    },
+    "errors": {
+      "off": "Connect SoundCloud is not available on this site.",
+      "notConnected": "Connect SoundCloud first."
+    },
+    "signal": {
+      "heading": "On SoundCloud",
+      "notChecked": "Not checked since you signed in.",
+      "checkLink": "Check SoundCloud",
+      "follows": "Follows you",
+      "liked": "Liked {track}",
+      "reposted": "Reposted {track}",
+      "commented": "Commented on {track}",
+      "nothing": "Nothing found: they don't follow you, and haven't liked, reposted or commented on your tracks in LinkTrack.",
+      "honest": "From SoundCloud, checked {time}. Not counted as plays, opens or replies.",
+      "credit": "SoundCloud"
+    },
+    "track": {
+      "totals": "{likes, plural, one {# like} other {# likes}} · {reposts, plural, one {# repost} other {# reposts}} · {comments, plural, one {# comment} other {# comments}}",
+      "likedBy": "Liked by",
+      "repostedBy": "Reposted by",
+      "commentedBy": "Commented by",
+      "others": "{count, plural, =0 {} one {and # other} other {and # others}}",
+      "noContacts": "None of your contacts liked, reposted or commented on it.",
+      "gone": "SoundCloud no longer finds this track. Check its SoundCloud link below.",
+      "not_yours": "This SoundCloud track is on another account, so LinkTrack can't see who liked it."
+    }
   }
 }
