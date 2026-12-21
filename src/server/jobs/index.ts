@@ -5,6 +5,9 @@ import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
 import { clearStreamCopyFailures } from "@/server/repositories/track-audio";
 import { fillContactPictures } from "@/server/services/contact-pictures";
+import { purgeExpiredSoundCloudChecks } from "@/server/repositories/soundcloud";
+import { runNextSoundCloudCheck } from "@/server/services/soundcloud-check";
+import { soundCloudClient } from "@/server/services/soundcloud-connect";
 import { sendDailyDigests } from "@/server/services/daily-digest";
 import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
@@ -17,6 +20,11 @@ import {
   CONTACT_PICTURE_SCHEDULE,
   runContactPictureSweep,
 } from "./contact-pictures";
+import {
+  SOUNDCLOUD_CHECK_QUEUE,
+  SOUNDCLOUD_CHECK_SCHEDULE,
+  runSoundCloudCheckSweep,
+} from "./soundcloud-checks";
 import {
   DAILY_DIGEST_QUEUE,
   DAILY_DIGEST_QUEUE_OPTIONS,
@@ -104,7 +112,23 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     });
   });
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);
+  await registerSoundCloudJob(boss, deps.logger);
   await registerStreamCopyJob(boss, deps.logger);
+}
+
+async function registerSoundCloudJob(boss: PgBoss, logger: Logger): Promise<void> {
+  // Results are deleted on time even when the app's key was removed since.
+  const client = soundCloudClient();
+  await boss.createQueue(SOUNDCLOUD_CHECK_QUEUE, { policy: "stately" });
+  await boss.schedule(SOUNDCLOUD_CHECK_QUEUE, SOUNDCLOUD_CHECK_SCHEDULE, {});
+  await boss.work(SOUNDCLOUD_CHECK_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runSoundCloudCheckSweep({
+      purge: () => purgeExpiredSoundCloudChecks(),
+      runNext: () => (client === null ? Promise.resolve(null) : runNextSoundCloudCheck({ client })),
+      logger: logger.child({ job: SOUNDCLOUD_CHECK_QUEUE, jobId: job.id }),
+    });
+  });
 }
 
 async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void> {

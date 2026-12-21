@@ -105,21 +105,21 @@ describe("tokens", () => {
     }
   });
 
-  it("counts an already invalid token as disconnected", async () => {
+  it("tells an ended access from a token that no longer works", async () => {
     const { client, calls } = fakeSoundCloud([
       new Response(null, { status: 204 }),
       json(401, {}),
       json(500, {}),
       new TypeError("fetch failed"),
     ]);
-    expect(await disconnectAtSoundCloud(client, "a")).toBe(true);
+    expect(await disconnectAtSoundCloud(client, "a")).toBe("ended");
     expect(calls[0]).toMatchObject({
       url: "https://api.soundcloud.com/disconnect",
       init: { method: "POST", headers: { Authorization: "OAuth a" } },
     });
-    expect(await disconnectAtSoundCloud(client, "a")).toBe(true);
-    expect(await disconnectAtSoundCloud(client, "a")).toBe(false);
-    expect(await disconnectAtSoundCloud(client, "a")).toBe(false);
+    expect(await disconnectAtSoundCloud(client, "a")).toBe("unauthorized");
+    expect(await disconnectAtSoundCloud(client, "a")).toBe("failed");
+    expect(await disconnectAtSoundCloud(client, "a")).toBe("failed");
   });
 });
 

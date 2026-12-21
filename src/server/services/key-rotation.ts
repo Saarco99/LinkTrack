@@ -15,6 +15,7 @@ import {
   auditLog,
   billingConnection,
   channelAccount,
+  soundcloudConnection,
   suppression,
   trackAsset,
   watermarkKey,
@@ -205,6 +206,47 @@ export async function rotateEncryptionKey(
           and(eq(channelAccount.id, row.id), eq(channelAccount.credentialsEncrypted, row.value)),
         )
         .returning({ id: channelAccount.id });
+      return updated.length > 0 ? "reEncrypted" : "skipped";
+    },
+  });
+
+  // Connect SoundCloud's tokens. The workspace is the row's key.
+  await rotateRows({
+    tally,
+    batchSize,
+    nextBatch: async (afterId) =>
+      (
+        await database
+          .select({
+            id: soundcloudConnection.workspaceId,
+            value: soundcloudConnection.tokensEncrypted,
+          })
+          .from(soundcloudConnection)
+          .where(
+            and(
+              gt(soundcloudConnection.workspaceId, afterId),
+              sql`not starts_with(${soundcloudConnection.tokensEncrypted}, ${prefix})`,
+            ),
+          )
+          .orderBy(asc(soundcloudConnection.workspaceId))
+          .limit(batchSize)
+      ).flatMap((row) =>
+        row.value === null ? [] : [{ ...row, value: row.value, workspaceId: row.id }],
+      ),
+    rotate: async (row) => {
+      const updated = await database
+        .update(soundcloudConnection)
+        .set({
+          tokensEncrypted: reEncrypt("credentials", row.value),
+          updatedAt: sql`${soundcloudConnection.updatedAt}`,
+        })
+        .where(
+          and(
+            eq(soundcloudConnection.workspaceId, row.id),
+            eq(soundcloudConnection.tokensEncrypted, row.value),
+          ),
+        )
+        .returning({ id: soundcloudConnection.workspaceId });
       return updated.length > 0 ? "reEncrypted" : "skipped";
     },
   });

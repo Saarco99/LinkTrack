@@ -67,6 +67,17 @@ export function soundCloudIdOf(
   return match?.[1] === kind ? (match[2] ?? null) : null;
 }
 
+/**
+ * The `s-…` token of a private track link, so the API can be asked for that
+ * track. It goes only to SoundCloud, which issued it.
+ */
+export function secretTokenOf(trackUrl: string): string | null {
+  const url = URL.parse(trackUrl);
+  if (url === null || !/^(www\.|m\.)?soundcloud\.com$/.test(url.hostname)) return null;
+  const secret = url.pathname.split("/").filter(Boolean)[2];
+  return secret !== undefined && /^s-[A-Za-z0-9]{1,100}$/.test(secret) ? secret : null;
+}
+
 const PUBLIC_TRACK_PATH = /^\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/;
 
 /**

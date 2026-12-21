@@ -6,6 +6,7 @@ import {
   othersCount,
   pauseBeforeNextRequest,
   pauseAfterRateLimit,
+  secretTokenOf,
   soundCloudIdOf,
   sourceOfTrack,
 } from "./soundcloud-signals";
@@ -65,6 +66,17 @@ describe("soundCloudIdOf", () => {
     expect(soundCloudIdOf("soundcloud:users:42", "tracks")).toBeNull();
     expect(soundCloudIdOf("soundcloud:tracks:42/../me", "tracks")).toBeNull();
     expect(soundCloudIdOf(undefined, "tracks")).toBeNull();
+  });
+});
+
+describe("secretTokenOf", () => {
+  it("reads the token of a private link", () => {
+    expect(secretTokenOf("https://soundcloud.com/nova-lights/demo/s-aBc123")).toBe("s-aBc123");
+  });
+  it("finds none in a public link or on another site", () => {
+    expect(secretTokenOf("https://soundcloud.com/nova-lights/demo")).toBeNull();
+    expect(secretTokenOf("https://example.com/nova-lights/demo/s-aBc123")).toBeNull();
+    expect(secretTokenOf("https://soundcloud.com/nova-lights/demo/s-a&b")).toBeNull();
   });
 });
 

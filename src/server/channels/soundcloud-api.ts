@@ -159,13 +159,13 @@ export function refreshSoundCloudTokens(
 }
 
 /**
- * Ends LinkTrack's access at SoundCloud. True when SoundCloud confirmed, or
- * said the token was already invalid.
+ * Ends LinkTrack's access at SoundCloud. `unauthorized`: this access token is
+ * no longer valid (it may only have run out), so a fresh one must ask again.
  */
 export async function disconnectAtSoundCloud(
   client: SoundCloudClient,
   accessToken: string,
-): Promise<boolean> {
+): Promise<"ended" | "unauthorized" | "failed"> {
   try {
     const response = await client.fetch(`${client.endpoints.api}/disconnect`, {
       method: "POST",
@@ -173,9 +173,10 @@ export async function disconnectAtSoundCloud(
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    return response.ok || response.status === 401;
+    if (response.ok) return "ended";
+    return response.status === 401 ? "unauthorized" : "failed";
   } catch {
-    return false;
+    return "failed";
   }
 }
 
