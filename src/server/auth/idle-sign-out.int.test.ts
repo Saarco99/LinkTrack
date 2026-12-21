@@ -1,10 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { getAuth } from "@/server/auth/auth";
+import type { Auth } from "@/server/auth/auth";
 import { SESSION_IDLE_SECONDS } from "@/server/auth/constants";
 import { db } from "@/server/db/client";
 import { session, user } from "@/server/db/schema";
+
+// An open instance without a mailer, for this file only, so sign-up gives a
+// session at once whatever other files left in the database.
+Object.assign(process.env, { ALLOW_SIGNUP: "true" });
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith("SYSTEM_SMTP_") || name === "SYSTEM_MAIL_FROM") delete process.env[name];
+}
+const globalForAuth = globalThis as unknown as { linktrackAuth?: Auth };
+delete globalForAuth.linktrackAuth;
+const { getAuth } = await import("@/server/auth/auth");
 
 vi.setConfig({ testTimeout: 30_000 });
 
