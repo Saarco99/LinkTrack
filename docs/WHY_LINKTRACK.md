@@ -62,6 +62,7 @@ This protects your reputation with the people who matter most to your career.
 - A guided Gmail, iCloud or Yahoo setup.
 - A waveform player for your WAV and MP3 files.
 - Your own colours and logo on your listening pages.
+- A heading font and background picture of your choice, up to 3 questions of your own, and a "More from me" part with your press kit and released tracks (Pro and Max).
 - Fill in a track from its SoundCloud link.
 - A message editor with coloured tags and a live preview of what each person gets.
 - Message templates, and a Copy button that starts a new campaign from an old one.

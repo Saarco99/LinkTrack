@@ -25,6 +25,15 @@ changes are to settings in zita-resampler's `Makefile`: it is built for every
 machine of the same kind instead of only the one it is built on, and with its
 ARM code on ARM machines.
 
+## Fonts
+
+The heading fonts an artist can pick for their listening pages (Geist Serif,
+Geist Mono and Geist Pixel Circle, next to the app's own Geist Sans and Geist
+Pixel Square) come from the `geist` package (version in `pnpm-lock.yaml`) under
+the SIL Open Font License 1.1 (`node_modules/geist/LICENSE.txt`). They are
+built into the app and served from the server's own address; no page asks a
+font service for anything.
+
 Building the image for your own server needs nothing more. If you give the
 built image to others, these licences ask you to offer them the sources too.
 
