@@ -3996,7 +3996,7 @@
       "hint": "LinkTrack deletes everything it read and asks SoundCloud to end its access."
     },
     "notices": {
-      "connected": "SoundCloud is connected. LinkTrack is checking it now.",
+      "connected": "SoundCloud is connected.",
       "disconnected": "SoundCloud is disconnected, and everything LinkTrack read is deleted.",
       "not_ended": "Disconnected and deleted here, but SoundCloud could not be reached to end the access. Remove LinkTrack from the connected apps in your SoundCloud settings.",
       "off": "Connect SoundCloud is not available on this site.",

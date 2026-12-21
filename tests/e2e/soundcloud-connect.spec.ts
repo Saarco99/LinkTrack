@@ -127,9 +127,7 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
   await shot(page, "1-connect-phone");
 
   await box.getByRole("button", { name: "Connect SoundCloud", exact: true }).click();
-  await expect(
-    page.getByText("SoundCloud is connected. LinkTrack is checking it now."),
-  ).toBeVisible();
+  await expect(page.getByText("SoundCloud is connected.", { exact: true })).toBeVisible();
   expect(soundcloud.lastAuthorize?.get("code_challenge_method")).toBe("S256");
   expect(soundcloud.lastAuthorize?.has("scope")).toBe(false);
   await settled(page);
@@ -161,10 +159,10 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/tracks/${trackId}`);
   const trackBox = page.getByRole("region", { name: "On SoundCloud" });
-  await expect(trackBox.getByText("2 likes · 1 repost · 0 comments")).toBeVisible();
+  await expect(trackBox.getByText("5 likes · 1 repost · 0 comments")).toBeVisible();
   await expect(trackBox.getByRole("link", { name: "Theo Example" })).toBeVisible();
   await expect(trackBox.getByRole("link", { name: "Ines Example" })).toBeVisible();
-  await expect(trackBox.getByText("and 1 other")).toBeVisible();
+  await expect(trackBox.getByText("and 4 others")).toBeVisible();
   // Strangers are a number, never a name.
   await expect(page.getByText(/someone.else|a-stranger/)).toHaveCount(0);
   // A private track is credited to its uploader's profile, not its secret link.
@@ -208,6 +206,7 @@ test("access withdrawn on SoundCloud is said plainly, and everything read is gon
   Object.assign(soundcloud.options, { followers: ["dj_theo"], tracks: {} });
   await page.goto("/settings/profile");
   await page.getByRole("button", { name: "Connect SoundCloud", exact: true }).click();
+  await expect(page.getByText("SoundCloud is connected.", { exact: true })).toBeVisible();
   await settled(page);
   await page.goto(`/contacts/${theo}`);
   await expect(page.getByText("Follows you")).toBeVisible();

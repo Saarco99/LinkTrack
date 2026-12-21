@@ -33,6 +33,11 @@ import {
   release,
   releaseTrack,
   reply,
+  session,
+  soundcloudCheck,
+  soundcloudConnection,
+  soundcloudSignal,
+  soundcloudTrackResult,
   supportEntry,
   supportTicket,
   suppression,
@@ -326,6 +331,7 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(workspacePlanGrant)
     .values({ workspaceId, plan: "pro", note: "Beta tester" });
+  await createSoundCloudFacts(workspaceId, ownerId, { trackId, contactId });
   return {
     ownerId,
     trackId,
@@ -338,6 +344,60 @@ export async function createFullTree(workspaceId: string) {
     linkId,
     sessionId,
   };
+}
+
+/** A connected SoundCloud account and one finished check, for the owner's sign-in session. */
+async function createSoundCloudFacts(
+  workspaceId: string,
+  userId: string,
+  { trackId, contactId }: { trackId: string; contactId: string },
+) {
+  const database = db();
+  const now = new Date();
+  const authSessionId = one(
+    await database
+      .insert(session)
+      .values({ userId, token: randomUUID(), expiresAt: new Date(now.getTime() + 86_400_000) })
+      .returning({ id: session.id }),
+  ).id;
+  await database.insert(soundcloudConnection).values({
+    workspaceId,
+    accountUrn: "soundcloud:users:1001",
+    username: "Nova Lights",
+    profileUrl: "https://soundcloud.com/nova-lights",
+    tokensEncrypted: encrypt(
+      "credentials",
+      JSON.stringify({ accessToken: "fixture-access", refreshToken: "fixture-refresh" }),
+    ),
+    accessExpiresAt: new Date(now.getTime() + 3_600_000),
+  });
+  const checkId = one(
+    await database
+      .insert(soundcloudCheck)
+      .values({
+        workspaceId,
+        sessionId: authSessionId,
+        state: "done",
+        requestedAt: now,
+        checkedAt: now,
+        expiresAt: new Date(now.getTime() + 12 * 3_600_000),
+        followers: 40,
+      })
+      .returning({ id: soundcloudCheck.id }),
+  ).id;
+  await database.insert(soundcloudTrackResult).values({
+    workspaceId,
+    checkId,
+    trackId,
+    state: "ok",
+    likes: 3,
+    reposts: 0,
+    comments: 0,
+    sourceUrl: "https://soundcloud.com/nova-lights",
+  });
+  await database
+    .insert(soundcloudSignal)
+    .values({ workspaceId, checkId, contactId, trackId, kind: "liked" });
 }
 
 export async function expectPgError(promise: Promise<unknown>, code: string) {
