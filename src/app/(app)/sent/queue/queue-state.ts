@@ -23,6 +23,8 @@ export interface QueueItemStatus {
   copiedText: string | null;
   /** False when the clipboard refused and the artist has to copy the text themselves. */
   clipboardWorked: boolean;
+  /** Their profile or inbox was opened in a new tab right after the copy. */
+  opened: boolean;
   error: QueueItemError | null;
 }
 
@@ -39,12 +41,18 @@ export type QueueAction =
   | { type: "previous" }
   | { type: "focus"; id: string }
   | { type: "started"; id: string; busy: NonNullable<QueueItemStatus["busy"]> }
-  | { type: "copied"; id: string; text: string; clipboardWorked: boolean }
+  | { type: "copied"; id: string; text: string; clipboardWorked: boolean; opened?: boolean }
   | { type: "failed"; id: string; error: QueueItemError }
   /** Sent or removed: it leaves the list and the next message gets focus. */
   | { type: "done"; id: string };
 
-const IDLE: QueueItemStatus = { busy: null, copiedText: null, clipboardWorked: true, error: null };
+const IDLE: QueueItemStatus = {
+  busy: null,
+  copiedText: null,
+  clipboardWorked: true,
+  opened: false,
+  error: null,
+};
 
 /** Errors after which the message is no longer on the server's list. */
 const GONE: ReadonlySet<QueueItemError> = new Set([
@@ -93,6 +101,7 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
         busy: null,
         copiedText: action.text,
         clipboardWorked: action.clipboardWorked,
+        opened: action.opened ?? false,
         error: null,
       });
     case "failed":

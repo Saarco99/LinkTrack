@@ -29,8 +29,22 @@ describe("queueReducer", () => {
       busy: null,
       copiedText: "Hi",
       clipboardWorked: false,
+      opened: false,
       error: null,
     });
+  });
+
+  it("records that their profile was opened after the copy, until the next copy", () => {
+    let state = queueReducer(start(), {
+      type: "copied",
+      id: "a",
+      text: "Hi",
+      clipboardWorked: true,
+      opened: true,
+    });
+    expect(state.statuses.a?.opened).toBe(true);
+    state = queueReducer(state, { type: "copied", id: "a", text: "Hi", clipboardWorked: true });
+    expect(state.statuses.a?.opened).toBe(false);
   });
 
   it("keeps a failure on its message and clears it on the next try", () => {
@@ -38,7 +52,13 @@ describe("queueReducer", () => {
     expect(state.statuses.b?.error).toBe("not_copied");
     expect(
       isGone(
-        state.statuses.b ?? { busy: null, copiedText: null, clipboardWorked: true, error: null },
+        state.statuses.b ?? {
+          busy: null,
+          copiedText: null,
+          clipboardWorked: true,
+          opened: false,
+          error: null,
+        },
       ),
     ).toBe(false);
     state = queueReducer(state, { type: "started", id: "b", busy: "send" });

@@ -33,10 +33,29 @@ export interface QueueItemView {
   notContactable: NotContactableReason | null;
 }
 
-async function writeClipboard(text: string): Promise<boolean> {
+/**
+ * Starts the clipboard write in the same tick as the click, with the text
+ * still on its way from the server: Safari refuses a write that begins after
+ * an await, because by then the click no longer counts as the artist's own.
+ */
+async function writeClipboard(text: Promise<string>): Promise<boolean> {
+  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+  if (!clipboard) {
+    await text.catch(() => undefined);
+    return false;
+  }
+  if (typeof ClipboardItem !== "undefined" && clipboard.write) {
+    try {
+      const blob = text.then((value) => new Blob([value], { type: "text/plain" }));
+      await clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      return true;
+    } catch {
+      // Some browsers take only a ready text here: try the plain write below.
+    }
+  }
   try {
-    if (!navigator.clipboard?.writeText) return false;
-    await navigator.clipboard.writeText(text);
+    if (!clipboard.writeText) return false;
+    await clipboard.writeText(await text);
     return true;
   } catch {
     // Refused (no permission, an insecure page, an old browser): the text is
@@ -75,10 +94,11 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
   const [announcement, setAnnouncement] = useState("");
   const itemRefs = useRef(new Map<string, HTMLElement>());
   const copiedRefs = useRef(new Map<string, HTMLTextAreaElement>());
+  const sentRefs = useRef(new Map<string, HTMLButtonElement>());
   const emptyRef = useRef<HTMLDivElement>(null);
   // Focus moves only after the artist acts, never on page load. Handlers set
   // the request; the effect after the next render carries it out.
-  const focusRequest = useRef<"item" | "copied" | null>(null);
+  const focusRequest = useRef<"item" | "copied" | "sent" | null>(null);
 
   const byId = new Map(items.map((item) => [item.messageId, item]));
   const currentId = state.order[state.current] ?? null;
@@ -89,6 +109,9 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     focusRequest.current = null;
     if (currentId === null) {
       emptyRef.current?.focus();
+    } else if (request === "sent") {
+      // Waiting for the artist's return from the other tab: Enter marks it sent.
+      sentRefs.current.get(currentId)?.focus();
     } else if (request === "copied") {
       const field = copiedRefs.current.get(currentId);
       field?.focus();
@@ -110,24 +133,40 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     setAnnouncement(t(`errors.${error}`));
   };
 
-  const copy = async (item: QueueItemView) => {
+  const open = (item: QueueItemView) => {
+    if (!item.profileUrl) return;
+    window.open(item.profileUrl, "_blank", "noopener,noreferrer");
+  };
+
+  /**
+   * Copies the message with its private link. With `andOpen`, a copy that
+   * reached the clipboard also opens their profile or inbox, so pasting there
+   * is the next step; a copy the artist must make by hand opens nothing yet.
+   */
+  const copy = async (item: QueueItemView, andOpen: boolean) => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
     dispatch({ type: "started", id: item.messageId, busy: "copy" });
-    const result = await copyAssistedMessageAction(item.messageId).catch(() => null);
+    const request = copyAssistedMessageAction(item.messageId).catch(() => null);
+    const clipboard = writeClipboard(
+      request.then((result) => (result?.ok ? result.text : Promise.reject(new Error("no text")))),
+    );
+    const result = await request;
     if (result === null) return fail(item.messageId, "unexpected");
     if (!result.ok) return fail(item.messageId, result.error);
-    const clipboardWorked = await writeClipboard(result.text);
-    dispatch({ type: "copied", id: item.messageId, text: result.text, clipboardWorked });
+    const clipboardWorked = await clipboard;
+    const opened = clipboardWorked && andOpen && item.profileUrl !== null;
+    dispatch({ type: "copied", id: item.messageId, text: result.text, clipboardWorked, opened });
+    if (opened) {
+      open(item);
+      focusRequest.current = "sent";
+      setAnnouncement(t(`announce.copiedAndOpened.${item.channel}`, { name: item.name }));
+      return;
+    }
     setAnnouncement(
       clipboardWorked ? t("announce.copied", { name: item.name }) : t("copyManually"),
     );
     if (!clipboardWorked) focusRequest.current = "copied";
-  };
-
-  const open = (item: QueueItemView) => {
-    if (!item.profileUrl) return;
-    window.open(item.profileUrl, "_blank", "noopener,noreferrer");
   };
 
   const finish = async (item: QueueItemView, how: "send" | "remove") => {
@@ -153,7 +192,7 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     if (!item) return;
     switch (shortcut) {
       case "copy":
-        return void copy(item);
+        return void copy(item, true);
       case "open":
         return open(item);
       case "sent":
@@ -245,7 +284,11 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
                       if (element) copiedRefs.current.set(id, element);
                       else copiedRefs.current.delete(id);
                     }}
-                    onCopy={() => void copy(item)}
+                    sentRef={(element) => {
+                      if (element) sentRefs.current.set(id, element);
+                      else sentRefs.current.delete(id);
+                    }}
+                    onCopy={(andOpen) => void copy(item, andOpen)}
                     onSent={() => void finish(item, "send")}
                     onRemove={() => void finish(item, "remove")}
                     onSkip={() => navigate("next")}
@@ -266,6 +309,7 @@ function QueueItem({
   position,
   itemRef,
   copiedRef,
+  sentRef,
   onCopy,
   onSent,
   onRemove,
@@ -276,7 +320,8 @@ function QueueItem({
   position: { current: number; total: number };
   itemRef: (element: HTMLElement | null) => void;
   copiedRef: (element: HTMLTextAreaElement | null) => void;
-  onCopy: () => void;
+  sentRef: (element: HTMLButtonElement | null) => void;
+  onCopy: (andOpen: boolean) => void;
   onSent: () => void;
   onRemove: () => void;
   onSkip: () => void;
@@ -318,7 +363,11 @@ function QueueItem({
       {status.copiedText !== null ? (
         <div className="flex flex-col gap-2">
           <p className={cn("text-sm", status.clipboardWorked ? "text-success" : "text-signal")}>
-            {status.clipboardWorked ? t(`copied.${item.channel}`) : t("copyManually")}
+            {!status.clipboardWorked
+              ? t("copyManually")
+              : status.opened
+                ? t(`copiedAndOpened.${item.channel}`)
+                : t(`copied.${item.channel}`)}
           </p>
           <label htmlFor={copiedId} className="text-sm font-medium">
             {t("copiedLabel")}
@@ -343,28 +392,50 @@ function QueueItem({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={onCopy} disabled={blocked || busy} aria-keyshortcuts="C">
-          {status.busy === "copy" ? t("copying") : t("copy")}
+        <Button
+          type="button"
+          onClick={() => onCopy(true)}
+          disabled={blocked || busy}
+          pending={status.busy === "copy"}
+          aria-keyshortcuts="C"
+        >
+          {status.busy === "copy"
+            ? t("copying")
+            : item.profileUrl
+              ? t(`copyAndOpen.${item.channel}`)
+              : t("copy")}
+          {item.profileUrl ? <span className="sr-only"> {t("opensInNewTab")}</span> : null}
           <Key>C</Key>
         </Button>
         {item.profileUrl ? (
-          <a
-            href={item.profileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-keyshortcuts="O"
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            {t(`open.${item.channel}`)}
-            <span className="sr-only"> {t("opensInNewTab")}</span>
-            <Key>O</Key>
-          </a>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onCopy(false)}
+              disabled={blocked || busy}
+            >
+              {t("copyOnly")}
+            </Button>
+            <a
+              href={item.profileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-keyshortcuts="O"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t(`open.${item.channel}`)}
+              <span className="sr-only"> {t("opensInNewTab")}</span>
+              <Key>O</Key>
+            </a>
+          </>
         ) : (
           <span className="text-sm text-muted-foreground">{t(`noProfile.${item.channel}`)}</span>
         )}
         <Button
+          ref={sentRef}
           type="button"
-          variant="secondary"
+          variant={status.opened ? "default" : "secondary"}
           onClick={onSent}
           disabled={blocked || busy}
           aria-keyshortcuts="S"

@@ -910,7 +910,7 @@
   },
   "queue": {
     "title": "Send by hand",
-    "intro": "SoundCloud and Trackstack don't let apps send messages for you, so you send these yourself. For each person: copy the message, open their profile, paste it there and send it, then mark it as sent here.",
+    "intro": "SoundCloud and Trackstack don't let apps send messages for you, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and mark it as sent.",
     "forCampaign": "Showing only {campaign}.",
     "showAll": "Show everything waiting",
     "backToCampaign": "Back to the campaign",
@@ -919,7 +919,7 @@
     "allDone": "All done. Nothing left to send by hand.",
     "backToSent": "Back to Sent",
     "count": "{count, plural, one {# message to send} other {# messages to send}}",
-    "keysHint": "Keys: <key>C</key> copy · <key>O</key> open profile · <key>S</key> mark as sent · <key>J</key> next · <key>K</key> back",
+    "keysHint": "Keys: <key>C</key> copy & open · <key>O</key> open only · <key>S</key> mark as sent · <key>J</key> next · <key>K</key> back",
     "listLabel": "Messages to send by hand",
     "position": "{current, number} of {total, number}",
     "followUp": "Follow-up",
@@ -927,10 +927,19 @@
     "linkOnCopy": "Their private link is added when you copy the message.",
     "copiedBefore": "You copied this before. Copying again gives a fresh link; the old one keeps working.",
     "copy": "Copy message",
+    "copyAndOpen": {
+      "soundcloud": "Copy & open SoundCloud",
+      "trackstack": "Copy & open Trackstack"
+    },
+    "copyOnly": "Copy only",
     "copying": "Copying…",
     "copied": {
       "soundcloud": "Copied. Paste it in a SoundCloud message to them.",
       "trackstack": "Copied. Paste it in their Trackstack inbox."
+    },
+    "copiedAndOpened": {
+      "soundcloud": "Copied, and their SoundCloud profile opened in a new tab. Start a message to them there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to mark it as sent.",
+      "trackstack": "Copied, and their Trackstack inbox opened in a new tab. Paste the message there (⌘V or Ctrl+V) and send it. Then come back and press Enter to mark it as sent."
     },
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
     "copiedLabel": "The message to send, with their private link",
@@ -967,7 +976,11 @@
     "announce": {
       "copied": "Message for {name} copied.",
       "sent": "{name} marked as sent. {count, plural, =0 {Nothing left.} one {# left.} other {# left.}}",
-      "removed": "{name} removed from the list. {count, plural, =0 {Nothing left.} one {# left.} other {# left.}}"
+      "removed": "{name} removed from the list. {count, plural, =0 {Nothing left.} one {# left.} other {# left.}}",
+      "copiedAndOpened": {
+        "soundcloud": "Message for {name} copied. Their SoundCloud profile opened in a new tab.",
+        "trackstack": "Message for {name} copied. Their Trackstack inbox opened in a new tab."
+      }
     }
   },
   "security": {

@@ -182,36 +182,42 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   await expect(copied).toHaveValue(/\/l\/[A-Za-z0-9_-]{22}\n/);
   await expect(item).toContainText("Copying didn't work here.");
 
-  // With the clipboard, the copy lands there.
+  // With the clipboard, C copies and opens their profile in a new tab
+  // (answered locally), and Mark as sent waits for Enter on the way back.
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.route("https://soundcloud.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Profile</title>" }),
+  );
+  const opened: string[] = [];
+  context.on("page", (tab) => opened.push(tab.url()));
   await page.reload();
   await expect(item).toContainText("You copied this before.");
+  await expect(item.getByRole("link", { name: /Open SoundCloud profile/ })).toHaveAttribute(
+    "href",
+    maraProfile,
+  );
   // The reloaded page shows before its keys work: a press that early is
   // lost, so press until one lands. Each copy only gives a fresh link.
   await expect(async () => {
     await page.keyboard.press("c");
-    await expect(item).toContainText("Copied. Paste it in a SoundCloud message to them.", {
+    await expect(item).toContainText("Copied, and their SoundCloud profile opened in a new tab.", {
       timeout: 1_000,
     });
   }).toPass();
+  await expect.poll(() => opened.length).toBe(1);
+  const popup = context.pages().find((tab) => tab !== page);
+  await popup?.waitForLoadState();
+  expect(popup?.url()).toBe(maraProfile);
+  await popup?.close();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(clipboard).toMatch(/\/l\/[A-Za-z0-9_-]{22}\n/);
   expect(clipboard).toMatch(/Not for you\? Let me know here:\n.*\/l\/[A-Za-z0-9_-]{22}\/opt-out/);
   await expect(
     page.getByRole("status").filter({ hasText: `Message for ${mara} copied.` }),
   ).toBeAttached();
+  await expect(item.getByRole("button", { name: "Mark as sent" })).toBeFocused();
 
-  // Open profile: a new tab on the contact's SoundCloud page, answered locally.
-  await context.route("https://soundcloud.com/**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Profile</title>" }),
-  );
-  const popupPromise = page.waitForEvent("popup");
-  await item.getByRole("link", { name: /Open SoundCloud profile/ }).click();
-  const popup = await popupPromise;
-  expect(popup.url()).toBe(maraProfile);
-  await popup.close();
-
-  await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
   await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
   expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toContain(
     "All done.",
