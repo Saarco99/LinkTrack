@@ -9,6 +9,8 @@ import {
   ACCOUNT_SUSPENDED_CODE,
   AUTH_COOKIE_PREFIX,
   DISPOSABLE_EMAIL_CODE,
+  SESSION_IDLE_SECONDS,
+  SESSION_REFRESH_SECONDS,
   SIGNUP_CLOSED_CODE,
 } from "@/server/auth/constants";
 import {
@@ -153,6 +155,12 @@ function createAuth() {
     // No data leaves the instance (PROJECT_CONTEXT §7). Better Auth's telemetry is
     // already off by default; this makes the choice explicit.
     telemetry: { enabled: false },
+    // A device left signed in is a way in for whoever finds it: a sign-in
+    // that goes a day without use ends, and using the app keeps it going.
+    session: {
+      expiresIn: SESSION_IDLE_SECONDS,
+      updateAge: SESSION_REFRESH_SECONDS,
+    },
     databaseHooks: {
       session: {
         create: {
