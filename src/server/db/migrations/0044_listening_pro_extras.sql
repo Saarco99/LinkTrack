@@ -20,11 +20,13 @@ CREATE TABLE "feedback_answer" (
 	"question_id" uuid NOT NULL,
 	"question_text" text NOT NULL,
 	"question_kind" "question_kind" NOT NULL,
+	"position" smallint NOT NULL,
 	"answer" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "feedback_answer_link_question_key" UNIQUE("listen_link_id","question_id"),
-	CONSTRAINT "feedback_answer_length_check" CHECK (char_length("feedback_answer"."answer") between 1 and 300 and char_length("feedback_answer"."question_text") between 1 and 200)
+	CONSTRAINT "feedback_answer_length_check" CHECK (char_length("feedback_answer"."answer") between 1 and 300 and char_length("feedback_answer"."question_text") between 1 and 200),
+	CONSTRAINT "feedback_answer_position_check" CHECK ("feedback_answer"."position" between 0 and 2)
 );
 --> statement-breakpoint
 ALTER TABLE "listening_look" ADD COLUMN "heading_font" "heading_font" DEFAULT 'pixel' NOT NULL;--> statement-breakpoint

@@ -342,6 +342,8 @@ export const feedbackAnswer = pgTable(
     questionId: uuid().notNull(),
     questionText: text().notNull(),
     questionKind: questionKind().notNull(),
+    /** The question's place on the page when answered (0–2), for the report's column order. */
+    position: smallint().notNull(),
     answer: text().notNull(),
     ...timestamps,
   },
@@ -356,6 +358,7 @@ export const feedbackAnswer = pgTable(
       "feedback_answer_length_check",
       sql`char_length(${table.answer}) between 1 and 300 and char_length(${table.questionText}) between 1 and 200`,
     ),
+    check("feedback_answer_position_check", sql`${table.position} between 0 and 2`),
   ],
 );
 

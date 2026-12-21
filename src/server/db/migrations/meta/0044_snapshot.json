@@ -1,5 +1,5 @@
 {
-  "id": "344b617d-ec8a-44ca-a230-a29bb0ac346e",
+  "id": "f0d2750d-f6c2-49d3-8411-7e15530cc9bd",
   "prevId": "f4cd204e-6fb4-4f81-a11e-ac3a0c7c0d30",
   "version": "7",
   "dialect": "postgresql",
@@ -4411,6 +4411,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
         "answer": {
           "name": "answer",
           "type": "text",
@@ -4479,6 +4485,10 @@
         "feedback_answer_length_check": {
           "name": "feedback_answer_length_check",
           "value": "char_length(\"feedback_answer\".\"answer\") between 1 and 300 and char_length(\"feedback_answer\".\"question_text\") between 1 and 200"
+        },
+        "feedback_answer_position_check": {
+          "name": "feedback_answer_position_check",
+          "value": "\"feedback_answer\".\"position\" between 0 and 2"
         }
       },
       "isRLSEnabled": false

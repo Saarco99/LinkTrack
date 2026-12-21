@@ -326,6 +326,7 @@ export async function createFullTree(workspaceId: string) {
     questionId,
     questionText: "Which radio show?",
     questionKind: "text",
+    position: 0,
     answer: "Late Night Drive",
   });
   await database

@@ -53,8 +53,8 @@ export async function saveAnswers(
       .for("update");
     if (!link) return null;
     let created = false;
-    for (const { questionId, questionText, kind, answer } of answers) {
-      const values = { questionText, questionKind: kind, answer, updatedAt: now };
+    for (const { questionId, questionText, kind, position, answer } of answers) {
+      const values = { questionText, questionKind: kind, position, answer, updatedAt: now };
       const [row] = await tx
         .insert(feedbackAnswer)
         .values({ workspaceId, listenLinkId, questionId, ...values, createdAt: now })
@@ -92,7 +92,7 @@ export async function listAnswersByLink(
         inArray(feedbackAnswer.listenLinkId, [...listenLinkIds]),
       ),
     )
-    .orderBy(asc(feedbackAnswer.createdAt), asc(feedbackAnswer.questionId));
+    .orderBy(asc(feedbackAnswer.position), asc(feedbackAnswer.questionId));
   for (const { listenLinkId, ...answer } of rows) {
     byLink.set(listenLinkId, [...(byLink.get(listenLinkId) ?? []), answer]);
   }

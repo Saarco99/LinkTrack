@@ -124,8 +124,26 @@ describe("snapshotAnswers", () => {
   it("keeps a copy of each question as it was asked", () => {
     const questions = [choice(ID.two, "Which mix?", ["Club", "Radio"])];
     expect(snapshotAnswers(questions, [{ questionId: ID.two, answer: "Club" }])).toEqual([
-      { questionId: ID.two, questionText: "Which mix?", kind: "choice", answer: "Club" },
+      {
+        questionId: ID.two,
+        questionText: "Which mix?",
+        kind: "choice",
+        answer: "Club",
+        position: 0,
+      },
     ]);
+  });
+
+  it("remembers where each question stood, so answers keep the artist's order", () => {
+    const questions = [
+      text(ID.one, "Which show?"),
+      choice(ID.two, "Which mix?", ["Club", "Radio"]),
+    ];
+    const answers = [
+      { questionId: ID.two, answer: "Radio" },
+      { questionId: ID.one, answer: "Late Night Drive" },
+    ];
+    expect(snapshotAnswers(questions, answers).map(({ position }) => position)).toEqual([1, 0]);
   });
 
   it("drops an answer whose question is gone", () => {

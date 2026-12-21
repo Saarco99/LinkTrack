@@ -113,6 +113,8 @@ export function answersInputSchemaFor(questions: readonly OwnQuestion[]) {
 export interface AnswerSnapshot extends GivenAnswer {
   questionText: string;
   kind: QuestionKind;
+  /** Where the question stood on the page, so reports keep the artist's order. */
+  position: number;
 }
 
 /** Each answer with a copy of its question as the page asked it. */
@@ -121,8 +123,11 @@ export function snapshotAnswers(
   answers: readonly GivenAnswer[],
 ): AnswerSnapshot[] {
   return answers.flatMap((given) => {
-    const question = questions.find((candidate) => candidate.id === given.questionId);
-    return question ? [{ ...given, questionText: question.text, kind: question.kind }] : [];
+    const position = questions.findIndex((candidate) => candidate.id === given.questionId);
+    const question = questions[position];
+    return question
+      ? [{ ...given, questionText: question.text, kind: question.kind, position }]
+      : [];
   });
 }
 
