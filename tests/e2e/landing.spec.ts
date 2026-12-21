@@ -3,7 +3,7 @@ import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 const PUBLIC_PAGES = ["/", "/features", "/guide", "/guide/email", "/plans"] as const;
 /** Every part of the guide except the one about plans. */
-const GUIDE_PARTS = 23;
+const GUIDE_PARTS = 24;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -139,7 +139,7 @@ test("the plans page shows Basic, Pro and Max with their storage and no price", 
   page,
 }) => {
   await page.goto("/plans");
-  const plans = page.getByRole("list", { name: "Plans" }).getByRole("listitem");
+  const plans = page.getByRole("list", { name: "Plans" }).locator("> li");
   await expect(plans).toHaveCount(3);
   await expect(plans.nth(0)).toContainText("Basic");
   await expect(plans.nth(0)).toContainText("1 GB");
@@ -147,6 +147,10 @@ test("the plans page shows Basic, Pro and Max with their storage and no price", 
   await expect(plans.nth(1)).toContainText("10 GB");
   await expect(plans.nth(2)).toContainText("Max");
   await expect(plans.nth(2)).toContainText("50 GB");
+  const ownLook = "Your own colours and logo on your listening pages";
+  await expect(plans.nth(0)).not.toContainText(ownLook);
+  await expect(plans.nth(1)).toContainText(ownLook);
+  await expect(plans.nth(2)).toContainText(ownLook);
   await expect(page.getByText("Paid plans open soon", { exact: false }).first()).toBeVisible();
 
   const text = await page.getByRole("main").innerText();
