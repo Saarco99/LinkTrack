@@ -20,7 +20,7 @@ say "Rebuilding and restarting"
 APP_VERSION="$(sudo -u "$owner" git -C "$REPO_DIR" rev-parse --short HEAD)"
 export APP_VERSION
 compose up -d --build --remove-orphans
-docker image prune -f >/dev/null
+clean_up_disk
 
 compose ps
 say "Updated"

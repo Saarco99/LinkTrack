@@ -4,7 +4,7 @@
 #   sudo ./scripts/server/backup.sh
 #
 # Writes to BACKUP_DIR (default /var/backups/linktrack) and keeps
-# BACKUP_KEEP_DAYS days (default 14). With BACKUP_GCS_BUCKET set in .env, it
+# BACKUP_KEEP_DAYS days (default 3), then frees disk space (clean_up_disk). With BACKUP_GCS_BUCKET set in .env, it
 # also copies each backup to that Google Cloud Storage bucket, so a lost VM
 # does not take the backups with it.
 set -euo pipefail
@@ -12,7 +12,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_root
 
 keep_days="$(env_value BACKUP_KEEP_DAYS)"
-keep_days="${keep_days:-14}"
+keep_days="${keep_days:-3}"
 [[ "$keep_days" =~ ^[0-9]+$ ]] || fail "BACKUP_KEEP_DAYS must be a number of days"
 bucket="$(env_value BACKUP_GCS_BUCKET)"
 db_user="$(env_value POSTGRES_USER)"
@@ -61,3 +61,5 @@ chmod 644 /var/lib/linktrack/last-backup
 
 du -sh "$target"
 say "Backup done: $target"
+
+clean_up_disk

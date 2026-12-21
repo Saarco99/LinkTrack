@@ -33,3 +33,16 @@ env_value() {
   awk -v key="$key" 'index($0, key "=") == 1 { value = substr($0, length(key) + 2) } END { print value }' \
     "$REPO_DIR/.env" | sed -e 's/^"//' -e 's/"$//'
 }
+
+# Frees what the server piles up: build leftovers from updates, old system
+# logs and old rotated log files. The running app, its data and the backups
+# are never touched here. Run by backup.sh every night and by update.sh.
+clean_up_disk() {
+  say "Freeing disk space"
+  # Leftovers of builds older than a day; the newest build keeps its cache.
+  docker builder prune -af --filter until=24h >/dev/null || true
+  docker image prune -f >/dev/null || true
+  journalctl --vacuum-size=200M >/dev/null 2>&1 || true
+  find /var/log -type f \( -name '*.gz' -o -name '*.[0-9]' -o -name '*.old' \) -mtime +7 -delete 2>/dev/null || true
+  df -h / | tail -1
+}

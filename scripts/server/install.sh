@@ -99,7 +99,7 @@ NEXT_TELEMETRY_DISABLED=1
 
 # Nightly backups (scripts/server/backup.sh): days to keep on this server,
 # and an optional Google Cloud Storage bucket to copy them to.
-BACKUP_KEEP_DAYS=14
+BACKUP_KEEP_DAYS=3
 # BACKUP_GCS_BUCKET=my-linktrack-backups
 
 # The instance mailer for account emails (see .env.example), for example a

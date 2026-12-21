@@ -295,8 +295,10 @@ minutes longer.
 ## Backups
 
 Every night the server saves the database and uploaded audio to
-`/var/backups/linktrack/<date>/` and keeps 14 days (`BACKUP_KEEP_DAYS` in
-`.env`).
+`/var/backups/linktrack/<date>/` and keeps 3 days (`BACKUP_KEEP_DAYS` in
+`.env`). Then it frees disk space: build leftovers older than a day, system
+logs above 200 MB and rotated log files older than a week. `update.sh` does the
+same after each update, and each container keeps at most 30 MB of logs.
 
 A backup on the same VM does not survive losing the VM. To copy each backup
 to Google Cloud Storage as well:
@@ -373,8 +375,9 @@ and run the command from the email. If that does not help:
 - **The disk is almost full:** make it bigger. In Google Cloud, open **Compute
   Engine → Disks**, choose the disk, **Edit**, type a larger size and save. Then
   restart the VM. A disk can grow but never shrink, and 10 GB more costs about $1
-  a month. Or keep fewer backups: set `BACKUP_KEEP_DAYS=7` in `.env`, and the
-  next backup removes the older ones.
+  a month. Or keep fewer backups: set `BACKUP_KEEP_DAYS=2` in `.env`, and the
+  next backup removes the older ones. `sudo docker system df` shows what Docker
+  holds; `sudo docker builder prune -af` frees all build leftovers at once.
 - **Emails are not going out**, or **the website does not answer:** look at the
   logs, see [When something is wrong](#when-something-is-wrong).
 
