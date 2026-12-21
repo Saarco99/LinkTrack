@@ -24,8 +24,6 @@ export async function LookStyle({
     ? backdropLookOf(look)
     : { palette: lookOf(look).palette, tint: null };
   return (
-    <style nonce={nonce}>
-      {lookCss(palette) + styleCss({ font: look.style.font, tint })}
-    </style>
+    <style nonce={nonce}>{lookCss(palette) + styleCss({ font: look.style.font, tint })}</style>
   );
 }

@@ -50,7 +50,9 @@ export function OwnQuestionsForm({
   const errorText = (code: string | undefined) =>
     code === undefined
       ? undefined
-      : t(`errors.${t.has(`errors.${code as AnswerErrorKey}`) ? (code as AnswerErrorKey) : "failed"}`);
+      : t(
+          `errors.${t.has(`errors.${code as AnswerErrorKey}`) ? (code as AnswerErrorKey) : "failed"}`,
+        );
   const formError = errorText(state.status === "error" ? state.formError : undefined) ?? null;
   const answered = Object.keys(initial).length > 0 || state.status === "saved";
 

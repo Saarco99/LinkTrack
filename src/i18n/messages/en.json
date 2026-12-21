@@ -1450,9 +1450,9 @@
   },
   "look": {
     "title": "Your look",
-    "description": "Choose the colours and logo for your listening pages. The preview shows what people see when they open your link.",
-    "tryItOut": "Try everything here. Saving your look for the people you send to is part of {plan}.",
-    "keptForLater": "Your look is saved, but your listening pages use the LinkTrack look now. Your own look comes back when you are on {plan} again.",
+    "description": "Choose the colours, logo, heading font and background for your listening pages, and add your own questions and links. The preview shows what people see when they open your link.",
+    "tryItOut": "Try everything here. Saving it for the people you send to is part of {plan}.",
+    "keptForLater": "Your look, questions and links are saved, but your listening pages use the LinkTrack look now. They come back when you are on {plan} again.",
     "preview": {
       "heading": "Preview",
       "label": "Preview of your listening page. It changes as you choose.",
@@ -1514,18 +1514,95 @@
     "saved": "Saved. All your listening pages use it now, also the links you already sent.",
     "back": {
       "button": "Back to the LinkTrack look",
-      "hint": "Hold the button to delete your colours and logo and go back to the LinkTrack look.",
-      "confirm": "Delete your colours and logo and go back to the LinkTrack look?",
+      "hint": "Hold the button to delete your colours, logo, font and background and go back to the LinkTrack look. Your questions and links stay.",
+      "confirm": "Delete your colours, logo, font and background and go back to the LinkTrack look?",
       "done": "Your listening pages use the LinkTrack look again."
     },
     "plan": {
       "title": "This is part of {plan}",
-      "body": "Your own colours and logo come with {plan}. Nothing was saved, and your listening pages stay as they are.",
+      "body": "Your own look, font, background, questions and links come with {plan}. Nothing was saved, and your listening pages stay as they are.",
       "link": "See the plans"
     },
     "errors": {
       "logo_invalid": "This logo could not be saved. Choose another file.",
-      "failed": "Your look was not saved. Please try again."
+      "failed": "Your look was not saved. Please try again.",
+      "backdrop_invalid": "This background picture could not be saved. Choose another file.",
+      "check": "Some fields need a look. Nothing was saved yet."
+    },
+    "font": {
+      "heading": "Heading font",
+      "hint": "For the titles on your listening pages. The text stays easy to read.",
+      "sample": "Night Drive",
+      "names": {
+        "pixel": "Pixel (LinkTrack)",
+        "clean": "Clean",
+        "serif": "Classic",
+        "mono": "Typewriter",
+        "dots": "Dots"
+      }
+    },
+    "backdrop": {
+      "heading": "Page background",
+      "hint": "A layer in your page colour lies over the picture, so every word stays easy to read.",
+      "kinds": {
+        "plain": "Just the colour",
+        "artwork": "The track's artwork, blurred",
+        "picture": "My own picture"
+      },
+      "hints": {
+        "plain": "The background colour you picked above.",
+        "artwork": "Each page uses the artwork of its own track. Pages without artwork use the colour.",
+        "picture": "A photo of yours, the same on every page."
+      },
+      "add": "Add a picture",
+      "change": "Change picture",
+      "choose": "Choose a background picture",
+      "pictureAlt": "Your background picture",
+      "errors": {
+        "not_image": "This file is not a picture. Choose a JPEG, PNG or WebP.",
+        "svg": "SVG files can’t be used here. Choose a JPEG or PNG.",
+        "unreadable": "This picture could not be opened in your browser. Try a JPEG or PNG.",
+        "too_small": "This picture is too small to fill a page. Choose one at least 320 pixels on each side.",
+        "too_large": "This picture is too detailed to make small enough. Choose another one.",
+        "missing": "Choose a picture, or pick another background."
+      }
+    },
+    "questions": {
+      "heading": "Your own questions",
+      "hint": "Up to 3 questions, shown under the usual feedback. The usual questions stay as they are. Answers show in your campaign results, the CSV and each contact's page.",
+      "label": "Question {number}",
+      "text": "Question {number}",
+      "kind": "How people answer",
+      "kinds": {
+        "text": "A short answer (up to 300 characters)",
+        "choice": "Buttons you name (2 to 4)"
+      },
+      "choice": "Button {number}",
+      "removeChoice": "Remove button {number}",
+      "addChoice": "Add a button",
+      "remove": "Remove question {number}",
+      "add": "Add a question",
+      "full": "You have 3 questions, the most a page shows."
+    },
+    "more": {
+      "heading": "More from me",
+      "hint": "A small part at the bottom of your pages with plain links: your press kit and up to 3 released tracks. Your profile links stay where they are.",
+      "pressKit": "Press kit link",
+      "pressKitHint": "Optional. A link that starts with https://.",
+      "released": "Released track {number}",
+      "title": "Title of track {number}",
+      "url": "Link to track {number}",
+      "remove": "Remove track {number}",
+      "add": "Add a released track"
+    },
+    "extrasErrors": {
+      "required": "Fill this in, or remove it.",
+      "tooLong": "This is too long.",
+      "tooMany": "There are too many here.",
+      "choicesNeeded": "Give at least 2 buttons.",
+      "duplicateChoice": "Two buttons have the same name.",
+      "invalidUrl": "Enter a full link that starts with https://.",
+      "invalid": "Check this field."
     }
   },
   "contacts": {

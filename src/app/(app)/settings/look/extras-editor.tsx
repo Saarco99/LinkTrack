@@ -44,8 +44,7 @@ export function QuestionsEditor({
   const errorOf = useExtrasError(errors);
   const change = (index: number, question: OwnQuestion) =>
     onChange(questions.map((old, at) => (at === index ? question : old)));
-  const add = () =>
-    onChange([...questions, { id: crypto.randomUUID(), kind: "text", text: "" }]);
+  const add = () => onChange([...questions, { id: crypto.randomUUID(), kind: "text", text: "" }]);
 
   return (
     <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-4">

@@ -7,6 +7,7 @@ import { requireMember } from "@/server/auth/session";
 import { lowestPlanWith } from "@/server/domain/plans";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { getListeningExtras } from "@/server/repositories/listening-extras";
 import { getListeningLook } from "@/server/repositories/listening-look";
 import { planNames } from "@/server/services/plan-names";
 import { hasBenefit } from "@/server/services/plans";
@@ -35,16 +36,18 @@ export default async function LookPage() {
 async function LookContent() {
   const { user, membership } = await requireMember();
   const { workspaceId } = membership;
-  const [profile, pictureId, saved, included, names] = await Promise.all([
+  const [profile, pictureId, saved, savedExtras, included, names] = await Promise.all([
     getArtistProfile(workspaceId),
     getArtistPictureId(workspaceId),
     getListeningLook(workspaceId),
+    getListeningExtras(workspaceId),
     hasBenefit(workspaceId, "ownLook"),
     planNames(),
   ]);
   return (
     <LookEditor
       saved={saved}
+      savedExtras={savedExtras}
       included={included}
       planName={names[lowestPlanWith("ownLook")]}
       artist={{ name: profile?.displayName ?? user.name, pictureId }}

@@ -48,7 +48,9 @@ export function FontChoice({
                 htmlFor={id}
                 className={cn(
                   "flex w-full cursor-pointer flex-col gap-1 p-3 text-sm peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
-                  checked ? "pixel-box-match text-foreground" : "pixel-box border text-muted-foreground",
+                  checked
+                    ? "pixel-box-match text-foreground"
+                    : "pixel-box border text-muted-foreground",
                 )}
               >
                 <span
