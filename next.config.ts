@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   poweredByHeader: false,
-  // Defence in depth for every app page (docs/security-assessment-2026-12-18.md).
+  // Defence in depth for every app page.
   // Listening pages and shared reports are skipped: src/proxy.ts sends their
   // stricter set, and a header set twice would reach the browser twice. HSTS
   // comes from Caddy.
