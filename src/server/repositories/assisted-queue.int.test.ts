@@ -162,7 +162,7 @@ function tokenIn(text: string): string {
 }
 
 describe("assisted queue", () => {
-  it("lists only the workspace's SoundCloud and Trackstack messages waiting for the artist", async () => {
+  it("lists only the workspace's SoundCloud, Trackstack and Instagram messages waiting for the artist", async () => {
     const { workspaceId, campaignId, mara, soundcloud } = await setup();
 
     expect(await listAssistedQueue(workspaceId)).toEqual([

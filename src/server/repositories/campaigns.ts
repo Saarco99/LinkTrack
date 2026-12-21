@@ -1414,7 +1414,7 @@ export async function saveMessageText(
     if (!draft) return { ok: false, error: "not_found" };
     if (draft.state !== "draft") return { ok: false, error: "not_a_draft" };
     const context = await renderContext(tx, workspaceId, subjectOf(draft));
-    // SoundCloud and Trackstack messages have no subject line.
+    // SoundCloud, Trackstack and Instagram messages have no subject line.
     const own: MessageTemplate = draft.channel === "email" ? text : { ...text, subject: null };
     const result = renderForStorage(own, {
       recipient: draft,
@@ -1561,7 +1561,7 @@ export async function approveMessages(
       });
       if (!result.ok) continue;
       // Approval is the artist's go: email joins the paced send queue, and
-      // SoundCloud and Trackstack go to the assisted queue (ADR-0003 §4).
+      // SoundCloud, Trackstack and Instagram go to the assisted queue (ADR-0003 §4).
       // The approval only decides when an email may go, never whether.
       const plan = planDelivery({
         now,
@@ -1693,7 +1693,7 @@ export async function reopenMessage(
 
 /**
  * The artist found the email in their Sent folder after a failure that may
- * have delivered it (ADR-0003 §4). SoundCloud and Trackstack messages are
+ * have delivered it (ADR-0003 §4). SoundCloud, Trackstack and Instagram messages are
  * marked as sent from the send-by-hand list only, which checks the opt-out
  * and that the message was copied with its private link.
  */

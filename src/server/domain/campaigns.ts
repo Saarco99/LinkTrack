@@ -29,7 +29,7 @@ const requiredText = (max: number) =>
 
 /**
  * Campaign settings. Phase 1 delivers by email only, so the mail account is
- * required; assisted channels (SoundCloud, Trackstack) arrive in Phase 2.
+ * required; assisted channels (SoundCloud, Trackstack, Instagram) arrive in Phase 2.
  */
 export const campaignSettingsSchema = z.object({
   name: requiredText(campaignLimits.name),

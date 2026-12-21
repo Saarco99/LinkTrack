@@ -79,7 +79,7 @@ test("the guide has a table of contents whose links jump to each part", async ({
 
   for (const [name, id] of [
     ["Connect your email", "email"],
-    ["Send by hand on SoundCloud and Trackstack", "by-hand"],
+    ["Send by hand on SoundCloud, Trackstack and Instagram", "by-hand"],
     ["Look around with sample data", "sample-data"],
     ["Send an EP or album", "releases"],
     ["Save a message as a template", "templates"],

@@ -171,7 +171,7 @@ export async function countAssistedQueue(
 
 /** Why a message cannot be copied or marked as sent. Codes only. */
 export type AssistedQueueError =
-  /** Not in this workspace, or not a SoundCloud or Trackstack message. */
+  /** Not in this workspace, or not a message sent by hand. */
   | "not_found"
   /** Already sent, cancelled, or not approved. */
   | "not_waiting"

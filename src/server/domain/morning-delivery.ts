@@ -35,7 +35,7 @@ export function planDelivery(input: {
   timeZone: string | null;
   spread: number;
 }): DeliveryPlan {
-  // SoundCloud and Trackstack are sent by hand: the artist picks the moment.
+  // SoundCloud, Trackstack and Instagram are sent by hand: the artist picks the moment.
   if (input.channel !== "email") return { kind: "now", reason: "not_email" };
   if (!input.deliverInMorning) return { kind: "now", reason: "switched_off" };
   const timeZone = input.timeZone?.trim() ?? "";

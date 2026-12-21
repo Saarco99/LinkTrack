@@ -724,7 +724,7 @@ async function SendingStatus({
   recipients: readonly CampaignRecipientView[];
 }) {
   const t = await getTranslations("campaigns.review.sending");
-  // SoundCloud and Trackstack messages are sent by hand (SendByHandStatus).
+  // SoundCloud, Trackstack and Instagram messages are sent by hand (SendByHandStatus).
   const emails = recipients.filter((recipient) => recipient.channel === "email");
   const waiting = emails.filter(
     (recipient) => recipient.state === "queued" || recipient.state === "sending",
@@ -786,7 +786,7 @@ async function SendingStatus({
   );
 }
 
-/** Approved SoundCloud and Trackstack messages that wait for the artist. */
+/** Approved SoundCloud, Trackstack and Instagram messages that wait for the artist. */
 async function SendByHandStatus({ campaignId, waiting }: { campaignId: string; waiting: number }) {
   if (waiting === 0) return null;
   const t = await getTranslations("campaigns.review.assisted");

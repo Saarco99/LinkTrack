@@ -25,7 +25,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await createContact(page, { Name: "Mara Example" });
   await expect(
     page.getByRole("alert").filter({
-      hasText: "Add an email, a SoundCloud profile or a Trackstack inbox.",
+      hasText: "Add an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
     }),
   ).toBeVisible();
   await page.getByLabel("Email").fill("not-an-email");
@@ -105,7 +105,9 @@ test("an artist imports contacts from a CSV file", async ({ page }) => {
   await expect(page.getByText("2 new contacts")).toBeVisible();
   await expect(page.getByText("1 row with problems")).toBeVisible();
   await expect(
-    page.getByText("Contact: Add an email, a SoundCloud profile or a Trackstack inbox."),
+    page.getByText(
+      "Contact: Add an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
+    ),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Import 2 contacts" }).click();

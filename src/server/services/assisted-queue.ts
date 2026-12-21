@@ -10,7 +10,7 @@ export type AssistedCopyResult =
   { ok: true; text: string; profileUrl: string | null } | { ok: false; error: AssistedQueueError };
 
 /**
- * The exact text the artist pastes on SoundCloud or Trackstack, with a fresh
+ * The exact text the artist pastes on SoundCloud, Trackstack or Instagram, with a fresh
  * listening link. The token lives only in this text, which goes to the
  * artist's browser and is never stored or logged.
  */

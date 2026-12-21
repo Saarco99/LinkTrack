@@ -339,7 +339,7 @@ export function linkTotals(recipient: SampleRecipient, sentAt: Date): SampleLink
 
 /**
  * The state history of a message that went out: approved by the artist, then
- * delivered by the worker (email) or sent by hand (SoundCloud, Trackstack).
+ * delivered by the worker (email) or sent by hand (SoundCloud, Trackstack, Instagram).
  * Built with the real state machine, so it can only hold allowed steps.
  */
 export function sentTransitions(channel: DeliveryChannel): TransitionRecord[] {

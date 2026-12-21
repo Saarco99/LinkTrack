@@ -97,8 +97,8 @@ export interface AutomaticChannelAdapter {
 }
 
 /**
- * SoundCloud and Trackstack have no sending API, so the artist delivers by
- * hand through the assisted queue (Phase 2).
+ * SoundCloud, Trackstack and Instagram let no app write to someone first, so
+ * the artist delivers by hand through the assisted queue (Phase 2).
  */
 export interface AssistedChannelAdapter {
   readonly channel: DeliveryChannel;

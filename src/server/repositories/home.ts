@@ -33,7 +33,7 @@ export interface HomeSummary {
   awaitingApproval: number;
   /** Recipients who pressed play at least once. */
   listeners: number;
-  /** Approved SoundCloud and Trackstack messages the artist still has to send by hand. */
+  /** Approved SoundCloud, Trackstack and Instagram messages the artist still has to send by hand. */
   awaitingManual: number;
   /**
    * The getting-started steps always leave sample data out: a sample track or

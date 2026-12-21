@@ -977,7 +977,7 @@
     "copiedAndOpened": {
       "soundcloud": "Copied, and their SoundCloud profile opened in a new tab. Start a message to them there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to mark it as sent.",
       "trackstack": "Copied, and their Trackstack inbox opened in a new tab. Paste the message there (⌘V or Ctrl+V) and send it. Then come back and press Enter to mark it as sent.",
-      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, if the chat doesn’t open, use Open profile and press Message."
+      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, if the chat doesn’t open, use Open Instagram profile and press Message."
     },
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
     "copiedLabel": "The message to send, with their private link",
@@ -986,7 +986,7 @@
       "trackstack": "Open Trackstack inbox",
       "instagram": "Open Instagram chat"
     },
-    "openInstagramProfile": "Open profile",
+    "openInstagramProfile": "Open Instagram profile",
     "opensInNewTab": "(opens in a new tab)",
     "noProfile": {
       "soundcloud": "No SoundCloud profile saved for this person.",

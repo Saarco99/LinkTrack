@@ -316,7 +316,7 @@ export async function suppressIdentifiers(
 
 /**
  * Records an opt-out against every identifier the contact has, so an opt-out
- * by email also stops SoundCloud and Trackstack messages. Safe to repeat:
+ * by email also stops SoundCloud, Trackstack and Instagram messages. Safe to repeat:
  * identifiers already suppressed are skipped, and `added` counts new rows.
  */
 export async function recordOptOut(

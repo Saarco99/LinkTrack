@@ -147,7 +147,7 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
     }),
   ).toBeVisible();
   const byHand = page.getByRole("region", { name: "Send by hand" });
-  await expect(byHand).toContainText("1 SoundCloud or Trackstack message is approved");
+  await expect(byHand).toContainText("1 SoundCloud, Trackstack or Instagram message is approved");
   expect(await stateOf(workspaceId, mara, "email")).toBe("queued");
   expect(await stateOf(workspaceId, mara, "soundcloud")).toBe("awaiting_manual");
 
@@ -226,4 +226,95 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
     page.getByRole("status").filter({ hasText: `${mara} marked as sent.` }),
   ).toBeAttached();
   expect(await stateOf(workspaceId, mara, "soundcloud")).toBe("sent");
+});
+
+test("an artist sends a track by hand on Instagram, through the chat link", async ({
+  page,
+  context,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle } = await seed(workspaceId);
+  const kai = `Kai Sample ${suffix}`;
+  const handle = `kai.sample_${suffix}`;
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(
+      `insert into contact (workspace_id, name, instagram_handle) values ($1, $2, $3)`,
+      [workspaceId, kai, handle],
+    );
+  } finally {
+    await pool.end();
+  }
+
+  await page.goto("/campaigns/new");
+  await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
+  await page
+    .getByLabel("Track", { exact: true })
+    .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+  await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+
+  // A contact with only an Instagram handle is offered on Instagram.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByLabel("Search").fill(`Kai Sample ${suffix}`);
+  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByLabel(kai, { exact: true }).check();
+  await expect(page.getByLabel(`Instagram for ${kai}`)).toBeChecked();
+  await expect(page.getByLabel(`Email for ${kai}`)).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: test.info().outputPath("instagram-picker-phone.png") });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("button", { name: "Add 1 and pick more" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 message added." })).toBeVisible();
+
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: review the message" }).click();
+  const card = await openMessage(page, `${kai} · Instagram`);
+  await expect(card).toContainText("/l/••••••••");
+  await expect(card).not.toContainText("Subject");
+  await approveAll(page, 1);
+  expect(await stateOf(workspaceId, kai, "instagram")).toBe("awaiting_manual");
+
+  // Instagram itself is never loaded: the chat link is answered here.
+  const chat = `https://ig.me/m/${handle}`;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.route("https://ig.me/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" }),
+  );
+  await page.goto("/sent/queue");
+  await page.setViewportSize({ width: 360, height: 800 });
+  const item = page.getByRole("article", { name: kai });
+  await expect(item.getByRole("link", { name: /Open Instagram chat/ })).toHaveAttribute(
+    "href",
+    chat,
+  );
+  await expect(item.getByRole("link", { name: /Open Instagram profile/ })).toHaveAttribute(
+    "href",
+    `https://www.instagram.com/${handle}/`,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({
+    path: test.info().outputPath("instagram-queue-phone.png"),
+    fullPage: true,
+  });
+
+  await item.getByRole("button", { name: /Copy & open Instagram/ }).click();
+  await expect(item).toContainText("Copied, and your Instagram chat with them opened.");
+  await expect.poll(() => context.pages().length).toBe(2);
+  const popup = context.pages().find((tab) => tab !== page);
+  await popup?.waitForLoadState();
+  expect(popup?.url()).toBe(chat);
+  await popup?.close();
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  expect(clipboard).toMatch(/\/l\/[A-Za-z0-9_-]{22}\n/);
+  expect(clipboard).toMatch(/\/l\/[A-Za-z0-9_-]{22}\/opt-out/);
+  await expect(item.getByRole("button", { name: "Mark as sent" })).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
+  expect(await stateOf(workspaceId, kai, "instagram")).toBe("sent");
 });
