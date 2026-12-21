@@ -138,4 +138,4 @@ See [FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md) for proposed work. It is a candida
 
 ## Documentation
 
-Start at the [documentation index](docs/README.md). The separate programs in the Docker image and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). The project does not yet have a LICENSE file; the maintainer's license decision is tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+Start at the [documentation index](docs/README.md). The separate programs in the Docker image, the fonts, icons and lists inside the app, and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). The project does not yet have a LICENSE file; the maintainer's license decision is tracked in [OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).

@@ -1,4 +1,4 @@
-# Third-party programs in the Docker image
+# Third-party programs and assets
 
 The packages LinkTrack is built with are listed in `package.json`, each with
 its own licence. This page is about the separate programs in the `web` image
@@ -27,3 +27,18 @@ ARM code on ARM machines.
 
 Building the image for your own server needs nothing more. If you give the
 built image to others, these licences ask you to offer them the sources too.
+
+## Fonts, logos and lists inside the app
+
+These come with LinkTrack itself, so they are part of every copy of the app.
+
+| What | Licence | Where | Source |
+|---|---|---|---|
+| Geist Sans and Geist Pixel fonts (`geist` package) | SIL Open Font License 1.1, © 2023 Vercel with basement.studio | `src/app/layout.tsx` | <https://github.com/vercel/geist-font> |
+| Lucide icons (`lucide-react` package) | ISC | Some buttons and menus | <https://lucide.dev> |
+| Throwaway email domain list | CC0 1.0 (public domain) | `src/server/domain/disposable-domains.ts`, made by `scripts/update-disposable-domains.mjs` | <https://github.com/disposable-email-domains/disposable-email-domains> |
+| SoundCloud logo | A trademark of SoundCloud, not covered by LinkTrack's licence | `src/components/soundcloud/soundcloud-logo-white.png`, shown unaltered next to data read from SoundCloud, as SoundCloud asks | <https://developers.soundcloud.com> |
+
+The pixel icons in `src/components/pixel/` and the LinkTrack icon
+(`src/app/icon.svg`) were drawn for LinkTrack.
+
