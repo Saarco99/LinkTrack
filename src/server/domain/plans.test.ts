@@ -120,10 +120,11 @@ describe("planEndOfDay", () => {
 });
 
 describe("benefits", () => {
-  it("gives the artist's own look to Pro and Max, not to Basic", () => {
+  it("gives the artist's own look and the page extras to Pro and Max, not to Basic", () => {
+    const paid = ["ownLook", "pageStyle", "ownQuestions", "moreFromMe"];
     expect(benefitsOf("basic")).toEqual([]);
-    expect(benefitsOf("pro")).toEqual(["ownLook"]);
-    expect(benefitsOf("max")).toEqual(["ownLook"]);
+    expect(benefitsOf("pro")).toEqual(paid);
+    expect(benefitsOf("max")).toEqual(paid);
   });
 
   it("locks nothing on a server without plans", () => {

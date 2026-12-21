@@ -48,13 +48,15 @@ const errorsOf = (changes: Record<string, string | undefined>) => {
   return parsed.ok ? {} : parsed.fieldErrors;
 };
 
+const PAID_BENEFITS = ["ownLook", "pageStyle", "ownQuestions", "moreFromMe"];
+
 describe("the defaults", () => {
   it("give 1, 10 and 50 GB, the app's own names and no price", () => {
     const untouched = { name: null, description: null, price: { kind: "hidden" } };
     expect(shownPlans(DEFAULT_PLAN_CATALOG)).toEqual([
       { id: "basic", ...untouched, storageMb: 1024, benefits: [] },
-      { id: "pro", ...untouched, storageMb: 10_240, benefits: ["ownLook"] },
-      { id: "max", ...untouched, storageMb: 51_200, benefits: ["ownLook"] },
+      { id: "pro", ...untouched, storageMb: 10_240, benefits: PAID_BENEFITS },
+      { id: "max", ...untouched, storageMb: 51_200, benefits: PAID_BENEFITS },
     ]);
   });
 

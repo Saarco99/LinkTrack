@@ -548,7 +548,10 @@
     "storage": "Upload storage",
     "benefitsLabel": "Also included",
     "benefits": {
-      "ownLook": "Your own colours and logo on your listening pages"
+      "ownLook": "Your own colours and logo on your listening pages",
+      "pageStyle": "A heading font and a background picture of your choice on your listening pages",
+      "ownQuestions": "Up to 3 questions of your own under the feedback on your listening pages",
+      "moreFromMe": "A “More from me” part on your listening pages, with your press kit and released tracks"
     },
     "storageHint": "For the WAV and MP3 files you upload, your profile picture and your logo. SoundCloud and Dropbox links don’t use storage.",
     "priceFree": "Free",
