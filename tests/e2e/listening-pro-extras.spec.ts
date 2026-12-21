@@ -183,7 +183,7 @@ test("an artist on Pro adds a font, a picture, questions and links; recipients s
   await recipient.page.getByLabel("Which radio show would play it?").fill("Late Night Drive");
   await recipient.page.getByText("Radio", { exact: true }).click();
   await recipient.page.getByRole("button", { name: "Send answers" }).click();
-  await expect(recipient.page.getByText("Thank you. Your answers were saved.")).toBeVisible();
+  await expect(recipient.page.getByText("Thanks, the artist will see your answers.")).toBeVisible();
   expect(await unreadableText(recipient.page)).toEqual([]);
   await expectNoSidewaysScroll(recipient.page);
   await shot(recipient.page, "recipient-extras-phone");
@@ -233,7 +233,7 @@ test("an artist on Pro adds a font, a picture, questions and links; recipients s
 
   await restartPlan(workspaceId);
   await recipient.page.reload();
-  await expect(recipient.page.getByRole("button", { name: "Update answers" })).toBeVisible();
+  await expect(recipient.page.getByRole("button", { name: "Save changes" })).toBeVisible();
   await expect(recipient.page.getByLabel("Which radio show would play it?")).toHaveValue(
     "Late Night Drive",
   );

@@ -3316,13 +3316,13 @@
       "downloadsLocked": "Rate the release and leave a comment to unlock the downloads."
     },
     "ownQuestions": {
-      "heading": "A few more questions",
-      "description": "The artist asks these too. Answer any you like; only the artist sees your answers.",
+      "heading": "Quick questions",
+      "description": "Optional. Only the artist sees your answers.",
       "textHint": "Up to {max} characters.",
       "submit": "Send answers",
-      "update": "Update answers",
+      "update": "Save changes",
       "pending": "Sending…",
-      "saved": "Thank you. Your answers were saved.",
+      "saved": "Thanks, the artist will see your answers.",
       "errors": {
         "emptyAnswers": "Answer at least one question before sending.",
         "tooLong": "This answer is too long.",
