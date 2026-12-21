@@ -102,6 +102,21 @@ export const envSchema = z
         error: "must be a http://localhost URL",
       })
       .optional(),
+    // "Connect SoundCloud" in Settings -> Profile: the key of an app registered
+    // with SoundCloud. Optional: both set turns it on, neither leaves it off
+    // (docs/DEPLOY.md, section 5b).
+    SOUNDCLOUD_CLIENT_ID: oneLine.pipe(z.string().min(1).max(300)).optional(),
+    SOUNDCLOUD_CLIENT_SECRET: oneLine.pipe(z.string().min(1).max(300)).optional(),
+    // Testing only: sends every SoundCloud API request of "Connect SoundCloud"
+    // to a fake SoundCloud on this machine. Anything but localhost is refused,
+    // so a stray value can never hand tokens to a third party.
+    SOUNDCLOUD_FAKE_URL: z
+      .url({
+        protocol: /^https?$/,
+        hostname: /^(localhost|127\.0\.0\.1)$/,
+        error: "must be a http://localhost URL",
+      })
+      .optional(),
   })
   .superRefine((value, context) => {
     if (value.SYSTEM_SMTP_HOST && !value.SYSTEM_MAIL_FROM) {
@@ -116,6 +131,13 @@ export const envSchema = z
         code: "custom",
         path: [value.GOOGLE_CLIENT_ID ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID"],
         message: "is required when the other GOOGLE_CLIENT_ variable is set",
+      });
+    }
+    if (Boolean(value.SOUNDCLOUD_CLIENT_ID) !== Boolean(value.SOUNDCLOUD_CLIENT_SECRET)) {
+      context.addIssue({
+        code: "custom",
+        path: [value.SOUNDCLOUD_CLIENT_ID ? "SOUNDCLOUD_CLIENT_SECRET" : "SOUNDCLOUD_CLIENT_ID"],
+        message: "is required when the other SOUNDCLOUD_CLIENT_ variable is set",
       });
     }
   });

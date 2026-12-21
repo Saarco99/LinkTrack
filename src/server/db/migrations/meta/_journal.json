@@ -302,6 +302,13 @@
       "when": 1797835424486,
       "tag": "0042_listening_look",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797835456632,
+      "tag": "0043_soundcloud_connect",
+      "breakpoints": true
     }
   ]
 }

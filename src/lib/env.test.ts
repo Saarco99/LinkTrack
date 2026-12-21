@@ -137,6 +137,20 @@ describe("parseEnv", () => {
     ).toEqual(["GMAIL_CONNECT_FAKE_GOOGLE_URL: must be a http://localhost URL"]);
   });
 
+  it("leaves Connect SoundCloud off without both values and a fake only on this machine", () => {
+    expect(parseEnv(valid).SOUNDCLOUD_CLIENT_ID).toBeUndefined();
+    expect(
+      parseEnv({ ...valid, SOUNDCLOUD_CLIENT_ID: "sc-id", SOUNDCLOUD_CLIENT_SECRET: "sc-secret" })
+        .SOUNDCLOUD_CLIENT_SECRET,
+    ).toBe("sc-secret");
+    expect(issuesOf({ ...valid, SOUNDCLOUD_CLIENT_ID: "sc-id" })).toEqual([
+      "SOUNDCLOUD_CLIENT_SECRET: is required when the other SOUNDCLOUD_CLIENT_ variable is set",
+    ]);
+    expect(issuesOf({ ...valid, SOUNDCLOUD_FAKE_URL: "https://api.soundcloud.com" })).toEqual([
+      "SOUNDCLOUD_FAKE_URL: must be a http://localhost URL",
+    ]);
+  });
+
   it("rejects a mailer host with a scheme and a From name on two lines", () => {
     const issues = issuesOf({
       ...valid,
