@@ -69,11 +69,16 @@ describe("deliveredIdentifier", () => {
       channel: "trackstack",
       value: "https://tstack.link/djnova",
     });
+    expect(deliveredIdentifier("instagram", "https://www.instagram.com/DJ.Nova/")).toEqual({
+      channel: "instagram",
+      value: "dj.nova",
+    });
   });
 
   it("returns null for an address that cannot be delivered to", () => {
     expect(deliveredIdentifier("email", "not an address")).toBeNull();
     expect(deliveredIdentifier("soundcloud", "https://example.com/dj-nova")).toBeNull();
+    expect(deliveredIdentifier("instagram", "https://example.com/dj.nova")).toBeNull();
   });
 });
 

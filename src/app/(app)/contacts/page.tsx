@@ -339,6 +339,7 @@ async function ChannelBadges({ contact }: { contact: ContactSummary }) {
           ["email", contact.email],
           ["soundcloud", contact.soundcloudUrl],
           ["trackstack", contact.trackstackInboxUrl],
+          ["instagram", contact.instagramHandle],
         ] as const
       ).map(([channel, address]) =>
         address ? (

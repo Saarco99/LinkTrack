@@ -23,6 +23,7 @@ export interface ImportSampleRow {
   email: string | null;
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
+  instagramHandle: string | null;
 }
 
 /** What the artist reviews before importing. Small enough to send to the browser. */
@@ -68,6 +69,7 @@ export async function previewContactImport(
           email: row.contact.email,
           soundcloudUrl: row.contact.soundcloudUrl,
           trackstackInboxUrl: row.contact.trackstackInboxUrl,
+          instagramHandle: row.contact.instagramHandle,
         });
       }
       continue;

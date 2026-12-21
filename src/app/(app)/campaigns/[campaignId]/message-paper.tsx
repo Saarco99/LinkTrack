@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import type { DeliveryChannel } from "@/server/db/schema/contacts";
 
 /** What a message looks like in an inbox: dark text on white, in the mail app's own font. */
 export function MessagePaper({
@@ -8,7 +9,7 @@ export function MessagePaper({
   to,
   body,
 }: {
-  channel: "email" | "soundcloud" | "trackstack";
+  channel: DeliveryChannel;
   subject: string | null;
   from: string;
   to: string;

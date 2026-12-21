@@ -316,6 +316,13 @@
       "when": 1797855457852,
       "tag": "0044_listening_pro_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797857995006,
+      "tag": "0045_instagram_channel",
+      "breakpoints": true
     }
   ]
 }

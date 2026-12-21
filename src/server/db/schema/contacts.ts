@@ -15,7 +15,12 @@ import {
 import { timestamps, workspaceIdColumn } from "./columns";
 
 /** Channels LinkTrack can deliver a campaign message on. */
-export const deliveryChannel = pgEnum("delivery_channel", ["email", "soundcloud", "trackstack"]);
+export const deliveryChannel = pgEnum("delivery_channel", [
+  "email",
+  "soundcloud",
+  "trackstack",
+  "instagram",
+]);
 export type DeliveryChannel = (typeof deliveryChannel.enumValues)[number];
 
 export const contactRole = pgEnum("contact_role", ["dj", "producer", "label", "press", "other"]);

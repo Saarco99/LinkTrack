@@ -34,6 +34,7 @@ import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { isKnownTimeZone } from "@/server/domain/morning-delivery";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
+import { INSTAGRAM_MESSAGE_LIMIT, tooLongForChannel } from "@/server/domain/assisted-queue";
 import { previewStoredBody } from "@/server/domain/message-preview";
 import {
   InboxCheckPanel,
@@ -104,6 +105,7 @@ function reviewFacts({ recipient, preview, received }: ReviewItem): ReviewMessag
     addressBounced: recipient.addressBounced,
     bounced: recipient.bounce !== null,
     alreadyReceived: received !== null,
+    tooLong: preview !== null && tooLongForChannel(recipient.channel, preview),
   };
 }
 
@@ -382,6 +384,9 @@ async function RowWarnings({ item }: { item: ReviewItem }) {
         <Warning>
           <ReceivedWarningText received={received} />
         </Warning>
+      ) : null}
+      {isDraft && item.preview !== null && tooLongForChannel(recipient.channel, item.preview) ? (
+        <Warning>{t("tooLongForInstagram", { limit: INSTAGRAM_MESSAGE_LIMIT })}</Warning>
       ) : null}
     </>
   );

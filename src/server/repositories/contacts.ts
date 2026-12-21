@@ -40,6 +40,7 @@ export interface ContactSummary {
   soundcloudUrl: string | null;
   soundcloudAvatarUrl: string | null;
   trackstackInboxUrl: string | null;
+  instagramHandle: string | null;
   genres: string[];
   tags: string[];
   tier: "A" | "B" | "C" | null;
@@ -201,6 +202,7 @@ export async function listContacts(
       soundcloudUrl: contact.soundcloudUrl,
       soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
       genres: contact.genres,
       tags: contact.tags,
       tier: contact.tier,

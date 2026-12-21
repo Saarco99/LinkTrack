@@ -143,7 +143,12 @@ const ACTORS: Record<MessageEvent, readonly TransitionActor[]> = {
   reopen: ["user"],
 };
 
-const COLUMN: Record<DeliveryChannel, 0 | 1> = { email: 0, soundcloud: 1, trackstack: 1 };
+const COLUMN: Record<DeliveryChannel, 0 | 1> = {
+  email: 0,
+  soundcloud: 1,
+  trackstack: 1,
+  instagram: 1,
+};
 
 const CHANNELS = deliveryChannel.enumValues;
 
@@ -176,6 +181,7 @@ describe("deliveryModeOf", () => {
     expect(deliveryModeOf("email")).toBe("automatic");
     expect(deliveryModeOf("soundcloud")).toBe("assisted");
     expect(deliveryModeOf("trackstack")).toBe("assisted");
+    expect(deliveryModeOf("instagram")).toBe("assisted");
   });
 });
 

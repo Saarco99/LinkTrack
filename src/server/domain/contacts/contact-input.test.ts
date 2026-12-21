@@ -145,10 +145,23 @@ describe("parseContactInput", () => {
     expect(errorsOf({ email: "nova@example.com" })).toEqual([{ field: "name", code: "required" }]);
   });
 
-  it("requires a channel, and an Instagram handle alone is not one", () => {
-    expect(errorsOf({ name: "Nova Lights", instagramHandle: "nova.lights" })).toEqual([
+  it("requires a channel", () => {
+    expect(errorsOf({ name: "Nova Lights", country: "DE" })).toEqual([
       { field: "form", code: "no_channel" },
     ]);
+  });
+
+  it("takes an Instagram handle alone as a channel", () => {
+    expect(
+      parseContactInput({
+        name: "Nova Lights",
+        instagramHandle: "@Nova.Lights",
+        preferredChannel: "instagram",
+      }),
+    ).toMatchObject({
+      ok: true,
+      contact: { instagramHandle: "nova.lights", preferredChannel: "instagram" },
+    });
   });
 
   it("reports a broken channel once instead of also saying there is no channel", () => {

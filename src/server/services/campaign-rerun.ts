@@ -10,6 +10,7 @@ import {
   messageTransition,
   release,
   track,
+  type DeliveryChannel,
 } from "@/server/db/schema";
 import { sameSubject, subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
@@ -110,6 +111,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       emailBouncedAt: contact.emailBouncedAt,
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
       linkAllowDownload: listenLink.allowDownload,
       linkPlayLimit: listenLink.playLimit,
     })
@@ -151,10 +153,11 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
     { tx: executor },
   );
   const recipients: SourceRecipient[] = rows.map((row) => {
-    const addresses = {
+    const addresses: Record<DeliveryChannel, string | null> = {
       email: row.email,
       soundcloud: row.soundcloudUrl,
       trackstack: row.trackstackInboxUrl,
+      instagram: row.instagramHandle,
     };
     return {
       recipientId: row.recipientId,

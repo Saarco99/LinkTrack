@@ -1,13 +1,24 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
-import { normalizeSoundCloudUrl, normalizeTrackstackInboxUrl } from "./contacts/normalize";
-import { listenPageUrl, renderForDelivery, type DeliverableBody } from "./merge-fields";
+import {
+  normalizeInstagramHandle,
+  normalizeSoundCloudUrl,
+  normalizeTrackstackInboxUrl,
+  type Normalized,
+} from "./contacts/normalize";
+import {
+  LISTEN_LINK_MASK,
+  listenPageUrl,
+  renderForDelivery,
+  type DeliverableBody,
+} from "./merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "./unsubscribe";
 
 /*
- * The send-by-hand list (PROJECT_CONTEXT §3.1, §3.2). SoundCloud and
- * Trackstack have no sending API, and automating their websites would break
- * their terms (CLAUDE.md §2.2), so the artist copies each approved message,
- * opens the recipient's profile or inbox, sends it there and marks it as sent.
+ * The send-by-hand list (PROJECT_CONTEXT §3.1, §3.2, §3.6). SoundCloud and
+ * Trackstack have no sending API, Instagram's only answers people who wrote
+ * first, and automating their websites would break their terms (CLAUDE.md
+ * §2.2), so the artist copies each approved message, opens the recipient's
+ * profile, inbox or chat, sends it there and marks it as sent.
  */
 
 export type AssistedChannel = Exclude<DeliveryChannel, "email">;
@@ -16,11 +27,60 @@ export function isAssistedChannel(channel: DeliveryChannel): channel is Assisted
   return channel !== "email";
 }
 
+// A Record, so a new channel fails the typecheck until it is listed here.
+const CHANNEL_ORDER: Record<AssistedChannel, number> = {
+  soundcloud: 0,
+  trackstack: 1,
+  instagram: 2,
+};
+
+export const ASSISTED_CHANNELS = (Object.keys(CHANNEL_ORDER) as AssistedChannel[]).sort(
+  (a, b) => CHANNEL_ORDER[a] - CHANNEL_ORDER[b],
+);
+
+/** The contact's current address on a channel sent by hand, as stored. */
+export function contactAddressOn(
+  channel: AssistedChannel,
+  contact: {
+    soundcloudUrl: string | null;
+    trackstackInboxUrl: string | null;
+    instagramHandle: string | null;
+  },
+): string | null {
+  switch (channel) {
+    case "soundcloud":
+      return contact.soundcloudUrl;
+    case "trackstack":
+      return contact.trackstackInboxUrl;
+    case "instagram":
+      return contact.instagramHandle;
+  }
+}
+
+// Meta's own short link that opens a chat with an account
+// (developers.facebook.com/docs/messenger-platform/instagram/features/ig-me-links,
+// read 2026-12-21). Its only input is the normalized username.
+const INSTAGRAM_CHAT_ORIGIN = "https://ig.me/m/";
+
+function openableAddress(channel: AssistedChannel, value: string): Normalized<string, string> {
+  switch (channel) {
+    case "soundcloud":
+      return normalizeSoundCloudUrl(value);
+    case "trackstack":
+      return normalizeTrackstackInboxUrl(value);
+    case "instagram": {
+      const handle = normalizeInstagramHandle(value);
+      return handle.ok ? { ok: true, value: `${INSTAGRAM_CHAT_ORIGIN}${handle.value}` } : handle;
+    }
+  }
+}
+
 /**
- * The page "Open profile" goes to: the contact's current SoundCloud profile or
- * Trackstack inbox, else the address the message was written for. Only a URL
- * that normalizes to the platform's own https address is returned, so a stored
- * value can never open another site or a `javascript:` URL.
+ * The page "Open profile" goes to: the contact's current SoundCloud profile,
+ * Trackstack inbox or Instagram chat, else the address the message was written
+ * for. Only a URL built from the normalized address on the platform's own
+ * https host is returned, so a stored value can never open another site or a
+ * `javascript:` URL.
  */
 export function assistedProfileUrl(
   channel: AssistedChannel,
@@ -28,13 +88,49 @@ export function assistedProfileUrl(
 ): string | null {
   for (const candidate of [addresses.current, addresses.written]) {
     if (!candidate) continue;
-    const normalized =
-      channel === "soundcloud"
-        ? normalizeSoundCloudUrl(candidate)
-        : normalizeTrackstackInboxUrl(candidate);
+    const normalized = openableAddress(channel, candidate);
     if (normalized.ok) return normalized.value;
   }
   return null;
+}
+
+/**
+ * The public Instagram profile. Meta says the chat link does not open on
+ * Instagram's website, so on a computer the artist can go through the profile
+ * and its Message button instead.
+ */
+export function instagramProfileUrl(handle: string | null): string | null {
+  if (!handle) return null;
+  const normalized = normalizeInstagramHandle(handle);
+  return normalized.ok ? `https://www.instagram.com/${normalized.value}/` : null;
+}
+
+/**
+ * Instagram cuts direct messages at about 1,000 characters. Meta documents
+ * 1,000 bytes for messages its API sends and no figure for messages typed in
+ * the app (PROJECT_CONTEXT §3.6), so the review step warns past this length
+ * and never blocks.
+ */
+export const INSTAGRAM_MESSAGE_LIMIT = 1_000;
+
+// base64url of the 16 random bytes in a listening token. A plain number keeps
+// node:crypto out of this module; the tests compare it with a real token.
+const LISTEN_TOKEN_LENGTH = 22;
+
+/**
+ * Characters in a direct message as the recipient gets it. Previews mask the
+ * private token, which is longer than the mask, so each mask counts at the
+ * length of a real token. Characters, not UTF-16 units: an emoji counts once.
+ */
+export function directMessageLength(text: string): number {
+  const masks = text.split(LISTEN_LINK_MASK).length - 1;
+  const maskLength = [...LISTEN_LINK_MASK].length;
+  return [...text].length + masks * (LISTEN_TOKEN_LENGTH - maskLength);
+}
+
+/** The text is longer than the channel takes in one message. */
+export function tooLongForChannel(channel: DeliveryChannel, text: string): boolean {
+  return channel === "instagram" && directMessageLength(text) > INSTAGRAM_MESSAGE_LIMIT;
 }
 
 export type AssistedTextResult =

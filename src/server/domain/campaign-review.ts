@@ -1,9 +1,10 @@
+import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { MessageState } from "./message-state";
 
 /** What the review step needs to know about one message. */
 export interface ReviewMessage {
   kind: "initial" | "follow_up";
-  channel: "email" | "soundcloud" | "trackstack";
+  channel: DeliveryChannel;
   state: MessageState;
   subject: string | null;
   toAddress: string | null;
@@ -14,6 +15,8 @@ export interface ReviewMessage {
   /** An email that came back. */
   bounced: boolean;
   alreadyReceived: boolean;
+  /** Longer than the channel takes in one message (Instagram): a warning, never a block. */
+  tooLong: boolean;
 }
 
 /** The message can be approved as it is. */
@@ -37,7 +40,9 @@ export function inApproveAll(message: ReviewMessage): boolean {
 
 /** The closed row shows a warning: something is wrong, or worth a look before approving. */
 export function needsAttention(message: ReviewMessage): boolean {
-  if (message.state === "draft") return !canApprove(message) || message.alreadyReceived;
+  if (message.state === "draft") {
+    return !canApprove(message) || message.alreadyReceived || message.tooLong;
+  }
   if (message.state === "approved") return message.notContactable;
   return message.state === "failed" || message.bounced;
 }

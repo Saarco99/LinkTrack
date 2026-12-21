@@ -18,6 +18,7 @@ const message = (changes: Partial<ReviewMessage> = {}): ReviewMessage => ({
   addressBounced: false,
   bounced: false,
   alreadyReceived: false,
+  tooLong: false,
   ...changes,
 });
 
@@ -37,6 +38,10 @@ describe("canApprove", () => {
     expect(canApprove(message(changes))).toBe(false);
   });
 
+  it("only warns about an Instagram message that is too long", () => {
+    expect(canApprove(message({ channel: "instagram", subject: null, tooLong: true }))).toBe(true);
+  });
+
   it("needs no subject or email address outside email", () => {
     const direct = { channel: "soundcloud", subject: null, toAddress: null } as const;
     expect(canApprove(message(direct))).toBe(true);
@@ -53,6 +58,11 @@ describe("needsAttention", () => {
     ["a finished draft", {}, false],
     ["a draft with a missing value", { hasText: false }, true],
     ["a draft to someone who got it before", { alreadyReceived: true }, true],
+    [
+      "an Instagram draft longer than Instagram takes",
+      { channel: "instagram", tooLong: true },
+      true,
+    ],
     [
       "an approved message to someone who opted out",
       { state: "approved", notContactable: true },

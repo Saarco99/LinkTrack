@@ -1,6 +1,7 @@
 import type { DeliveryChannel, SuppressionChannel } from "@/server/db/schema/contacts";
 import {
   normalizeEmail,
+  normalizeInstagramHandle,
   normalizeSoundCloudUrl,
   normalizeTrackstackInboxUrl,
 } from "./contacts/normalize";
@@ -34,8 +35,8 @@ export interface ContactIdentifierColumns {
 
 /**
  * Every identifier known for a contact. An opt-out covers all of them, so a
- * recipient who unsubscribes from an email is not messaged on SoundCloud or
- * Trackstack either (CLAUDE.md §2.4).
+ * recipient who unsubscribes from an email is not messaged on SoundCloud,
+ * Trackstack or Instagram either (CLAUDE.md §2.4).
  */
 export function contactSuppressionIdentifiers(
   contact: ContactIdentifierColumns,
@@ -70,6 +71,10 @@ export function deliveredIdentifier(
     }
     case "trackstack": {
       const result = normalizeTrackstackInboxUrl(address);
+      return result.ok ? { channel, value: result.value } : null;
+    }
+    case "instagram": {
+      const result = normalizeInstagramHandle(address);
       return result.ok ? { channel, value: result.value } : null;
     }
   }

@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { INSTAGRAM_MESSAGE_LIMIT, tooLongForChannel } from "@/server/domain/assisted-queue";
 import { deriveFirstName } from "@/server/domain/merge-fields";
 import type { MessageValues } from "@/server/domain/message-compose";
 import {
@@ -162,7 +163,7 @@ function Paper({
     );
   }
   return (
-    <article>
+    <article className="flex flex-col gap-2">
       <MessagePaper
         channel={recipient.channel}
         subject={message.subject}
@@ -170,6 +171,12 @@ function Paper({
         to={recipient.name}
         body={message.body}
       />
+      {tooLongForChannel(recipient.channel, message.body) ? (
+        <p role="status" className="flex items-start gap-2 text-sm font-medium text-signal">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {t("tooLongForInstagram", { limit: INSTAGRAM_MESSAGE_LIMIT })}
+        </p>
+      ) : null}
     </article>
   );
 }

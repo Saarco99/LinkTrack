@@ -64,6 +64,7 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
       trackTitle: item.trackVersion ? `${item.trackTitle} (${item.trackVersion})` : item.trackTitle,
       preview: preview?.ok ? appendOptOutFooter(preview.body, footer) : null,
       profileUrl: item.profileUrl,
+      instagramProfileUrl: item.instagramProfileUrl,
       copied: item.copied,
       notContactable: item.notContactable,
     };

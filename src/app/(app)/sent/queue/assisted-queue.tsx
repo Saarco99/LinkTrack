@@ -29,6 +29,8 @@ export interface QueueItemView {
   /** The message as it will read, with the private link masked. */
   preview: string | null;
   profileUrl: string | null;
+  /** Instagram only: the public profile, for computers where the chat link does not open. */
+  instagramProfileUrl: string | null;
   copied: boolean;
   notContactable: NotContactableReason | null;
 }
@@ -428,6 +430,17 @@ function QueueItem({
               <span className="sr-only"> {t("opensInNewTab")}</span>
               <Key>O</Key>
             </a>
+            {item.instagramProfileUrl ? (
+              <a
+                href={item.instagramProfileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "ghost" })}
+              >
+                {t("openInstagramProfile")}
+                <span className="sr-only"> {t("opensInNewTab")}</span>
+              </a>
+            ) : null}
           </>
         ) : (
           <span className="text-sm text-muted-foreground">{t(`noProfile.${item.channel}`)}</span>

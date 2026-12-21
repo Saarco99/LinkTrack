@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { generateListenToken } from "@/server/crypto/tokens";
-import { assistedProfileUrl, isAssistedChannel, renderAssistedText } from "./assisted-queue";
+import {
+  ASSISTED_CHANNELS,
+  INSTAGRAM_MESSAGE_LIMIT,
+  contactAddressOn,
+  assistedProfileUrl,
+  directMessageLength,
+  instagramProfileUrl,
+  isAssistedChannel,
+  renderAssistedText,
+  tooLongForChannel,
+} from "./assisted-queue";
 import { optOutLineWith } from "./deliverability-settings";
-import { renderForStorage } from "./merge-fields";
+import { LISTEN_LINK_MASK, renderForStorage } from "./merge-fields";
 
 describe("isAssistedChannel", () => {
   it("is true for the channels the artist sends by hand", () => {
     expect(isAssistedChannel("soundcloud")).toBe(true);
     expect(isAssistedChannel("trackstack")).toBe(true);
+    expect(isAssistedChannel("instagram")).toBe(true);
     expect(isAssistedChannel("email")).toBe(false);
   });
 });
@@ -28,11 +39,78 @@ describe("assistedProfileUrl", () => {
     ).toBe("https://tstack.link/mara");
   });
 
+  it("opens the Instagram chat with the contact, by their normalized username", () => {
+    expect(
+      assistedProfileUrl("instagram", {
+        current: "https://www.instagram.com/Mara.Example/?igsh=abc",
+        written: "old.name",
+      }),
+    ).toBe("https://ig.me/m/mara.example");
+    expect(assistedProfileUrl("instagram", { current: null, written: "@mara_example" })).toBe(
+      "https://ig.me/m/mara_example",
+    );
+  });
+
   it("never returns another site or a script URL", () => {
     for (const value of ["javascript:alert(1)", "https://example.com/mara", "data:text/html,x"]) {
       expect(assistedProfileUrl("soundcloud", { current: value, written: null })).toBeNull();
       expect(assistedProfileUrl("trackstack", { current: value, written: null })).toBeNull();
+      expect(assistedProfileUrl("instagram", { current: value, written: null })).toBeNull();
     }
+    for (const value of ["mara/../x", "mara?x=1", "ma ra", "https://www.instagram.com/p/AbC/"]) {
+      expect(assistedProfileUrl("instagram", { current: value, written: null })).toBeNull();
+    }
+  });
+});
+
+describe("contactAddressOn", () => {
+  it("reads the contact's address on each channel sent by hand", () => {
+    const contact = {
+      soundcloudUrl: "https://soundcloud.com/mara",
+      trackstackInboxUrl: "https://tstack.link/mara",
+      instagramHandle: "mara.example",
+    };
+    expect(contactAddressOn("soundcloud", contact)).toBe(contact.soundcloudUrl);
+    expect(contactAddressOn("trackstack", contact)).toBe(contact.trackstackInboxUrl);
+    expect(contactAddressOn("instagram", contact)).toBe("mara.example");
+  });
+});
+
+describe("ASSISTED_CHANNELS", () => {
+  it("lists every channel the artist sends by hand", () => {
+    expect(ASSISTED_CHANNELS).toEqual(["soundcloud", "trackstack", "instagram"]);
+  });
+});
+
+describe("instagramProfileUrl", () => {
+  it("is the public profile page, for computers where the chat link does not open", () => {
+    expect(instagramProfileUrl("@Mara.Example")).toBe("https://www.instagram.com/mara.example/");
+    expect(instagramProfileUrl("javascript:alert(1)")).toBeNull();
+    expect(instagramProfileUrl(null)).toBeNull();
+  });
+});
+
+describe("directMessageLength", () => {
+  it("counts the private link at its real length, not the masked one", () => {
+    const masked = `Hi\nhttps://linktrack.example.com/l/${LISTEN_LINK_MASK}`;
+    const { token } = generateListenToken();
+    const real = `Hi\nhttps://linktrack.example.com/l/${token}`;
+    expect(directMessageLength(masked)).toBe(directMessageLength(real));
+    expect(directMessageLength(real)).toBe(real.length);
+  });
+
+  it("counts an emoji as one character", () => {
+    expect(directMessageLength("🎧 ok")).toBe(4);
+  });
+});
+
+describe("tooLongForChannel", () => {
+  it("warns only for Instagram, past its message limit", () => {
+    const long = "x".repeat(INSTAGRAM_MESSAGE_LIMIT + 1);
+    expect(tooLongForChannel("instagram", long)).toBe(true);
+    expect(tooLongForChannel("instagram", "x".repeat(INSTAGRAM_MESSAGE_LIMIT))).toBe(false);
+    expect(tooLongForChannel("soundcloud", long)).toBe(false);
+    expect(tooLongForChannel("email", long)).toBe(false);
   });
 });
 

@@ -141,7 +141,13 @@ function mapColumns(
   } else if (!seen.has("firstName") && !seen.has("lastName")) {
     return { ok: false, error: { code: "missing_name_column" } };
   }
-  if (!seen.has("email") && !seen.has("soundcloudUrl") && !seen.has("trackstackInboxUrl")) {
+  const channelColumns = [
+    "email",
+    "soundcloudUrl",
+    "trackstackInboxUrl",
+    "instagramHandle",
+  ] as const;
+  if (!channelColumns.some((field) => seen.has(field))) {
     return { ok: false, error: { code: "missing_channel_column" } };
   }
   return { ok: true, columns };

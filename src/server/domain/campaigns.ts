@@ -99,7 +99,7 @@ export const messageTextSchema = z.object({
 export type MessageText = z.infer<typeof messageTextSchema>;
 
 /** The channels a campaign can reach a contact on, in the default order of preference. */
-export const RECIPIENT_CHANNELS = ["email", "soundcloud", "trackstack"] as const;
+export const RECIPIENT_CHANNELS = ["email", "soundcloud", "trackstack", "instagram"] as const;
 export type RecipientChannel = (typeof RECIPIENT_CHANNELS)[number];
 
 /** Why a contact cannot be added to a campaign on any channel. */
@@ -107,7 +107,7 @@ export type RecipientBlock =
   /** The contact opted out on some channel; it applies to every channel. */
   | "opted_out"
   | "do_not_contact"
-  /** No email address, SoundCloud profile or Trackstack inbox. */
+  /** No email address, SoundCloud profile, Trackstack inbox or Instagram handle. */
   | "no_channel"
   /** Every channel the contact can be reached on is already in the campaign. */
   | "already_added"
@@ -128,6 +128,7 @@ export interface RecipientChannelCandidate {
   emailBounced?: boolean;
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
+  instagramHandle: string | null;
   /** Channels this contact already has in the campaign. */
   addedChannels: readonly RecipientChannel[];
 }
@@ -140,6 +141,7 @@ export function channelStatuses(
     email: candidate.email,
     soundcloud: candidate.soundcloudUrl,
     trackstack: candidate.trackstackInboxUrl,
+    instagram: candidate.instagramHandle,
   };
   const statusOf = (channel: RecipientChannel): ChannelStatus => {
     if (candidate.addedChannels.includes(channel)) return "already_added";
@@ -150,12 +152,14 @@ export function channelStatuses(
     email: statusOf("email"),
     soundcloud: statusOf("soundcloud"),
     trackstack: statusOf("trackstack"),
+    instagram: statusOf("instagram"),
   };
 }
 
 /**
  * The channel ticked when the artist picks a contact: the contact's preferred
- * channel when it can be used, else email, else SoundCloud, else Trackstack.
+ * channel when it can be used, else email, else SoundCloud, else Trackstack,
+ * else Instagram.
  */
 export function defaultChannel(
   statuses: Record<RecipientChannel, ChannelStatus>,

@@ -173,7 +173,11 @@ function PreviewView({
           rows={preview.sample.map((row) => ({
             row: row.row,
             name: row.name,
-            detail: row.email ?? row.soundcloudUrl ?? row.trackstackInboxUrl ?? "",
+            detail:
+              row.email ??
+              row.soundcloudUrl ??
+              row.trackstackInboxUrl ??
+              (row.instagramHandle ? `@${row.instagramHandle}` : ""),
           }))}
           detailHeader={t("columns.channels")}
         />

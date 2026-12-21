@@ -18,7 +18,7 @@ export const contactRoles = ["dj", "producer", "label", "press", "other"] as con
 export type ContactRole = (typeof contactRoles)[number];
 export const contactTiers = ["A", "B", "C"] as const;
 export type ContactTier = (typeof contactTiers)[number];
-export const contactChannels = ["email", "soundcloud", "trackstack"] as const;
+export const contactChannels = ["email", "soundcloud", "trackstack", "instagram"] as const;
 export type ContactChannel = (typeof contactChannels)[number];
 
 export const contactLimits = {
@@ -101,6 +101,7 @@ const channelField = {
   email: "email",
   soundcloud: "soundcloudUrl",
   trackstack: "trackstackInboxUrl",
+  instagram: "instagramHandle",
 } as const satisfies Record<ContactChannel, ContactField>;
 
 function addCode(

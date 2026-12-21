@@ -208,6 +208,14 @@ describe("previewContactCsv", () => {
     });
   });
 
+  it("takes Instagram as the only way to reach someone", () => {
+    const file = csv("Name,Instagram,Preferred channel\nNova,@Nova.Lights,Instagram\n");
+    expect(previewOf(previewContactCsv(file, noExisting)).rows[0]).toMatchObject({
+      status: "new",
+      contact: { instagramHandle: "nova.lights", preferredChannel: "instagram" },
+    });
+  });
+
   it("returns no rows for a file with only a header", () => {
     const preview = previewOf(previewContactCsv(csv("Name,Email\n"), noExisting));
     expect(preview.rows).toEqual([]);
@@ -252,11 +260,7 @@ describe("previewContactCsv", () => {
         csv("Email,SoundCloud\nnova@example.com,\n"),
         { code: "missing_name_column" },
       ],
-      [
-        "no channel column",
-        csv("Name,Instagram\nNova,nova.lights\n"),
-        { code: "missing_channel_column" },
-      ],
+      ["no channel column", csv("Name,Country\nNova,DE\n"), { code: "missing_channel_column" }],
       [
         "two email columns",
         csv("Name,Email,E-mail\n"),

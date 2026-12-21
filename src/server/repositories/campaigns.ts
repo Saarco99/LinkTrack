@@ -151,7 +151,7 @@ export interface CampaignRecipientView {
   recipientId: string;
   contactId: string | null;
   name: string;
-  channel: "email" | "soundcloud" | "trackstack";
+  channel: RecipientChannel;
   toAddress: string | null;
   messageId: string;
   kind: "initial" | "follow_up";
@@ -190,6 +190,7 @@ export interface RecipientCandidate {
   email: string | null;
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
+  instagramHandle: string | null;
   tags: string[];
   /** Which channels can still be ticked for this contact. */
   channels: Record<RecipientChannel, ChannelStatus>;
@@ -727,6 +728,7 @@ async function selectCandidates(
       email: contact.email,
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
       preferredChannel: contact.preferredChannel,
       tags: contact.tags,
       doNotContact: contact.doNotContact,
@@ -791,6 +793,7 @@ export async function listRecipientCandidates(
         ilike(contact.name, pattern),
         ilike(contact.alias, pattern),
         ilike(contact.email, pattern),
+        ilike(contact.instagramHandle, pattern),
       ),
     );
   }
@@ -813,6 +816,8 @@ function addressFor(candidate: RecipientCandidate, channel: RecipientChannel): s
       return candidate.soundcloudUrl;
     case "trackstack":
       return candidate.trackstackInboxUrl;
+    case "instagram":
+      return candidate.instagramHandle;
   }
 }
 

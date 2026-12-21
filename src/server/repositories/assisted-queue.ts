@@ -13,7 +13,10 @@ import {
   workspace,
 } from "@/server/db/schema";
 import {
+  ASSISTED_CHANNELS,
   assistedProfileUrl,
+  contactAddressOn,
+  instagramProfileUrl,
   isAssistedChannel,
   type AssistedChannel,
 } from "@/server/domain/assisted-queue";
@@ -31,12 +34,10 @@ import { ensureListenLink, markContacted } from "./sending";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 /*
- * The send-by-hand list: approved SoundCloud and Trackstack messages in
+ * The send-by-hand list: approved SoundCloud, Trackstack and Instagram messages in
  * `awaiting_manual` (ADR-0003 §4). Copying issues the listening token; marking
  * as sent records the artist's word that the message went out.
  */
-
-const ASSISTED_CHANNELS: AssistedChannel[] = ["soundcloud", "trackstack"];
 
 export interface AssistedQueueItem {
   messageId: string;
@@ -50,8 +51,10 @@ export interface AssistedQueueItem {
   kind: MessageKind;
   /** Stored text with the `{{listen_link}}` placeholder; the page masks it. */
   body: string | null;
-  /** Null when the contact has no usable profile or inbox link. */
+  /** Null when the contact has no usable profile, inbox or chat link. */
   profileUrl: string | null;
+  /** Instagram only: the public profile, for computers where the chat link does not open. */
+  instagramProfileUrl: string | null;
   /** The artist copied it before; another copy adds a token and keeps the old one working. */
   copied: boolean;
   /** Set when the contact must not get it; copying takes it off the list. */
@@ -114,6 +117,7 @@ export async function listAssistedQueue(
       toAddress: message.toAddress,
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
       copied: copiedBefore(database),
     })
     .from(message)
@@ -129,21 +133,27 @@ export async function listAssistedQueue(
     workspaceId,
     rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
   );
-  return rows.flatMap(({ toAddress, soundcloudUrl, trackstackInboxUrl, channel, ...row }) => {
-    if (!isAssistedChannel(channel)) return [];
-    return [
-      {
-        ...row,
-        channel,
-        copied: Boolean(row.copied),
-        profileUrl: assistedProfileUrl(channel, {
-          current: channel === "soundcloud" ? soundcloudUrl : trackstackInboxUrl,
-          written: toAddress,
-        }),
-        notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
-      },
-    ];
-  });
+  return rows.flatMap(
+    ({ toAddress, soundcloudUrl, trackstackInboxUrl, instagramHandle, channel, ...row }) => {
+      if (!isAssistedChannel(channel)) return [];
+      const current = contactAddressOn(channel, {
+        soundcloudUrl,
+        trackstackInboxUrl,
+        instagramHandle,
+      });
+      return [
+        {
+          ...row,
+          channel,
+          copied: Boolean(row.copied),
+          profileUrl: assistedProfileUrl(channel, { current, written: toAddress }),
+          instagramProfileUrl:
+            channel === "instagram" ? instagramProfileUrl(current ?? toAddress) : null,
+          notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
+        },
+      ];
+    },
+  );
 }
 
 /** How many messages wait to be sent by hand, in the workspace or one campaign. */
@@ -204,6 +214,7 @@ async function lockWaiting(executor: Executor, workspaceId: string, messageId: s
       optOutLineEnabled: workspace.optOutLineEnabled,
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
     })
     .from(message)
     .innerJoin(campaignRecipient, recipientOfMessage)
@@ -305,7 +316,7 @@ export async function issueAssistedCopy(
       token: issued.token,
       optOutLine: workspaceOptOutLine(row.optOutLine, row.optOutLineEnabled),
       profileUrl: assistedProfileUrl(row.channel, {
-        current: row.channel === "soundcloud" ? row.soundcloudUrl : row.trackstackInboxUrl,
+        current: contactAddressOn(row.channel, row),
         written: row.toAddress,
       }),
     };

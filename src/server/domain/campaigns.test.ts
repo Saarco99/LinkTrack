@@ -156,6 +156,7 @@ describe("channelStatuses", () => {
     email: "mara@example.com",
     soundcloudUrl: "https://soundcloud.com/mara-example",
     trackstackInboxUrl: null,
+    instagramHandle: "mara.example",
     addedChannels: [],
   };
 
@@ -164,14 +165,17 @@ describe("channelStatuses", () => {
       email: "available",
       soundcloud: "available",
       trackstack: "no_address",
+      instagram: "available",
     });
+    expect(channelStatuses({ ...contact, instagramHandle: null }).instagram).toBe("no_address");
   });
 
   it("marks channels already in the campaign, one by one", () => {
-    expect(channelStatuses({ ...contact, addedChannels: ["email"] })).toEqual({
+    expect(channelStatuses({ ...contact, addedChannels: ["email", "instagram"] })).toEqual({
       email: "already_added",
       soundcloud: "available",
       trackstack: "no_address",
+      instagram: "already_added",
     });
   });
 
@@ -181,24 +185,39 @@ describe("channelStatuses", () => {
       email: "address_bounced",
       soundcloud: "available",
       trackstack: "no_address",
+      instagram: "available",
     });
     expect(defaultChannel(statuses)).toBe("soundcloud");
   });
 });
 
 describe("defaultChannel", () => {
-  const all = { email: "available", soundcloud: "available", trackstack: "available" } as const;
+  const all = {
+    email: "available",
+    soundcloud: "available",
+    trackstack: "available",
+    instagram: "available",
+  } as const;
 
-  it("prefers email, then SoundCloud, then Trackstack", () => {
+  it("prefers email, then SoundCloud, then Trackstack, then Instagram", () => {
     expect(defaultChannel(all)).toBe("email");
     expect(defaultChannel({ ...all, email: "no_address" })).toBe("soundcloud");
     expect(defaultChannel({ ...all, email: "already_added", soundcloud: "no_address" })).toBe(
       "trackstack",
     );
+    expect(
+      defaultChannel({
+        ...all,
+        email: "no_address",
+        soundcloud: "no_address",
+        trackstack: "already_added",
+      }),
+    ).toBe("instagram");
   });
 
   it("uses the contact's preferred channel when it is free", () => {
     expect(defaultChannel(all, "trackstack")).toBe("trackstack");
+    expect(defaultChannel(all, "instagram")).toBe("instagram");
     expect(defaultChannel({ ...all, trackstack: "already_added" }, "trackstack")).toBe("email");
   });
 
@@ -208,6 +227,7 @@ describe("defaultChannel", () => {
         email: "already_added",
         soundcloud: "no_address",
         trackstack: "no_address",
+        instagram: "already_added",
       }),
     ).toBeNull();
   });
@@ -217,7 +237,12 @@ describe("recipientBlock", () => {
   const free = {
     optedOut: false,
     doNotContact: false,
-    statuses: { email: "available", soundcloud: "no_address", trackstack: "no_address" },
+    statuses: {
+      email: "available",
+      soundcloud: "no_address",
+      trackstack: "no_address",
+      instagram: "no_address",
+    },
   } as const;
 
   it("allows a contact with a free channel and no other block", () => {
@@ -225,7 +250,12 @@ describe("recipientBlock", () => {
     expect(
       recipientBlock({
         ...free,
-        statuses: { email: "already_added", soundcloud: "available", trackstack: "no_address" },
+        statuses: {
+          email: "already_added",
+          soundcloud: "no_address",
+          trackstack: "no_address",
+          instagram: "available",
+        },
       }),
     ).toBeNull();
   });
@@ -235,6 +265,7 @@ describe("recipientBlock", () => {
       email: "no_address",
       soundcloud: "no_address",
       trackstack: "no_address",
+      instagram: "no_address",
     } as const;
     const added = { ...none, email: "already_added" } as const;
     expect(recipientBlock({ ...free, statuses: none })).toBe("no_channel");
@@ -250,6 +281,7 @@ describe("recipientBlock", () => {
       email: "address_bounced",
       soundcloud: "no_address",
       trackstack: "no_address",
+      instagram: "no_address",
     } as const;
     expect(recipientBlock({ ...free, statuses: bounced })).toBe("email_bounced");
     expect(
@@ -266,12 +298,16 @@ describe("recipientPickSchema", () => {
       contactId,
       channel: "soundcloud",
     });
+    expect(recipientPickSchema.parse(`${contactId}:instagram`)).toEqual({
+      contactId,
+      channel: "instagram",
+    });
   });
 
   it("rejects anything else", () => {
     for (const value of [
       contactId,
-      `${contactId}:instagram`,
+      `${contactId}:tiktok`,
       `${contactId}:email:extra`,
       "not-an-id:email",
     ]) {

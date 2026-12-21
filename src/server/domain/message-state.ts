@@ -31,8 +31,8 @@ export type TransitionActor = (typeof TRANSITION_ACTORS)[number];
 /**
  * `automatic`: the worker delivers the message (email).
  * `assisted`: the artist delivers it on the platform and marks it as sent,
- * because SoundCloud and Trackstack have no sending API and automating
- * their websites would break their terms.
+ * because SoundCloud, Trackstack and Instagram have no API that can write to
+ * someone first, and automating their websites would break their terms.
  */
 export type DeliveryMode = "automatic" | "assisted";
 
@@ -42,6 +42,7 @@ const DELIVERY_MODES: Record<DeliveryChannel, DeliveryMode> = {
   email: "automatic",
   soundcloud: "assisted",
   trackstack: "assisted",
+  instagram: "assisted",
 };
 
 export function deliveryModeOf(channel: DeliveryChannel): DeliveryMode {
