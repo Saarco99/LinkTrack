@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "description": "Send unreleased tracks privately to DJs, producers and labels, and follow every response in one dashboard.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Saarco99/LinkTrack.git"
+  },
+  "bugs": "https://github.com/Saarco99/LinkTrack/issues",
   "type": "module",
   "engines": {
     "node": ">=26"
