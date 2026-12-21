@@ -177,13 +177,16 @@ export async function storeListeningLook(
       ...(logo === "keep" ? {} : logoColumns(logo)),
       ...styleValues,
     };
-    await tx
-      .insert(listeningLook)
-      .values({ workspaceId, ...values })
-      .onConflictDoUpdate({
-        target: listeningLook.workspaceId,
-        set: { ...values, updatedAt: new Date() },
-      });
+    // An update when the row is there: Postgres checks an insert's own row
+    // before ON CONFLICT, and a kept picture is not in it.
+    if (old) {
+      await tx
+        .update(listeningLook)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(listeningLook.workspaceId, workspaceId));
+    } else {
+      await tx.insert(listeningLook).values({ workspaceId, ...values });
+    }
     if (extras) await storeListeningExtras(tx, workspaceId, extras);
     return { ok: true, unusedKeys };
   });

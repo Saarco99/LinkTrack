@@ -16,6 +16,7 @@ import { db } from "@/server/db/client";
 import { PG_CHECK_VIOLATION } from "@/server/db/errors";
 import { listeningLook, trackReportLink } from "@/server/db/schema";
 import { lookInputSchema, type LookInput } from "@/server/domain/listening-look";
+import { DEFAULT_STYLE } from "@/server/domain/listening-style";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getListeningLook } from "@/server/repositories/listening-look";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
@@ -103,6 +104,7 @@ describe("the plan", () => {
       accent: "#5ad1ff",
       background: "night",
       logo: null,
+      style: DEFAULT_STYLE,
     });
   });
 
@@ -184,6 +186,7 @@ describe("the logo", () => {
       accent: "#c6ff3d",
       background: "black",
       logo: first,
+      style: DEFAULT_STYLE,
     });
 
     await saveListeningLook(workspaceId, withLogo(png(200, 200)));

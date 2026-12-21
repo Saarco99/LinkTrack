@@ -18,7 +18,9 @@ import {
   digestDelivery,
   downloadMark,
   feedback,
+  feedbackAnswer,
   listenEvent,
+  listeningExtras,
   listeningLook,
   listenLink,
   listenLinkToken,
@@ -312,6 +314,20 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(feedback)
     .values({ workspaceId, listenLinkId: linkId, rating: 5, favoriteTrackId: trackId });
+  const questionId = randomUUID();
+  await database.insert(listeningExtras).values({
+    workspaceId,
+    questions: [{ id: questionId, kind: "text", text: "Which radio show?" }],
+    pressKitUrl: "https://example.com/press",
+  });
+  await database.insert(feedbackAnswer).values({
+    workspaceId,
+    listenLinkId: linkId,
+    questionId,
+    questionText: "Which radio show?",
+    questionKind: "text",
+    answer: "Late Night Drive",
+  });
   await database
     .insert(supportEntry)
     .values({ workspaceId, trackId, contactId, kind: "radio", playedOn: "2026-12-12" });
