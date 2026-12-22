@@ -105,7 +105,7 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   // the hidden desktop sidebar.
   const tilePaints = await page
     .getByRole("banner")
-    .locator("svg rect")
+    .locator('svg rect[fill^="url("]')
     .first()
     .evaluate((rect) => {
       const id = /url\(#(.+)\)/.exec(rect.getAttribute("fill") ?? "")?.[1];
