@@ -4139,5 +4139,8 @@
       "gone": "SoundCloud no longer finds this track. Check its SoundCloud link below.",
       "not_yours": "This SoundCloud track is on another account, so LinkTrack can't see who liked it."
     }
+  },
+  "catalog": {
+    "emailLineDefault": "More of my music:"
   }
 }

@@ -46,7 +46,7 @@ const trackOfRelease = and(
   eq(track.id, releaseTrack.trackId),
 );
 
-const hasAudio = sql<boolean>`(
+export const trackHasAudio = sql<boolean>`(
   exists (
     select 1 from ${trackAudio}
     where ${trackAudio.workspaceId} = ${track.workspaceId} and ${trackAudio.trackId} = ${track.id}
@@ -64,7 +64,7 @@ const trackColumns = {
   artworkUrl: track.artworkUrl,
   durationSeconds: track.durationSeconds,
   isArchived: sql<boolean>`${track.archivedAt} is not null`,
-  hasAudio,
+  hasAudio: trackHasAudio,
 };
 
 export async function listReleases(

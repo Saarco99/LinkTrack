@@ -4,8 +4,15 @@ import { keyring, type Keyring } from "./keyring";
 /** What a value is encrypted for. Each purpose has its own derived key. */
 // `oauth-state` protects the short-lived "Connect Gmail" and "Connect SoundCloud" cookies; it is never stored,
 // so key rotation has nothing to re-encrypt for it.
+// `catalog-token` keeps a contact's catalog token, so every email can carry the same address.
 export type EncryptionPurpose =
-  "credentials" | "asset-url" | "suppression" | "watermark-key" | "billing" | "oauth-state";
+  | "credentials"
+  | "asset-url"
+  | "suppression"
+  | "watermark-key"
+  | "billing"
+  | "oauth-state"
+  | "catalog-token";
 
 const FORMAT_VERSION = "v1";
 const IV_BYTES = 12;

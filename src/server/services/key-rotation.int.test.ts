@@ -1,12 +1,18 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createChannelAccount, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createChannelAccount,
+  createContact,
+  createTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import { blindIndex } from "@/server/crypto/blind-index";
 import { decrypt, encrypt, usesCurrentKey } from "@/server/crypto/encryption";
 import { createKeyring, type Keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
 import {
   auditLog,
+  catalogLink,
   channelAccount,
   suppression,
   trackAsset,
@@ -157,5 +163,27 @@ describe("rotateEncryptionKey", () => {
       .where(and(eq(suppression.workspaceId, workspaceId), eq(suppression.channel, "email")));
     expect(rows).toHaveLength(1);
     expect(decrypt("suppression", rows[0]!.value, newRing)).toBe("twice@example.com");
+  });
+
+  it("re-encrypts the kept catalog token", async () => {
+    const workspaceId = await createWorkspace();
+    const contactId = await createContact(workspaceId);
+    const token = "CatalogTokenFixture000";
+    await db()
+      .insert(catalogLink)
+      .values({
+        workspaceId,
+        contactId,
+        tokenHash: "h".repeat(43),
+        tokenEncrypted: encrypt("catalog-token", token, oldRing),
+      });
+
+    const report = await rotateEncryptionKey({ ring: rotatingRing });
+    expect(report.byWorkspace.get(workspaceId)).toEqual({ reEncrypted: 1, merged: 0, failed: 0 });
+    const [row] = await db()
+      .select({ value: catalogLink.tokenEncrypted })
+      .from(catalogLink)
+      .where(eq(catalogLink.contactId, contactId));
+    expect(decrypt("catalog-token", row!.value!, newRing)).toBe(token);
   });
 });

@@ -1,0 +1,192 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { createContact, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import { db } from "@/server/db/client";
+import { contact } from "@/server/db/schema";
+import type { CatalogSettingsInput } from "@/server/domain/catalog";
+import { grantPlan, revokeGrant } from "@/server/repositories/billing";
+import { getCatalog } from "@/server/repositories/catalog";
+import { recordOptOut } from "./suppression";
+import {
+  catalogLinkForDelivery,
+  catalogLinesFor,
+  newCatalogLink,
+  openCatalogLink,
+  saveCatalogSettings,
+  setCatalogEnd,
+  setCatalogTurnedOff,
+} from "./catalog";
+
+// Fictional data only (CLAUDE.md §9).
+
+const plans = { plansOn: true };
+
+async function proWorkspace(): Promise<{ workspaceId: string; tracks: string[] }> {
+  const workspaceId = await createWorkspace("Nova Lights");
+  await grantPlan({ workspaceId, plan: "pro", endsAt: null, note: "test", grantedBy: null });
+  const tracks = [await createTrack(workspaceId, "Night Drive"), await createTrack(workspaceId, "Harbour Lights")];
+  return { workspaceId, tracks };
+}
+
+function settings(tracks: string[], change: Partial<CatalogSettingsInput> = {}): CatalogSettingsInput {
+  return {
+    inEmails: true,
+    audience: "everyone",
+    lists: [],
+    tiers: [],
+    words: {},
+    tracks: tracks.map((trackId) => ({ trackId, download: "off" })),
+    ...change,
+  };
+}
+
+async function readyCatalog(change: Partial<CatalogSettingsInput> = {}) {
+  const { workspaceId, tracks } = await proWorkspace();
+  expect(await saveCatalogSettings(workspaceId, settings(tracks, change), plans)).toEqual({
+    ok: true,
+  });
+  const contactId = await createContact(workspaceId);
+  const delivered = await catalogLinkForDelivery(workspaceId, contactId, plans);
+  if (!delivered) throw new Error("expected a catalog link");
+  const token = delivered.url.split("/c/")[1] ?? "";
+  return { workspaceId, tracks, contactId, token, url: delivered.url };
+}
+
+describe("saveCatalogSettings", () => {
+  it("is part of Pro: a Basic workspace can try it but not save it", async () => {
+    const workspaceId = await createWorkspace();
+    const track = await createTrack(workspaceId);
+    expect(await saveCatalogSettings(workspaceId, settings([track]), plans)).toEqual({
+      ok: false,
+      error: "plan_needed",
+    });
+    expect((await getCatalog(workspaceId)).tracks).toEqual([]);
+  });
+
+  it("keeps the tracks in the artist's order", async () => {
+    const { workspaceId, tracks } = await proWorkspace();
+    const reversed = [...tracks].reverse();
+    expect(await saveCatalogSettings(workspaceId, settings(reversed), plans)).toEqual({ ok: true });
+    expect((await getCatalog(workspaceId)).tracks.map((track) => track.trackId)).toEqual(reversed);
+  });
+
+  it("refuses a track of another workspace", async () => {
+    const { workspaceId } = await proWorkspace();
+    const other = await createTrack(await createWorkspace());
+    expect(await saveCatalogSettings(workspaceId, settings([other]), plans)).toEqual({
+      ok: false,
+      error: "track_unavailable",
+    });
+  });
+});
+
+describe("the catalog link", () => {
+  it("opens for the person, with one lasting address", async () => {
+    const { workspaceId, contactId, token, url } = await readyCatalog();
+    expect(await openCatalogLink(token, plans)).toMatchObject({ workspaceId, contactId });
+    expect(await catalogLinkForDelivery(workspaceId, contactId, plans)).toEqual({
+      line: "More of my music:",
+      url,
+    });
+  });
+
+  it("closes for a malformed or unknown token", async () => {
+    expect(await openCatalogLink("nope", plans)).toBeNull();
+    expect(await openCatalogLink("A".repeat(22), plans)).toBeNull();
+  });
+
+  it("closes for opted-out contacts", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await recordOptOut(workspaceId, contactId, {
+      source: "listening_page",
+      actor: { kind: "recipient" },
+    });
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    expect(await catalogLinkForDelivery(workspaceId, contactId, plans)).toBeNull();
+  });
+
+  it("closes for do-not-contact and archived contacts", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, contactId));
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    await db()
+      .update(contact)
+      .set({ doNotContact: false, archivedAt: new Date() })
+      .where(eq(contact.id, contactId));
+    expect(await openCatalogLink(token, plans)).toBeNull();
+  });
+
+  it("closes while turned off for the person, and opens again with the same address", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await setCatalogTurnedOff(workspaceId, contactId, true);
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    expect(await catalogLinkForDelivery(workspaceId, contactId, plans)).toBeNull();
+    await setCatalogTurnedOff(workspaceId, contactId, false);
+    expect(await openCatalogLink(token, plans)).not.toBeNull();
+  });
+
+  it("closes after its end date", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await setCatalogEnd(workspaceId, contactId, new Date(Date.now() - 1000));
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    await setCatalogEnd(workspaceId, contactId, null);
+    expect(await openCatalogLink(token, plans)).not.toBeNull();
+  });
+
+  it("closes when the plan ends", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await revokeGrant(workspaceId);
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    expect(await catalogLinkForDelivery(workspaceId, contactId, plans)).toBeNull();
+  });
+
+  it("closes for good when the artist makes a new link", async () => {
+    const { workspaceId, contactId, token, url } = await readyCatalog();
+    await newCatalogLink(workspaceId, contactId);
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    const next = await catalogLinkForDelivery(workspaceId, contactId, plans);
+    expect(next?.url).not.toBe(url);
+  });
+
+  it("closes when the contact is erased", async () => {
+    const { contactId, token } = await readyCatalog();
+    await db().delete(contact).where(eq(contact.id, contactId));
+    expect(await openCatalogLink(token, plans)).toBeNull();
+  });
+});
+
+describe("who gets the link in emails", () => {
+  it("nobody while the artist has not turned it on", async () => {
+    const { workspaceId, tracks } = await proWorkspace();
+    await saveCatalogSettings(workspaceId, settings(tracks, { inEmails: false }), plans);
+    const contactId = await createContact(workspaceId);
+    expect(await catalogLinkForDelivery(workspaceId, contactId, plans)).toBeNull();
+  });
+
+  it("only people on the chosen lists or tiers, with the artist's own line", async () => {
+    const { workspaceId, tracks } = await proWorkspace();
+    await saveCatalogSettings(
+      workspaceId,
+      settings(tracks, {
+        audience: "chosen",
+        lists: ["Radio"],
+        tiers: ["A"],
+        words: { emailLine: "All my music:" },
+      }),
+      plans,
+    );
+    const onList = await createContact(workspaceId);
+    await db().update(contact).set({ tags: ["Radio"] }).where(eq(contact.id, onList));
+    const withTier = await createContact(workspaceId);
+    await db().update(contact).set({ tier: "A" }).where(eq(contact.id, withTier));
+    const other = await createContact(workspaceId);
+    const lines = await catalogLinesFor(workspaceId, [onList, withTier, other], plans);
+    expect(lines).toEqual(
+      new Map([
+        [onList, "All my music:"],
+        [withTier, "All my music:"],
+      ]),
+    );
+    expect(await catalogLinkForDelivery(workspaceId, other, plans)).toBeNull();
+  });
+});

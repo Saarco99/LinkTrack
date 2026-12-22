@@ -1,0 +1,315 @@
+import "server-only";
+import { and, arrayOverlaps, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { db } from "@/server/db/client";
+import { catalog, catalogLink, catalogTrack, contact, track } from "@/server/db/schema";
+import {
+  catalogWordsSchema,
+  type AudienceChoice,
+  type CatalogDownload,
+  type CatalogSettingsInput,
+  type CatalogWords,
+  type ContactTier,
+} from "@/server/domain/catalog";
+import { trackHasAudio } from "./releases";
+
+export interface CatalogTrackView {
+  trackId: string;
+  title: string;
+  version: string | null;
+  status: "unreleased" | "scheduled" | "released";
+  artworkUrl: string | null;
+  isArchived: boolean;
+  hasAudio: boolean;
+  download: CatalogDownload;
+  addedAt: Date;
+}
+
+export interface StoredCatalog extends AudienceChoice {
+  inEmails: boolean;
+  words: CatalogWords;
+  /** In the artist's order. */
+  tracks: CatalogTrackView[];
+}
+
+const ofWorkspace = (workspaceId: string) => eq(catalogTrack.workspaceId, workspaceId);
+
+/** The artist's catalog, whether or not the plan shows it now; defaults before the first save. */
+export async function getCatalog(workspaceId: string): Promise<StoredCatalog> {
+  const [[row], tracks] = await Promise.all([
+    db().select().from(catalog).where(eq(catalog.workspaceId, workspaceId)),
+    listCatalogTracks(workspaceId),
+  ]);
+  const words = catalogWordsSchema.safeParse(row?.words ?? {});
+  return {
+    inEmails: row?.inEmails ?? false,
+    audience: row?.audience ?? "everyone",
+    lists: row?.audienceLists ?? [],
+    tiers: row?.audienceTiers ?? [],
+    words: words.success ? words.data : {},
+    tracks,
+  };
+}
+
+export async function listCatalogTracks(workspaceId: string): Promise<CatalogTrackView[]> {
+  return db()
+    .select({
+      trackId: track.id,
+      title: track.title,
+      version: track.version,
+      status: track.status,
+      artworkUrl: track.artworkUrl,
+      isArchived: sql<boolean>`${track.archivedAt} is not null`,
+      hasAudio: trackHasAudio,
+      download: catalogTrack.download,
+      addedAt: catalogTrack.addedAt,
+    })
+    .from(catalogTrack)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, catalogTrack.workspaceId), eq(track.id, catalogTrack.trackId)),
+    )
+    .where(ofWorkspace(workspaceId))
+    .orderBy(asc(catalogTrack.position));
+}
+
+export type SaveCatalogResult = { ok: true } | { ok: false; error: "track_unavailable" };
+
+/**
+ * Replaces the settings and the track list. A track already in keeps the day
+ * it was added, so "New" stays honest; one that leaves keeps its numbers.
+ */
+export async function saveCatalog(
+  workspaceId: string,
+  input: CatalogSettingsInput,
+  now: Date,
+): Promise<SaveCatalogResult> {
+  return db().transaction(async (tx) => {
+    const ids = input.tracks.map((item) => item.trackId);
+    // Locked, so two saves replace the list one after the other.
+    await tx
+      .insert(catalog)
+      .values({ workspaceId })
+      .onConflictDoNothing({ target: catalog.workspaceId });
+    await tx
+      .select({ id: catalog.workspaceId })
+      .from(catalog)
+      .where(eq(catalog.workspaceId, workspaceId))
+      .for("update");
+    const before = await tx
+      .select({ trackId: catalogTrack.trackId, addedAt: catalogTrack.addedAt })
+      .from(catalogTrack)
+      .where(ofWorkspace(workspaceId));
+    const kept = new Map(before.map((row) => [row.trackId, row.addedAt]));
+    if (ids.length > 0) {
+      // The workspace's own tracks, not the sample; an archived one only if it was in already.
+      const keptIds = [...kept.keys()];
+      const usable = await tx
+        .select({ id: track.id })
+        .from(track)
+        .where(
+          and(
+            eq(track.workspaceId, workspaceId),
+            inArray(track.id, ids),
+            eq(track.isSample, false),
+            keptIds.length > 0
+              ? or(isNull(track.archivedAt), inArray(track.id, keptIds))
+              : isNull(track.archivedAt),
+          ),
+        );
+      if (usable.length !== ids.length) return { ok: false, error: "track_unavailable" };
+    }
+    await tx
+      .update(catalog)
+      .set({
+        inEmails: input.inEmails,
+        audience: input.audience,
+        audienceLists: input.lists,
+        audienceTiers: input.tiers,
+        words: input.words,
+        updatedAt: now,
+      })
+      .where(eq(catalog.workspaceId, workspaceId));
+    await tx.delete(catalogTrack).where(ofWorkspace(workspaceId));
+    if (input.tracks.length > 0) {
+      await tx.insert(catalogTrack).values(
+        input.tracks.map((item, index) => ({
+          workspaceId,
+          trackId: item.trackId,
+          position: index + 1,
+          download: item.download,
+          addedAt: kept.get(item.trackId) ?? now,
+        })),
+      );
+    }
+    return { ok: true };
+  });
+}
+
+export interface CatalogLinkRow {
+  id: string;
+  workspaceId: string;
+  contactId: string;
+  tokenHash: string | null;
+  tokenEncrypted: string | null;
+  turnedOffAt: Date | null;
+  endsAt: Date | null;
+  lastVisitAt: Date | null;
+  firstViewedAt: Date | null;
+  lastActivityAt: Date | null;
+  sessions: number;
+  plays: number;
+  downloads: number;
+}
+
+const linkColumns = {
+  id: catalogLink.id,
+  workspaceId: catalogLink.workspaceId,
+  contactId: catalogLink.contactId,
+  tokenHash: catalogLink.tokenHash,
+  tokenEncrypted: catalogLink.tokenEncrypted,
+  turnedOffAt: catalogLink.turnedOffAt,
+  endsAt: catalogLink.endsAt,
+  lastVisitAt: catalogLink.lastVisitAt,
+  firstViewedAt: catalogLink.firstViewedAt,
+  lastActivityAt: catalogLink.lastActivityAt,
+  sessions: catalogLink.sessions,
+  plays: catalogLink.plays,
+  downloads: catalogLink.downloads,
+};
+
+/** Any workspace: the token is the only key a visitor has. */
+export async function findCatalogLinkByTokenHash(tokenHash: string): Promise<CatalogLinkRow | null> {
+  const [row] = await db()
+    .select(linkColumns)
+    .from(catalogLink)
+    .where(eq(catalogLink.tokenHash, tokenHash));
+  return row ?? null;
+}
+
+export async function getCatalogLinkOfContact(
+  workspaceId: string,
+  contactId: string,
+): Promise<CatalogLinkRow | null> {
+  const [row] = await db()
+    .select(linkColumns)
+    .from(catalogLink)
+    .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.contactId, contactId)));
+  return row ?? null;
+}
+
+/** The contact's row, made on first need. The contact must be the workspace's. */
+export async function ensureCatalogLinkRow(
+  workspaceId: string,
+  contactId: string,
+): Promise<CatalogLinkRow> {
+  await db()
+    .insert(catalogLink)
+    .values({ workspaceId, contactId })
+    .onConflictDoNothing({ target: catalogLink.contactId });
+  const row = await getCatalogLinkOfContact(workspaceId, contactId);
+  if (!row) throw new Error("catalog link is missing after insert");
+  return row;
+}
+
+/** Keeps a token for a link that has none; false when another request was first. */
+export async function storeCatalogToken(
+  workspaceId: string,
+  linkId: string,
+  token: { hash: string; encrypted: string; issuedAt: Date },
+): Promise<boolean> {
+  const updated = await db()
+    .update(catalogLink)
+    .set({ tokenHash: token.hash, tokenEncrypted: token.encrypted, tokenIssuedAt: token.issuedAt })
+    .where(
+      and(
+        eq(catalogLink.workspaceId, workspaceId),
+        eq(catalogLink.id, linkId),
+        isNull(catalogLink.tokenHash),
+      ),
+    )
+    .returning({ id: catalogLink.id });
+  return updated.length > 0;
+}
+
+export async function updateCatalogLink(
+  workspaceId: string,
+  contactId: string,
+  change: Partial<{
+    turnedOffAt: Date | null;
+    endsAt: Date | null;
+    tokenHash: null;
+    tokenEncrypted: null;
+    tokenIssuedAt: null;
+  }>,
+): Promise<void> {
+  await db()
+    .update(catalogLink)
+    .set(change)
+    .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.contactId, contactId)));
+}
+
+export interface CatalogContactFacts {
+  tags: string[];
+  tier: ContactTier | null;
+  isArchived: boolean;
+}
+
+/** What decides whether these contacts get the catalog, for the workspace's own contacts only. */
+export async function getCatalogContactFacts(
+  workspaceId: string,
+  contactIds: readonly string[],
+): Promise<Map<string, CatalogContactFacts>> {
+  if (contactIds.length === 0) return new Map();
+  const rows = await db()
+    .select({
+      id: contact.id,
+      tags: contact.tags,
+      tier: contact.tier,
+      isArchived: sql<boolean>`${contact.archivedAt} is not null`,
+    })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), inArray(contact.id, [...new Set(contactIds)])));
+  return new Map(rows.map(({ id, ...facts }) => [id, facts]));
+}
+
+/** The contacts' catalog rows, for turned-off and end-date checks. */
+export async function listCatalogLinksOf(
+  workspaceId: string,
+  contactIds: readonly string[],
+): Promise<Map<string, CatalogLinkRow>> {
+  if (contactIds.length === 0) return new Map();
+  const rows = await db()
+    .select(linkColumns)
+    .from(catalogLink)
+    .where(
+      and(
+        eq(catalogLink.workspaceId, workspaceId),
+        inArray(catalogLink.contactId, [...new Set(contactIds)]),
+      ),
+    );
+  return new Map(rows.map((row) => [row.contactId, row]));
+}
+
+/** How many active, real contacts the choice reaches, for the editor's note. */
+export async function countCatalogAudience(
+  workspaceId: string,
+  choice: AudienceChoice,
+): Promise<number> {
+  const active = and(
+    eq(contact.workspaceId, workspaceId),
+    isNull(contact.archivedAt),
+    eq(contact.isSample, false),
+  );
+  const chosen =
+    choice.audience === "everyone"
+      ? active
+      : and(
+          active,
+          or(
+            choice.lists.length > 0 ? arrayOverlaps(contact.tags, [...choice.lists]) : sql`false`,
+            choice.tiers.length > 0 ? inArray(contact.tier, [...choice.tiers]) : sql`false`,
+          ),
+        );
+  const [row] = await db().select({ count: count() }).from(contact).where(chosen);
+  return row?.count ?? 0;
+}

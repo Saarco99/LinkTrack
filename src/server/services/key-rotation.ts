@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, or, sql } from "drizzle-orm";
 import { blindIndex } from "@/server/crypto/blind-index";
 import {
   currentKeyPrefix,
@@ -14,6 +14,7 @@ import { pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
 import {
   auditLog,
   billingConnection,
+  catalogLink,
   channelAccount,
   soundcloudConnection,
   suppression,
@@ -276,6 +277,39 @@ export async function rotateEncryptionKey(
         .set({ keyEncrypted: reEncrypt("watermark-key", row.value) })
         .where(and(eq(watermarkKey.id, row.id), eq(watermarkKey.keyEncrypted, row.value)))
         .returning({ id: watermarkKey.id });
+      return updated.length > 0 ? "reEncrypted" : "skipped";
+    },
+  });
+
+  await rotateRows({
+    tally,
+    batchSize,
+    nextBatch: (afterId) =>
+      database
+        .select({
+          id: catalogLink.id,
+          workspaceId: catalogLink.workspaceId,
+          value: sql<string>`${catalogLink.tokenEncrypted}`,
+        })
+        .from(catalogLink)
+        .where(
+          and(
+            gt(catalogLink.id, afterId),
+            isNotNull(catalogLink.tokenEncrypted),
+            sql`not starts_with(${catalogLink.tokenEncrypted}, ${prefix})`,
+          ),
+        )
+        .orderBy(asc(catalogLink.id))
+        .limit(batchSize),
+    rotate: async (row) => {
+      const updated = await database
+        .update(catalogLink)
+        .set({
+          tokenEncrypted: reEncrypt("catalog-token", row.value),
+          updatedAt: sql`${catalogLink.updatedAt}`,
+        })
+        .where(and(eq(catalogLink.id, row.id), eq(catalogLink.tokenEncrypted, row.value)))
+        .returning({ id: catalogLink.id });
       return updated.length > 0 ? "reEncrypted" : "skipped";
     },
   });
