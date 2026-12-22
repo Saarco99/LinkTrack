@@ -480,6 +480,38 @@ export async function getSentTileCounts(
   };
 }
 
+/**
+ * The campaign whose messages were approved last, for the Sent page's
+ * shortcut. Real campaigns come before the fictional sample one. Null when
+ * nothing was ever approved.
+ */
+export async function getLastStartedCampaign(
+  workspaceId: string,
+): Promise<{ id: string; name: string } | null> {
+  const [row] = await db()
+    .select({ id: campaign.id, name: campaign.name })
+    .from(campaign)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, campaign.workspaceId),
+        eq(campaignRecipient.campaignId, campaign.id),
+      ),
+    )
+    .innerJoin(
+      message,
+      and(
+        eq(message.workspaceId, campaignRecipient.workspaceId),
+        eq(message.campaignRecipientId, campaignRecipient.id),
+      ),
+    )
+    .where(and(eq(campaign.workspaceId, workspaceId), isNotNull(message.approvedAt)))
+    .groupBy(campaign.id, campaign.name, campaign.isSample)
+    .orderBy(asc(campaign.isSample), desc(sql`max(${message.approvedAt})`), asc(campaign.id))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function getSentFilterOptions(workspaceId: string): Promise<SentFilterOptions> {
   const database = db();
   const [campaigns, tracks, releases] = await Promise.all([

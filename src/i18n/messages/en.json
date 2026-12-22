@@ -825,6 +825,8 @@
     },
     "filters": {
       "label": "Filter messages",
+      "lastCampaign": "Last campaign: {name}",
+      "lastCampaignOff": "Shown. Press to show every campaign.",
       "toggle": "Filter",
       "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
       "state": "State",

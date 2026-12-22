@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -12,6 +13,7 @@ import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import {
@@ -25,6 +27,7 @@ import { countAssistedQueue } from "@/server/repositories/assisted-queue";
 import { listDownloadEnabledMessages } from "@/server/repositories/listen-links";
 import { getSentTilesChoice } from "@/server/repositories/member-preferences";
 import {
+  getLastStartedCampaign,
   getSentFilterOptions,
   getSentTileCounts,
   listSentMessages,
@@ -80,6 +83,41 @@ export default async function SentPage({ searchParams }: PageProps<"/sent">) {
   );
 }
 
+/**
+ * One press shows only the campaign that went out last; pressing it again
+ * shows every campaign. The other filters stay as they are.
+ */
+async function LastCampaignShortcut({
+  campaign,
+  filters,
+}: {
+  campaign: { id: string; name: string };
+  filters: SentFilters;
+}) {
+  const t = await getTranslations("sent.filters");
+  const on = filters.campaignId === campaign.id;
+  const others: SentFilters = { ...filters };
+  delete others.campaignId;
+  const href = buildHref(on ? others : { ...others, campaignId: campaign.id }, 1);
+  return (
+    <Link
+      href={href}
+      className={cn(
+        buttonVariants({ variant: on ? "default" : "outline" }),
+        "max-w-full self-start",
+      )}
+    >
+      <span className="truncate">{t("lastCampaign", { name: campaign.name })}</span>
+      {on ? (
+        <>
+          <X aria-hidden className="size-4 shrink-0" />
+          <span className="sr-only">{t("lastCampaignOff")}</span>
+        </>
+      ) : null}
+    </Link>
+  );
+}
+
 async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchParams">) {
   const [query, { user, membership }, t] = await Promise.all([
     searchParams,
@@ -97,11 +135,12 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     ...subject,
     ...(parsedResult.success ? { result: parsedResult.data } : {}),
   };
-  const [page, counts, tileChoice, options] = await Promise.all([
+  const [page, counts, tileChoice, options, lastCampaign] = await Promise.all([
     listSentMessages(membership.workspaceId, filters),
     getSentTileCounts(membership.workspaceId, filters),
     getSentTilesChoice(membership.workspaceId, user.id),
     getSentFilterOptions(membership.workspaceId),
+    getLastStartedCampaign(membership.workspaceId),
   ]);
   const activeFilters = [filters.state, filters.campaignId, subject, filters.result].filter(
     Boolean,
@@ -116,6 +155,7 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   return (
     <div className="flex flex-col gap-6">
       {page.hasPending ? <AutoRefresh active /> : null}
+      {lastCampaign ? <LastCampaignShortcut campaign={lastCampaign} filters={filters} /> : null}
       <FilterPanel
         toggle={t("filters.toggle")}
         activeCount={activeFilters}

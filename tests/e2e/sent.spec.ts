@@ -208,3 +208,29 @@ test("Sent squares follow the filters and each member chooses and orders them", 
     "Emails left today",
   ]);
 });
+
+test("Sent shows the last campaign with one press, and shows every campaign with another", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Nothing went out yet: no shortcut.
+  await page.goto("/sent");
+  const shortcut = page.getByRole("link", { name: /^Last campaign:/ });
+  await expect(shortcut).toHaveCount(0);
+
+  await seedSentDashboard(workspaceId);
+  await page.goto("/sent?result=played");
+  await expect(shortcut).toHaveText("Last campaign: Night Drive promo");
+  await shortcut.click();
+  await expect(page).toHaveURL(/\/sent\?campaign=[0-9a-f-]{36}&result=played$/);
+  await expect(page.getByRole("button", { name: "Filter, 2 on" })).toBeVisible();
+  await expect(shortcut).toHaveAccessibleName(/Shown\. Press to show every campaign\./);
+  await expect(page.getByRole("article")).toHaveCount(1);
+  const folder = process.env.E2E_SHOTS;
+  if (folder) await page.screenshot({ path: `${folder}/sent-last-campaign-phone.png` });
+
+  await shortcut.click();
+  await expect(page).toHaveURL(/\/sent\?result=played$/);
+  await expect(page.getByRole("button", { name: "Filter, 1 on" })).toBeVisible();
+});

@@ -14,7 +14,7 @@ import {
 } from "@/server/db/schema";
 import { getContactTimeline } from "./contact-timeline";
 import { listLatestActivity } from "./home";
-import { getSentTileCounts, listSentMessages } from "./sent";
+import { getLastStartedCampaign, getSentTileCounts, listSentMessages } from "./sent";
 
 describe("sent repository", () => {
   it("joins results, filters and paginates within one workspace", async () => {
@@ -450,5 +450,61 @@ describe("sent repository", () => {
     expect(firstPage.total).toBe(51);
     expect(firstPage.pageCount).toBe(2);
     expect(secondPage.rows).toHaveLength(1);
+  });
+
+  it("finds the campaign approved last, real ones before the sample, in one workspace", async () => {
+    const workspaceId = await createWorkspace();
+    const otherWorkspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const otherTree = await createFullTree(otherWorkspaceId);
+    // Nothing approved yet: no shortcut.
+    expect(await getLastStartedCampaign(workspaceId)).toBeNull();
+
+    const addCampaign = async (name: string, approvedAt: Date | null, isSample = false) => {
+      const [row] = await db()
+        .insert(campaign)
+        .values({
+          workspaceId,
+          trackId: tree.trackId,
+          channelAccountId: tree.channelAccountId,
+          name,
+          linkExpiryDays: 30,
+          isSample,
+        })
+        .returning({ id: campaign.id });
+      if (!row) throw new Error("campaign fixture insert");
+      const [recipient] = await db()
+        .insert(campaignRecipient)
+        .values({
+          workspaceId,
+          campaignId: row.id,
+          contactId: tree.contactId,
+          channel: "email",
+          displayNameSnapshot: "Avery",
+        })
+        .returning({ id: campaignRecipient.id });
+      if (!recipient) throw new Error("recipient fixture insert");
+      await db()
+        .insert(message)
+        .values({
+          workspaceId,
+          campaignRecipientId: recipient.id,
+          channelAccountId: tree.channelAccountId,
+          body: "Hi",
+          ...(approvedAt ? { state: "sent" as const, approvedAt, sentAt: approvedAt } : {}),
+        });
+      return row.id;
+    };
+    const hour = 60 * 60 * 1000;
+    await addCampaign("Older", new Date(Date.now() - 3 * hour));
+    const newest = await addCampaign("Newest", new Date(Date.now() - hour));
+    await addCampaign("Still a draft", null);
+    await addCampaign("Sample", new Date(), true);
+    await db()
+      .update(message)
+      .set({ state: "sent", approvedAt: new Date(), sentAt: new Date() })
+      .where(and(eq(message.workspaceId, otherWorkspaceId), eq(message.id, otherTree.messageId)));
+
+    expect(await getLastStartedCampaign(workspaceId)).toEqual({ id: newest, name: "Newest" });
   });
 });
