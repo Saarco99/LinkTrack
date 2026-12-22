@@ -2,8 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { clearLegalPages, setPlatformAccess } from "./support/admin";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
-// Named to sort after auth.spec.ts, like site-admin.spec.ts.
-
 test.skip(!canReachDatabase, "needs the e2e database");
 
 test.beforeEach(clearLegalPages);

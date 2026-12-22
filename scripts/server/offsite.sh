@@ -10,8 +10,11 @@
 # The functions run in subshells, so fail() inside them ends only the function.
 
 # The nightly run gets systemd's short PATH, and Google's Ubuntu images keep
-# gcloud in /snap/bin.
-PATH="$PATH:/snap/bin:/usr/lib/google-cloud-sdk/bin"
+# gcloud in /snap/bin. Those folders are only added when the PATH has neither
+# tool, so a tool already on the PATH is the one used.
+if ! command -v gcloud >/dev/null 2>&1 && ! command -v gsutil >/dev/null 2>&1; then
+  PATH="$PATH:/snap/bin:/usr/lib/google-cloud-sdk/bin"
+fi
 
 OFFSITE_PREFIX="linktrack-backup-"
 OFFSITE_SUFFIX=".tar.gpg"
