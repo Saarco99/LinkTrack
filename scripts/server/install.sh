@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs LinkTrack on a fresh Ubuntu or Debian server (for example a Google
-# Cloud VM), with HTTPS and nightly backups. Run it from the cloned repo:
+# Installs LinkTrack on a fresh Ubuntu or Debian server at any provider, with
+# HTTPS and nightly backups. Run it from the cloned repo:
 #   sudo ./scripts/server/install.sh
 # Safe to run again: it keeps an existing .env and only adds what is missing.
 # docs/DEPLOY.md walks through the whole setup.
@@ -53,22 +53,27 @@ if [ "$mem_kb" -lt 3500000 ] && [ "$(swapon --show --noheadings | wc -l)" -eq 0 
   grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
 fi
 
-# --- Settings (.env) --------------------------------------------------------
-external_ip() {
-  # Google Cloud's metadata server knows the VM's public address; nothing
-  # leaves Google's network for this.
-  curl -fs -m 3 -H "Metadata-Flavor: Google" \
-    "http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip" ||
-    true
-}
+# --- Public IP --------------------------------------------------------------
+# Shown next to the web address question and used to check the DNS record.
+ip="$(public_ip)"
+if [ -z "$ip" ] && [ -t 0 ]; then
+  echo "This server cannot see its own public IP (common at AWS and Azure)."
+  echo "Your provider's control panel shows it, often as \"public\" or \"external\" IP."
+  read -r -p "Public IP (or press Enter to skip the DNS check): " ip
+  ip="$(echo "$ip" | tr -d '[:space:]')"
+  if [ -n "$ip" ] && ! is_public_ipv4 "$ip"; then
+    echo "\"$ip\" is not a public IP like 203.0.113.7, so the DNS check is skipped."
+    ip=""
+  fi
+fi
 
+# --- Settings (.env) --------------------------------------------------------
 if [ ! -f "$REPO_DIR/.env" ]; then
   say "Creating settings"
   domain="${LINKTRACK_DOMAIN:-}"
   if [ -z "$domain" ]; then
     echo "Which web address should LinkTrack use? For example: promo.yourname.com"
     echo "Point that name's DNS A record at this server's public IP first."
-    ip="$(external_ip)"
     [ -n "$ip" ] && echo "This server's public IP is $ip."
     read -r -p "Web address: " domain
   fi
@@ -142,9 +147,10 @@ domain="$(env_value LINKTRACK_DOMAIN)"
 [ "$(env_value APP_URL)" = "https://$domain" ] ||
   fail "APP_URL in .env must be https://$domain so links in emails work"
 
-ip="$(external_ip)"
 resolved="$( (getent ahostsv4 "$domain" || true) | awk 'NR==1 {print $1}')"
-if [ -n "$ip" ] && [ "$resolved" != "$ip" ]; then
+if [ -z "$ip" ]; then
+  echo "Make sure the DNS A record of $domain points at this server's public IP${resolved:+ (it points to $resolved now)}."
+elif [ "$resolved" != "$ip" ]; then
   echo "Warning: $domain points to ${resolved:-nothing}, but this server is $ip."
   echo "HTTPS will not work until the DNS A record points here (changes can take an hour)."
 fi
@@ -195,7 +201,13 @@ for _ in $(seq 1 60); do
 done
 echo
 echo "LinkTrack started, but https://$domain does not answer yet. Check that:"
-echo "  1. the VM allows HTTP and HTTPS traffic (Google Cloud: edit the VM, tick both boxes)"
-echo "  2. $domain points to this server's IP"
+echo "  1. ports 80 and 443 are open to the internet in your provider's firewall"
+echo "     (Google Cloud: edit the VM and tick Allow HTTP traffic and Allow HTTPS traffic;"
+echo "     docs/DEPLOY.md, step 3, lists other providers)"
+echo "  2. $domain points to this server's public IP${ip:+ ($ip)}"
+# A firewall on the server itself blocks the ports too, whatever the provider allows.
+if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
+  echo "  3. this server's own firewall (ufw) allows them: sudo ufw allow 80,443/tcp"
+fi
 echo "Then see the logs: sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml logs caddy web"
 exit 1

@@ -128,6 +128,12 @@ To answer the two questions ahead of time, run it as
 `sudo LINKTRACK_DOMAIN=promo.yourname.com LINKTRACK_OWNER_EMAIL=you@example.com ./scripts/server/install.sh`.
 The script is safe to run again: it keeps an existing `.env`.
 
+The script also shows the server's public IP and warns when your web address
+points somewhere else. Some providers (AWS and Azure, for example) give the
+server only a private address, so it cannot see its public one: then the
+script asks you to type the public IP from the control panel. Press Enter to
+skip that check.
+
 If it ends with "does not answer yet", check step 2 and step 3, then run it
 again.
 
@@ -786,9 +792,6 @@ restarts, make it static: **VPC network → IP addresses → Reserve** (or the
 three-dot menu next to the address). Then go on with
 [step 2](#step-2-point-your-web-address-at-the-server). To open a terminal on
 the VM, click **SSH** next to it in the console.
-
-On Google Cloud, the install script also shows the VM's public IP and warns
-when your web address points somewhere else.
 
 #### Grow the disk
 

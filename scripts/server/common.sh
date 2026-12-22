@@ -38,6 +38,54 @@ env_value() {
     "$REPO_DIR/.env" | sed -e 's/^"//' -e 's/"$//'
 }
 
+# Whether an IPv4 address can be reached from the internet: not private
+# (10/8, 172.16/12, 192.168/16), shared (100.64/10), loopback, link-local,
+# multicast or reserved.
+is_public_ipv4() {
+  [[ "${1:-}" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+  local a=$((10#${BASH_REMATCH[1]})) b=$((10#${BASH_REMATCH[2]}))
+  local c=$((10#${BASH_REMATCH[3]})) d=$((10#${BASH_REMATCH[4]}))
+  [ "$a" -le 255 ] && [ "$b" -le 255 ] && [ "$c" -le 255 ] && [ "$d" -le 255 ] || return 1
+  [ "$a" -eq 0 ] || [ "$a" -eq 10 ] || [ "$a" -eq 127 ] || [ "$a" -ge 224 ] && return 1
+  [ "$a" -eq 100 ] && [ "$b" -ge 64 ] && [ "$b" -le 127 ] && return 1
+  [ "$a" -eq 169 ] && [ "$b" -eq 254 ] && return 1
+  [ "$a" -eq 172 ] && [ "$b" -ge 16 ] && [ "$b" -le 31 ] && return 1
+  [ "$a" -eq 192 ] && [ "$b" -eq 168 ] && return 1
+  return 0
+}
+
+# Prints this server's public IPv4 address, or nothing when the server cannot
+# tell. No outside service is asked: where the provider puts the public
+# address behind a private one (Google Cloud, AWS, Azure), only Google Cloud's
+# metadata server can name it, and the caller asks the person instead.
+public_ip() {
+  local ip
+  # Most providers (Hetzner, DigitalOcean, Linode, Vultr) give the server its
+  # public address directly. "ip route get" only looks up the route; it sends
+  # nothing.
+  ip="$(ip -4 route get 1.1.1.1 2>/dev/null |
+    awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }' || true)"
+  if is_public_ipv4 "$ip"; then
+    echo "$ip"
+    return 0
+  fi
+  for ip in $(hostname -I 2>/dev/null || true); do
+    if is_public_ipv4 "$ip"; then
+      echo "$ip"
+      return 0
+    fi
+  done
+  # Google Cloud's metadata server knows the VM's public address; nothing
+  # leaves Google's network for this. Elsewhere the name does not resolve.
+  ip="$(curl -fs -m 3 -H "Metadata-Flavor: Google" \
+    "http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip" \
+    2>/dev/null || true)"
+  if is_public_ipv4 "$ip"; then
+    echo "$ip"
+  fi
+  return 0
+}
+
 # backup.sh exits with this when the backup is saved on this server but its
 # copy to Google Cloud failed.
 BACKUP_OFFSITE_FAILED=3

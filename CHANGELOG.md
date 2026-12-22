@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The server install works the same at any provider.** `install.sh` now finds the server's public IP on the server itself (Hetzner, DigitalOcean and most others) and still asks Google Cloud's metadata server on a Google VM; where the server cannot see it (AWS, Azure), it asks you to type it or skip, and no outside service is contacted. When the address does not answer, it says to open ports 80 and 443 in your provider's firewall, with Google Cloud as one example, and to allow them in `ufw` when that firewall is on.
+
 ## [1.0.0] - 2026-12-22
 
 First public release. LinkTrack sends unreleased tracks privately to hand-picked DJs, producers and labels, and shows who listened: a private listening page per recipient, email sending with approval first, assisted SoundCloud and Trackstack queues, play and feedback tracking, marked downloads that show whose copy leaked, and one-command self-hosting with Docker. The hosted version is at [linktrack.app](https://linktrack.app). The entries below describe the work that led up to this release.

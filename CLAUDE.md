@@ -127,6 +127,7 @@ sudo ./scripts/server/backup.sh                 # back up the server's database 
                                                # (with BACKUP_GCS_BUCKET and BACKUP_GCS_PASSPHRASE in .env, also an encrypted copy to Google Cloud)
 sudo ./scripts/server/restore.sh --cloud [date] # list the off-site copies, or download, decrypt and restore one
 bash tests/server/offsite.test.sh              # off-site backup checks with fake docker and gcloud (Linux with gpg; CI also runs shellcheck -x)
+bash tests/server/public-ip.test.sh            # how install.sh finds the server's public IP, with fake ip, hostname and curl (bash 4+)
 sudo ./scripts/server/move-domain.sh <address>  # move a running server to a new web address; links already sent keep working
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack
