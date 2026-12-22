@@ -243,7 +243,7 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   const question = page.getByRole("alertdialog", { name: "Approve and send 97 messages?" });
   await expect(question).toContainText("97 emails go out from nova@example.com, one at a time");
   await expect(question).toContainText("2 drafts are not included");
-  await expect(question.getByRole("button", { name: "Yes, send 97 messages" })).toBeDisabled();
+  await expect(question.getByRole("button", { name: "Hold to send 97 messages" })).toBeDisabled();
   await question.getByRole("button", { name: "Go back" }).click();
   // Closing the row keeps the text.
   const fourthRow = fourth.getByRole("heading").getByRole("button");
@@ -257,7 +257,23 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
   await shot(page, "08-approve-all");
   await page.setViewportSize(DESKTOP);
-  await question.getByRole("button", { name: "Yes, send 97 messages" }).click();
+  // A quick press, or letting go too soon, sends nothing and says to keep holding.
+  const send = question.getByRole("button", { name: "Hold to send 97 messages" });
+  await send.click();
+  await expect(question.getByRole("status")).toHaveText(/Keep holding to send/);
+  await send.click({ delay: 1500 });
+  await expect(question).toBeVisible();
+  // Held on an iPhone-sized screen: the bar fills, then a burst, then the result.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const folder = process.env.E2E_SHOTS;
+  await send.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  if (folder) await page.screenshot({ path: `${folder}/08b-holding-phone.png` });
+  await page.waitForTimeout(1700);
+  await page.mouse.up();
+  await expect(question.getByRole("button", { name: "Approving…" })).toBeVisible();
+  if (folder) await page.screenshot({ path: `${folder}/08c-held-phone.png` });
   const result = page.getByRole("status").filter({ hasText: "97 messages approved." });
   await expect(result).toBeFocused();
   await shot(page, "09-approved");

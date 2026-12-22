@@ -9,15 +9,15 @@ export async function openMessage(page: Page, name: string): Promise<Locator> {
   return message;
 }
 
-/** Approves everything that is ready, through the question that comes first. */
+/** Approves everything that is ready, through the question and the 3-second hold. */
 export async function approveAll(page: Page, count: number): Promise<void> {
   const name =
     count === 1 ? "Approve and send 1 message" : `Approve and send all ${count} messages`;
   await page.getByRole("button", { name }).click();
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: `Yes, send ${count} message${count === 1 ? "" : "s"}` })
-    .click();
+    .getByRole("button", { name: `Hold to send ${count} message${count === 1 ? "" : "s"}` })
+    .click({ delay: 3300 });
   await expect(page.getByRole("status").filter({ hasText: "approved." })).toHaveText(
     `${count} message${count === 1 ? "" : "s"} approved.`,
   );

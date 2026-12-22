@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps, type PointerEv
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/** Long enough to be on purpose, short enough for a small removal. */
 const HOLD_MS = 900;
 
 /**
@@ -25,8 +26,12 @@ function isAssisted(event: PointerEvent): boolean {
 export function HoldButton({
   onHold,
   onShortPress,
+  onHoldStart,
   hint,
   question,
+  duration = HOLD_MS,
+  fillClassName = "bg-destructive/60",
+  filled = false,
   className,
   children,
   ...props
@@ -34,8 +39,16 @@ export function HoldButton({
   onHold: () => void;
   /** Let go too early: the place to show the hint. */
   onShortPress: () => void;
+  /** A new hold began: the place to take an earlier hint away. */
+  onHoldStart?: () => void;
   hint: string;
   question: string;
+  /** How long to hold, in milliseconds. */
+  duration?: number;
+  /** The colour of the bar that fills while held. */
+  fillClassName?: string;
+  /** Keeps the bar full, such as while the held action is under way. */
+  filled?: boolean;
 }) {
   const hintId = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,11 +67,12 @@ export function HoldButton({
     held.current = true;
     if (timer.current !== null) return;
     setHolding(true);
+    onHoldStart?.();
     timer.current = setTimeout(() => {
       stop();
       navigator.vibrate?.(20);
       onHold();
-    }, HOLD_MS);
+    }, duration);
   };
   const letGo = () => {
     if (stop()) onShortPress();
@@ -113,10 +127,14 @@ export function HoldButton({
       >
         <span
           aria-hidden
+          data-holding={holding || undefined}
+          style={holding ? { transitionDuration: `${duration}ms` } : undefined}
           className={cn(
-            "absolute inset-0 origin-left bg-destructive/60 rtl:origin-right",
-            holding
-              ? "scale-x-100 transition-transform duration-900 ease-linear"
+            "absolute inset-0 origin-left rtl:origin-right",
+            fillClassName,
+            holding || filled
+              ? // Less motion: the bar still fills, in a few still steps.
+                "scale-x-100 transition-transform ease-linear motion-reduce:ease-[steps(3,end)]"
               : "scale-x-0 transition-transform duration-150",
           )}
         />

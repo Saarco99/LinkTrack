@@ -4,11 +4,19 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
+import { HoldButton } from "@/components/hold-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { ApprovalSummary } from "@/server/domain/campaign-review";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { dialogClass } from "../../step-guard";
 import { useUnsavedEdits } from "./unsaved-edits";
+
+/** Sending reaches many people at once, so it takes a deliberate hold. */
+export const SEND_HOLD_MS = 3000;
+/** The burst plays once the hold is done, before the result replaces the question. */
+const BURST_MS = 1000;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Approves the one message it belongs to. */
 export function ApproveOne({
@@ -64,16 +72,27 @@ export function ApproveBar({
   const unsaved = useUnsavedEdits().ids.size;
   const [open, setOpen] = useState(false);
   const [approved, setApproved] = useState<number | null>(null);
+  const [letGo, setLetGo] = useState(false);
+  const [held, setHeld] = useState(false);
   const [pending, startApproving] = useTransition();
   const result = useRef<HTMLParagraphElement>(null);
   const { total, emails, byHand, leftOut, alreadyReceived } = summary;
 
   function approve() {
+    setLetGo(false);
+    setHeld(true);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     startApproving(async () => {
-      const outcome = await action(messageIds);
+      const [outcome] = await Promise.all([action(messageIds), wait(calm ? 0 : BURST_MS)]);
       setApproved(outcome.approved);
       setOpen(false);
+      setHeld(false);
     });
+  }
+
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    setLetGo(false);
   }
 
   const note =
@@ -105,7 +124,7 @@ export function ApproveBar({
         }
       >
         {total > 0 ? (
-          <Button size="lg" className={stepButtonClass} onClick={() => setOpen(true)}>
+          <Button size="lg" className={stepButtonClass} onClick={() => changeOpen(true)}>
             {t("button", { count: total })}
           </Button>
         ) : waitingByHand > 0 ? (
@@ -118,7 +137,7 @@ export function ApproveBar({
         ) : null}
       </StepBar>
 
-      <AlertDialog.Root open={open} onOpenChange={setOpen}>
+      <AlertDialog.Root open={open} onOpenChange={changeOpen}>
         <AlertDialog.Portal>
           <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/70" />
           <AlertDialog.Popup
@@ -151,14 +170,36 @@ export function ApproveBar({
                 <p className="text-signal">{t("unsaved", { count: unsaved })}</p>
               ) : null}
             </AlertDialog.Description>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <AlertDialog.Close render={<Button variant="outline" />}>
                 {t("back")}
               </AlertDialog.Close>
-              <Button pending={pending} disabled={unsaved > 0} onClick={approve}>
-                {t(pending ? "approving" : "confirm", { count: total })}
-              </Button>
+              <span className="relative inline-flex">
+                <HoldButton
+                  duration={SEND_HOLD_MS}
+                  fillClassName="bg-success/70"
+                  filled={held}
+                  pending={pending}
+                  disabled={unsaved > 0}
+                  hint={t("holdHint")}
+                  question={t("holdQuestion", { count: total })}
+                  onShortPress={() => setLetGo(true)}
+                  onHoldStart={() => setLetGo(false)}
+                  onHold={approve}
+                >
+                  {t(pending ? "approving" : "confirm", { count: total })}
+                </HoldButton>
+                {held ? (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute start-1/2 top-1/2 pixel-burst"
+                  />
+                ) : null}
+              </span>
             </div>
+            <p role="status" className="text-end text-sm text-signal empty:hidden">
+              {letGo ? t("keepHolding") : null}
+            </p>
           </AlertDialog.Popup>
         </AlertDialog.Portal>
       </AlertDialog.Root>

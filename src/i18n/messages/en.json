@@ -2275,8 +2275,11 @@
         "leftOut": "{count, plural, one {# draft is not included: it can’t be sent yet, or it is a follow-up you approve by itself.} other {# drafts are not included: they can’t be sent yet, or they are follow-ups you approve one by one.}}",
         "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
         "back": "Go back",
-        "confirm": "{count, plural, one {Yes, send # message} other {Yes, send # messages}}",
-        "approving": "Approving…"
+        "confirm": "{count, plural, one {Hold to send # message} other {Hold to send # messages}}",
+        "approving": "Approving…",
+        "holdHint": "Press and hold for 3 seconds. Letting go early sends nothing.",
+        "keepHolding": "Keep holding to send. The bar fills in 3 seconds.",
+        "holdQuestion": "{count, plural, one {Send # message now?} other {Send # messages now?}}"
       },
       "erased": "Erased contact",
       "sentAt": "Sent {date}",
