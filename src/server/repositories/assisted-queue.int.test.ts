@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import { createChannelAccount, createTrack, createWorkspace } from "@tests/integration/fixtures";
 import {
   deleteMessages,
   MAILPIT_SMTP_HOST,
@@ -26,6 +26,7 @@ import {
 } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { copyAssistedMessage } from "@/server/services/assisted-queue";
+import { saveCatalogSettings } from "@/server/services/catalog";
 import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
 import {
   findNotContactable,
@@ -478,5 +479,30 @@ describe("assisted queue", () => {
     });
     expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "cancelled" });
     expect(await countAssistedQueue(workspaceId)).toBe(0);
+  });
+});
+
+describe("the catalog in a copied message", () => {
+  it("adds the person's catalog line under the listening link, like an email", async () => {
+    const { workspaceId, soundcloud } = await setup();
+    const trackId = await createTrack(workspaceId, "Harbour Lights");
+    expect(
+      await saveCatalogSettings(workspaceId, {
+        inEmails: true,
+        audience: "everyone",
+        lists: [],
+        tiers: [],
+        words: {},
+        tracks: [{ trackId, download: "off" }],
+      }),
+    ).toEqual({ ok: true });
+    const copied = await copyAssistedMessage(workspaceId, soundcloud.messageId, {
+      appUrl: APP_URL,
+    });
+    if (!copied.ok) throw new Error(copied.error);
+    const token = tokenIn(copied.text);
+    expect(copied.text).toMatch(
+      new RegExp(`/l/${token}\nMore of my music: http://localhost:3000/c/[A-Za-z0-9_-]{22}\n`),
+    );
   });
 });

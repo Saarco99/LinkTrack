@@ -27,6 +27,7 @@ import {
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { STUCK_SENDING_MS } from "@/server/domain/sending";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
+import { grantPlan } from "@/server/repositories/billing";
 import {
   addRecipients,
   approveMessages,
@@ -42,6 +43,7 @@ import { suspendUser, unsuspendUser } from "./admin-users";
 import { openListenLink } from "./listening";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
 import { findNotContactable, recordOptOut } from "./suppression";
+import { saveCatalogSettings } from "./catalog";
 import { emailAdapterFor } from "./email-adapters";
 import { sendNextEmail, type SendingDeps } from "./sending";
 
@@ -113,7 +115,14 @@ async function setup(options: { dailyCap?: number; people?: number } = {}) {
   }
   await addRecipients(workspaceId, created.id, contactIds, owner.id);
   await saveCampaignTemplate(workspaceId, created.id, TEMPLATE);
-  return { workspaceId, accountId, campaignId: created.id, userId: owner.id, contactIds };
+  return {
+    workspaceId,
+    accountId,
+    campaignId: created.id,
+    userId: owner.id,
+    contactIds,
+    trackId: trackRow.id,
+  };
 }
 
 function fakeDeps(outcome: (message: OutgoingMessage) => SendOutcome, start: Date) {
@@ -631,5 +640,128 @@ describe("sending approved email", () => {
     expect(caught.headers["List-Unsubscribe"]?.[0]).toMatch(/\/unsubscribe>$/);
     expect(caught.headers["List-Unsubscribe-Post"]).toEqual(["List-Unsubscribe=One-Click"]);
     expect(caught.text).toMatch(/\/opt-out/);
+  });
+});
+
+describe("the catalog in emails", () => {
+  const LISTEN = /https:\/\/linktrack\.example\.com\/l\/[A-Za-z0-9_-]{22}/;
+  const CATALOG = /https:\/\/linktrack\.example\.com\/c\/[A-Za-z0-9_-]{22}/;
+
+  async function catalogSetup(plan: "pro" | "basic", template = TEMPLATE) {
+    const ready = await setup();
+    if (plan === "pro") {
+      await grantPlan({
+        workspaceId: ready.workspaceId,
+        plan: "pro",
+        endsAt: null,
+        note: "test",
+        grantedBy: null,
+      });
+    }
+    // Saved with plans off, so a Basic workspace can hold a catalog it no longer has.
+    const saved = await saveCatalogSettings(ready.workspaceId, {
+      inEmails: true,
+      audience: "everyone",
+      lists: [],
+      tiers: [],
+      words: {},
+      tracks: [{ trackId: ready.trackId, download: "off" }],
+    });
+    expect(saved).toEqual({ ok: true });
+    await saveCampaignTemplate(ready.workspaceId, ready.campaignId, template);
+    await approveMessages(ready.workspaceId, ready.campaignId, null, ready.userId);
+    const fake = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+    fake.deps.plansOn = true;
+    return { ...ready, ...fake };
+  }
+
+  async function followUp(
+    ready: Awaited<ReturnType<typeof catalogSetup>>,
+    body: string,
+  ): Promise<void> {
+    const [initial] = await listCampaignRecipients(ready.workspaceId, ready.campaignId);
+    const initialRow = await messageRow(initial?.messageId ?? "");
+    const [row] = await db()
+      .insert(message)
+      .values({
+        workspaceId: ready.workspaceId,
+        campaignRecipientId: initial?.recipientId ?? "",
+        kind: "follow_up",
+        channelAccountId: ready.accountId,
+        toAddress: initialRow?.toAddress ?? null,
+        subject: "Re: New track",
+        body,
+      })
+      .returning({ id: message.id });
+    await approveMessages(ready.workspaceId, ready.campaignId, [row?.id ?? ""], ready.userId);
+    ready.advance(7 * 24 * 60 * 60 * 1000);
+  }
+
+  it("adds the catalog line under the listening link, and keeps one address for the person", async () => {
+    const ready = await catalogSetup("pro");
+    const { workspaceId, accountId, deps, sent } = ready;
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    const first = sent[0]?.body ?? "";
+    expect(first).toMatch(new RegExp(`${LISTEN.source}\nMore of my music: (${CATALOG.source})\n`));
+    const address = CATALOG.exec(first)?.[0];
+
+    await followUp(ready, "Hi Mara, a gentle nudge:\n{{listen_link}}\nAlso: {{catalog_link}}");
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    expect(CATALOG.exec(sent[1]?.body ?? "")?.[0]).toBe(address);
+  });
+
+  it("adds no catalog line to a follow-up that has no catalog_link", async () => {
+    const ready = await catalogSetup("pro");
+    expect(await sendNextEmail(ready.workspaceId, ready.accountId, ready.deps)).toMatchObject({
+      kind: "sent",
+    });
+    await followUp(ready, "Hi Mara, a gentle nudge:\n{{listen_link}}");
+    expect(await sendNextEmail(ready.workspaceId, ready.accountId, ready.deps)).toMatchObject({
+      kind: "sent",
+    });
+    expect(ready.sent[1]?.body).not.toContain("/c/");
+  });
+
+  it("leaves the catalog out of a Basic workspace's email, line and all", async () => {
+    const ready = await catalogSetup("basic", {
+      subject: TEMPLATE.subject,
+      body: "Hi {{first_name}},\n{{listen_link}}\nMore: {{catalog_link}}\n\n{{artist}}",
+    });
+    expect(await sendNextEmail(ready.workspaceId, ready.accountId, ready.deps)).toMatchObject({
+      kind: "sent",
+    });
+    const body = ready.sent[0]?.body ?? "";
+    expect(body).not.toContain("/c/");
+    expect(body).not.toContain("More:");
+    expect(body).not.toContain("{{");
+  });
+
+  it("adds an HTML part with both links as buttons when the setting is on and Pro has it", async () => {
+    const ready = await catalogSetup("pro");
+    await db()
+      .update(workspace)
+      .set({ emailButtons: true })
+      .where(eq(workspace.id, ready.workspaceId));
+    expect(await sendNextEmail(ready.workspaceId, ready.accountId, ready.deps)).toMatchObject({
+      kind: "sent",
+    });
+    const outgoing = ready.sent[0];
+    const listen = LISTEN.exec(outgoing?.body ?? "")?.[0] ?? "";
+    const catalogUrl = CATALOG.exec(outgoing?.body ?? "")?.[0] ?? "";
+    expect(outgoing?.html).toContain(`<a href="${listen}" style=`);
+    expect(outgoing?.html).toContain(`<a href="${catalogUrl}" style=`);
+    expect(outgoing?.html).not.toContain("<img");
+  });
+
+  it("sends plain text only when the setting is on but the plan is Basic", async () => {
+    const ready = await catalogSetup("basic");
+    await db()
+      .update(workspace)
+      .set({ emailButtons: true })
+      .where(eq(workspace.id, ready.workspaceId));
+    expect(await sendNextEmail(ready.workspaceId, ready.accountId, ready.deps)).toMatchObject({
+      kind: "sent",
+    });
+    expect(ready.sent[0]?.html).toBeUndefined();
   });
 });

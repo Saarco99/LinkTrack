@@ -12,6 +12,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
+import { catalogLinesFor } from "@/server/services/catalog";
 import { cn } from "@/lib/utils";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
@@ -180,6 +181,14 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     optOutLine: campaign.optOutLine,
     mailingAddress: campaign.mailingAddress,
   };
+  const catalogLines = await catalogLinesFor(
+    workspaceId,
+    recipients.flatMap((recipient) => (recipient.contactId ? [recipient.contactId] : [])),
+  );
+  const catalogOf = ({ contactId }: CampaignRecipientView) => {
+    const line = contactId ? catalogLines.get(contactId) : undefined;
+    return line === undefined ? null : { line };
+  };
   const receivedBy = (recipient: CampaignRecipientView) =>
     recipient.contactId ? (received.get(recipient.contactId) ?? null) : null;
   const items: ReviewItem[] = await Promise.all(
@@ -193,7 +202,13 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       }
       return {
         recipient,
-        preview: previewStoredBody(recipient.body, recipient.channel, previewSettings),
+        preview: previewStoredBody(
+          recipient.body,
+          recipient.channel,
+          previewSettings,
+          catalogOf(recipient),
+          recipient.kind,
+        ),
         problem: null,
         received: receivedBy(recipient),
       };

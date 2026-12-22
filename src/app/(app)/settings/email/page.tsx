@@ -30,6 +30,10 @@ import {
   type WorkspaceOptOut,
 } from "@/server/repositories/deliverability-settings";
 import { DeliverabilitySettingsForm } from "./deliverability-settings-form";
+import { EmailButtonsSettings } from "./email-buttons-settings";
+import { lowestPlanWith } from "@/server/domain/plans";
+import { getEmailButtons } from "@/server/repositories/email-buttons";
+import { planNames } from "@/server/services/plan-names";
 import { getDailyDigestPreference } from "@/server/repositories/daily-digest";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import { DailyDigestSettings } from "./daily-digest-settings";
@@ -81,10 +85,12 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
     searchParams,
     getTranslations("emailAccount.guided"),
   ]);
-  const [account, optOut, dailyDigestEnabled] = await Promise.all([
+  const [account, optOut, dailyDigestEnabled, buttonsOn, names] = await Promise.all([
     getEmailAccount(membership.workspaceId),
     getWorkspaceOptOut(membership.workspaceId),
     getDailyDigestPreference(membership.workspaceId),
+    getEmailButtons(membership.workspaceId),
+    planNames(),
   ]);
   if (dailyDigestEnabled === null) throw new Error("workspace daily digest setting is missing");
   // Digests go out through the instance mailer: without one, there is nothing to turn on.
@@ -112,6 +118,7 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
           ownAddress={user.email}
           optOut={optOut}
         />
+        <EmailButtonsSettings on={buttonsOn} planName={names[lowestPlanWith("emailButtons")]} />
         {digestSettings}
       </>
     );

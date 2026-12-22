@@ -66,6 +66,7 @@ import {
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
 import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
 import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
+import { catalogLinesFor } from "@/server/services/catalog";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { addressBounced } from "./bounces";
@@ -1258,6 +1259,8 @@ export interface PreviewRecipient {
   /** Nothing goes out to them, whatever the message says. */
   notContactable: NotContactableReason | null;
   addressBounced: boolean;
+  /** The line their first message gets with the catalog link, or null when it does not go to them. */
+  catalogLine: string | null;
 }
 
 export interface PreviewData extends RenderContext {
@@ -1331,10 +1334,11 @@ export async function getPreviewData(
     )
     // The review step lists people in the same order.
     .orderBy(asc(sql`lower(${contact.name})`), asc(message.id));
-  const notContactable = await findNotContactable(
-    workspaceId,
-    rows.map((row) => row.contactId),
-  );
+  const contactIds = rows.map((row) => row.contactId);
+  const [notContactable, catalogLines] = await Promise.all([
+    findNotContactable(workspaceId, contactIds),
+    catalogLinesFor(workspaceId, contactIds),
+  ]);
   const template = templateOf(campaignRow);
   return {
     ...context,
@@ -1349,6 +1353,7 @@ export async function getPreviewData(
         kept: reason === null ? null : { reason, subject: row.subject, body: row.body },
         notContactable: notContactable.get(row.contactId) ?? null,
         addressBounced: row.addressBounced,
+        catalogLine: catalogLines.get(row.contactId) ?? null,
       };
     }),
   };

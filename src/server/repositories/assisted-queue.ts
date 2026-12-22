@@ -192,6 +192,8 @@ export type AssistedCopyGrant =
       ok: true;
       channel: AssistedChannel;
       storedBody: string;
+      kind: MessageKind;
+      contactId: string | null;
       /** The only copy of the raw token: hand it to the artist, never store or log it. */
       token: string;
       /** Null when the artist turned the opt-out line off. */
@@ -208,6 +210,7 @@ async function lockWaiting(executor: Executor, workspaceId: string, messageId: s
       body: message.body,
       toAddress: message.toAddress,
       campaignRecipientId: message.campaignRecipientId,
+      contactId: campaignRecipient.contactId,
       channel: campaignRecipient.channel,
       allowDownload: campaign.allowDownload,
       optOutLine: workspace.optOutLine,
@@ -313,6 +316,8 @@ export async function issueAssistedCopy(
       ok: true,
       channel: row.channel,
       storedBody: row.body,
+      kind: row.kind,
+      contactId: row.contactId,
       token: issued.token,
       optOutLine: workspaceOptOutLine(row.optOutLine, row.optOutLineEnabled),
       profileUrl: assistedProfileUrl(row.channel, {

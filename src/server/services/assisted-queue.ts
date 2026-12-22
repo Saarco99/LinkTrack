@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { renderAssistedText } from "@/server/domain/assisted-queue";
 import { issueAssistedCopy, type AssistedQueueError } from "@/server/repositories/assisted-queue";
+import { catalogForMessage } from "./catalog";
 
 const log = logger.child({ component: "assisted-queue" });
 
@@ -17,7 +18,7 @@ export type AssistedCopyResult =
 export async function copyAssistedMessage(
   workspaceId: string,
   messageId: string,
-  deps: { appUrl?: string; now?: Date } = {},
+  deps: { appUrl?: string; now?: Date; plansOn?: boolean } = {},
 ): Promise<AssistedCopyResult> {
   const grant = await issueAssistedCopy(workspaceId, messageId, deps.now);
   if (!grant.ok) {
@@ -25,11 +26,20 @@ export async function copyAssistedMessage(
     log.info("assisted copy refused", { messageId, code: grant.error });
     return grant;
   }
+  const appUrl = deps.appUrl ?? env().APP_URL;
+  const catalog = await catalogForMessage(
+    workspaceId,
+    grant.contactId,
+    { kind: grant.kind, body: grant.storedBody },
+    { ...deps, appUrl },
+  );
   const rendered = renderAssistedText({
     storedBody: grant.storedBody,
-    appUrl: deps.appUrl ?? env().APP_URL,
+    appUrl,
     token: grant.token,
     optOutLine: grant.optOutLine,
+    catalog,
+    kind: grant.kind,
   });
   if (!rendered.ok) return { ok: false, error: "invalid_message" };
   return { ok: true, text: rendered.text, profileUrl: grant.profileUrl };

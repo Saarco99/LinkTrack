@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import { createChannelAccount, createTrack, createWorkspace } from "@tests/integration/fixtures";
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
@@ -36,6 +36,7 @@ import {
   saveMessageText,
 } from "./campaigns";
 import { createContact } from "./contacts";
+import { saveCatalogSettings } from "@/server/services/catalog";
 import { recordOptOut } from "@/server/services/suppression";
 import { applyMessageTransition } from "./messages";
 
@@ -625,5 +626,31 @@ describe("the composer's preview", () => {
   it("is scoped to the workspace", async () => {
     const { campaignId } = await setup();
     expect(await getPreviewData(await createWorkspace(), campaignId)).toBeNull();
+  });
+
+  it("gives the catalog line only to the people the catalog goes to", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const trackId = await createTrack(workspaceId, "Harbour Lights");
+    const saved = await saveCatalogSettings(workspaceId, {
+      inEmails: true,
+      audience: "chosen",
+      lists: ["warm"],
+      tiers: [],
+      words: { emailLine: "Hear the rest:" },
+      tracks: [{ trackId, download: "off" }],
+    });
+    expect(saved).toEqual({ ok: true });
+    const mara = await contactIn(workspaceId, {
+      name: "Mara Example",
+      email: "mara@example.com",
+      tags: "Warm",
+    });
+    const theo = await contactIn(workspaceId, { name: "Theo Example", email: "theo@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara, theo], userId);
+    const data = await getPreviewData(workspaceId, campaignId);
+    expect(data?.recipients.map((row) => [row.name, row.catalogLine])).toEqual([
+      ["Mara Example", "Hear the rest:"],
+      ["Theo Example", null],
+    ]);
   });
 });

@@ -1339,7 +1339,8 @@
       "description": "This is what people with one of this track's report links see.",
       "back": "Back to the track"
     },
-    "allReleases": "Releases"
+    "allReleases": "Releases",
+    "catalog": "Catalog"
   },
   "uploads": {
     "label": "Uploads",
@@ -2863,6 +2864,20 @@
         "hint": "LinkTrack stops sending and Google forgets the permission. Emails waiting to go out stay queued.",
         "noGmail": "There is no connected Gmail."
       }
+    },
+    "buttons": {
+      "title": "Links as buttons",
+      "description": "Your emails can also show the listening link and the catalog link as buttons. The words stay the same, and mail apps that only show plain text still get them as before.",
+      "warning": "Emails with buttons are a little more likely to land in Promotions or spam than plain ones. Plain text is the safest choice.",
+      "on": "Buttons are on.",
+      "off": "Emails are plain text.",
+      "turnOn": "Use buttons",
+      "turnOff": "Send plain text only",
+      "plan": {
+        "title": "This is part of {plan}",
+        "body": "Link buttons come with {plan}. Nothing was changed, and your emails stay plain text.",
+        "link": "See the plans"
+      }
     }
   },
   "dailyDigest": {
@@ -3403,7 +3418,8 @@
     "releases": "records in one piece..",
     "release": "one link, every track..",
     "releaseNew": "press the record..",
-    "report": "tell us what broke.."
+    "report": "tell us what broke..",
+    "catalog": "more from the vault.."
   },
   "accountEmails": {
     "verify": {
@@ -4157,6 +4173,109 @@
       },
       "answerFirst": "Answer first to download",
       "downloadsHint": "The artist allows you to download some of these tracks, one at a time."
+    },
+    "editor": {
+      "title": "Catalog",
+      "description": "One private page per person with more of your music. They can listen, say if they'd play each track, and download the ones you allow.",
+      "tryItOut": "Your catalog is part of {plan}. You can set it up and see the preview here; saving needs {plan}.",
+      "tracks": {
+        "heading": "Tracks ({count}/{max})",
+        "none": "No tracks yet. Add the tracks you want people to hear.",
+        "pick": "Add a track",
+        "choose": "Choose a track",
+        "add": "Add",
+        "noAudio": "{title} (no audio yet)",
+        "noAudioHint": "A track needs audio before it can go in. Add a file or a link on the track's page.",
+        "noneLeft": "All your tracks are in the catalog.",
+        "full": "The catalog is full.",
+        "archived": "Archived",
+        "download": "Downloads for {title}",
+        "downloads": {
+          "off": "Downloads off",
+          "on": "Downloads on",
+          "after_answer": "After an answer"
+        },
+        "moveUp": "Move {title} up",
+        "moveDown": "Move {title} down",
+        "remove": "Remove {title}",
+        "drag": "Drag to move",
+        "moved": "{title} is now number {position} of {count}.",
+        "added": "{title} added as number {position}.",
+        "removed": "{title} removed."
+      },
+      "status": {
+        "unreleased": "Unreleased",
+        "scheduled": "Coming soon",
+        "released": "Released"
+      },
+      "who": {
+        "heading": "Who gets it",
+        "everyone": "Everyone in your contacts",
+        "chosen": "Only some lists or tiers",
+        "lists": "Lists",
+        "noLists": "You have no lists yet. Add lists on your contacts first.",
+        "tiers": "Tiers",
+        "tier": "Tier {tier}",
+        "inEmails": "Add the catalog link to first messages",
+        "inEmailsHint": "Under the listening link, with the line below. You can also put {field} anywhere in a message yourself.",
+        "count": "{count, plural, =0 {Nobody gets it with the saved settings.} one {# person gets it with the saved settings.} other {# people get it with the saved settings.}}",
+        "perPerson": "Turn it off for one person, or give it an end date, on their contact page."
+      },
+      "words": {
+        "heading": "Page words",
+        "hint": "Leave a field empty to keep the default. The answer buttons use your words from Look.",
+        "pageHeading": "Page heading",
+        "section": "Section heading",
+        "emailLine": "Line before the link in messages"
+      },
+      "preview": {
+        "label": "Preview of your catalog page",
+        "recipient": "Avery"
+      },
+      "save": "Save catalog",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "results": "See who listened",
+      "errors": {
+        "track_unavailable": "One of these tracks can't go in the catalog any more. Reload the page and try again.",
+        "invalid": "Something in the catalog isn't right. Check the words and try again."
+      },
+      "plan": {
+        "title": "This is part of {plan}",
+        "body": "Your catalog comes with {plan}. Nothing was saved.",
+        "link": "See the plans"
+      }
+    },
+    "results": {
+      "title": "Catalog results",
+      "back": "Back to the catalog",
+      "empty": "Nobody has opened a catalog yet.",
+      "tracksHeading": "Tracks",
+      "peopleHeading": "Who did what",
+      "listeners": "{count, plural, one {# listener} other {# listeners}}",
+      "plays": "{count, plural, one {# play} other {# plays}}",
+      "depth": "{percent}% deep on average",
+      "downloads": "{count, plural, one {# download} other {# downloads}}",
+      "answers": "Yes {yes} · Maybe {maybe} · No {no}",
+      "personTrack": "{track}: {plays, plural, one {# play} other {# plays}}, {depth}% deep, {downloads, plural, one {# download} other {# downloads}}",
+      "export": "Download as spreadsheet",
+      "csv": {
+        "person": "Person",
+        "track": "Track",
+        "plays": "Plays",
+        "depth": "Deepest point",
+        "downloads": "Downloads",
+        "willPlay": "Will play"
+      },
+      "willPlay": {
+        "yes": "Yes",
+        "maybe": "Maybe",
+        "no": "No"
+      }
     }
+  },
+  "emailButtons": {
+    "listen": "Listen",
+    "catalog": "Hear more"
   }
 }

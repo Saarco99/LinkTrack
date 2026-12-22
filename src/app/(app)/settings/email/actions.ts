@@ -49,6 +49,7 @@ import {
 } from "@/server/services/email-account";
 import { saveDeliverabilitySettings } from "@/server/repositories/deliverability-settings";
 import { saveDailyDigestPreference } from "@/server/repositories/daily-digest";
+import { saveEmailButtons } from "@/server/services/email-buttons";
 import { checkSenderDns, type SenderDnsCheck } from "@/server/services/sender-dns";
 import { systemMailEnabled } from "@/server/services/system-mail";
 
@@ -355,4 +356,22 @@ export async function saveDailyDigestAction(
   if (!saved) return { status: "error", error: "notFound" };
   refresh();
   return { status: "saved", enabled: change.enabled };
+}
+
+export type EmailButtonsState = { status: "idle" } | { status: "error"; error: "plan_needed" };
+
+const emailButtonsSchema = z.enum(["on", "off"]);
+
+/** "Use buttons" or "Send plain text only". Turning them on needs Pro. */
+export async function saveEmailButtonsAction(
+  _previous: EmailButtonsState,
+  formData: FormData,
+): Promise<EmailButtonsState> {
+  const { membership } = await requireMember();
+  const parsed = emailButtonsSchema.safeParse(formData.get("buttons"));
+  if (!parsed.success) return { status: "idle" };
+  const saved = await saveEmailButtons(membership.workspaceId, parsed.data === "on");
+  if (!saved.ok) return { status: "error", error: saved.error };
+  refresh();
+  return { status: "idle" };
 }

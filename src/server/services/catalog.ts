@@ -19,7 +19,11 @@ import {
   type CatalogSettingsInput,
   type CatalogWords,
 } from "@/server/domain/catalog";
-import { catalogPageUrl } from "@/server/domain/merge-fields";
+import {
+  CATALOG_LINK_PLACEHOLDER,
+  catalogPageUrl,
+  type MessageKind,
+} from "@/server/domain/merge-fields";
 import {
   ensureCatalogLinkRow,
   findCatalogLinkByTokenHash,
@@ -40,6 +44,8 @@ const log = logger.child({ component: "catalog" });
 
 /** For tests and callers that already know the time or the plans switch. */
 export interface CatalogOptions {
+  /** The instance's address; the env's APP_URL when left out. */
+  appUrl?: string;
   now?: Date;
   plansOn?: boolean;
 }
@@ -158,12 +164,17 @@ export async function openCatalogLink(
  * hash is looked up; the token is kept encrypted so every message carries the
  * same address. Never log the result.
  */
-async function ensureCatalogUrl(workspaceId: string, contactId: string, now: Date) {
+async function ensureCatalogUrl(
+  workspaceId: string,
+  contactId: string,
+  now: Date,
+  appUrl: string = env().APP_URL,
+) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const link = await ensureCatalogLinkRow(workspaceId, contactId);
     if (link.tokenEncrypted) {
       try {
-        return catalogPageUrl(env().APP_URL, decrypt("catalog-token", link.tokenEncrypted));
+        return catalogPageUrl(appUrl, decrypt("catalog-token", link.tokenEncrypted));
       } catch (error) {
         log.warn("could not decrypt a catalog token", { error });
         return null;
@@ -175,7 +186,7 @@ async function ensureCatalogUrl(workspaceId: string, contactId: string, now: Dat
       encrypted: encrypt("catalog-token", token),
       issuedAt: now,
     });
-    if (stored) return catalogPageUrl(env().APP_URL, token);
+    if (stored) return catalogPageUrl(appUrl, token);
   }
   return null;
 }
@@ -193,8 +204,29 @@ export async function catalogLinkForDelivery(
   const lines = await catalogLinesFor(workspaceId, [contactId], options);
   const line = lines.get(contactId);
   if (line === undefined) return null;
-  const url = await ensureCatalogUrl(workspaceId, contactId, options.now ?? new Date());
+  const url = await ensureCatalogUrl(
+    workspaceId,
+    contactId,
+    options.now ?? new Date(),
+    options.appUrl,
+  );
   return url === null ? null : { line, url };
+}
+
+/**
+ * The catalog a message carries: a first message, or any that names
+ * {{catalog_link}}. Checked when it goes out, not at approval, so an opt-out
+ * or an ended plan since then leaves it out.
+ */
+export async function catalogForMessage(
+  workspaceId: string,
+  contactId: string | null,
+  message: { kind: MessageKind; body: string },
+  options: CatalogOptions = {},
+): Promise<{ line: string; url: string } | null> {
+  if (contactId === null) return null;
+  if (message.kind !== "initial" && !message.body.includes(CATALOG_LINK_PLACEHOLDER)) return null;
+  return catalogLinkForDelivery(workspaceId, contactId, options);
 }
 
 /**

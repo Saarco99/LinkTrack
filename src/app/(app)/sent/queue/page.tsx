@@ -5,6 +5,7 @@ import { z } from "zod";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { env } from "@/lib/env";
+import { catalogLinesFor } from "@/server/services/catalog";
 import { requireMember } from "@/server/auth/session";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
@@ -53,8 +54,15 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
     url: optOutPageUrl(appUrl, LISTEN_LINK_MASK),
     mailingAddress: null,
   };
+  const catalogLines = await catalogLinesFor(
+    workspaceId,
+    items.flatMap((item) => (item.contactId ? [item.contactId] : [])),
+  );
   const views: QueueItemView[] = items.map((item) => {
-    const preview = item.body === null ? null : renderPreview(item.body, appUrl);
+    const line = item.contactId ? catalogLines.get(item.contactId) : undefined;
+    const catalog = line === undefined ? null : { line };
+    const preview =
+      item.body === null ? null : renderPreview(item.body, appUrl, catalog, item.kind);
     return {
       messageId: item.messageId,
       name: item.name || t("erased"),

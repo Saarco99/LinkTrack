@@ -15,6 +15,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { generateListenToken } from "@/server/crypto/tokens";
+import type { MessageKind } from "@/server/domain/merge-fields";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -87,6 +88,10 @@ export interface ClaimedEmail {
   mailingAddress: string | null;
   /** Null when the artist turned the opt-out line off. */
   optOutLine: string | null;
+  contactId: string;
+  kind: MessageKind;
+  /** The artist asked for link buttons (Pro); the plan is checked at delivery. */
+  emailButtons: boolean;
 }
 
 export type ClaimResult =
@@ -151,6 +156,7 @@ export async function claimNextEmail(
         mailingAddress: workspace.mailingAddress,
         optOutLine: workspace.optOutLine,
         optOutLineEnabled: workspace.optOutLineEnabled,
+        emailButtons: workspace.emailButtons,
         addressBounced: addressBounced(),
       })
       .from(message)
@@ -211,7 +217,7 @@ export async function claimNextEmail(
       next.isSample ||
       next.contactId === null ||
       (await findNotContactable(workspaceId, [next.contactId], { tx })).size > 0;
-    if (blocked) {
+    if (blocked || next.contactId === null) {
       await applyMessageTransition(tx, {
         workspaceId,
         messageId: next.id,
@@ -299,6 +305,9 @@ export async function claimNextEmail(
         token: issued.token,
         mailingAddress: next.mailingAddress,
         optOutLine: workspaceOptOutLine(next.optOutLine, next.optOutLineEnabled),
+        contactId: next.contactId,
+        kind: next.kind,
+        emailButtons: next.emailButtons,
       },
     };
   });

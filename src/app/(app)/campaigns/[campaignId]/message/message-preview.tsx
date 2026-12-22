@@ -48,6 +48,7 @@ export function MessagePreviewPanel({
     kept: null,
     notContactable: null,
     addressBounced: false,
+    catalogLine: null,
   };
   const name = deriveFirstName(recipient) ?? recipient.name;
   const blocked = recipient.notContactable ?? (recipient.addressBounced ? "address_bounced" : null);
@@ -117,6 +118,10 @@ export function MessagePreviewPanel({
   );
 }
 
+function catalogOf({ catalogLine }: PreviewRecipient) {
+  return catalogLine === null ? null : { line: catalogLine };
+}
+
 /** The message as it arrives, or why there is none yet. */
 function Paper({
   recipient,
@@ -137,10 +142,13 @@ function Paper({
   const preview = (): MessagePreview | null => {
     if (recipient.kept === null) {
       const merge = { recipient, artist: data.artist, track: data.track };
-      return previewMessage(values, recipient.channel, merge, settings);
+      return previewMessage(values, recipient.channel, merge, settings, catalogOf(recipient));
     }
     const { subject, body } = recipient.kept;
-    const shown = body === null ? null : previewStoredBody(body, recipient.channel, settings);
+    const shown =
+      body === null
+        ? null
+        : previewStoredBody(body, recipient.channel, settings, catalogOf(recipient));
     return shown === null ? null : { ok: true, subject, body: shown };
   };
   const message = preview();
