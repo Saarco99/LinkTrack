@@ -12,6 +12,13 @@ import {
   auditLog,
   campaign,
   campaignRecipient,
+  catalog,
+  catalogEvent,
+  catalogLink,
+  catalogLinkTrack,
+  catalogSession,
+  catalogSessionTrack,
+  catalogTrack,
   channelAccount,
   contact,
   contactDuplicateDismissal,
@@ -314,6 +321,41 @@ export async function createFullTree(workspaceId: string) {
     .insert(feedback)
     .values({ workspaceId, listenLinkId: linkId, rating: 5, favoriteTrackId: trackId });
   await database.insert(listeningWords).values({ workspaceId, words: { yes: "Spinning it" } });
+  await database.insert(catalog).values({ workspaceId, inEmails: true });
+  await database.insert(catalogTrack).values({ workspaceId, trackId, position: 1, download: "on" });
+  const catalogToken = generateListenToken();
+  const catalogLinkId = one(
+    await database
+      .insert(catalogLink)
+      .values({
+        workspaceId,
+        contactId,
+        tokenHash: catalogToken.hash,
+        tokenEncrypted: encrypt("catalog-token", catalogToken.token),
+        tokenIssuedAt: new Date(),
+      })
+      .returning({ id: catalogLink.id }),
+  ).id;
+  await database.insert(downloadMark).values({
+    workspaceId,
+    catalogLinkId,
+    trackId,
+    mark: randomBytes(16).toString("hex"),
+    shortMark: randomBytes(3).toString("hex").slice(0, 5),
+  });
+  const catalogSessionId = randomUUID();
+  await database
+    .insert(catalogSession)
+    .values({ id: catalogSessionId, workspaceId, catalogLinkId, listenedMs: 6000 });
+  await database
+    .insert(catalogSessionTrack)
+    .values({ workspaceId, catalogSessionId, trackId, listenedMs: 6000 });
+  await database
+    .insert(catalogEvent)
+    .values({ workspaceId, catalogSessionId, type: "play_start", trackId });
+  await database
+    .insert(catalogLinkTrack)
+    .values({ workspaceId, catalogLinkId, trackId, plays: 1, willPlay: "yes" });
   await database
     .insert(supportEntry)
     .values({ workspaceId, trackId, contactId, kind: "radio", playedOn: "2026-12-12" });
