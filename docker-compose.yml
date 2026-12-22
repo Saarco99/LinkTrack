@@ -13,6 +13,11 @@ x-app-env: &app-env
   OWNER_EMAIL: ${OWNER_EMAIL:-}
   STORAGE_LIMIT_MB: ${STORAGE_LIMIT_MB:-1024}
   PLANS_ENABLED: ${PLANS_ENABLED:-false}
+  # The maintainer's licence for the hosted site (ADR 0005). Without it this
+  # copy is a personal copy: one account, everything in Basic. The worker
+  # needs it too, since it decides which emails get Pro extras.
+  LINKTRACK_LICENCE: ${LINKTRACK_LICENCE:-}
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
   # Shown on the admin health screen; scripts/server/update.sh sets it.
   APP_VERSION: ${APP_VERSION:-}
   LOG_LEVEL: ${LOG_LEVEL:-info}
