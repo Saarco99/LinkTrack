@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+
+// Runs against the instance without a licence: a personal copy (ADR 0005). It
+// has ALLOW_SIGNUP and PLANS_ENABLED on, which do not count there.
+test.describe.configure({ mode: "serial" });
+
+const PERSONAL_COPY_MESSAGE =
+  "This is a personal copy of LinkTrack and has room for one account. For a team, use linktrack.app.";
+
+test("the first visitor signs up and gets everything in Basic", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Artist or display name").fill("Nova Lights");
+  await page.getByLabel("Email").fill("nova.lights@example.com");
+  await page.getByLabel("Password").fill("correct-horse-battery-staple");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  // No plans here: no Plan link, and the look editor points to linktrack.app.
+  await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
+  await page.goto("/settings/look");
+  await expect(
+    page.getByText("This is a personal copy of LinkTrack, so saving it for the people you send to"),
+  ).toBeVisible();
+});
+
+test("a second visitor is told this copy has room for one account", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/sign-up");
+  await expect(page.getByRole("status").filter({ hasText: PERSONAL_COPY_MESSAGE })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create account" })).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("personal-copy-sign-up-phone.png") });
+});
+
+test("the plans page does not exist and is not linked", async ({ page }) => {
+  // Streamed pages answer 200 and then show the not-found page, as elsewhere.
+  await page.goto("/plans");
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await page.goto("/features");
+  await expect(page.getByRole("link", { name: "What it does" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plans" })).toHaveCount(0);
+});

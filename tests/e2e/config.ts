@@ -35,6 +35,14 @@ const mailDatabase = new URL(E2E_DATABASE_URL);
 mailDatabase.pathname = mailDatabase.pathname.replace(/_e2e$/, "_mail_e2e");
 export const E2E_MAIL_DATABASE_URL = mailDatabase.toString();
 
+// A third instance without a licence: a personal copy (ADR 0005), for the
+// personal-copy spec. Its own database, so its first sign-up is its own.
+export const E2E_PERSONAL_PORT = E2E_PORT + 5;
+export const E2E_PERSONAL_BASE_URL = `http://localhost:${E2E_PERSONAL_PORT}`;
+const personalDatabase = new URL(E2E_DATABASE_URL);
+personalDatabase.pathname = personalDatabase.pathname.replace(/_e2e$/, "_solo_e2e");
+export const E2E_PERSONAL_DATABASE_URL = personalDatabase.toString();
+
 // A fake Google for the Connect Gmail spec (tests/support/fake-google.ts). The
 // second instance sends every Google request there, so no test reaches Google.
 export const E2E_FAKE_GOOGLE_PORT = E2E_PORT + 2;

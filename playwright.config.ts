@@ -17,6 +17,9 @@ const {
   E2E_MAIL_BASE_URL,
   E2E_MAIL_DATABASE_URL,
   E2E_MAIL_PORT,
+  E2E_PERSONAL_BASE_URL,
+  E2E_PERSONAL_DATABASE_URL,
+  E2E_PERSONAL_PORT,
   E2E_PORT,
   E2E_UPLOADS_DIR,
 } = await import("./tests/e2e/config");
@@ -36,6 +39,9 @@ const external = process.env.E2E_EXTERNAL_BASE_URL;
 // SoundCloud, and without the programs that mark downloads. They run only against the instances this config starts.
 const SECOND_INSTANCE_SPECS =
   /(?:account-emails|billing|catalog|listening-look|listening-pro-extras|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect)\.spec\.ts/;
+
+// Runs only against the personal-copy instance this config starts.
+const PERSONAL_COPY_SPECS = /personal-copy\.spec\.ts/;
 
 // Stand-ins for audiowmark and LAME, found like the real ones.
 const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));
@@ -95,7 +101,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: SECOND_INSTANCE_SPECS,
+      testIgnore: [SECOND_INSTANCE_SPECS, PERSONAL_COPY_SPECS],
       use: { ...devices["Desktop Chrome"] },
     },
     ...(external
@@ -136,6 +142,28 @@ export default defineConfig({
                 SOUNDCLOUD_CLIENT_ID: FAKE_SOUNDCLOUD_CLIENT_ID,
                 SOUNDCLOUD_CLIENT_SECRET: FAKE_SOUNDCLOUD_CLIENT_SECRET,
                 SOUNDCLOUD_FAKE_URL: E2E_FAKE_SOUNDCLOUD_URL,
+              },
+            },
+          },
+          {
+            name: "personal-copy",
+            testMatch: PERSONAL_COPY_SPECS,
+            use: { ...devices["Desktop Chrome"], baseURL: E2E_PERSONAL_BASE_URL },
+            webServer: {
+              command: "pnpm start",
+              url: `${E2E_PERSONAL_BASE_URL}/sign-in`,
+              reuseExistingServer: false,
+              timeout: 60_000,
+              env: {
+                ...serverEnv,
+                PORT: String(E2E_PERSONAL_PORT),
+                DATABASE_URL: E2E_PERSONAL_DATABASE_URL,
+                APP_URL: E2E_PERSONAL_BASE_URL,
+                // Open sign-up and plans on, to show neither counts without a licence.
+                ALLOW_SIGNUP: "true",
+                PLANS_ENABLED: "true",
+                LINKTRACK_LICENCE: "",
+                SUPPORT_EMAIL: "support@example.com",
               },
             },
           },
