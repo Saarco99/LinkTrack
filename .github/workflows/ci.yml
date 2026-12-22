@@ -165,6 +165,16 @@ jobs:
           push: false
           cache-from: type=gha
 
+  server-scripts:
+    name: Server scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # shellcheck and gpg come with the runner image.
+      - run: shellcheck -x scripts/server/*.sh tests/server/*.sh
+      - run: bash tests/server/offsite.test.sh
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
