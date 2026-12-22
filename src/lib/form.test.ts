@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { fieldErrorsOf, readForm } from "./form";
@@ -27,5 +28,18 @@ describe("fieldErrorsOf", () => {
     if (!result.success) {
       expect(fieldErrorsOf(result.error)).toEqual({ title: "tooShort", nested: "required" });
     }
+  });
+});
+
+describe("FormAction", () => {
+  it("is never bound inside a Client Component, where a form sent without JavaScript hangs", () => {
+    const boundInClient = globSync("src/**/*.tsx").filter((file) => {
+      const source = readFileSync(file, "utf8");
+      return (
+        source.startsWith('"use client"') &&
+        /useActionState(?:<[^>]*>)?\(\s*\w+\.bind\(/.test(source)
+      );
+    });
+    expect(boundInClient).toEqual([]);
   });
 });

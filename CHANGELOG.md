@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Forms sent before a page is ready now get an answer.** A form sent before the page had finished loading, or with JavaScript off, could wait forever with no answer: the legal pages editor, the admin forms that suspend an account, give a plan or answer a ticket, and the artist's Copy campaign and Send this message to myself. They now save and show the page again, or show what went wrong. Save draft and Publish in the legal pages editor are no longer greyed out while it loads.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

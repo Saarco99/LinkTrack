@@ -5,8 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { idleFormState } from "@/lib/form";
-import { grantPlanAction } from "../actions";
+import { idleFormState, type FormAction } from "@/lib/form";
 
 const KNOWN_ERRORS = [
   "plan_required",
@@ -24,17 +23,15 @@ function isKnown(code: string): code is KnownError {
 }
 
 export function GrantForm({
-  userId,
+  action,
   options,
 }: {
-  userId: string;
+  /** grantPlanAction bound to the user (see FormAction). */
+  action: FormAction;
   options: { value: string; label: string }[];
 }) {
   const t = useTranslations("admin.plan");
-  const [state, formAction, pending] = useActionState(
-    grantPlanAction.bind(null, userId),
-    idleFormState,
-  );
+  const [state, formAction, pending] = useActionState(action, idleFormState);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
     code === undefined ? undefined : t(isKnown(code) ? `errors.${code}` : "errors.unknown");

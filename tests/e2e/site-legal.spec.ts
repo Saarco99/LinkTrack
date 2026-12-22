@@ -116,16 +116,34 @@ test("the editor waits until it is ready, so nothing typed is lost", async ({ pa
   await page.goto("/admin/legal/privacy", { waitUntil: "commit" });
   const text = page.getByLabel("Page text");
   await expect(text).toHaveValue(/^# Privacy policy/);
-  const publish = page.getByRole("button", { name: "Publish" });
   await expect(text).not.toBeEditable();
-  await expect(publish).toBeDisabled();
 
   release();
   await expect(text).toBeEditable();
-  await expect(publish).toBeEnabled();
   await text.fill("We keep little.");
-  await publish.click();
+  await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
+});
+
+test.describe("with JavaScript off", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the editor still answers Publish and Save draft", async ({ page }) => {
+    // A press before the page is ready sends the form the same way. The
+    // short limit catches a reply that never comes.
+    test.setTimeout(30_000);
+    await signInAsAdmin(page);
+    await page.goto("/admin/legal/privacy");
+    await expect(page.getByText("This is the template.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Not published" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible();
+    await expect(page.getByText("This is the template.")).toHaveCount(0);
+    await expect(page.getByLabel("Page text")).toHaveValue(/^# Privacy policy/);
+  });
 });
 
 test("the legal pages editor fits a phone screen", async ({ page }) => {
