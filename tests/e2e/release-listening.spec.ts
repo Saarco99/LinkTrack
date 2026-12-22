@@ -35,6 +35,8 @@ const perTrack = (linkId: string, releaseId: string) =>
   );
 
 test("a recipient hears a release track by track behind one link", async ({ page, browser }) => {
+  // Three uploads, a whole first track and the more than 5 seconds a play needs.
+  test.setTimeout(60_000);
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const trackIds = [
     await uploadTrack(page, "Night Drive", 6),
@@ -96,6 +98,18 @@ test("a recipient hears a release track by track behind one link", async ({ page
     await expect(listener.getByLabel("Your favourite track")).toHaveValue(trackIds[1] ?? "");
     await expect(list.getByRole("button", { name: "Stop Slow Tide" })).toBeVisible();
     await shot(listener, "09-listening-page-playing");
+    // A play needs more than 5 seconds of listening on the track.
+    await expect
+      .poll(
+        async () =>
+          Number(
+            await listener
+              .getByRole("slider", { name: "Position in Slow Tide" })
+              .getAttribute("aria-valuenow"),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThanOrEqual(7);
     await list.getByRole("button", { name: "Stop Slow Tide" }).click();
     await expect(list.getByRole("button", { name: "Start Slow Tide" })).toBeVisible();
 

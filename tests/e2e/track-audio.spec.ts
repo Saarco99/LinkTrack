@@ -110,7 +110,8 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   await expect(listener.locator("iframe")).toHaveCount(0);
   await listener.getByRole("button", { name: "Play Pulse Test" }).click();
   await expect(listener.getByRole("button", { name: "Pause Pulse Test" })).toBeVisible();
-  await listener.waitForTimeout(1500);
+  // A play needs more than 5 seconds of listening.
+  await listener.waitForTimeout(6500);
   await listener.close();
   await expect.poll(async () => (await readListenLink(linkId)).link?.plays).toBe(1);
   await recipient.close();
