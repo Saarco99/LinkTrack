@@ -80,11 +80,25 @@ export async function ContactSoundCloudSignals({
   contactId: string;
   profileUrl: string | null;
 }) {
-  if (profileUrl === null || !(await connected(scope.workspaceId))) return null;
-  const [t, found] = await Promise.all([
-    getTranslations("soundcloud.signal"),
-    contactSoundCloudFacts(scope.workspaceId, scope.sessionId, contactId, scope.now),
-  ]);
+  if (!(await connected(scope.workspaceId))) return null;
+  const t = await getTranslations("soundcloud.signal");
+  if (profileUrl === null) {
+    // The contact form below the box holds the field (id "soundcloudUrl").
+    return (
+      <Frame>
+        <p className="text-sm text-muted-foreground">{t("noProfile")}</p>
+        <a href="#soundcloudUrl" className="self-start text-sm underline underline-offset-4">
+          {t("addProfile")}
+        </a>
+      </Frame>
+    );
+  }
+  const found = await contactSoundCloudFacts(
+    scope.workspaceId,
+    scope.sessionId,
+    contactId,
+    scope.now,
+  );
   if (found === null) {
     return (
       <Frame>

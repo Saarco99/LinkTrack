@@ -105,6 +105,10 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
   const theo = await seedContact(workspaceId, "Theo Example", "dj_theo");
   const ines = await seedContact(workspaceId, "Ines Example", "ines-example");
   const trackId = await seedTrack(workspaceId, "Night Drive", "7001");
+  const [mo] = await sql<{ id: string }>(
+    "insert into contact (workspace_id, name) values ($1, 'Mo Example') returning id",
+    [workspaceId],
+  );
   Object.assign(soundcloud.options, {
     followers: ["dj_theo", "a-stranger"],
     tracks: {
@@ -121,10 +125,20 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
 
   await page.goto("/settings/profile");
   const box = page.getByRole("region", { name: "SoundCloud" });
-  await expect(box.getByText(/It only reads/)).toBeVisible();
+  await expect(box.getByText(/so you know who's warm/)).toBeVisible();
+  await expect(box.getByRole("heading", { name: "What you'll see" })).toBeVisible();
+  await expect(box.getByText(/LinkTrack only reads/)).toBeVisible();
+  await expect(
+    box.getByText("2 of your 3 contacts have a SoundCloud profile saved."),
+  ).toBeVisible();
+  await expect(box.getByRole("link", { name: "Add profile links in Contacts" })).toHaveAttribute(
+    "href",
+    "/contacts",
+  );
   await expect(box.getByRole("link", { name: "Privacy policy" })).toBeVisible();
   await box.scrollIntoViewIfNeeded();
   await shot(page, "1-connect-phone");
+  await box.screenshot({ path: test.info().outputPath("1-connect-phone-box.png") });
 
   await box.getByRole("button", { name: "Connect SoundCloud", exact: true }).click();
   await expect(page.getByText("SoundCloud is connected.", { exact: true })).toBeVisible();
@@ -132,13 +146,23 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
   expect(soundcloud.lastAuthorize?.has("scope")).toBe(false);
   await settled(page);
   await expect(box.getByText("Connected as Nova Lights")).toBeVisible();
+  await expect(box.getByRole("heading", { name: "What you get now" })).toBeVisible();
   await expect(
-    box.getByText(/1 contact follows you, and 2 liked, reposted or commented/),
+    box.getByText("1 contact follows you · 2 liked, reposted or commented on your tracks"),
   ).toBeVisible();
+  await expect(box.getByRole("link", { name: "Contacts", exact: true })).toHaveAttribute(
+    "href",
+    "/contacts",
+  );
+  await expect(box.getByRole("link", { name: "Tracks", exact: true })).toHaveAttribute(
+    "href",
+    "/tracks",
+  );
   // Just checked, so Check now waits.
   await expect(box.getByRole("button", { name: "Check now" })).toBeDisabled();
   await expect(box.getByRole("img", { name: "SoundCloud" })).toBeVisible();
   await shot(page, "2-connected-phone");
+  await box.screenshot({ path: test.info().outputPath("2-connected-phone-box.png") });
   // It only ever read.
   expect(soundcloud.requests.filter((line) => !line.startsWith("GET "))).toEqual([
     "POST /oauth/token",
@@ -177,6 +201,14 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
   await expect(
     page.getByRole("region", { name: "On SoundCloud" }).getByText("Reposted Night Drive"),
   ).toBeVisible();
+
+  // No profile saved: the box says so and points at the field.
+  await page.goto(`/contacts/${mo?.id}`);
+  const moBox = page.getByRole("region", { name: "On SoundCloud" });
+  await expect(moBox.getByText(/No SoundCloud profile is saved for this contact/)).toBeVisible();
+  await moBox.getByRole("link", { name: "Add their SoundCloud profile" }).click();
+  await expect(page).toHaveURL(/#soundcloudUrl$/);
+  await expect(page.locator("#soundcloudUrl")).toBeInViewport();
 
   await page.goto("/settings/profile");
   await page.getByRole("button", { name: "Disconnect SoundCloud" }).click();

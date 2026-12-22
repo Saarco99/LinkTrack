@@ -4,7 +4,12 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { SoundCloudCredit } from "@/components/soundcloud/soundcloud-credit";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { checkAllowedAt } from "@/server/domain/soundcloud-signals";
-import { getSoundCloudCheck, getSoundCloudConnection } from "@/server/repositories/soundcloud";
+import {
+  getSoundCloudCheck,
+  getSoundCloudConnection,
+  soundCloudProfileCoverage,
+  type SoundCloudProfileCoverage,
+} from "@/server/repositories/soundcloud";
 import { soundCloudEnabled } from "@/server/services/soundcloud-connect";
 import {
   SoundCloudCheckButton,
@@ -39,11 +44,12 @@ export async function SoundCloudSection({
   now: Date;
 }) {
   if (!soundCloudEnabled()) return null;
-  const [t, format, connection, check] = await Promise.all([
+  const [t, format, connection, check, coverage] = await Promise.all([
     getTranslations("soundcloud"),
     getFormatter(),
     getSoundCloudConnection(workspaceId),
     getSoundCloudCheck(workspaceId, sessionId, now),
+    soundCloudProfileCoverage(workspaceId),
   ]);
   const notice = NOTICES.find((code) => code === outcome);
   const connected = connection?.status === "connected";
@@ -83,6 +89,7 @@ export async function SoundCloudSection({
               t("connectedAs", { name: connection.username ?? "" })
             )}
           </p>
+          <h3 className="font-pixel text-lg">{t("now.heading")}</h3>
           <div role="status" className="flex flex-col gap-1 text-sm">
             <AutoRefresh active={waiting} />
             {check === null ? (
@@ -95,11 +102,15 @@ export async function SoundCloudSection({
               </p>
             ) : (
               <>
-                <p>
+                <p className="font-medium">
                   {t("status.done", {
-                    time: format.dateTime(check.checkedAt ?? now, { timeStyle: "short" }),
                     following: check.contactsFollowing,
                     onTracks: check.contactsOnTracks,
+                  })}
+                </p>
+                <p className="text-muted-foreground">
+                  {t("status.checkedAt", {
+                    time: format.dateTime(check.checkedAt ?? now, { timeStyle: "short" }),
                   })}
                 </p>
                 {check.problem ? (
@@ -110,6 +121,19 @@ export async function SoundCloudSection({
               </>
             )}
           </div>
+          <ul className="flex list-disc flex-col gap-1 ps-5 text-sm">
+            <li>
+              {t.rich("now.contacts", {
+                link: (chunks) => <InlineLink href="/contacts">{chunks}</InlineLink>,
+              })}
+            </li>
+            <li>
+              {t.rich("now.tracks", {
+                link: (chunks) => <InlineLink href="/tracks">{chunks}</InlineLink>,
+              })}
+            </li>
+          </ul>
+          <Coverage coverage={coverage} />
           <SoundCloudCheckButton allowedAt={allowedAt?.toISOString() ?? null} />
           <p className="text-xs text-muted-foreground">{t("keptFor")}</p>
           <SoundCloudDisconnectButton />
@@ -124,7 +148,14 @@ export async function SoundCloudSection({
               <AlertDescription>{t("revoked")}</AlertDescription>
             </Alert>
           ) : null}
-          <p className="text-sm">{t("intro")}</p>
+          <p className="font-medium">{t("intro")}</p>
+          <h3 className="font-pixel text-lg">{t("benefits.heading")}</h3>
+          <ul className="flex list-disc flex-col gap-1 ps-5 text-sm">
+            <li>{t("benefits.contacts")}</li>
+            <li>{t("benefits.tracks")}</li>
+            <li>{t("benefits.nothingSent")}</li>
+          </ul>
+          <Coverage coverage={coverage} />
           <p className="text-sm text-muted-foreground">{t("reads")}</p>
           <p className="text-sm text-muted-foreground">{t("never")}</p>
           <Link
@@ -137,5 +168,31 @@ export async function SoundCloudSection({
         </>
       )}
     </section>
+  );
+}
+
+function InlineLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="underline underline-offset-4">
+      {children}
+    </Link>
+  );
+}
+
+/** Matches need a saved profile link, so say how many contacts have one. */
+async function Coverage({ coverage }: { coverage: SoundCloudProfileCoverage }) {
+  const t = await getTranslations("soundcloud.coverage");
+  return (
+    <div className="pixel-box flex flex-col gap-1 border bg-background p-3 text-sm">
+      <p>{t("tip")}</p>
+      <p className="font-medium">
+        {coverage.total === 0
+          ? t("none")
+          : t("count", { withProfile: coverage.withProfile, total: coverage.total })}
+      </p>
+      <Link href="/contacts" className="self-start underline underline-offset-4">
+        {t("link")}
+      </Link>
+    </div>
   );
 }

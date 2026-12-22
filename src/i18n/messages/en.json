@@ -354,7 +354,7 @@
       },
       "soundcloud": {
         "title": "See your contacts on SoundCloud",
-        "intro": "Connect your SoundCloud account to see which of your contacts follow you, or liked, reposted or commented on your tracks there. It only reads; LinkTrack never posts, likes, follows or sends messages on SoundCloud.",
+        "intro": "Connect your SoundCloud account to see which of your contacts already follow you, and who liked, reposted or commented on your tracks, so you know who’s warm before you send your next promo. It only reads; LinkTrack never posts, likes, follows or sends messages on SoundCloud.",
         "steps": [
           "Open Account, then Profile, and choose Connect SoundCloud. SoundCloud asks you to sign in and allow LinkTrack.",
           "LinkTrack checks right away, and again when you choose Check now (once every 15 minutes).",
@@ -4161,18 +4161,36 @@
   },
   "soundcloud": {
     "heading": "SoundCloud",
-    "intro": "See which of your contacts follow you on SoundCloud, or liked, reposted or commented on your tracks in LinkTrack.",
-    "reads": "When you connect, LinkTrack reads your SoundCloud profile, your followers, and who liked, reposted or commented on your tracks that are in LinkTrack. It keeps only what is about your own contacts, and only while you're signed in, for 12 hours at most. Everyone else is just a number.",
-    "never": "It only reads. It never posts, likes, follows or sends messages, and it can't see who played a private link: your listening pages do that.",
+    "intro": "See which of your contacts already follow you on SoundCloud, and who liked, reposted or commented on your tracks, so you know who's warm before you send your next promo.",
+    "benefits": {
+      "heading": "What you'll see",
+      "contacts": "On each contact's page: whether they follow you, and which of your tracks they liked, reposted or commented on.",
+      "tracks": "On each track's page: its likes, reposts and comments, and which of your contacts are among them.",
+      "nothingSent": "Nothing is posted or sent. LinkTrack only reads: no likes, follows or messages."
+    },
+    "coverage": {
+      "tip": "Matches only work for contacts whose SoundCloud profile link is saved in LinkTrack.",
+      "count": "{withProfile} of your {total, plural, one {# contact has} other {# contacts have}} a SoundCloud profile saved.",
+      "none": "You have no contacts yet.",
+      "link": "Add profile links in Contacts"
+    },
+    "reads": "LinkTrack reads your profile, your followers and who reacted to your tracks in LinkTrack. It keeps only your own contacts, for 12 hours at most; everyone else is just a number.",
+    "never": "It can't see who played a private link: your listening pages do that.",
     "privacy": "Privacy policy",
     "connect": "Connect SoundCloud",
     "connecting": "Opening SoundCloud…",
     "connectedAs": "Connected as {name}",
+    "now": {
+      "heading": "What you get now",
+      "contacts": "Open a contact in <link>Contacts</link> to see if they follow you, and what they liked, reposted or commented on.",
+      "tracks": "Open a track in <link>Tracks</link> to see its likes, reposts and comments, and which of your contacts are among them."
+    },
     "revoked": "SoundCloud no longer lets LinkTrack read your account, so everything it had read is deleted. Connect again to see it.",
     "status": {
-      "none": "Nothing checked since you signed in.",
+      "none": "No results since you signed in. Press Check now, and they appear in about a minute.",
       "waiting": "Checking SoundCloud… This takes about a minute.",
-      "done": "Checked {time}: {following, plural, =0 {none of your contacts follow you} one {# contact follows you} other {# contacts follow you}}, and {onTracks, plural, =0 {none liked, reposted or commented on your tracks} one {# liked, reposted or commented on your tracks} other {# liked, reposted or commented on your tracks}}.",
+      "done": "{following, plural, =0 {None of your contacts follow you} one {# contact follows you} other {# contacts follow you}} · {onTracks, plural, =0 {none liked, reposted or commented on your tracks} one {# liked, reposted or commented on your tracks} other {# liked, reposted or commented on your tracks}}",
+      "checkedAt": "Checked at {time}.",
       "failed": "The last check did not work."
     },
     "problems": {
@@ -4185,7 +4203,7 @@
     "checkNow": "Check now",
     "checking": "Starting…",
     "checkAgainAt": "You can check again at {time}.",
-    "keptFor": "Results are deleted when you sign out, or after 12 hours.",
+    "keptFor": "You can check once every 15 minutes. Results last until you sign out, or 12 hours at most.",
     "disconnect": {
       "button": "Disconnect SoundCloud",
       "working": "Disconnecting…",
@@ -4208,6 +4226,8 @@
     "signal": {
       "heading": "On SoundCloud",
       "notChecked": "Not checked since you signed in.",
+      "noProfile": "No SoundCloud profile is saved for this contact, so LinkTrack can't match them.",
+      "addProfile": "Add their SoundCloud profile",
       "checkLink": "Check SoundCloud",
       "follows": "Follows you",
       "liked": "Liked {track}",
