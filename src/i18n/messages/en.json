@@ -343,6 +343,19 @@
           "To stop a link, press Turn off beside it."
         ]
       },
+      "releaseDay": {
+        "title": "Release day: when the track comes out",
+        "intro": "When a track is released, LinkTrack turns its private listening pages into Out now pages and drafts a thank-you note to the people who supported it. Nothing is sent until you approve it.",
+        "steps": [
+          "Open the track and press Release day.",
+          "Pick the release date. Today puts the track out at once; a later date sets it ahead, and the pages switch at the start of that day in your time zone.",
+          "Add up to 4 links to stores, streaming services or a smart link, in the order you want the buttons. LinkTrack names Spotify, Apple Music, Beatport, Bandcamp and other stores for you, and you can rename any button.",
+          "On the day, every private listening link of the track shows Out now with your store buttons. The private player and downloads are gone.",
+          "LinkTrack drafts a campaign called It's out to everyone who played the track, answered or replied, without people who opted out. Open it from Home or the track page, change the text or the people, and approve it like any campaign.",
+          "The track page shows how often each store button was pressed. A press is never counted as a play.",
+          "Changed your mind? Press Not out yet: the private pages come back and nothing is deleted."
+        ]
+      },
       "replies": {
         "title": "Replies",
         "intro": "Replies come straight to your own inbox, like any other email.",

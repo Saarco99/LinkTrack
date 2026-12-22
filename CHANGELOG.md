@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Release day.** When a track comes out, press Release day on its page and add up to 4 store or streaming links (named for you, and renamable). Every private listening link of the track turns into an Out now page with plain store buttons: the private player and downloads are gone, the opt-out link stays. You can set it ahead, and the pages switch at the start of that day in your time zone. LinkTrack drafts one thank-you campaign, "It's out", to everyone who played the track, answered or replied (never to people who opted out), and you review and approve it like any campaign. Home reminds you on the day, each store button counts its presses (never as plays), and Not out yet brings the private pages back.
 - **One command on your own computer.** `./scripts/quickstart.sh` (Mac and Linux) and `scripts\quickstart.ps1` (Windows) check that Docker is running, make `.env` with new random secrets the first time (an existing `.env` is kept as it is and never printed), start LinkTrack and print the address to open once it answers. The README and the deploy guide now start with this one line; the manual steps stay below it.
 
 ### Changed

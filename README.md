@@ -126,6 +126,7 @@ Prefer to run it on your own computer or server? See [Run it yourself](#run-it-y
 - **One contact, several channels:** the same campaign by email, SoundCloud, Trackstack and Instagram, each with its own private link.
 - **Inbox check:** a live checklist that points out common spam signals before you send and suggests personal fixes.
 - **Follow-up drafts** after seven days of silence, always reviewed by you.
+- **Release day:** when a track comes out, its private links turn into Out now pages with your store buttons, and LinkTrack drafts a thank-you note to the people who supported it.
 
 ### Listening pages
 
