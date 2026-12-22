@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 import {
   KICK_LINE,
@@ -10,14 +10,37 @@ import {
   MARK_INK,
   MARK_VIEWBOX,
 } from "@/lib/brand-mark";
+import { STRING_PULL_MS, stringPullFrame } from "@/lib/string-pull";
 
 /**
  * The mark: a kick drum's waveform on a glowing orange tile. Same drawing as
- * src/app/icon.svg. Pressing it sends the waveform through the tile once, a
- * small answer to the press; it stays still for people who ask for less motion.
+ * src/app/icon.svg. Pressing it pulls the waveform out like a string and lets
+ * it fold back in (lib/string-pull.ts), a small answer to the press; it stays
+ * still for people who ask for less motion.
  */
 export function LogoMark({ className }: { className?: string }) {
-  const [playing, setPlaying] = useState(false);
+  const lineRef = useRef<SVGPathElement>(null);
+  const frameRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
+
+  function pull() {
+    const line = lineRef.current;
+    if (!line || frameRef.current !== null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / STRING_PULL_MS);
+      line.setAttribute("d", t < 1 ? stringPullFrame(KICK_LINE, t) : KICK_LINE);
+      frameRef.current = t < 1 ? requestAnimationFrame(step) : null;
+    };
+    frameRef.current = requestAnimationFrame(step);
+  }
+
   // Each copy needs its own gradient id: url(#id) resolves to the first match
   // in the page, and a copy inside a hidden sidebar (display: none) paints
   // nothing, which left the phone header's tile invisible.
@@ -29,7 +52,7 @@ export function LogoMark({ className }: { className?: string }) {
       viewBox={MARK_VIEWBOX}
       aria-hidden
       className={cn("size-8 shrink-0", className)}
-      onPointerDown={() => setPlaying(true)}
+      onPointerDown={pull}
     >
       <defs>
         <radialGradient id={glowId} {...MARK_GLOW_CENTER}>
@@ -44,8 +67,7 @@ export function LogoMark({ className }: { className?: string }) {
       <rect width="64" height="64" rx="14" fill={`url(#${glowId})`} />
       <g clipPath={`url(#${clipId})`}>
         <path
-          className={cn(playing && "animate-wave-through")}
-          onAnimationEnd={() => setPlaying(false)}
+          ref={lineRef}
           d={KICK_LINE}
           fill="none"
           stroke={MARK_INK}

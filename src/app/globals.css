@@ -151,26 +151,6 @@
       8px -28px var(--primary);
   }
 }
-/* The logo's waveform runs out of the tile on the right and comes back in from the left. */
-@keyframes wave-through {
-  0% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(64px);
-  }
-  50.01% {
-    transform: translateX(-64px);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-@utility animate-wave-through {
-  @media (prefers-reduced-motion: no-preference) {
-    animation: wave-through 720ms steps(16, end);
-  }
-}
 /* A page's parts fade in. No transform: it would break the fixed bars inside them. */
 @utility page-enter {
   & > * {
