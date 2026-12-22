@@ -103,6 +103,31 @@ test("a published privacy page takes the place of the built-in one", async ({ pa
   await expect(page.getByRole("heading", { name: "Signing in with Google" })).toHaveCount(0);
 });
 
+test("the editor waits until it is ready, so nothing typed is lost", async ({ page }) => {
+  await signInAsAdmin(page);
+  // Holds the page's scripts back, like a slow phone: the text is on screen
+  // before React takes over and would put the starting text back.
+  let release = () => {};
+  const scriptsHeld = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/static\/.+\.js(?:\?|$)/, async (route) => {
+    await scriptsHeld;
+    await route.continue();
+  });
+  await page.goto("/admin/legal/privacy", { waitUntil: "commit" });
+  const text = page.getByLabel("Page text");
+  await expect(text).toHaveValue(/^# Privacy policy/);
+  const publish = page.getByRole("button", { name: "Publish" });
+  await expect(text).not.toBeEditable();
+  await expect(publish).toBeDisabled();
+
+  release();
+  await expect(text).toBeEditable();
+  await expect(publish).toBeEnabled();
+  await text.fill("We keep little.");
+  await publish.click();
+  await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
+});
+
 test("the legal pages editor fits a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAsAdmin(page);

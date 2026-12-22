@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Nothing typed in the legal pages editor is lost while it loads.** The editor showed its text before the page had finished loading. Anything typed in that moment was replaced by the starting text once loading finished, so publishing straight away was refused and "Published." never showed. The text box is now read-only, and Save draft and Publish are greyed out, until the editor is ready, which is usually a fraction of a second.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added
