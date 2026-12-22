@@ -113,7 +113,8 @@ test("a WAV streams from its lighter copy once there is one; downloads stay the 
   if (capture) {
     await listener.screenshot({ path: testInfo.outputPath("listening-page.png"), fullPage: true });
   }
-  const listenSrc = await playedAddress(listener);
+  // An uploaded file's start loads with the page, before anyone presses play.
+  const listenSrc = (await listener.locator("audio").getAttribute("src")) ?? "";
   expect(listenSrc).toBe(`/l/${token}/audio?copy=1`);
   const streamed = await listener.request.get(listenSrc, { headers: { range: "bytes=0-3" } });
   expect(streamed.status()).toBe(206);
