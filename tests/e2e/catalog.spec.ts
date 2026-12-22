@@ -130,6 +130,11 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   const path = new URL(url).pathname;
 
   const recipient = await openAsRecipient(browser);
+  // The seeded tracks have no stored file, so the audio comes from the test,
+  // from the start: the page loads each uploaded track's start as it opens.
+  await recipient.page.route(/\/c\/[^/]+\/audio\?/, (route) =>
+    route.fulfill({ status: 200, contentType: "audio/wav", body: pulseWav(12) }),
+  );
   await recipient.page.goto(path);
   await expect(
     recipient.page.getByRole("heading", { level: 1, name: "More from Nova Lights" }),
@@ -171,11 +176,7 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   );
   expect(counted?.plays).toBe(1);
 
-  // Every track has its own player, and one plays at a time. The seeded
-  // tracks have no stored file, so the audio comes from the test.
-  await recipient.page.route(/\/c\/[^/]+\/audio\?/, (route) =>
-    route.fulfill({ status: 200, contentType: "audio/wav", body: pulseWav(12) }),
-  );
+  // Every track has its own player, and one plays at a time.
   const tracks = recipient.page.getByRole("list", { name: "Tracks for you" });
   await tracks.getByRole("button", { name: "Play Night Drive" }).click();
   await expect(tracks.getByRole("button", { name: "Pause Night Drive" })).toBeVisible();
