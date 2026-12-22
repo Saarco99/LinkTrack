@@ -137,6 +137,7 @@ async function Catalog({ params }: Pick<PageProps<"/c/[token]">, "params">) {
                 canDownload: track.downloadState === "ready",
                 badge: track.isNew ? t("new") : null,
                 note: track.downloadState === "needs_answer" ? t("answerFirst") : null,
+                storeLinks: track.releaseLinks,
               }))}
               willPlayAction={submitCatalogAnswerAction.bind(null, token)}
               disabled={page.artistPreview}

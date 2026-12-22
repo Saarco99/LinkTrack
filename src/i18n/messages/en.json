@@ -3493,7 +3493,8 @@
       "thanksNoName": "Thanks for listening early. It is out now:",
       "buttonsLabel": "Where to find it",
       "opensNewTab": "(opens in a new tab)",
-      "artistPreview": "You are looking at a recipient's Out now page. Your visits and presses are not counted."
+      "artistPreview": "You are looking at a recipient's Out now page. Your visits and presses are not counted.",
+      "buttonsFor": "Where to find {track}"
     }
   },
   "player": {

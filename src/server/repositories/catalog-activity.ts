@@ -357,9 +357,16 @@ export async function getCatalogTrack(
   trackId: string;
   artworkUrl: string | null;
   download: "off" | "on" | "after_answer";
+  /** Out (release day): no sound or file of it is served any more. */
+  out: boolean;
 } | null> {
   const [row] = await db()
-    .select({ trackId: track.id, artworkUrl: track.artworkUrl, download: catalogTrack.download })
+    .select({
+      trackId: track.id,
+      artworkUrl: track.artworkUrl,
+      download: catalogTrack.download,
+      out: sql<boolean>`${track.releasedAt} is not null`,
+    })
     .from(catalogTrack)
     .innerJoin(
       track,
@@ -379,6 +386,8 @@ export interface CatalogPageTrackRow extends ListenPageTrack {
   status: "unreleased" | "scheduled" | "released";
   download: CatalogDownload;
   addedAt: Date;
+  /** Out (release day): shown with its store buttons instead of the player. */
+  out: boolean;
 }
 
 export interface CatalogPageContent {
@@ -412,6 +421,7 @@ export async function getCatalogPageContent(
         status: track.status,
         download: catalogTrack.download,
         addedAt: catalogTrack.addedAt,
+        out: sql<boolean>`${track.releasedAt} is not null`,
       })
       .from(catalogTrack)
       .innerJoin(
