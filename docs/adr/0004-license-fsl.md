@@ -1,6 +1,6 @@
 # ADR-0004: License under FSL-1.1-ALv2
 
-- **Status:** Proposed
+- **Status:** Accepted (maintainer decision, 2026-12-22)
 - **Date:** 2026-12-22
 - **Deciders:** maintainer
 
