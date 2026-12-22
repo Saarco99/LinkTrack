@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_AVATAR_URL, seedContacts } from "./support/contacts";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
@@ -122,6 +123,68 @@ test("an artist imports contacts from a CSV file", async ({ page }) => {
   await page.getByRole("button", { name: "Check file" }).click();
   await expect(page.getByText("2 already in your contacts")).toBeVisible();
   await expect(page.getByText("There is nothing new to import in this file.")).toBeVisible();
+});
+
+test("an artist downloads the filtered contacts and imports the file again", async ({
+  page,
+  browser,
+}) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/contacts/import");
+  await page.getByLabel("CSV file").setInputFiles({
+    name: "promo-list.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Name,Email,Lists,Tier,Role",
+        "Ines Example,ines@example.com,house,A,DJ",
+        "Kai Example,kai@example.com,techno,,Label",
+      ].join("\n"),
+    ),
+  });
+  await page.getByRole("button", { name: "Check file" }).click();
+  await page.getByRole("button", { name: "Import 2 contacts" }).click();
+  await expect(page.getByRole("status")).toContainText("Imported 2 contacts.");
+
+  await page.goto("/contacts");
+  await expect(page.getByText("Downloads all 2 contacts")).toBeVisible();
+  await page.getByLabel("List", { exact: true }).selectOption("house");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("Downloads the 1 contact shown by these filters.")).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download as a spreadsheet" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^contacts-\d{4}-\d{2}-\d{2}\.csv$/);
+  const path = await download.path();
+  if (!path) throw new Error("contacts CSV download has no local file");
+  const csv = await readFile(path, "utf8");
+  const [header, row, ...rest] = csv.split("\r\n");
+  expect(header).toBe(
+    '"Name","Nickname","Role","Email","SoundCloud","Trackstack","Instagram","Country",' +
+      '"Time zone","Genres","Lists","Tier","Preferred channel","Demo policy","Notes",' +
+      '"Do not contact","Opted out"',
+  );
+  expect(row).toBe(
+    '"Ines Example","","dj","ines@example.com","","","","","","","house","A","","","","no","no"',
+  );
+  expect(rest).toEqual([""]);
+
+  // Another artist imports the file: every column but the opt-out status is read.
+  const other = await browser.newPage();
+  try {
+    await signInAsNewMember(other, { ownWorkspace: true });
+    await other.goto("/contacts/import");
+    await other.getByLabel("CSV file").setInputFiles(path);
+    await other.getByRole("button", { name: "Check file" }).click();
+    await expect(other.getByText("1 new contact")).toBeVisible();
+    await other.getByRole("button", { name: "Import 1 contact" }).click();
+    await expect(other.getByRole("status")).toContainText("Imported 1 contact.");
+    await other.goto("/contacts");
+    await expect(other.getByRole("link", { name: "Ines Example" }).first()).toBeVisible();
+  } finally {
+    await other.close();
+  }
 });
 
 test("an artist deletes a contact and their personal data", async ({ page }) => {

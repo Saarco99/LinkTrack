@@ -1679,6 +1679,11 @@
     "showActive": "Show active contacts",
     "archivedHeading": "Archived contacts",
     "erased": "The contact and their personal data were deleted.",
+    "export": {
+      "button": "Download as a spreadsheet",
+      "hint": "{count, plural, one {Downloads your # contact} other {Downloads all # contacts}}, ready to open in Excel, Numbers or Google Sheets, or to import again.",
+      "hintFiltered": "{count, plural, one {Downloads the # contact} other {Downloads the # contacts}} shown by these filters."
+    },
     "filters": {
       "label": "Filter contacts",
       "search": "Search by name, email or link",

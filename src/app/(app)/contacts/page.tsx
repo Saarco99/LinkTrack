@@ -13,14 +13,21 @@ import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
-import { contactRoles, type ContactRole } from "@/server/domain/contacts/contact-input";
-import { rankByWarmth, warmContactIds, type Warmth } from "@/server/domain/contacts/warmth";
+import { contactRoles } from "@/server/domain/contacts/contact-input";
+import {
+  contactListFilter,
+  contactListSearch,
+  isContactListFiltered,
+  parseContactListParams,
+} from "@/server/domain/contacts/list-params";
+import type { Warmth } from "@/server/domain/contacts/warmth";
 import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { AddToListForm } from "./lists/add-to-list-form";
 import { listHref } from "./lists/add-to-list-state";
 import {
+  countContactsForExport,
   listContactGenres,
   listContacts,
   listContactTags,
@@ -29,10 +36,6 @@ import {
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function isRole(value: string | undefined): value is ContactRole {
-  return (contactRoles as readonly string[]).includes(value ?? "");
 }
 
 export default async function ContactsPage({ searchParams }: PageProps<"/contacts">) {
@@ -66,14 +69,9 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
     requireMember(),
     getTranslations("contacts"),
   ]);
-  const showArchived = first(params.archived) === "1";
-  const query = first(params.q)?.trim().slice(0, 200) ?? "";
-  const tag = first(params.tag)?.trim().slice(0, 50) ?? "";
-  const genre = first(params.genre)?.trim().slice(0, 50) ?? "";
-  const role = first(params.role);
-  const warmOnly = first(params.warm) === "1";
-  const warmestFirst = first(params.sort) === "warm";
-  const filtered = query !== "" || tag !== "" || genre !== "" || isRole(role) || warmOnly;
+  const listParams = parseContactListParams(params);
+  const { archived: showArchived, query, tag, genre, role, warmOnly, warmestFirst } = listParams;
+  const filtered = isContactListFiltered(listParams);
 
   const [warmth, tags, genres, duplicates] = await Promise.all([
     contactWarmth(membership.workspaceId),
@@ -81,27 +79,19 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
     listContactGenres(membership.workspaceId),
     showArchived ? 0 : countContactDuplicates(membership.workspaceId),
   ]);
-  const { contacts, pages } = await listContacts(membership.workspaceId, {
-    archived: showArchived,
-    query,
-    tag,
-    genre,
-    role: isRole(role) ? role : undefined,
-    ids: warmOnly ? warmContactIds(warmth) : undefined,
-    rankedIds: warmestFirst ? rankByWarmth(warmth) : undefined,
-    page: Number(first(params.page) ?? 1),
-  });
+  const filter = contactListFilter(listParams, warmth);
+  const [{ contacts, pages }, exportable] = await Promise.all([
+    listContacts(membership.workspaceId, { ...filter, page: Number(first(params.page) ?? 1) }),
+    countContactsForExport(membership.workspaceId, filter),
+  ]);
 
   // The same filters on every page; a filter change starts again at page 1.
   const hrefFor = (page: number) => {
-    const search = new URLSearchParams();
-    for (const key of ["archived", "q", "tag", "genre", "role", "warm", "sort"]) {
-      const value = first(params[key]);
-      if (value) search.set(key, value);
-    }
+    const search = contactListSearch(params);
     search.set("page", String(page));
     return `/contacts?${search}`;
   };
+  const exportSearch = contactListSearch(params).toString();
 
   return (
     <section
@@ -134,7 +124,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           query={query}
           tag={tag}
           genre={genre}
-          role={isRole(role) ? role : ""}
+          role={role ?? ""}
           tags={tags}
           genres={genres}
           warmOnly={warmOnly}
@@ -173,6 +163,13 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
         </AddToListForm>
       )}
       <ListPager window={pages} hrefFor={hrefFor} />
+      {exportable > 0 ? (
+        <ExportButton
+          href={`/api/contacts/export${exportSearch ? `?${exportSearch}` : ""}`}
+          count={exportable}
+          filtered={filtered}
+        />
+      ) : null}
       <Link
         href={showArchived ? "/contacts" : "/contacts?archived=1"}
         className="self-start text-sm text-muted-foreground hover:text-foreground"
@@ -180,6 +177,33 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
         {showArchived ? t("showActive") : t("showArchived")}
       </Link>
     </section>
+  );
+}
+
+async function ExportButton({
+  href,
+  count,
+  filtered,
+}: {
+  href: string;
+  count: number;
+  filtered: boolean;
+}) {
+  const t = await getTranslations("contacts.export");
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <a
+        href={href}
+        download
+        aria-describedby="contacts-export-hint"
+        className={buttonVariants({ variant: "outline" })}
+      >
+        {t("button")}
+      </a>
+      <p id="contacts-export-hint" className="text-sm text-muted-foreground">
+        {filtered ? t("hintFiltered", { count }) : t("hint", { count })}
+      </p>
+    </div>
   );
 }
 

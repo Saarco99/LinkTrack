@@ -29,6 +29,7 @@ import {
   soundcloudSignal,
 } from "@/server/db/schema";
 import type { ContactInput, ContactRole } from "@/server/domain/contacts/contact-input";
+import type { ExportedContact } from "@/server/domain/contacts/csv-export";
 import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
 
 export interface ContactSummary {
@@ -84,6 +85,8 @@ export interface ContactListFilter {
   page?: number;
   /** By name (the default), or most recently contacted first. Ranked ids still come first. */
   sort?: "name" | "lastContacted";
+  /** `false` leaves out the made-up sample contacts. Left out, they are listed. */
+  samples?: boolean;
 }
 
 export const CONTACTS_PAGE_SIZE = 50;
@@ -146,37 +149,39 @@ function containsPattern(query: string): string {
   return `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
 }
 
-export async function listContacts(
-  workspaceId: string,
-  filter: ContactListFilter,
-): Promise<{ contacts: ContactSummary[]; pages: PageWindow }> {
-  const conditions: (SQL | undefined)[] = [
+/** The filter's conditions, or `null` when it can match nobody. */
+function listConditions(workspaceId: string, filter: ContactListFilter): SQL[] | null {
+  const conditions: SQL[] = [
     eq(contact.workspaceId, workspaceId),
     filter.archived ? isNotNull(contact.archivedAt) : isNull(contact.archivedAt),
   ];
   const query = filter.query?.trim();
   if (query) {
     const pattern = containsPattern(query);
-    conditions.push(
-      or(
-        ilike(contact.name, pattern),
-        ilike(contact.alias, pattern),
-        ilike(contact.email, pattern),
-        ilike(contact.soundcloudUrl, pattern),
-        ilike(contact.trackstackInboxUrl, pattern),
-        ilike(contact.instagramHandle, pattern),
-      ),
+    const matches = or(
+      ilike(contact.name, pattern),
+      ilike(contact.alias, pattern),
+      ilike(contact.email, pattern),
+      ilike(contact.soundcloudUrl, pattern),
+      ilike(contact.trackstackInboxUrl, pattern),
+      ilike(contact.instagramHandle, pattern),
     );
+    if (matches) conditions.push(matches);
   }
   // Tags are stored lowercase (normalizeLabels), so the filter is too.
   if (filter.tag) conditions.push(arrayContains(contact.tags, [filter.tag.toLowerCase()]));
   if (filter.genre) conditions.push(arrayContains(contact.genres, [filter.genre.toLowerCase()]));
   if (filter.role) conditions.push(eq(contact.role, filter.role));
+  if (filter.samples === false) conditions.push(eq(contact.isSample, false));
   if (filter.ids !== undefined) {
-    if (filter.ids.length === 0)
-      return { contacts: [], pages: pageWindow(0, 1, CONTACTS_PAGE_SIZE) };
+    if (filter.ids.length === 0) return null;
     conditions.push(inArray(contact.id, [...filter.ids]));
   }
+  return conditions;
+}
+
+/** The list's order: ranked ids first, then the chosen sort, then by name. */
+function listOrder(filter: ContactListFilter): SQL[] {
   // One text parameter however long the ranking is; the ids are uuids from
   // the database, so the split cannot be fooled by a comma.
   const ranked =
@@ -187,6 +192,21 @@ export async function listContacts(
           ),
         ]
       : [];
+  // array_position is null for unranked contacts, and ascending order puts nulls last.
+  return [
+    ...ranked,
+    ...(filter.sort === "lastContacted" ? [sql`${contact.lastContactedAt} desc nulls last`] : []),
+    asc(sql`lower(${contact.name})`),
+    asc(contact.id),
+  ];
+}
+
+export async function listContacts(
+  workspaceId: string,
+  filter: ContactListFilter,
+): Promise<{ contacts: ContactSummary[]; pages: PageWindow }> {
+  const conditions = listConditions(workspaceId, filter);
+  if (conditions === null) return { contacts: [], pages: pageWindow(0, 1, CONTACTS_PAGE_SIZE) };
 
   const pages =
     filter.page === undefined
@@ -212,18 +232,77 @@ export async function listContacts(
     })
     .from(contact)
     .where(and(...conditions))
-    // array_position is null for unranked contacts, and ascending order puts nulls last.
-    .orderBy(
-      ...ranked,
-      ...(filter.sort === "lastContacted" ? [sql`${contact.lastContactedAt} desc nulls last`] : []),
-      asc(sql`lower(${contact.name})`),
-      asc(contact.id),
-    )
+    .orderBy(...listOrder(filter))
     .$dynamic();
   if (pages)
     return { contacts: await select.limit(CONTACTS_PAGE_SIZE).offset(pages.offset), pages };
   const contacts = await select;
   return { contacts, pages: pageWindow(contacts.length, 1, Math.max(1, contacts.length)) };
+}
+
+/** A contact with every field the CSV export writes, before its opt-out status is looked up. */
+export type ContactForExport = Omit<ExportedContact, "optedOut"> & { id: string };
+
+/**
+ * Everyone the filter matches, in the list's order, with every field the CSV
+ * import reads. Sample contacts are made up, so they are never exported, and
+ * erased contacts no longer exist.
+ */
+export async function listContactsForExport(
+  workspaceId: string,
+  filter: Omit<ContactListFilter, "page" | "samples">,
+): Promise<ContactForExport[]> {
+  const conditions = listConditions(workspaceId, { ...filter, samples: false });
+  if (conditions === null) return [];
+  return db()
+    .select({
+      id: contact.id,
+      name: contact.name,
+      alias: contact.alias,
+      role: contact.role,
+      email: contact.email,
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
+      country: contact.country,
+      timezone: contact.timezone,
+      genres: contact.genres,
+      tags: contact.tags,
+      tier: contact.tier,
+      preferredChannel: contact.preferredChannel,
+      labelDemoPolicy: contact.labelDemoPolicy,
+      notes: contact.notes,
+      doNotContact: contact.doNotContact,
+    })
+    .from(contact)
+    .where(and(...conditions))
+    .orderBy(...listOrder(filter));
+}
+
+/** How many contacts the export of this filter would hold. */
+export async function countContactsForExport(
+  workspaceId: string,
+  filter: Omit<ContactListFilter, "page" | "samples" | "rankedIds" | "sort">,
+): Promise<number> {
+  const conditions = listConditions(workspaceId, { ...filter, samples: false });
+  if (conditions === null) return 0;
+  return db().$count(contact, and(...conditions));
+}
+
+/** The audit entry says that a file was made and how big it was, never who was in it. */
+export async function recordContactExport(
+  workspaceId: string,
+  actorUserId: string,
+  meta: { contacts: number; filtered: boolean; archived: boolean },
+): Promise<void> {
+  await db().insert(auditLog).values({
+    workspaceId,
+    actorKind: "user",
+    actorUserId,
+    action: "contacts.exported",
+    entity: "contact",
+    meta,
+  });
 }
 
 /** Tags in use on active contacts, for the list filter. */
