@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createChannelAccount, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createChannelAccount,
+  createPlayableTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
@@ -630,7 +634,7 @@ describe("the composer's preview", () => {
 
   it("gives the catalog line only to the people the catalog goes to", async () => {
     const { workspaceId, userId, campaignId } = await setup();
-    const trackId = await createTrack(workspaceId, "Harbour Lights");
+    const trackId = await createPlayableTrack(workspaceId, "Harbour Lights");
     const saved = await saveCatalogSettings(workspaceId, {
       inEmails: true,
       audience: "chosen",

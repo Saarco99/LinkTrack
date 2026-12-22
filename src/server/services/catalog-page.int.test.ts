@@ -7,7 +7,13 @@ import {
 } from "@tests/integration/listening-fixtures";
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { catalogLink, catalogLinkTrack, catalogTrack } from "@/server/db/schema";
+import {
+  catalogLink,
+  catalogLinkTrack,
+  catalogTrack,
+  trackAsset,
+  trackAudio,
+} from "@/server/db/schema";
 import type { CatalogDownload } from "@/server/domain/catalog";
 import { getCatalogTimeline, listCatalogPersonTracks } from "@/server/repositories/catalog-results";
 import { ensureDownloadMark, findMarkMatches } from "@/server/repositories/download-marks";
@@ -111,6 +117,26 @@ describe("loadCatalogPage", () => {
       deps: noMarks,
     });
     expect(page?.tracks.map((track) => track.isNew)).toEqual([false, true]);
+  });
+
+  it("leaves out a track whose audio is gone, and closes when none can play", async () => {
+    const fixture = await catalogFixture();
+    const removeAudio = async (trackId: string) => {
+      await db().delete(trackAsset).where(eq(trackAsset.trackId, trackId));
+      await db().delete(trackAudio).where(eq(trackAudio.trackId, trackId));
+    };
+    await removeAudio(fixture.tracks[1]!);
+    const page = await loadCatalogPage(fixture.token, browserHeaders(), {
+      now: RENDERED,
+      deps: noMarks,
+    });
+    expect(page?.tracks.map((track) => track.trackId)).toEqual([fixture.tracks[0]]);
+
+    await removeAudio(fixture.tracks[0]!);
+    expect(
+      await loadCatalogPage(fixture.token, browserHeaders(), { now: RENDERED, deps: noMarks }),
+    ).toBeNull();
+    expect(await catalogLinkForDelivery(fixture.workspaceId, fixture.contactId)).toBeNull();
   });
 
   it("is null for an unknown token", async () => {

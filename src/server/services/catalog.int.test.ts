@@ -1,9 +1,14 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createContact, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createContact,
+  createPlayableTrack,
+  createTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import { createListenFixture } from "@tests/integration/listening-fixtures";
 import { db } from "@/server/db/client";
-import { contact, track } from "@/server/db/schema";
+import { contact, track, trackAsset } from "@/server/db/schema";
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog";
@@ -29,8 +34,8 @@ async function proWorkspace(): Promise<{ workspaceId: string; tracks: string[] }
   const workspaceId = await createWorkspace("Nova Lights");
   await grantPlan({ workspaceId, plan: "pro", endsAt: null, note: "test", grantedBy: null });
   const tracks = [
-    await createTrack(workspaceId, "Night Drive"),
-    await createTrack(workspaceId, "Harbour Lights"),
+    await createPlayableTrack(workspaceId, "Night Drive"),
+    await createPlayableTrack(workspaceId, "Harbour Lights"),
   ];
   return { workspaceId, tracks };
 }
@@ -87,6 +92,17 @@ describe("saveCatalogSettings", () => {
       ok: false,
       error: "track_unavailable",
     });
+  });
+  it("refuses a new track nobody can hear, and keeps one that was in already", async () => {
+    const { workspaceId, tracks } = await proWorkspace();
+    const silent = await createTrack(workspaceId, "Slow Tide");
+    expect(await saveCatalogSettings(workspaceId, settings([...tracks, silent]), plans)).toEqual({
+      ok: false,
+      error: "track_unavailable",
+    });
+    expect(await saveCatalogSettings(workspaceId, settings(tracks), plans)).toEqual({ ok: true });
+    await db().delete(trackAsset).where(eq(trackAsset.trackId, tracks[0]!));
+    expect(await saveCatalogSettings(workspaceId, settings(tracks), plans)).toEqual({ ok: true });
   });
 });
 

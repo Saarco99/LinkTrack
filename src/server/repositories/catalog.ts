@@ -130,7 +130,8 @@ export async function saveCatalog(
       .where(ofWorkspace(workspaceId));
     const kept = new Map(before.map((row) => [row.trackId, row.addedAt]));
     if (ids.length > 0) {
-      // The workspace's own tracks, not the sample; an archived one only if it was in already.
+      // The workspace's own tracks, not the sample; an archived or silent one
+      // only if it was in already, so the artist can still save the rest.
       const keptIds = [...kept.keys()];
       const usable = await tx
         .select({ id: track.id })
@@ -141,8 +142,8 @@ export async function saveCatalog(
             inArray(track.id, ids),
             eq(track.isSample, false),
             keptIds.length > 0
-              ? or(isNull(track.archivedAt), inArray(track.id, keptIds))
-              : isNull(track.archivedAt),
+              ? or(and(isNull(track.archivedAt), trackHasAudio), inArray(track.id, keptIds))
+              : and(isNull(track.archivedAt), trackHasAudio),
           ),
         );
       if (usable.length !== ids.length) return { ok: false, error: "track_unavailable" };

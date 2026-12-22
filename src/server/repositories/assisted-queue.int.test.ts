@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { createChannelAccount, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createChannelAccount,
+  createPlayableTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import {
   deleteMessages,
   MAILPIT_SMTP_HOST,
@@ -485,7 +489,7 @@ describe("assisted queue", () => {
 describe("the catalog in a copied message", () => {
   it("adds the person's catalog line under the listening link, like an email", async () => {
     const { workspaceId, soundcloud } = await setup();
-    const trackId = await createTrack(workspaceId, "Harbour Lights");
+    const trackId = await createPlayableTrack(workspaceId, "Harbour Lights");
     expect(
       await saveCatalogSettings(workspaceId, {
         inEmails: true,

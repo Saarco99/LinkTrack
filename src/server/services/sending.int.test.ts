@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createChannelAccount,
+  createPlayableTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import {
   deleteMessages,
   MAILPIT_SMTP_HOST,
@@ -665,7 +669,12 @@ describe("the catalog in emails", () => {
       lists: [],
       tiers: [],
       words: {},
-      tracks: [{ trackId: ready.trackId, download: "off" }],
+      tracks: [
+        {
+          trackId: await createPlayableTrack(ready.workspaceId, "Harbour Lights"),
+          download: "off",
+        },
+      ],
     });
     expect(saved).toEqual({ ok: true });
     await saveCampaignTemplate(ready.workspaceId, ready.campaignId, template);

@@ -57,8 +57,9 @@ export function catalogEmailLine(words: CatalogWords): string {
   return t("emailLineDefault");
 }
 
+// A track whose audio is gone stays in the list, out of sight, until it has some again.
 const visibleTrackCount = (stored: StoredCatalog) =>
-  stored.tracks.filter((track) => !track.isArchived).length;
+  stored.tracks.filter((track) => !track.isArchived && track.hasAudio).length;
 
 export type SaveCatalogSettingsResult =
   { ok: true } | { ok: false; error: "plan_needed" | "track_unavailable" };

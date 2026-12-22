@@ -25,6 +25,7 @@ import {
 import type { WillPlay } from "@/server/domain/listening/feedback";
 import type { BeaconOutcome, BeaconRecord } from "./listen-activity";
 import type { DownloadTrackDetails, ListenPageTrack, Transaction } from "./listen-links";
+import { trackHasAudio } from "./releases";
 
 /*
  * What people do on their catalog page. The listening rules apply as they
@@ -401,7 +402,9 @@ export async function getCatalogPageContent(
         track,
         and(eq(track.workspaceId, catalogTrack.workspaceId), eq(track.id, catalogTrack.trackId)),
       )
-      .where(and(eq(catalogTrack.workspaceId, workspaceId), isNull(track.archivedAt)))
+      .where(
+        and(eq(catalogTrack.workspaceId, workspaceId), isNull(track.archivedAt), trackHasAudio),
+      )
       .orderBy(catalogTrack.position),
     db()
       .select({

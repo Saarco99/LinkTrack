@@ -80,6 +80,26 @@ export async function createTrack(workspaceId: string, title = "Night Drive"): P
     .id;
 }
 
+/** A track people can hear: its stream is a Dropbox file (never fetched in these tests). */
+export async function createPlayableTrack(
+  workspaceId: string,
+  title = "Night Drive",
+): Promise<string> {
+  const trackId = await createTrack(workspaceId, title);
+  await db()
+    .insert(trackAsset)
+    .values({
+      workspaceId,
+      trackId,
+      kind: "dropbox",
+      purpose: "stream",
+      urlEncrypted: encrypt("asset-url", "https://www.dropbox.com/scl/fi/example/stream.wav"),
+      urlDisplay: "dropbox.com/…/stream.wav",
+      isPrimary: true,
+    });
+  return trackId;
+}
+
 /** A release (an EP or album) with the given tracks, in that order. */
 export async function createRelease(
   workspaceId: string,
