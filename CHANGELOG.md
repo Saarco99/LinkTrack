@@ -46,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Easier on phones.** Buttons, boxes and tick boxes are at least 44px on touch screens, Home shows the first steps before the numbers, an empty contact list says what to do next, and plainer words (“Import a spreadsheet”, “Download as a spreadsheet”).
 - **The server cleans up after itself.** Nightly backups are kept 3 days instead of 14 (`BACKUP_KEEP_DAYS`; servers installed before keep their own value in `.env`). Every night and after every update, the server removes build leftovers older than a day, keeps system logs under 200 MB and deletes rotated log files older than a week. Each container keeps at most 30 MB of logs. On one server, build leftovers had reached 7 GB.
 - **Signed out after a day away.** A sign-in now ends after one day without use, instead of seven, so a phone or computer left signed in is not a way into the account for long. Using the app keeps you signed in. Self-hosters: the length is `SESSION_IDLE_SECONDS` in `src/server/auth/constants.ts`.
 - The admin health screen says "Needs attention" from 90% disk use (was 95%) and 30 hours after the last backup (was 50), the same limits that lead to an alert email. Its background worker line also notices emails that wait although the worker is running.
