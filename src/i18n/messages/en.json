@@ -193,7 +193,7 @@
           "One by one: open Contacts, press New contact, enter their name and at least one way to reach them, and press Create contact.",
           "Paste a SoundCloud profile and press Check: LinkTrack shows their name and picture, so you can see it’s the right person.",
           "Add more if you like: their role (DJ, producer, label or press), genres, country, time zone, nickname and private notes. The nickname can be used to greet them in your message.",
-          "Many at once: press Import CSV and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle. You see what will be added before anything is saved, and people already in your contacts are not added twice.",
+          "Many at once: press Import a spreadsheet and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle. You see what will be added before anything is saved, and people already in your contacts are not added twice.",
           "Press Lists to group people, like “Techno DJs” or “Labels”. A person can be on several lists, and you can pick a whole list when you send.",
           "If two contacts look like the same person, LinkTrack shows them under Possible duplicates so you can merge them.",
           "People who usually open your promos and listen far in get a Warm badge, so you can find them first next time."
@@ -301,7 +301,7 @@
           "Sent lists every message with its result: link opened, plays, how much of the track they heard, downloads, feedback and replies. Filter by campaign, track, state or result.",
           "The squares at the top of Sent count things like People reached, Played, Listened to the end, Will play it and Replied. Press Choose squares to pick the ones you care about and put them in order.",
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
-          "Each campaign shows its results, from sent to replied, and you can press Download CSV to open them in a spreadsheet.",
+          "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
           "Each contact’s page has a timeline of everything they did with your tracks.",
           "If this server sends account emails, you can turn on the Daily digest in Settings, then Email, to get yesterday’s activity in one email each day."
         ]
@@ -1616,7 +1616,7 @@
   "contacts": {
     "title": "Contacts",
     "new": "New contact",
-    "importCsv": "Import CSV",
+    "importCsv": "Import a spreadsheet",
     "import": {
       "title": "Import contacts",
       "description": "Upload a CSV file from a spreadsheet or address book. You will see what will be added before anything is saved. Existing contacts are never changed.",
@@ -1670,7 +1670,9 @@
         "duplicate_column": "Two columns fill the same field ({field}). Remove one of them."
       }
     },
-    "empty": "No contacts yet. Add one, or import a CSV file.",
+    "empty": "No contacts yet. Add the DJs, producers and labels you send music to: one by one, or many at once from a spreadsheet.",
+    "emptyAdd": "Add your first contact",
+    "emptyImport": "Bring them from a spreadsheet",
     "emptyFiltered": "No contacts match these filters.",
     "emptyArchived": "No archived contacts.",
     "showArchived": "Show archived contacts",
@@ -2367,8 +2369,8 @@
       },
       "report": {
         "title": "Campaign results",
-        "description": "First-party listening and response results for messages LinkTrack marked as sent.",
-        "downloadCsv": "Download CSV",
+        "description": "Who opened, played and answered, counted only for messages that went out.",
+        "downloadCsv": "Download as a spreadsheet",
         "answers": {
           "heading": "Answers to your questions",
           "description": "Each answer is shown under the question as it was asked then.",

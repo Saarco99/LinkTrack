@@ -201,7 +201,7 @@ test("the results of a release are shown track by track", async ({ page, browser
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    report.getByRole("link", { name: "Download CSV" }).click(),
+    report.getByRole("link", { name: "Download as a spreadsheet" }).click(),
   ]);
   const csv = (await readFile((await download.path()) ?? "", "utf8")).trim().split("\r\n");
   expect(csv).toHaveLength(4);

@@ -471,3 +471,15 @@ html:has([data-step-bar]) {
     box-shadow: none;
   }
 }
+
+/*
+ * On touch screens a 16px tick box is hard to hit with a finger. Outside any
+ * layer, so it wins over the size-4 and size-5 utilities on the boxes; boxes
+ * hidden behind a custom control (sr-only) keep their size.
+ */
+@media (pointer: coarse) {
+  input:is([type="checkbox"], [type="radio"]):not(.sr-only) {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+}

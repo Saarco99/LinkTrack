@@ -87,15 +87,15 @@ export async function GuideContent({
         className="scroll-mt-6 pixel-box flex flex-col gap-3 border p-5"
       >
         <h2 className="font-pixel text-lg text-signal">{t("tocLabel")}</h2>
-        <ol className="grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
+        <ol className="grid gap-x-8 gap-y-1.5 text-sm pointer-coarse:gap-y-0 sm:grid-cols-2">
           {contents.map((item, index) => (
-            <li key={item.id} className="flex gap-2">
+            <li key={item.id} className="flex items-baseline gap-2">
               <span className="w-6 shrink-0 font-pixel text-muted-foreground tabular-nums">
                 {index + 1}.
               </span>
               <a
                 href={`#${item.id}`}
-                className="text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="text-foreground pointer-coarse:flex-1 pointer-coarse:py-3 underline-offset-4 hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 {item.title}
               </a>

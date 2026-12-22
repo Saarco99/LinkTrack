@@ -32,7 +32,7 @@ export default async function ForgotPasswordPage() {
         </Suspense>
       </CardContent>
       <CardFooter className="text-sm">
-        <Link href="/sign-in" className="text-foreground underline underline-offset-4">
+        <Link href="/sign-in" className="py-3 text-foreground underline underline-offset-4">
           {t("backToSignIn")}
         </Link>
       </CardFooter>

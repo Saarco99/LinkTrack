@@ -85,11 +85,13 @@ test("the app player keeps its queue and settings across navigation", async ({
   await page.keyboard.press("Space");
   await expect(mini.getByRole("button", { name: "Pause Second Echo" })).toBeVisible();
 
+  // A text field takes the space itself; the player keeps playing.
   await page.getByRole("link", { name: "Contacts", exact: true }).click();
-  const search = page.getByLabel("Search by name, email or link");
-  await search.focus();
+  await page.getByRole("link", { name: "New contact" }).click();
+  const name = page.getByLabel("Name", { exact: true });
+  await name.focus();
   await page.keyboard.press("Space");
-  await expect(search).toHaveValue(" ");
+  await expect(name).toHaveValue(" ");
   await expect(mini.getByRole("button", { name: "Pause Second Echo" })).toBeVisible();
 
   await page.reload();

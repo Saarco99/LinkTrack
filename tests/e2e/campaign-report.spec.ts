@@ -46,7 +46,7 @@ test("campaign review shows the funnel and exports recipient outcomes", async ({
   );
 
   const downloadPromise = page.waitForEvent("download");
-  await report.getByRole("link", { name: "Download CSV" }).click();
+  await report.getByRole("link", { name: "Download as a spreadsheet" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(`campaign-${campaignId}-report.csv`);
   const path = await download.path();

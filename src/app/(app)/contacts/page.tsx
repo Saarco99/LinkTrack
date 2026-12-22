@@ -41,7 +41,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="contacts">{t("contacts.title")}</PageTitle>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/contacts/lists" className={buttonVariants({ variant: "outline" })}>
             {t("contacts.listsButton")}
           </Link>
@@ -128,20 +128,36 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           {t("archivedHeading")}
         </h2>
       ) : null}
-      <Filters
-        query={query}
-        tag={tag}
-        genre={genre}
-        role={isRole(role) ? role : ""}
-        tags={tags}
-        genres={genres}
-        warmOnly={warmOnly}
-        warmestFirst={warmestFirst}
-        showArchived={showArchived}
-        filtered={filtered || warmestFirst}
-      />
+      {/* Six filters over an empty list only push the next step off a phone screen. */}
+      {contacts.length === 0 && !filtered && !warmestFirst && !showArchived ? null : (
+        <Filters
+          query={query}
+          tag={tag}
+          genre={genre}
+          role={isRole(role) ? role : ""}
+          tags={tags}
+          genres={genres}
+          warmOnly={warmOnly}
+          warmestFirst={warmestFirst}
+          showArchived={showArchived}
+          filtered={filtered || warmestFirst}
+        />
+      )}
       {contacts.length === 0 ? (
-        <EmptyState>
+        <EmptyState
+          action={
+            filtered || showArchived ? undefined : (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/contacts/new" className={buttonVariants()}>
+                  {t("emptyAdd")}
+                </Link>
+                <Link href="/contacts/import" className={buttonVariants({ variant: "outline" })}>
+                  {t("emptyImport")}
+                </Link>
+              </div>
+            )
+          }
+        >
           {filtered ? t("emptyFiltered") : showArchived ? t("emptyArchived") : t("empty")}
         </EmptyState>
       ) : showArchived ? (

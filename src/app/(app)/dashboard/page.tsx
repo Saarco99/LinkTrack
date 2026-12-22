@@ -109,6 +109,57 @@ async function Home() {
         </div>
       </div>
 
+      {/* A new artist sees the next step first, before a row of zeros. */}
+      {!summary.hasSentMessage ? (
+        <section
+          aria-labelledby="setup-heading"
+          className="flex flex-col gap-4 pixel-box border bg-card p-5"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="setup-heading" className="font-pixel text-xl">
+              {t("setup.heading")}
+            </h2>
+            <p className="font-pixel text-sm text-signal">
+              {t("setup.progress", { done: doneCount, total: steps.length })}
+            </p>
+          </div>
+          <LedMeter value={doneCount} max={steps.length} />
+          <ol className="flex flex-col divide-y divide-border">
+            {steps.map((step) => (
+              <li key={step.key} className="flex items-center gap-3 py-3">
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-md border",
+                    step.done
+                      ? "border-success bg-success text-neutral-950"
+                      : "border-border text-transparent",
+                  )}
+                >
+                  <PixelIcon name="check" />
+                </span>
+                <span className={cn("flex-1", step.done && "text-muted-foreground line-through")}>
+                  {t(`setup.steps.${step.key}`)}
+                  <span className="sr-only">
+                    {" "}
+                    ({step.done ? t("setup.done") : t("setup.todo")})
+                  </span>
+                </span>
+                {step.done ? null : (
+                  <Link
+                    href={step.href}
+                    className="inline-flex min-h-11 items-center text-end text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {t(`setup.actions.${step.key}`)}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      {sampleData.canAdd && !summary.hasSentMessage ? <SampleDataCard /> : null}
+
       {summary.awaitingManual > 0 ? (
         <section
           aria-labelledby="send-by-hand-heading"
@@ -183,7 +234,10 @@ async function Home() {
             <h2 id="latest-activity-heading" className="font-pixel text-xl">
               {t("activity.heading")}
             </h2>
-            <Link href="/sent" className="text-sm text-primary hover:underline">
+            <Link
+              href="/sent"
+              className="inline-flex min-h-11 items-center text-sm text-primary hover:underline"
+            >
               {t("activity.viewAll")}
             </Link>
           </div>
@@ -194,9 +248,13 @@ async function Home() {
                   href={`/sent#${item.messageId}`}
                   className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  {/* On a phone the badge would squeeze the name: it wraps below instead. */}
+                  {/* On a phone the badge would squeeze the name, and a cut-off line
+                      hides what happened: both wrap instead. */}
                   <span
-                    className={cn("min-w-0 flex-1 truncate", item.isSample && "max-sm:basis-full")}
+                    className={cn(
+                      "min-w-0 flex-1 sm:truncate",
+                      item.isSample && "max-sm:basis-full",
+                    )}
                   >
                     <span className="font-medium">
                       {item.contactName ?? t("activity.unknownContact")}
@@ -207,7 +265,7 @@ async function Home() {
                     </span>
                   </span>
                   {item.isSample ? <SampleBadge /> : null}
-                  <time className="text-xs text-muted-foreground">
+                  <time className="text-xs text-muted-foreground max-sm:basis-full">
                     {format.dateTime(item.happenedAt, {
                       dateStyle: "medium",
                       timeStyle: "short",
@@ -220,55 +278,7 @@ async function Home() {
         </section>
       ) : null}
 
-      {sampleData.canAdd ? <SampleDataCard /> : null}
-
-      {!summary.hasSentMessage ? (
-        <section
-          aria-labelledby="setup-heading"
-          className="flex flex-col gap-4 pixel-box border bg-card p-5"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="setup-heading" className="font-pixel text-xl">
-              {t("setup.heading")}
-            </h2>
-            <p className="font-pixel text-sm text-signal">
-              {t("setup.progress", { done: doneCount, total: steps.length })}
-            </p>
-          </div>
-          <LedMeter value={doneCount} max={steps.length} />
-          <ol className="flex flex-col divide-y divide-border">
-            {steps.map((step) => (
-              <li key={step.key} className="flex items-center gap-3 py-3">
-                <span
-                  className={cn(
-                    "grid size-6 shrink-0 place-items-center rounded-md border",
-                    step.done
-                      ? "border-success bg-success text-neutral-950"
-                      : "border-border text-transparent",
-                  )}
-                >
-                  <PixelIcon name="check" />
-                </span>
-                <span className={cn("flex-1", step.done && "text-muted-foreground line-through")}>
-                  {t(`setup.steps.${step.key}`)}
-                  <span className="sr-only">
-                    {" "}
-                    ({step.done ? t("setup.done") : t("setup.todo")})
-                  </span>
-                </span>
-                {step.done ? null : (
-                  <Link
-                    href={step.href}
-                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                  >
-                    {t(`setup.actions.${step.key}`)}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
+      {sampleData.canAdd && summary.hasSentMessage ? <SampleDataCard /> : null}
     </>
   );
 }

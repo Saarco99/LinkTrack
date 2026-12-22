@@ -34,7 +34,7 @@ export default async function SignUpPage() {
       </CardContent>
       <CardFooter className="gap-1 text-sm text-muted-foreground">
         {t("haveAccount")}
-        <Link href="/sign-in" className="text-foreground underline underline-offset-4">
+        <Link href="/sign-in" className="py-3 text-foreground underline underline-offset-4">
           {t("signInLink")}
         </Link>
       </CardFooter>
