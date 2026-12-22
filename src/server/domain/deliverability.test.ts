@@ -127,7 +127,7 @@ describe("checkDeliverability", () => {
   );
 
   it.each([
-    "https://link-track.duckdns.org",
+    "https://studio-demo.duckdns.org",
     "https://34-90-12-3.sslip.io",
     "https://studio.tail1234.ts.net",
   ])("flags listening links on the free shared address %s as a spam risk", (appUrl) => {
