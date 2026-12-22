@@ -15,7 +15,8 @@ const TABS = [
   { key: "audit", href: "/admin/audit" },
 ] as const;
 
-export function AdminTabs() {
+/** `showPlans`: false on a personal copy, which has no plans (ADR 0005). */
+export function AdminTabs({ showPlans }: { showPlans: boolean }) {
   const t = useTranslations("admin.tabs");
   const pathname = usePathname();
   const isActive = (href: string) =>
@@ -23,7 +24,7 @@ export function AdminTabs() {
   return (
     <nav aria-label={t("label")}>
       <ul className="flex flex-wrap gap-2">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => showPlans || tab.key !== "plans").map((tab) => {
           const active = isActive(tab.href);
           return (
             <li key={tab.key}>

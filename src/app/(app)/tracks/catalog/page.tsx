@@ -15,6 +15,7 @@ import {
 } from "@/server/repositories/catalog";
 import { listContactTags } from "@/server/repositories/contacts";
 import { shownLook } from "@/server/services/listening-look";
+import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
 import { hasBenefit } from "@/server/services/plans";
 import { saveCatalogAction } from "./actions";
@@ -65,6 +66,7 @@ async function CatalogContent() {
       audienceCount={audienceCount}
       included={included}
       planName={names[lowestPlanWith("catalog")]}
+      personalCopy={isPersonalCopy()}
       artistName={profile?.displayName ?? user.name}
       look={look}
       logo={shownLogoOf(look)}

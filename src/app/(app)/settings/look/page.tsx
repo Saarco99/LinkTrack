@@ -9,6 +9,7 @@ import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getListeningLook } from "@/server/repositories/listening-look";
 import { getListeningWords } from "@/server/repositories/listening-words";
+import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
 import { hasBenefit } from "@/server/services/plans";
 import { LookEditor } from "./look-editor";
@@ -50,6 +51,7 @@ async function LookContent() {
       savedWords={savedWords}
       included={included}
       planName={names[lowestPlanWith("ownLook")]}
+      personalCopy={isPersonalCopy()}
       artist={{ name: profile?.displayName ?? user.name, pictureId }}
     />
   );

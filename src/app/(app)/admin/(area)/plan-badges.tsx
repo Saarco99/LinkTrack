@@ -14,7 +14,7 @@ export async function PlanBadges({
 }) {
   const t = await getTranslations("admin.plan");
   const { plan, source, grant, overLimit } = workspacePlan;
-  const name = plan === "unlimited" ? t("unlimited") : names[plan];
+  const name = plan === "unlimited" || plan === "personal" ? t(plan) : names[plan];
   const waiting = source === "unlimited" && grant && !grantHasEnded(grant, new Date());
   return (
     <>

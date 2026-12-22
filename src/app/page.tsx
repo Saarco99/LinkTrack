@@ -6,6 +6,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { LeakFinderSection } from "@/components/landing/leak-finder-section";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { PublicShell } from "@/components/public/public-shell";
+import { HiddenOnPersonalCopy } from "@/components/public/hidden-on-personal-copy";
 import { buttonVariants } from "@/components/ui/button";
 
 const CAPABILITIES = [
@@ -71,22 +72,29 @@ export default async function HomePage() {
           {landing("learnHeading")}
         </h2>
         <ul className="grid gap-4 md:grid-cols-3">
-          {LEARN.map(({ key, href, icon }) => (
-            <li key={key} className="flex">
-              <Link
-                href={href}
-                className="pop-hover pixel-box flex flex-1 flex-col gap-2 border bg-card p-5 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                <PixelIcon name={icon} className="size-6 text-signal" />
-                <span className="font-pixel text-lg text-primary">
-                  {landing(`learn.${key}.title`)}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {landing(`learn.${key}.body`)}
-                </span>
-              </Link>
-            </li>
-          ))}
+          {LEARN.map(({ key, href, icon }) => {
+            const item = (
+              <li key={key} className="flex">
+                <Link
+                  href={href}
+                  className="pop-hover pixel-box flex flex-1 flex-col gap-2 border bg-card p-5 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <PixelIcon name={icon} className="size-6 text-signal" />
+                  <span className="font-pixel text-lg text-primary">
+                    {landing(`learn.${key}.title`)}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {landing(`learn.${key}.body`)}
+                  </span>
+                </Link>
+              </li>
+            );
+            return key === "plans" ? (
+              <HiddenOnPersonalCopy key={key}>{item}</HiddenOnPersonalCopy>
+            ) : (
+              item
+            );
+          })}
         </ul>
       </section>
     </PublicShell>

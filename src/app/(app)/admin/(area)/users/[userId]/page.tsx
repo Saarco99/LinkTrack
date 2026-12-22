@@ -14,6 +14,7 @@ import { getUserForAdminWithPlan } from "@/server/services/admin-users";
 import { planNames } from "@/server/services/plan-names";
 import { PlanBadges } from "../../plan-badges";
 import { signOutEverywhereAction, unsuspendUserAction } from "../actions";
+import { isPersonalCopy } from "@/server/services/licence";
 import { PlanSection } from "./plan-section";
 import { SuspendForm } from "./suspend-form";
 
@@ -106,7 +107,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
         </div>
       ) : null}
 
-      <PlanSection userId={target.id} workspaceId={target.workspaceId} names={names} />
+      {isPersonalCopy() ? null : (
+        <PlanSection userId={target.id} workspaceId={target.workspaceId} names={names} />
+      )}
 
       {target.suspendedAt ? (
         <div className="flex flex-col gap-3">

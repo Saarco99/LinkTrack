@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireAdmin } from "@/server/auth/admin";
+import { isPersonalCopy } from "@/server/services/licence";
 import { GIVEN_PLAN_IDS, planEndOfDay } from "@/server/domain/plans";
 import {
   givePlan,
@@ -81,7 +82,9 @@ export async function grantPlanAction(
   const { user } = await requireAdmin();
   const { values, input } = readForm(formData, ["plan", "endsAt", "note"]);
   const id = userIdSchema.safeParse(userId);
-  if (!id.success) return { status: "error", values, fieldErrors: {}, formError: "not_found" };
+  // A personal copy has no plans to give (ADR 0005); the form is hidden there.
+  if (!id.success || isPersonalCopy())
+    return { status: "error", values, fieldErrors: {}, formError: "not_found" };
   const grant = grantSchema.safeParse(input);
   if (!grant.success) {
     return { status: "error", values, fieldErrors: fieldErrorsOf(grant.error) };

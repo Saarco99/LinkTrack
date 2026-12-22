@@ -53,7 +53,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/settings/plan">, "
       getTranslations("plans"),
       getFormatter(),
     ]);
-  if (standing.plan === "unlimited") notFound();
+  if (standing.plan === "unlimited" || standing.plan === "personal") notFound();
 
   const subscribed = subscription !== null && isLiveStatus(subscription.status);
   const onSale = billing.blockers.length === 0;

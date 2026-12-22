@@ -14,6 +14,7 @@ import type { CopyCatalogLinkResult } from "@/server/services/catalog";
  */
 export function CatalogBox({
   planName,
+  personalCopy,
   status,
   endedOn,
   endsOnValue,
@@ -25,6 +26,8 @@ export function CatalogBox({
 }: {
   /** Null while the plan includes the catalog. */
   planName: string | null;
+  /** No plans on this copy: the catalog is on linktrack.app (ADR 0005). */
+  personalCopy: boolean;
   status: { inEmails: boolean; open: boolean; closedText: string | null; turnedOff: boolean };
   endedOn: string | null;
   /** The saved last day, as YYYY-MM-DD. */
@@ -36,13 +39,16 @@ export function CatalogBox({
   newLink: () => Promise<void>;
 }) {
   const t = useTranslations("contacts.catalog");
+  const copyNote = useTranslations("personalCopy");
   const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
   const [pending, startTransition] = useTransition();
 
   if (planName !== null) {
     return (
       <Section>
-        <p className="text-sm text-muted-foreground">{t("noPlan", { plan: planName })}</p>
+        <p className="text-sm text-muted-foreground">
+          {personalCopy ? copyNote("catalog") : t("noPlan", { plan: planName })}
+        </p>
       </Section>
     );
   }

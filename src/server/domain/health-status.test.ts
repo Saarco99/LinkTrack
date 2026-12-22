@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { backupStatus, diskStatus, sendingStatus, workerStatus } from "./health-status";
+import {
+  backupStatus,
+  diskStatus,
+  licenceStatus,
+  sendingStatus,
+  workerStatus,
+} from "./health-status";
 
 const NOW = new Date("2026-12-18T12:00:00Z");
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
@@ -55,5 +61,22 @@ describe("backupStatus", () => {
 
   it("alarms when no backup was ever written", () => {
     expect(backupStatus(null, NOW)).toBe("bad");
+  });
+});
+
+describe("licenceStatus", () => {
+  it("is fine for a licensed copy, and for a personal copy that never had a licence", () => {
+    expect(licenceStatus("licensed", 40)).toBe("ok");
+    expect(licenceStatus("missing", 1)).toBe("ok");
+  });
+
+  it("asks for attention when a licence is set but does not count", () => {
+    for (const reason of ["invalid", "wrong_host", "expired"] as const) {
+      expect(licenceStatus(reason, 1)).toBe("bad");
+    }
+  });
+
+  it("asks for a look at a personal copy with more than one account", () => {
+    expect(licenceStatus("missing", 3)).toBe("warn");
   });
 });

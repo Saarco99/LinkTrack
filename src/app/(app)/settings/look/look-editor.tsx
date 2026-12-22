@@ -7,6 +7,7 @@ import { HoldButton } from "@/components/hold-button";
 import { ArtistLogo } from "@/components/listen/artist-logo";
 import { LookPart } from "@/components/listen/look-part";
 import { PixelIcon } from "@/components/pixel/icons";
+import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,7 @@ export function LookEditor({
   savedWords,
   included,
   planName,
+  personalCopy,
   artist,
 }: {
   saved: SavedLook | null;
@@ -78,9 +80,12 @@ export function LookEditor({
   included: boolean;
   /** The lowest plan that does. */
   planName: string;
+  /** No plans on this copy: the extras are on linktrack.app (ADR 0005). */
+  personalCopy: boolean;
   artist: { name: string; pictureId: string | null };
 }) {
   const t = useTranslations("look");
+  const copyNote = useTranslations("personalCopy");
   const fileInput = useRef<HTMLInputElement>(null);
   const planNote = useRef<HTMLDivElement>(null);
   const [colors, setColors] = useState<LookColors>(saved ?? LINKTRACK_LOOK);
@@ -225,7 +230,11 @@ export function LookEditor({
       <div className="flex min-w-0 flex-col gap-8">
         {included ? null : (
           <p className="text-sm text-muted-foreground">
-            {saved ? t("keptForLater", { plan: planName }) : t("tryItOut", { plan: planName })}
+            {personalCopy
+              ? copyNote("tryItOut")
+              : saved
+                ? t("keptForLater", { plan: planName })
+                : t("tryItOut", { plan: planName })}
           </p>
         )}
 
@@ -444,16 +453,22 @@ export function LookEditor({
               aria-labelledby="look-plan-title"
               className="flex animate-rise flex-col gap-3 pixel-box border bg-card p-5 outline-none"
             >
-              <h2 id="look-plan-title" className="font-pixel text-xl">
-                {t("plan.title", { plan: planName })}
-              </h2>
-              <p className="text-sm">{t("plan.body", { plan: planName })}</p>
-              <Link
-                href="/settings/plan"
-                className={buttonVariants({ variant: "outline", className: "self-start" })}
-              >
-                {t("plan.link")}
-              </Link>
+              {personalCopy ? (
+                <PersonalCopyNote titleId="look-plan-title" headingClassName="font-pixel text-xl" />
+              ) : (
+                <>
+                  <h2 id="look-plan-title" className="font-pixel text-xl">
+                    {t("plan.title", { plan: planName })}
+                  </h2>
+                  <p className="text-sm">{t("plan.body", { plan: planName })}</p>
+                  <Link
+                    href="/settings/plan"
+                    className={buttonVariants({ variant: "outline", className: "self-start" })}
+                  >
+                    {t("plan.link")}
+                  </Link>
+                </>
+              )}
             </div>
           ) : saveError ? (
             <p role="alert" className="text-sm text-destructive">

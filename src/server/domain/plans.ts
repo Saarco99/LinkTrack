@@ -1,8 +1,12 @@
 export const PLAN_IDS = ["basic", "pro", "max"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
 
-/** What a workspace gets. "unlimited" is a server with plans switched off: nothing is locked. */
-export type EffectivePlan = PlanId | "unlimited";
+/**
+ * What a workspace gets. "unlimited" is a licensed server with plans switched
+ * off: nothing is locked. "personal" is a copy without a licence (ADR 0005):
+ * everything in Basic and no paid extra, whatever is stored.
+ */
+export type EffectivePlan = PlanId | "unlimited" | "personal";
 
 export const SUBSCRIPTION_STATUSES = [
   "active",
@@ -55,12 +59,14 @@ export function planEndOfDay(day: string): Date {
 
 export interface PlanInputs {
   plansEnabled: boolean;
+  /** A copy without a licence; it wins over everything else. */
+  personalCopy?: boolean;
   subscription: PlanSubscription | null;
   grant: PlanGrant | null;
   now: Date;
 }
 
-export type PlanSource = "paid" | "given" | "basic" | "unlimited";
+export type PlanSource = "paid" | "given" | "basic" | "unlimited" | "personal";
 
 export interface PlanStanding {
   plan: EffectivePlan;
@@ -88,7 +94,15 @@ export function grantHasEnded(grant: PlanGrant, now: Date): boolean {
 }
 
 /** The workspace's plan and where it came from; the higher of a paid and a given plan wins. */
-export function planStanding({ plansEnabled, subscription, grant, now }: PlanInputs): PlanStanding {
+export function planStanding({
+  plansEnabled,
+  personalCopy = false,
+  subscription,
+  grant,
+  now,
+}: PlanInputs): PlanStanding {
+  // Stored grants and subscriptions are kept, so a licence brings them back.
+  if (personalCopy) return { plan: "personal", source: "personal" };
   if (!plansEnabled) return { plan: "unlimited", source: "unlimited" };
   const paid = paidPlan(subscription, now);
   const given = grant && !grantHasEnded(grant, now) ? grant.plan : null;
@@ -131,6 +145,7 @@ const BENEFIT_FROM: Record<PlanBenefit, GivenPlanId> = {
 export const lowestPlanWith = (benefit: PlanBenefit): GivenPlanId => BENEFIT_FROM[benefit];
 
 export function includesBenefit(plan: EffectivePlan, benefit: PlanBenefit): boolean {
+  if (plan === "personal") return false;
   return plan === "unlimited" || planRank(plan) >= planRank(BENEFIT_FROM[benefit]);
 }
 

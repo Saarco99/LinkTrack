@@ -3615,7 +3615,8 @@
         "audio_served": "Audio served this month",
         "mail_accounts": "Artists' mail connections",
         "backup": "Last backup",
-        "version": "Version"
+        "version": "Version",
+        "licence": "Licence"
       },
       "status": {
         "ok": "OK",
@@ -3634,6 +3635,15 @@
       "mailDetail": "{count, plural, =0 {Every connection works.} one {# connection is paused or failing.} other {# connections are paused or failing.}}",
       "backupDetail": "Finished {when}.",
       "versionDetail": "Running {version}.",
+      "licence": {
+        "licensed": "Licensed to {licensee}: many accounts and plans.",
+        "licensedUntil": "Licensed to {licensee} until {date}: many accounts and plans.",
+        "missing": "Personal copy: one account and everything in Basic. No licence is set (LINKTRACK_LICENCE).",
+        "invalid": "Personal copy: the licence in LINKTRACK_LICENCE is not valid, so sign-up is closed and paid extras are hidden. Check that it was copied whole.",
+        "wrong_host": "Personal copy: the licence is for another web address than APP_URL, so sign-up is closed and paid extras are hidden.",
+        "expired": "Personal copy: the licence has ended, so sign-up is closed and paid extras are hidden.",
+        "accounts": "{count, plural, one {It has # account.} other {It has # accounts; they keep working, and no new ones can be made.}}"
+      },
       "never": "never",
       "countsOnly": "Counts only: the admin area never shows artists' contacts, messages or tracks.",
       "alerts": {
@@ -3725,6 +3735,7 @@
       "explain": "Give this artist a bigger plan for free. It counts for their whole workspace and takes the place of a plan given before.",
       "plansOff": "This has no effect yet. Plans are off on this server, so no account has plan limits: everyone uses the server’s own storage limit. A plan you give now is saved and starts to count when plans are turned on.",
       "unlimited": "No plan limits",
+      "personal": "Personal copy",
       "paid": "{plan} · paid",
       "given": "{plan} · given",
       "waiting": "{plan} · given, no effect yet",
@@ -4371,5 +4382,12 @@
   "emailButtons": {
     "listen": "Listen",
     "catalog": "Hear more"
+  },
+  "personalCopy": {
+    "tryItOut": "Try everything here. This is a personal copy of LinkTrack, so saving it for the people you send to is available on linktrack.app.",
+    "title": "Available on linktrack.app",
+    "body": "This is a personal copy of LinkTrack: it has everything in Basic. This extra is available on linktrack.app.",
+    "link": "Go to linktrack.app",
+    "catalog": "Catalog pages are available on linktrack.app. This is a personal copy of LinkTrack, with everything in Basic."
   }
 }

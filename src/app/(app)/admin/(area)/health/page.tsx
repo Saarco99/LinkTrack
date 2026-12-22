@@ -82,6 +82,21 @@ async function Health({ userId }: { userId: string }) {
         return t("backupDetail", { when: when(v.newestAt) });
       case "version":
         return t("versionDetail", { version: String(v.version ?? "unknown") });
+      case "licence": {
+        if (v.state !== "licensed") {
+          const reason = String(v.state) as "missing" | "invalid" | "wrong_host" | "expired";
+          return `${t(`licence.${reason}`)} ${t("licence.accounts", { count: Number(v.accounts ?? 0) })}`;
+        }
+        return v.expiresAt === undefined
+          ? t("licence.licensed", { licensee: String(v.licensee) })
+          : t("licence.licensedUntil", {
+              licensee: String(v.licensee),
+              date: format.dateTime(new Date(`${String(v.expiresAt)}T00:00:00Z`), {
+                dateStyle: "medium",
+                timeZone: "UTC",
+              }),
+            });
+      }
     }
   }
 

@@ -8,6 +8,7 @@ import { byteSizeLabel } from "@/lib/byte-size";
 import { requireAdmin } from "@/server/auth/admin";
 import { listUsersWithPlans } from "@/server/services/admin-users";
 import { planNames } from "@/server/services/plan-names";
+import { isPersonalCopy } from "@/server/services/licence";
 import { plansEnabled } from "@/server/services/plans";
 import { PlanBadges } from "../plan-badges";
 
@@ -61,7 +62,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         <Button type="submit">{t("searchButton")}</Button>
       </form>
 
-      {plansEnabled() ? null : (
+      {plansEnabled() || isPersonalCopy() ? null : (
         <p className="max-w-prose text-sm text-muted-foreground">{t("plansOff")}</p>
       )}
 

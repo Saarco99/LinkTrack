@@ -20,14 +20,16 @@ import { storageLimitBytes } from "@/server/domain/storage-limit";
 import { getPlanInputs, listPlanInputs } from "@/server/repositories/billing";
 import { loadPlanCatalog } from "@/server/repositories/plan-settings";
 import { listWorkspacesAbove } from "@/server/repositories/storage-usage";
+import { isPersonalCopy, licensedFeature } from "./licence";
 
 /**
- * Whether plans count on this server (PLANS_ENABLED). Off, as on a self-hosted
- * copy, nothing is locked and no plan has an effect. This is apart from taking
- * payments, which LinkTrack cannot do yet.
+ * Whether plans count on this server: PLANS_ENABLED on a copy whose licence
+ * allows plans (ADR 0005). Off on a licensed copy, nothing is locked; on a
+ * personal copy, PLANS_ENABLED and Polar are ignored and every plans screen is
+ * hidden.
  */
 export function plansEnabled(): boolean {
-  return env().PLANS_ENABLED;
+  return env().PLANS_ENABLED && licensedFeature("plans");
 }
 
 export async function effectivePlan(
@@ -35,7 +37,12 @@ export async function effectivePlan(
   now: Date = new Date(),
   plansOn: boolean = plansEnabled(),
 ): Promise<EffectivePlan> {
-  return resolvePlan({ ...(await getPlanInputs(workspaceId)), plansEnabled: plansOn, now });
+  return resolvePlan({
+    ...(await getPlanInputs(workspaceId)),
+    plansEnabled: plansOn,
+    personalCopy: isPersonalCopy(now),
+    now,
+  });
 }
 
 /** Whether the workspace's plan gives this now. Always yes with plans off. */
@@ -59,7 +66,9 @@ export async function planCatalog(plansOn: boolean = plansEnabled()): Promise<Pl
 
 /** In bytes; null means no limit. Without plans it is the server's STORAGE_LIMIT_MB. */
 export function planStorageLimit(plan: EffectivePlan, { plans }: PlanCatalog): number | null {
-  return storageLimitBytes(plan === "unlimited" ? env().STORAGE_LIMIT_MB : plans[plan].storageMb);
+  return storageLimitBytes(
+    plan === "unlimited" || plan === "personal" ? env().STORAGE_LIMIT_MB : plans[plan].storageMb,
+  );
 }
 
 /**
@@ -78,7 +87,7 @@ export async function workspacesOverLimit(
       const stored = inputs.get(workspaceId);
       if (!stored) return [];
       const plan = resolvePlan({ ...stored, plansEnabled: true, now });
-      return plan === "unlimited" ? [] : [{ plan, usedBytes }];
+      return plan === "unlimited" || plan === "personal" ? [] : [{ plan, usedBytes }];
     }),
     catalog,
   );
@@ -99,7 +108,12 @@ export async function listWorkspacePlans(
   const [inputs, catalog] = await Promise.all([listPlanInputs(workspaceIds), planCatalog(plansOn)]);
   return new Map(
     [...inputs].map(([workspaceId, stored]) => {
-      const standing = planStanding({ ...stored, plansEnabled: plansOn, now });
+      const standing = planStanding({
+        ...stored,
+        plansEnabled: plansOn,
+        personalCopy: isPersonalCopy(now),
+        now,
+      });
       return [
         workspaceId,
         {

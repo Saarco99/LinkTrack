@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
 import { requireAdmin } from "@/server/auth/admin";
+import { isPersonalCopy } from "@/server/services/licence";
 import { AdminTabs } from "./admin-tabs";
 
 // Every page and action under /admin checks requireAdmin() itself as well:
@@ -15,7 +16,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <>
       <PageTitle tagline="admin">{t("title")}</PageTitle>
-      <AdminTabs />
+      <AdminTabs showPlans={!isPersonalCopy()} />
       {children}
     </>
   );

@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { FormValues } from "@/lib/form";
 import { requireAdmin } from "@/server/auth/admin";
@@ -12,6 +13,7 @@ import {
 import { PLAN_IDS, type PlanId } from "@/server/domain/plans";
 import { loadPlanCatalog } from "@/server/repositories/plan-settings";
 import { ownPlanText } from "@/server/services/plan-names";
+import { isPersonalCopy } from "@/server/services/licence";
 import { plansEnabled } from "@/server/services/plans";
 import { PaymentsSection } from "./payments-section";
 import { PlanSettingsForm } from "./plan-settings-form";
@@ -41,6 +43,8 @@ function formValues(catalog: PlanCatalog, own: Record<PlanId, PlanText>): FormVa
 
 export default async function AdminPlansPage() {
   await requireAdmin();
+  // A personal copy has no plans to set up.
+  if (isPersonalCopy()) notFound();
   // Read even while plans are off, so everything can be prepared before that.
   const [t, own, { catalog, version }] = await Promise.all([
     getTranslations("admin.plans"),

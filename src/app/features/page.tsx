@@ -6,6 +6,7 @@ import { PageTitle } from "@/components/page-title";
 import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { messageList } from "@/lib/message-list";
+import { isPersonalCopy } from "@/server/services/licence";
 import { marksAreOn } from "@/server/services/marked-downloads";
 
 // Waits for the server to say what it can do, so the list never changes while read.
@@ -83,9 +84,11 @@ export default async function FeaturesPage() {
         <Link href="/guide" className={buttonVariants({ size: "lg" })}>
           {site("guide")}
         </Link>
-        <Link href="/plans" className={buttonVariants({ variant: "secondary", size: "lg" })}>
-          {site("plans")}
-        </Link>
+        {isPersonalCopy() ? null : (
+          <Link href="/plans" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+            {site("plans")}
+          </Link>
+        )}
       </div>
     </PublicShell>
   );

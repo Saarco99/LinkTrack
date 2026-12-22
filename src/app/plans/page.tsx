@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
@@ -11,6 +12,7 @@ import { messageList } from "@/lib/message-list";
 import { shownPlans } from "@/server/domain/plan-settings";
 import { billingStatus } from "@/server/services/billing";
 import { planNames } from "@/server/services/plan-names";
+import { isPersonalCopy } from "@/server/services/licence";
 import { planCatalog } from "@/server/services/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,6 +26,8 @@ export const instant = false;
 /** A price shows only once an admin turned prices on, and a way to buy only once payments work. */
 export default async function PlansPage() {
   await connection();
+  // A personal copy has no plans (ADR 0005).
+  if (isPersonalCopy()) notFound();
   const [t, site, catalog, names, billing] = await Promise.all([
     getTranslations("plans"),
     getTranslations("publicSite"),

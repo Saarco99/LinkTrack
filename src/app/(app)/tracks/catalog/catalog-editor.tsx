@@ -11,6 +11,7 @@ import { ListenSection, ListenShell } from "@/components/listen/listen-layout";
 import { ListenVisit } from "@/components/listen/listen-visit";
 import { LookPart } from "@/components/listen/look-part";
 import { WillPlay } from "@/components/listen/will-play";
+import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
 import { TrackArtwork } from "@/components/track-artwork";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -52,6 +53,7 @@ export function CatalogEditor({
   audienceCount,
   included,
   planName,
+  personalCopy,
   artistName,
   look,
   logo,
@@ -63,11 +65,14 @@ export function CatalogEditor({
   audienceCount: number;
   included: boolean;
   planName: string;
+  /** No plans on this copy: the extras are on linktrack.app (ADR 0005). */
+  personalCopy: boolean;
   artistName: string;
   look: SavedLook | null;
   logo: ShownLogo | null;
 }) {
   const t = useTranslations("catalog.editor");
+  const copyNote = useTranslations("personalCopy");
   const tCatalog = useTranslations("catalog");
   const [state, formAction, pending] = useActionState(action, idle);
   const [tracks, setTracks] = useState<Row[]>(initial.tracks);
@@ -98,7 +103,9 @@ export function CatalogEditor({
       <form action={formAction} className="flex min-w-0 flex-col gap-8">
         <input type="hidden" name="settings" value={JSON.stringify(settings)} />
         {included ? null : (
-          <p className="text-sm text-muted-foreground">{t("tryItOut", { plan: planName })}</p>
+          <p className="text-sm text-muted-foreground">
+            {personalCopy ? copyNote("tryItOut") : t("tryItOut", { plan: planName })}
+          </p>
         )}
         <TrackList tracks={tracks} setTracks={setTracks} library={library} />
 
@@ -218,16 +225,25 @@ export function CatalogEditor({
               aria-labelledby="catalog-plan-title"
               className="flex flex-col gap-3 pixel-box border bg-card p-5 outline-none"
             >
-              <h2 id="catalog-plan-title" className="font-pixel text-xl">
-                {t("plan.title", { plan: planName })}
-              </h2>
-              <p className="text-sm">{t("plan.body", { plan: planName })}</p>
-              <Link
-                href="/settings/plan"
-                className={buttonVariants({ variant: "outline", className: "self-start" })}
-              >
-                {t("plan.link")}
-              </Link>
+              {personalCopy ? (
+                <PersonalCopyNote
+                  titleId="catalog-plan-title"
+                  headingClassName="font-pixel text-xl"
+                />
+              ) : (
+                <>
+                  <h2 id="catalog-plan-title" className="font-pixel text-xl">
+                    {t("plan.title", { plan: planName })}
+                  </h2>
+                  <p className="text-sm">{t("plan.body", { plan: planName })}</p>
+                  <Link
+                    href="/settings/plan"
+                    className={buttonVariants({ variant: "outline", className: "self-start" })}
+                  >
+                    {t("plan.link")}
+                  </Link>
+                </>
+              )}
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-3">

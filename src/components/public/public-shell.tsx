@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { HiddenOnPersonalCopy } from "./hidden-on-personal-copy";
 
 export type PublicPage = "home" | "features" | "guide" | "plans";
 
@@ -39,23 +40,30 @@ export async function PublicShell({
           </Link>
           <nav aria-label={t("navLabel")} className="w-full md:ms-auto md:w-auto">
             <ul className="flex flex-wrap gap-x-5 gap-y-2">
-              {PAGES.map((page) => (
-                <li key={page.key}>
-                  <Link
-                    href={page.href}
-                    aria-current={current === page.key ? "page" : undefined}
-                    className={cn(
-                      "font-pixel text-sm",
-                      FOCUS,
-                      current === page.key
-                        ? "text-primary"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {t(page.key)}
-                  </Link>
-                </li>
-              ))}
+              {PAGES.map((page) => {
+                const item = (
+                  <li key={page.key}>
+                    <Link
+                      href={page.href}
+                      aria-current={current === page.key ? "page" : undefined}
+                      className={cn(
+                        "font-pixel text-sm",
+                        FOCUS,
+                        current === page.key
+                          ? "text-primary"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {t(page.key)}
+                    </Link>
+                  </li>
+                );
+                return page.key === "plans" ? (
+                  <HiddenOnPersonalCopy key={page.key}>{item}</HiddenOnPersonalCopy>
+                ) : (
+                  item
+                );
+              })}
             </ul>
           </nav>
         </div>
@@ -67,16 +75,23 @@ export async function PublicShell({
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-5 py-8 md:px-10">
           <nav aria-label={t("footerLabel")}>
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              {PAGES.map((page) => (
-                <li key={page.key}>
-                  <Link
-                    href={page.href}
-                    className={cn("text-muted-foreground hover:text-foreground", FOCUS)}
-                  >
-                    {t(page.key)}
-                  </Link>
-                </li>
-              ))}
+              {PAGES.map((page) => {
+                const item = (
+                  <li key={page.key}>
+                    <Link
+                      href={page.href}
+                      className={cn("text-muted-foreground hover:text-foreground", FOCUS)}
+                    >
+                      {t(page.key)}
+                    </Link>
+                  </li>
+                );
+                return page.key === "plans" ? (
+                  <HiddenOnPersonalCopy key={page.key}>{item}</HiddenOnPersonalCopy>
+                ) : (
+                  item
+                );
+              })}
               <li>
                 <Link
                   href="/privacy"

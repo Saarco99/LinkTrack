@@ -8,6 +8,7 @@ import { channelAccount } from "@/server/db/schema";
 import {
   backupStatus,
   diskStatus,
+  licenceStatus,
   sendingStatus,
   workerStatus,
   type HealthStatus,
@@ -16,6 +17,8 @@ import {
 import { servedBytesSince } from "@/server/repositories/traffic";
 import { EMAIL_DISPATCH_QUEUE, EMAIL_SWEEP_QUEUE } from "@/server/jobs/email";
 import { HEALTH_QUEUE } from "@/server/jobs/health";
+import { licenceStanding } from "./licence";
+import { countUsers } from "./workspaces";
 
 const log = logger.child({ component: "system-health" });
 
@@ -28,7 +31,8 @@ export type HealthKey =
   | "audio_served"
   | "mail_accounts"
   | "backup"
-  | "version";
+  | "version"
+  | "licence";
 
 export interface HealthLine {
   key: HealthKey;
@@ -107,6 +111,19 @@ export async function uploadsDisk(): Promise<DiskSpace> {
   const totalBytes = disk.blocks * disk.bsize;
   const freeBytes = disk.bavail * disk.bsize;
   return { totalBytes, freeBytes, usedRatio: totalBytes > 0 ? 1 - freeBytes / totalBytes : 0 };
+}
+
+/** Whether the copy is licensed (ADR 0005); the licence itself is never shown. */
+async function licenceLine(now: Date): Promise<HealthLine> {
+  const standing = licenceStanding(now);
+  const accounts = await countUsers();
+  const state = standing.mode === "licensed" ? "licensed" : standing.reason;
+  const value: Record<string, string | number> = { state, accounts };
+  if (standing.mode === "licensed") {
+    value.licensee = standing.licence.licensee;
+    if (standing.licence.expiresAt) value.expiresAt = standing.licence.expiresAt;
+  }
+  return { key: "licence", status: licenceStatus(state, accounts), value };
 }
 
 async function backupLine(now: Date): Promise<HealthLine> {
@@ -197,5 +214,6 @@ export async function systemHealth(now: Date): Promise<HealthLine[]> {
     { key: "mail_accounts", status: failing === 0 ? "ok" : "warn", value: { failing } },
     await backupLine(now),
     { key: "version", status: "ok", value: { version: env().APP_VERSION ?? "unknown" } },
+    await licenceLine(now),
   ];
 }

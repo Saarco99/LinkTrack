@@ -24,6 +24,7 @@ import {
 } from "@/server/repositories/catalog-results";
 import { lowestPlanWith } from "@/server/domain/plans";
 import { catalogStatusOf } from "@/server/services/catalog";
+import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
 import {
@@ -207,6 +208,7 @@ async function ContactCatalog({
   return (
     <CatalogBox
       planName={status.planIncludes ? null : names[lowestPlanWith("catalog")]}
+      personalCopy={isPersonalCopy()}
       status={{
         inEmails: status.inEmails,
         open: reason === null,

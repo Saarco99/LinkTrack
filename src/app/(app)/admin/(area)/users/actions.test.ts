@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { idleFormState } from "@/lib/form";
 
-const { requireAdmin, givePlan, removeGivenPlan } = vi.hoisted(() => ({
+const { requireAdmin, givePlan, removeGivenPlan, isPersonalCopy } = vi.hoisted(() => ({
+  isPersonalCopy: vi.fn(),
   requireAdmin: vi.fn(),
   givePlan: vi.fn(),
   removeGivenPlan: vi.fn(),
@@ -9,6 +10,7 @@ const { requireAdmin, givePlan, removeGivenPlan } = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/server/auth/admin", () => ({ requireAdmin }));
 vi.mock("@/server/services/admin-users", () => ({ givePlan, removeGivenPlan }));
+vi.mock("@/server/services/licence", () => ({ isPersonalCopy }));
 
 const { grantPlanAction, revokePlanAction } = await import("./actions");
 
@@ -26,6 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   requireAdmin.mockResolvedValue({ user: { id: "admin-1" } });
   givePlan.mockResolvedValue({ ok: true });
+  isPersonalCopy.mockReturnValue(false);
 });
 
 describe("grantPlanAction", () => {
@@ -35,6 +38,12 @@ describe("grantPlanAction", () => {
     await expect(revokePlanAction(USER_ID)).rejects.toThrow("not found");
     expect(givePlan).not.toHaveBeenCalled();
     expect(removeGivenPlan).not.toHaveBeenCalled();
+  });
+
+  it("gives nothing on a personal copy, which has no plans", async () => {
+    isPersonalCopy.mockReturnValue(true);
+    expect(await give({})).toMatchObject({ status: "error", formError: "not_found" });
+    expect(givePlan).not.toHaveBeenCalled();
   });
 
   it("gives a plan with no end date, or through its last day", async () => {

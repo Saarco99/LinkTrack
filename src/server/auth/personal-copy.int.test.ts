@@ -66,3 +66,25 @@ describe("a personal copy that already has several accounts", () => {
     }
   });
 });
+
+describe("plans on a personal copy", () => {
+  it("are off whatever PLANS_ENABLED says, and a stored Max grant gives nothing", async () => {
+    const { plansEnabled, hasBenefit, effectivePlan } = await import("@/server/services/plans");
+    const { grantPlan } = await import("@/server/repositories/billing");
+    const { createOwnedWorkspace } = await import("@/server/services/workspaces");
+    expect(plansEnabled()).toBe(false);
+    const [owner] = await db().select({ id: user.id }).from(user).limit(1);
+    if (!owner) throw new Error("no account");
+    const { id: workspaceId } = await createOwnedWorkspace({ userId: owner.id, userName: "Nova" });
+    await grantPlan({ workspaceId, plan: "max", endsAt: null, note: "", grantedBy: owner.id });
+    expect(await effectivePlan(workspaceId)).toBe("personal");
+    expect(await hasBenefit(workspaceId, "ownLook")).toBe(false);
+  });
+
+  it("says so on the admin health screen, with the number of accounts", async () => {
+    const { systemHealth } = await import("@/server/services/system-health");
+    const line = (await systemHealth(new Date())).find((entry) => entry.key === "licence");
+    expect(line).toMatchObject({ status: "warn", value: { state: "missing" } });
+    expect(Number(line?.value.accounts)).toBeGreaterThan(1);
+  });
+});

@@ -46,3 +46,17 @@ export function sendingStatus(state: SendingState, now: Date): HealthStatus {
 export function backupStatus(newest: Date | null, now: Date): HealthStatus {
   return byAge(newest, now, 26 * HOUR, 30 * HOUR);
 }
+
+/**
+ * A personal copy without a licence is normal for a self-hoster. A licence
+ * that is set and does not count is not: on the hosted site it closes sign-up.
+ * A personal copy with several accounts keeps them, but someone should know.
+ */
+export function licenceStatus(
+  state: "licensed" | "missing" | "invalid" | "wrong_host" | "expired",
+  accounts: number,
+): HealthStatus {
+  if (state === "licensed") return "ok";
+  if (state !== "missing") return "bad";
+  return accounts > 1 ? "warn" : "ok";
+}

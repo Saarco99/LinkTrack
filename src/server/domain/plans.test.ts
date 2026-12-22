@@ -138,3 +138,30 @@ describe("benefits", () => {
     });
   });
 });
+
+describe("a personal copy", () => {
+  const now = new Date("2027-01-15T12:00:00Z");
+  const subscription = {
+    plan: "max" as const,
+    status: "active" as const,
+    currentPeriodEnd: new Date("2027-02-01T00:00:00Z"),
+  };
+
+  it("ignores stored plans, paid or given, and whether plans are on", () => {
+    for (const plansEnabled of [true, false]) {
+      expect(
+        planStanding({
+          plansEnabled,
+          personalCopy: true,
+          subscription,
+          grant: { plan: "pro", endsAt: null },
+          now,
+        }),
+      ).toEqual({ plan: "personal", source: "personal" });
+    }
+  });
+
+  it("gets no paid extra", () => {
+    for (const benefit of PLAN_BENEFITS) expect(includesBenefit("personal", benefit)).toBe(false);
+  });
+});

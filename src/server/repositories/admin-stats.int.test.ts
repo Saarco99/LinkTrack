@@ -59,10 +59,14 @@ describe("systemHealth", () => {
       "mail_accounts",
       "backup",
       "version",
+      "licence",
     ]);
     const byKey = Object.fromEntries(lines.map((line) => [line.key, line]));
     expect(byKey.database?.status).toBe("ok");
     expect(byKey.backup?.status).toBe("hidden");
+    // Licensed with the test key (tests/integration/config.ts); never the token itself.
+    expect(byKey.licence).toMatchObject({ status: "ok", value: { state: "licensed" } });
+    expect(JSON.stringify(byKey.licence)).not.toContain(process.env.LINKTRACK_LICENCE ?? "-");
     expect(byKey.migrations?.value.applied).toBeGreaterThanOrEqual(23);
   });
 });

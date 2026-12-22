@@ -33,6 +33,7 @@ import { DeliverabilitySettingsForm } from "./deliverability-settings-form";
 import { EmailButtonsSettings } from "./email-buttons-settings";
 import { lowestPlanWith } from "@/server/domain/plans";
 import { getEmailButtons } from "@/server/repositories/email-buttons";
+import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
 import { getDailyDigestPreference } from "@/server/repositories/daily-digest";
 import { systemMailEnabled } from "@/server/services/system-mail";
@@ -118,7 +119,11 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
           ownAddress={user.email}
           optOut={optOut}
         />
-        <EmailButtonsSettings on={buttonsOn} planName={names[lowestPlanWith("emailButtons")]} />
+        <EmailButtonsSettings
+          on={buttonsOn}
+          planName={names[lowestPlanWith("emailButtons")]}
+          personalCopy={isPersonalCopy()}
+        />
         {digestSettings}
       </>
     );
