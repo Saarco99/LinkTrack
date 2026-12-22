@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { encrypt } from "@/server/crypto/encryption";
 import { createKeyring } from "@/server/crypto/keyring";
@@ -21,6 +21,14 @@ test.afterAll(() => soundcloud.close());
 
 function shot(page: Page, name: string) {
   return page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
+}
+
+/** The box alone, without the phone's fixed bars on top of it. */
+function boxShot(box: Locator, name: string) {
+  return box.screenshot({
+    path: test.info().outputPath(`${name}.png`),
+    style: ".fixed, .sticky { visibility: hidden !important; }",
+  });
 }
 
 async function staysLocal(page: Page) {
@@ -138,7 +146,7 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
   await expect(box.getByRole("link", { name: "Privacy policy" })).toBeVisible();
   await box.scrollIntoViewIfNeeded();
   await shot(page, "1-connect-phone");
-  await box.screenshot({ path: test.info().outputPath("1-connect-phone-box.png") });
+  await boxShot(box, "1-connect-phone-box");
 
   await box.getByRole("button", { name: "Connect SoundCloud", exact: true }).click();
   await expect(page.getByText("SoundCloud is connected.", { exact: true })).toBeVisible();
@@ -162,7 +170,7 @@ test("an artist connects SoundCloud, sees what contacts did there, and disconnec
   await expect(box.getByRole("button", { name: "Check now" })).toBeDisabled();
   await expect(box.getByRole("img", { name: "SoundCloud" })).toBeVisible();
   await shot(page, "2-connected-phone");
-  await box.screenshot({ path: test.info().outputPath("2-connected-phone-box.png") });
+  await boxShot(box, "2-connected-phone-box");
   // It only ever read.
   expect(soundcloud.requests.filter((line) => !line.startsWith("GET "))).toEqual([
     "POST /oauth/token",
