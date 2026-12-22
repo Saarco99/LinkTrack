@@ -53,11 +53,16 @@ function escape(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 }
 
-// A dark fill with white words reads on light and dark backgrounds alike, so
-// mail apps that invert colours cannot hide the button.
+// LinkTrack's orange with near-black words: mid-bright, so it reads on white
+// and on dark mail backgrounds, and apps that flip colours in dark mode leave
+// it visible. The darker edge keeps its shape on white; dark mail apps that
+// read <style> get a brighter edge instead.
 const BUTTON_STYLE =
-  "display:inline-block;margin:6px 0;padding:12px 18px;background:#1f1f1f;color:#ffffff;" +
-  "border:1px solid #1f1f1f;border-radius:4px;font-weight:600;text-decoration:none";
+  "display:inline-block;margin:6px 0;padding:12px 20px;background:#ff7527;color:#170d08;" +
+  "border:1px solid #a63c0c;border-radius:8px;font-weight:700;letter-spacing:0.2px;" +
+  "text-decoration:none";
+const DARK_STYLE =
+  "@media (prefers-color-scheme: dark) { .lt-button { border-color:#ff8a40 !important; } }";
 const BODY_STYLE =
   "margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5";
 
@@ -68,7 +73,7 @@ function partHtml(part: EmailPart): string {
     case "link":
       return `<a href="${escape(part.url)}">${escape(part.url)}</a>`;
     case "button":
-      return `<a href="${escape(part.url)}" style="${BUTTON_STYLE}">${escape(part.label)}</a>`;
+      return `<a href="${escape(part.url)}" class="lt-button" style="${BUTTON_STYLE}">${escape(part.label)}</a>`;
   }
 }
 
@@ -80,6 +85,7 @@ export function emailHtml(lines: readonly EmailLine[]): string {
     '<html><head><meta charset="utf-8">',
     '<meta name="color-scheme" content="light dark">',
     '<meta name="supported-color-schemes" content="light dark">',
+    `<style>${DARK_STYLE}</style>`,
     `</head><body style="${BODY_STYLE}">`,
     content,
     "</body></html>",

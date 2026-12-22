@@ -86,7 +86,7 @@ function EmailPartView({ part }: { part: EmailPart }) {
     case "button":
       // Looks like the email's button; here it leads nowhere, like the masked link.
       return (
-        <span className="my-1.5 inline-block rounded border border-neutral-900 bg-neutral-900 px-4 py-3 font-semibold text-white">
+        <span className="my-1.5 inline-block rounded-lg border border-[#a63c0c] bg-[#ff7527] px-5 py-3 font-bold tracking-[0.2px] text-[#170d08]">
           {part.label}
         </span>
       );

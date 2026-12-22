@@ -84,4 +84,17 @@ describe("emailHtml", () => {
   it("works in light and dark mail apps", () => {
     expect(html).toContain('<meta name="color-scheme" content="light dark">');
   });
+
+  it("draws buttons in LinkTrack orange with dark words, readable on any background", () => {
+    const button = html.match(/<a href="[^"]*" class="lt-button" style="([^"]*)">/)?.[1] ?? "";
+    expect(button).toContain("background:#ff7527");
+    expect(button).toContain("color:#170d08");
+    expect(button).toContain("border:1px solid #a63c0c");
+  });
+
+  it("brightens the button edge in dark mail apps", () => {
+    expect(html).toMatch(
+      /@media \(prefers-color-scheme: dark\)\s*\{\s*\.lt-button \{[^}]*border-color:#ff8a40/,
+    );
+  });
 });
