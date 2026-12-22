@@ -14,6 +14,7 @@ import { sendNextEmail } from "@/server/services/sending";
 import { checkServerAlerts, readWebsite } from "@/server/services/server-alerts";
 import { makeStreamCopies, removeLeftoverEncodings } from "@/server/services/stream-copies";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
+import { switchDueReleases } from "@/server/services/release-day";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
   CONTACT_PICTURE_QUEUE,
@@ -63,6 +64,7 @@ import {
   FOLLOW_UP_DRAFT_SCHEDULE,
   runFollowUpDraftSweep,
 } from "./follow-ups";
+import { RELEASE_DAY_QUEUE, RELEASE_DAY_SCHEDULE, runReleaseDaySweep } from "./release-day";
 import { WEBSITE_CHECK_QUEUE, WEBSITE_CHECK_SCHEDULE } from "./website-check";
 
 export interface JobDeps {
@@ -102,6 +104,16 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     });
   });
   // `stately`: a slow run never has a second one beside it.
+  await boss.createQueue(RELEASE_DAY_QUEUE, { policy: "stately" });
+  await boss.schedule(RELEASE_DAY_QUEUE, RELEASE_DAY_SCHEDULE, {}, { tz: "UTC" });
+  await boss.work(RELEASE_DAY_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runReleaseDaySweep(job.data, {
+      switchDue: switchDueReleases,
+      now: () => new Date(),
+      logger: deps.logger.child({ job: RELEASE_DAY_QUEUE, jobId: job.id }),
+    });
+  });
   await boss.createQueue(CONTACT_PICTURE_QUEUE, { policy: "stately" });
   await boss.schedule(CONTACT_PICTURE_QUEUE, CONTACT_PICTURE_SCHEDULE, {});
   await boss.work(CONTACT_PICTURE_QUEUE, async ([job]) => {

@@ -1,0 +1,133 @@
+import { mkdirSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "./config";
+import { readListenLink, seedListenLinkForTrack } from "./support/listening";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+// Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
+
+test.skip(
+  !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
+  "needs the suite's isolated database to seed a track and read its store presses",
+);
+
+const PHONE = { width: 390, height: 844 };
+const BEATPORT = "https://www.beatport.com/track/night-drive/1";
+const SMART = "https://example.com/night-drive";
+/** Set to a folder to keep phone-width screenshots of the three screens. */
+const SHOTS = process.env.RELEASE_DAY_SCREENSHOTS;
+
+async function query<Row extends object>(sql: string, values: unknown[] = []): Promise<Row[]> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    return (await pool.query<Row>(sql, values)).rows;
+  } finally {
+    await pool.end();
+  }
+}
+
+/** The phone's screen as the person sees it; sticky bars would cover a full-page capture. */
+async function shot(page: import("@playwright/test").Page, name: string) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+test("an artist puts a track out on a phone and the recipient sees Out now", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize(PHONE);
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const [track] = await query<{ id: string }>(
+    "insert into track (workspace_id, title) values ($1, 'Night Drive') returning id",
+    [workspaceId],
+  );
+  if (!track) throw new Error("no track");
+  // A supporter: their visit played the track, so the thank-you draft has someone.
+  const { token, linkId } = await seedListenLinkForTrack(workspaceId, track.id, { plays: 1 });
+
+  await page.goto(`/tracks/${track.id}`);
+  await page.getByRole("link", { name: "Release day", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Release day" })).toBeVisible();
+
+  // Error state: an address that is not https is refused.
+  await page.getByLabel("Link 1").fill("http://example.com/night-drive");
+  await page.getByRole("button", { name: "Save release day" }).click();
+  await expect(page.getByText("Enter a full link that starts with https://.")).toBeVisible();
+
+  await page.getByLabel("Link 1").fill(BEATPORT);
+  await expect(page.getByLabel("Button name 1")).toHaveAttribute("placeholder", "Beatport");
+  await page.getByLabel("Link 2").fill(SMART);
+  await page.getByLabel("Button name 2").fill("Everywhere");
+  await page.getByLabel("Release date").evaluate((element) => element.scrollIntoView());
+  await shot(page, "release-day-form");
+  await page.getByRole("button", { name: "Save release day" }).click();
+
+  await expect(
+    page.getByText("It's out. The listening pages now show your store buttons."),
+  ).toBeVisible();
+  await expect(page.getByText("Your thank-you note is ready to review.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Not out yet" })).toBeVisible();
+
+  // Nothing was sent: the thank-you note waits as a draft.
+  const states = await query<{ state: string }>(
+    `select m.state from message m
+       join campaign_recipient r on r.id = m.campaign_recipient_id
+       join campaign c on c.id = r.campaign_id
+      where c.workspace_id = $1 and c.release_thanks`,
+    [workspaceId],
+  );
+  expect(states).toEqual([{ state: "draft" }]);
+
+  await page.goto("/dashboard");
+  await expect(
+    page.getByText("Night Drive is out today. Your thank-you note is ready to review."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Review the note" })).toBeVisible();
+  await page
+    .getByText("Night Drive is out today. Your thank-you note is ready to review.")
+    .evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await shot(page, "home-reminder");
+
+  // The recipient, on their own phone, without the artist's session.
+  const recipient = await browser.newContext({ viewport: PHONE });
+  await recipient.route("https://www.beatport.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<p>Beatport</p>" }),
+  );
+  const listener = await recipient.newPage();
+  await listener.goto(`/l/${token}`);
+  await expect(listener.getByRole("heading", { level: 1 })).toContainText("Night Drive");
+  await expect(listener.getByRole("heading", { name: "Out now" })).toBeVisible();
+  const beatport = listener.getByRole("link", { name: /^Beatport/ });
+  await expect(beatport).toHaveAttribute("href", BEATPORT);
+  await expect(listener.getByRole("link", { name: /^Everywhere/ })).toHaveAttribute("href", SMART);
+  // The private player and downloads are gone; the opt-out link stays.
+  await expect(listener.locator("audio, iframe")).toHaveCount(0);
+  await expect(listener.getByRole("link", { name: "Download" })).toHaveCount(0);
+  await expect(listener.getByRole("button", { name: "Send feedback" })).toHaveCount(0);
+  await expect(listener.getByRole("link", { name: "Do not contact me again" })).toBeVisible();
+  await expect(listener.getByText(/which store button you press/)).toBeVisible();
+  await shot(listener, "out-now");
+  expect(await listener.request.get(`/l/${token}/audio`).then((r) => r.status())).toBe(404);
+
+  await expect.poll(async () => (await readListenLink(linkId)).link?.sessions).toBe(1);
+  const opened = listener.context().waitForEvent("page");
+  await beatport.click();
+  await (await opened).close();
+  await expect
+    .poll(async () =>
+      query<{ store: string }>("select store from release_click where listen_link_id = $1", [
+        linkId,
+      ]),
+    )
+    .toEqual([{ store: "Beatport" }]);
+  // A press on a store button is never a play.
+  expect((await readListenLink(linkId)).link?.plays).toBe(1);
+  await recipient.close();
+
+  // The artist sees the press on the track page.
+  await page.goto(`/tracks/${track.id}`);
+  await expect(page.getByText("1 press")).toBeVisible();
+});

@@ -1,0 +1,195 @@
+import { z } from "zod";
+import type { TrackStatus } from "./tracks";
+
+/*
+ * Release day (maintainer design, 2026-12-22): the artist marks a track as
+ * out, today or ahead, with up to four public links. Pure rules only; the
+ * service in services/release-day.ts stores and switches.
+ */
+
+export const MAX_RELEASE_LINKS = 4;
+export const RELEASE_LABEL_MAX = 40;
+export const RELEASE_URL_MAX = 2000;
+
+/** Field names of the form, row by row: url1, label1, … url4, label4. */
+export const RELEASE_DAY_FIELDS = [
+  "releaseDate",
+  ...Array.from({ length: MAX_RELEASE_LINKS }, (_, index) => [
+    `url${index + 1}`,
+    `label${index + 1}`,
+  ]).flat(),
+] as const;
+
+/**
+ * Known stores and services, by the host their links use. A host matches
+ * itself and its subdomains, so `open.spotify.com` and `artist.bandcamp.com`
+ * are found, and `spotify.com.example.com` is not.
+ */
+const STORES: readonly (readonly [name: string, hosts: readonly string[]])[] = [
+  ["Spotify", ["spotify.com", "spotify.link"]],
+  ["Apple Music", ["music.apple.com", "itunes.apple.com"]],
+  ["Beatport", ["beatport.com"]],
+  ["Bandcamp", ["bandcamp.com"]],
+  ["SoundCloud", ["soundcloud.com", "on.soundcloud.com"]],
+  ["YouTube", ["youtube.com", "youtu.be"]],
+  ["Tidal", ["tidal.com"]],
+  ["Deezer", ["deezer.com", "deezer.page.link"]],
+  ["Traxsource", ["traxsource.com"]],
+  ["Juno Download", ["junodownload.com"]],
+];
+
+/** The store a public link points to, or null for any other address. */
+export function storeNameOf(url: string): string | null {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  const found = STORES.find(([, hosts]) =>
+    hosts.some((known) => host === known || host.endsWith(`.${known}`)),
+  );
+  return found ? found[0] : null;
+}
+
+/**
+ * A button's name: the artist's own, else the store's. Null means the
+ * page's word for "Listen", which the caller translates.
+ */
+export function releaseButtonName(link: { url: string; label: string | null }): string | null {
+  return link.label ?? storeNameOf(link.url);
+}
+
+/** What an "Out now" page posts when a store button is pressed. */
+export const releaseClickSchema = z.strictObject({
+  /** The signed session id the page received when it rendered. */
+  sid: z.string().max(200),
+  /** `document.visibilityState === "visible"` when the press was sent. */
+  visible: z.boolean(),
+  /** The button's place, from 1. */
+  store: z.number().int().min(1).max(MAX_RELEASE_LINKS),
+});
+export type ReleaseClick = z.infer<typeof releaseClickSchema>;
+
+export interface ReleaseLinkInput {
+  url: string;
+  /** Null: the button is named from the address (or "Listen"). */
+  label: string | null;
+}
+
+export interface ReleaseDayInput {
+  releaseDate: string;
+  links: ReleaseLinkInput[];
+}
+
+const optionalText = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim() ?? "";
+    return trimmed === "" ? undefined : trimmed;
+  });
+
+const httpsUrl = z.url({ protocol: /^https$/, hostname: z.regexes.domain });
+
+// Plain text on one line: the label is a button's only content.
+const PLAIN_LABEL = /^[^<>\u0000-\u001f\u007f]+$/;
+
+/**
+ * Validates the Release day form. Error codes go to the UI, which translates
+ * them. Rows left blank are skipped; the rows that are filled keep their
+ * order, which is the order of the buttons.
+ */
+export const releaseDayInputSchema = z
+  .looseObject({
+    releaseDate: optionalText,
+    ...Object.fromEntries(
+      RELEASE_DAY_FIELDS.filter((name) => name !== "releaseDate").map((name) => [
+        name,
+        optionalText,
+      ]),
+    ),
+  })
+  .transform((values, ctx): ReleaseDayInput => {
+    const read = (name: string) => (values as Record<string, string | undefined>)[name];
+    const releaseDate = read("releaseDate");
+    if (releaseDate === undefined) {
+      ctx.addIssue({ code: "custom", path: ["releaseDate"], message: "required" });
+    } else if (!z.iso.date().safeParse(releaseDate).success) {
+      ctx.addIssue({ code: "custom", path: ["releaseDate"], message: "invalidDate" });
+    }
+    const links: ReleaseLinkInput[] = [];
+    for (let row = 1; row <= MAX_RELEASE_LINKS; row++) {
+      const url = read(`url${row}`);
+      const label = read(`label${row}`);
+      if (url === undefined) {
+        if (label !== undefined) {
+          ctx.addIssue({ code: "custom", path: [`url${row}`], message: "required" });
+        }
+        continue;
+      }
+      if (url.length > RELEASE_URL_MAX) {
+        ctx.addIssue({ code: "custom", path: [`url${row}`], message: "tooLong" });
+      } else if (!httpsUrl.safeParse(url).success) {
+        ctx.addIssue({ code: "custom", path: [`url${row}`], message: "invalidUrl" });
+      }
+      if (label !== undefined && label.length > RELEASE_LABEL_MAX) {
+        ctx.addIssue({ code: "custom", path: [`label${row}`], message: "tooLong" });
+      } else if (label !== undefined && !PLAIN_LABEL.test(label)) {
+        ctx.addIssue({ code: "custom", path: [`label${row}`], message: "invalidLabel" });
+      }
+      links.push({ url, label: label ?? null });
+    }
+    if (links.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["url1"], message: "noLinks" });
+    }
+    return { releaseDate: releaseDate ?? "", links };
+  });
+
+/** The calendar date (YYYY-MM-DD) at `now` in the zone; UTC when the zone is unknown. */
+export function localDateIn(now: Date, timeZone: string): string {
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+  const parts = formatter.formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/** Whether the release date has begun in the artist's zone (a past date counts as out). */
+export function isOutBy(releaseDate: string, timeZone: string, now: Date): boolean {
+  return releaseDate <= localDateIn(now, timeZone);
+}
+
+/**
+ * Whether the scheduled switch should turn this track out now: release day
+ * was set ahead, the track is still Scheduled, and its date has begun in the
+ * artist's zone. A track scheduled through the details form alone never is.
+ */
+export function releaseIsDue(
+  track: {
+    status: TrackStatus;
+    releaseDaySetAt: Date | null;
+    releasedAt: Date | null;
+    releaseDate: string | null;
+  },
+  timeZone: string,
+  now: Date,
+): boolean {
+  return (
+    track.releaseDaySetAt !== null &&
+    track.releasedAt === null &&
+    track.status === "scheduled" &&
+    track.releaseDate !== null &&
+    isOutBy(track.releaseDate, timeZone, now)
+  );
+}

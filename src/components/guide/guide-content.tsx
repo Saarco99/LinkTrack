@@ -29,6 +29,7 @@ const SECTIONS = [
   "results",
   "heatMap",
   "support",
+  "releaseDay",
   "replies",
   "soundcloud",
   "leaks",

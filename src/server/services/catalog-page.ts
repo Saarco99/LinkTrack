@@ -19,6 +19,7 @@ import { beaconSchema } from "@/server/domain/listening/beacon";
 import type { WillPlay } from "@/server/domain/listening/feedback";
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName } from "@/server/domain/merge-fields";
+import { releaseButtonName } from "@/server/domain/release-day";
 import { withStreamCopy } from "@/server/domain/stream-copy";
 import { getCatalog } from "@/server/repositories/catalog";
 import {
@@ -38,6 +39,7 @@ import {
   listStreamAssets,
   listTracksWithDownloadAsset,
 } from "@/server/repositories/listen-links";
+import { listReleaseLinks } from "@/server/repositories/release-day";
 import { getTrackAudio, listTrackAudio } from "@/server/repositories/track-audio";
 import {
   catalogOnListenPage,
@@ -56,6 +58,7 @@ import {
   type BeaconResult,
   type DownloadStart,
   type ListenPlayer,
+  type OutNowLink,
 } from "./listening";
 import {
   sendDownloadFile,
@@ -80,6 +83,8 @@ import {
 
 export interface CatalogPageTrack extends CatalogPageTrackRow {
   player: ListenPlayer;
+  /** The public links of a track that is out, in button order; empty otherwise. */
+  releaseLinks: OutNowLink[];
   downloadState: CatalogDownloadState;
   downloadIsMarked: boolean;
   willPlay: WillPlay | null;
@@ -164,6 +169,23 @@ export async function loadCatalogPage(
     `/c/${token}/audio?${new URLSearchParams({ [TRACK_PARAM]: trackId })}`;
   const tracks = await Promise.all(
     content.tracks.map(async (track): Promise<CatalogPageTrack> => {
+      if (track.out) {
+        // Out (release day): its store buttons instead of the private player.
+        const links = await listReleaseLinks(link.workspaceId, track.trackId);
+        return {
+          ...track,
+          player: { kind: "none" },
+          releaseLinks: links.map((stored) => ({
+            store: stored.position,
+            label: releaseButtonName(stored),
+            url: stored.url,
+          })),
+          downloadState: "off",
+          downloadIsMarked: false,
+          willPlay: answers.get(track.trackId) ?? null,
+          isNew: fresh.has(track.trackId),
+        };
+      }
       const upload = uploads.get(track.trackId);
       const downloadState = catalogDownloadState(track.download, {
         hasFile: upload !== undefined || downloadAssets.has(track.trackId),
@@ -180,6 +202,7 @@ export async function loadCatalogPage(
               preload: "metadata",
             }
           : playerFor(audioSrc(track.trackId), streamAssets.get(track.trackId) ?? null),
+        releaseLinks: [],
         downloadState,
         downloadIsMarked:
           downloadState !== "off" &&
@@ -214,6 +237,18 @@ export async function acceptCatalogBeacon(input: {
   if (!link) return "ignored";
   const parsed = beaconSchema.safeParse(input.body);
   if (!parsed.success) return "ignored";
+  const beaconTrack = parsed.data.track
+    ? await getCatalogTrack(link.workspaceId, parsed.data.track)
+    : null;
+  // A track that is out has no player here: nothing about it can be a play.
+  const beacon = beaconTrack?.out
+    ? {
+        sid: parsed.data.sid,
+        visible: parsed.data.visible,
+        events: parsed.data.events.filter((event) => event === "page_view"),
+        listenedMs: 0,
+      }
+    : parsed.data;
   const claim = verifyListenSession(parsed.data.sid, link.id, now);
   if (!claim) return "ignored";
   const agent = classifyUserAgent(input.headers.get("user-agent"));
@@ -222,7 +257,7 @@ export async function acceptCatalogBeacon(input: {
   const ip = clientIpFrom(input.headers);
   const outcome = await recordCatalogBeacon(link.workspaceId, link.id, {
     claim,
-    beacon: parsed.data,
+    beacon,
     uaClass: agent.uaClass,
     ipHash: ip === null ? null : hashIp(ip, now),
     now,
@@ -247,7 +282,7 @@ export async function submitCatalogAnswer(input: {
   }
   const trackId = trackIdOf(input.trackId);
   const catalogTrack = trackId === null ? null : await getCatalogTrack(link.workspaceId, trackId);
-  if (!catalogTrack) return { ok: false, error: "unavailable" };
+  if (!catalogTrack || catalogTrack.out) return { ok: false, error: "unavailable" };
   const claim =
     input.signedSessionId === null
       ? null
@@ -270,6 +305,12 @@ async function linkAndTrack(token: string, track: unknown, now: Date) {
   return catalogTrack ? { link, catalogTrack } : null;
 }
 
+/** As linkAndTrack, for the sound and the files: a track that is out has none any more. */
+async function linkAndPrivateTrack(token: string, track: unknown, now: Date) {
+  const found = await linkAndTrack(token, track, now);
+  return found && !found.catalogTrack.out ? found : null;
+}
+
 /**
  * Logs the download, then hands out a short-lived address for the file
  * (CLAUDE.md §10), like the listening page. The person's marked copy is made
@@ -286,7 +327,7 @@ export async function startCatalogDownload(
   deps: MarkingDeps = {},
 ): Promise<DownloadStart> {
   const now = input.now ?? new Date();
-  const found = await linkAndTrack(input.token, input.track, now);
+  const found = await linkAndPrivateTrack(input.token, input.track, now);
   if (!found) return UNAVAILABLE;
   const { link, catalogTrack } = found;
   const answers = await listCatalogAnswers(link.workspaceId, link.id);
@@ -356,7 +397,7 @@ export async function streamCatalogDownloadFile(
   deps: MarkingDeps = {},
 ): Promise<Response> {
   const now = input.now ?? new Date();
-  const found = await linkAndTrack(input.token, input.track, now);
+  const found = await linkAndPrivateTrack(input.token, input.track, now);
   if (!found || found.catalogTrack.download === "off") return unavailableResponse();
   const { link, catalogTrack } = found;
   if (!verifyDownload({ linkId: link.id, trackId: catalogTrack.trackId }, input, now)) {
@@ -388,7 +429,7 @@ export async function streamCatalogAudio(
   },
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
-  const found = await linkAndTrack(input.token, input.track, input.now ?? new Date());
+  const found = await linkAndPrivateTrack(input.token, input.track, input.now ?? new Date());
   if (!found) return unavailableResponse();
   return streamTrackAudio(found.link.workspaceId, found.catalogTrack.trackId, input, fetchImpl);
 }

@@ -278,6 +278,8 @@ async function ContactTimeline({
         return t(item.kind);
       case "went_to_soundcloud":
         return t("wentToSoundCloud");
+      case "release_link":
+        return t("openedReleaseLink", { store: item.store });
       case "listen_depth":
         return item.depthPercent === 100
           ? t("listenedToEnd")

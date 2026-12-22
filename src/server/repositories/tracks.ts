@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { track, trackAsset } from "@/server/db/schema";
 import type { TrackInput, TrackStatus } from "@/server/domain/tracks";
@@ -32,6 +32,10 @@ export interface TrackDetails {
   notes: string | null;
   archivedAt: Date | null;
   isSample: boolean;
+  /** Release day was set: status and date belong to it (domain/release-day.ts). */
+  releaseDaySetAt: Date | null;
+  /** When the track's pages turned into "Out now" pages. */
+  releasedAt: Date | null;
 }
 
 /** Every column the form owns; blank fields clear the stored value. */
@@ -100,6 +104,8 @@ export async function getTrack(workspaceId: string, trackId: string): Promise<Tr
       notes: track.notes,
       archivedAt: track.archivedAt,
       isSample: track.isSample,
+      releaseDaySetAt: track.releaseDaySetAt,
+      releasedAt: track.releasedAt,
     })
     .from(track)
     .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
@@ -115,15 +121,24 @@ export async function createTrack(workspaceId: string, input: TrackInput): Promi
   return row;
 }
 
-/** False when the track does not exist in this workspace. */
+/**
+ * False when the track does not exist in this workspace. While release day
+ * is set, its status and release date are release day's, so the details
+ * form cannot turn an "Out now" page back or forward by accident.
+ */
 export async function updateTrack(
   workspaceId: string,
   trackId: string,
   input: TrackInput,
 ): Promise<boolean> {
+  const columns = columnsFrom(input);
   const updated = await db()
     .update(track)
-    .set(columnsFrom(input))
+    .set({
+      ...columns,
+      status: sql`case when ${track.releaseDaySetAt} is null then ${columns.status}::track_status else ${track.status} end`,
+      releaseDate: sql`case when ${track.releaseDaySetAt} is null then ${columns.releaseDate}::date else ${track.releaseDate} end`,
+    })
     // Sample rows are read-only: removing the sample data must never take real work with it.
     .where(
       and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), eq(track.isSample, false)),

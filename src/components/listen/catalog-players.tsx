@@ -16,6 +16,11 @@ export interface CatalogTrackItem extends ReleasePlayerTrack {
   badge: string | null;
   /** A line under the answer, such as why the download is not there yet. */
   note: string | null;
+  /**
+   * The public links of a track that is out (release day), shown instead of
+   * its player, answer and download; empty for a track that is not out.
+   */
+  storeLinks: { store: number; label: string | null; url: string }[];
 }
 
 type WillPlayAction = (state: WillPlayState, formData: FormData) => Promise<WillPlayState>;
@@ -118,36 +123,68 @@ function CatalogTrack({
           </span>
         ) : null}
       </div>
-      <TrackPlayer
-        player={track.player}
-        tracker={tracker.track(id)}
-        trackName={track.name}
-        highlight={track.highlight}
-        controls={controls}
-        onPlayingChange={(playing) => {
-          if (playing) players.started(id);
-        }}
-        artist={track.artist ?? artistName}
-        artworkUrl={track.artworkSrc}
-      />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <WillPlay
-          action={willPlayAction}
-          initial={track.willPlay}
-          disabled={disabled}
-          track={{ id, name: track.name }}
-        />
-        {track.canDownload ? (
-          <a
-            href={`${basePath}/download?${new URLSearchParams({ track: id, s: visit })}`}
-            aria-label={t("download", { track: track.name })}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            {t("downloadShort")}
-          </a>
-        ) : null}
-      </div>
-      {track.note ? <p className="text-sm text-muted-foreground">{track.note}</p> : null}
+      {track.storeLinks.length > 0 ? (
+        <OutNowLinks name={track.name} links={track.storeLinks} />
+      ) : (
+        <>
+          <TrackPlayer
+            player={track.player}
+            tracker={tracker.track(id)}
+            trackName={track.name}
+            highlight={track.highlight}
+            controls={controls}
+            onPlayingChange={(playing) => {
+              if (playing) players.started(id);
+            }}
+            artist={track.artist ?? artistName}
+            artworkUrl={track.artworkSrc}
+          />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <WillPlay
+              action={willPlayAction}
+              initial={track.willPlay}
+              disabled={disabled}
+              track={{ id, name: track.name }}
+            />
+            {track.canDownload ? (
+              <a
+                href={`${basePath}/download?${new URLSearchParams({ track: id, s: visit })}`}
+                aria-label={t("download", { track: track.name })}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("downloadShort")}
+              </a>
+            ) : null}
+          </div>
+          {track.note ? <p className="text-sm text-muted-foreground">{track.note}</p> : null}
+        </>
+      )}
     </li>
+  );
+}
+
+/** A track that is out: plain links to where it is, no store logo or script. */
+function OutNowLinks({ name, links }: { name: string; links: CatalogTrackItem["storeLinks"] }) {
+  const t = useTranslations("listen.outNow");
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="font-pixel text-sm text-primary">{t("banner")}</p>
+      <ul className="flex flex-wrap gap-2" aria-label={t("buttonsFor", { track: name })}>
+        {links.map((link) => (
+          <li key={link.store}>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {link.label ?? t("listen")}
+              <span className="sr-only"> {t("opensNewTab")}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

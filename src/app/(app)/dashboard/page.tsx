@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { io } from "next/cache";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { AddToHomeCard } from "@/components/add-to-home/add-to-home";
@@ -11,7 +12,12 @@ import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
-import { getHomeSummary, listLatestActivity } from "@/server/repositories/home";
+import {
+  getHomeSummary,
+  listLatestActivity,
+  listReleaseDayReminders,
+  type ReleaseDayReminder,
+} from "@/server/repositories/home";
 import { getSampleDataStatus } from "@/server/repositories/sample-data";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { SampleBadge } from "../sample-data/sample-badge";
@@ -28,16 +34,20 @@ export default async function HomePage() {
 
 async function Home() {
   const { user, membership } = await requireMember();
-  const [summary, profile, pictureId, activity, sampleData, marks, t, format] = await Promise.all([
-    getHomeSummary(membership.workspaceId),
-    getArtistProfile(membership.workspaceId),
-    getArtistPictureId(membership.workspaceId),
-    listLatestActivity(membership.workspaceId),
-    getSampleDataStatus(membership.workspaceId),
-    marksAreOn(),
-    getTranslations("dashboard"),
-    getFormatter(),
-  ]);
+  // Release day reminders depend on today's date in the artist's zone.
+  await io();
+  const [summary, profile, pictureId, activity, sampleData, marks, t, format, releaseDay] =
+    await Promise.all([
+      getHomeSummary(membership.workspaceId),
+      getArtistProfile(membership.workspaceId),
+      getArtistPictureId(membership.workspaceId),
+      listLatestActivity(membership.workspaceId),
+      getSampleDataStatus(membership.workspaceId),
+      marksAreOn(),
+      getTranslations("dashboard"),
+      getFormatter(),
+      listReleaseDayReminders(membership.workspaceId, new Date()),
+    ]);
   // The artist name from the profile is the one the artist chose to be called.
   const name = profile?.displayName ?? user.name;
 
@@ -188,6 +198,10 @@ async function Home() {
         </section>
       ) : null}
 
+      {releaseDay.map((reminder) => (
+        <ReleaseDayCard key={reminder.trackId} reminder={reminder} />
+      ))}
+
       <AddToHomeCard />
 
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -299,5 +313,41 @@ function LedMeter({ value, max }: { value: number; max: number }) {
         />
       ))}
     </div>
+  );
+}
+
+/** "Night Drive is out today" or "comes out today": a pointer, never a send. */
+async function ReleaseDayCard({ reminder }: { reminder: ReleaseDayReminder }) {
+  const t = await getTranslations("dashboard.releaseDay");
+  const id = `release-day-${reminder.trackId}`;
+  const [text, href, action] =
+    reminder.kind === "set_up"
+      ? [
+          t("setUp", { track: reminder.title }),
+          `/tracks/${reminder.trackId}/release-day`,
+          t("setUpAction"),
+        ]
+      : reminder.thanksCampaignId
+        ? [
+            t("outWithThanks", { track: reminder.title }),
+            `/campaigns/${reminder.thanksCampaignId}`,
+            t("review"),
+          ]
+        : [t("out", { track: reminder.title }), `/tracks/${reminder.trackId}`, t("openTrack")];
+  return (
+    <section
+      aria-labelledby={id}
+      className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-primary bg-card p-4"
+    >
+      <div className="min-w-0">
+        <h2 id={id} className="font-pixel text-lg">
+          {t("heading")}
+        </h2>
+        <p className="text-sm text-muted-foreground">{text}</p>
+      </div>
+      <Link href={href} className={buttonVariants()}>
+        {action}
+      </Link>
+    </section>
   );
 }

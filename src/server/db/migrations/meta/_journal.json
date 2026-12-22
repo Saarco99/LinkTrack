@@ -351,6 +351,13 @@
       "when": 1797930091963,
       "tag": "0049_artist_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797967897686,
+      "tag": "0050_release_day",
+      "breakpoints": true
     }
   ]
 }

@@ -187,6 +187,9 @@ async function insertOldRows() {
   });
 }
 
+/** Added columns that start with a value other than null. */
+const ADDED_DEFAULTS: Record<string, unknown> = { release_thanks: false };
+
 let before: Snapshot;
 let after: Snapshot;
 
@@ -215,10 +218,15 @@ describe("campaigns from before releases, after the migration", () => {
       for (const [index, row] of old.entries()) expect(now[index]).toMatchObject(row);
       const columns = Object.keys(now[0] ?? {}).filter((name) => !(name in (old[0] ?? {})));
       if (columns.length > 0) added[table] = columns;
-      for (const row of now) for (const name of columns) expect(row[name]).toBeNull();
+      for (const row of now) {
+        for (const name of columns) expect(row[name], name).toBe(ADDED_DEFAULTS[name] ?? null);
+      }
     }
     expect(added).toEqual({
-      campaign: ["release_id"],
+      // From 0050: tracks from before release day have none set, and old
+      // campaigns are not thank-you drafts.
+      track: ["release_day_set_at", "released_at"],
+      campaign: ["release_id", "release_thanks"],
       listen_event: ["track_id"],
       feedback: ["favorite_track_id"],
       // From 0036: marks made before short marks keep theirs and get none.

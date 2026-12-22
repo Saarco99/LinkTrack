@@ -47,6 +47,7 @@ export function TrackForm({
   mode,
   formRef,
   soundcloudUrl,
+  releaseDaySet = false,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: TrackFormValues;
@@ -54,6 +55,8 @@ export function TrackForm({
   formRef?: Ref<HTMLFormElement>;
   /** Saved as the track's stream link when the track is created. */
   soundcloudUrl?: string;
+  /** Release day owns the status and date: they show here but change there. */
+  releaseDaySet?: boolean;
 }) {
   const t = useTranslations();
   const errorText = useErrorText();
@@ -92,6 +95,8 @@ export function TrackForm({
         />
         <SelectField
           {...field("status")}
+          disabled={releaseDaySet}
+          hint={releaseDaySet ? label("setOnReleaseDay") : undefined}
           label={label("status")}
           options={TRACK_STATUSES.map((status) => ({
             value: status,
@@ -101,7 +106,8 @@ export function TrackForm({
         <FormField
           {...field("releaseDate")}
           label={label("releaseDate")}
-          hint={label("releaseDateHint")}
+          hint={label(releaseDaySet ? "setOnReleaseDay" : "releaseDateHint")}
+          disabled={releaseDaySet}
           type="date"
         />
         <FormField {...field("bpm")} label={label("bpm")} inputMode="numeric" maxLength={3} />

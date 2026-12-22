@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -14,8 +14,11 @@ import {
   release,
   reply,
   track,
+  workspace,
 } from "@/server/db/schema";
+import { localDateIn } from "@/server/domain/release-day";
 import { isFirstPlayOfVisit } from "./first-play";
+import { findThanksCampaign } from "./release-day";
 import { messageInSample, notSampleMessage } from "./sample-data";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
@@ -397,4 +400,64 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
   ]
     .sort((a, b) => b.happenedAt.getTime() - a.happenedAt.getTime())
     .slice(0, 5);
+}
+
+export type ReleaseDayReminder =
+  | {
+      kind: "out_today";
+      trackId: string;
+      title: string;
+      /** The thank-you draft waiting for review; null when there is none to review. */
+      thanksCampaignId: string | null;
+    }
+  | { kind: "set_up"; trackId: string; title: string };
+
+/**
+ * Release day on Home (design call 2), on the release date in the artist's
+ * zone: a track that turned out ("Your thank-you note is ready to review"),
+ * or one whose date is today without release day ("Set up release day?").
+ * Neither sends anything.
+ */
+export async function listReleaseDayReminders(
+  workspaceId: string,
+  now: Date,
+): Promise<ReleaseDayReminder[]> {
+  const database = db();
+  const [settings] = await database
+    .select({ timeZone: workspace.timezone })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId));
+  const today = localDateIn(now, settings?.timeZone ?? "UTC");
+  const rows = await database
+    .select({
+      trackId: track.id,
+      title: track.title,
+      releaseDaySetAt: track.releaseDaySetAt,
+      releasedAt: track.releasedAt,
+    })
+    .from(track)
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        isNull(track.archivedAt),
+        eq(track.isSample, false),
+        eq(track.releaseDate, today),
+      ),
+    )
+    .orderBy(asc(track.title));
+  const reminders: ReleaseDayReminder[] = [];
+  for (const row of rows) {
+    if (row.releaseDaySetAt === null) {
+      reminders.push({ kind: "set_up", trackId: row.trackId, title: row.title });
+    } else if (row.releasedAt !== null) {
+      const thanks = await findThanksCampaign(database, workspaceId, row.trackId);
+      reminders.push({
+        kind: "out_today",
+        trackId: row.trackId,
+        title: row.title,
+        thanksCampaignId: thanks?.status === "draft" ? thanks.id : null,
+      });
+    }
+  }
+  return reminders;
 }

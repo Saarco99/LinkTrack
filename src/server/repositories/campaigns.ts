@@ -843,19 +843,23 @@ export async function addRecipients(
  * Adds contacts as recipients, each on the channels the artist ticked (null:
  * the contact's default channel), each with a draft message rendered from the
  * shared template when there is one. The rules are checked again here: ids
- * come from the browser.
+ * come from the browser. Release day adds its thank-you recipients through
+ * here too, as the system (no user) and inside its own transaction, so the
+ * same opt-out and address rules hold for them.
  */
 export async function addRecipientChannels(
   workspaceId: string,
   campaignId: string,
   picks: readonly { contactId: string; channel: RecipientChannel | null }[],
-  actorUserId: string,
+  actorUserId: string | null,
+  options: { tx?: Executor; actorKind?: "user" | "system" } = {},
 ): Promise<{ added: number; skipped: number }> {
   const unique = [
     ...new Map(picks.map((pick) => [`${pick.contactId}:${pick.channel}`, pick])).values(),
   ];
   if (unique.length === 0) return { added: 0, skipped: 0 };
-  return db().transaction(async (tx) => {
+  const actorKind = options.actorKind ?? "user";
+  const run = async (tx: Executor) => {
     const [campaignRow] = await tx
       .select({
         trackId: campaign.trackId,
@@ -934,7 +938,7 @@ export async function addRecipientChannels(
         })
         .returning({ id: message.id });
       if (!created) throw new Error("message insert returned no row");
-      const record = creationRecord("user");
+      const record = creationRecord(actorKind);
       await tx.insert(messageTransition).values({
         workspaceId,
         messageId: created.id,
@@ -947,7 +951,8 @@ export async function addRecipientChannels(
       added += 1;
     }
     return { added, skipped: unique.length - added };
-  });
+  };
+  return options.tx ? run(options.tx) : db().transaction(run);
 }
 
 export async function listCampaignRecipients(

@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import {
+  isOutBy,
+  localDateIn,
+  MAX_RELEASE_LINKS,
+  releaseDayInputSchema,
+  releaseIsDue,
+  storeNameOf,
+} from "./release-day";
+
+describe("storeNameOf", () => {
+  it.each([
+    ["https://open.spotify.com/track/abc", "Spotify"],
+    ["https://spotify.com/album/abc", "Spotify"],
+    ["https://music.apple.com/us/album/night-drive/1", "Apple Music"],
+    ["https://www.beatport.com/track/night-drive/1", "Beatport"],
+    ["https://novalights.bandcamp.com/track/night-drive", "Bandcamp"],
+    ["https://soundcloud.com/nova-lights/night-drive", "SoundCloud"],
+    ["https://www.youtube.com/watch?v=abc", "YouTube"],
+    ["https://youtu.be/abc", "YouTube"],
+    ["https://music.youtube.com/watch?v=abc", "YouTube"],
+    ["https://tidal.com/browse/track/1", "Tidal"],
+    ["https://listen.tidal.com/track/1", "Tidal"],
+    ["https://www.deezer.com/track/1", "Deezer"],
+    ["https://www.traxsource.com/track/1/night-drive", "Traxsource"],
+    ["https://www.junodownload.com/products/night-drive/1", "Juno Download"],
+  ])("names %s as %s", (url, name) => {
+    expect(storeNameOf(url)).toBe(name);
+  });
+
+  it("gives no name to any other address", () => {
+    expect(storeNameOf("https://example.com/night-drive")).toBeNull();
+    // A store's name inside another host is not that store.
+    expect(storeNameOf("https://spotify.com.example.com/x")).toBeNull();
+    expect(storeNameOf("https://notspotify.com/x")).toBeNull();
+    expect(storeNameOf("not a url")).toBeNull();
+  });
+});
+
+function form(values: Record<string, string>) {
+  return releaseDayInputSchema.safeParse(values);
+}
+
+describe("releaseDayInputSchema", () => {
+  it("keeps the filled rows in their order, with blank labels as null", () => {
+    const parsed = form({
+      releaseDate: "2026-12-24",
+      url1: "https://www.beatport.com/track/night-drive/1",
+      label1: "",
+      url3: " https://example.com/smart ",
+      label3: " Everywhere ",
+    });
+    expect(parsed.success && parsed.data).toEqual({
+      releaseDate: "2026-12-24",
+      links: [
+        { url: "https://www.beatport.com/track/night-drive/1", label: null },
+        { url: "https://example.com/smart", label: "Everywhere" },
+      ],
+    });
+  });
+
+  it("needs at least one link", () => {
+    const parsed = form({ releaseDate: "2026-12-24" });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.message)).toContain("noLinks");
+  });
+
+  it("takes https only", () => {
+    const parsed = form({ releaseDate: "2026-12-24", url1: "http://example.com/x" });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]).toMatchObject({ path: ["url1"], message: "invalidUrl" });
+  });
+
+  it("refuses a label that is too long or not plain text", () => {
+    const long = form({
+      releaseDate: "2026-12-24",
+      url1: "https://example.com/x",
+      label1: "x".repeat(41),
+    });
+    expect(long.error?.issues[0]).toMatchObject({ path: ["label1"], message: "tooLong" });
+    const html = form({
+      releaseDate: "2026-12-24",
+      url1: "https://example.com/x",
+      label1: "<b>Buy</b>",
+    });
+    expect(html.error?.issues[0]).toMatchObject({ path: ["label1"], message: "invalidLabel" });
+  });
+
+  it("refuses a label without an address", () => {
+    const parsed = form({ releaseDate: "2026-12-24", label2: "Spotify", url1: "https://x.com" });
+    expect(parsed.error?.issues[0]).toMatchObject({ path: ["url2"], message: "required" });
+  });
+
+  it("refuses a missing or impossible date", () => {
+    expect(form({ url1: "https://example.com" }).error?.issues[0]).toMatchObject({
+      path: ["releaseDate"],
+      message: "required",
+    });
+    expect(
+      form({ releaseDate: "2026-02-30", url1: "https://example.com" }).error?.issues[0],
+    ).toMatchObject({ path: ["releaseDate"], message: "invalidDate" });
+  });
+
+  it("has room for four links", () => {
+    expect(MAX_RELEASE_LINKS).toBe(4);
+    const values: Record<string, string> = { releaseDate: "2026-12-24" };
+    for (let row = 1; row <= 5; row++) values[`url${row}`] = `https://example.com/${row}`;
+    // A fifth field is not part of the form, so it is simply not read.
+    const parsed = form(values);
+    expect(parsed.success && parsed.data.links).toHaveLength(4);
+  });
+});
+
+describe("localDateIn", () => {
+  const lateEvening = new Date("2026-12-22T23:30:00Z");
+
+  it("is the calendar date in the zone", () => {
+    expect(localDateIn(lateEvening, "Europe/Berlin")).toBe("2026-12-23");
+    expect(localDateIn(lateEvening, "America/New_York")).toBe("2026-12-22");
+  });
+
+  it("falls back to UTC for a zone the runtime does not know", () => {
+    expect(localDateIn(lateEvening, "Not/AZone")).toBe("2026-12-22");
+  });
+});
+
+describe("isOutBy", () => {
+  it("is true from the start of the date in the zone", () => {
+    expect(isOutBy("2026-12-23", "Europe/Berlin", new Date("2026-12-22T22:59:59Z"))).toBe(false);
+    expect(isOutBy("2026-12-23", "Europe/Berlin", new Date("2026-12-22T23:00:00Z"))).toBe(true);
+    expect(isOutBy("2026-12-01", "Europe/Berlin", new Date("2026-12-22T12:00:00Z"))).toBe(true);
+  });
+});
+
+describe("releaseIsDue", () => {
+  const midnightBerlin = new Date("2026-12-22T23:00:00Z");
+  const scheduled = {
+    status: "scheduled" as const,
+    releaseDaySetAt: new Date("2026-12-20T10:00:00Z"),
+    releasedAt: null,
+    releaseDate: "2026-12-23",
+  };
+
+  it("is due at the start of the release date in the artist's zone", () => {
+    expect(releaseIsDue(scheduled, "Europe/Berlin", midnightBerlin)).toBe(true);
+    expect(
+      releaseIsDue(scheduled, "Europe/Berlin", new Date(midnightBerlin.getTime() - 1000)),
+    ).toBe(false);
+  });
+
+  it("is never due without release day, for another status, or once out", () => {
+    expect(
+      releaseIsDue({ ...scheduled, releaseDaySetAt: null }, "Europe/Berlin", midnightBerlin),
+    ).toBe(false);
+    expect(
+      releaseIsDue({ ...scheduled, status: "unreleased" }, "Europe/Berlin", midnightBerlin),
+    ).toBe(false);
+    expect(
+      releaseIsDue({ ...scheduled, releasedAt: midnightBerlin }, "Europe/Berlin", midnightBerlin),
+    ).toBe(false);
+    expect(releaseIsDue({ ...scheduled, releaseDate: null }, "Europe/Berlin", midnightBerlin)).toBe(
+      false,
+    );
+  });
+});
