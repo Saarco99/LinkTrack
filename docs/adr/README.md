@@ -8,7 +8,7 @@ An ADR records a decision that is hard to reverse: the stack, the data model, th
 | [0002](0002-tracking-approach.md) | Tracking approach | Accepted |
 | [0003](0003-data-model.md) | Data model for the email MVP | Proposed |
 | [0004](0004-license-fsl.md) | License under FSL-1.1-ALv2 | Accepted |
-| [0005](0005-personal-copies-and-hosted-licence.md) | Personal copies and the hosted licence | Proposed |
+| [0005](0005-personal-copies-and-hosted-licence.md) | Personal copies and the hosted licence | Accepted |
 
 ## Writing a new ADR
 

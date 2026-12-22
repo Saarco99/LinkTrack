@@ -1,6 +1,6 @@
 # ADR-0005: Personal copies and the hosted licence
 
-- **Status:** Proposed (maintainer approved the design, 2026-12-22)
+- **Status:** Accepted (maintainer decision, 2026-12-22) (maintainer approved the design, 2026-12-22)
 - **Date:** 2026-12-22
 - **Deciders:** maintainer
 
