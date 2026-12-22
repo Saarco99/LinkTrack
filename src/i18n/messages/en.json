@@ -4188,7 +4188,7 @@
     },
     "coverage": {
       "tip": "Matches only work for contacts whose SoundCloud profile link is saved in LinkTrack.",
-      "count": "{withProfile} of your {total, plural, one {# contact has} other {# contacts have}} a SoundCloud profile saved.",
+      "count": "{total, plural, one {{withProfile, plural, =0 {Your only contact has no SoundCloud profile saved.} other {Your only contact has a SoundCloud profile saved.}}} other {{withProfile, plural, =0 {None of your {total, number} contacts has a SoundCloud profile saved.} one {# of your {total, number} contacts has a SoundCloud profile saved.} other {# of your {total, number} contacts have a SoundCloud profile saved.}}}}",
       "none": "You have no contacts yet.",
       "link": "Add profile links in Contacts"
     },
