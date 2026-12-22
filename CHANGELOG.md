@@ -31,6 +31,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **SoundCloud box wording.** With one contact, the box under Account, Profile read "1 of your 1 contact has a SoundCloud profile saved." It now says "Your only contact has a SoundCloud profile saved." (or has none), and with more contacts the verb follows the number that has one: "1 of your 3 contacts has…", "2 of your 3 contacts have…", "None of your 3 contacts has…".
 - **The test licence key works only in test builds.** Before, a copy whose `APP_URL` was `http://localhost` accepted licences signed with the test key, whose private half is public, so a copy kept on localhost behind a proxy could unlock everything by settings alone. Now the test key also needs a build made for the tests (`LINKTRACK_TEST_BUILD=1` when running `next build`, fixed into the build). The Docker image and `pnpm build` make normal builds, and setting the flag when starting one changes nothing (ADR 0005).
 
+### Security
+
+- **No old esbuild through drizzle-kit.** drizzle-kit 0.31 brought in esbuild 0.18 through `@esbuild-kit/core-utils`, which GitHub flags for its development server (GHSA-67mh-4wv8-2f99). LinkTrack never ran that server, but a pnpm override in `pnpm-workspace.yaml` now gives that package esbuild 0.25 until a stable drizzle-kit drops it.
+
 ## [1.0.0] - 2026-12-22
 
 First public release. LinkTrack sends unreleased tracks privately to hand-picked DJs, producers and labels, and shows who listened: a private listening page per recipient, email sending with approval first, assisted SoundCloud and Trackstack queues, play and feedback tracking, marked downloads that show whose copy leaked, and one-command self-hosting with Docker. The hosted version is at [linktrack.app](https://linktrack.app). The entries below describe the work that led up to this release.

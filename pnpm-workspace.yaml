@@ -6,3 +6,8 @@ allowBuilds:
   sharp: false # next/image optimization, not used
   unrs-resolver: false # eslint import resolver works without its native build
   esbuild: false # the platform binary ships as an optional dependency; no postinstall needed
+
+# drizzle-kit 0.31 still loads @esbuild-kit/core-utils, which pins esbuild
+# 0.18 (GHSA-67mh-4wv8-2f99). Drop this once drizzle-kit 1.0 is stable.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0
