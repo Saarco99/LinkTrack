@@ -25,6 +25,7 @@ import {
   findCatalogLinkByTokenHash,
   getCatalog,
   getCatalogContactFacts,
+  getContactOfListenLink,
   listCatalogLinksOf,
   saveCatalog,
   storeCatalogToken,
@@ -222,6 +223,29 @@ export async function catalogLinesFor(
     if (goes) lines.set(contactId, line);
   }
   return lines;
+}
+
+/**
+ * Whether a listening page shows "Hear more of my music". The same rule as
+ * the line in emails, for the person the link went to; makes no address.
+ */
+export async function catalogOnListenPage(
+  link: { id: string; workspaceId: string },
+  options: CatalogOptions = {},
+): Promise<boolean> {
+  const contactId = await getContactOfListenLink(link.workspaceId, link.id);
+  if (contactId === null) return false;
+  return (await catalogLinesFor(link.workspaceId, [contactId], options)).has(contactId);
+}
+
+/** Where "Hear more of my music" leads: that person's catalog, or null. Never log it. */
+export async function catalogUrlForListenLink(
+  link: { id: string; workspaceId: string },
+  options: CatalogOptions = {},
+): Promise<string | null> {
+  const contactId = await getContactOfListenLink(link.workspaceId, link.id);
+  if (contactId === null) return null;
+  return (await catalogLinkForDelivery(link.workspaceId, contactId, options))?.url ?? null;
 }
 
 /** "Turn off for this person": their page closes until it is turned on again. */

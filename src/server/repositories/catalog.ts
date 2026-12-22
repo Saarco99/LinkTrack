@@ -1,7 +1,15 @@
 import "server-only";
 import { and, arrayOverlaps, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { catalog, catalogLink, catalogTrack, contact, track } from "@/server/db/schema";
+import {
+  campaignRecipient,
+  catalog,
+  catalogLink,
+  catalogTrack,
+  contact,
+  listenLink,
+  track,
+} from "@/server/db/schema";
 import {
   catalogWordsSchema,
   type AudienceChoice,
@@ -178,7 +186,9 @@ const linkColumns = {
 };
 
 /** Any workspace: the token is the only key a visitor has. */
-export async function findCatalogLinkByTokenHash(tokenHash: string): Promise<CatalogLinkRow | null> {
+export async function findCatalogLinkByTokenHash(
+  tokenHash: string,
+): Promise<CatalogLinkRow | null> {
   const [row] = await db()
     .select(linkColumns)
     .from(catalogLink)
@@ -268,7 +278,9 @@ export async function getCatalogContactFacts(
       isArchived: sql<boolean>`${contact.archivedAt} is not null`,
     })
     .from(contact)
-    .where(and(eq(contact.workspaceId, workspaceId), inArray(contact.id, [...new Set(contactIds)])));
+    .where(
+      and(eq(contact.workspaceId, workspaceId), inArray(contact.id, [...new Set(contactIds)])),
+    );
   return new Map(rows.map(({ id, ...facts }) => [id, facts]));
 }
 
@@ -312,4 +324,23 @@ export async function countCatalogAudience(
         );
   const [row] = await db().select({ count: count() }).from(contact).where(chosen);
   return row?.count ?? 0;
+}
+
+/** The contact a listening link was sent to; null once the contact is erased. */
+export async function getContactOfListenLink(
+  workspaceId: string,
+  listenLinkId: string,
+): Promise<string | null> {
+  const [row] = await db()
+    .select({ contactId: campaignRecipient.contactId })
+    .from(listenLink)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+        eq(campaignRecipient.id, listenLink.campaignRecipientId),
+      ),
+    )
+    .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)));
+  return row?.contactId ?? null;
 }

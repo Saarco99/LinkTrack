@@ -46,7 +46,13 @@ async function catalogFixture(downloads: CatalogDownload[] = ["on", "after_answe
     .from(catalogLink)
     .where(eq(catalogLink.contactId, first.contactId));
   if (!link) throw new Error("expected a catalog row");
-  return { workspaceId: first.workspaceId, contactId: first.contactId, tracks, token, linkId: link.id };
+  return {
+    workspaceId: first.workspaceId,
+    contactId: first.contactId,
+    tracks,
+    token,
+    linkId: link.id,
+  };
 }
 
 function visit(fixture: { token: string; linkId: string }) {
@@ -74,7 +80,10 @@ async function linkTotals(linkId: string) {
 describe("loadCatalogPage", () => {
   it("lists the catalog's tracks in order, with the person's first name", async () => {
     const fixture = await catalogFixture();
-    const page = await loadCatalogPage(fixture.token, browserHeaders(), { now: RENDERED, deps: noMarks });
+    const page = await loadCatalogPage(fixture.token, browserHeaders(), {
+      now: RENDERED,
+      deps: noMarks,
+    });
     expect(page?.firstName).toBe("Avery");
     expect(page?.words.heading).toBe("More from Nova Lights");
     expect(page?.tracks.map((track) => track.trackId)).toEqual(fixture.tracks);
@@ -96,7 +105,10 @@ describe("loadCatalogPage", () => {
       .update(catalogTrack)
       .set({ addedAt: at(-3600) })
       .where(eq(catalogTrack.trackId, fixture.tracks[0]!));
-    const page = await loadCatalogPage(fixture.token, browserHeaders(), { now: RENDERED, deps: noMarks });
+    const page = await loadCatalogPage(fixture.token, browserHeaders(), {
+      now: RENDERED,
+      deps: noMarks,
+    });
     expect(page?.tracks.map((track) => track.isNew)).toEqual([false, true]);
   });
 
@@ -163,7 +175,13 @@ describe("catalog downloads", () => {
     const page = visit(fixture);
     await page.send({ events: ["page_view"] }, 1);
     const before = await startCatalogDownload(
-      { token: fixture.token, track: fixture.tracks[1]!, signedSessionId: page.sid, headers: browserHeaders(), now: at(5) },
+      {
+        token: fixture.token,
+        track: fixture.tracks[1]!,
+        signedSessionId: page.sid,
+        headers: browserHeaders(),
+        now: at(5),
+      },
       noMarks,
     );
     expect(before).toEqual({ ok: false, reason: "unavailable" });
@@ -178,11 +196,18 @@ describe("catalog downloads", () => {
       }),
     ).toEqual({ ok: true });
     const after = await startCatalogDownload(
-      { token: fixture.token, track: fixture.tracks[1]!, signedSessionId: page.sid, headers: browserHeaders(), now: at(6) },
+      {
+        token: fixture.token,
+        track: fixture.tracks[1]!,
+        signedSessionId: page.sid,
+        headers: browserHeaders(),
+        now: at(6),
+      },
       noMarks,
     );
     expect(after).toMatchObject({ ok: true, counted: true });
-    if (after.ok) expect(after.location).toMatch(new RegExp(`^/c/${fixture.token}/download/file\\?`));
+    if (after.ok)
+      expect(after.location).toMatch(new RegExp(`^/c/${fixture.token}/download/file\\?`));
   });
 
   it("refuses a track whose downloads are off", async () => {
@@ -191,7 +216,13 @@ describe("catalog downloads", () => {
     await page.send({ events: ["page_view"] }, 1);
     expect(
       await startCatalogDownload(
-        { token: fixture.token, track: fixture.tracks[0]!, signedSessionId: page.sid, headers: browserHeaders(), now: at(5) },
+        {
+          token: fixture.token,
+          track: fixture.tracks[0]!,
+          signedSessionId: page.sid,
+          headers: browserHeaders(),
+          now: at(5),
+        },
         noMarks,
       ),
     ).toEqual({ ok: false, reason: "unavailable" });

@@ -1,15 +1,19 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createContact, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import { createListenFixture } from "@tests/integration/listening-fixtures";
 import { db } from "@/server/db/client";
 import { contact } from "@/server/db/schema";
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCatalog } from "@/server/repositories/catalog";
+import { optOutByCatalogToken } from "./opt-out";
 import { recordOptOut } from "./suppression";
 import {
   catalogLinkForDelivery,
   catalogLinesFor,
+  catalogOnListenPage,
+  catalogUrlForListenLink,
   newCatalogLink,
   openCatalogLink,
   saveCatalogSettings,
@@ -24,11 +28,17 @@ const plans = { plansOn: true };
 async function proWorkspace(): Promise<{ workspaceId: string; tracks: string[] }> {
   const workspaceId = await createWorkspace("Nova Lights");
   await grantPlan({ workspaceId, plan: "pro", endsAt: null, note: "test", grantedBy: null });
-  const tracks = [await createTrack(workspaceId, "Night Drive"), await createTrack(workspaceId, "Harbour Lights")];
+  const tracks = [
+    await createTrack(workspaceId, "Night Drive"),
+    await createTrack(workspaceId, "Harbour Lights"),
+  ];
   return { workspaceId, tracks };
 }
 
-function settings(tracks: string[], change: Partial<CatalogSettingsInput> = {}): CatalogSettingsInput {
+function settings(
+  tracks: string[],
+  change: Partial<CatalogSettingsInput> = {},
+): CatalogSettingsInput {
   return {
     inEmails: true,
     audience: "everyone",
@@ -106,7 +116,7 @@ describe("the catalog link", () => {
   });
 
   it("closes for do-not-contact and archived contacts", async () => {
-    const { workspaceId, contactId, token } = await readyCatalog();
+    const { contactId, token } = await readyCatalog();
     await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, contactId));
     expect(await openCatalogLink(token, plans)).toBeNull();
     await db()
@@ -176,7 +186,10 @@ describe("who gets the link in emails", () => {
       plans,
     );
     const onList = await createContact(workspaceId);
-    await db().update(contact).set({ tags: ["Radio"] }).where(eq(contact.id, onList));
+    await db()
+      .update(contact)
+      .set({ tags: ["Radio"] })
+      .where(eq(contact.id, onList));
     const withTier = await createContact(workspaceId);
     await db().update(contact).set({ tier: "A" }).where(eq(contact.id, withTier));
     const other = await createContact(workspaceId);
@@ -188,5 +201,43 @@ describe("who gets the link in emails", () => {
       ]),
     );
     expect(await catalogLinkForDelivery(workspaceId, other, plans)).toBeNull();
+  });
+});
+
+describe("the catalog from a listening page", () => {
+  async function listenerWithCatalog() {
+    const { workspaceId, tracks } = await proWorkspace();
+    expect(await saveCatalogSettings(workspaceId, settings(tracks), plans)).toEqual({ ok: true });
+    const fixture = await createListenFixture({ workspaceId });
+    return { workspaceId, fixture, link: { id: fixture.linkId, workspaceId } };
+  }
+
+  it("opens the catalog of the person the listening link went to", async () => {
+    const { fixture, link } = await listenerWithCatalog();
+    expect(await catalogOnListenPage(link, plans)).toBe(true);
+    const url = await catalogUrlForListenLink(link, plans);
+    expect(url).toMatch(/\/c\/[A-Za-z0-9_-]{22}$/);
+    const opened = await openCatalogLink(url?.split("/c/")[1] ?? "", plans);
+    expect(opened?.contactId).toBe(fixture.contactId);
+  });
+
+  it("leaves the catalog out for a person it is turned off for", async () => {
+    const { workspaceId, fixture, link } = await listenerWithCatalog();
+    await setCatalogTurnedOff(workspaceId, fixture.contactId, true);
+    expect(await catalogOnListenPage(link, plans)).toBe(false);
+    expect(await catalogUrlForListenLink(link, plans)).toBeNull();
+  });
+});
+
+describe("opting out from the catalog page", () => {
+  it("closes the page and leaves the line out of every later email", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await optOutByCatalogToken(token);
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    expect((await catalogLinesFor(workspaceId, [contactId], plans)).size).toBe(0);
+  });
+
+  it("ignores a token that was never issued", async () => {
+    await expect(optOutByCatalogToken("AbCdEfGhIjKlMnOpQrStUv")).resolves.toBeUndefined();
   });
 });

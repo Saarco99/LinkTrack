@@ -58,7 +58,7 @@ async function Handoff({
         <p className="text-muted-foreground">{t("description")}</p>
       </div>
       <SoundCloudHandoff token={token} sessionId={handoff.sessionId} />
-      <ListenFooter token={token} />
+      <ListenFooter basePath={`/l/${token}`} />
     </ListenShell>
   );
 }

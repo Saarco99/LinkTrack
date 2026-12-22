@@ -1,0 +1,27 @@
+import type { Viewport } from "next";
+import { connection } from "next/server";
+import { LookStyle } from "@/components/listen/look-style";
+import { pageColorOf } from "@/server/domain/listening-look";
+import { lookOfCatalogToken } from "@/server/services/listening-look";
+
+/** No static shell, for the CSP nonce, like the listening pages (see /l/[token]/layout). */
+export const instant = false;
+
+export async function generateViewport({
+  params,
+}: Pick<LayoutProps<"/c/[token]">, "params">): Promise<Viewport> {
+  await connection();
+  return { themeColor: pageColorOf(await lookOfCatalogToken((await params).token)) };
+}
+
+/** The artist's look while the plan has it; a closed catalog gets LinkTrack's own. */
+export default async function CatalogLayout({ children, params }: LayoutProps<"/c/[token]">) {
+  await connection();
+  const { token } = await params;
+  return (
+    <>
+      <LookStyle look={await lookOfCatalogToken(token)} withBackdrop />
+      {children}
+    </>
+  );
+}

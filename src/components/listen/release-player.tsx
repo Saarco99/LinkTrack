@@ -27,6 +27,10 @@ export interface ReleasePlayerTrack {
   willPlay: "yes" | "maybe" | "no" | null;
   /** Downloads are on, unlocked, and this track has a file. */
   canDownload: boolean;
+  /** A short word beside the name, such as the catalog's "New". */
+  badge?: string | null;
+  /** A line under the answer, such as why the download is not there yet. */
+  note?: string | null;
 }
 
 const isPlayable = (player: Player) => player.kind === "audio" || player.kind === "soundcloud";
@@ -37,13 +41,14 @@ const isPlayable = (player: Player) => player.kind === "audio" || player.kind ==
  * its own listening (ReleaseTracker).
  */
 export function ReleasePlayer({
-  token,
+  basePath,
   artistName,
   tracks,
   willPlayAction,
   disabled,
 }: {
-  token: string;
+  /** The page's own address, `/l/{token}` or `/c/{token}`. */
+  basePath: string;
   /** The name at the top of the page. */
   artistName: string | null;
   tracks: readonly ReleasePlayerTrack[];
@@ -53,7 +58,7 @@ export function ReleasePlayer({
 }) {
   const t = useTranslations("listen.release");
   const visit = useListenVisit();
-  const tracker = useBeacons(token, () => new ReleaseTracker(visit));
+  const tracker = useBeacons(basePath, () => new ReleaseTracker(visit));
   // Sending feedback renders the page again with a new visit in the audio
   // addresses. The players keep theirs, so the music does not start over.
   const [players] = useState(() => new Map(tracks.map((track) => [track.id, track.player])));
@@ -148,6 +153,11 @@ export function ReleasePlayer({
                   <p className={cn("font-medium break-words", isCurrent && "text-primary-ink")}>
                     <span className="text-muted-foreground">{index + 1}. </span>
                     {track.name}
+                    {track.badge ? (
+                      <span className="ms-2 border border-primary-ink px-1.5 py-0.5 align-middle font-pixel text-xs text-primary-ink">
+                        {track.badge}
+                      </span>
+                    ) : null}
                   </p>
                   {track.artist ? <p className="text-sm">{track.artist}</p> : null}
                   {track.details ? (
@@ -172,7 +182,7 @@ export function ReleasePlayer({
                 />
                 {track.canDownload ? (
                   <a
-                    href={`/l/${token}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
+                    href={`${basePath}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
                     aria-label={t("download", { track: track.name })}
                     className={buttonVariants({ variant: "outline" })}
                   >
@@ -180,6 +190,7 @@ export function ReleasePlayer({
                   </a>
                 ) : null}
               </div>
+              {track.note ? <p className="text-sm text-muted-foreground">{track.note}</p> : null}
             </li>
           );
         })}

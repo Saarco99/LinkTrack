@@ -3336,7 +3336,8 @@
       "downloadsMarked": "Your downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "someDownloadsMarked": "Some of these downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "downloadsLocked": "Rate the release and leave a comment to unlock the downloads."
-    }
+    },
+    "hearMore": "Hear more of my music"
   },
   "player": {
     "play": "Play {track}",
@@ -4141,6 +4142,21 @@
     }
   },
   "catalog": {
-    "emailLineDefault": "More of my music:"
+    "emailLineDefault": "More of my music:",
+    "page": {
+      "heading": "More from {artist}",
+      "headingNoName": "More of my music",
+      "greeting": "Hi {name}, these are for you. Please don't share this page.",
+      "greetingNoName": "Hi, these are for you. Please don't share this page.",
+      "section": "Tracks",
+      "new": "New",
+      "status": {
+        "unreleased": "Unreleased",
+        "scheduled": "Coming soon",
+        "released": "Released"
+      },
+      "answerFirst": "Answer first to download",
+      "downloadsHint": "The artist allows you to download some of these tracks, one at a time."
+    }
   }
 }

@@ -38,10 +38,17 @@ import {
   listStreamAssets,
 } from "@/server/repositories/listen-links";
 import { getTrackAudio, listTrackAudio } from "@/server/repositories/track-audio";
-import { openCatalogLink, type CatalogOptions, type OpenCatalogLink } from "./catalog";
+import {
+  catalogOnListenPage,
+  catalogUrlForListenLink,
+  openCatalogLink,
+  type CatalogOptions,
+  type OpenCatalogLink,
+} from "./catalog";
 import {
   downloadWillBeMarked,
   isArtistVisitor,
+  openListenLink,
   playerFor,
   TRACK_PARAM,
   type BeaconResult,
@@ -288,7 +295,9 @@ export async function startCatalogDownload(
 
   let counted = false;
   const claim =
-    input.signedSessionId === null ? null : verifyListenSession(input.signedSessionId, link.id, now);
+    input.signedSessionId === null
+      ? null
+      : verifyListenSession(input.signedSessionId, link.id, now);
   if (
     claim &&
     !classifyUserAgent(input.headers.get("user-agent")).isBot &&
@@ -386,4 +395,19 @@ export async function loadCatalogPrivacyNotice(
     notice: await getPrivacyNotice(link.workspaceId),
     tellsAboutMarks: await marksAreOn(deps),
   };
+}
+
+/** Whether an open listening page shows "Hear more of my music". */
+export async function catalogOfListenToken(token: string): Promise<boolean> {
+  const link = await openListenLink(token);
+  return link !== null && (await catalogOnListenPage(link));
+}
+
+/**
+ * Where `/l/{token}/catalog` sends the person: their own catalog, while both
+ * pages are open. The catalog address is never in the listening page itself.
+ */
+export async function catalogUrlOfListenToken(token: string): Promise<string | null> {
+  const link = await openListenLink(token);
+  return link && catalogUrlForListenLink(link);
 }

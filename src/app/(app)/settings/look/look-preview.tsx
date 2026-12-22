@@ -119,7 +119,7 @@ export function LookPreview({
                 </ListenSection>
               </PageWordsProvider>
             </ListenVisit>
-            <ListenFooter token="preview" />
+            <ListenFooter basePath="/l/preview" />
           </ListenShell>
         </div>
       </LookPart>

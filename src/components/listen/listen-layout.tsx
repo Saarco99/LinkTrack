@@ -89,14 +89,15 @@ export function ListenGreeting({
  * The first-party tracking notice (ADR-0002 §8, PROJECT_CONTEXT §7) and the
  * opt-out link. Plain anchors: nothing on these pages is prefetched.
  */
-export function ListenFooter({ token }: { token: string }) {
+/** `basePath` is the page's own address, `/l/{token}` or `/c/{token}`. */
+export function ListenFooter({ basePath }: { basePath: string }) {
   const t = useTranslations("listen.notice");
   return (
     <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground">
       <p>
         {t("tracking")}{" "}
         <a
-          href={`/l/${token}/privacy`}
+          href={`${basePath}/privacy`}
           className="underline underline-offset-4 hover:text-foreground"
         >
           {t("privacyLink")}
@@ -104,7 +105,7 @@ export function ListenFooter({ token }: { token: string }) {
       </p>
       <p>
         <a
-          href={`/l/${token}/opt-out`}
+          href={`${basePath}/opt-out`}
           className="underline underline-offset-4 hover:text-foreground"
         >
           {t("optOut")}

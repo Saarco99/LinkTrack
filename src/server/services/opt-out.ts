@@ -1,8 +1,10 @@
 import "server-only";
 import { hashListenToken, isListenTokenFormat, listenTokenMatches } from "@/server/crypto/tokens";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { findCatalogLinkByTokenHash } from "@/server/repositories/catalog";
 import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
-import { recordRecipientOptOut, type SuppressionOptions } from "./suppression";
+import { openCatalogLink } from "./catalog";
+import { recordOptOut, recordRecipientOptOut, type SuppressionOptions } from "./suppression";
 
 /*
  * Opt-outs keyed by the recipient's listening token (`/l/{token}/opt-out`,
@@ -57,4 +59,30 @@ export async function optOutSenderName(token: string, now = new Date()): Promise
     return null;
   }
   return (await getArtistProfile(link.workspaceId))?.displayName ?? null;
+}
+
+/**
+ * The same opt-out from a catalog page (`/c/{token}/opt-out`). It works while
+ * the catalog is turned off or ended too; only a replaced address stops,
+ * because its token is gone. Unknown tokens are ignored without a trace.
+ */
+export async function optOutByCatalogToken(
+  token: string,
+  options: SuppressionOptions = {},
+): Promise<void> {
+  if (!isListenTokenFormat(token)) return;
+  const link = await findCatalogLinkByTokenHash(hashListenToken(token));
+  if (!link?.tokenHash || !listenTokenMatches(token, link.tokenHash)) return;
+  await recordOptOut(
+    link.workspaceId,
+    link.contactId,
+    { source: "listening_page", actor: { kind: "recipient" } },
+    options,
+  );
+}
+
+/** The artist's name for the catalog's confirmation page, only while the catalog is open. */
+export async function catalogOptOutSenderName(token: string): Promise<string | null> {
+  const link = await openCatalogLink(token);
+  return link && ((await getArtistProfile(link.workspaceId))?.displayName ?? null);
 }

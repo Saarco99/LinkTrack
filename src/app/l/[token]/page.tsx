@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { ArtistAvatar } from "@/components/artist-avatar";
+import { ArtistAbout } from "@/components/listen/artist-about";
 import { ArtworkImage } from "@/components/listen/artwork-image";
 import { FeedbackForm } from "@/components/listen/feedback-form";
 import {
@@ -28,7 +28,6 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import type { FormValues } from "@/lib/form";
-import type { ArtistLinks } from "@/server/db/schema";
 import { formatDuration } from "@/server/domain/tracks";
 import type { FeedbackView } from "@/server/repositories/listen-links";
 import {
@@ -38,6 +37,7 @@ import {
 } from "@/server/services/listening";
 import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
 import { artistBackdropPath } from "@/server/domain/listening-style";
+import { catalogOfListenToken } from "@/server/services/catalog-page";
 import { lookOfListenToken } from "@/server/services/listening-look";
 import { wordsOfListenToken } from "@/server/services/page-words";
 import { submitFeedbackAction, submitWillPlayAction } from "./actions";
@@ -71,10 +71,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
-  const [page, look, words] = await Promise.all([
+  const [page, look, words, hearMore] = await Promise.all([
     loadListeningPage(token, requestHeaders),
     lookOfListenToken(token),
     wordsOfListenToken(token),
+    catalogOfListenToken(token),
   ]);
   if (!page) return <LinkUnavailable />;
   const t = await getTranslations("listen");
@@ -146,8 +147,16 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         </PageWordsProvider>
       </ListenVisit>
 
-      <ArtistAbout page={page} />
-      <ListenFooter token={token} />
+      {hearMore ? (
+        <a
+          href={`/l/${token}/catalog`}
+          className={`${buttonVariants({ variant: "outline" })} self-start`}
+        >
+          {t("hearMore")}
+        </a>
+      ) : null}
+      <ArtistAbout {...page.content} />
+      <ListenFooter basePath={`/l/${token}`} />
     </ListenShell>
   );
 }
@@ -196,7 +205,7 @@ async function TrackListening({ page, token }: { page: ListeningPage; token: str
   return (
     <>
       <ListeningPlayer
-        token={token}
+        basePath={`/l/${token}`}
         player={track.player}
         trackName={trackName(track)}
         artist={page.content.artistName}
@@ -264,7 +273,7 @@ async function ReleaseListening({ page, token }: { page: ListeningPage; token: s
         </div>
       ) : null}
       <ReleasePlayer
-        token={token}
+        basePath={`/l/${token}`}
         artistName={page.content.artistName}
         tracks={tracks.map((track) => ({
           id: track.trackId,
@@ -302,55 +311,6 @@ async function DownloadLocked({ text }: { text: string }) {
         {t("lockedLink")}
       </a>
     </p>
-  );
-}
-
-const LINK_ORDER = [
-  "soundcloud",
-  "instagram",
-  "spotify",
-  "beatport",
-  "bandcamp",
-  "website",
-] as const satisfies readonly (keyof ArtistLinks)[];
-
-async function ArtistAbout({ page }: { page: ListeningPage }) {
-  const t = await getTranslations("listen.artistLinks");
-  const { artistName, artistBio, artistLinks, profileName, artistPictureId } = page.content;
-  const links = LINK_ORDER.flatMap((name) => {
-    const url = artistLinks[name];
-    return url?.startsWith("https://") ? [{ name, url }] : [];
-  });
-  if (!artistBio && links.length === 0 && !artistPictureId) return null;
-  return (
-    <section className="flex flex-col gap-3 text-sm">
-      {profileName && artistPictureId ? (
-        <div className="flex items-center gap-3">
-          <ArtistAvatar name={profileName} pictureId={artistPictureId} size="lg" />
-          <p className="font-pixel text-lg">{profileName}</p>
-        </div>
-      ) : null}
-      {artistBio ? <p className="whitespace-pre-line text-muted-foreground">{artistBio}</p> : null}
-      {links.length > 0 ? (
-        <ul
-          aria-label={t("label", { artist: artistName ?? "" })}
-          className="flex flex-wrap gap-x-4 gap-y-1"
-        >
-          {links.map((link) => (
-            <li key={link.name}>
-              <a
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline underline-offset-4 hover:text-foreground"
-              >
-                {t(link.name)}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
   );
 }
 

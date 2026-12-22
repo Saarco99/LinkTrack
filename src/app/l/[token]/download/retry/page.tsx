@@ -56,7 +56,7 @@ async function Retry({ params }: Pick<PageProps<"/l/[token]/download/retry">, "p
       <a href={`/l/${token}`} className={`${buttonVariants({ variant: "outline" })} self-start`}>
         {t("retryBack")}
       </a>
-      <ListenFooter token={token} />
+      <ListenFooter basePath={`/l/${token}`} />
     </ListenShell>
   );
 }

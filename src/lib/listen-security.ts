@@ -4,6 +4,9 @@ import { SOUNDCLOUD_WIDGET_ORIGIN } from "./soundcloud-widget";
 /** Every recipient-facing route lives under this prefix. */
 export const LISTEN_PATH_PREFIX = "/l/";
 
+/** Each person's catalog page lives here, with the same protections. */
+export const CATALOG_PATH_PREFIX = "/c/";
+
 /** How the proxy hands this response's CSP nonce to the page that renders it. */
 export const NONCE_HEADER = "x-nonce";
 
@@ -22,8 +25,8 @@ export const LISTEN_RATE_LIMITS: Record<ListenRouteKind, RateLimitRule> = {
   media: { limit: 600, windowMs: 60_000 },
 };
 
-const MEDIA_ROUTE = /^\/l\/[^/]+\/(?:audio|artwork|download(?:\/file)?)\/?$/;
-const BEACON_ROUTE = /^\/l\/[^/]+\/beacon\/?$/;
+const MEDIA_ROUTE = /^\/[lc]\/[^/]+\/(?:audio|artwork|download(?:\/file)?)\/?$/;
+const BEACON_ROUTE = /^\/[lc]\/[^/]+\/beacon\/?$/;
 
 export function listenRouteKind(method: string, pathname: string): ListenRouteKind {
   const reading = method === "GET" || method === "HEAD";

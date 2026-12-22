@@ -28,6 +28,7 @@ import {
   type NewLogo,
 } from "@/server/repositories/listening-look";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
+import { openCatalogLink } from "./catalog";
 import { openListenLink } from "./listening";
 import { hasBenefit } from "./plans";
 import { publicImageResponse, removeImageFile } from "./public-image";
@@ -61,6 +62,11 @@ export async function shownLook(
  */
 export const lookOfListenToken = cache(async (token: string): Promise<SavedLook | null> => {
   const link = await openListenLink(token);
+  return link && shownLook(link.workspaceId);
+});
+
+export const lookOfCatalogToken = cache(async (token: string): Promise<SavedLook | null> => {
+  const link = await openCatalogLink(token);
   return link && shownLook(link.workspaceId);
 });
 

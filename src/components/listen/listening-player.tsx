@@ -74,11 +74,12 @@ function loadWidgetApi(): Promise<SoundCloudApi> {
  * Sends batches from the tracker: with fetch while the page is open, and with
  * sendBeacon when it is hidden or closed, which outlives the page.
  */
-export function useBeacons<Source extends BeaconSource>(token: string, create: () => Source) {
+/** `basePath` is the page's own address, `/l/{token}` or `/c/{token}`. */
+export function useBeacons<Source extends BeaconSource>(basePath: string, create: () => Source) {
   const [tracker] = useState(create);
 
   useEffect(() => {
-    const url = `/l/${token}/beacon`;
+    const url = `${basePath}/beacon`;
     const visible = () => document.visibilityState === "visible";
     const send = (batch: BeaconBatch, final: boolean) => {
       const body = JSON.stringify(batch);
@@ -126,20 +127,20 @@ export function useBeacons<Source extends BeaconSource>(token: string, create: (
       window.removeEventListener("pagehide", onPageHide);
       flush(true);
     };
-  }, [token, tracker]);
+  }, [basePath, tracker]);
 
   return tracker;
 }
 
 export function ListeningPlayer({
-  token,
+  basePath,
   player: latestPlayer,
   trackName,
   artist,
   artworkUrl,
   highlight,
 }: {
-  token: string;
+  basePath: string;
   player: Player;
   trackName: string;
   artist: string | null;
@@ -148,7 +149,7 @@ export function ListeningPlayer({
   highlight: { seconds: number; label: string } | null;
 }) {
   const visit = useListenVisit();
-  const tracker = useBeacons(token, () => new ListenTracker(visit));
+  const tracker = useBeacons(basePath, () => new ListenTracker(visit));
   // The audio address can name the visit too; a new one would stop the music.
   const [player] = useState(latestPlayer);
   return (

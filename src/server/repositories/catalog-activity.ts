@@ -159,8 +159,7 @@ export async function recordCatalogBeacon(
         otherListenedMs,
         issuedAt: claim.issuedAt,
         now,
-        trackDurationMs:
-          found?.durationSeconds == null ? null : found.durationSeconds * 1000,
+        trackDurationMs: found?.durationSeconds == null ? null : found.durationSeconds * 1000,
       },
     );
     if (!plan.accepted) return IGNORED;
@@ -337,7 +336,11 @@ export async function listCatalogAnswers(
 export async function getCatalogTrack(
   workspaceId: string,
   trackId: string,
-): Promise<{ trackId: string; artworkUrl: string | null; download: "off" | "on" | "after_answer" } | null> {
+): Promise<{
+  trackId: string;
+  artworkUrl: string | null;
+  download: "off" | "on" | "after_answer";
+} | null> {
   const [row] = await db()
     .select({ trackId: track.id, artworkUrl: track.artworkUrl, download: catalogTrack.download })
     .from(catalogTrack)

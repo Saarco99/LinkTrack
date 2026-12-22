@@ -16,6 +16,15 @@ describe("listenRouteKind", () => {
     }
   });
 
+  it("sorts catalog requests into the same buckets", () => {
+    expect(listenRouteKind("GET", `/c/${TOKEN}`)).toBe("page");
+    expect(listenRouteKind("POST", `/c/${TOKEN}`)).toBe("action");
+    expect(listenRouteKind("POST", `/c/${TOKEN}/beacon`)).toBe("beacon");
+    for (const media of ["audio", "artwork", "download", "download/file"]) {
+      expect(listenRouteKind("GET", `/c/${TOKEN}/${media}`)).toBe("media");
+    }
+  });
+
   it("does not let a write borrow the generous media or beacon budgets", () => {
     expect(listenRouteKind("POST", `/l/${TOKEN}/audio`)).toBe("action");
     expect(listenRouteKind("GET", `/l/${TOKEN}/beacon`)).toBe("page");

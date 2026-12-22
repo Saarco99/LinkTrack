@@ -2,6 +2,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIpFrom } from "@/lib/client-ip";
 import {
+  CATALOG_PATH_PREFIX,
   LISTEN_PATH_PREFIX,
   LISTEN_RATE_LIMITS,
   LISTEN_RESPONSE_HEADERS,
@@ -73,7 +74,10 @@ function recipientRequest(
 }
 
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith(LISTEN_PATH_PREFIX)) return listeningRequest(request);
+  const path = request.nextUrl.pathname;
+  if (path.startsWith(LISTEN_PATH_PREFIX) || path.startsWith(CATALOG_PATH_PREFIX)) {
+    return listeningRequest(request);
+  }
   if (request.nextUrl.pathname.startsWith(REPORT_PATH_PREFIX)) return reportRequest(request);
   // Cheap redirect for signed-out visitors. It only checks that a session cookie
   // exists; requireMember() validates the session on the server.
@@ -92,6 +96,7 @@ export const config = {
     "/campaigns/:path*",
     "/leaks/:path*",
     "/l/:path*",
+    "/c/:path*",
     "/r/:path*",
   ],
 };
