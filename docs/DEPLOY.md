@@ -630,7 +630,9 @@ command from the email. If that does not help:
   [Grow the disk](#grow-the-disk)). Or keep fewer backups: set `BACKUP_KEEP_DAYS=2` in `.env`, and the
   next backup removes the older ones. `sudo docker system df` shows what Docker
   holds; `sudo docker builder prune -af` frees all build leftovers at once (the
-  next update then builds from scratch). The alert comes at 90%,
+  next update then builds from scratch). `sudo du -sh /var/log/* | sort -h`
+  shows the biggest logs; on Google Cloud see
+  [Google's monitoring agent](#googles-monitoring-agent). The alert comes at 90%,
   so the last tenth of the disk is left for the next backup: when one backup
   ([Disk use of backups](#backups)) is bigger than a tenth of the disk, grow
   the disk.
@@ -843,12 +845,34 @@ instance**:
 | Machine type | **e2-small** (2 GB memory) or bigger. e2-micro works but builds slowly. |
 | Boot disk | **Ubuntu 24.04 LTS**, 20 GB or more |
 | Firewall | tick **Allow HTTP traffic** and **Allow HTTPS traffic** |
+| Observability | leave **Ops Agent** unticked ([why](#googles-monitoring-agent)) |
 
 Create it, then note its **External IP**. To keep that IP when the VM
 restarts, make it static: **VPC network → IP addresses → Reserve** (or the
 three-dot menu next to the address). Then go on with
 [step 2](#step-2-point-your-web-address-at-the-server). To open a terminal on
 the VM, click **SSH** next to it in the console.
+
+#### Google's monitoring agent
+
+If **Ops Agent** (Observability) was ticked when the VM was created, Google's
+agent runs on it. It is not part of LinkTrack and LinkTrack does not need it:
+the [email alerts](#email-alerts) already tell you when the backup is missing,
+the disk is almost full, emails are not going out or the site does not answer.
+On one LinkTrack server it wrote about 400 MB a day to `/var/log/syslog`
+(nearly every line came from `otelopscol`, the agent) and kept 686 MB in
+`/var/log/google-cloud-ops-agent`.
+
+When you create the VM, leave it unticked. On a VM that has it, and when you do
+not use Cloud Monitoring or Cloud Logging, remove it and its logs:
+
+```bash
+sudo apt-get remove -y google-cloud-ops-agent
+sudo rm -rf /var/log/google-cloud-ops-agent
+```
+
+The old `/var/log/syslog` files are rotated away within a week. If you do use
+the agent, Google's Ops Agent documentation explains how to limit its logs.
 
 #### Grow the disk
 
