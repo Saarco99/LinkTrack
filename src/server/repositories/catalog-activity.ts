@@ -23,6 +23,7 @@ import {
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
 import type { WillPlay } from "@/server/domain/listening/feedback";
+import { countsAsPlay } from "@/server/domain/listening/play";
 import type { BeaconOutcome, BeaconRecord } from "./listen-activity";
 import type { DownloadTrackDetails, ListenPageTrack, Transaction } from "./listen-links";
 import { trackHasAudio } from "./releases";
@@ -37,17 +38,16 @@ import { trackHasAudio } from "./releases";
 const IGNORED: BeaconOutcome = { accepted: false, createdSession: false, recordedEvents: [] };
 
 /**
- * The catalog's one place that decides what a play is. Today it follows the
- * listening page: a `play_start` that planBeacon accepted. When the shared
- * more-than-5-seconds rule (domain/listening/play.ts, countsAsPlay) reaches
- * this code, this function calls it with `listenedMs`, so catalog plays and
- * campaign plays always mean the same thing.
+ * The catalog's one place that decides what a play is: a `play_start` that
+ * planBeacon accepted, after more than 5 seconds heard (countsAsPlay in
+ * domain/listening/play.ts), so catalog plays and campaign plays always mean
+ * the same thing.
  */
 export function countsAsCatalogPlay(beacon: {
   recorded: readonly ListenMilestone[];
   listenedMs: number;
 }): boolean {
-  return beacon.recorded.includes("play_start");
+  return beacon.recorded.includes("play_start") && countsAsPlay(beacon.listenedMs);
 }
 
 /** Locks the link row, so concurrent beacons of one person apply one after the other. */

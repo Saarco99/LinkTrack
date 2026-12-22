@@ -222,7 +222,7 @@ describe("campaigns from before releases, after the migration", () => {
       listen_event: ["track_id"],
       feedback: ["favorite_track_id"],
       // From 0036: marks made before short marks keep theirs and get none.
-      // From 0047: marks made from a listening link have no catalog link.
+      // From 0049: marks made from a listening link have no catalog link.
       download_mark: ["short_mark", "catalog_link_id"],
     });
   });
