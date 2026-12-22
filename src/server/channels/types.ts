@@ -23,6 +23,8 @@ export interface OutgoingMessage {
   subject: string;
   /** Final plain text, with the listening link already in place. */
   body: string;
+  /** The same words as HTML with link buttons, only when the artist turned them on. */
+  html?: string;
   headers?: Partial<Record<ExtraHeaderName, string>>;
 }
 

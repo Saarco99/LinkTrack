@@ -42,6 +42,19 @@ describe("messageIdHeader", () => {
 });
 
 describe("composeEmail", () => {
+  it("adds the HTML part next to the plain text when there is one", async () => {
+    const html = '<!doctype html><html><body><a href="https://promo.example.com/l/TOKEN">Listen</a></body></html>';
+    const raw = (await composeEmail(sender, outgoing({ html }))).toString("utf8");
+    expect(raw).toMatch(/^Content-Type: multipart\/alternative;/m);
+    expect(raw).toMatch(/^Content-Type: text\/plain; charset=utf-8$/m);
+    expect(raw).toMatch(/^Content-Type: text\/html; charset=utf-8$/m);
+  });
+
+  it("stays plain text without an HTML part", async () => {
+    const raw = (await composeEmail(sender, outgoing())).toString("utf8");
+    expect(raw).not.toContain("text/html");
+  });
+
   it("writes a plain-text message with our Message-ID and opt-out headers", async () => {
     const message = outgoing();
     const raw = (await composeEmail(sender, message)).toString("utf8");

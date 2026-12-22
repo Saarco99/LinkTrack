@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { emailHtml, emailLines } from "./email-buttons";
+
+const LISTEN = "https://promo.example.com/l/AAAAAAAAAAAAAAAAAAAAAA";
+const CATALOG = "https://promo.example.com/c/BBBBBBBBBBBBBBBBBBBBBB";
+const OPT_OUT = "https://promo.example.com/l/AAAAAAAAAAAAAAAAAAAAAA/opt-out";
+
+const body = [
+  "Hi Avery <3,",
+  "",
+  `Listen here: ${LISTEN}`,
+  `More of my music: ${CATALOG}`,
+  "",
+  `Not for you? ${OPT_OUT}`,
+].join("\n");
+
+const buttons = [
+  { url: LISTEN, label: "Listen" },
+  { url: CATALOG, label: "Hear more of my music" },
+];
+
+describe("emailLines", () => {
+  it("turns our links into buttons and keeps the words around them", () => {
+    const lines = emailLines(body, buttons);
+    expect(lines[2]).toEqual([
+      { kind: "text", text: "Listen here: " },
+      { kind: "button", url: LISTEN, label: "Listen" },
+    ]);
+    expect(lines[3]).toEqual([
+      { kind: "text", text: "More of my music: " },
+      { kind: "button", url: CATALOG, label: "Hear more of my music" },
+    ]);
+  });
+
+  it("keeps any other address as a plain link, whole", () => {
+    expect(emailLines(body, buttons)[5]).toEqual([
+      { kind: "text", text: "Not for you? " },
+      { kind: "link", url: OPT_OUT },
+    ]);
+  });
+
+  it("keeps empty lines", () => {
+    expect(emailLines(body, buttons)[1]).toEqual([]);
+  });
+});
+
+describe("emailHtml", () => {
+  const html = emailHtml(emailLines(body, buttons));
+
+  it("escapes the text", () => {
+    expect(html).toContain("Hi Avery &lt;3,");
+    expect(html).not.toContain("<3");
+  });
+
+  it("links only to addresses that are in the text", () => {
+    const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1]);
+    expect(hrefs.sort()).toEqual([CATALOG, LISTEN, OPT_OUT].sort());
+  });
+
+  it("has no pictures, remote content or scripts", () => {
+    expect(html).not.toMatch(/<img|<script|src=|url\(|@import|<link /i);
+  });
+
+  it("works in light and dark mail apps", () => {
+    expect(html).toContain('<meta name="color-scheme" content="light dark">');
+  });
+});

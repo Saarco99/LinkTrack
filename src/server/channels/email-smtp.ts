@@ -75,6 +75,7 @@ export const outgoingMessageSchema = z.object({
   }),
   subject: oneLine(998).pipe(z.string().min(1)),
   body: z.string().min(1).max(100_000),
+  html: z.string().min(1).max(200_000).optional(),
   headers: z
     .strictObject({
       "List-Unsubscribe": headerValue.optional(),
@@ -84,9 +85,11 @@ export const outgoingMessageSchema = z.object({
 });
 
 /**
- * Builds the message: plain text only, no HTML, images or tracking pixel,
- * like an email typed by hand (PROJECT_CONTEXT §3.3). Nodemailer's own
- * transport would add an X-Mailer header; MailComposer does not.
+ * Builds the message: plain text, like an email typed by hand
+ * (PROJECT_CONTEXT §3.3), and only when the artist turned buttons on, a
+ * minimal HTML part with the same words (domain/email-buttons.ts). Never
+ * images or a tracking pixel. Nodemailer's own transport would add an
+ * X-Mailer header; MailComposer does not.
  */
 export function composeEmail(
   sender: Pick<SmtpAccount, "fromName" | "fromEmail">,
@@ -99,6 +102,7 @@ export function composeEmail(
       : message.to.address,
     subject: message.subject,
     text: message.body,
+    ...(message.html ? { html: message.html } : {}),
     messageId: messageIdHeader(message.messageId, sender.fromEmail),
     headers: { ...message.headers },
     textEncoding: "quoted-printable",
