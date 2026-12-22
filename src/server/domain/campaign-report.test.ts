@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { campaignReportCsv, summarizeCampaignReport } from "./campaign-report";
+import { summarizeCampaignReport } from "./campaign-report";
 
 describe("summarizeCampaignReport", () => {
   it("counts bounces whether the server refused at once or reported later", () => {
@@ -138,13 +138,5 @@ describe("summarizeCampaignReport", () => {
       downloaded: null,
       bounced: 0,
     });
-  });
-});
-
-describe("campaignReportCsv", () => {
-  it("quotes CSV values and neutralizes spreadsheet formulas", () => {
-    expect(campaignReportCsv(["recipient", "state"], [['=HYPERLINK("x")', "sent"]])).toBe(
-      '"recipient","state"\r\n"\'=HYPERLINK(""x"")","sent"\r\n',
-    );
   });
 });

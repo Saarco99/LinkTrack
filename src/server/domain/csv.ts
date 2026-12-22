@@ -156,3 +156,18 @@ export function parseCsv(text: string, options: { maxRecords: number }): CsvPars
   }
   return { ok: true, delimiter, records };
 }
+
+function csvCell(value: string): string {
+  // Names, notes and titles may be read as spreadsheet formulas when opened.
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+/**
+ * Writes a CSV file for spreadsheets: every cell quoted, CRLF line endings,
+ * and cells that start like a formula prefixed with an apostrophe so Excel,
+ * Numbers and Google Sheets show them as text instead of running them.
+ */
+export function writeCsv(headers: readonly string[], rows: readonly (readonly string[])[]): string {
+  return [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}

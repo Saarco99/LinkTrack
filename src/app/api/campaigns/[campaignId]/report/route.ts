@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { findMember } from "@/server/auth/session";
-import { campaignReportCsv } from "@/server/domain/campaign-report";
+import { writeCsv } from "@/server/domain/csv";
 import { answerColumns } from "@/server/domain/own-questions";
 import { reportTrackName } from "@/server/domain/release-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
@@ -102,7 +102,7 @@ export async function GET(
         )?.answer ?? "",
     ),
   ]);
-  const csv = campaignReportCsv(headers, rows);
+  const csv = writeCsv(headers, rows);
   return new Response(csv, {
     headers: {
       "Cache-Control": "no-store",

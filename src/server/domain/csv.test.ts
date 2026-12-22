@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeCsv, parseCsv, type CsvParseResult } from "./csv";
+import { decodeCsv, parseCsv, writeCsv, type CsvParseResult } from "./csv";
 
 const limit = { maxRecords: 100 };
 
@@ -166,5 +166,26 @@ describe("parseCsv", () => {
   it("returns no records for empty text", () => {
     expect(parseCsv("", limit)).toEqual({ ok: true, delimiter: ",", records: [] });
     expect(parseCsv("\n\n", limit)).toEqual({ ok: true, delimiter: ",", records: [] });
+  });
+});
+
+describe("writeCsv", () => {
+  it("quotes CSV values and neutralizes spreadsheet formulas", () => {
+    expect(writeCsv(["recipient", "state"], [['=HYPERLINK("x")', "sent"]])).toBe(
+      '"recipient","state"\r\n"\'=HYPERLINK(""x"")","sent"\r\n',
+    );
+  });
+
+  it("escapes every formula start and keeps line breaks inside one cell", () => {
+    const csv = writeCsv(["a"], [["+1"], ["-2"], ["@x"], ["\tx"], ["two\nlines"]]);
+    expect(csv).toBe('"a"\r\n"\'+1"\r\n"\'-2"\r\n"\'@x"\r\n"\'\tx"\r\n"two\nlines"\r\n');
+    expect(cellsOf(parseCsv(csv, limit))).toEqual([
+      ["a"],
+      ["'+1"],
+      ["'-2"],
+      ["'@x"],
+      ["'\tx"],
+      ["two\nlines"],
+    ]);
   });
 });

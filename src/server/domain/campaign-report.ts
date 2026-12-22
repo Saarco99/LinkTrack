@@ -51,16 +51,3 @@ export function summarizeCampaignReport(
     bounced: messages.filter((message) => message.bounceReason !== null).length,
   };
 }
-
-function csvCell(value: string): string {
-  // Contact names and campaign titles may be interpreted as spreadsheet formulas.
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
-
-export function campaignReportCsv(
-  headers: readonly string[],
-  rows: readonly (readonly string[])[],
-) {
-  return [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
-}
