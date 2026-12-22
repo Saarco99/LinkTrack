@@ -239,7 +239,14 @@ export async function submitCatalogAnswer(input: {
   const trackId = trackIdOf(input.trackId);
   const catalogTrack = trackId === null ? null : await getCatalogTrack(link.workspaceId, trackId);
   if (!catalogTrack) return { ok: false, error: "unavailable" };
-  await saveCatalogAnswer(link.workspaceId, link.id, catalogTrack.trackId, input.willPlay, now);
+  const claim =
+    input.signedSessionId === null
+      ? null
+      : verifyListenSession(input.signedSessionId, link.id, now);
+  await saveCatalogAnswer(link.workspaceId, link.id, catalogTrack.trackId, input.willPlay, {
+    sessionId: claim?.sessionId ?? null,
+    now,
+  });
   return { ok: true };
 }
 

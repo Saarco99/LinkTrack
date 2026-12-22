@@ -293,25 +293,41 @@ export async function recordCatalogDownload(
   });
 }
 
-/** "Will you play it?" for one track; a later answer replaces the earlier one. */
+/**
+ * "Will you play it?" for one track; a later answer replaces the earlier one.
+ * Given in a visit a beacon created, the visit records it too, as on a
+ * listening page.
+ */
 export async function saveCatalogAnswer(
   workspaceId: string,
   catalogLinkId: string,
   trackId: string,
   willPlay: WillPlay,
-  now: Date,
+  options: { sessionId: string | null; now: Date },
 ): Promise<void> {
-  await db()
-    .insert(catalogLinkTrack)
-    .values({ workspaceId, catalogLinkId, trackId, willPlay, answeredAt: now })
-    .onConflictDoUpdate({
-      target: [catalogLinkTrack.catalogLinkId, catalogLinkTrack.trackId],
-      set: { willPlay, answeredAt: now, updatedAt: now },
-    });
-  await db()
-    .update(catalogLink)
-    .set({ lastActivityAt: now })
-    .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.id, catalogLinkId)));
+  const { sessionId, now } = options;
+  await db().transaction(async (tx) => {
+    await tx
+      .insert(catalogLinkTrack)
+      .values({ workspaceId, catalogLinkId, trackId, willPlay, answeredAt: now })
+      .onConflictDoUpdate({
+        target: [catalogLinkTrack.catalogLinkId, catalogLinkTrack.trackId],
+        set: { willPlay, answeredAt: now, updatedAt: now },
+      });
+    if (sessionId !== null && (await findSession(tx, workspaceId, catalogLinkId, sessionId))) {
+      await tx.insert(catalogEvent).values({
+        workspaceId,
+        catalogSessionId: sessionId,
+        type: "feedback",
+        trackId,
+        createdAt: now,
+      });
+    }
+    await tx
+      .update(catalogLink)
+      .set({ lastActivityAt: now })
+      .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.id, catalogLinkId)));
+  });
 }
 
 /** The person's answers, by track. */

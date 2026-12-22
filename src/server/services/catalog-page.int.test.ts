@@ -8,6 +8,7 @@ import {
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import {
+  catalogEvent,
   catalogLink,
   catalogLinkTrack,
   catalogTrack,
@@ -193,6 +194,50 @@ describe("catalog beacons", () => {
         headers: await memberHeaders(fixture.workspaceId),
       }),
     ).toEqual({ ok: false, error: "preview" });
+  });
+});
+
+describe("catalog answers", () => {
+  const feedbackEvents = (workspaceId: string) =>
+    db()
+      .select({ sessionId: catalogEvent.catalogSessionId, trackId: catalogEvent.trackId })
+      .from(catalogEvent)
+      .where(and(eq(catalogEvent.workspaceId, workspaceId), eq(catalogEvent.type, "feedback")));
+  const answer = (fixture: { token: string; tracks: string[] }, signedSessionId: string | null) =>
+    submitCatalogAnswer({
+      token: fixture.token,
+      trackId: fixture.tracks[0],
+      willPlay: "maybe",
+      signedSessionId,
+      headers: browserHeaders(),
+      now: at(30),
+    });
+
+  it("records the answer in the visit it was given in", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    expect(await page.send({ events: ["page_view"] }, 1)).toBe("recorded");
+    expect(await answer(fixture, page.sid)).toEqual({ ok: true });
+    expect(await feedbackEvents(fixture.workspaceId)).toEqual([
+      { sessionId: page.sid.split(".")[0], trackId: fixture.tracks[0] },
+    ]);
+  });
+
+  it("keeps the answer but records no visit event without a session a beacon created", async () => {
+    const fixture = await catalogFixture();
+    const unreported = signListenSession(fixture.linkId, RENDERED);
+    const other = await catalogFixture();
+    const foreign = visit(other);
+    await foreign.send({ events: ["page_view"] }, 1);
+    for (const sid of [null, "forged", unreported, foreign.sid]) {
+      expect(await answer(fixture, sid)).toEqual({ ok: true });
+    }
+    expect(await feedbackEvents(fixture.workspaceId)).toEqual([]);
+    const [saved] = await db()
+      .select({ willPlay: catalogLinkTrack.willPlay })
+      .from(catalogLinkTrack)
+      .where(eq(catalogLinkTrack.catalogLinkId, fixture.linkId));
+    expect(saved?.willPlay).toBe("maybe");
   });
 });
 
