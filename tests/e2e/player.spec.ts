@@ -61,16 +61,17 @@ test("the app player keeps its queue and settings across navigation", async ({
   await mini.getByRole("button", { name: "Previous track" }).click();
   await expect(mini.getByRole("link", { name: "Open Second Echo" })).toBeVisible();
 
+  // Paused at the start, so the position moves only with the buttons: while
+  // playing, it would run on between a press and the check.
+  await mini.getByRole("button", { name: "Pause Second Echo" }).click();
+  const secondPosition = mini.getByRole("slider", { name: "Position in Second Echo" });
+  await secondPosition.press("Home");
+  await expect(secondPosition).toHaveAttribute("aria-valuenow", "0");
   await mini.getByRole("button", { name: "Skip forward 10 seconds" }).click();
-  await expect(mini.getByRole("slider", { name: "Position in Second Echo" })).toHaveAttribute(
-    "aria-valuenow",
-    "10",
-  );
+  await expect(secondPosition).toHaveAttribute("aria-valuenow", "10");
   await mini.getByRole("button", { name: "Skip back 10 seconds" }).click();
-  await expect(mini.getByRole("slider", { name: "Position in Second Echo" })).toHaveAttribute(
-    "aria-valuenow",
-    "0",
-  );
+  await expect(secondPosition).toHaveAttribute("aria-valuenow", "0");
+  await mini.getByRole("button", { name: "Play Second Echo" }).click();
 
   const volume = mini.getByRole("slider", { name: "Volume" });
   await volume.press("ArrowUp");
