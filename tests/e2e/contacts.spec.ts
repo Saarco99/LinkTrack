@@ -150,7 +150,42 @@ test("an artist downloads the filtered contacts and imports the file again", asy
   await expect(page.getByText("Downloads all 2 contacts")).toBeVisible();
   await page.getByLabel("List", { exact: true }).selectOption("house");
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByText("Downloads the 1 contact shown by these filters.")).toBeVisible();
+  await expect(
+    page.getByText("Downloads the 1 contact shown by your filters: list “house”."),
+  ).toBeVisible();
+
+  // On a phone the filters fold behind one button; the line still names them.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const filterButton = page.getByRole("button", { name: "Filter, 1 on" });
+  await expect(filterButton.locator("[aria-hidden=true]")).toHaveText("Filter · 1");
+  await expect(filterButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("List", { exact: true })).toBeHidden();
+  await expect(
+    page.getByText("Downloads the 1 contact shown by your filters: list “house”."),
+  ).toBeVisible();
+  if (process.env.E2E_SHOTS) {
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/contacts-filters-folded-phone.png` });
+  }
+  await filterButton.click();
+  await expect(filterButton).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByLabel("Search by name, email or link")).toBeFocused();
+  await page.getByLabel("Role").selectOption("dj");
+  if (process.env.E2E_SHOTS) {
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/contacts-filters-open-phone.png` });
+  }
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(
+    page.getByText("Downloads the 1 contact shown by your filters: list “house” and role DJ."),
+  ).toBeVisible();
+  const twoOn = page.getByRole("button", { name: "Filter, 2 on" });
+  await twoOn.click();
+  await page.keyboard.press("Escape");
+  await expect(twoOn).toHaveAttribute("aria-expanded", "false");
+  await expect(twoOn).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // From the sm breakpoint up the filters always show and the button is gone.
+  await expect(page.getByLabel("List", { exact: true })).toBeVisible();
+  await expect(twoOn).toBeHidden();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download as a spreadsheet" }).click();

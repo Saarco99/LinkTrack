@@ -1666,10 +1666,19 @@
     "export": {
       "button": "Download as a spreadsheet",
       "hint": "{count, plural, one {Downloads your # contact} other {Downloads all # contacts}}, ready to open in Excel, Numbers or Google Sheets, or to import again.",
-      "hintFiltered": "{count, plural, one {Downloads the # contact} other {Downloads the # contacts}} shown by these filters."
+      "hintFiltered": "{count, plural, one {Downloads the # contact} other {Downloads the # contacts}} shown by your filters: {filters}.",
+      "applied": {
+        "query": "search “{value}”",
+        "tag": "list “{value}”",
+        "genre": "genre “{value}”",
+        "role": "role {value}",
+        "warm": "warm contacts only"
+      }
     },
     "filters": {
       "label": "Filter contacts",
+      "toggle": "Filter",
+      "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
       "search": "Search by name, email or link",
       "tag": "List",
       "allTags": "All lists",

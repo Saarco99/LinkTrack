@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ContactAvatar } from "@/components/contact-avatar";
+import { FilterPanel } from "@/components/filter-panel";
 import { FormField, SelectField } from "@/components/form-field";
 import { ListPager } from "@/components/list-pager";
 import { PageLoading } from "@/components/pixel/page-loading";
@@ -15,10 +16,11 @@ import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
 import { contactRoles } from "@/server/domain/contacts/contact-input";
 import {
+  appliedContactFilters,
   contactListFilter,
   contactListSearch,
-  isContactListFiltered,
   parseContactListParams,
+  type AppliedContactFilter,
 } from "@/server/domain/contacts/list-params";
 import type { Warmth } from "@/server/domain/contacts/warmth";
 import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
@@ -71,7 +73,8 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
   ]);
   const listParams = parseContactListParams(params);
   const { archived: showArchived, query, tag, genre, role, warmOnly, warmestFirst } = listParams;
-  const filtered = isContactListFiltered(listParams);
+  const applied = appliedContactFilters(listParams);
+  const filtered = applied.length > 0;
 
   const [warmth, tags, genres, duplicates] = await Promise.all([
     contactWarmth(membership.workspaceId),
@@ -130,7 +133,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           warmOnly={warmOnly}
           warmestFirst={warmestFirst}
           showArchived={showArchived}
-          filtered={filtered || warmestFirst}
+          activeCount={applied.length + (warmestFirst ? 1 : 0)}
         />
       )}
       {contacts.length === 0 ? (
@@ -167,7 +170,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
         <ExportButton
           href={`/api/contacts/export${exportSearch ? `?${exportSearch}` : ""}`}
           count={exportable}
-          filtered={filtered}
+          applied={applied}
         />
       ) : null}
       <Link
@@ -183,13 +186,28 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
 async function ExportButton({
   href,
   count,
-  filtered,
+  applied,
 }: {
   href: string;
   count: number;
-  filtered: boolean;
+  /** Named in the line, since on a phone the filters may be folded away. */
+  applied: readonly AppliedContactFilter[];
 }) {
-  const t = await getTranslations("contacts.export");
+  const [t, tRoles, format] = await Promise.all([
+    getTranslations("contacts.export"),
+    getTranslations("contacts.roles"),
+    getFormatter(),
+  ]);
+  const filters = format.list(
+    applied.map((filter) =>
+      filter.kind === "warm"
+        ? t("applied.warm")
+        : filter.kind === "role"
+          ? t("applied.role", { value: tRoles(filter.value) })
+          : t(`applied.${filter.kind}`, { value: filter.value }),
+    ),
+    { type: "conjunction" },
+  );
   return (
     <div className="flex flex-wrap items-center gap-3">
       <a
@@ -201,7 +219,7 @@ async function ExportButton({
         {t("button")}
       </a>
       <p id="contacts-export-hint" className="text-sm text-muted-foreground">
-        {filtered ? t("hintFiltered", { count }) : t("hint", { count })}
+        {applied.length > 0 ? t("hintFiltered", { count, filters }) : t("hint", { count })}
       </p>
     </div>
   );
@@ -221,7 +239,7 @@ async function Filters({
   warmOnly,
   warmestFirst,
   showArchived,
-  filtered,
+  activeCount,
 }: {
   query: string;
   tag: string;
@@ -232,91 +250,98 @@ async function Filters({
   warmOnly: boolean;
   warmestFirst: boolean;
   showArchived: boolean;
-  filtered: boolean;
+  /** Filters and a changed order, for the phone's Filter button and Clear filters. */
+  activeCount: number;
 }) {
   const t = await getTranslations("contacts");
   // Each field is keyed by its applied value: the browser keeps what was typed or
   // picked when only the default changes, so "Clear filters" would leave the old
   // choice in the form and the next search would apply it again.
   return (
-    <Form
-      action="/contacts"
-      aria-label={t("filters.label")}
-      className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
+    <FilterPanel
+      toggle={t("filters.toggle")}
+      activeCount={activeCount}
+      activeLabel={t("filters.active", { count: activeCount })}
     >
-      {showArchived ? <input type="hidden" name="archived" value="1" /> : null}
-      <FormField
-        key={`q-${query}`}
-        id="q"
-        type="search"
-        label={t("filters.search")}
-        defaultValue={query}
-        maxLength={200}
-      />
-      <SelectField
-        key={`tag-${tag}`}
-        id="tag"
-        label={t("filters.tag")}
-        defaultValue={tag}
-        options={[
-          { value: "", label: t("filters.allTags") },
-          ...withCurrent(tags, tag).map((value) => ({ value, label: value })),
-        ]}
-      />
-      <SelectField
-        key={`genre-${genre}`}
-        id="genre"
-        label={t("filters.genre")}
-        defaultValue={genre}
-        options={[
-          { value: "", label: t("filters.allGenres") },
-          ...withCurrent(genres, genre).map((value) => ({ value, label: value })),
-        ]}
-      />
-      <SelectField
-        key={`role-${role}`}
-        id="role"
-        label={t("filters.role")}
-        defaultValue={role}
-        options={[
-          { value: "", label: t("filters.allRoles") },
-          ...contactRoles.map((value) => ({ value, label: t(`roles.${value}`) })),
-        ]}
-      />
-      <SelectField
-        key={`warm-${warmOnly}`}
-        id="warm"
-        label={t("filters.who")}
-        defaultValue={warmOnly ? "1" : ""}
-        options={[
-          { value: "", label: t("filters.everyone") },
-          { value: "1", label: t("filters.warmOnly") },
-        ]}
-      />
-      <SelectField
-        key={`sort-${warmestFirst}`}
-        id="sort"
-        label={t("filters.sort")}
-        defaultValue={warmestFirst ? "warm" : ""}
-        options={[
-          { value: "", label: t("filters.sortName") },
-          { value: "warm", label: t("filters.sortWarm") },
-        ]}
-      />
-      <div className="flex items-center gap-3">
-        <Button type="submit" variant="secondary">
-          {t("filters.apply")}
-        </Button>
-        {filtered ? (
-          <Link
-            href={showArchived ? "/contacts?archived=1" : "/contacts"}
-            className="text-sm text-muted-foreground hover:text-foreground"
-          >
-            {t("filters.clear")}
-          </Link>
-        ) : null}
-      </div>
-    </Form>
+      <Form
+        action="/contacts"
+        aria-label={t("filters.label")}
+        className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {showArchived ? <input type="hidden" name="archived" value="1" /> : null}
+        <FormField
+          key={`q-${query}`}
+          id="q"
+          type="search"
+          label={t("filters.search")}
+          defaultValue={query}
+          maxLength={200}
+        />
+        <SelectField
+          key={`tag-${tag}`}
+          id="tag"
+          label={t("filters.tag")}
+          defaultValue={tag}
+          options={[
+            { value: "", label: t("filters.allTags") },
+            ...withCurrent(tags, tag).map((value) => ({ value, label: value })),
+          ]}
+        />
+        <SelectField
+          key={`genre-${genre}`}
+          id="genre"
+          label={t("filters.genre")}
+          defaultValue={genre}
+          options={[
+            { value: "", label: t("filters.allGenres") },
+            ...withCurrent(genres, genre).map((value) => ({ value, label: value })),
+          ]}
+        />
+        <SelectField
+          key={`role-${role}`}
+          id="role"
+          label={t("filters.role")}
+          defaultValue={role}
+          options={[
+            { value: "", label: t("filters.allRoles") },
+            ...contactRoles.map((value) => ({ value, label: t(`roles.${value}`) })),
+          ]}
+        />
+        <SelectField
+          key={`warm-${warmOnly}`}
+          id="warm"
+          label={t("filters.who")}
+          defaultValue={warmOnly ? "1" : ""}
+          options={[
+            { value: "", label: t("filters.everyone") },
+            { value: "1", label: t("filters.warmOnly") },
+          ]}
+        />
+        <SelectField
+          key={`sort-${warmestFirst}`}
+          id="sort"
+          label={t("filters.sort")}
+          defaultValue={warmestFirst ? "warm" : ""}
+          options={[
+            { value: "", label: t("filters.sortName") },
+            { value: "warm", label: t("filters.sortWarm") },
+          ]}
+        />
+        <div className="flex items-center gap-3">
+          <Button type="submit" variant="secondary">
+            {t("filters.apply")}
+          </Button>
+          {activeCount > 0 ? (
+            <Link
+              href={showArchived ? "/contacts?archived=1" : "/contacts"}
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              {t("filters.clear")}
+            </Link>
+          ) : null}
+        </div>
+      </Form>
+    </FilterPanel>
   );
 }
 

@@ -46,15 +46,26 @@ export function parseContactListParams(params: SearchParams): ContactListParams 
   };
 }
 
+/** One filter that narrows the list, so a line can say which ones are on. */
+export type AppliedContactFilter =
+  | { kind: "query" | "tag" | "genre"; value: string }
+  | { kind: "role"; value: ContactRole }
+  | { kind: "warm" };
+
+/** The filters that narrow the list, in the form's order; the order and the archive are not among them. */
+export function appliedContactFilters(params: ContactListParams): AppliedContactFilter[] {
+  const applied: AppliedContactFilter[] = [];
+  if (params.query !== "") applied.push({ kind: "query", value: params.query });
+  if (params.tag !== "") applied.push({ kind: "tag", value: params.tag });
+  if (params.genre !== "") applied.push({ kind: "genre", value: params.genre });
+  if (params.role !== undefined) applied.push({ kind: "role", value: params.role });
+  if (params.warmOnly) applied.push({ kind: "warm" });
+  return applied;
+}
+
 /** Whether a filter narrows the list; the order alone does not. */
 export function isContactListFiltered(params: ContactListParams): boolean {
-  return (
-    params.query !== "" ||
-    params.tag !== "" ||
-    params.genre !== "" ||
-    params.role !== undefined ||
-    params.warmOnly
-  );
+  return appliedContactFilters(params).length > 0;
 }
 
 /** The filters' address keys and values, without the page number. */
