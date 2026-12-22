@@ -1,6 +1,7 @@
 import { EnvError, env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { allowSlowUploads } from "@/lib/request-timeout";
+import { logLicenceAtStartup } from "@/server/services/licence";
 import { startMarkedCopyCleanUp } from "@/server/services/marked-copies-clean-up";
 import { startServerAlertChecks } from "@/server/services/server-alerts";
 
@@ -14,6 +15,8 @@ try {
   });
   process.exit(1);
 }
+
+logLicenceAtStartup();
 
 // The web app makes the marked copies, so it also clears them.
 startMarkedCopyCleanUp();

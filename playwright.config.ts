@@ -21,6 +21,7 @@ const {
   E2E_UPLOADS_DIR,
 } = await import("./tests/e2e/config");
 const { MAILPIT_SMTP_HOST, MAILPIT_SMTP_PORT } = await import("./tests/support/mailpit");
+const { testLicence } = await import("./tests/support/licence");
 const { FAKE_GOOGLE_CLIENT_ID, FAKE_GOOGLE_CLIENT_SECRET } =
   await import("./tests/support/fake-google");
 const { FAKE_SOUNDCLOUD_CLIENT_ID, FAKE_SOUNDCLOUD_CLIENT_SECRET } =
@@ -48,6 +49,11 @@ const serverEnv = {
   LOG_LEVEL: "warn",
   PLANS_ENABLED: "false",
   NEXT_TELEMETRY_DISABLED: "1",
+  // Licensed like the hosted site, with the test key, which counts only on
+  // localhost. The personal-copy instance below runs without one. A real
+  // licence in .env never reaches a test instance.
+  LINKTRACK_LICENCE: testLicence(),
+  SUPPORT_EMAIL: "",
   // .env is loaded above and may hold the instance's real mailer. Blank it,
   // so no test can send a real email; the account-emails instance below
   // points it at Mailpit instead. The env parser treats "" as unset.
@@ -113,6 +119,7 @@ export default defineConfig({
                 APP_URL: E2E_MAIL_BASE_URL,
                 ALLOW_SIGNUP: "true",
                 PLANS_ENABLED: "true",
+                SUPPORT_EMAIL: "support@example.com",
                 POLAR_ACCESS_TOKEN: "e2e-only-polar-key",
                 POLAR_FAKE_URL: E2E_FAKE_POLAR_URL,
                 // Mailpit accepts any login but asks for one.

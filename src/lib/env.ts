@@ -47,6 +47,13 @@ export const envSchema = z
     UPLOADS_DIR: z.string().default("./data/uploads"),
     // Storage each workspace may use for uploads, in MB. 0 means no limit.
     STORAGE_LIMIT_MB: z.coerce.number().int().min(0).max(10_000_000).default(1024),
+    // The licence the maintainer signs for the hosted site (ADR 0005). Without
+    // a valid one for this APP_URL, the copy is a personal copy: one account
+    // and everything in Basic. Never logged.
+    LINKTRACK_LICENCE: oneLine.pipe(z.string().max(4000)).optional(),
+    // Where "Teams and groups" on the Plans page asks people to write. Optional:
+    // without it the box is hidden.
+    SUPPORT_EMAIL: z.email({ error: "must be an email address" }).optional(),
     // Turns on Basic, Pro and Max (src/server/domain/plans.ts): every workspace
     // then gets its plan's storage instead of STORAGE_LIMIT_MB.
     PLANS_ENABLED: booleanFlag,

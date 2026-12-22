@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
+import { testLicence } from "../support/licence";
 
 // The integration suite owns its own database and wipes it on every run, so it
 // never touches dev data. Only DEV_POSTGRES_PORT is read from .env.
@@ -25,4 +26,7 @@ export const integrationEnv = {
   ENCRYPTION_KEY_PREVIOUS: "",
   LOG_LEVEL: "error",
   UPLOADS_DIR: path.join(tmpdir(), "linktrack-integration-uploads"),
+  // Licensed like the hosted site, with the test key; the personal-copy tests
+  // remove it for their own file.
+  LINKTRACK_LICENCE: testLicence(),
 } as const;
