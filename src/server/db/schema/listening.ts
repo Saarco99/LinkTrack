@@ -285,6 +285,47 @@ export const listenEvent = pgTable(
   ],
 );
 
+/**
+ * A press on a store button of an "Out now" page: an open of a public link,
+ * never a play. Once per visit and store; `store` is the button's name at
+ * the time, so the counts read as the recipient saw them. Kept apart from
+ * listen_event so no play count can ever include it.
+ */
+export const releaseClick = pgTable(
+  "release_click",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    listenSessionId: uuid().notNull(),
+    trackId: uuid().notNull(),
+    store: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "release_click_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    // Raw like listen_event: retention removes it with the visit.
+    foreignKey({
+      name: "release_click_listen_session_fk",
+      columns: [table.workspaceId, table.listenSessionId],
+      foreignColumns: [listenSession.workspaceId, listenSession.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "release_click_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    unique("release_click_listen_session_id_store_key").on(table.listenSessionId, table.store),
+    index("release_click_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
+    index("release_click_listen_link_id_idx").on(table.listenLinkId),
+    check("release_click_store_check", sql`char_length(${table.store}) between 1 and 40`),
+  ],
+);
+
 export const feedback = pgTable(
   "feedback",
   {

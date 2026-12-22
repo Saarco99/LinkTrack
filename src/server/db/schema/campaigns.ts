@@ -61,6 +61,11 @@ export const campaign = pgTable(
      * looked at, never changed or sent, and goes with the sample data.
      */
     isSample: boolean().notNull().default(false),
+    /**
+     * The thank-you draft that release day prepares for the track's
+     * supporters. One per track; it is reviewed and approved like any other.
+     */
+    releaseThanks: boolean().notNull().default(false),
     ...timestamps,
   },
   (table) => [

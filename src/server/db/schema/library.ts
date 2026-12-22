@@ -187,14 +187,62 @@ export const track = pgTable(
     archivedAt: timestamp({ withTimezone: true }),
     /** Fictional demo data from "See it with sample data"; removed with it, never sent. */
     isSample: boolean().notNull().default(false),
+    /**
+     * Release day was set (date and public links, domain/release-day.ts).
+     * While it is, the details form leaves status and release date alone.
+     */
+    releaseDaySetAt: timestamp({ withTimezone: true }),
+    /**
+     * When the track's listening pages turned into "Out now" pages. Only
+     * release day sets it, so a status changed by hand switches nothing.
+     */
+    releasedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     unique("track_workspace_id_id_key").on(table.workspaceId, table.id),
+    check(
+      "track_released_at_check",
+      sql`${table.releasedAt} is null or ${table.releaseDaySetAt} is not null`,
+    ),
     index("track_workspace_id_archived_at_idx").on(table.workspaceId, table.archivedAt),
     check("track_bpm_check", sql`${table.bpm} between 40 and 250`),
     check("track_duration_seconds_check", sql`${table.durationSeconds} > 0`),
     check("track_highlight_seconds_check", sql`${table.highlightSeconds} >= 0`),
+  ],
+);
+
+/**
+ * A public link of a released track (a store, a streaming service or a smart
+ * link), shown as a plain button on its "Out now" pages. Public addresses,
+ * so they are stored as they are; https only.
+ */
+export const trackReleaseLink = pgTable(
+  "track_release_link",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    /** The button's place, from 1. */
+    position: smallint().notNull(),
+    url: text().notNull(),
+    /** The artist's own name for the button; null names it from the address. */
+    label: text(),
+    ...timestamps,
+  },
+  (table) => [
+    foreignKey({
+      name: "track_release_link_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    unique("track_release_link_track_id_position_key").on(table.trackId, table.position),
+    check("track_release_link_position_check", sql`${table.position} between 1 and 4`),
+    check(
+      "track_release_link_url_check",
+      sql`${table.url} ~ '^https://' and char_length(${table.url}) <= 2000`,
+    ),
+    check("track_release_link_label_check", sql`char_length(${table.label}) between 1 and 40`),
   ],
 );
 
