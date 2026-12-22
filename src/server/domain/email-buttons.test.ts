@@ -39,6 +39,26 @@ describe("emailLines", () => {
     ]);
   });
 
+  it("leaves punctuation after a link as words, so the button still opens the page", () => {
+    expect(emailLines(`Here it is: ${LISTEN}.`, buttons)[0]).toEqual([
+      { kind: "text", text: "Here it is: " },
+      { kind: "button", url: LISTEN, label: "Listen" },
+      { kind: "text", text: "." },
+    ]);
+    expect(emailLines(`(${CATALOG}), or ${LISTEN}!`, buttons)[0]).toEqual([
+      { kind: "text", text: "(" },
+      { kind: "button", url: CATALOG, label: "Hear more of my music" },
+      { kind: "text", text: "), or " },
+      { kind: "button", url: LISTEN, label: "Listen" },
+      { kind: "text", text: "!" },
+    ]);
+    expect(emailLines(`See ${OPT_OUT}.`, buttons)[0]).toEqual([
+      { kind: "text", text: "See " },
+      { kind: "link", url: OPT_OUT },
+      { kind: "text", text: "." },
+    ]);
+  });
+
   it("keeps empty lines", () => {
     expect(emailLines(body, buttons)[1]).toEqual([]);
   });

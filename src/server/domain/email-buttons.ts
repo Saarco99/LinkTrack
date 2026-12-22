@@ -20,6 +20,9 @@ export interface EmailButton {
 }
 
 const ADDRESS = /https?:\/\/[^\s<>"]+/g;
+// Punctuation that ends a sentence or closes brackets around a link is not
+// part of it: kept, it would make the button's address a closed page.
+const TRAILING = /[.,;:!?)\]'"]+$/;
 
 /** The text line by line, with the given addresses as buttons and any other as a link. */
 export function emailLines(body: string, buttons: readonly EmailButton[]): EmailLine[] {
@@ -28,7 +31,7 @@ export function emailLines(body: string, buttons: readonly EmailButton[]): Email
     let at = 0;
     for (const match of line.matchAll(ADDRESS)) {
       if (match.index > at) parts.push({ kind: "text", text: line.slice(at, match.index) });
-      const url = match[0];
+      const url = match[0].replace(TRAILING, "");
       const button = buttons.find((candidate) => candidate.url === url);
       parts.push(button ? { kind: "button", url, label: button.label } : { kind: "link", url });
       at = match.index + url.length;
