@@ -6,10 +6,12 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { env } from "@/lib/env";
 import {
+  ACCOUNT_LIMIT_CODE,
   ACCOUNT_SUSPENDED_CODE,
   AUTH_COOKIE_PREFIX,
   DISPOSABLE_EMAIL_CODE,
   SESSION_IDLE_SECONDS,
+  PERSONAL_COPY_CODE,
   SESSION_REFRESH_SECONDS,
   SIGNUP_CLOSED_CODE,
 } from "@/server/auth/constants";
@@ -195,10 +197,8 @@ function createAuth() {
           before: async (newUser) => {
             const decision = await currentSignUpDecision(newUser.email);
             if (!decision.allowed) {
-              throw new APIError("FORBIDDEN", {
-                code: SIGNUP_CLOSED_CODE,
-                message: "Sign-up is closed on this instance.",
-              });
+              // The code says why, also to Google sign-up, which passes it back as ?error=.
+              throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS[decision.reason]);
             }
             if (refusesDisposableEmail(newUser.email)) {
               throw new APIError("FORBIDDEN", {
@@ -217,6 +217,18 @@ function createAuth() {
     plugins: [twoFactor({ issuer: "LinkTrack" }), nextCookies()],
   });
 }
+
+const SIGN_UP_REFUSALS = {
+  signup_closed: { code: SIGNUP_CLOSED_CODE, message: "Sign-up is closed on this instance." },
+  personal_copy: {
+    code: PERSONAL_COPY_CODE,
+    message: "This personal copy of LinkTrack has room for one account.",
+  },
+  account_limit: {
+    code: ACCOUNT_LIMIT_CODE,
+    message: "This copy of LinkTrack has no room for more accounts.",
+  },
+} as const;
 
 export type Auth = ReturnType<typeof createAuth>;
 

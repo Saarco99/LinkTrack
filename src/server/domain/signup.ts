@@ -1,6 +1,12 @@
 export type SignUpDecision =
   | { allowed: true; reason: "first_user" | "open_signup" }
-  | { allowed: false; reason: "signup_closed" };
+  | { allowed: false; reason: "signup_closed" | "personal_copy" | "account_limit" };
+
+export interface SignUpAccountCap {
+  max: number;
+  /** A copy without a licence: it says so, and points teams to the hosted site. */
+  personal: boolean;
+}
 
 /**
  * The first user of an instance gets in and owns its workspace. When the
@@ -11,12 +17,16 @@ export type SignUpDecision =
  *
  * `email` is the address being signed up; it is unknown while the sign-up
  * page renders, and then the form is shown.
+ *
+ * `accountCap` comes from the licence (ADR 0005): a personal copy has room for
+ * one account, a licence may set a number. It only ever closes sign-up.
  */
 export function decideSignUp(input: {
   existingUserCount: number;
   allowSignup: boolean;
   ownerEmail?: string;
   email?: string;
+  accountCap?: SignUpAccountCap | null;
 }): SignUpDecision {
   if (input.existingUserCount === 0) {
     const owner = input.ownerEmail?.trim().toLowerCase();
@@ -24,6 +34,11 @@ export function decideSignUp(input: {
       return { allowed: true, reason: "first_user" };
     }
     return { allowed: false, reason: "signup_closed" };
+  }
+  const cap = input.accountCap;
+  if (cap?.personal) return { allowed: false, reason: "personal_copy" };
+  if (cap && input.existingUserCount >= cap.max) {
+    return { allowed: false, reason: input.allowSignup ? "account_limit" : "signup_closed" };
   }
   if (input.allowSignup) return { allowed: true, reason: "open_signup" };
   return { allowed: false, reason: "signup_closed" };

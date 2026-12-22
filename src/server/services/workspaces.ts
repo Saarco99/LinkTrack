@@ -4,6 +4,8 @@ import { user, workspace, workspaceMember, type WorkspaceRole } from "@/server/d
 import { env } from "@/lib/env";
 import { isDisposableEmail } from "@/server/domain/disposable-email";
 import { decideSignUp, defaultWorkspaceName, type SignUpDecision } from "@/server/domain/signup";
+import { accountCap } from "./licence";
+import { plansEnabled } from "./plans";
 
 export async function countUsers(): Promise<number> {
   const [row] = await db().select({ value: count() }).from(user);
@@ -21,6 +23,7 @@ export async function currentSignUpDecision(email?: string): Promise<SignUpDecis
     allowSignup: config.ALLOW_SIGNUP,
     ownerEmail: config.OWNER_EMAIL,
     email,
+    accountCap: accountCap(),
   });
 }
 
@@ -29,7 +32,7 @@ export async function currentSignUpDecision(email?: string): Promise<SignUpDecis
  * Without plans an account is worth nothing extra, so any address may join.
  */
 export function refusesDisposableEmail(email: string): boolean {
-  return env().PLANS_ENABLED && isDisposableEmail(email);
+  return plansEnabled() && isDisposableEmail(email);
 }
 
 export async function createOwnedWorkspace(input: { userId: string; userName: string }) {

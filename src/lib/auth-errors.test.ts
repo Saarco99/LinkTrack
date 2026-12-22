@@ -21,6 +21,8 @@ describe("authErrorKey", () => {
     ["account_not_linked", "googleNotLinked"],
     ["unable_to_create_session", "googleTwoFactor"],
     ["ACCOUNT_SUSPENDED", "accountSuspended"],
+    ["PERSONAL_COPY", "personalCopy"],
+    ["ACCOUNT_LIMIT", "accountLimit"],
   ])("maps %s to %s", (code, key) => {
     expect(authErrorKey({ status: 400, code })).toBe(key);
   });
@@ -33,6 +35,8 @@ describe("authErrorKey", () => {
   it("has an English message for every key", () => {
     const keys = [
       "signupClosed",
+      "personalCopy",
+      "accountLimit",
       "invalidCredentials",
       "accountExists",
       "passwordLength",

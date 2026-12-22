@@ -42,6 +42,12 @@ export default async function SignUpPage() {
   );
 }
 
+const CLOSED_MESSAGE = {
+  signup_closed: "signupClosed",
+  personal_copy: "personalCopy",
+  account_limit: "accountLimit",
+} as const;
+
 /**
  * Decided on the server: with the instance mailer on, Better Auth answers a
  * refused sign-up like a successful one (no enumeration), so the form alone
@@ -61,7 +67,7 @@ async function SignUpOrClosed() {
   const t = await getTranslations("auth.errors");
   return (
     <p role="status" className="text-sm text-muted-foreground">
-      {t("signupClosed")}
+      {t(CLOSED_MESSAGE[decision.reason])}
     </p>
   );
 }

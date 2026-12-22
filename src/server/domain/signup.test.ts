@@ -2,6 +2,60 @@ import { describe, expect, it } from "vitest";
 import { decideSignUp, defaultWorkspaceName } from "@/server/domain/signup";
 
 describe("decideSignUp", () => {
+  const personal = { max: 1, personal: true };
+
+  it("lets the first account into a personal copy", () => {
+    expect(
+      decideSignUp({ existingUserCount: 0, allowSignup: false, accountCap: personal }),
+    ).toEqual({ allowed: true, reason: "first_user" });
+  });
+
+  it("keeps OWNER_EMAIL on a personal copy", () => {
+    expect(
+      decideSignUp({
+        existingUserCount: 0,
+        allowSignup: true,
+        accountCap: personal,
+        ownerEmail: "owner@example.com",
+        email: "stranger@example.com",
+      }),
+    ).toEqual({ allowed: false, reason: "signup_closed" });
+  });
+
+  it.each([true, false])(
+    "says a personal copy is full after its first account (ALLOW_SIGNUP %s)",
+    (allowSignup) => {
+      for (const existingUserCount of [1, 3]) {
+        expect(decideSignUp({ existingUserCount, allowSignup, accountCap: personal })).toEqual({
+          allowed: false,
+          reason: "personal_copy",
+        });
+      }
+    },
+  );
+
+  it("closes an open licensed copy at its account limit", () => {
+    const cap = { max: 3, personal: false };
+    expect(decideSignUp({ existingUserCount: 2, allowSignup: true, accountCap: cap })).toEqual({
+      allowed: true,
+      reason: "open_signup",
+    });
+    expect(decideSignUp({ existingUserCount: 3, allowSignup: true, accountCap: cap })).toEqual({
+      allowed: false,
+      reason: "account_limit",
+    });
+  });
+
+  it("never opens a closed licensed copy below its limit", () => {
+    expect(
+      decideSignUp({
+        existingUserCount: 1,
+        allowSignup: false,
+        accountCap: { max: 9, personal: false },
+      }),
+    ).toEqual({ allowed: false, reason: "signup_closed" });
+  });
+
   it("lets the first user in, even when sign-up is closed", () => {
     expect(decideSignUp({ existingUserCount: 0, allowSignup: false })).toEqual({
       allowed: true,

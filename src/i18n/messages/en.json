@@ -680,6 +680,8 @@
     },
     "errors": {
       "signupClosed": "Sign-up is closed on this instance. Ask its owner for access.",
+      "personalCopy": "This is a personal copy of LinkTrack and has room for one account. For a team, use linktrack.app.",
+      "accountLimit": "This copy of LinkTrack has no room for more accounts. Ask its owner.",
       "disposableEmail": "This is a throwaway email address. Sign up with the mailbox you use every day.",
       "invalidCredentials": "Email or password is incorrect.",
       "accountExists": "This account cannot be created. If you already have one, sign in.",
