@@ -44,6 +44,10 @@ export function CatalogPlayers({
   const visit = useListenVisit();
   const tracker = useBeacons(basePath, () => new ReleaseTracker(visit));
   const [players] = useState(() => new OnePlaying());
+  // "New" means since the visit before this one. An answer renders the page
+  // again after this visit's beacon moved the last visit to now, so the
+  // badges stay as the visit began, like the visit id in ListenVisit.
+  const [badges] = useState(() => new Map(tracks.map((track) => [track.id, track.badge])));
 
   return (
     <ol aria-label={t("trackList")} className="flex flex-col divide-y divide-border border-t">
@@ -52,7 +56,7 @@ export function CatalogPlayers({
           key={track.id}
           basePath={basePath}
           artistName={artistName}
-          track={track}
+          track={{ ...track, badge: badges.get(track.id) ?? null }}
           position={index + 1}
           tracker={tracker}
           players={players}

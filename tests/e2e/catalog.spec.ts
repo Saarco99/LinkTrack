@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
+import { generateListenToken } from "@/server/crypto/tokens";
 import { pulseWav } from "./support/audio";
 import { E2E_MAIL_BASE_URL, E2E_MAIL_DATABASE_URL } from "./config";
 import { seedListenLinkForTrack } from "./support/listening";
@@ -226,6 +227,61 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   await expect(page.getByText("Their catalog page is turned off.")).toBeVisible();
   await recipient.page.goto(path);
   await expect(recipient.page.getByText("This link is not available")).toBeVisible();
+  await recipient.close();
+});
+
+test("a track added since the last visit stays New for the whole visit", async ({
+  page,
+  browser,
+}) => {
+  const { workspaceId, nightDrive } = await newArtist(page);
+  await givePro(workspaceId);
+  const contactId = await addContact(workspaceId);
+  await buildCatalog(page);
+  await page.getByRole("button", { name: "Save catalog" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  // The person came by two days ago, after Night Drive and before Harbour Lights.
+  await query(`update catalog_track set added_at = now() - interval '3 days' where track_id = $1`, [
+    nightDrive,
+  ]);
+  const { token, hash } = generateListenToken();
+  await query(
+    `insert into catalog_link
+       (workspace_id, contact_id, token_hash, token_encrypted, last_visit_at, sessions)
+     values ($1, $2, $3, 'not-read-by-the-page', now() - interval '2 days', 1)`,
+    [workspaceId, contactId, hash],
+  );
+
+  const recipient = await openAsRecipient(browser);
+  await recipient.page.route(/\/c\/[^/]+\/audio\?/, (route) =>
+    route.fulfill({ status: 200, contentType: "audio/wav", body: pulseWav(12) }),
+  );
+  await recipient.page.goto(`/c/${token}`);
+  const tracks = recipient.page.getByRole("list", { name: "Tracks for you" });
+  const harbour = tracks.getByRole("listitem").filter({ hasText: "Harbour Lights" });
+  const night = tracks.getByRole("listitem").filter({ hasText: "Night Drive" });
+  await expect(harbour.getByText("New", { exact: true })).toBeVisible();
+  await expect(night.getByText("New", { exact: true })).toHaveCount(0);
+  // The page's own beacon counts this visit, and the visit time moves to now.
+  await expect
+    .poll(
+      async () =>
+        (
+          await query<{ sessions: number }>(
+            `select sessions from catalog_link where contact_id = $1`,
+            [contactId],
+          )
+        )[0]?.sessions,
+    )
+    .toBe(2);
+
+  // An answer renders the page again, in the same visit.
+  await recipient.page
+    .getByRole("group", { name: "Will you play it? Harbour Lights" })
+    .getByRole("button", { name: "I'll play it" })
+    .click();
+  await expect(recipient.page.getByRole("link", { name: "Download Harbour Lights" })).toBeVisible();
+  await expect(harbour.getByText("New", { exact: true })).toBeVisible();
   await recipient.close();
 });
 
