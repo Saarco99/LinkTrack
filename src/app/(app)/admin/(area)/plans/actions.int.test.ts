@@ -165,6 +165,9 @@ describe("a lower limit", () => {
     const workspaceId = await createWorkspace();
     await grantPlan({ workspaceId, plan: "pro", endsAt: null, note: "Beta", grantedBy: null });
     const trackId = await createTrack(workspaceId, "Long Set");
+    // Other test files leave large workspaces behind, so the count is compared
+    // with the same limit before and after this one's upload.
+    const before = await workspacesOverLimit(withProStorage(1024));
     await db()
       .insert(trackAudio)
       .values({
@@ -175,7 +178,6 @@ describe("a lower limit", () => {
         contentType: "audio/wav",
         sizeBytes: 1.5 * GB,
       });
-    const before = await workspacesOverLimit(DEFAULT_PLAN_CATALOG);
     const after = await workspacesOverLimit(withProStorage(1024));
     expect(after).toEqual({ ...before, pro: before.pro + 1 });
 
