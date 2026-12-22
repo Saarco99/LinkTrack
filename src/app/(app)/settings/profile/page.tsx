@@ -1,3 +1,4 @@
+import { AddToHomeSection } from "@/components/add-to-home/add-to-home";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { io } from "next/cache";
@@ -43,6 +44,7 @@ async function ProfileContent({
   await io();
   return (
     <>
+      <AddToHomeSection />
       <PictureEditor name={displayName} pictureId={pictureId} />
       <ProfileForm
         initial={{

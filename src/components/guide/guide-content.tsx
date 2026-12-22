@@ -10,6 +10,7 @@ import { Steps } from "./email-setup-help";
 /** The order a new artist goes through LinkTrack, first sign-up to first reply. */
 const SECTIONS = [
   "account",
+  "phone",
   "sampleData",
   "profile",
   "look",

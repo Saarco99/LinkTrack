@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { AddToHomeCard } from "@/components/add-to-home/add-to-home";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { PageTitle } from "@/components/page-title";
@@ -186,6 +187,8 @@ async function Home() {
           </Link>
         </section>
       ) : null}
+
+      <AddToHomeCard />
 
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ key, value, href, icon, tone }) => (

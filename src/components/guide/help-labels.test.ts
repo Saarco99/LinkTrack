@@ -81,6 +81,10 @@ describe("help texts use the labels on the screen", () => {
     [sections.soundcloud, messages.soundcloud.checkNow],
     [sections.soundcloud, messages.soundcloud.signal.heading],
     [sections.soundcloud, messages.soundcloud.disconnect.button],
+    [sections.phone, messages.addToHome.button],
+    [sections.phone, messages.addToHome.card.notNow],
+    [sections.phone, nav.settings],
+    [sections.phone, nav.profile],
   ])("guide part %#: %s", (section, label) => {
     expect(textOf(section)).toContain(plain(label));
   });

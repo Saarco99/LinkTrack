@@ -114,6 +114,15 @@
           "After you sign in, Home shows a short checklist called Send your first track, with a button for each of the next steps."
         ]
       },
+      "phone": {
+        "title": "Use it on your phone",
+        "intro": "LinkTrack works in your phone’s browser. Add it to your home screen to open it like an app, with its own icon and without the browser bars.",
+        "steps": [
+          "On Android, open Home and press Add to Home Screen, then confirm. You can also find the button under Account, then Profile.",
+          "On iPhone or iPad, press Add to Home Screen on Home, or under Account, then Profile, to see the two steps. Tap the Share button, choose Add to Home Screen (keep Open as Web App on, if you see it), then tap Add.",
+          "If you chose Not now on Home, the button stays under Account, then Profile."
+        ]
+      },
       "sampleData": {
         "title": "Look around with sample data",
         "intro": "Want to see LinkTrack working before you add your own music? Fill it with a made-up track, made-up people and a finished campaign.",
@@ -746,6 +755,27 @@
     "settings": "Account",
     "admin": "Admin",
     "help": "Help"
+  },
+  "addToHome": {
+    "button": "Add to Home Screen",
+    "card": {
+      "title": "Put LinkTrack on your phone",
+      "body": "Add it to your home screen and open it like an app, with its own icon.",
+      "notNow": "Not now"
+    },
+    "section": {
+      "title": "App on your home screen",
+      "body": "Open LinkTrack from its own icon on your phone, without the browser bars."
+    },
+    "ios": {
+      "title": "Add to your Home Screen",
+      "intro": "Apple asks you to do this from the Share menu. It takes two taps.",
+      "share": "Tap the Share button. Safari shows it at the bottom or the top of the screen, depending on your layout. If you don’t see it, tap ••• first.",
+      "shareOther": "Tap the Share button. In this browser it sits next to the address bar or in the menu.",
+      "add": "Choose Add to Home Screen. If you see Open as Web App, keep it on. Then tap Add.",
+      "missing": "Not in the list? Scroll down the menu, or tap Edit Actions and add it.",
+      "close": "Got it"
+    }
   },
   "dashboard": {
     "title": "Home",

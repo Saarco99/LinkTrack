@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
+// Loaded with the navigation so Chrome's install prompt is caught on any page.
+import "@/components/add-to-home/home-screen-store";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { useOptionalAppPlayer } from "@/components/audio/player-context";
 import { Logo } from "@/components/brand/logo";
