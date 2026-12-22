@@ -41,6 +41,16 @@ describe("verifyLicence", () => {
     expect(verifyLicence(testLicence(), [other])).toEqual({ ok: false, reason: "bad_signature" });
   });
 
+  it("refuses a signature of the wrong length without throwing", () => {
+    const [body] = testLicence().split(".");
+    for (const signature of ["AAAA", "A".repeat(200)]) {
+      expect(verifyLicence(`${body}.${signature}`, [testKey])).toEqual({
+        ok: false,
+        reason: "bad_signature",
+      });
+    }
+  });
+
   it.each(["", "nonsense", "a.b.c", "abc.", `${Buffer.from("{}").toString("base64url")}.xx`])(
     "calls %j malformed",
     (token) => {
