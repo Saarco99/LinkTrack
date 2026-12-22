@@ -38,6 +38,11 @@ export const workspace = pgTable(
      * the listening page keeps its own opt-out link either way.
      */
     optOutLineEnabled: boolean().notNull().default(true),
+    /**
+     * Emails also carry an HTML part with the links as buttons (Pro and Max,
+     * off by default). The plain text stays the same.
+     */
+    emailButtons: boolean().notNull().default(false),
     dailyDigestEnabled: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })

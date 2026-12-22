@@ -344,6 +344,13 @@
       "when": 1797925765161,
       "tag": "0048_play_needs_five_seconds",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797930091963,
+      "tag": "0049_artist_catalog",
+      "breakpoints": true
     }
   ]
 }

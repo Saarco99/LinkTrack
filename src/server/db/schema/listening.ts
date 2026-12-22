@@ -19,6 +19,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { campaignRecipient, message } from "./campaigns";
+import { contact } from "./contacts";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { track } from "./library";
 import { workspace } from "./workspace";
@@ -325,6 +326,54 @@ export const feedback = pgTable(
 );
 
 /**
+ * One contact's catalog page. The row can exist before any token, to keep a
+ * "turned off" or an end date. Only the SHA-256 of the token is looked up; the
+ * token itself is kept encrypted so every email can carry the same address.
+ */
+// The catalog's per-contact link lives here, next to the marks that can point
+// at it; the rest of the catalog is in ./catalog.ts.
+export const catalogLink = pgTable(
+  "catalog_link",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    contactId: uuid().notNull(),
+    tokenHash: text(),
+    tokenEncrypted: text(),
+    tokenIssuedAt: timestamp({ withTimezone: true }),
+    turnedOffAt: timestamp({ withTimezone: true }),
+    endsAt: timestamp({ withTimezone: true }),
+    /** When the latest counted visit started; "New" badges compare with it. */
+    lastVisitAt: timestamp({ withTimezone: true }),
+    firstViewedAt: timestamp({ withTimezone: true }),
+    lastActivityAt: timestamp({ withTimezone: true }),
+    sessions: integer().notNull().default(0),
+    /** Visits that played at least one track. */
+    plays: integer().notNull().default(0),
+    downloads: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    unique("catalog_link_workspace_id_id_key").on(table.workspaceId, table.id),
+    unique("catalog_link_contact_id_key").on(table.contactId),
+    unique("catalog_link_token_hash_key").on(table.tokenHash),
+    foreignKey({
+      name: "catalog_link_contact_fk",
+      columns: [table.workspaceId, table.contactId],
+      foreignColumns: [contact.workspaceId, contact.id],
+    }).onDelete("cascade"),
+    check(
+      "catalog_link_token_check",
+      sql`(${table.tokenHash} is null) = (${table.tokenEncrypted} is null)`,
+    ),
+    check(
+      "catalog_link_counters_check",
+      sql`${table.sessions} >= 0 and ${table.plays} >= 0 and ${table.downloads} >= 0`,
+    ),
+  ],
+);
+
+/**
  * The inaudible mark in one person's downloads of one track. It is random, so
  * a leaked file tells a stranger nothing; only this row says whose copy it
  * was, and it goes with the link.
@@ -334,7 +383,9 @@ export const downloadMark = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
-    listenLinkId: uuid().notNull(),
+    /** Whose copy: a listening link's recipient, or a contact's catalog. Exactly one is set. */
+    listenLinkId: uuid(),
+    catalogLinkId: uuid(),
     trackId: uuid().notNull(),
     /** 16 random bytes as lowercase hex, the form audiowmark takes and gives. */
     mark: text().notNull(),
@@ -359,6 +410,16 @@ export const downloadMark = pgTable(
       columns: [table.workspaceId, table.listenLinkId],
       foreignColumns: [listenLink.workspaceId, listenLink.id],
     }).onDelete("cascade"),
+    unique("download_mark_catalog_link_id_track_id_key").on(table.catalogLinkId, table.trackId),
+    foreignKey({
+      name: "download_mark_catalog_link_fk",
+      columns: [table.workspaceId, table.catalogLinkId],
+      foreignColumns: [catalogLink.workspaceId, catalogLink.id],
+    }).onDelete("cascade"),
+    check(
+      "download_mark_owner_check",
+      sql`(${table.listenLinkId} is null) <> (${table.catalogLinkId} is null)`,
+    ),
     foreignKey({
       name: "download_mark_track_fk",
       columns: [table.workspaceId, table.trackId],

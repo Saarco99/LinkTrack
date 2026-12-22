@@ -120,8 +120,8 @@ describe("planEndOfDay", () => {
 });
 
 describe("benefits", () => {
-  it("gives the artist's own look and renamed page words to Pro and Max, not to Basic", () => {
-    const paid = ["ownLook", "pageStyle", "pageWords"];
+  it("gives the look, page words, the catalog and email buttons to Pro and Max, not to Basic", () => {
+    const paid = ["ownLook", "pageStyle", "pageWords", "catalog", "emailButtons"];
     expect(benefitsOf("basic")).toEqual([]);
     expect(benefitsOf("pro")).toEqual(paid);
     expect(benefitsOf("max")).toEqual(paid);

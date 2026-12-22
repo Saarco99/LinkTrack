@@ -5,6 +5,7 @@ export * from "./contacts";
 export * from "./channels";
 export * from "./campaigns";
 export * from "./listening";
+export * from "./catalog";
 export * from "./audit";
 export * from "./digest";
 export * from "./preferences";
