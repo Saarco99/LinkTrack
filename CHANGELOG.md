@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Email buttons in LinkTrack orange.** The buttons in emails (Pro) are now orange with dark words instead of black, and keep their shape in light and dark mail apps. Review shows them the same way.
 - **Review shows email buttons.** With buttons in emails turned on (Pro), Review now shows each email that has not gone out yet the way it arrives: the listening link and the catalog link as buttons, not as plain addresses.
 - **Faster catalog pages.** A catalog page opens its link once per visit to the page instead of three times, and checks which tracks can be downloaded in one go instead of twice per track.
+- **TypeScript 7 for type checking.** `pnpm typecheck` now runs the TypeScript 7 compiler (7.1.2). ESLint and the type check in `next build` keep TypeScript 6.0 through Microsoft's `@typescript/typescript6` package, because typescript-eslint does not support TypeScript 7 yet.
 
 ### Fixed
 
