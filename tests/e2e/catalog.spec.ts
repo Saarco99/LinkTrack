@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
+import { pulseWav } from "./support/audio";
 import { E2E_MAIL_BASE_URL, E2E_MAIL_DATABASE_URL } from "./config";
 import { seedListenLinkForTrack } from "./support/listening";
 import { signInAsNewMember } from "./support/member";
@@ -93,6 +94,8 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   page,
   browser,
 }) => {
+  // Two tracks played for real, the second for more than the 5 seconds a play needs.
+  test.setTimeout(90_000);
   const { workspaceId, nightDrive, harbourLights } = await newArtist(page);
   await givePro(workspaceId);
   const contactId = await addContact(workspaceId);
@@ -167,11 +170,52 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
     [nightDrive],
   );
   expect(counted?.plays).toBe(1);
+
+  // Every track has its own player, and one plays at a time. The seeded
+  // tracks have no stored file, so the audio comes from the test.
+  await recipient.page.route(/\/c\/[^/]+\/audio\?/, (route) =>
+    route.fulfill({ status: 200, contentType: "audio/wav", body: pulseWav(12) }),
+  );
+  const tracks = recipient.page.getByRole("list", { name: "Tracks for you" });
+  await tracks.getByRole("button", { name: "Play Night Drive" }).click();
+  await expect(tracks.getByRole("button", { name: "Pause Night Drive" })).toBeVisible();
+  await tracks.getByRole("button", { name: "Play Harbour Lights" }).click();
+  await expect(tracks.getByRole("button", { name: "Pause Harbour Lights" })).toBeVisible();
+  await expect(tracks.getByRole("button", { name: "Play Night Drive" })).toBeVisible();
+  await shot(recipient.page, "catalog-recipient-playing-phone");
+  // More than five seconds on the second track count a play for it alone.
+  await expect
+    .poll(
+      async () =>
+        Number(
+          await tracks
+            .getByRole("slider", { name: "Position in Harbour Lights" })
+            .getAttribute("aria-valuenow"),
+        ),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThanOrEqual(7);
+  await tracks.getByRole("button", { name: "Pause Harbour Lights" }).click();
+  await expect
+    .poll(
+      async () =>
+        Object.fromEntries(
+          (
+            await query<{ track_id: string; plays: number }>(
+              `select track_id, plays from catalog_link_track where track_id = any($1)`,
+              [[nightDrive, harbourLights]],
+            )
+          ).map((row) => [row.track_id, row.plays]),
+        ),
+      { timeout: 15_000 },
+    )
+    .toEqual({ [nightDrive]: 1, [harbourLights]: 1 });
   expect(recipient.refused).toEqual([]);
 
   // The artist sees it, and turning the page off closes it like any closed link.
   await page.goto("/tracks/catalog/results");
-  await expect(page.getByText("1 listener")).toBeVisible();
+  // Each track by itself: one listener and one play.
+  await expect(page.getByText(/^1 listener · 1 play · /)).toHaveCount(2);
   await page.goto(`/contacts/${contactId}`);
   await expect(page.getByText("Opened your catalog")).toBeVisible();
   await page

@@ -27,10 +27,6 @@ export interface ReleasePlayerTrack {
   willPlay: "yes" | "maybe" | "no" | null;
   /** Downloads are on, unlocked, and this track has a file. */
   canDownload: boolean;
-  /** A short word beside the name, such as the catalog's "New". */
-  badge?: string | null;
-  /** A line under the answer, such as why the download is not there yet. */
-  note?: string | null;
 }
 
 const isPlayable = (player: Player) => player.kind === "audio" || player.kind === "soundcloud";
@@ -47,7 +43,7 @@ export function ReleasePlayer({
   willPlayAction,
   disabled,
 }: {
-  /** The page's own address, `/l/{token}` or `/c/{token}`. */
+  /** The page's own address, `/l/{token}`. */
   basePath: string;
   /** The name at the top of the page. */
   artistName: string | null;
@@ -153,11 +149,6 @@ export function ReleasePlayer({
                   <p className={cn("font-medium break-words", isCurrent && "text-primary-ink")}>
                     <span className="text-muted-foreground">{index + 1}. </span>
                     {track.name}
-                    {track.badge ? (
-                      <span className="ms-2 border border-primary-ink px-1.5 py-0.5 align-middle font-pixel text-xs text-primary-ink">
-                        {track.badge}
-                      </span>
-                    ) : null}
                   </p>
                   {track.artist ? <p className="text-sm">{track.artist}</p> : null}
                   {track.details ? (
@@ -190,7 +181,6 @@ export function ReleasePlayer({
                   </a>
                 ) : null}
               </div>
-              {track.note ? <p className="text-sm text-muted-foreground">{track.note}</p> : null}
             </li>
           );
         })}

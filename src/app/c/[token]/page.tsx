@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ArtistAbout } from "@/components/listen/artist-about";
+import { CatalogPlayers } from "@/components/listen/catalog-players";
 import { ReleaseHeading } from "@/components/listen/listen-heading";
 import {
   LinkUnavailable,
@@ -14,7 +15,6 @@ import {
 import { ListenBackdrop } from "@/components/listen/listen-backdrop";
 import { ListenVisit } from "@/components/listen/listen-visit";
 import { PageWordsProvider } from "@/components/listen/page-words";
-import { ReleasePlayer } from "@/components/listen/release-player";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
@@ -114,7 +114,7 @@ async function Catalog({ params }: Pick<PageProps<"/c/[token]">, "params">) {
                 ) : null}
               </div>
             ) : null}
-            <ReleasePlayer
+            <CatalogPlayers
               basePath={basePath}
               artistName={page.artistName}
               tracks={page.tracks.map((track) => ({
