@@ -76,7 +76,7 @@ This protects your reputation with the people who matter most to your career.
 
 ## What it does not do (yet)
 
-- **No DJ pool.** LinkTrack doesn't give you contacts. It helps you reach the ones you have. Sharing DJs between friends is being reconsidered (see the [roadmap](ROADMAP.md)).
+- **No DJ pool.** LinkTrack doesn't give you contacts. It helps you reach the ones you have.
 - **No direct DJ-software integration** such as rekordbox. That needs partner deals.
 
 ## In one sentence

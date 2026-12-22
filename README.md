@@ -337,7 +337,6 @@ Unit tests run with `pnpm test`. The integration and end-to-end suites create an
 - [docs/DEPLOY.md](docs/DEPLOY.md): server install, backups, updates and admin
 - [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md): platform research, limits and decisions
 - [docs/adr/](docs/adr/README.md): architecture decision records
-- [docs/FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md): proposed work (candidates, not promises)
 - [THIRD_PARTY.md](THIRD_PARTY.md): separate programs, fonts and assets, and their licences
 
 ## Contributing

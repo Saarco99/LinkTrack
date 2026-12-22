@@ -5,7 +5,6 @@
 - [Project README](../README.md) — product overview, self-hosting and local setup.
 - [Development rules](../CLAUDE.md) — product constraints, conventions and definition of done.
 - [Why LinkTrack](WHY_LINKTRACK.md) — the problem the app aims to solve and what it does today.
-- [Feature ideas](FEATURE_IDEAS.md) — proposed roadmap; the unbuilt part of section F is not approved.
 - [Project context](PROJECT_CONTEXT.md) — research, platform constraints, privacy decisions and open design context.
 
 ## Architecture decisions
