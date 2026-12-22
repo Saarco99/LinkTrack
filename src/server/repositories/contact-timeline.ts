@@ -13,6 +13,7 @@ import {
   message,
   messageTransition,
   release,
+  releaseClick,
   reply,
   track,
 } from "@/server/db/schema";
@@ -52,6 +53,8 @@ export type ContactTimelineEntry = TimelineBase &
       }
     | { kind: "replied"; snippet: string | null }
     | { kind: "bounced"; reason: BounceReason }
+    /** A press on a store button of an "Out now" page: an open, never a play. */
+    | { kind: "release_link"; store: string }
   );
 
 const depthForEvent = (type: string): number | null => {
@@ -111,215 +114,257 @@ export async function getContactTimeline(
   contactId: string,
 ): Promise<ContactTimelineEntry[]> {
   const database = db();
-  const [transitions, listenEvents, feedbackRows, replies, bounces] = await Promise.all([
-    database
-      .select({
-        id: messageTransition.id,
-        happenedAt: messageTransition.createdAt,
-        state: messageTransition.toState,
-        campaignName: campaign.name,
-        trackTitle: subjectTitle,
-        channel: campaignRecipient.channel,
-      })
-      .from(messageTransition)
-      .innerJoin(
-        message,
-        and(
-          eq(message.workspaceId, messageTransition.workspaceId),
-          eq(message.id, messageTransition.messageId),
+  const [transitions, listenEvents, feedbackRows, replies, bounces, storeClicks] =
+    await Promise.all([
+      database
+        .select({
+          id: messageTransition.id,
+          happenedAt: messageTransition.createdAt,
+          state: messageTransition.toState,
+          campaignName: campaign.name,
+          trackTitle: subjectTitle,
+          channel: campaignRecipient.channel,
+        })
+        .from(messageTransition)
+        .innerJoin(
+          message,
+          and(
+            eq(message.workspaceId, messageTransition.workspaceId),
+            eq(message.id, messageTransition.messageId),
+          ),
+        )
+        .innerJoin(
+          campaignRecipient,
+          and(
+            eq(campaignRecipient.workspaceId, message.workspaceId),
+            eq(campaignRecipient.id, message.campaignRecipientId),
+          ),
+        )
+        .innerJoin(
+          campaign,
+          and(
+            eq(campaign.workspaceId, campaignRecipient.workspaceId),
+            eq(campaign.id, campaignRecipient.campaignId),
+          ),
+        )
+        .leftJoin(track, trackOfCampaign)
+        .leftJoin(release, releaseOfCampaign)
+        .where(
+          and(
+            eq(messageTransition.workspaceId, workspaceId),
+            eq(campaignRecipient.contactId, contactId),
+          ),
+        )
+        .orderBy(desc(messageTransition.createdAt)),
+      database
+        .select({
+          id: listenEvent.id,
+          type: listenEvent.type,
+          releaseTrackTitle: eventTrack.title,
+          happenedAt: listenEvent.createdAt,
+          campaignName: campaign.name,
+          trackTitle: subjectTitle,
+          channel: campaignRecipient.channel,
+        })
+        .from(listenEvent)
+        .innerJoin(
+          listenSession,
+          and(
+            eq(listenSession.workspaceId, listenEvent.workspaceId),
+            eq(listenSession.id, listenEvent.listenSessionId),
+          ),
+        )
+        .innerJoin(
+          listenLink,
+          and(
+            eq(listenLink.workspaceId, listenSession.workspaceId),
+            eq(listenLink.id, listenSession.listenLinkId),
+          ),
+        )
+        .innerJoin(
+          campaignRecipient,
+          and(
+            eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+            eq(campaignRecipient.id, listenLink.campaignRecipientId),
+          ),
+        )
+        .innerJoin(
+          campaign,
+          and(
+            eq(campaign.workspaceId, campaignRecipient.workspaceId),
+            eq(campaign.id, campaignRecipient.campaignId),
+          ),
+        )
+        .leftJoin(track, trackOfCampaign)
+        .leftJoin(release, releaseOfCampaign)
+        .leftJoin(
+          eventTrack,
+          and(
+            eq(eventTrack.workspaceId, listenEvent.workspaceId),
+            eq(eventTrack.id, listenEvent.trackId),
+          ),
+        )
+        .where(
+          and(
+            eq(listenEvent.workspaceId, workspaceId),
+            eq(campaignRecipient.contactId, contactId),
+            ne(listenEvent.type, "feedback"),
+          ),
+        )
+        .orderBy(desc(listenEvent.createdAt)),
+      database
+        .select({
+          id: feedback.id,
+          happenedAt: feedback.updatedAt,
+          rating: feedback.rating,
+          willPlay: feedback.willPlay,
+          comment: feedback.comment,
+          listenLinkId: feedback.listenLinkId,
+          favoriteTitle: eventTrack.title,
+          campaignName: campaign.name,
+          trackTitle: subjectTitle,
+          channel: campaignRecipient.channel,
+        })
+        .from(feedback)
+        .innerJoin(
+          listenLink,
+          and(
+            eq(listenLink.workspaceId, feedback.workspaceId),
+            eq(listenLink.id, feedback.listenLinkId),
+          ),
+        )
+        .innerJoin(
+          campaignRecipient,
+          and(
+            eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+            eq(campaignRecipient.id, listenLink.campaignRecipientId),
+          ),
+        )
+        .innerJoin(
+          campaign,
+          and(
+            eq(campaign.workspaceId, campaignRecipient.workspaceId),
+            eq(campaign.id, campaignRecipient.campaignId),
+          ),
+        )
+        .leftJoin(track, trackOfCampaign)
+        .leftJoin(release, releaseOfCampaign)
+        .leftJoin(
+          eventTrack,
+          and(
+            eq(eventTrack.workspaceId, feedback.workspaceId),
+            eq(eventTrack.id, feedback.favoriteTrackId),
+          ),
+        )
+        .where(
+          and(eq(feedback.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)),
+        )
+        .orderBy(desc(feedback.updatedAt)),
+      database
+        .select({
+          id: reply.id,
+          happenedAt: reply.receivedAt,
+          snippet: reply.snippet,
+          campaignName: campaign.name,
+          trackTitle: subjectTitle,
+          channel: campaignRecipient.channel,
+        })
+        .from(reply)
+        .innerJoin(
+          message,
+          and(eq(message.workspaceId, reply.workspaceId), eq(message.id, reply.messageId)),
+        )
+        .innerJoin(
+          campaignRecipient,
+          and(
+            eq(campaignRecipient.workspaceId, message.workspaceId),
+            eq(campaignRecipient.id, message.campaignRecipientId),
+          ),
+        )
+        .innerJoin(
+          campaign,
+          and(
+            eq(campaign.workspaceId, campaignRecipient.workspaceId),
+            eq(campaign.id, campaignRecipient.campaignId),
+          ),
+        )
+        .leftJoin(track, trackOfCampaign)
+        .leftJoin(release, releaseOfCampaign)
+        .where(and(eq(reply.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)))
+        .orderBy(desc(reply.receivedAt)),
+      database
+        .select({
+          id: message.id,
+          happenedAt: message.bouncedAt,
+          reason: message.bounceReason,
+          campaignName: campaign.name,
+          trackTitle: subjectTitle,
+          channel: campaignRecipient.channel,
+        })
+        .from(message)
+        .innerJoin(
+          campaignRecipient,
+          and(
+            eq(campaignRecipient.workspaceId, message.workspaceId),
+            eq(campaignRecipient.id, message.campaignRecipientId),
+          ),
+        )
+        .innerJoin(
+          campaign,
+          and(
+            eq(campaign.workspaceId, campaignRecipient.workspaceId),
+            eq(campaign.id, campaignRecipient.campaignId),
+          ),
+        )
+        .leftJoin(track, trackOfCampaign)
+        .leftJoin(release, releaseOfCampaign)
+        .where(
+          and(
+            eq(message.workspaceId, workspaceId),
+            eq(campaignRecipient.contactId, contactId),
+            isNotNull(message.bouncedAt),
+          ),
         ),
-      )
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, message.workspaceId),
-          eq(campaignRecipient.id, message.campaignRecipientId),
+      database
+        .select({
+          id: releaseClick.id,
+          happenedAt: releaseClick.createdAt,
+          store: releaseClick.store,
+          campaignName: campaign.name,
+          trackTitle: subjectTitle,
+          channel: campaignRecipient.channel,
+        })
+        .from(releaseClick)
+        .innerJoin(
+          listenLink,
+          and(
+            eq(listenLink.workspaceId, releaseClick.workspaceId),
+            eq(listenLink.id, releaseClick.listenLinkId),
+          ),
+        )
+        .innerJoin(
+          campaignRecipient,
+          and(
+            eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+            eq(campaignRecipient.id, listenLink.campaignRecipientId),
+          ),
+        )
+        .innerJoin(
+          campaign,
+          and(
+            eq(campaign.workspaceId, campaignRecipient.workspaceId),
+            eq(campaign.id, campaignRecipient.campaignId),
+          ),
+        )
+        .leftJoin(track, trackOfCampaign)
+        .leftJoin(release, releaseOfCampaign)
+        .where(
+          and(
+            eq(releaseClick.workspaceId, workspaceId),
+            eq(campaignRecipient.contactId, contactId),
+          ),
         ),
-      )
-      .innerJoin(
-        campaign,
-        and(
-          eq(campaign.workspaceId, campaignRecipient.workspaceId),
-          eq(campaign.id, campaignRecipient.campaignId),
-        ),
-      )
-      .leftJoin(track, trackOfCampaign)
-      .leftJoin(release, releaseOfCampaign)
-      .where(
-        and(
-          eq(messageTransition.workspaceId, workspaceId),
-          eq(campaignRecipient.contactId, contactId),
-        ),
-      )
-      .orderBy(desc(messageTransition.createdAt)),
-    database
-      .select({
-        id: listenEvent.id,
-        type: listenEvent.type,
-        releaseTrackTitle: eventTrack.title,
-        happenedAt: listenEvent.createdAt,
-        campaignName: campaign.name,
-        trackTitle: subjectTitle,
-        channel: campaignRecipient.channel,
-      })
-      .from(listenEvent)
-      .innerJoin(
-        listenSession,
-        and(
-          eq(listenSession.workspaceId, listenEvent.workspaceId),
-          eq(listenSession.id, listenEvent.listenSessionId),
-        ),
-      )
-      .innerJoin(
-        listenLink,
-        and(
-          eq(listenLink.workspaceId, listenSession.workspaceId),
-          eq(listenLink.id, listenSession.listenLinkId),
-        ),
-      )
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, listenLink.workspaceId),
-          eq(campaignRecipient.id, listenLink.campaignRecipientId),
-        ),
-      )
-      .innerJoin(
-        campaign,
-        and(
-          eq(campaign.workspaceId, campaignRecipient.workspaceId),
-          eq(campaign.id, campaignRecipient.campaignId),
-        ),
-      )
-      .leftJoin(track, trackOfCampaign)
-      .leftJoin(release, releaseOfCampaign)
-      .leftJoin(
-        eventTrack,
-        and(
-          eq(eventTrack.workspaceId, listenEvent.workspaceId),
-          eq(eventTrack.id, listenEvent.trackId),
-        ),
-      )
-      .where(
-        and(
-          eq(listenEvent.workspaceId, workspaceId),
-          eq(campaignRecipient.contactId, contactId),
-          ne(listenEvent.type, "feedback"),
-        ),
-      )
-      .orderBy(desc(listenEvent.createdAt)),
-    database
-      .select({
-        id: feedback.id,
-        happenedAt: feedback.updatedAt,
-        rating: feedback.rating,
-        willPlay: feedback.willPlay,
-        comment: feedback.comment,
-        listenLinkId: feedback.listenLinkId,
-        favoriteTitle: eventTrack.title,
-        campaignName: campaign.name,
-        trackTitle: subjectTitle,
-        channel: campaignRecipient.channel,
-      })
-      .from(feedback)
-      .innerJoin(
-        listenLink,
-        and(
-          eq(listenLink.workspaceId, feedback.workspaceId),
-          eq(listenLink.id, feedback.listenLinkId),
-        ),
-      )
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, listenLink.workspaceId),
-          eq(campaignRecipient.id, listenLink.campaignRecipientId),
-        ),
-      )
-      .innerJoin(
-        campaign,
-        and(
-          eq(campaign.workspaceId, campaignRecipient.workspaceId),
-          eq(campaign.id, campaignRecipient.campaignId),
-        ),
-      )
-      .leftJoin(track, trackOfCampaign)
-      .leftJoin(release, releaseOfCampaign)
-      .leftJoin(
-        eventTrack,
-        and(
-          eq(eventTrack.workspaceId, feedback.workspaceId),
-          eq(eventTrack.id, feedback.favoriteTrackId),
-        ),
-      )
-      .where(and(eq(feedback.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)))
-      .orderBy(desc(feedback.updatedAt)),
-    database
-      .select({
-        id: reply.id,
-        happenedAt: reply.receivedAt,
-        snippet: reply.snippet,
-        campaignName: campaign.name,
-        trackTitle: subjectTitle,
-        channel: campaignRecipient.channel,
-      })
-      .from(reply)
-      .innerJoin(
-        message,
-        and(eq(message.workspaceId, reply.workspaceId), eq(message.id, reply.messageId)),
-      )
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, message.workspaceId),
-          eq(campaignRecipient.id, message.campaignRecipientId),
-        ),
-      )
-      .innerJoin(
-        campaign,
-        and(
-          eq(campaign.workspaceId, campaignRecipient.workspaceId),
-          eq(campaign.id, campaignRecipient.campaignId),
-        ),
-      )
-      .leftJoin(track, trackOfCampaign)
-      .leftJoin(release, releaseOfCampaign)
-      .where(and(eq(reply.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)))
-      .orderBy(desc(reply.receivedAt)),
-    database
-      .select({
-        id: message.id,
-        happenedAt: message.bouncedAt,
-        reason: message.bounceReason,
-        campaignName: campaign.name,
-        trackTitle: subjectTitle,
-        channel: campaignRecipient.channel,
-      })
-      .from(message)
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, message.workspaceId),
-          eq(campaignRecipient.id, message.campaignRecipientId),
-        ),
-      )
-      .innerJoin(
-        campaign,
-        and(
-          eq(campaign.workspaceId, campaignRecipient.workspaceId),
-          eq(campaign.id, campaignRecipient.campaignId),
-        ),
-      )
-      .leftJoin(track, trackOfCampaign)
-      .leftJoin(release, releaseOfCampaign)
-      .where(
-        and(
-          eq(message.workspaceId, workspaceId),
-          eq(campaignRecipient.contactId, contactId),
-          isNotNull(message.bouncedAt),
-        ),
-      ),
-  ]);
+    ]);
 
   const answers = await listTrackAnswers(
     workspaceId,
@@ -389,6 +434,15 @@ export async function getContactTimeline(
           ]
         : [],
     ),
+    ...storeClicks.map((row) => ({
+      id: `release-click-${row.id}`,
+      kind: "release_link" as const,
+      happenedAt: row.happenedAt,
+      campaignName: row.campaignName,
+      trackTitle: row.trackTitle,
+      channel: row.channel,
+      store: row.store,
+    })),
   ];
   return entries.sort((a, b) => b.happenedAt.getTime() - a.happenedAt.getTime());
 }
