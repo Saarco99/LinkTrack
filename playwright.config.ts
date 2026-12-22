@@ -43,6 +43,11 @@ const SECOND_INSTANCE_SPECS =
 // Runs only against the personal-copy instance this config starts.
 const PERSONAL_COPY_SPECS = /personal-copy\.spec\.ts/;
 
+// Its first visitor signs up and owns the instance, so it needs the main
+// instance empty: it runs as its own project before every other spec there,
+// whatever the file names.
+const FIRST_OWNER_SPECS = /auth\.spec\.ts/;
+
 // Stand-ins for audiowmark and LAME, found like the real ones.
 const FAKE_PROGRAMS = fileURLToPath(new URL("./tests/e2e/fake-programs", import.meta.url));
 
@@ -100,8 +105,14 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "first-owner",
+      testMatch: FIRST_OWNER_SPECS,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "chromium",
-      testIgnore: [SECOND_INSTANCE_SPECS, PERSONAL_COPY_SPECS],
+      testIgnore: [FIRST_OWNER_SPECS, SECOND_INSTANCE_SPECS, PERSONAL_COPY_SPECS],
+      dependencies: ["first-owner"],
       use: { ...devices["Desktop Chrome"] },
     },
     ...(external
