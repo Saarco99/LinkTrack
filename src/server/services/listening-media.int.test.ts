@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
   createListenFixture,
@@ -6,6 +7,8 @@ import {
   SOUNDCLOUD_SECRET_URL,
 } from "@tests/integration/listening-fixtures";
 import { signDownload } from "@/server/crypto/listening";
+import { db } from "@/server/db/client";
+import { listenLink } from "@/server/db/schema";
 import { addServedBytes, servedBytesFor, servedBytesSince } from "@/server/repositories/traffic";
 import { streamArtwork, streamAudio, streamDownloadFile, type Fetch } from "./listening-media";
 
@@ -115,6 +118,57 @@ describe("streamAudio", () => {
     expect((await streamAudio({ token: fixture.token, range: null }, unreachable)).status).toBe(
       502,
     );
+  });
+});
+
+describe("Dropbox's content address", () => {
+  const CONTENT_URL = "https://uc1234.dl.dropboxusercontent.com/cd/0/inline/abc";
+
+  it("is asked directly after the first redirect, so a seek costs one trip", async () => {
+    const fixture = await createListenFixture();
+    const fetchMock = upstream({ url: CONTENT_URL });
+    await (await streamAudio({ token: fixture.token, range: "bytes=0-" }, fetchMock)).arrayBuffer();
+    const seek = await streamAudio({ token: fixture.token, range: "bytes=4000-" }, fetchMock);
+
+    expect(seek.status).toBe(206);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestedUrl(fetchMock, 0)).toBe(DROPBOX_STREAM_URL);
+    expect(requestedUrl(fetchMock, 1)).toBe(CONTENT_URL);
+    expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get("range")).toBe("bytes=4000-");
+    expect(exposesSecrets(seek)).toBe(false);
+  });
+
+  it("is dropped when it stops working, and the shared link is asked again", async () => {
+    const fixture = await createListenFixture();
+    const fetchMock = upstream({ url: CONTENT_URL });
+    await (await streamAudio({ token: fixture.token, range: null }, fetchMock)).arrayBuffer();
+    fetchMock.mockImplementationOnce(async () => {
+      const expired = new Response("<html>gone</html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+      Object.defineProperty(expired, "url", { value: CONTENT_URL });
+      return expired;
+    });
+
+    const response = await streamAudio({ token: fixture.token, range: "bytes=0-4" }, fetchMock);
+    expect(response.status).toBe(206);
+    expect(requestedUrl(fetchMock, 1)).toBe(CONTENT_URL);
+    expect(requestedUrl(fetchMock, 2)).toBe(DROPBOX_STREAM_URL);
+  });
+
+  it("never outlives the listening link: a revoked link is refused at once", async () => {
+    const fixture = await createListenFixture();
+    const fetchMock = upstream({ url: CONTENT_URL });
+    await (await streamAudio({ token: fixture.token, range: null }, fetchMock)).arrayBuffer();
+    await db()
+      .update(listenLink)
+      .set({ revokedAt: new Date() })
+      .where(eq(listenLink.id, fixture.linkId));
+
+    const response = await streamAudio({ token: fixture.token, range: "bytes=10-" }, fetchMock);
+    expect(response.status).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
