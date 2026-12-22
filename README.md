@@ -1,8 +1,14 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/banner-light.svg">
-    <img src="docs/readme/banner.svg" alt="LinkTrack: send unreleased music to the people who matter, and know who really listened." width="100%">
-  </picture>
+  <a href="https://linktrack.app">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="docs/readme/banner-light.svg">
+      <img src="docs/readme/banner.svg" alt="LinkTrack: send unreleased music to the people who matter, and know who really listened." width="100%">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://linktrack.app"><img src="https://img.shields.io/badge/Open%20LinkTrack-linktrack.app%20%E2%86%92-f47a22?style=for-the-badge&labelColor=140b04" alt="Open LinkTrack at linktrack.app" height="36"></a>
 </p>
 
 <p align="center">
