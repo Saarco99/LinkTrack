@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   createChannelAccount,
   createPlayableTrack,
@@ -53,6 +53,19 @@ import { sendNextEmail, type SendingDeps } from "./sending";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9). No mail
 // server: a fake adapter records what would have gone out.
+
+// Lets one test make the catalog lookup fail, as a lost database connection would.
+const catalogLookup = vi.hoisted(() => ({ fails: false }));
+vi.mock("./catalog", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./catalog")>();
+  return {
+    ...actual,
+    catalogForMessage: async (...args: Parameters<typeof actual.catalogForMessage>) => {
+      if (catalogLookup.fails) throw new Error("connection terminated");
+      return actual.catalogForMessage(...args);
+    },
+  };
+});
 
 const APP_URL = "https://linktrack.example.com";
 const mailpitIds: string[] = [];
@@ -760,6 +773,24 @@ describe("the catalog in emails", () => {
     expect(outgoing?.html).toContain(`<a href="${listen}" style=`);
     expect(outgoing?.html).toContain(`<a href="${catalogUrl}" style=`);
     expect(outgoing?.html).not.toContain("<img");
+  });
+
+  it("sends the email without the catalog line when the catalog lookup fails", async () => {
+    const ready = await catalogSetup("pro");
+    catalogLookup.fails = true;
+    try {
+      expect(await sendNextEmail(ready.workspaceId, ready.accountId, ready.deps)).toMatchObject({
+        kind: "sent",
+      });
+    } finally {
+      catalogLookup.fails = false;
+    }
+    const body = ready.sent[0]?.body ?? "";
+    expect(body).toMatch(LISTEN);
+    expect(body).not.toContain("/c/");
+    expect(body).not.toContain("More of my music");
+    const [recipient] = await listCampaignRecipients(ready.workspaceId, ready.campaignId);
+    expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({ state: "sent" });
   });
 
   it("sends plain text only when the setting is on but the plan is Basic", async () => {

@@ -135,6 +135,27 @@ const buttonWords = createTranslator({
   namespace: "emailButtons",
 });
 
+/**
+ * The email is already claimed: a lookup that throws here would leave it
+ * "delivery unknown". Without the catalog line it still goes out.
+ */
+async function catalogOrNone(deps: SendingDeps, workspaceId: string, email: ClaimedEmail) {
+  try {
+    return await catalogForMessage(workspaceId, email.contactId, email, {
+      now: deps.now(),
+      plansOn: deps.plansOn,
+      appUrl: deps.appUrl,
+    });
+  } catch (error) {
+    // The error's name only: a database error can quote the person's details.
+    log.warn("catalog lookup failed; sending without the catalog line", {
+      messageId: email.messageId,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+    return null;
+  }
+}
+
 async function deliver(
   deps: SendingDeps,
   account: EmailAccountCredentials,
@@ -142,11 +163,7 @@ async function deliver(
   email: ClaimedEmail,
 ): Promise<SendOutcome> {
   const listenUrl = listenPageUrl(deps.appUrl, email.token);
-  const catalog = await catalogForMessage(workspaceId, email.contactId, email, {
-    now: deps.now(),
-    plansOn: deps.plansOn,
-    appUrl: deps.appUrl,
-  });
+  const catalog = await catalogOrNone(deps, workspaceId, email);
   const rendered = renderForDelivery(email.body, listenUrl, catalog, email.kind);
   const headers = listUnsubscribeHeaders(deps.appUrl, email.token, account.listUnsubscribeHeader);
   if (!rendered.ok || !headers.ok) return { kind: "rejected", code: "invalid_message" };
