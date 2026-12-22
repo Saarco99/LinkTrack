@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { pulseWav } from "./support/audio";
-import { seedListenLinkForTrack } from "./support/listening";
+import { readListenLink, seedListenLinkForTrack } from "./support/listening";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -107,13 +107,22 @@ test("the app player keeps its queue and settings across navigation", async ({
   await restored.getByRole("button", { name: "Close mini player" }).click();
   await expect(restored).toHaveCount(0);
 
-  const { token } = await seedListenLinkForTrack(workspaceId, firstTrackId);
+  const { token, linkId } = await seedListenLinkForTrack(workspaceId, firstTrackId);
   const visitorContext = await browser.newContext();
   try {
     const visitor = await visitorContext.newPage();
     await visitor.goto(`/l/${token}`);
     await expect(visitor.getByRole("region", { name: "Mini player" })).toHaveCount(0);
     await expect(visitor.getByRole("slider", { name: "Position in First Echo" })).toBeVisible();
+    // The uploaded file's start loads with the page, so play starts at once,
+    // and loading it is no play.
+    await expect
+      .poll(() => visitor.locator("audio").evaluate((audio: HTMLAudioElement) => audio.readyState))
+      .toBeGreaterThanOrEqual(1);
+    await visitor.waitForTimeout(1000);
+    expect((await readListenLink(linkId)).link?.plays).toBe(0);
+    // Next.js keeps an empty alert for its route announcements.
+    await expect(visitor.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
   } finally {
     await visitorContext.close();
   }

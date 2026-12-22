@@ -197,7 +197,18 @@ export async function isArtistVisitor(headers: Headers, workspaceId: string): Pr
 
 export type ListenPlayer =
   | { kind: "soundcloud"; src: string }
-  | { kind: "audio"; src: string; peaks: number[] | null; durationMs: number | null }
+  | {
+      kind: "audio";
+      src: string;
+      peaks: number[] | null;
+      durationMs: number | null;
+      /**
+       * An uploaded file is on this server, so its start loads with the page and
+       * play starts at once. Dropbox audio waits for play: every byte it sends
+       * counts against the artist's Dropbox bandwidth.
+       */
+      preload?: "metadata";
+    }
   | { kind: "none" }
   /** Every play the link allows has been used. */
   | { kind: "used_up" };
@@ -293,6 +304,7 @@ export async function loadListeningPage(
           src: withStreamCopy(audioSrc(trackId), upload.streamSizeBytes !== null),
           peaks: upload.peaks,
           durationMs: upload.durationMs,
+          preload: "metadata",
         }
       : playerFor(audioSrc(trackId), streamAssets.get(trackId) ?? null);
   };

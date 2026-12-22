@@ -13,7 +13,13 @@ const FLUSH_INTERVAL_MS = 10_000;
 
 export type Player =
   | { kind: "soundcloud"; src: string }
-  | { kind: "audio"; src: string; peaks: number[] | null; durationMs: number | null }
+  | {
+      kind: "audio";
+      src: string;
+      peaks: number[] | null;
+      durationMs: number | null;
+      preload?: "metadata";
+    }
   | { kind: "none" }
   | { kind: "used_up" };
 
@@ -220,6 +226,7 @@ export function TrackPlayer({
         highlightSeconds={highlight?.seconds ?? null}
         highlightLabel={highlight?.label}
         controls={controls}
+        preload={player.preload}
         onPlay={(positionMs) => {
           tracker.play(positionMs, Date.now());
           onPlayingChange?.(true);

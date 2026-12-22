@@ -168,6 +168,7 @@ export async function loadCatalogPage(
               src: withStreamCopy(audioSrc(track.trackId), upload.streamSizeBytes !== null),
               peaks: upload.peaks,
               durationMs: upload.durationMs,
+              preload: "metadata",
             }
           : playerFor(audioSrc(track.trackId), streamAssets.get(track.trackId) ?? null),
         downloadState,

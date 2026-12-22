@@ -51,6 +51,11 @@ export interface WaveformPlayerProps extends PlaybackEvents {
   className?: string;
   /** Starts and stops this player from outside it. Listening pages only. */
   controls?: Ref<{ play(): void; pause(): void }>;
+  /**
+   * "metadata" loads the file's start and length with the page, so pressing
+   * play starts at once and a seek can go out before it. Listening pages only.
+   */
+  preload?: "metadata" | "none";
 }
 
 const SEEK_STEP_MS = 5000;
@@ -83,6 +88,7 @@ function StandaloneWaveformPlayer({
   highlightLabel,
   className,
   controls,
+  preload = "none",
   onPlay,
   onProgress,
   onSeek,
@@ -158,7 +164,7 @@ function StandaloneWaveformPlayer({
     else audio.pause();
   };
 
-  /** Seeks once the file's length is known; with preload="none" it may not be yet. */
+  /** Seeks once the file's length is known; it may still be loading. */
   const seekTo = useCallback(
     (targetMs: number, startPlaying: boolean) => {
       const audio = audioRef.current;
@@ -291,8 +297,8 @@ function StandaloneWaveformPlayer({
       <audio
         ref={audioRef}
         src={src}
-        // Nothing is fetched (or counted as a play) until the listener presses play.
-        preload="none"
+        // Loading counts nothing: opens and plays come only from the page's beacons.
+        preload={preload}
         onLoadedMetadata={(event) => {
           const seconds = event.currentTarget.duration;
           if (Number.isFinite(seconds)) setLoadedDurationMs(seconds * 1000);
