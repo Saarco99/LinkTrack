@@ -118,11 +118,12 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
   await (await opened).close();
   await expect
     .poll(async () =>
-      query<{ store: string }>("select store from release_click where listen_link_id = $1", [
-        linkId,
-      ]),
+      query<{ store: string; url: string }>(
+        "select store, url from release_click where listen_link_id = $1",
+        [linkId],
+      ),
     )
-    .toEqual([{ store: "Beatport" }]);
+    .toEqual([{ store: "Beatport", url: BEATPORT }]);
   // A press on a store button is never a play.
   expect((await readListenLink(linkId)).link?.plays).toBe(1);
   await recipient.close();

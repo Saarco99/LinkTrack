@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countStorePresses,
   isOutBy,
   localDateIn,
   MAX_RELEASE_LINKS,
@@ -161,5 +162,84 @@ describe("releaseIsDue", () => {
     expect(releaseIsDue({ ...scheduled, releaseDate: null }, "Europe/Berlin", midnightBerlin)).toBe(
       false,
     );
+  });
+});
+
+describe("countStorePresses", () => {
+  const SPOTIFY_SINGLE = "https://open.spotify.com/track/single";
+  const SPOTIFY_ALBUM = "https://open.spotify.com/album/album";
+  const SHOP = "https://example.com/night-drive";
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 22, 12, minute));
+
+  it("keeps a renamed button's presses in one count, by its link", () => {
+    const presses = countStorePresses(
+      [{ url: SPOTIFY_SINGLE, label: "Listen on Spotify" }],
+      [
+        { url: SPOTIFY_SINGLE, store: "Spotify", count: 40, lastAt: at(1) },
+        { url: SPOTIFY_SINGLE, store: "Listen on Spotify", count: 2, lastAt: at(2) },
+      ],
+      "Listen",
+    );
+    expect(presses).toEqual({ links: [42], earlier: [] });
+  });
+
+  it("counts two buttons with the same name apart", () => {
+    const presses = countStorePresses(
+      [
+        { url: SPOTIFY_SINGLE, label: null },
+        { url: SPOTIFY_ALBUM, label: null },
+      ],
+      [
+        { url: SPOTIFY_SINGLE, store: "Spotify", count: 3, lastAt: at(1) },
+        { url: SPOTIFY_ALBUM, store: "Spotify", count: 5, lastAt: at(2) },
+      ],
+      "Listen",
+    );
+    expect(presses).toEqual({ links: [3, 5], earlier: [] });
+  });
+
+  it("counts presses recorded before links were kept by the button's name", () => {
+    const presses = countStorePresses(
+      [
+        { url: SPOTIFY_SINGLE, label: null },
+        { url: SPOTIFY_ALBUM, label: null },
+        { url: SHOP, label: null },
+      ],
+      [
+        { url: null, store: "Spotify", count: 4, lastAt: at(1) },
+        { url: SPOTIFY_ALBUM, store: "Spotify", count: 1, lastAt: at(2) },
+        { url: null, store: "Listen", count: 2, lastAt: at(3) },
+      ],
+      "Listen",
+    );
+    // Old presses can't tell same-named buttons apart: they stay with the first.
+    expect(presses).toEqual({ links: [4, 1, 2], earlier: [] });
+  });
+
+  it("shows presses on buttons no longer on the page under the name they had", () => {
+    const presses = countStorePresses(
+      [{ url: SPOTIFY_SINGLE, label: null }],
+      [
+        { url: SHOP, store: "My shop", count: 2, lastAt: at(1) },
+        { url: SHOP, store: "Shop", count: 1, lastAt: at(5) },
+        { url: null, store: "Bandcamp", count: 7, lastAt: at(2) },
+        { url: SPOTIFY_SINGLE, store: "Spotify", count: 1, lastAt: at(3) },
+      ],
+      "Listen",
+    );
+    expect(presses).toEqual({
+      links: [1],
+      earlier: [
+        { store: "Bandcamp", count: 7 },
+        { store: "Shop", count: 3 },
+      ],
+    });
+  });
+
+  it("counts nothing for a page nobody pressed yet", () => {
+    expect(countStorePresses([{ url: SHOP, label: "Shop" }], [], "Listen")).toEqual({
+      links: [0],
+      earlier: [],
+    });
   });
 });

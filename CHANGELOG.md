@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Store button presses stay with their button.** The track page counted presses by the button's name. Renaming a button split its count, and two buttons with the same name (say, a single and an album on Spotify) were added together. Each press now also keeps the button's link, and the count goes by it, so a renamed button keeps its count and same-named buttons are counted apart. Presses from before this change still show, and presses on buttons you removed are listed under the name they had.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
