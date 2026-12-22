@@ -1384,6 +1384,7 @@
       "withDownload": "This file came from <person></person>’s copy of <em>{track}</em>, first downloaded on {date} at {time}.",
       "withoutDownload": "This file came from <person></person>’s copy of <em>{track}</em>. LinkTrack counted no download on that link, so you may have downloaded this copy yourself.",
       "unknownPerson": "a deleted contact",
+      "fromCatalog": "It was downloaded from their catalog page.",
       "several": "This file carries the marks of more than one copy:",
       "askFirst": "The link may have been forwarded, so ask before you accuse."
     },

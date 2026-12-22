@@ -254,7 +254,15 @@ function MatchText({ match, timeZone }: { match: Match; timeZone: string }) {
     em: (chunks: ReactNode) => <em>{chunks}</em>,
     person: () => <Person match={match} />,
   };
-  if (match.firstDownloadedAt === null) return <p>{t.rich("withoutDownload", parts)}</p>;
+  const source = match.fromCatalog ? <> {t("fromCatalog")}</> : null;
+  if (match.firstDownloadedAt === null) {
+    return (
+      <p>
+        {t.rich("withoutDownload", parts)}
+        {source}
+      </p>
+    );
+  }
   const at = new Date(match.firstDownloadedAt);
   return (
     <p>
@@ -263,6 +271,7 @@ function MatchText({ match, timeZone }: { match: Match; timeZone: string }) {
         date: format.dateTime(at, { dateStyle: "medium", timeZone }),
         time: format.dateTime(at, { timeStyle: "short", timeZone }),
       })}
+      {source}
     </p>
   );
 }
