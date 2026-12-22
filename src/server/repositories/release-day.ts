@@ -20,6 +20,7 @@ import {
   channelAccount,
   feedback,
   listenLink,
+  listenSession,
   message,
   releaseClick,
   reply,
@@ -403,4 +404,39 @@ export async function deleteEmptyCampaign(tx: Executor, workspaceId: string, cam
   await tx
     .delete(campaign)
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+}
+
+/**
+ * Stores one press on a store button. Only a visit that exists (its page
+ * view created it) counts, and only once per store; false otherwise.
+ */
+export async function recordStoreClick(
+  workspaceId: string,
+  click: { listenLinkId: string; sessionId: string; trackId: string; store: string; now: Date },
+): Promise<boolean> {
+  const database = db();
+  const [session] = await database
+    .select({ id: listenSession.id })
+    .from(listenSession)
+    .where(
+      and(
+        eq(listenSession.workspaceId, workspaceId),
+        eq(listenSession.id, click.sessionId),
+        eq(listenSession.listenLinkId, click.listenLinkId),
+      ),
+    );
+  if (!session) return false;
+  const inserted = await database
+    .insert(releaseClick)
+    .values({
+      workspaceId,
+      listenLinkId: click.listenLinkId,
+      listenSessionId: click.sessionId,
+      trackId: click.trackId,
+      store: click.store,
+      createdAt: click.now,
+    })
+    .onConflictDoNothing()
+    .returning({ id: releaseClick.id });
+  return inserted.length > 0;
 }

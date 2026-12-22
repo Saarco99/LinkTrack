@@ -52,6 +52,25 @@ export function storeNameOf(url: string): string | null {
   return found ? found[0] : null;
 }
 
+/**
+ * A button's name: the artist's own, else the store's. Null means the
+ * page's word for "Listen", which the caller translates.
+ */
+export function releaseButtonName(link: { url: string; label: string | null }): string | null {
+  return link.label ?? storeNameOf(link.url);
+}
+
+/** What an "Out now" page posts when a store button is pressed. */
+export const releaseClickSchema = z.strictObject({
+  /** The signed session id the page received when it rendered. */
+  sid: z.string().max(200),
+  /** `document.visibilityState === "visible"` when the press was sent. */
+  visible: z.boolean(),
+  /** The button's place, from 1. */
+  store: z.number().int().min(1).max(MAX_RELEASE_LINKS),
+});
+export type ReleaseClick = z.infer<typeof releaseClickSchema>;
+
 export interface ReleaseLinkInput {
   url: string;
   /** Null: the button is named from the address (or "Listen"). */

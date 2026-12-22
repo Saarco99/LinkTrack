@@ -90,12 +90,12 @@ export function ListenGreeting({
  * opt-out link. Plain anchors: nothing on these pages is prefetched.
  */
 /** `basePath` is the page's own address, `/l/{token}` or `/c/{token}`. */
-export function ListenFooter({ basePath }: { basePath: string }) {
+export function ListenFooter({ basePath, outNow = false }: { basePath: string; outNow?: boolean }) {
   const t = useTranslations("listen.notice");
   return (
     <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground">
       <p>
-        {t("tracking")}{" "}
+        {t(outNow ? "trackingOutNow" : "tracking")}{" "}
         <a
           href={`${basePath}/privacy`}
           className="underline underline-offset-4 hover:text-foreground"

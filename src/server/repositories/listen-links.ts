@@ -300,12 +300,22 @@ export async function getLinkTrack(
   workspaceId: string,
   listenLinkId: string,
   trackId: string | null = null,
-): Promise<{ trackId: string; artworkUrl: string | null; durationSeconds: number | null } | null> {
+): Promise<{
+  trackId: string;
+  artworkUrl: string | null;
+  durationSeconds: number | null;
+  /**
+   * The link is to this one track and it is out (release day): its page is
+   * the "Out now" page, and nothing private is served for it any more.
+   */
+  out: boolean;
+} | null> {
   const [row] = await db()
     .select({
       trackId: track.id,
       artworkUrl: track.artworkUrl,
       durationSeconds: track.durationSeconds,
+      out: sql<boolean>`(${track.releasedAt} is not null and ${campaign.releaseId} is null)`,
     })
     .from(listenLink)
     .innerJoin(campaignRecipient, recipientOfLink)

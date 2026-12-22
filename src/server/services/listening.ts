@@ -1,6 +1,9 @@
 import "server-only";
 import { getSessionCookie } from "better-auth/cookies";
+import { createTranslator } from "use-intl/core";
 import { z } from "zod";
+import { defaultLocale } from "@/i18n/config";
+import messages from "@/i18n/messages/en.json";
 import { clientIpFrom } from "@/lib/client-ip";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -34,6 +37,7 @@ import {
 } from "@/server/domain/listening/soundcloud";
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
+import { releaseButtonName, releaseClickSchema } from "@/server/domain/release-day";
 import { withStreamCopy } from "@/server/domain/stream-copy";
 import { recordMarkedDownload } from "@/server/repositories/download-marks";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
@@ -55,6 +59,7 @@ import {
   type ListenPageTrack,
   type StoredAsset,
 } from "@/server/repositories/listen-links";
+import { listReleaseLinks, recordStoreClick } from "@/server/repositories/release-day";
 import { getSoundCloudLinkAsset } from "@/server/repositories/track-assets";
 import { getTrackAudio, listTrackAudio } from "@/server/repositories/track-audio";
 import {
@@ -149,6 +154,17 @@ export async function openListenLink(
     playLimit: link.playLimit,
     plays: link.plays,
   };
+}
+
+/**
+ * The link's one track when it is out (release day), else null. Its page is
+ * then the "Out now" page, and every private part of the link (audio,
+ * downloads, the SoundCloud hand-off, feedback) answers like a closed link.
+ * Links to a release (EP) are not affected.
+ */
+async function outTrackOf(link: OpenListenLink) {
+  const linkTrack = await getLinkTrack(link.workspaceId, link.id);
+  return linkTrack?.out ? linkTrack : null;
 }
 
 /**
@@ -269,7 +285,7 @@ export async function loadListeningPage(
   deps: MarkingDeps = {},
 ): Promise<ListeningPage | null> {
   const link = await openListenLink(token, now);
-  if (!link) return null;
+  if (!link || (await outTrackOf(link))) return null;
   const [content, feedback, answers, artistPreview] = await Promise.all([
     getListenPageContent(link.workspaceId, link.id),
     getFeedback(link.workspaceId, link.id),
@@ -336,6 +352,110 @@ export async function loadListeningPage(
   };
 }
 
+export interface OutNowLink {
+  /** The button's place, from 1: what a press sends back. */
+  store: number;
+  /** The button's name; null: the page's word for "Listen". */
+  label: string | null;
+  url: string;
+}
+
+export interface OutNowPage {
+  /** Signed; the page sends it back with its page view and store presses. */
+  sessionId: string;
+  /** The only personal data the page shows (CLAUDE.md §10). */
+  firstName: string | null;
+  content: Omit<ListenPageContent, "recipient" | "tracks" | "release">;
+  track: ListenPageTrack;
+  links: OutNowLink[];
+  /** A workspace member is looking: nothing is counted. */
+  artistPreview: boolean;
+}
+
+/**
+ * The "Out now" page of a link whose track is out, or null (a closed link,
+ * or a track that is not out). Like the listening page, rendering records
+ * nothing. No audio, download or SoundCloud address is part of it.
+ */
+export async function loadOutNowPage(
+  token: string,
+  headers: Headers,
+  now: Date = new Date(),
+): Promise<OutNowPage | null> {
+  const link = await openListenLink(token, now);
+  if (!link) return null;
+  const out = await outTrackOf(link);
+  if (!out) return null;
+  const [content, links, artistPreview] = await Promise.all([
+    getListenPageContent(link.workspaceId, link.id),
+    listReleaseLinks(link.workspaceId, out.trackId),
+    isArtistVisitor(headers, link.workspaceId),
+  ]);
+  const track = content?.tracks[0];
+  if (!content || !track) return null;
+  const { recipient, tracks: _tracks, release: _release, ...publicContent } = content;
+  return {
+    sessionId: signListenSession(link.id, now),
+    firstName: recipient ? deriveFirstName(recipient) : null,
+    content: publicContent,
+    track,
+    links: links.map((stored) => ({
+      store: stored.position,
+      label: releaseButtonName(stored),
+      url: stored.url,
+    })),
+    artistPreview,
+  };
+}
+
+export type ReleaseClickResult = "recorded" | "ignored" | "unavailable";
+
+/**
+ * A press on a store button of an "Out now" page: its own event, never a
+ * play (design call 6). It counts once per visit and store, through the
+ * same filters as every beacon: a visit the page reported (a page view
+ * first), a visible tab, no bot or scanner, and not the artist. The button
+ * is a plain link to the store, so the press works whether it counts or not.
+ */
+export async function recordReleaseClick(input: {
+  token: string;
+  body: unknown;
+  headers: Headers;
+  now?: Date;
+}): Promise<ReleaseClickResult> {
+  const now = input.now ?? new Date();
+  const link = await openListenLink(input.token, now);
+  if (!link) return "unavailable";
+  const out = await outTrackOf(link);
+  if (!out) return "unavailable";
+  const parsed = releaseClickSchema.safeParse(input.body);
+  if (!parsed.success || !parsed.data.visible) return "ignored";
+  const claim = verifyListenSession(parsed.data.sid, link.id, now);
+  if (!claim) return "ignored";
+  if (classifyUserAgent(input.headers.get("user-agent")).isBot) return "ignored";
+  if (await isArtistVisitor(input.headers, link.workspaceId)) return "ignored";
+  const pressed = (await listReleaseLinks(link.workspaceId, out.trackId)).find(
+    (stored) => stored.position === parsed.data.store,
+  );
+  if (!pressed) return "ignored";
+  const store = releaseButtonName(pressed) ?? listenWord();
+  const recorded = await recordStoreClick(link.workspaceId, {
+    listenLinkId: link.id,
+    sessionId: claim.sessionId,
+    trackId: out.trackId,
+    store,
+    now,
+  });
+  return recorded ? "recorded" : "ignored";
+}
+
+/** The page's word for an unnamed button, as the counts keep it: the instance language. */
+function listenWord(): string {
+  return createTranslator({ locale: defaultLocale, messages, namespace: "listen.outNow" })(
+    "listen",
+  );
+}
+
 /** What the privacy page of an open link says; null for a closed link. */
 export async function loadPrivacyNotice(
   token: string,
@@ -392,6 +512,17 @@ export async function acceptBeacon(input: {
   if (!link) return "ignored";
   const parsed = beaconSchema.safeParse(input.body);
   if (!parsed.success) return "ignored";
+  if (await outTrackOf(link)) {
+    // An "Out now" page has nothing to play: a visit there is an open only.
+    const { sid, visible, events } = parsed.data;
+    const opened = events.filter((event) => event === "page_view");
+    return recordFromBrowser(
+      link,
+      { sid, visible, events: opened, listenedMs: 0 },
+      input.headers,
+      now,
+    );
+  }
   return recordFromBrowser(link, parsed.data, input.headers, now);
 }
 
@@ -419,7 +550,7 @@ async function openSoundCloudLink(
   const link = await openListenLink(token, now);
   if (!link) return null;
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
-  if (!linkTrack) return null;
+  if (!linkTrack || linkTrack.out) return null;
   const url = await soundCloudUrlOf(link.workspaceId, linkTrack.trackId);
   return url === null ? null : { link, url };
 }
@@ -499,7 +630,7 @@ export async function submitFeedback(input: {
 }): Promise<FeedbackResult> {
   const now = input.now ?? new Date();
   const link = await openListenLink(input.token, now);
-  if (!link) return { ok: false, error: "unavailable" };
+  if (!link || (await outTrackOf(link))) return { ok: false, error: "unavailable" };
   if (await isArtistVisitor(input.headers, link.workspaceId)) {
     return { ok: false, error: "preview" };
   }
@@ -531,7 +662,7 @@ export async function submitWillPlay(input: {
 }): Promise<FeedbackResult> {
   const now = input.now ?? new Date();
   const link = await openListenLink(input.token, now);
-  if (!link) return { ok: false, error: "unavailable" };
+  if (!link || (await outTrackOf(link))) return { ok: false, error: "unavailable" };
   if (await isArtistVisitor(input.headers, link.workspaceId)) {
     return { ok: false, error: "preview" };
   }
@@ -583,7 +714,7 @@ export async function startDownload(
   const releaseTrackId = trackParam(input.track);
   if (releaseTrackId === undefined) return UNAVAILABLE;
   const linkTrack = await getLinkTrack(link.workspaceId, link.id, releaseTrackId);
-  if (!linkTrack) return UNAVAILABLE;
+  if (!linkTrack || linkTrack.out) return UNAVAILABLE;
   const feedback = link.feedbackBeforeDownload
     ? await getFeedback(link.workspaceId, link.id)
     : null;

@@ -835,6 +835,15 @@
       "heading": "Send by hand",
       "count": "{count, plural, one {# message waits for you} other {# messages wait for you}} on SoundCloud, Trackstack or Instagram.",
       "open": "Open the list"
+    },
+    "releaseDay": {
+      "heading": "Release day",
+      "outWithThanks": "{track} is out today. Your thank-you note is ready to review.",
+      "out": "{track} is out today.",
+      "setUp": "{track} comes out today. Set up release day?",
+      "setUpAction": "Set up release day",
+      "review": "Review the note",
+      "openTrack": "Open the track"
     }
   },
   "sent": {
@@ -1135,7 +1144,9 @@
       "notFound": "This item no longer exists.",
       "tooFewTracks": "Add at least 2 tracks.",
       "tooManyTracks": "A release can have up to 20 tracks.",
-      "duplicateTrack": "Each track can be on the release once."
+      "duplicateTrack": "Each track can be on the release once.",
+      "noLinks": "Add at least one link.",
+      "invalidLabel": "Use plain text on one line."
     }
   },
   "tracks": {
@@ -1176,7 +1187,8 @@
         "artworkUrl": "Artwork link",
         "notes": "Notes",
         "notesHint": "Private. Recipients never see them.",
-        "releaseDateHint": "Leave empty if you don’t know it yet."
+        "releaseDateHint": "Leave empty if you don’t know it yet.",
+        "setOnReleaseDay": "Set on Release day, above."
       },
       "create": "Create track",
       "creating": "Creating…",
@@ -1379,7 +1391,43 @@
       "back": "Back to the track"
     },
     "allReleases": "Releases",
-    "catalog": "Catalog"
+    "catalog": "Catalog",
+    "releaseDay": {
+      "title": "Release day",
+      "intro": "When the track comes out, set release day: its private listening pages turn into Out now pages with your store links, and LinkTrack drafts a thank-you note to the people who played it, answered or replied. Nothing is sent until you approve it.",
+      "comesOut": "Comes out on {date}. On that day the listening pages switch to Out now by themselves and your thank-you note is drafted for you to review.",
+      "outSince": "Out since {date}. Every private listening link of this track now shows the Out now page. The private player and downloads are gone.",
+      "buttonsHeading": "Store buttons",
+      "presses": "{count, plural, =0 {No presses yet} one {# press} other {# presses}}",
+      "pressesNote": "A press on a store button counts as opening the release link, never as a play.",
+      "thanks": {
+        "draft": "Your thank-you note is ready to review.",
+        "started": "Your thank-you note is on its way.",
+        "open": "Open the thank-you note",
+        "nobody": "Nobody played it, answered or replied yet, so there is no thank-you note."
+      },
+      "start": "Release day",
+      "change": "Change",
+      "undo": "Not out yet",
+      "undoHint": "Not out yet brings the private listening pages back. Nothing is deleted.",
+      "saved": {
+        "out": "It's out. The listening pages now show your store buttons.",
+        "scheduled": "Release day is set. The pages switch on the day."
+      },
+      "form": {
+        "intro": "Pick the day it comes out and add up to 4 links to stores, streaming services or a smart link. Today puts it out at once; a later date waits for that day.",
+        "date": "Release date",
+        "dateHint": "In your time zone. The pages switch at the start of this day.",
+        "linksLegend": "Where to find it",
+        "linksHint": "The buttons show in this order. Leave a row empty if you need fewer.",
+        "url": "Link {number}",
+        "label": "Button name {number}",
+        "labelHint": "Leave empty to use the name shown.",
+        "listen": "Listen",
+        "save": "Save release day",
+        "saving": "Saving…"
+      }
+    }
   },
   "uploads": {
     "label": "Uploads",
@@ -1972,7 +2020,8 @@
           "maybe": "Might play it",
           "no": "Won't play it"
         }
-      }
+      },
+      "openedReleaseLink": "Opened the release link ({store})"
     },
     "duplicates": {
       "title": "Possible duplicates",
@@ -3395,13 +3444,14 @@
     "notice": {
       "tracking": "This page records listening activity so the artist can see your feedback.",
       "privacyLink": "Privacy notice",
-      "optOut": "Do not contact me again"
+      "optOut": "Do not contact me again",
+      "trackingOutNow": "This page records your visit and which store button you press, so the artist can see it."
     },
     "privacy": {
       "title": "Privacy notice",
       "back": "Back to the listening page",
       "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
-      "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads and the feedback you send. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
+      "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads, the feedback you send and, once the music is out, which store button you pressed. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
@@ -3435,7 +3485,16 @@
       "someDownloadsMarked": "Some of these downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "downloadsLocked": "Rate the release and leave a comment to unlock the downloads."
     },
-    "hearMore": "Hear more of my music"
+    "hearMore": "Hear more of my music",
+    "outNow": {
+      "listen": "Listen",
+      "banner": "Out now",
+      "thanks": "Thanks for listening early, {name}. It is out now:",
+      "thanksNoName": "Thanks for listening early. It is out now:",
+      "buttonsLabel": "Where to find it",
+      "opensNewTab": "(opens in a new tab)",
+      "artistPreview": "You are looking at a recipient's Out now page. Your visits and presses are not counted."
+    }
   },
   "player": {
     "play": "Play {track}",

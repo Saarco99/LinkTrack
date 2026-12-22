@@ -21,6 +21,7 @@ import {
 import { ListenBackdrop } from "@/components/listen/listen-backdrop";
 import { ListenVisit, VisitLink } from "@/components/listen/listen-visit";
 import { ListeningPlayer } from "@/components/listen/listening-player";
+import { OutNowButtons } from "@/components/listen/out-now";
 import { PageWordsProvider } from "@/components/listen/page-words";
 import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
@@ -32,8 +33,10 @@ import { formatDuration } from "@/server/domain/tracks";
 import type { FeedbackView } from "@/server/repositories/listen-links";
 import {
   loadListeningPage,
+  loadOutNowPage,
   type ListeningPage,
   type ListeningTrack,
+  type OutNowPage,
 } from "@/server/services/listening";
 import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
 import { artistBackdropPath } from "@/server/domain/listening-style";
@@ -71,12 +74,14 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
-  const [page, look, words, hearMore] = await Promise.all([
+  const [page, outNow, look, words, hearMore] = await Promise.all([
     loadListeningPage(token, requestHeaders),
+    loadOutNowPage(token, requestHeaders),
     lookOfListenToken(token),
     wordsOfListenToken(token),
     catalogOfListenToken(token),
   ]);
+  if (outNow) return <OutNow page={outNow} token={token} look={look} hearMore={hearMore} />;
   if (!page) return <LinkUnavailable />;
   const t = await getTranslations("listen");
   const { release, artistName, profileName, artistPictureId } = page.content;
@@ -161,6 +166,90 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   );
 }
 
+/**
+ * The page of a track that is out (release day): who made it, an "Out now"
+ * banner and one plain button per public link. No player, no download and
+ * no feedback: the private audio is gone. The tracking notice and the
+ * opt-out link stay.
+ */
+async function OutNow({
+  page,
+  token,
+  look,
+  hearMore,
+}: {
+  page: OutNowPage;
+  token: string;
+  look: SavedLook | null;
+  hearMore: boolean;
+}) {
+  const t = await getTranslations("listen");
+  const { track, content } = page;
+  const artist: ListenArtist = {
+    name: content.artistName,
+    profileName: content.profileName,
+    pictureId: content.artistPictureId,
+    logo: shownLogoOf(look),
+  };
+  const backdrop = look?.style.backdrop;
+  const shownBackdrop =
+    backdrop?.kind === "picture"
+      ? { src: artistBackdropPath(backdrop.picture.id), blur: false }
+      : backdrop?.kind === "artwork" && track.hasArtwork
+        ? { src: `/l/${token}/artwork`, blur: true }
+        : null;
+  return (
+    <ListenShell>
+      {shownBackdrop ? <ListenBackdrop {...shownBackdrop} /> : null}
+      <ListenVisit sessionId={page.sessionId}>
+        <TrackHeading
+          artist={artist}
+          track={track}
+          artwork={
+            track.hasArtwork ? (
+              <ArtworkImage
+                src={`/l/${token}/artwork`}
+                alt={t("artworkAlt", { track: trackName(track) })}
+              />
+            ) : null
+          }
+        />
+        {page.artistPreview ? (
+          <Alert>
+            <AlertDescription>{t("outNow.artistPreview")}</AlertDescription>
+          </Alert>
+        ) : null}
+        <section
+          aria-labelledby="out-now-heading"
+          className="flex flex-col gap-4 pixel-box border border-primary bg-card p-5"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 id="out-now-heading" className="font-pixel text-2xl text-primary">
+              {t("outNow.banner")}
+            </h2>
+            <p>
+              {page.firstName
+                ? t("outNow.thanks", { name: page.firstName })
+                : t("outNow.thanksNoName")}
+            </p>
+          </div>
+          <OutNowButtons basePath={`/l/${token}`} buttons={page.links} />
+        </section>
+      </ListenVisit>
+      {hearMore ? (
+        <a
+          href={`/l/${token}/catalog`}
+          className={`${buttonVariants({ variant: "outline" })} self-start`}
+        >
+          {t("hearMore")}
+        </a>
+      ) : null}
+      <ArtistAbout {...content} />
+      <ListenFooter basePath={`/l/${token}`} outNow />
+    </ListenShell>
+  );
+}
+
 /** The picture behind the page, when the look has one and there is a picture to show. */
 function backdropOf(
   look: SavedLook | null,
@@ -180,7 +269,7 @@ function backdropOf(
   return { src, blur: true };
 }
 
-function trackName({ title, version }: ListeningTrack): string {
+function trackName({ title, version }: Pick<ListeningTrack, "title" | "version">): string {
   return version ? `${title} (${version})` : title;
 }
 
