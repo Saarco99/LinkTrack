@@ -1,9 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedContacts } from "./support/contacts";
+import { seedListenLink } from "./support/listening";
 
 test.skip(
   process.env.CAPTURE_SCREENSHOTS !== "1",
@@ -82,48 +83,74 @@ async function settleFonts(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test("capture fictional desktop and iPhone README screenshots", async ({ browser, page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
-  const { trackTitle } = await seedLibrary(workspaceId);
+async function showSampleData(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Show me sample data" }).click();
+  await expect(page.getByRole("region", { name: "You’re looking at sample data" })).toBeVisible();
+}
 
+// Scrolls past the sample data notice so the shot shows the screen itself.
+async function scrollToTop(page: Page, target: Locator, offset: number): Promise<void> {
+  const box = await target.boundingBox();
+  if (box) await page.evaluate((y) => window.scrollBy(0, y), box.y - offset);
+}
+
+const phoneOptions = {
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  reducedMotion: "reduce",
+} as const;
+
+test("capture fictional desktop and phone README screenshots", async ({ browser, page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await showSampleData(page);
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: /Nova Lights/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest activity" })).toBeVisible();
   await settleFonts(page);
-  await page.screenshot({ path: `${output}/home-desktop.png`, fullPage: true });
+  await scrollToTop(
+    page,
+    page.getByRole("main").getByRole("link", { name: /\d+\s*contacts$/ }),
+    32,
+  );
+  await page.screenshot({ path: `${output}/home-desktop.png` });
 
-  await page.getByRole("link", { name: "Tracks", exact: true }).click();
-  await expect(page.getByRole("link", { name: /Harbour Lights/ })).toBeVisible();
-  await settleFonts(page);
-  await page.screenshot({ path: `${output}/tracks-desktop.png`, fullPage: true });
-
-  await page.getByRole("link", { name: "Contacts", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Mara Example" })).toBeVisible();
-  await settleFonts(page);
-  await page.screenshot({ path: `${output}/contacts-desktop.png`, fullPage: true });
-
-  await prepareReview(page, trackTitle);
-  await settleFonts(page);
-  await page.screenshot({ path: `${output}/campaign-review-desktop.png`, fullPage: true });
-
-  const phone = await browser.newPage({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 3,
-    isMobile: true,
-    hasTouch: true,
-    reducedMotion: "reduce",
-  });
+  const phone = await browser.newPage(phoneOptions);
   try {
-    const { workspaceId: phoneWorkspaceId } = await signInAsNewMember(phone, {
-      ownWorkspace: true,
-    });
-    await seedLibrary(phoneWorkspaceId);
-    await phone.reload();
-    await expect(phone.getByRole("heading", { name: /Nova Lights/ })).toBeVisible();
-    await prepareReview(phone, trackTitle);
+    await signInAsNewMember(phone, { ownWorkspace: true });
+    await showSampleData(phone);
+    await phone.goto("/sent");
+    await expect(phone.getByRole("article").first()).toBeVisible();
     await settleFonts(phone);
-    await phone.screenshot({ path: `${output}/inbox-check-iphone-13.png`, fullPage: true });
+    await scrollToTop(phone, phone.getByRole("heading", { level: 1 }), 88);
+    await phone.screenshot({ path: `${output}/sent-phone.png` });
   } finally {
     await phone.close();
+  }
+
+  const reviewer = await browser.newPage(phoneOptions);
+  try {
+    const { workspaceId } = await signInAsNewMember(reviewer, { ownWorkspace: true });
+    const { trackTitle } = await seedLibrary(workspaceId);
+    await reviewer.reload();
+    await prepareReview(reviewer, trackTitle);
+    await reviewer.getByText("Inbox check:").first().scrollIntoViewIfNeeded();
+    await settleFonts(reviewer);
+    await reviewer.screenshot({ path: `${output}/review-phone.png` });
+  } finally {
+    await reviewer.close();
+  }
+
+  const listener = await browser.newPage(phoneOptions);
+  try {
+    const { token } = await seedListenLink();
+    await listener.goto(`/l/${token}`);
+    await expect(listener.getByRole("heading", { level: 1 })).toContainText("Night Drive");
+    await settleFonts(listener);
+    await listener.screenshot({ path: `${output}/listening-phone.png` });
+  } finally {
+    await listener.close();
   }
 });

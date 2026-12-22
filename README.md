@@ -1,26 +1,46 @@
 <p align="center">
-  <img src="src/app/icon.svg" alt="LinkTrack logo" width="96" height="96">
-</p>
-
-<h1 align="center">LinkTrack</h1>
-
-<p align="center">
-  <strong>Send unreleased music to the people who matter, and know who really listened.</strong>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/banner-light.svg">
+    <img src="docs/readme/banner.svg" alt="LinkTrack: send unreleased music to the people who matter, and know who really listened." width="100%">
+  </picture>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-FSL--1.1--ALv2-blue" alt="License: FSL-1.1-ALv2"></a>
-  <a href="https://github.com/Saarco99/LinkTrack/actions/workflows/ci.yml"><img src="https://github.com/Saarco99/LinkTrack/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href=".nvmrc"><img src="https://img.shields.io/badge/node-26-339933?logo=node.js&logoColor=white" alt="Node.js 26"></a>
-  <a href="https://linktrack.app"><img src="https://img.shields.io/badge/hosted%20at-linktrack.app-black" alt="Hosted at linktrack.app"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-FSL--1.1--ALv2-f47a22?style=flat-square&labelColor=140b04" alt="Licence: FSL-1.1-ALv2"></a>
+  <a href="https://github.com/Saarco99/LinkTrack/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Saarco99/LinkTrack/ci.yml?branch=main&style=flat-square&label=CI&labelColor=140b04&color=4ee75f" alt="CI"></a>
+  <a href=".nvmrc"><img src="https://img.shields.io/badge/node-26-b748ff?style=flat-square&labelColor=140b04" alt="Node.js 26"></a>
+  <a href="https://linktrack.app"><img src="https://img.shields.io/badge/hosted%20at-linktrack.app-f47a22?style=flat-square&labelColor=140b04" alt="Hosted at linktrack.app"></a>
 </p>
 
 <p align="center">
-  <a href="https://linktrack.app">Website</a> ·
-  <a href="#get-started">Get started</a> ·
-  <a href="#run-it-yourself">Run it yourself</a> ·
-  <a href="#contributing">Contribute</a>
+  <a href="https://linktrack.app"><strong>Website</strong></a> ·
+  <a href="#get-started"><strong>Get started</strong></a> ·
+  <a href="#run-it-yourself"><strong>Run it yourself</strong></a> ·
+  <a href="#contributing"><strong>Contribute</strong></a>
 </p>
+
+<h3 align="center">Works with</h3>
+
+<table align="center">
+  <tr>
+    <td align="right"><sub><strong>SEND WITH</strong></sub></td>
+    <td><img src="https://img.shields.io/badge/Gmail-140b04?style=for-the-badge&logo=gmail&logoColor=f47a22" alt="Gmail"> <img src="https://img.shields.io/badge/iCloud%20Mail-140b04?style=for-the-badge&logo=icloud&logoColor=f47a22" alt="iCloud Mail"> <img src="https://img.shields.io/badge/Yahoo%20Mail-140b04?style=for-the-badge" alt="Yahoo Mail"> <img src="https://img.shields.io/badge/Any%20SMTP%20mailbox-140b04?style=for-the-badge" alt="Any SMTP mailbox"></td>
+  </tr>
+  <tr>
+    <td align="right"><sub><strong>DELIVER TO</strong></sub></td>
+    <td><img src="https://img.shields.io/badge/Email-140b04?style=for-the-badge" alt="Email"> <img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"> <img src="https://img.shields.io/badge/Trackstack-140b04?style=for-the-badge" alt="Trackstack"> <img src="https://img.shields.io/badge/Instagram-140b04?style=for-the-badge&logo=instagram&logoColor=f47a22" alt="Instagram"></td>
+  </tr>
+  <tr>
+    <td align="right"><sub><strong>AUDIO FROM</strong></sub></td>
+    <td><img src="https://img.shields.io/badge/WAV%20and%20MP3%20uploads-140b04?style=for-the-badge" alt="WAV and MP3 uploads"> <img src="https://img.shields.io/badge/Dropbox-140b04?style=for-the-badge&logo=dropbox&logoColor=f47a22" alt="Dropbox"> <img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"></td>
+  </tr>
+  <tr>
+    <td align="right"><sub><strong>SIGN IN WITH</strong></sub></td>
+    <td><img src="https://img.shields.io/badge/Google-140b04?style=for-the-badge&logo=google&logoColor=f47a22" alt="Google"> <img src="https://img.shields.io/badge/Email%20and%20password-140b04?style=for-the-badge" alt="Email and password"></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Names and logos belong to their owners; LinkTrack is not affiliated with them.</sub></p>
 
 ---
 
@@ -38,14 +58,24 @@ You finish a track months before release. You want DJs, producers and labels to 
 
 ### What makes it different
 
-- **Personal, not a newsletter.** Emails go out from your own address, one at a time, at a human pace. Nothing is sent until you approve it.
-- **Honest numbers.** A play counts only when more than 5 seconds were heard. Clicks and skips are never dressed up as plays.
-- **A private link for every person.** Unguessable and per recipient, and you can revoke it or let it expire. Downloads are off unless you turn them on.
-- **Find whose copy leaked.** Every download carries an inaudible mark unique to one recipient's link. Drop a leaked file in, and LinkTrack tells you whose copy it was.
-- **Every channel, one dashboard.** Email is sent for you. SoundCloud, Trackstack and Instagram have no way for apps to start a conversation, so LinkTrack prepares each message and you send it by hand in a few clicks. It never runs bots or breaks a platform's rules.
-- **A catalog page per person.** Share more of your music behind one lasting private address.
-- **No trackers.** Listening pages have no third-party analytics. Recipients see a short notice that explains what is recorded, and every page has an opt-out.
-- **Your contacts stay yours.** No shared DJ pool. Nobody else sees, sells or reuses your list.
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Personal, not a newsletter</strong><br>Emails go out from your own address, one at a time, at a human pace. Nothing is sent until you approve it.</td>
+    <td width="50%" valign="top"><strong>Honest numbers</strong><br>A play counts only when more than 5 seconds were heard. Clicks and skips are never dressed up as plays.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>A private link for every person</strong><br>Unguessable and per recipient, and you can revoke it or let it expire. Downloads are off unless you turn them on.</td>
+    <td width="50%" valign="top"><strong>Find whose copy leaked</strong><br>Every download carries an inaudible mark unique to one recipient's link. Drop a leaked file in, and LinkTrack tells you whose copy it was.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>Every channel, one dashboard</strong><br>Email is sent for you. SoundCloud, Trackstack and Instagram have no way for apps to start a conversation, so LinkTrack prepares each message and you send it by hand in a few clicks. It never runs bots or breaks a platform's rules.</td>
+    <td width="50%" valign="top"><strong>A catalog page per person</strong><br>Share more of your music behind one lasting private address.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>No trackers</strong><br>Listening pages have no third-party analytics. Recipients see a short notice that explains what is recorded, and every page has an opt-out.</td>
+    <td width="50%" valign="top"><strong>Your contacts stay yours</strong><br>No shared DJ pool. Nobody else sees, sells or reuses your list.</td>
+  </tr>
+</table>
 
 More background: [Why LinkTrack](docs/WHY_LINKTRACK.md).
 
@@ -66,19 +96,19 @@ Prefer to run it on your own computer or server? See [Run it yourself](#run-it-y
 
 ## Screenshots
 
-These use fictional names and `example.com` addresses.
-
-| Home | Tracks |
-|---|---|
-| ![Home dashboard](docs/screenshots/home-desktop.png) | ![Track library](docs/screenshots/tracks-desktop.png) |
-
-| Contacts | Campaign review and Inbox check |
-|---|---|
-| ![Contacts list](docs/screenshots/contacts-desktop.png) | ![Campaign review with the Inbox check](docs/screenshots/campaign-review-desktop.png) |
+<table>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/review-phone.png" alt="Reviewing a message with the Inbox check" width="200"><br><sub><strong>Review</strong></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/listening-phone.png" alt="A recipient's private listening page" width="200"><br><sub><strong>Listening page</strong></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/sent-phone.png" alt="Sent messages and who listened" width="200"><br><sub><strong>Sent</strong></sub></td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="docs/screenshots/inbox-check-iphone-13.png" alt="Inbox check on a phone" width="320">
+  <img src="docs/screenshots/home-desktop.png" alt="Home dashboard on a desktop" width="720">
 </p>
+
+<p align="center"><sub>Fictional sample data and <code>example.com</code> addresses only.</sub></p>
 
 ## Features
 

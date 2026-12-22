@@ -55,7 +55,7 @@ The capture spec seeds a workspace with fictional people and `example.com` addre
 CAPTURE_SCREENSHOTS=1 pnpm exec playwright test tests/e2e/screenshots.spec.ts --project=chromium
 ```
 
-It writes the desktop and iPhone 13 viewport images into `docs/screenshots/`. The Playwright config runs the E2E build and app on its test port; it does not use the development database.
+It writes one desktop image (1440×900) and three phone images (390×844), all viewport only and with fictional data, into `docs/screenshots/`. The Playwright config runs the E2E build and app on its test port; it does not use the development database.
 
 ## Code guidelines
 
