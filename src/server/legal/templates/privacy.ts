@@ -21,11 +21,11 @@ Your tracks, links, contacts, messages and settings. They belong to your workspa
 
 ## People you send music to
 
-For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off.
+For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off. An artist's catalog page, a private page with more of their music for one person, records the same kind of activity for that person: visits, plays, how much was heard, downloads and answers. It has the same notice and opt-out link.
 
 ## Marks in downloads
 
-[[Keep this part only if this server marks downloads: the listening pages say so beside the download button.]] Each download carries an inaudible mark that is unique to the recipient's link. LinkTrack keeps the mark, which link and track it belongs to, and when that copy was first and last downloaded, so that the artist can see whose copy a leaked file is. The mark itself is random and holds no name. It is deleted when the link, the track or the contact is deleted. A file an artist checks for a mark is deleted as soon as the check ends.
+[[Keep this part only if this server marks downloads: the listening pages say so beside the download button.]] Each download carries an inaudible mark that is unique to the recipient's link or catalog page. LinkTrack keeps the mark, which link and track it belongs to, and when that copy was first and last downloaded, so that the artist can see whose copy a leaked file is. The mark itself is random and holds no name. It is deleted when the link, the track or the contact is deleted. A file an artist checks for a mark is deleted as soon as the check ends.
 
 ## Email
 
