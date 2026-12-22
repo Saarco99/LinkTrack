@@ -19,6 +19,7 @@ import { getTrackAudio } from "@/server/repositories/track-audio";
 import { loadListeningHeatMap } from "@/server/services/heat-map";
 import { storageUsage } from "@/server/services/track-audio";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
+import { getReleaseDay } from "@/server/services/release-day";
 import {
   addTrackAssetAction,
   makePrimaryTrackAssetAction,
@@ -30,6 +31,7 @@ import { draftFromPresetAction } from "../../campaigns/presets/actions";
 import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
 import { AudioUpload } from "./audio-upload";
+import { ReleaseDaySection } from "./release-day-section";
 import { ReportLinksSection, SupportSection } from "./support-section";
 import { SampleBadge } from "../../sample-data/sample-badge";
 
@@ -70,7 +72,7 @@ async function TrackDetail({
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets, presets, audio, storage, heatMap, heatT] = await Promise.all([
+  const [track, assets, presets, audio, storage, heatMap, heatT, releaseDay] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     listTrackAssets(membership.workspaceId, trackId),
     listPresets(membership.workspaceId),
@@ -78,6 +80,7 @@ async function TrackDetail({
     storageUsage(membership.workspaceId),
     loadListeningHeatMap(membership.workspaceId, trackId),
     getTranslations("heatMap"),
+    getReleaseDay(membership.workspaceId, trackId),
   ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
@@ -184,6 +187,16 @@ async function TrackDetail({
         trackId={track.id}
       />
 
+      {releaseDay && !archived ? (
+        <ReleaseDaySection
+          trackId={track.id}
+          view={releaseDay}
+          justSaved={
+            query.releaseDay === "out" || query.releaseDay === "scheduled" ? query.releaseDay : null
+          }
+        />
+      ) : null}
+
       <section aria-labelledby="send-heading" className="flex flex-col gap-3">
         <h2 id="send-heading" className="font-pixel text-xl">
           {t("send.heading")}
@@ -252,6 +265,7 @@ async function TrackDetail({
           action={updateTrackAction.bind(null, track.id)}
           initial={formValues(track)}
           mode="edit"
+          releaseDaySet={track.releaseDaySetAt !== null}
         />
       </section>
     </>
