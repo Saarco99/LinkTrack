@@ -3,7 +3,7 @@ import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 const PUBLIC_PAGES = ["/", "/features", "/guide", "/guide/email", "/plans"] as const;
 /** Every part of the guide except the one about plans. */
-const GUIDE_PARTS = 25;
+const GUIDE_PARTS = 26;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 
