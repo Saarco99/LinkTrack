@@ -46,13 +46,19 @@ const trackOfRelease = and(
   eq(track.id, releaseTrack.trackId),
 );
 
+// Spelled out: a select from one table writes its columns without the table
+// name, and inside these subqueries a bare "id" would be the audio row's own.
+const trackColumn = (name: string) => sql`${sql.identifier("track")}.${sql.identifier(name)}`;
+
 export const trackHasAudio = sql<boolean>`(
   exists (
     select 1 from ${trackAudio}
-    where ${trackAudio.workspaceId} = ${track.workspaceId} and ${trackAudio.trackId} = ${track.id}
+    where ${trackAudio.workspaceId} = ${trackColumn("workspace_id")}
+      and ${trackAudio.trackId} = ${trackColumn("id")}
   ) or exists (
     select 1 from ${trackAsset}
-    where ${trackAsset.workspaceId} = ${track.workspaceId} and ${trackAsset.trackId} = ${track.id}
+    where ${trackAsset.workspaceId} = ${trackColumn("workspace_id")}
+      and ${trackAsset.trackId} = ${trackColumn("id")}
       and ${trackAsset.purpose} = 'stream' and ${trackAsset.isPrimary}
   )
 )`;

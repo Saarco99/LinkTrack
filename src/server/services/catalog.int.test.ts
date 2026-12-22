@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { createContact, createTrack, createWorkspace } from "@tests/integration/fixtures";
 import { createListenFixture } from "@tests/integration/listening-fixtures";
 import { db } from "@/server/db/client";
-import { contact } from "@/server/db/schema";
+import { contact, track } from "@/server/db/schema";
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
-import { getCatalog } from "@/server/repositories/catalog";
+import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog";
 import { optOutByCatalogToken } from "./opt-out";
 import { recordOptOut } from "./suppression";
 import {
@@ -239,5 +239,22 @@ describe("opting out from the catalog page", () => {
 
   it("ignores a token that was never issued", async () => {
     await expect(optOutByCatalogToken("AbCdEfGhIjKlMnOpQrStUv")).resolves.toBeUndefined();
+  });
+});
+
+describe("listCatalogCandidates", () => {
+  it("says which tracks have audio, and leaves out archived ones", async () => {
+    const fixture = await createListenFixture();
+    const silent = await createTrack(fixture.workspaceId, "Slow Tide");
+    const archived = await createTrack(fixture.workspaceId, "Old Demo");
+    await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, archived));
+    const candidates = await listCatalogCandidates(fixture.workspaceId);
+    expect(candidates.map((candidate) => [candidate.trackId, candidate.hasAudio])).toEqual(
+      expect.arrayContaining([
+        [fixture.trackId, true],
+        [silent, false],
+      ]),
+    );
+    expect(candidates.map((candidate) => candidate.trackId)).not.toContain(archived);
   });
 });
