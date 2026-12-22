@@ -2332,8 +2332,8 @@
         "back": "Go back",
         "confirm": "{count, plural, one {Hold to send # message} other {Hold to send # messages}}",
         "approving": "Approving…",
-        "holdHint": "Press and hold for 3 seconds. Letting go early sends nothing.",
-        "keepHolding": "Keep holding to send. The bar fills in 3 seconds.",
+        "holdHint": "Press and hold for 2 seconds. Letting go early sends nothing.",
+        "keepHolding": "Keep holding to send. The bar fills in 2 seconds.",
         "holdQuestion": "{count, plural, one {Send # message now?} other {Send # messages now?}}"
       },
       "erased": "Erased contact",

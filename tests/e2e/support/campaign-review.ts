@@ -9,7 +9,7 @@ export async function openMessage(page: Page, name: string): Promise<Locator> {
   return message;
 }
 
-/** Approves everything that is ready, through the question and the 3-second hold. */
+/** Approves everything that is ready, through the question and the 2-second hold. */
 export async function approveAll(page: Page, count: number): Promise<void> {
   const name =
     count === 1 ? "Approve and send 1 message" : `Approve and send all ${count} messages`;
@@ -17,7 +17,7 @@ export async function approveAll(page: Page, count: number): Promise<void> {
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: `Hold to send ${count} message${count === 1 ? "" : "s"}` })
-    .click({ delay: 3300 });
+    .click({ delay: 2300 });
   await expect(page.getByRole("status").filter({ hasText: "approved." })).toHaveText(
     `${count} message${count === 1 ? "" : "s"} approved.`,
   );

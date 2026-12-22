@@ -12,7 +12,7 @@ import { dialogClass } from "../../step-guard";
 import { useUnsavedEdits } from "./unsaved-edits";
 
 /** Sending reaches many people at once, so it takes a deliberate hold. */
-export const SEND_HOLD_MS = 3000;
+export const SEND_HOLD_MS = 2000;
 /** The burst plays once the hold is done, before the result replaces the question. */
 const BURST_MS = 1000;
 

@@ -261,16 +261,16 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   const send = question.getByRole("button", { name: "Hold to send 97 messages" });
   await send.click();
   await expect(question.getByRole("status")).toHaveText(/Keep holding to send/);
-  await send.click({ delay: 1500 });
+  await send.click({ delay: 1000 });
   await expect(question).toBeVisible();
   // Held on an iPhone-sized screen: the bar fills, then a burst, then the result.
   await page.setViewportSize({ width: 390, height: 844 });
   const folder = process.env.E2E_SHOTS;
   await send.hover();
   await page.mouse.down();
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1000);
   if (folder) await page.screenshot({ path: `${folder}/08b-holding-phone.png` });
-  await page.waitForTimeout(1700);
+  await page.waitForTimeout(1200);
   await page.mouse.up();
   await expect(question.getByRole("button", { name: "Approving…" })).toBeVisible();
   if (folder) await page.screenshot({ path: `${folder}/08c-held-phone.png` });
