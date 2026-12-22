@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   browserHeaders,
   createListenFixture,
+  createReleaseFixture,
   memberHeaders,
   SOUNDCLOUD_SECRET_URL,
   type ListenFixtureOptions,
@@ -197,6 +198,79 @@ describe("an out track's private audio", () => {
       .innerJoin(listenSession, eq(listenSession.id, listenEvent.listenSessionId))
       .where(eq(listenSession.listenLinkId, fixture.linkId));
     expect(events.map((row) => row.type)).toEqual(["page_view"]);
+  });
+});
+
+describe("a track that is out, inside a link to a release", () => {
+  /** An EP link whose second track is out; the others are not. */
+  async function epWithOneOut() {
+    const fixture = await createReleaseFixture({ allowDownload: true });
+    const [kept = "", out = ""] = fixture.trackIds;
+    const saved = await saveReleaseDay(
+      fixture.workspaceId,
+      out,
+      { releaseDate: "2026-12-01", links: [{ url: BEATPORT, label: null }] },
+      await createUser(),
+    );
+    if (!saved.ok || !saved.out) throw new Error("not out");
+    return { ...fixture, kept, out };
+  }
+
+  it("is shown with no player and no download, and the others are unchanged", async () => {
+    const fixture = await epWithOneOut();
+    const page = await loadListeningPage(fixture.token, browserHeaders());
+    const byId = new Map(page?.tracks.map((item) => [item.trackId, item]));
+    expect(byId.get(fixture.out)).toMatchObject({ player: { kind: "none" }, download: "off" });
+    expect(byId.get(fixture.kept)?.player.kind).not.toBe("none");
+    expect(byId.get(fixture.kept)?.download).toBe("ready");
+  });
+
+  it("is not streamed or downloaded", async () => {
+    const fixture = await epWithOneOut();
+    const audio = await streamAudio(
+      { token: fixture.token, track: fixture.out, range: null },
+      neverFetch,
+    );
+    expect(audio.status).toBe(404);
+    const sid = await viewed(fixture);
+    expect(
+      await startDownload({
+        token: fixture.token,
+        track: fixture.out,
+        signedSessionId: sid,
+        headers: browserHeaders(),
+      }),
+    ).toEqual({ ok: false, reason: "unavailable" });
+    const grant = signDownload({ linkId: fixture.linkId, trackId: fixture.out });
+    const file = await streamDownloadFile(
+      {
+        token: fixture.token,
+        track: fixture.out,
+        expires: String(grant.expires),
+        signature: grant.signature,
+        range: null,
+      },
+      { fetchImpl: neverFetch, tool: null },
+    );
+    expect(file.status).toBe(404);
+    expect(neverFetch).not.toHaveBeenCalled();
+  });
+
+  it("counts no play for it", async () => {
+    const fixture = await epWithOneOut();
+    const sid = signListenSession(fixture.linkId, new Date(Date.now() - 120_000));
+    await acceptBeacon({
+      token: fixture.token,
+      body: {
+        sid,
+        visible: true,
+        events: ["page_view", "play_start", "progress_25"],
+        listenedMs: 60_000,
+        track: fixture.out,
+      },
+      headers: browserHeaders(),
+    });
+    expect(await linkPlays(fixture.linkId)).toEqual({ plays: 0, sessions: 1 });
   });
 });
 

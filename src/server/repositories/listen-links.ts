@@ -209,11 +209,16 @@ export interface ListenPageTrack {
   highlightSeconds: number | null;
 }
 
+export interface ListenPageContentTrack extends ListenPageTrack {
+  /** Out on release day: nothing private (audio, downloads) is served for it. */
+  released: boolean;
+}
+
 export interface ListenPageContent {
   /** Null when the link is to a single track. */
   release: { title: string } | null;
   /** In the order they play: one for a single track, 2 to 20 for a release. */
-  tracks: ListenPageTrack[];
+  tracks: ListenPageContentTrack[];
   /** The artist line all the tracks share, else the profile's name. */
   artistName: string | null;
   artistBio: string | null;
@@ -242,6 +247,7 @@ export async function getListenPageContent(
       artworkUrl: track.artworkUrl,
       durationSeconds: track.durationSeconds,
       highlightSeconds: track.highlightSeconds,
+      released: sql<boolean>`${track.releasedAt} is not null`,
       artistDisplay: track.artistDisplay,
       profileName: artistProfile.displayName,
       artistBio: artistProfile.bio,
@@ -285,6 +291,7 @@ export async function getListenPageContent(
       hasArtwork: item.artworkUrl !== null,
       durationSeconds: item.durationSeconds,
       highlightSeconds: item.highlightSeconds,
+      released: item.released,
     })),
     artistName: sharedArtist ?? row.profileName,
     artistBio: row.artistBio,
@@ -306,9 +313,11 @@ export async function getLinkTrack(
   durationSeconds: number | null;
   /**
    * The link is to this one track and it is out (release day): its page is
-   * the "Out now" page, and nothing private is served for it any more.
+   * the "Out now" page.
    */
   out: boolean;
+  /** The track is out, on any link: nothing private is served for it any more. */
+  released: boolean;
 } | null> {
   const [row] = await db()
     .select({
@@ -316,6 +325,7 @@ export async function getLinkTrack(
       artworkUrl: track.artworkUrl,
       durationSeconds: track.durationSeconds,
       out: sql<boolean>`(${track.releasedAt} is not null and ${campaign.releaseId} is null)`,
+      released: sql<boolean>`${track.releasedAt} is not null`,
     })
     .from(listenLink)
     .innerJoin(campaignRecipient, recipientOfLink)

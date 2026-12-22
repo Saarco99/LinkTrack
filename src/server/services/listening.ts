@@ -160,7 +160,8 @@ export async function openListenLink(
  * The link's one track when it is out (release day), else null. Its page is
  * then the "Out now" page, and every private part of the link (audio,
  * downloads, the SoundCloud hand-off, feedback) answers like a closed link.
- * Links to a release (EP) are not affected.
+ * On a link to a release (EP) the page stays, and only that track loses its
+ * player and download.
  */
 async function outTrackOf(link: OpenListenLink) {
   const linkTrack = await getLinkTrack(link.workspaceId, link.id);
@@ -325,11 +326,12 @@ export async function loadListeningPage(
       : playerFor(audioSrc(trackId), streamAssets.get(trackId) ?? null);
   };
   const [first, ...others] = await Promise.all(
-    tracks.map(async (track): Promise<ListeningTrack> => {
-      const download = await downloadStateOf(link, track.trackId, feedback);
+    tracks.map(async ({ released, ...track }): Promise<ListeningTrack> => {
+      // A track of a release that is already out: its private audio is gone.
+      const download = released ? "off" : await downloadStateOf(link, track.trackId, feedback);
       return {
         ...track,
-        player: playerOf(track.trackId),
+        player: released ? { kind: "none" } : playerOf(track.trackId),
         download,
         downloadIsMarked:
           download !== "off" && (await downloadWillBeMarked(link.workspaceId, track.trackId, deps)),
@@ -519,6 +521,20 @@ export async function acceptBeacon(input: {
     return recordFromBrowser(
       link,
       { sid, visible, events: opened, listenedMs: 0 },
+      input.headers,
+      now,
+    );
+  }
+  const { track: releaseTrackId, ...beacon } = parsed.data;
+  if (
+    releaseTrackId !== undefined &&
+    (await getLinkTrack(link.workspaceId, link.id, releaseTrackId))?.released
+  ) {
+    // A track of a release that is out has no player: nothing about it is a play.
+    const opened = beacon.events.filter((event) => event === "page_view");
+    return recordFromBrowser(
+      link,
+      { sid: beacon.sid, visible: beacon.visible, events: opened, listenedMs: 0 },
       input.headers,
       now,
     );
@@ -714,7 +730,7 @@ export async function startDownload(
   const releaseTrackId = trackParam(input.track);
   if (releaseTrackId === undefined) return UNAVAILABLE;
   const linkTrack = await getLinkTrack(link.workspaceId, link.id, releaseTrackId);
-  if (!linkTrack || linkTrack.out) return UNAVAILABLE;
+  if (!linkTrack || linkTrack.released) return UNAVAILABLE;
   const feedback = link.feedbackBeforeDownload
     ? await getFeedback(link.workspaceId, link.id)
     : null;

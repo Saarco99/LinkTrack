@@ -174,8 +174,8 @@ export async function streamAudio(
   if (!link) return unavailableResponse();
   if (!(await mayStreamNow(link, input, now))) return unavailableResponse();
   const linkTrack = await requestedTrack(link, input.track);
-  // Once the track is out, its private audio is gone from the link (release day).
-  if (!linkTrack || linkTrack.out) return unavailableResponse();
+  // Once the track is out, its private audio is gone from every link (release day).
+  if (!linkTrack || linkTrack.released) return unavailableResponse();
   return streamTrackAudio(link.workspaceId, linkTrack.trackId, input, fetchImpl);
 }
 
@@ -275,7 +275,7 @@ export async function streamDownloadFile(
   if (trackId === undefined) return unavailableResponse();
   if (!verifyDownload({ linkId: link.id, trackId }, input, input.now)) return unavailableResponse();
   // A grant handed out before release does not outlive it.
-  if ((await getLinkTrack(link.workspaceId, link.id, trackId))?.out !== false) {
+  if ((await getLinkTrack(link.workspaceId, link.id, trackId))?.released !== false) {
     return unavailableResponse();
   }
   const details = await getDownloadTrackDetails(link.workspaceId, link.id, trackId);
