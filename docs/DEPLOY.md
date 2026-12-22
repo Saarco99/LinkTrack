@@ -17,8 +17,15 @@ that computer can open. Listening links you send from there do not work for
 anyone else, so use a server once you send promos.
 
 LinkTrack is under the [Functional Source License](../LICENSE). Running it for
-your own use is fine: you, your band, your team or your own label. Offering it
-to other people as a hosted service is not allowed.
+your own use is fine. Offering it to other people as a hosted service is not
+allowed.
+
+A copy you run yourself is a **personal copy**: it has one account and
+everything in Basic. The first person to sign up gets that account, and sign-up
+then closes, whatever `ALLOW_SIGNUP` says. The Pro and Max extras and plans are
+not part of a personal copy. Teams, labels and managers use
+[linktrack.app](https://linktrack.app), which runs with a licence (see
+[Personal copy and licence](#personal-copy-and-licence)).
 
 ## 2. A Linux server
 
@@ -607,10 +614,53 @@ minutes longer.
 - Looking for a mark keeps one processor core busy for a minute or more. The
   server checks one file at a time.
 
+### Personal copy and licence
+
+Without a licence your site is a personal copy: one account and everything in
+Basic, with no plans, no Pro or Max extras and no plan grants. **Admin →
+Health** has a **Licence** line that says so, and how many accounts the site
+has. A site that had several accounts before this version keeps them all and
+they keep signing in, but no new account can be made. Nothing is deleted.
+
+A licence is a long line of text that the LinkTrack maintainer signs for one
+web address. It goes in `.env` as `LINKTRACK_LICENCE=…` and counts only when
+`APP_URL` has the same address. Keep it private, like your other secrets.
+
+#### For linktrack.app: adding its licence (in this order)
+
+The maintainer's private key never goes on the server. On the Mac, once:
+
+1. Make the key pair in a folder outside the repository (skip this if you
+   already have one): `pnpm licence:keygen --out <your private folder>`. Keep
+   a copy of that folder in a safe place.
+2. Sign the site's licence:
+   `pnpm licence:sign --key <your private folder>/private-key.pem --licensee linktrack.app --host linktrack.app`.
+   It prints the licence: one long line.
+
+Then on the server, **before** you update:
+
+3. Open the settings with `nano ~/LinkTrack/.env` and add these two lines
+   (paste the licence whole, on one line):
+
+   ```bash
+   LINKTRACK_LICENCE=<the licence from step 2>
+   SUPPORT_EMAIL=support@linktrack.app
+   ```
+
+   Save with Ctrl+O and Enter, close with Ctrl+X.
+4. **Only then** update: `cd ~/LinkTrack && sudo ./scripts/server/update.sh`.
+5. Open **Admin → Health**. The **Licence** line should say "Licensed to
+   linktrack.app".
+
+If step 3 is missed, nothing is deleted: sign-up closes and paid extras hide
+until you add the line and run `sudo ./scripts/server/update.sh` in
+`~/LinkTrack` again, and the Licence line says why.
+
 ### Giving an artist a plan
 
 Open **Admin → Users**, choose the account, and pick Pro or Max under **Plan**,
-with a reason and, if you like, a last day. It counts only while plans are on.
+with a reason and, if you like, a last day. It counts only while plans are on,
+which needs a licence (see above).
 
 Plans are off by default: every account uses `STORAGE_LIMIT_MB`, and a given
 plan is saved but changes nothing. To turn them on, set `PLANS_ENABLED=true` in

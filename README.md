@@ -173,7 +173,7 @@ Basic is free. Prices and exact storage are on [linktrack.app](https://linktrack
 
 ## Run it yourself
 
-LinkTrack runs on your own computer or server with Docker. This is for **your own use**, for example you, your band or your own label's releases, under the [licence](#license). Offering LinkTrack to other people as a hosted service is not allowed.
+LinkTrack runs on your own computer or server with Docker. This is for **your own use**, for example you, your band or your own label's releases, under the [licence](#license). Offering LinkTrack to other people as a hosted service is not allowed. A copy you run yourself is a personal copy: it has one account and everything in Basic; teams and labels use [linktrack.app](https://linktrack.app).
 
 ### What you need
 

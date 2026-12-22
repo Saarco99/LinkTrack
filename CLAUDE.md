@@ -136,6 +136,8 @@ pnpm auth:reset-password <email>               # print a new random password for
 docker compose run --rm migrate node dist/auth-reset-password.cjs <email>  # same, in the Docker stack
 pnpm admin:grant <email>                       # make an account a platform admin (--revoke removes it); /admin needs two-step sign-in
 docker compose run --rm migrate node dist/admin-grant.cjs <email>  # same, in the Docker stack
+pnpm licence:keygen --out <folder>             # maintainer only: make the licence key pair outside the repo (private key chmod 600; prints the public key)
+pnpm licence:sign --key <file> --licensee <name> --host <host> [--max-accounts N] [--expires YYYY-MM-DD]  # print a licence for LINKTRACK_LICENCE (ADR 0005); neither reads .env
 ```
 
 There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.
