@@ -2,6 +2,7 @@ import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { depthPercent, type ListenMilestone } from "./listening/beacon";
 import type { HeardRun } from "./listening/heard";
 import { DEPTH_MILESTONES, reachedDepthMilestones } from "./listening/depth";
+import { countsAsPlay } from "./listening/play";
 import {
   creationRecord,
   transition,
@@ -256,7 +257,7 @@ export interface SampleEvent {
 export function sessionEvents(session: SampleSession, startedAt: Date): SampleEvent[] {
   if (session.opened === "soundcloud") return [{ type: "soundcloud_open", at: startedAt }];
   const events: SampleEvent[] = [{ type: "page_view", at: startedAt }];
-  if (session.listenedMs <= 0) return events;
+  if (!countsAsPlay(session.listenedMs)) return events;
   const playAt = startedAt.getTime() + PLAY_DELAY_MS;
   events.push({ type: "play_start", at: new Date(playAt) });
   const reached = new Set(reachedDepthMilestones(session.listenedMs, TRACK_MS));
@@ -270,10 +271,10 @@ export function sessionEvents(session: SampleSession, startedAt: Date): SampleEv
 /**
  * The parts of the track the session heard, for the listening heat map: from
  * the start for as long as it listened, with the replayed part counted twice.
- * Null when nothing played, as for a real session.
+ * Null when it was not a play, as for a real session.
  */
 export function sessionHeard(session: SampleSession): HeardRun[] | null {
-  if (session.listenedMs <= 0) return null;
+  if (!countsAsPlay(session.listenedMs)) return null;
   if (!session.replayedMs) return [[0, session.listenedMs, 1]];
   const [start, end] = session.replayedMs;
   return [

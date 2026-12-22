@@ -31,7 +31,7 @@ export interface HomeSummary {
   campaigns: number;
   /** Written messages the artist has not approved yet. */
   awaitingApproval: number;
-  /** Recipients who pressed play at least once. */
+  /** Recipients with at least one play (more than 5 seconds heard, play.ts). */
   listeners: number;
   /** Approved SoundCloud, Trackstack and Instagram messages the artist still has to send by hand. */
   awaitingManual: number;

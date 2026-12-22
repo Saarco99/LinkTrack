@@ -7,7 +7,8 @@
  * Mirrors the event names of server/domain/listening/beacon.ts without
  * importing it, so the browser bundle stays free of server code. The depth
  * rules come from the import-free domain/listening/depth.ts, which the
- * server applies too, and so do the heard-part rules of heard.ts.
+ * server applies too, and so do the heard-part rules of heard.ts and the
+ * play rule of play.ts.
  */
 import { reachedDepthMilestones } from "@/server/domain/listening/depth";
 import {
@@ -16,6 +17,7 @@ import {
   MAX_HEARD_PASSES,
   type HeardRun,
 } from "@/server/domain/listening/heard";
+import { countsAsPlay } from "@/server/domain/listening/play";
 
 export type ListenMilestone =
   | "page_view"
@@ -78,8 +80,11 @@ export class ListenTracker {
     this.#queue("page_view");
   }
 
+  /**
+   * The player started. That alone is not a play: `play_start` goes out only
+   * once more than 5 seconds were really heard (play.ts), in `progress`.
+   */
   play(positionMs: number, now: number): void {
-    this.#queue("play_start");
     this.#newPassFrom(positionMs);
     this.#playing = true;
     this.#lastPositionMs = positionMs;
@@ -101,6 +106,8 @@ export class ListenTracker {
     }
     this.#lastPositionMs = positionMs;
     this.#lastTickAt = now;
+    if (!countsAsPlay(this.#listenedMs)) return;
+    this.#queue("play_start");
     // Depth follows the distinct parts actually heard, not where the playhead
     // is, and not replays.
     const heardMs = Math.min(this.#heardSlotCount * HEARD_SLOT_MS, durationMs);

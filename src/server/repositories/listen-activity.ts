@@ -453,8 +453,9 @@ export async function recordDownload(
 }
 
 /**
- * Whether this listening visit already started its play, on any track. Such a visit keeps
- * streaming when its own play reached the link's play limit.
+ * Whether this listening visit already counts as a play (more than 5 seconds
+ * heard, play.ts), on any track. Such a visit keeps streaming when its own
+ * play reached the link's play limit.
  */
 export async function sessionHasPlayed(
   workspaceId: string,

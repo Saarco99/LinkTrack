@@ -179,7 +179,7 @@ describe("honest metrics in sample sessions", () => {
     expect(map.mostReplayed?.endMs).toBeLessThan(230_000);
   });
 
-  it("counts one play per session that pressed play", () => {
+  it("counts one play per session that listened for more than five seconds", () => {
     const entry = recipient("kofi");
     const totals = linkTotals(entry, sentAtFor(entry, NOW));
     expect(totals.sessions).toBe(2);

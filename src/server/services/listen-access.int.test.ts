@@ -51,10 +51,16 @@ function bodyOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
 /** A visit: the page's signed session, and a beacon sender for it. */
 function visit(fixture: ListenFixture, renderedAt = new Date()) {
   const sid = signListenSession(fixture.linkId, renderedAt);
-  const send = (events: string[], secondsLater = 1) =>
+  // A play start comes with the more than five seconds that make it a play.
+  const send = (events: string[], secondsLater = 10, listenedMs = 6000) =>
     acceptBeacon({
       token: fixture.token,
-      body: { sid, visible: true, events, listenedMs: 0 },
+      body: {
+        sid,
+        visible: true,
+        events,
+        listenedMs: events.includes("play_start") ? listenedMs : 0,
+      },
       headers: browserHeaders(),
       now: new Date(renderedAt.getTime() + secondsLater * 1000),
     });
@@ -231,6 +237,14 @@ describe("play limits", () => {
     const noSession = await streamAudio({ token: fixture.token, range: null }, fresh);
     expect(noSession.status).toBe(404);
     expect(fresh).not.toHaveBeenCalled();
+  });
+
+  it("does not use up a play on a listen of five seconds or less", async () => {
+    const fixture = await createListenFixture({ playLimit: 1 });
+    await visit(fixture).send(["page_view", "play_start"], 10, 5000);
+    expect((await loadListeningPage(fixture.token, browserHeaders()))?.tracks[0].player.kind).toBe(
+      "audio",
+    );
   });
 
   it("never stops the artist", async () => {

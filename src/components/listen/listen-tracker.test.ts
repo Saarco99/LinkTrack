@@ -33,12 +33,14 @@ describe("ListenTracker", () => {
     const tracker = new ListenTracker("sid");
     tracker.pageVisible();
     tracker.play(0, 0);
+    playThrough(tracker, 0, 6000, 0);
     const batch = tracker.takeBatch(true);
     expect(batch).toEqual({
       sid: "sid",
       visible: true,
       events: ["page_view", "play_start"],
-      listenedMs: 0,
+      listenedMs: 6000,
+      heard: [[0, 6000, 1]],
     });
     // Not confirmed (the request failed): the next batch carries them again.
     expect(tracker.takeBatch(true)?.events).toEqual(["page_view", "play_start"]);
@@ -46,6 +48,24 @@ describe("ListenTracker", () => {
     expect(tracker.takeBatch(true)).toBeNull();
     tracker.pageVisible();
     expect(tracker.takeBatch(true)).toBeNull();
+  });
+
+  it("sends the play start only after more than five seconds heard", () => {
+    const tracker = new ListenTracker("sid");
+    tracker.pageVisible();
+    tracker.play(0, 0);
+    expect(tracker.takeBatch(true)?.events).toEqual(["page_view"]);
+    let now = playThrough(tracker, 0, 3000, 0);
+    tracker.pause();
+    // Pressing play again later goes on adding up the time really heard.
+    tracker.play(3000, now + 60_000);
+    now = playThrough(tracker, 3000, 5000, now + 60_000);
+    expect(tracker.takeBatch(true)).toMatchObject({ events: ["page_view"], listenedMs: 5000 });
+    playThrough(tracker, 5000, 5250, now);
+    expect(tracker.takeBatch(true)).toMatchObject({
+      events: ["page_view", "play_start"],
+      listenedMs: 5250,
+    });
   });
 
   it("counts played time and crossed milestones", () => {
@@ -158,6 +178,7 @@ describe("ListenTracker", () => {
 
     const tracker = new ListenTracker("sid");
     tracker.play(0, 0);
+    playThrough(tracker, 0, 6000, 0);
     tracker.finish();
     expect(tracker.takeBatch(false)?.events).toEqual(["play_start"]);
   });
@@ -170,7 +191,7 @@ describe("ListenTracker", () => {
     if (batch) tracker.confirm(batch);
     expect(tracker.takeBatch(true)).toBeNull();
     playThrough(tracker, 5000, 6000, 5000);
-    expect(tracker.takeBatch(true)).toMatchObject({ events: [], listenedMs: 6000 });
+    expect(tracker.takeBatch(true)).toMatchObject({ events: ["play_start"], listenedMs: 6000 });
   });
 
   describe("heard parts, for the heat map", () => {
@@ -308,8 +329,10 @@ describe("ReleaseTracker", () => {
     const tracker = new ReleaseTracker("sid");
     tracker.pageVisible();
     tracker.track("a").play(0, 0);
+    const now = playThrough(tracker.track("a"), 0, 6000, 0);
     tracker.track("a").pause();
-    tracker.track("b").play(0, 1000);
+    tracker.track("b").play(0, now);
+    playThrough(tracker.track("b"), 0, 6000, now);
     const batches = tracker.takeBatches(true);
     expect(batches.map((batch) => [batch.track, batch.events])).toEqual([
       ["a", ["page_view", "play_start"]],

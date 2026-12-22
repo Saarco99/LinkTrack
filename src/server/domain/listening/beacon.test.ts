@@ -114,10 +114,42 @@ describe("planBeacon: milestones", () => {
 
   it("accepts progress in the same beacon as its play start, in canonical order", () => {
     const plan = planBeacon(
-      { visible: true, events: ["progress_25", "play_start"], listenedMs: 0 },
+      { visible: true, events: ["progress_25", "play_start"], listenedMs: 6000 },
       context(),
     );
     expect(plan).toMatchObject({ newEvents: ["play_start", "progress_25"] });
+  });
+});
+
+describe("planBeacon: what counts as a play", () => {
+  const start = (listenedMs: number, overrides: Partial<BeaconContext> = {}) =>
+    planBeacon({ visible: true, events: ["play_start"], listenedMs }, context(overrides));
+
+  it("records a play only after more than five seconds of listening", () => {
+    expect(start(0)).toMatchObject({ accepted: true, newEvents: [], listenedMs: 0 });
+    expect(start(4999)).toMatchObject({ newEvents: [], listenedMs: 4999 });
+    expect(start(5000)).toMatchObject({ newEvents: [], listenedMs: 5000 });
+    expect(start(5001)).toMatchObject({ newEvents: ["play_start"], listenedMs: 5001 });
+  });
+
+  it("counts the visit's accepted time, not what the page claims", () => {
+    // Twenty seconds claimed two seconds after the page rendered: refused.
+    expect(start(20_000, { now: at(2) })).toMatchObject({ newEvents: [], listenedMs: 0 });
+  });
+
+  it("adds up the time listened in earlier beacons of the visit", () => {
+    expect(start(5500, { sessionListenedMs: 3000 })).toMatchObject({
+      newEvents: ["play_start"],
+      listenedDeltaMs: 2500,
+    });
+  });
+
+  it("drops depth that comes before the play counts", () => {
+    const plan = planBeacon(
+      { visible: true, events: ["play_start", "progress_25"], listenedMs: 4000 },
+      context({ trackDurationMs: 12_000 }),
+    );
+    expect(plan).toMatchObject({ newEvents: [], listenedMs: 4000 });
   });
 });
 

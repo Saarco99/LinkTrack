@@ -182,6 +182,22 @@ describe("listening to a release", () => {
     expect(session).toMatchObject({ listenedMs: 390_000, heard: null });
   });
 
+  it("counts a track as played only after more than five seconds on it", async () => {
+    const fixture = await freshFixture();
+    const [first = "", second = ""] = fixture.trackIds;
+    const { send } = visit(fixture);
+    await send({ events: PAGE_VIEW }, 1);
+    // Five seconds on one track and five on another are not a play of either.
+    await send({ events: ["play_start"], listenedMs: 5000, track: first }, 10);
+    await send({ events: ["play_start"], listenedMs: 5000, track: second }, 20);
+    expect((await trackNumbers(fixture)).map((row) => row?.plays ?? 0)).toEqual([0, 0, 0]);
+    expect(await linkRow(fixture.linkId)).toMatchObject({ plays: 0, listenedMs: 10_000 });
+
+    await send({ events: ["play_start"], listenedMs: 6000, track: second }, 30);
+    expect((await trackNumbers(fixture)).map((row) => row?.plays ?? 0)).toEqual([0, 1, 0]);
+    expect(await linkRow(fixture.linkId)).toMatchObject({ plays: 1, listenedMs: 11_000 });
+  });
+
   it("is heard to the end only when every track was", async () => {
     const fixture = await freshFixture({ titles: ["Night Drive", "Slow Tide"] });
     const [first = "", second = ""] = fixture.trackIds;
@@ -272,7 +288,7 @@ describe("listening to a release", () => {
         Promise.resolve(new Response("sound", { headers: { "content-type": "audio/mpeg" } })),
       );
     expect((await audio(first, sid)).status).toBe(200);
-    await send({ events: [...PAGE_VIEW, "play_start"], listenedMs: 5000, track: first }, 10);
+    await send({ events: [...PAGE_VIEW, "play_start"], listenedMs: 6000, track: first }, 10);
     expect((await linkRow(fixture.linkId)).plays).toBe(1);
 
     expect((await audio(second, sid)).status).toBe(200);

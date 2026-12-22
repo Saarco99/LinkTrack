@@ -374,11 +374,14 @@ describe("acceptBeacon: events and aggregates", () => {
   it("adds up several sessions of one recipient", async () => {
     const fixture = await createListenFixture({ durationSeconds: 300 });
     const first = visit(fixture);
-    await first.send({ events: ["page_view", "play_start"], listenedMs: 0 });
-    await first.send({ events: ["progress_25"], listenedMs: 75_000 }, { secondsLater: 76 });
+    await first.send({ events: ["page_view"], listenedMs: 0 });
+    await first.send(
+      { events: ["play_start", "progress_25"], listenedMs: 75_000 },
+      { secondsLater: 76 },
+    );
     const second = visit(fixture);
-    await second.send({ events: ["page_view", "play_start"] });
-    await second.send({ listenedMs: 30_000 }, { secondsLater: 31 });
+    await second.send({ events: ["page_view"] });
+    await second.send({ events: ["play_start"], listenedMs: 30_000 }, { secondsLater: 31 });
 
     expect(await linkRow(fixture.linkId)).toMatchObject({
       sessions: 2,
@@ -397,23 +400,41 @@ describe("acceptBeacon: events and aggregates", () => {
     await send({ events: ["progress_50", "complete"] }, { secondsLater: 200 });
     expect(await eventTypes(sessionId)).toEqual(["page_view"]);
 
-    // More listening than time since the page rendered.
+    // More listening than time since the page rendered: no time, and no play.
     await send({ events: ["play_start"], listenedMs: 120_000 }, { secondsLater: 60 });
-    expect((await linkRow(fixture.linkId)).listenedMs).toBe(0);
+    expect(await linkRow(fixture.linkId)).toMatchObject({ listenedMs: 0, plays: 0 });
 
     // Capped at the track length plus 10 %, and never lowered.
-    await send({ listenedMs: 900_000 }, { secondsLater: 1000 });
+    await send({ events: ["play_start"], listenedMs: 900_000 }, { secondsLater: 1000 });
     await send({ listenedMs: 10_000 }, { secondsLater: 1001 });
     expect((await linkRow(fixture.linkId)).listenedMs).toBe(330_000);
     expect((await linkRow(fixture.linkId)).maxDepthPercent).toBe(0);
   });
 
+  it("counts a play only after more than five seconds of listening", async () => {
+    const fixture = await createListenFixture({ durationSeconds: 300 });
+    const { send, sessionId } = visit(fixture);
+    await send({ events: ["page_view"] });
+    // Pressed play and stopped: an open, not a play.
+    await send({ events: ["play_start"], listenedMs: 5000 }, { secondsLater: 10 });
+    expect(await eventTypes(sessionId)).toEqual(["page_view"]);
+    expect(await linkRow(fixture.linkId)).toMatchObject({ sessions: 1, plays: 0 });
+    expect((await linkRow(fixture.linkId)).firstViewedAt).not.toBeNull();
+
+    await send({ events: ["play_start"], listenedMs: 5001 }, { secondsLater: 11 });
+    expect(await eventTypes(sessionId)).toEqual(["page_view", "play_start"]);
+    expect(await linkRow(fixture.linkId)).toMatchObject({ plays: 1, listenedMs: 5001 });
+  });
+
   it("does not count a seek to the end as listening to the end", async () => {
     const fixture = await createListenFixture({ durationSeconds: 300 });
     const { send, sessionId } = visit(fixture);
-    await send({ events: ["page_view", "play_start"] });
+    await send({ events: ["page_view"] });
     await send(
-      { events: ["progress_25", "progress_50", "progress_75", "complete"], listenedMs: 12_000 },
+      {
+        events: ["play_start", "progress_25", "progress_50", "progress_75", "complete"],
+        listenedMs: 12_000,
+      },
       { secondsLater: 15 },
     );
     expect(await eventTypes(sessionId)).toEqual(["page_view", "play_start"]);

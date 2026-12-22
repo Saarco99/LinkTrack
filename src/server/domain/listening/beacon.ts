@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEPTH_MILESTONES, DEPTH_TOLERANCE_RATIO, reachedDepthMilestones } from "./depth";
 import { MAX_HEARD_PASSES, MAX_HEARD_RUNS } from "./heard";
+import { countsAsPlay } from "./play";
 
 /**
  * Events a listening page reports. Each counts once per session.
@@ -106,6 +107,9 @@ const NEEDS_PLAY: ReadonlySet<ListenMilestone> = new Set(
  *   SoundCloud link) from a visible tab;
  * - milestones count once per session, and progress or completion without a
  *   play start is an impossible sequence and is dropped;
+ * - a play start counts only once the session's accepted listened time on
+ *   the track is more than 5 seconds (play.ts); before that, the listened
+ *   time of a beacon that asks for one is kept, so short listens add up;
  * - listened time only goes up, is refused when it exceeds the wall-clock time
  *   since the page rendered, and is capped at the track's length plus 10 %;
  * - when the track's length is known, a depth milestone counts only if the
@@ -124,11 +128,11 @@ export function planBeacon(
     return { accepted: false };
   }
 
-  const played = context.recorded.has("play_start") || requested.has("play_start");
+  const started = context.recorded.has("play_start") || requested.has("play_start");
 
   let listenedMs = context.sessionListenedMs;
   const wallClockMs = listeningWallClockMs(context.issuedAt, context.now);
-  if (played && beacon.listenedMs + (context.otherListenedMs ?? 0) <= wallClockMs) {
+  if (started && beacon.listenedMs + (context.otherListenedMs ?? 0) <= wallClockMs) {
     const cap =
       context.trackDurationMs === null
         ? Number.POSITIVE_INFINITY
@@ -136,12 +140,19 @@ export function planBeacon(
     listenedMs = Math.max(listenedMs, Math.min(beacon.listenedMs, cap));
   }
 
+  // The page sends play_start once the play counts; the server re-checks it
+  // against the time it accepted.
+  const played =
+    context.recorded.has("play_start") || (requested.has("play_start") && countsAsPlay(listenedMs));
+
   const supported: ReadonlySet<ListenMilestone> | null =
     context.trackDurationMs === null || context.trackDurationMs <= 0
       ? null
       : new Set(reachedDepthMilestones(listenedMs, context.trackDurationMs, DEPTH_TOLERANCE_RATIO));
   const allowed = (event: ListenMilestone): boolean =>
-    !NEEDS_PLAY.has(event) || (played && (supported === null || supported.has(event)));
+    event === "play_start"
+      ? played
+      : !NEEDS_PLAY.has(event) || (played && (supported === null || supported.has(event)));
   const newEvents = LISTEN_MILESTONES.filter(
     (event) => requested.has(event) && !context.recorded.has(event) && allowed(event),
   );

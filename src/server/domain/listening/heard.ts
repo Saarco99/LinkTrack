@@ -64,7 +64,7 @@ export function heardWeightMs(runs: readonly HeardRun[]): number {
 }
 
 export interface HeardContext {
-  /** The session has a real play start. */
+  /** The session counts as a play: more than 5 seconds heard (play.ts). */
   played: boolean;
   /**
    * The visit's listened time as the page reports it. Not the accepted time

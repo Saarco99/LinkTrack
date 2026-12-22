@@ -40,9 +40,9 @@ async function listen(
 ) {
   const { send } = visit(fixture);
   const listenedMs = runs.reduce((sum, [start, end, passes]) => sum + (end - start) * passes, 0);
-  await send({ events: ["page_view", "play_start"] }, headers ? { headers } : {});
+  await send({ events: ["page_view"] }, headers ? { headers } : {});
   await send(
-    { listenedMs, heard: runs },
+    { events: ["play_start"], listenedMs, heard: runs },
     { secondsLater: listenedMs / SECOND + 2, ...(headers ? { headers } : {}) },
   );
 }
@@ -59,8 +59,11 @@ describe("acceptBeacon: heard parts", () => {
   it("stores the heard parts of a real play, replacing them with newer ones", async () => {
     const fixture = await createListenFixture({ durationSeconds: 300 });
     const { send } = visit(fixture);
-    await send({ events: ["page_view", "play_start"] });
-    await send({ listenedMs: 30_000, heard: [[0, 30_000, 1]] }, { secondsLater: 32 });
+    await send({ events: ["page_view"] });
+    await send(
+      { events: ["play_start"], listenedMs: 30_000, heard: [[0, 30_000, 1]] },
+      { secondsLater: 32 },
+    );
     expect(await heardOf(fixture.linkId)).toEqual([[[0, 30_000, 1]]]);
 
     await send(
@@ -94,6 +97,17 @@ describe("acceptBeacon: heard parts", () => {
     await send({ events: ["play_start"], listenedMs: 10_000 }, { secondsLater: 30 });
     // Claims the whole track after ten seconds of listening.
     await send({ listenedMs: 10_000, heard: [[0, 300_000, 1]] }, { secondsLater: 31 });
+    expect(await heardOf(fixture.linkId)).toEqual([null]);
+  });
+
+  it("stores nothing for a listen of five seconds or less", async () => {
+    const fixture = await createListenFixture({ durationSeconds: 300 });
+    const { send } = visit(fixture);
+    await send({ events: ["page_view"] });
+    await send(
+      { events: ["play_start"], listenedMs: 5000, heard: [[0, 5000, 1]] },
+      { secondsLater: 10 },
+    );
     expect(await heardOf(fixture.linkId)).toEqual([null]);
   });
 
