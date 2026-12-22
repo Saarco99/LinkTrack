@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { user, workspace, workspaceMember, type WorkspaceRole } from "@/server/db/schema";
 import { env } from "@/lib/env";
@@ -25,6 +25,45 @@ export async function currentSignUpDecision(email?: string): Promise<SignUpDecis
     email,
     accountCap: accountCap(),
   });
+}
+
+type SignUpRefusal = Extract<SignUpDecision, { allowed: false }>["reason"];
+
+/**
+ * The second half of the sign-up check, run once the new account is saved.
+ * `currentSignUpDecision` runs before Better Auth saves it, without a lock (its
+ * hook cannot share Better Auth's transaction), so sign-ups at the same moment
+ * could all pass it and fill a personal copy or a licence's limit several
+ * times over. Here each new account takes one lock and counts the others; when
+ * they already fill the copy, the new account is removed (its sign-in methods
+ * and sessions go with it) and the reason returned. Each check sees every
+ * account saved before it, so no more than the limit are ever kept.
+ */
+export async function removeNewAccountOverLimit(newUser: {
+  id: string;
+  email: string;
+}): Promise<SignUpRefusal | null> {
+  const config = env();
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('linktrack.sign-up'))`);
+    const [others] = await tx.select({ value: count() }).from(user).where(ne(user.id, newUser.id));
+    const decision = decideSignUp({
+      existingUserCount: others?.value ?? 0,
+      allowSignup: config.ALLOW_SIGNUP,
+      ownerEmail: config.OWNER_EMAIL,
+      email: newUser.email,
+      accountCap: accountCap(),
+    });
+    if (decision.allowed) return null;
+    await tx.delete(user).where(eq(user.id, newUser.id));
+    return decision.reason;
+  });
+}
+
+/** Whether the account is still there; one that lost a sign-up race is not. */
+export async function userExists(userId: string): Promise<boolean> {
+  const [row] = await db().select({ id: user.id }).from(user).where(eq(user.id, userId));
+  return row !== undefined;
 }
 
 /**

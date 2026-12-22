@@ -28,6 +28,8 @@ import {
   createOwnedWorkspace,
   currentSignUpDecision,
   refusesDisposableEmail,
+  removeNewAccountOverLimit,
+  userExists,
 } from "@/server/services/workspaces";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
@@ -123,6 +125,10 @@ function createAuth() {
           autoSignInAfterVerification: false,
           expiresIn: 60 * 60,
           sendVerificationEmail: async ({ user, url }) => {
+            // Better Auth still sends it when the sign-up was refused after the
+            // account was saved (removeNewAccountOverLimit): its link would
+            // lead nowhere.
+            if (!(await userExists(user.id))) return;
             sendInBackground(
               { address: user.email, name: user.name },
               { kind: "verify", name: user.name, url: withCallback(url, EMAIL_VERIFIED_PATH) },
@@ -207,7 +213,15 @@ function createAuth() {
               });
             }
           },
+          // Runs once the account is saved. Sign-ups at the same moment can all
+          // pass the check above; this one is locked, and removes an account
+          // that came in over the limit before it gets a workspace.
           after: async (createdUser) => {
+            const refused = await removeNewAccountOverLimit(createdUser);
+            if (refused) {
+              log.info("sign-up refused after a race", { reason: refused });
+              throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS[refused]);
+            }
             await createOwnedWorkspace({ userId: createdUser.id, userName: createdUser.name });
             log.info("user signed up", { userId: createdUser.id });
           },
