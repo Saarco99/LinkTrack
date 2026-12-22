@@ -1,5 +1,7 @@
+import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
+import { emailLines, type EmailButton, type EmailPart } from "@/server/domain/email-buttons";
 
 /** What a message looks like in an inbox: dark text on white, in the mail app's own font. */
 export function MessagePaper({
@@ -8,6 +10,7 @@ export function MessagePaper({
   from,
   to,
   body,
+  buttons = null,
 }: {
   channel: DeliveryChannel;
   subject: string | null;
@@ -15,6 +18,8 @@ export function MessagePaper({
   to: string;
   /** As delivered, with the private link masked. */
   body: string;
+  /** The email goes out with these links as buttons (Pro); null for plain text. */
+  buttons?: readonly EmailButton[] | null;
 }) {
   const t = useTranslations("campaigns.message.preview");
   const tChannels = useTranslations("sent.channels");
@@ -37,7 +42,11 @@ export function MessagePaper({
         </p>
       </div>
       <div dir="auto" className="whitespace-pre-wrap" data-testid="message-preview">
-        <WithLinks text={body} />
+        {buttons === null ? (
+          <WithLinks text={body} />
+        ) : (
+          <WithButtons text={body} buttons={buttons} />
+        )}
       </div>
     </div>
   );
@@ -54,4 +63,32 @@ function WithLinks({ text }: { text: string }) {
       part
     ),
   );
+}
+
+/** The email's HTML part as mail apps show it: the same lines, LinkTrack's links as buttons. */
+function WithButtons({ text, buttons }: { text: string; buttons: readonly EmailButton[] }) {
+  return emailLines(text, buttons).map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? "\n" : null}
+      {line.map((part, partIndex) => (
+        <EmailPartView key={partIndex} part={part} />
+      ))}
+    </Fragment>
+  ));
+}
+
+function EmailPartView({ part }: { part: EmailPart }) {
+  switch (part.kind) {
+    case "text":
+      return part.text;
+    case "link":
+      return <span className="break-all text-blue-700">{part.url}</span>;
+    case "button":
+      // Looks like the email's button; here it leads nowhere, like the masked link.
+      return (
+        <span className="my-1.5 inline-block rounded border border-neutral-900 bg-neutral-900 px-4 py-3 font-semibold text-white">
+          {part.label}
+        </span>
+      );
+  }
 }

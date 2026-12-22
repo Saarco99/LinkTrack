@@ -311,3 +311,38 @@ test("a link to one message opens its row", async ({ page }) => {
   await expect(person).toBeInViewport();
   await expect(page.getByTestId("message-preview")).toHaveCount(1);
 });
+
+test("with email buttons on, the review shows an email's links as buttons", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [
+    { name: "Maya Example" },
+    { name: "Sam Example", channel: "soundcloud" },
+  ]);
+  await query(
+    `update message set subject = 'Night Drive', body = E'Hi there,\\n{{listen_link}}'
+     where workspace_id = $1`,
+    [workspaceId],
+  );
+  await query(
+    `update campaign set subject_template = 'Night Drive',
+       body_template = E'Hi there,\\n{{listen_link}}' where id = $1`,
+    [campaignId],
+  );
+  await query(`update workspace set email_buttons = true where id = $1`, [workspaceId]);
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const email = (await openMessage(page, "Maya Example")).getByTestId("message-preview");
+  await expect(email.getByText("Listen", { exact: true })).toBeVisible();
+  // The listening link is the button; only the opt-out link is still an address.
+  await expect(email).not.toContainText(/\/l\/•{8}(?!\/opt-out)/);
+  await expect(email).toContainText("/l/••••••••/opt-out");
+  // Direct messages are plain text: the link stays as it is.
+  const direct = (await openMessage(page, "Sam Example")).getByTestId("message-preview");
+  await expect(direct).toContainText("/l/••••••••");
+  await expect(direct.getByText("Listen", { exact: true })).toHaveCount(0);
+
+  await query(`update workspace set email_buttons = false where id = $1`, [workspaceId]);
+  await page.reload();
+  const plain = (await openMessage(page, "Maya Example")).getByTestId("message-preview");
+  await expect(plain).toContainText("Hi there,");
+  await expect(plain.getByText("Listen", { exact: true })).toHaveCount(0);
+});

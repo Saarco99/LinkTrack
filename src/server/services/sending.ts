@@ -6,11 +6,9 @@ import { DecryptionError } from "@/server/crypto/encryption";
 import { emailHtml, emailLines, type EmailButton } from "@/server/domain/email-buttons";
 import { listenPageUrl, renderForDelivery } from "@/server/domain/merge-fields";
 import { resolveAttempt } from "@/server/domain/sending";
-import { createTranslator } from "use-intl/core";
-import { defaultLocale } from "@/i18n/config";
-import messages from "@/i18n/messages/en.json";
 import { catalogForMessage } from "./catalog";
 import { emailAdapterFor } from "./email-adapters";
+import { emailButtonsFor } from "./email-buttons";
 import { hasBenefit } from "./plans";
 import {
   appendOptOutFooter,
@@ -129,12 +127,6 @@ async function htmlFor(
   return emailHtml(emailLines(body, buttons));
 }
 
-const buttonWords = createTranslator({
-  locale: defaultLocale,
-  messages,
-  namespace: "emailButtons",
-});
-
 /**
  * The email is already claimed: a lookup that throws here would leave it
  * "delivery unknown". Without the catalog line it still goes out.
@@ -172,8 +164,7 @@ async function deliver(
     url: optOutPageUrl(deps.appUrl, email.token),
     mailingAddress: email.mailingAddress,
   });
-  const buttons: EmailButton[] = [{ url: listenUrl, label: buttonWords("listen") }];
-  if (catalog) buttons.push({ url: catalog.url, label: buttonWords("catalog") });
+  const buttons = emailButtonsFor(listenUrl, catalog?.url ?? null);
   const html = await htmlFor(deps, workspaceId, email, body, buttons);
   return deps.adapterFor(account).send({
     messageId: email.messageId,

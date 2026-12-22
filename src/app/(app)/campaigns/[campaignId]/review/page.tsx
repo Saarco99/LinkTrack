@@ -13,6 +13,9 @@ import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
+import { emailButtonsFor, emailButtonsGoOut } from "@/server/services/email-buttons";
+import type { EmailButton } from "@/server/domain/email-buttons";
+import { catalogPageUrl, LISTEN_LINK_MASK, listenPageUrl } from "@/server/domain/merge-fields";
 import { cn } from "@/lib/utils";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
@@ -92,7 +95,17 @@ interface ReviewItem {
   problem: RenderProblem | null;
   /** They already got this track or release: worth a look before approving. */
   received: ReceivedWarning | null;
+  /** The links the email will show as buttons (Pro); null when it goes out as plain text. */
+  buttons: EmailButton[] | null;
 }
+
+// A message in these states has not gone out yet, so today's settings decide its look.
+const NOT_SENT_YET: ReadonlySet<CampaignRecipientView["state"]> = new Set([
+  "draft",
+  "approved",
+  "queued",
+  "sending",
+]);
 
 function reviewFacts({ recipient, preview, received }: ReviewItem): ReviewMessage {
   return {
@@ -189,6 +202,17 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     const line = contactId ? catalogLines.get(contactId) : undefined;
     return line === undefined ? null : { line };
   };
+  const withButtons = await emailButtonsGoOut(workspaceId);
+  const buttonsOf = (recipient: CampaignRecipientView): EmailButton[] | null => {
+    if (!withButtons || recipient.channel !== "email" || !NOT_SENT_YET.has(recipient.state)) {
+      return null;
+    }
+    // The same masked addresses as the text, so the buttons replace them.
+    return emailButtonsFor(
+      listenPageUrl(appUrl, LISTEN_LINK_MASK),
+      catalogOf(recipient) === null ? null : catalogPageUrl(appUrl, LISTEN_LINK_MASK),
+    );
+  };
   const receivedBy = (recipient: CampaignRecipientView) =>
     recipient.contactId ? (received.get(recipient.contactId) ?? null) : null;
   const items: ReviewItem[] = await Promise.all(
@@ -198,7 +222,13 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           recipient.state === "draft"
             ? await renderProblemFor(workspaceId, recipient.messageId)
             : null;
-        return { recipient, preview: null, problem, received: receivedBy(recipient) };
+        return {
+          recipient,
+          preview: null,
+          problem,
+          received: receivedBy(recipient),
+          buttons: null,
+        };
       }
       return {
         recipient,
@@ -211,6 +241,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
         ),
         problem: null,
         received: receivedBy(recipient),
+        buttons: buttonsOf(recipient),
       };
     }),
   );
@@ -534,6 +565,7 @@ async function MessageBody({
           from={from}
           to={name}
           body={preview}
+          buttons={item.buttons}
         />
       ) : problem ? (
         <p className="border-2 border-dashed border-border p-4 text-sm">{t("problemHint")}</p>
