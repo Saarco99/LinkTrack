@@ -193,6 +193,9 @@ export const releaseDayInputSchema = z
         ctx.addIssue({ code: "custom", path: [`url${row}`], message: "tooLong" });
       } else if (!httpsUrl.safeParse(url).success) {
         ctx.addIssue({ code: "custom", path: [`url${row}`], message: "invalidUrl" });
+      } else if (links.some((link) => link.url === url)) {
+        // Presses are counted by link: two buttons with one link would share a count.
+        ctx.addIssue({ code: "custom", path: [`url${row}`], message: "duplicateLink" });
       }
       if (label !== undefined && label.length > RELEASE_LABEL_MAX) {
         ctx.addIssue({ code: "custom", path: [`label${row}`], message: "tooLong" });

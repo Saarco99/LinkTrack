@@ -1160,6 +1160,7 @@
       "tooManyTracks": "A release can have up to 20 tracks.",
       "duplicateTrack": "Each track can be on the release once.",
       "noLinks": "Add at least one link.",
+      "duplicateLink": "This link is already on another button. Use each link once.",
       "invalidLabel": "Use plain text on one line."
     }
   },

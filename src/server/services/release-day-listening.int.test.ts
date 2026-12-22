@@ -416,6 +416,20 @@ describe("store button presses on the track page", () => {
       links: [2, 0],
       earlier: [{ store: "Old shop", count: 1 }],
     });
+    // Older rows still count once per visit and name.
+    const again = await db()
+      .insert(releaseClick)
+      .values({
+        workspaceId: fixture.workspaceId,
+        listenLinkId: fixture.linkId,
+        listenSessionId: session.id,
+        trackId: fixture.trackId,
+        store: "Old shop",
+      })
+      .onConflictDoNothing()
+      .returning({ id: releaseClick.id });
+    expect(again).toEqual([]);
+    expect((await pressesOf(fixture)).earlier).toEqual([{ store: "Old shop", count: 1 }]);
   });
 
   it("refuses a link that is not one of the track's buttons", async () => {

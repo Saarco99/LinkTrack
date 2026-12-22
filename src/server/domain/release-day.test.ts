@@ -73,6 +73,19 @@ describe("releaseDayInputSchema", () => {
     expect(parsed.error?.issues[0]).toMatchObject({ path: ["url1"], message: "invalidUrl" });
   });
 
+  it("refuses the same link on two buttons, so each button keeps its own count", () => {
+    const parsed = form({
+      releaseDate: "2026-12-24",
+      url1: "https://example.com/x",
+      url2: "https://example.com/y",
+      url3: "https://example.com/x",
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues).toEqual([
+      expect.objectContaining({ path: ["url3"], message: "duplicateLink" }),
+    ]);
+  });
+
   it("refuses a label that is too long or not plain text", () => {
     const long = form({
       releaseDate: "2026-12-24",
