@@ -1,62 +1,176 @@
-# LinkTrack
+<p align="center">
+  <img src="src/app/icon.svg" alt="LinkTrack logo" width="96" height="96">
+</p>
 
-Send unreleased music to hand-picked DJs, producers and labels from your own email, then see who listened and replied.
+<h1 align="center">LinkTrack</h1>
 
-LinkTrack is built for independent artists who want personal outreach without losing track of their music, contacts or responses. Every message stays a draft until you approve it. The project is in early development; the license and public repository are not finalized.
+<p align="center">
+  <strong>Send unreleased music to the people who matter, and know who really listened.</strong>
+</p>
 
-**CI:** [GitHub Actions workflow](.github/workflows/ci.yml). A live status badge will be added when the repository is published.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-FSL--1.1--ALv2-blue" alt="License: FSL-1.1-ALv2"></a>
+  <a href="https://github.com/Saarco99/LinkTrack/actions/workflows/ci.yml"><img src="https://github.com/Saarco99/LinkTrack/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href=".nvmrc"><img src="https://img.shields.io/badge/node-26-339933?logo=node.js&logoColor=white" alt="Node.js 26"></a>
+  <a href="https://linktrack.app"><img src="https://img.shields.io/badge/hosted%20at-linktrack.app-black" alt="Hosted at linktrack.app"></a>
+</p>
 
-## What works today
+<p align="center">
+  <a href="https://linktrack.app">Website</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="#contributing">Contribute</a>
+</p>
 
-- **Track library:** WAV and MP3 uploads with a waveform player; private SoundCloud and Dropbox links; SoundCloud details filled from its official oEmbed endpoint.
-- **Contacts:** CSV import, lists, genres, tags, duplicate review and merge, SoundCloud profile pictures, and warmth based on first-party listening activity.
-- **Campaigns:** reusable presets and message templates, copying a campaign, starting texts, names and links as tags you click in, a live preview of what each person gets, a personal message for each recipient, and explicit approval before sending. One contact can get the same campaign by email, on SoundCloud, on Trackstack and on Instagram, each with its own private link; a contact who already got the track shows a warning instead of being blocked.
-- **Send by hand for SoundCloud, Trackstack and Instagram:** these platforms have no way for apps to start a conversation, so approved messages wait in a keyboard-friendly list: copy the message with its private link, open the profile, inbox or Instagram chat, send it there, mark it as sent. LinkTrack never automates these sites.
-- **Careful email delivery:** messages send one at a time from the artist's SMTP account, with pacing, a daily cap and retry protection. Replies are detected through IMAP or can be marked by hand.
-- **Daily digest:** artists can opt in to one plain-text email with the previous day's first-party opens, plays, feedback and replies. It uses the instance mailer when configured and is off by default.
-- **Campaign reports:** a per-campaign funnel shows sent, opened, played, completed, feedback and replies, with a CSV export of recipient outcomes.
-- **Follow-up drafts:** after seven days without an open or reply, LinkTrack can create one follow-up draft. Messages older than 30 days never get one. Artists can adjust its creation time (up to 30 days after sending) in their workspace time zone, then review and approve it like any other message.
-- **Inbox check:** a live checklist points out known promotion and spam signals and suggests personal fixes. Providers keep their exact rules private, so it is not a placement guarantee.
-- **Private listening pages:** a unique link per recipient, first-party open and playback activity, listening depth, feedback and "Will you play it?" choices. Links can expire or be revoked; play limits and feedback-before-download are available.
-- **Downloads:** off by default; optional per recipient, feedback-gated, and tagged for DJ software. Uploaded audio stays on the instance.
-- **EP and album promos:** send a release of 2 to 20 tracks behind one private link per person, with plays, answers and downloads for every track.
-- **Support log and shareable report:** note where a track was played, and give a label or the press a read-only link with the numbers, the plays and quotes. Names and quotes appear only for people who agreed to be credited.
-- **Leak finder:** every WAV and MP3 download carries an inaudible mark that is unique to one recipient's link, and recipients are told so. Drop a leaked file on the Find the leak page to see whose copy it was. It names the copy, not the person who leaked it, and does not cover recordings of the stream. Included in the Docker image; from source it needs [audiowmark](https://github.com/swesterfeld/audiowmark) and LAME on the `PATH`.
-- **Lighter streaming:** listening pages stream a 320 kbit/s MP3 copy of each uploaded WAV, made in the background, so a listen uses about a quarter of the data or less. Downloads stay the original file. Included in the Docker image; from source the worker needs LAME on the `PATH`, and without it the WAV streams as it is.
-- **Artist profile:** name, bio, links and a profile picture (cropped in the browser, metadata stripped), shown in the app and on listening pages.
-- **Your own look:** colours and a logo on every listening page, with a live preview. Ready-made looks or your own colour; LinkTrack picks shades that stay readable on every combination. On a site with plans on, saving one is part of Pro and Max, and so are a heading font, a background picture and your own words for the page's question, buttons and feedback labels.
-- **Artist catalog:** one private page per person with more of your music, at one lasting address. They listen, answer per track and download what you allow; first messages can carry the link. Per-person turn off and end date, results with a CSV. On a site with plans on, part of Pro and Max, like optional link buttons in emails.
-- **Account security:** password sign-in, optional TOTP, email confirmation and password reset when the instance mailer is configured.
+---
 
-Email is sent automatically; SoundCloud, Trackstack and Instagram messages are sent by the artist from the send-by-hand list. Sent includes the contact timeline, and each campaign review includes its results and CSV export. See the [feature ideas](docs/FEATURE_IDEAS.md); the rest of section F is not approved.
+## Why LinkTrack
+
+You finish a track months before release. You want DJs, producers and labels to hear it first. So you paste a private SoundCloud or Dropbox link into email after email and DM after DM, and then:
+
+- **You never know who listened.** A "seen" mark tells you someone opened a message, not that they heard the drop.
+- **Links travel.** The same link gets forwarded, and when a copy leaks you can't tell whose it was.
+- **Follow-ups are guesswork.** Who to chase, who already said yes, who never opened it: it all lives in your head or a spreadsheet.
+
+**LinkTrack turns that into one simple workflow.** Every person gets their own private listening page. You write the message once, check each one, approve it, and LinkTrack sends it from your own email or lines it up for you to send on SoundCloud, Trackstack or Instagram. Then one dashboard shows who opened, who really played it, how far they got, what they thought and who replied.
+
+"I sent it to everyone" becomes "these people listened to the end, these will play it, these replied."
+
+### What makes it different
+
+- **Personal, not a newsletter.** Emails go out from your own address, one at a time, at a human pace. Nothing is sent until you approve it.
+- **Honest numbers.** A play counts only when more than 5 seconds were heard. Clicks and skips are never dressed up as plays.
+- **A private link for every person.** Unguessable and per recipient, and you can revoke it or let it expire. Downloads are off unless you turn them on.
+- **Find whose copy leaked.** Every download carries an inaudible mark unique to one recipient's link. Drop a leaked file in, and LinkTrack tells you whose copy it was.
+- **Every channel, one dashboard.** Email is sent for you. SoundCloud, Trackstack and Instagram have no way for apps to start a conversation, so LinkTrack prepares each message and you send it by hand in a few clicks. It never runs bots or breaks a platform's rules.
+- **A catalog page per person.** Share more of your music behind one lasting private address.
+- **No trackers.** Listening pages have no third-party analytics. Recipients see a short notice that explains what is recorded, and every page has an opt-out.
+- **Your contacts stay yours.** No shared DJ pool. Nobody else sees, sells or reuses your list.
+
+More background: [Why LinkTrack](docs/WHY_LINKTRACK.md).
+
+## Get started
+
+The easiest way is the hosted version at **[linktrack.app](https://linktrack.app)**: create a free account and start sending. No server, no setup.
+
+Prefer to run it on your own computer or server? See [Run it yourself](#run-it-yourself).
+
+## How it works
+
+1. **Add your track.** Upload a WAV or MP3, or paste a private SoundCloud or Dropbox link. EPs and albums of 2 to 20 tracks work too.
+2. **Pick your people.** Import contacts from a CSV, group them in lists, and choose who gets it on which channel.
+3. **Write once, make it personal.** One message with each person's name filled in, or a different message per person, with a live preview of exactly what each one gets.
+4. **Approve and send.** Email goes out from your own account, paced and within a daily limit. SoundCloud, Trackstack and Instagram messages wait in a send-by-hand list: copy, open, send, mark as sent.
+5. **Watch the results.** Opens, real plays, how far each person listened, downloads, feedback ("I'll play it / Maybe / Not for me") and replies, per campaign and per contact.
+6. **Follow up when it makes sense.** After seven days without an open or reply, LinkTrack can draft one follow-up for you to review. It is never sent on its own.
 
 ## Screenshots
 
-These screenshots use fictional names and `example.com` addresses. They are generated from a seeded test workspace; the capture spec and command are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+These use fictional names and `example.com` addresses.
 
 | Home | Tracks |
 |---|---|
 | ![Home dashboard](docs/screenshots/home-desktop.png) | ![Track library](docs/screenshots/tracks-desktop.png) |
 
-| Contacts | Campaign review + Inbox check |
+| Contacts | Campaign review and Inbox check |
 |---|---|
-| ![Contacts list](docs/screenshots/contacts-desktop.png) | ![Inbox check on desktop](docs/screenshots/campaign-review-desktop.png) |
+| ![Contacts list](docs/screenshots/contacts-desktop.png) | ![Campaign review with the Inbox check](docs/screenshots/campaign-review-desktop.png) |
 
-![Inbox check on an iPhone 13 viewport](docs/screenshots/inbox-check-iphone-13.png)
+<p align="center">
+  <img src="docs/screenshots/inbox-check-iphone-13.png" alt="Inbox check on a phone" width="320">
+</p>
 
-## Self-host with Docker Compose
+## Features
 
-On a fresh Ubuntu or Debian server (for example a Google Cloud VM), one script installs everything with HTTPS and nightly backups: see [DEPLOY.md](docs/DEPLOY.md). The steps below are the manual way.
+### Sending
 
-You need Docker Engine and the Docker Compose plugin. Once the repository is published, clone it from its GitHub page:
+- **Campaigns** with reusable presets and templates, a personal message per recipient, and explicit approval before anything goes out.
+- **Email from your own account:** connect Gmail, iCloud Mail or Yahoo Mail with one app password, or Gmail with one button where the server has it turned on. Messages go out one by one, with pacing, a daily cap and protection against sending twice.
+- **Send by hand for SoundCloud, Trackstack and Instagram:** a keyboard-friendly list where you copy the message with its private link, open the profile or chat, send it and mark it as sent.
+- **One contact, several channels:** the same campaign by email, SoundCloud, Trackstack and Instagram, each with its own private link.
+- **Inbox check:** a live checklist that points out common spam signals before you send and suggests personal fixes.
+- **Follow-up drafts** after seven days of silence, always reviewed by you.
+
+### Listening pages
+
+- **A unique page per recipient** with a waveform player, feedback and a "Will you play it?" question.
+- **Expiry, revoking and play limits** per link, and optional feedback before download.
+- **Downloads** off by default, tagged for DJ software, and marked so a leaked copy can be traced.
+- **Lighter streaming:** uploaded WAV files stream as a 320 kbit/s MP3 copy, while downloads stay the original file.
+- **EP and album promos** behind one link, with results for every track.
+- **Artist catalog:** one private page per person with more of your music.
+- **Your own look:** your colours and logo on every page, with a live preview.
+
+### Tracking
+
+- **Opens, real plays and listening depth** (25, 50, 75 % and the end), downloads, feedback and replies.
+- **Reply detection** in your inbox, or mark a reply by hand.
+- **Campaign reports** with a funnel and CSV export, and a **contact timeline** for every person.
+- **Support log and shareable report:** note where a track was played, and give a label or the press a read-only link. Names and quotes appear only for people who agreed.
+- **Daily digest** by email, if you want it.
+
+### Privacy and safety
+
+- **Nothing is sent without your approval.** Drafts stay drafts.
+- **No bots, no private APIs.** LinkTrack never automates SoundCloud, Trackstack or Instagram.
+- **First-party tracking only,** disclosed on every listening page.
+- **Opt-outs are respected on every channel,** and every listening page has its own opt-out link.
+- **Secrets encrypted at rest** (AES-256-GCM). Mailbox passwords and tokens are never sent back to the browser.
+- **Account security:** password sign-in with optional two-step verification, email confirmation and password reset.
+
+### Plans on linktrack.app
+
+Sending, listening stats and everything above are on every plan. Paid plans add room for audio files and more ways to make your pages your own.
+
+| | Basic | Pro | Max |
+|---|:---:|:---:|:---:|
+| Made for | Your first promos | A growing catalogue of tracks | Artists who send lots of WAV files |
+| Campaigns, listening pages, tracking, leak finder | ✓ | ✓ | ✓ |
+| Upload storage | Starter | More | Most |
+| Your own colours and logo on listening pages | | ✓ | ✓ |
+| A heading font and background picture of your choice | | ✓ | ✓ |
+| Your own words for the page's question, buttons and feedback labels | | ✓ | ✓ |
+| A private catalog page for each contact | | ✓ | ✓ |
+| Links in your emails as buttons | | ✓ | ✓ |
+
+Basic is free. Prices and exact storage are on [linktrack.app](https://linktrack.app). On your own copy, plans are off unless you turn them on, and every feature is available.
+
+## Run it yourself
+
+LinkTrack runs on your own computer or server with Docker. This is for **your own use**, for example you, your band or your own label's releases, under the [licence](#license). Offering LinkTrack to other people as a hosted service is not allowed.
+
+### What you need
+
+| | On a public server | On your own computer |
+|---|---|---|
+| Machine | Ubuntu or Debian with a public IP, 2 GB memory and 20 GB disk or more | Mac, Windows or Linux with Docker |
+| Web address | A domain you control, for HTTPS (one DNS record) | Not needed: `http://localhost:3000` |
+| Email | Your own mailbox with an app password, connected in the app | Same |
+| Optional | An SMTP service for account emails (sign-up confirmation, password reset, digests) | Not needed |
+
+### On a public server (recommended)
+
+One script installs Docker, sets up HTTPS with a free certificate, writes the settings with new random secrets, starts LinkTrack and schedules nightly backups:
 
 ```bash
-git clone <LinkTrack repository URL> linktrack
-cd linktrack
+git clone https://github.com/Saarco99/LinkTrack.git
+cd LinkTrack
+sudo ./scripts/server/install.sh
+```
+
+It asks for your web address and email, then prints the address to open. Create your account there. The full guide, with backups, updates, moving to a new address and the optional extras, is **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+
+### On your own computer
+
+Install Docker Desktop (or Docker Engine with the Compose plugin), then:
+
+```bash
+git clone https://github.com/Saarco99/LinkTrack.git
+cd LinkTrack
 cp .env.example .env
 ```
 
-Set the required values in `.env`:
+Fill in three values in `.env`:
 
 ```bash
 openssl rand -base64 48  # AUTH_SECRET
@@ -64,79 +178,140 @@ openssl rand -base64 32  # ENCRYPTION_KEY
 openssl rand -hex 24     # POSTGRES_PASSWORD
 ```
 
-Put each generated value into its matching variable. Keep `ENCRYPTION_KEY` backed up; losing it makes encrypted links and mail credentials unreadable. Then start the stack:
+Then start it:
 
 ```bash
 docker compose up -d
 ```
 
-The stack starts Postgres, applies migrations, and runs the web app and worker. Visit `APP_URL` (default `http://localhost:3000`) and create the first account; it owns the initial workspace. Turn on two-factor sign-in under **Security**.
+This starts Postgres, applies the database changes, and runs the web app and the background worker. Open `http://localhost:3000` and create the first account; it owns the workspace. Turn on two-step sign-in under **Security**.
 
-For a public instance, put LinkTrack behind HTTPS on a domain you control. The reverse proxy must replace `X-Forwarded-For` with the visitor's address. Read [SECURITY.md](SECURITY.md) before opening sign-up or handling real recipient data.
+> [!IMPORTANT]
+> Keep a copy of `.env`, especially `ENCRYPTION_KEY`. Without it, saved mailbox passwords can't be read after a move or a restore.
 
-### Sending from an artist account
+Every setting is explained in [`.env.example`](.env.example). Before you put an instance on the internet, read [SECURITY.md](SECURITY.md).
 
-Connect the artist's own email account under **Email**. For a hosted multi-artist instance, configure the separate instance mailer and `ALLOW_SIGNUP=true`; every new account must confirm its address. See [`.env.example`](.env.example) and [SECURITY.md](SECURITY.md).
+---
 
-When using a custom sending domain, configure SPF, DKIM and DMARC with the email provider. LinkTrack sends personal, paced messages and includes opt-out support; these steps improve sender authentication but cannot guarantee inbox placement.
+## For developers
 
-## Local development
+### Tech stack
 
-Use Node.js 26 and pnpm 12. Copy `.env.example` to `.env`, set `AUTH_SECRET` and `ENCRYPTION_KEY`, and start the local services:
+| Concern | Choice |
+|---|---|
+| Language | TypeScript (strict) |
+| Framework | Next.js 16 (App Router, Server Components, Server Actions) |
+| Database | PostgreSQL 16+ with Drizzle ORM and committed migrations |
+| Auth | Better Auth (email and password, TOTP two-step sign-in) |
+| Background jobs | pg-boss in a separate worker process |
+| Email | Nodemailer (SMTP) to send, ImapFlow (IMAP) to detect replies, optional Gmail API |
+| Validation | Zod at every boundary |
+| UI | Tailwind CSS, shadcn/ui, Recharts; dark theme first, WCAG 2.1 AA |
+| i18n | next-intl, RTL-safe layout |
+| Tests | Vitest (unit and integration), Playwright (end to end) |
+| Deploy | Docker Compose (`postgres`, `migrate`, `web`, `worker`), Caddy for HTTPS on a server |
 
-```bash
-npm install -g pnpm@12
-pnpm install
-docker compose -f docker-compose.dev.yml up -d
-pnpm db:migrate
-pnpm dev
-pnpm worker:dev # in a second terminal
-```
-
-The development stack includes Postgres, Mailpit (SMTP capture and web UI at `http://localhost:8025`) and GreenMail (IMAP tests). Development mail is captured locally; do not use real email credentials or send real email from tests.
-
-Run checks with dedicated test databases. These suites recreate their own test databases; do not point them at your development database:
-
-```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm test:integration
-pnpm test:e2e
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for environment variables, test database setup and screenshot capture.
-
-## Architecture
+### Architecture
 
 ```mermaid
 flowchart LR
   Artist[Artist browser] --> Web[Next.js web app]
+  Recipient[Recipient browser] -->|private listening page| Web
   Web <--> DB[(PostgreSQL<br/>app data + pg-boss queue)]
   Worker[Background worker] <--> DB
   Web -->|account mail| SMTP[SMTP provider]
   Worker -->|approved promo email| SMTP
-  Worker -->|opt-in daily digest| SMTP
   Worker -->|reply checks| IMAP[Artist IMAP inbox]
 ```
 
-The web app handles the UI and authenticated actions. A separate worker sends approved email, checks replies and runs scheduled jobs. Postgres stores application data and the pg-boss queue. Artists' promo email is sent from each artist's own account; the optional instance mailer sends account confirmation, recovery and opted-in daily digests.
+The web app serves the artist's screens and the public listening pages. The worker sends approved email, checks for replies and runs scheduled jobs. Postgres holds the app data and the job queue. Every table is scoped to a workspace, so one instance can host many artists, and every message moves through an explicit, logged state machine (`draft → approved → queued → sent`).
 
-## Privacy and safety
+### Local development
 
-- Nothing is sent without the artist's explicit approval. AI and automation only prepare drafts.
-- LinkTrack does not automate SoundCloud, Instagram or Trackstack messaging or use private APIs.
-- Listening links are random, per recipient, revocable and expirable. Downloads are off by default.
-- Opt-outs are enforced across channels, and personal data is minimized.
-- Daily digests are opt-in, aggregate first-party counts only, and use the instance mailer only when it is configured.
-- Listening pages use first-party tracking only and disclose it to recipients. There are no third-party analytics trackers.
-- Self-hosters control the data and are responsible for their instance, backups and legal obligations. LinkTrack's maintainers receive no instance data.
-- If a recipient uses the SoundCloud player, SoundCloud receives the request and can see the recipient's IP address; the listening-page notice explains this.
+You need Node.js 26 (see [`.nvmrc`](.nvmrc)), pnpm 12 and Docker. Copy `.env.example` to `.env` and set `AUTH_SECRET` and `ENCRYPTION_KEY`, then:
 
-## Roadmap
+```bash
+npm install -g pnpm@12                          # Node 25+ has no corepack
+pnpm install
+docker compose -f docker-compose.dev.yml up -d  # Postgres, Mailpit and GreenMail
+pnpm db:migrate
+pnpm dev                                        # http://localhost:3000
+pnpm worker:dev                                 # background worker, in a second terminal
+```
 
-See [FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md) for proposed work. It is a candidate list rather than a promise; the unbuilt part of section F is explicitly unapproved.
+Mailpit catches all development email at `http://localhost:8025`, and GreenMail provides IMAP for reply tests. Never use real email credentials or send real email from development or tests.
 
-## Documentation
+<details>
+<summary><strong>All commands</strong></summary>
 
-Start at the [documentation index](docs/README.md). The separate programs in the Docker image, the fonts, icons and lists inside the app, and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). LinkTrack is licensed under the [Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2): you may use, change and run it for your own use, but not offer it to others as a competing service. Each version becomes Apache-2.0 two years after its release.
+```bash
+pnpm db:generate --name <name>       # generate a SQL migration from schema changes
+pnpm db:migrate                      # apply migrations to DATABASE_URL
+pnpm db:studio                       # browse the database
+pnpm lint                            # ESLint
+pnpm typecheck                       # next typegen + tsc --noEmit
+pnpm format                          # Prettier (format:check in CI)
+pnpm test                            # Vitest unit tests
+pnpm test:integration                # Vitest against Postgres; recreates linktrack_test
+pnpm test:e2e                        # Playwright; recreates its own databases
+pnpm test:marks                      # marked downloads with audiowmark and LAME on the PATH
+docker build --target marks-check .  # the same check inside the image that ships them
+pnpm build && pnpm start             # standalone production build
+pnpm worker:build && pnpm worker:start  # bundle and run the worker
+pnpm keys:rotate                     # re-encrypt stored secrets after changing ENCRYPTION_KEY
+pnpm auth:reset-password <email>     # new password for an account, signed out everywhere
+pnpm admin:grant <email>             # make an account a platform admin (--revoke removes it)
+```
+
+In the Docker stack, the last three run as `docker compose run --rm migrate node dist/<name>.cjs` (`keys-rotate`, `auth-reset-password`, `admin-grant`). The full list is in [CLAUDE.md §5](CLAUDE.md#5-commands).
+
+</details>
+
+### Project structure
+
+```
+src/
+  app/              Next.js routes: (app) artist screens, l/[token] listening pages,
+                    c/[token] catalog pages, r/[token] shared reports, api/ handlers
+  server/
+    domain/         pure business logic, unit tested
+    db/             Drizzle schema and migrations
+    repositories/   workspace-scoped data access
+    services/       orchestration: campaigns, sending, tracking, replies
+    channels/       email adapters (SMTP, IMAP, Gmail API) and the SoundCloud API
+    jobs/           pg-boss job handlers
+    audio/          download marking and MP3 stream copies
+    crypto/         encryption at rest, token generation
+  components/       shared UI
+  i18n/             next-intl messages
+  lib/              env parsing, logger, small utilities
+worker/             worker entrypoint
+tests/              end-to-end, integration and marks tests (unit tests sit next to the code)
+scripts/server/     install, backup, restore, update and move-domain scripts
+docs/               guides, project context and ADRs
+```
+
+### Testing
+
+Unit tests run with `pnpm test`. The integration and end-to-end suites create and drop their own databases; never point them at your development database. Test-only variables and screenshot capture are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Documentation
+
+- [docs/README.md](docs/README.md): documentation index
+- [docs/DEPLOY.md](docs/DEPLOY.md): server install, backups, updates and admin
+- [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md): platform research, limits and decisions
+- [docs/adr/](docs/adr/README.md): architecture decision records
+- [docs/FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md): proposed work (candidates, not promises)
+- [THIRD_PARTY.md](THIRD_PARTY.md): separate programs, fonts and assets, and their licences
+
+## Contributing
+
+Bug fixes, features and ideas are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers setup, checks, commit style and the Developer Certificate of Origin sign-off (`git commit -s`). Features follow the product rules in [CLAUDE.md §2](CLAUDE.md#2-non-negotiable-product-rules): nothing is sent without approval, no platform automation, and recipients' privacy comes first. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Please report security problems privately, never in a public issue. See [SECURITY.md](SECURITY.md).
+
+## License
+
+LinkTrack is fair source under the [Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2). You may use, change and run it for your own use and contribute to it, but not offer it to others as a competing service. Each version becomes Apache-2.0 two years after its release.
