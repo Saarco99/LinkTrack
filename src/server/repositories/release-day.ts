@@ -1,0 +1,406 @@
+import "server-only";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
+import { db } from "@/server/db/client";
+import {
+  campaign,
+  campaignRecipient,
+  channelAccount,
+  feedback,
+  listenLink,
+  message,
+  releaseClick,
+  reply,
+  track,
+  trackReleaseLink,
+  workspace,
+  type DeliveryChannel,
+} from "@/server/db/schema";
+import { isOutBy, type ReleaseLinkInput } from "@/server/domain/release-day";
+import type { TrackStatus } from "@/server/domain/tracks";
+import type { CampaignStatus } from "./campaigns";
+import type { Executor } from "./messages";
+
+export interface ReleaseLinkView {
+  position: number;
+  url: string;
+  /** The artist's own name; null: named from the address. */
+  label: string | null;
+}
+
+export interface ReleaseDayView {
+  status: TrackStatus;
+  releaseDate: string | null;
+  releaseDaySetAt: Date | null;
+  releasedAt: Date | null;
+  timeZone: string;
+  links: ReleaseLinkView[];
+  thanksCampaign: { id: string; status: CampaignStatus } | null;
+  /** Presses on each store button, by the name the button had. */
+  clicks: { store: string; count: number }[];
+}
+
+/** The public links of a track, in button order. */
+export async function listReleaseLinks(
+  workspaceId: string,
+  trackId: string,
+  executor: Executor = db(),
+): Promise<ReleaseLinkView[]> {
+  return executor
+    .select({
+      position: trackReleaseLink.position,
+      url: trackReleaseLink.url,
+      label: trackReleaseLink.label,
+    })
+    .from(trackReleaseLink)
+    .where(
+      and(eq(trackReleaseLink.workspaceId, workspaceId), eq(trackReleaseLink.trackId, trackId)),
+    )
+    .orderBy(asc(trackReleaseLink.position));
+}
+
+/** The track's thank-you campaign (any status), unless it was archived. */
+export async function findThanksCampaign(executor: Executor, workspaceId: string, trackId: string) {
+  const [row] = await executor
+    .select({ id: campaign.id, status: campaign.status })
+    .from(campaign)
+    .where(
+      and(
+        eq(campaign.workspaceId, workspaceId),
+        eq(campaign.trackId, trackId),
+        eq(campaign.releaseThanks, true),
+        isNull(campaign.archivedAt),
+      ),
+    )
+    .orderBy(asc(campaign.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Everything the track page and the Release day form show. */
+export async function getReleaseDay(
+  workspaceId: string,
+  trackId: string,
+): Promise<ReleaseDayView | null> {
+  const database = db();
+  const [row] = await database
+    .select({
+      status: track.status,
+      releaseDate: track.releaseDate,
+      releaseDaySetAt: track.releaseDaySetAt,
+      releasedAt: track.releasedAt,
+      timeZone: workspace.timezone,
+    })
+    .from(track)
+    .innerJoin(workspace, eq(workspace.id, track.workspaceId))
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+  if (!row) return null;
+  const [links, thanksCampaign, clicks] = await Promise.all([
+    listReleaseLinks(workspaceId, trackId, database),
+    findThanksCampaign(database, workspaceId, trackId),
+    database
+      .select({ store: releaseClick.store, count: count() })
+      .from(releaseClick)
+      .where(and(eq(releaseClick.workspaceId, workspaceId), eq(releaseClick.trackId, trackId)))
+      .groupBy(releaseClick.store)
+      .orderBy(desc(count()), asc(releaseClick.store)),
+  ]);
+  return { ...row, links, thanksCampaign, clicks };
+}
+
+export type SaveReleaseDayRow =
+  { ok: true; out: boolean; trackTitle: string; trackVersion: string | null } | { ok: false };
+
+/**
+ * Stores the date and links (in place of the old ones) and the status they
+ * mean: out at once when the date has begun in the artist's zone, Scheduled
+ * otherwise. Runs in the caller's transaction.
+ */
+export async function storeReleaseDay(
+  tx: Executor,
+  workspaceId: string,
+  trackId: string,
+  input: { releaseDate: string; links: readonly ReleaseLinkInput[] },
+  now: Date,
+): Promise<SaveReleaseDayRow> {
+  const [row] = await tx
+    .select({ title: track.title, version: track.version, timeZone: workspace.timezone })
+    .from(track)
+    .innerJoin(workspace, eq(workspace.id, track.workspaceId))
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        eq(track.id, trackId),
+        eq(track.isSample, false),
+        isNull(track.archivedAt),
+      ),
+    )
+    .for("update", { of: track });
+  if (!row) return { ok: false };
+  const out = isOutBy(input.releaseDate, row.timeZone, now);
+  await tx
+    .delete(trackReleaseLink)
+    .where(
+      and(eq(trackReleaseLink.workspaceId, workspaceId), eq(trackReleaseLink.trackId, trackId)),
+    );
+  await tx.insert(trackReleaseLink).values(
+    input.links.map((link, index) => ({
+      workspaceId,
+      trackId,
+      position: index + 1,
+      url: link.url,
+      label: link.label,
+    })),
+  );
+  await tx
+    .update(track)
+    .set({
+      releaseDate: input.releaseDate,
+      releaseDaySetAt: sql`coalesce(${track.releaseDaySetAt}, ${now.toISOString()}::timestamptz)`,
+      status: out ? "released" : "scheduled",
+      releasedAt: out
+        ? sql`coalesce(${track.releasedAt}, ${now.toISOString()}::timestamptz)`
+        : null,
+    })
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+  return { ok: true, out, trackTitle: row.title, trackVersion: row.version };
+}
+
+/** "Not out yet": the private pages come back. Links, date and any draft stay. */
+export async function clearReleaseDay(workspaceId: string, trackId: string): Promise<boolean> {
+  const updated = await db()
+    .update(track)
+    .set({ releaseDaySetAt: null, releasedAt: null, status: "unreleased" })
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        eq(track.id, trackId),
+        eq(track.isSample, false),
+        isNotNull(track.releaseDaySetAt),
+      ),
+    )
+    .returning({ id: track.id });
+  return updated.length > 0;
+}
+
+export interface ReleaseCandidate {
+  workspaceId: string;
+  trackId: string;
+  status: TrackStatus;
+  releaseDate: string | null;
+  releaseDaySetAt: Date | null;
+  releasedAt: Date | null;
+  timeZone: string;
+}
+
+/**
+ * Tracks set ahead whose date may have begun somewhere: every zone is at
+ * most 14 hours ahead of UTC, so dates up to tomorrow in UTC are read and
+ * the caller decides in each artist's zone.
+ */
+export async function listReleaseCandidates(now: Date): Promise<ReleaseCandidate[]> {
+  const latest = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return db()
+    .select({
+      workspaceId: track.workspaceId,
+      trackId: track.id,
+      status: track.status,
+      releaseDate: track.releaseDate,
+      releaseDaySetAt: track.releaseDaySetAt,
+      releasedAt: track.releasedAt,
+      timeZone: workspace.timezone,
+    })
+    .from(track)
+    .innerJoin(workspace, eq(workspace.id, track.workspaceId))
+    .where(
+      and(
+        isNotNull(track.releaseDaySetAt),
+        isNull(track.releasedAt),
+        eq(track.status, "scheduled"),
+        isNull(track.archivedAt),
+        eq(track.isSample, false),
+        lte(track.releaseDate, latest),
+      ),
+    );
+}
+
+/**
+ * Turns one scheduled track out. The conditions are checked again in the
+ * update itself, so two sweeps at once switch it once; null when it was not
+ * (or no longer) waiting.
+ */
+export async function markReleased(
+  tx: Executor,
+  workspaceId: string,
+  trackId: string,
+  now: Date,
+): Promise<{ title: string; version: string | null } | null> {
+  const [row] = await tx
+    .update(track)
+    .set({ status: "released", releasedAt: now })
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        eq(track.id, trackId),
+        eq(track.status, "scheduled"),
+        isNotNull(track.releaseDaySetAt),
+        isNull(track.releasedAt),
+        isNull(track.archivedAt),
+      ),
+    )
+    .returning({ title: track.title, version: track.version });
+  return row ?? null;
+}
+
+/**
+ * The people who supported the track: on its own campaigns (not the
+ * thank-you), they played it (more than 5 seconds, play.ts), answered, or
+ * replied. One pick per contact, on the channel of their latest support.
+ * Opt-outs and "do not contact" are left to addRecipientChannels, which
+ * refuses them on every channel.
+ */
+export async function findSupporters(
+  tx: Executor,
+  workspaceId: string,
+  trackId: string,
+): Promise<{ contactId: string; channel: DeliveryChannel }[]> {
+  const answered = exists(
+    tx
+      .select({ one: sql`1` })
+      .from(feedback)
+      .where(
+        and(
+          eq(feedback.workspaceId, listenLink.workspaceId),
+          eq(feedback.listenLinkId, listenLink.id),
+        ),
+      ),
+  );
+  const replied = exists(
+    tx
+      .select({ one: sql`1` })
+      .from(reply)
+      .innerJoin(
+        message,
+        and(eq(message.workspaceId, reply.workspaceId), eq(message.id, reply.messageId)),
+      )
+      .where(
+        and(
+          eq(message.workspaceId, campaignRecipient.workspaceId),
+          eq(message.campaignRecipientId, campaignRecipient.id),
+        ),
+      ),
+  );
+  const rows = await tx
+    .select({ contactId: campaignRecipient.contactId, channel: campaignRecipient.channel })
+    .from(campaignRecipient)
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .innerJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, campaignRecipient.workspaceId),
+        eq(listenLink.campaignRecipientId, campaignRecipient.id),
+      ),
+    )
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaign.trackId, trackId),
+        eq(campaign.releaseThanks, false),
+        eq(campaign.isSample, false),
+        isNotNull(campaignRecipient.contactId),
+        or(gt(listenLink.plays, 0), answered, replied),
+      ),
+    )
+    .orderBy(desc(campaignRecipient.createdAt), desc(campaignRecipient.id));
+  const picks = new Map<string, DeliveryChannel>();
+  for (const row of rows) {
+    if (row.contactId !== null && !picks.has(row.contactId)) picks.set(row.contactId, row.channel);
+  }
+  return [...picks].map(([contactId, channel]) => ({ contactId, channel }));
+}
+
+/**
+ * The account the thank-you email goes from: the one the track's latest
+ * campaign used, else the workspace's first; null when there is none.
+ */
+async function accountFor(tx: Executor, workspaceId: string, trackId: string) {
+  const [used] = await tx
+    .select({ id: campaign.channelAccountId })
+    .from(campaign)
+    .where(
+      and(
+        eq(campaign.workspaceId, workspaceId),
+        eq(campaign.trackId, trackId),
+        isNotNull(campaign.channelAccountId),
+      ),
+    )
+    .orderBy(desc(campaign.createdAt))
+    .limit(1);
+  if (used?.id) return used.id;
+  const [first] = await tx
+    .select({ id: channelAccount.id })
+    .from(channelAccount)
+    .where(eq(channelAccount.workspaceId, workspaceId))
+    .orderBy(asc(channelAccount.createdAt))
+    .limit(1);
+  return first?.id ?? null;
+}
+
+/**
+ * A new, empty thank-you draft campaign with this text; the caller adds the
+ * recipients. "Deliver in each person's morning" starts on (design, call 5).
+ */
+export async function createThanksCampaign(
+  tx: Executor,
+  workspaceId: string,
+  trackId: string,
+  text: { name: string; subject: string; body: string },
+  createdBy: string | null,
+): Promise<string> {
+  const [settings] = await tx
+    .select({ linkExpiryDays: workspace.defaultLinkExpiryDays })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId));
+  const [row] = await tx
+    .insert(campaign)
+    .values({
+      workspaceId,
+      trackId,
+      name: text.name,
+      channelAccountId: await accountFor(tx, workspaceId, trackId),
+      subjectTemplate: text.subject,
+      bodyTemplate: text.body,
+      linkExpiryDays: settings?.linkExpiryDays ?? 30,
+      deliverInMorning: true,
+      releaseThanks: true,
+      createdBy,
+    })
+    .returning({ id: campaign.id });
+  if (!row) throw new Error("campaign insert returned no row");
+  return row.id;
+}
+
+/** Removes a thank-you draft that found nobody to thank. */
+export async function deleteEmptyCampaign(tx: Executor, workspaceId: string, campaignId: string) {
+  await tx
+    .delete(campaign)
+    .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+}

@@ -2658,6 +2658,11 @@
       "description": "Your last changes are not saved yet. If you leave now, they are lost.",
       "stay": "Stay here",
       "leave": "Leave without saving"
+    },
+    "releaseThanks": {
+      "name": "It's out: {track}",
+      "subject": "It's out: {track}",
+      "body": "Hi {firstName}, thanks for supporting {track} early. It's out today: {link}"
     }
   },
   "optOut": {
