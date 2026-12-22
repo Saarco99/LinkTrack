@@ -32,6 +32,7 @@ import {
   getSoundCloudConnection,
   purgeExpiredSoundCloudChecks,
   requestSoundCloudCheck,
+  soundCloudProfileCoverage,
   trackSoundCloudFacts,
 } from "@/server/repositories/soundcloud";
 import { rotateEncryptionKey } from "./key-rotation";
@@ -166,6 +167,30 @@ async function connectionRow(workspaceId: string) {
     .where(eq(soundcloudConnection.workspaceId, workspaceId));
   return row;
 }
+
+describe("contacts a check can match", () => {
+  it("counts this workspace's active contacts with a SoundCloud profile, out of all of them", async () => {
+    const mine = await member();
+    const other = await member();
+    expect(await soundCloudProfileCoverage(mine.workspaceId)).toEqual({ withProfile: 0, total: 0 });
+    await addContact(mine.workspaceId, "Theo Example", "dj_theo");
+    await addContact(mine.workspaceId, "Ines Example", "ines-example");
+    await db().insert(contact).values({ workspaceId: mine.workspaceId, name: "Mo Example" });
+    await db()
+      .insert(contact)
+      .values({ workspaceId: mine.workspaceId, name: "Old Example", archivedAt: new Date() });
+    await db()
+      .insert(contact)
+      .values({ workspaceId: mine.workspaceId, name: "Sample Example", isSample: true });
+    await addContact(other.workspaceId, "Elsewhere Example", "elsewhere");
+
+    expect(await soundCloudProfileCoverage(mine.workspaceId)).toEqual({ withProfile: 2, total: 3 });
+    expect(await soundCloudProfileCoverage(other.workspaceId)).toEqual({
+      withProfile: 1,
+      total: 1,
+    });
+  });
+});
 
 describe("Connect SoundCloud", () => {
   it("stores the tokens encrypted and queues a first check for this session", async () => {

@@ -491,6 +491,34 @@ export async function soundCloudMatchCandidates(
   return rows.flatMap(({ id, profileUrl }) => (profileUrl === null ? [] : [{ id, profileUrl }]));
 }
 
+export interface SoundCloudProfileCoverage {
+  withProfile: number;
+  total: number;
+}
+
+/**
+ * How many of the artist's contacts a check can match: the same real,
+ * active contacts as soundCloudMatchCandidates, out of all of them.
+ */
+export async function soundCloudProfileCoverage(
+  workspaceId: string,
+): Promise<SoundCloudProfileCoverage> {
+  const [row] = await db()
+    .select({
+      withProfile: sql<number>`count(${contact.soundcloudUrlNormalized})::int`,
+      total: sql<number>`count(*)::int`,
+    })
+    .from(contact)
+    .where(
+      and(
+        eq(contact.workspaceId, workspaceId),
+        isNull(contact.archivedAt),
+        eq(contact.isSample, false),
+      ),
+    );
+  return { withProfile: row?.withProfile ?? 0, total: row?.total ?? 0 };
+}
+
 export interface LinkedSoundCloudTrack {
   trackId: string;
   soundcloudTrackId: string;
