@@ -86,6 +86,15 @@ public_ip() {
   return 0
 }
 
+# The folder name of each backup, its UTC date and time: 2026-12-17T0330Z.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+BACKUP_STAMP_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z$'
+
+# Most disk the Docker build cache may keep. One full build (dependencies,
+# pnpm's download store, the audiowmark build and the app) is about 3 GB, so
+# the next update still finds the newest build's cache.
+BUILD_CACHE_MAX="3gb"
+
 # backup.sh exits with this when the backup is saved on this server but its
 # copy to Google Cloud failed.
 BACKUP_OFFSITE_FAILED=3
@@ -107,8 +116,13 @@ backup_now() {
 # are never touched here. Run by backup.sh every night and by update.sh.
 clean_up_disk() {
   say "Freeing disk space"
-  # Leftovers of builds older than a day; the newest build keeps its cache.
-  docker builder prune -af --filter until=24h >/dev/null || true
+  # By size, not age: the least recently used records go first. A limit by
+  # age (until=24h) kept every build of a busy day, 7 GB on one server, and a
+  # record stays while a newer one is built on it, however old it is.
+  # --max-used-space is the flag of the buildx plugin that install.sh
+  # installs; Docker without buildx knows only --keep-storage.
+  docker builder prune -af --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 ||
+    docker builder prune -af --keep-storage "$BUILD_CACHE_MAX" >/dev/null || true
   docker image prune -f >/dev/null || true
   journalctl --vacuum-size=200M >/dev/null 2>&1 || true
   find /var/log -type f \( -name '*.gz' -o -name '*.[0-9]' -o -name '*.old' \) -mtime +7 -delete 2>/dev/null || true

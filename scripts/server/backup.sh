@@ -3,8 +3,9 @@
 # install.sh runs this every night with a systemd timer; run it by hand with
 #   sudo ./scripts/server/backup.sh
 #
-# Writes to BACKUP_DIR (default /var/backups/linktrack) and keeps
-# BACKUP_KEEP_DAYS days (default 3), then frees disk space (clean_up_disk).
+# Writes to BACKUP_DIR (default /var/backups/linktrack), then keeps the 2
+# newest backups and the newest one of each of the last BACKUP_KEEP_DAYS days
+# (default 3), and frees disk space (clean_up_disk).
 # With BACKUP_GCS_BUCKET set in .env, it also copies each backup, encrypted,
 # to that Google Cloud Storage bucket (offsite.sh), so a lost VM does not take
 # the backups with it.
@@ -27,28 +28,77 @@ db_name="$(env_value POSTGRES_DB)"
 db_user="${db_user:-linktrack}"
 db_name="${db_name:-linktrack}"
 
+# A backup folder is put under its date only once it is finished (below);
+# folders an older version left after a failed backup lack a file.
+finished_backup() {
+  [[ "$1" =~ $BACKUP_STAMP_RE ]] && [ -s "$BACKUP_DIR/$1/database.dump" ] && [ -s "$BACKUP_DIR/$1/uploads.tar.gz" ]
+}
+
+# Keeps the 2 newest finished backups and the newest of each of the last
+# <days> days, and removes the rest. update.sh backs up before every update,
+# so a limit by age alone let ten updates in a day keep ten full backups:
+# what is kept depends on the days, not on the updates. The backup just made
+# is always among the 2 newest, so the last good one is never removed.
+prune_local_backups() {
+  local keep_days="$1" now day name position=0 i
+  local -A in_window=() day_seen=()
+  local -a remove=()
+  now="$(date -u +%s)"
+  for ((i = 0; i < keep_days; i++)); do
+    in_window["$(date -u -d "@$((now - i * 86400))" +%Y-%m-%d)"]=1
+  done
+  while IFS= read -r name; do
+    finished_backup "$name" || continue
+    day="${name%%T*}"
+    # Newest first, so the first backup seen of a day is that day's newest.
+    if [ "$position" -ge 2 ] && { [ -z "${in_window[$day]:-}" ] || [ -n "${day_seen[$day]:-}" ]; }; then
+      remove+=("$BACKUP_DIR/$name")
+    fi
+    day_seen[$day]=1
+    position=$((position + 1))
+  done < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r)
+  # Everything else here (downloads from Google Cloud by restore.sh, folders
+  # left by a backup that was stopped) goes by age, as before.
+  while IFS= read -r name; do
+    finished_backup "$name" || remove+=("$BACKUP_DIR/$name")
+  done < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -printf '%f\n')
+  [ "${#remove[@]}" -gt 0 ] || return 0
+  echo "Removing ${#remove[@]} older backups"
+  rm -rf "${remove[@]}"
+}
+
 stamp="$(date -u +%Y-%m-%dT%H%MZ)"
 target="$BACKUP_DIR/$stamp"
 # Backups hold contacts' personal data and encrypted mailbox passwords.
 umask 077
-mkdir -p "$target"
+mkdir -p "$BACKUP_DIR"
+# Written beside the others and moved under its date once finished, so a
+# backup that fails half-way is never taken for a good one. A failed step
+# ends the script here (set -e) before any old backup is removed.
+partial="$(mktemp -d "$BACKUP_DIR/.partial.XXXXXX")"
+trap 'rm -rf "$partial"' EXIT
 
 say "Saving the database"
 # pg_dump's custom format is compressed and lets restore.sh replace
 # everything in one step.
 compose exec -T postgres pg_dump -U "$db_user" -d "$db_name" --format=custom \
-  >"$target/database.dump"
+  >"$partial/database.dump"
+[ -s "$partial/database.dump" ] || fail "the database dump is empty"
 
 say "Saving uploaded audio and artwork"
 # .marked holds the copies made for downloads, which are made again when needed.
 # A stream copy still being made (.encoding) may be gone before tar reads it.
 docker run --rm -v "$UPLOADS_VOLUME:/data:ro" alpine:3 \
   tar -C /data --exclude=./.marked --exclude='*.encoding' -czf - . \
-  >"$target/uploads.tar.gz"
+  >"$partial/uploads.tar.gz"
 
 # The encryption key in .env is needed to read the mailbox passwords in the
 # database. The off-site copy holds it too, encrypted with the rest.
-cp "$REPO_DIR/.env" "$target/env.backup"
+cp "$REPO_DIR/.env" "$partial/env.backup"
+
+# A second backup in the same minute replaces the first.
+rm -rf "$target"
+mv "$partial" "$target"
 
 offsite_status=0
 if offsite_enabled; then
@@ -56,8 +106,8 @@ if offsite_enabled; then
   offsite_upload "$target" "$stamp" || offsite_status=$?
 fi
 
-say "Removing local backups older than $keep_days days"
-find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -exec rm -rf {} +
+say "Keeping the 2 newest backups and the newest of each of the last $keep_days days"
+prune_local_backups "$keep_days"
 
 # When the last backup finished, readable by the web app for the admin health
 # screen (deploy/docker-compose.server.yml mounts only this folder, never the

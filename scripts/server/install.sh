@@ -110,8 +110,9 @@ ALLOW_SIGNUP=false
 LOG_LEVEL=info
 NEXT_TELEMETRY_DISABLED=1
 
-# Nightly backups (scripts/server/backup.sh): days to keep on this server,
-# and an optional Google Cloud Storage bucket to copy them to, encrypted with
+# Nightly backups (scripts/server/backup.sh): days to keep on this server
+# (the 2 newest plus the newest of each of these days, however many updates
+# ran), and an optional Google Cloud Storage bucket to copy them to, encrypted with
 # the passphrase (docs/DEPLOY.md, Off-site backups).
 BACKUP_KEEP_DAYS=3
 # BACKUP_GCS_BUCKET=my-linktrack-backups

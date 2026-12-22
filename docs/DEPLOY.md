@@ -166,11 +166,21 @@ are applied automatically.
 
 ### Backups
 
-Every night the server saves the database and uploaded audio to
-`/var/backups/linktrack/<date>/` and keeps 3 days (`BACKUP_KEEP_DAYS` in
-`.env`). Then it frees disk space: build leftovers older than a day, system
-logs above 200 MB and rotated log files older than a week. `update.sh` does the
-same after each update, and each container keeps at most 30 MB of logs.
+Every night, and before every update, the server saves the database and
+uploaded audio to `/var/backups/linktrack/<date>/`. It keeps the 2 newest
+backups and the newest one of each of the last 3 days (`BACKUP_KEEP_DAYS` in
+`.env`), and removes the others. A backup that fails never removes an older
+one. Then it frees disk space: it keeps at most 3 GB of build leftovers (the
+newest build's, so the next update is quick), system logs under 200 MB, and
+deletes rotated log files older than a week. `update.sh` does the same after
+each update, and each container keeps at most 30 MB of logs.
+
+**Disk use of backups.** Each backup is about the size of the uploaded audio
+and artwork plus the database. At most `BACKUP_KEEP_DAYS` + 2 backups are kept,
+however many updates you run: with the default 3 days, about 5 × (uploads +
+database). With 400 MB of uploads that is about 2.5 GB. To use less, lower
+`BACKUP_KEEP_DAYS` in `.env` (0 keeps only the 2 newest); the next backup
+removes the rest. `sudo du -sh /var/backups/linktrack` shows what they use now.
 
 A backup on the same server does not survive losing the server. Copy
 `/var/backups/linktrack` somewhere else now and then, or, on Google Cloud, turn
@@ -619,7 +629,11 @@ command from the email. If that does not help:
   (a bigger disk or a bigger plan; on Google Cloud see
   [Grow the disk](#grow-the-disk)). Or keep fewer backups: set `BACKUP_KEEP_DAYS=2` in `.env`, and the
   next backup removes the older ones. `sudo docker system df` shows what Docker
-  holds; `sudo docker builder prune -af` frees all build leftovers at once.
+  holds; `sudo docker builder prune -af` frees all build leftovers at once (the
+  next update then builds from scratch). The alert comes at 90%,
+  so the last tenth of the disk is left for the next backup: when one backup
+  ([Disk use of backups](#backups)) is bigger than a tenth of the disk, grow
+  the disk.
 - **Emails are not going out**, or **the website does not answer:** look at the
   logs, see [When something is wrong](#when-something-is-wrong).
 
