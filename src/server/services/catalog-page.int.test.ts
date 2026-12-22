@@ -1,0 +1,227 @@
+import { and, eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import {
+  browserHeaders,
+  createListenFixture,
+  memberHeaders,
+} from "@tests/integration/listening-fixtures";
+import { signListenSession } from "@/server/crypto/listening";
+import { db } from "@/server/db/client";
+import { catalogLink, catalogLinkTrack, catalogTrack } from "@/server/db/schema";
+import type { CatalogDownload } from "@/server/domain/catalog";
+import { ensureDownloadMark, findMarkMatches } from "@/server/repositories/download-marks";
+import { catalogLinkForDelivery, saveCatalogSettings } from "./catalog";
+import {
+  acceptCatalogBeacon,
+  loadCatalogPage,
+  startCatalogDownload,
+  streamCatalogAudio,
+  submitCatalogAnswer,
+} from "./catalog-page";
+
+// Fictional data only (CLAUDE.md §9). Plans are off in this suite: everything is included.
+
+const RENDERED = new Date("2026-12-22T09:00:00Z");
+const at = (seconds: number) => new Date(RENDERED.getTime() + seconds * 1000);
+const noMarks = { tool: null };
+
+async function catalogFixture(downloads: CatalogDownload[] = ["on", "after_answer"]) {
+  const first = await createListenFixture({ contactName: "Avery Example" });
+  const second = await createListenFixture({ workspaceId: first.workspaceId });
+  const tracks = [first.trackId, second.trackId];
+  const saved = await saveCatalogSettings(first.workspaceId, {
+    inEmails: true,
+    audience: "everyone",
+    lists: [],
+    tiers: [],
+    words: { heading: "More from Nova Lights" },
+    tracks: tracks.map((trackId, index) => ({ trackId, download: downloads[index] ?? "off" })),
+  });
+  expect(saved).toEqual({ ok: true });
+  const delivered = await catalogLinkForDelivery(first.workspaceId, first.contactId);
+  const token = delivered?.url.split("/c/")[1];
+  if (!token) throw new Error("expected a catalog link");
+  const [link] = await db()
+    .select({ id: catalogLink.id })
+    .from(catalogLink)
+    .where(eq(catalogLink.contactId, first.contactId));
+  if (!link) throw new Error("expected a catalog row");
+  return { workspaceId: first.workspaceId, contactId: first.contactId, tracks, token, linkId: link.id };
+}
+
+function visit(fixture: { token: string; linkId: string }) {
+  const sid = signListenSession(fixture.linkId, RENDERED);
+  return {
+    sid,
+    send: (beacon: Record<string, unknown>, secondsLater: number) =>
+      acceptCatalogBeacon({
+        token: fixture.token,
+        body: { sid, visible: true, events: [], listenedMs: 0, ...beacon },
+        headers: browserHeaders(),
+        now: at(secondsLater),
+      }),
+  };
+}
+
+async function linkTotals(linkId: string) {
+  const [row] = await db()
+    .select({ sessions: catalogLink.sessions, plays: catalogLink.plays })
+    .from(catalogLink)
+    .where(eq(catalogLink.id, linkId));
+  return row;
+}
+
+describe("loadCatalogPage", () => {
+  it("lists the catalog's tracks in order, with the person's first name", async () => {
+    const fixture = await catalogFixture();
+    const page = await loadCatalogPage(fixture.token, browserHeaders(), { now: RENDERED, deps: noMarks });
+    expect(page?.firstName).toBe("Avery");
+    expect(page?.words.heading).toBe("More from Nova Lights");
+    expect(page?.tracks.map((track) => track.trackId)).toEqual(fixture.tracks);
+    expect(page?.tracks.map((track) => track.downloadState)).toEqual(["ready", "needs_answer"]);
+    expect(page?.tracks.every((track) => !track.isNew)).toBe(true);
+  });
+
+  it("shows tracks added since the last visit as new", async () => {
+    const fixture = await catalogFixture();
+    await db()
+      .update(catalogLink)
+      .set({ lastVisitAt: at(-60) })
+      .where(eq(catalogLink.id, fixture.linkId));
+    await db()
+      .update(catalogTrack)
+      .set({ addedAt: at(-30) })
+      .where(eq(catalogTrack.trackId, fixture.tracks[1]!));
+    await db()
+      .update(catalogTrack)
+      .set({ addedAt: at(-3600) })
+      .where(eq(catalogTrack.trackId, fixture.tracks[0]!));
+    const page = await loadCatalogPage(fixture.token, browserHeaders(), { now: RENDERED, deps: noMarks });
+    expect(page?.tracks.map((track) => track.isNew)).toEqual([false, true]);
+  });
+
+  it("is null for an unknown token", async () => {
+    expect(await loadCatalogPage("B".repeat(22), browserHeaders())).toBeNull();
+  });
+});
+
+describe("catalog beacons", () => {
+  it("counts a visit and a play on a catalog track", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    expect(await page.send({ events: ["page_view"] }, 1)).toBe("recorded");
+    expect(
+      await page.send({ events: ["play_start"], listenedMs: 8000, track: fixture.tracks[0] }, 10),
+    ).toBe("recorded");
+    expect(await linkTotals(fixture.linkId)).toEqual({ sessions: 1, plays: 1 });
+    const [perTrack] = await db()
+      .select({ plays: catalogLinkTrack.plays, listenedMs: catalogLinkTrack.listenedMs })
+      .from(catalogLinkTrack)
+      .where(
+        and(
+          eq(catalogLinkTrack.catalogLinkId, fixture.linkId),
+          eq(catalogLinkTrack.trackId, fixture.tracks[0]!),
+        ),
+      );
+    expect(perTrack).toEqual({ plays: 1, listenedMs: 8000 });
+  });
+
+  it("records nothing but the visit for a track that is not in the catalog", async () => {
+    const fixture = await catalogFixture();
+    const outside = await createListenFixture({ workspaceId: fixture.workspaceId });
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    await page.send({ events: ["play_start"], listenedMs: 8000, track: outside.trackId }, 10);
+    expect(await linkTotals(fixture.linkId)).toEqual({ sessions: 1, plays: 0 });
+  });
+
+  it("does not count the artist", async () => {
+    const fixture = await catalogFixture();
+    const sid = signListenSession(fixture.linkId, RENDERED);
+    const result = await acceptCatalogBeacon({
+      token: fixture.token,
+      body: { sid, visible: true, events: ["page_view"], listenedMs: 0 },
+      headers: await memberHeaders(fixture.workspaceId),
+      now: at(1),
+    });
+    expect(result).toBe("ignored");
+    expect(
+      await submitCatalogAnswer({
+        token: fixture.token,
+        trackId: fixture.tracks[0]!,
+        willPlay: "yes",
+        signedSessionId: sid,
+        headers: await memberHeaders(fixture.workspaceId),
+      }),
+    ).toEqual({ ok: false, error: "preview" });
+  });
+});
+
+describe("catalog downloads", () => {
+  it("refuses a download before an answer", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    const before = await startCatalogDownload(
+      { token: fixture.token, track: fixture.tracks[1]!, signedSessionId: page.sid, headers: browserHeaders(), now: at(5) },
+      noMarks,
+    );
+    expect(before).toEqual({ ok: false, reason: "unavailable" });
+
+    expect(
+      await submitCatalogAnswer({
+        token: fixture.token,
+        trackId: fixture.tracks[1]!,
+        willPlay: "maybe",
+        signedSessionId: page.sid,
+        headers: browserHeaders(),
+      }),
+    ).toEqual({ ok: true });
+    const after = await startCatalogDownload(
+      { token: fixture.token, track: fixture.tracks[1]!, signedSessionId: page.sid, headers: browserHeaders(), now: at(6) },
+      noMarks,
+    );
+    expect(after).toMatchObject({ ok: true, counted: true });
+    if (after.ok) expect(after.location).toMatch(new RegExp(`^/c/${fixture.token}/download/file\\?`));
+  });
+
+  it("refuses a track whose downloads are off", async () => {
+    const fixture = await catalogFixture(["off", "off"]);
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    expect(
+      await startCatalogDownload(
+        { token: fixture.token, track: fixture.tracks[0]!, signedSessionId: page.sid, headers: browserHeaders(), now: at(5) },
+        noMarks,
+      ),
+    ).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("names the person when a catalog copy leaks", async () => {
+    const fixture = await catalogFixture();
+    const { mark } = await ensureDownloadMark(
+      fixture.workspaceId,
+      { catalogLinkId: fixture.linkId },
+      fixture.tracks[0]!,
+    );
+    expect(await findMarkMatches(fixture.workspaceId, [mark])).toEqual([
+      expect.objectContaining({
+        recipientName: "Avery Example",
+        contactId: fixture.contactId,
+        fromCatalog: true,
+      }),
+    ]);
+  });
+});
+
+describe("catalog audio", () => {
+  it("streams nothing for a track that left the catalog", async () => {
+    const fixture = await catalogFixture();
+    await db().delete(catalogTrack).where(eq(catalogTrack.trackId, fixture.tracks[1]!));
+    const response = await streamCatalogAudio(
+      { token: fixture.token, track: fixture.tracks[1]!, range: null },
+      () => Promise.reject(new Error("no request expected")),
+    );
+    expect(response.status).toBe(404);
+  });
+});

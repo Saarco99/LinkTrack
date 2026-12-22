@@ -30,7 +30,7 @@ describe("ensureDownloadMark", () => {
     const second = await createListenFixture({ workspaceId: first.workspaceId });
     const marks = await Promise.all(
       Array.from({ length: 5 }, () =>
-        ensureDownloadMark(first.workspaceId, first.linkId, first.trackId),
+        ensureDownloadMark(first.workspaceId, { listenLinkId: first.linkId }, first.trackId),
       ),
     );
     expect(new Set(marks.map((row) => row.id)).size).toBe(1);
@@ -38,7 +38,7 @@ describe("ensureDownloadMark", () => {
     expect(marks[0]!.shortMark).toMatch(/^[0-9a-f]{5}$/);
     expect(new Set(marks.map((row) => row.shortMark)).size).toBe(1);
 
-    const other = await ensureDownloadMark(second.workspaceId, second.linkId, second.trackId);
+    const other = await ensureDownloadMark(second.workspaceId, { listenLinkId: second.linkId }, second.trackId);
     expect(other.mark).not.toBe(marks[0]!.mark);
     expect(other.shortMark).not.toBe(marks[0]!.shortMark);
   });
@@ -52,7 +52,7 @@ describe("ensureDownloadMark", () => {
       trackId: fixture.trackId,
       mark: long,
     });
-    const row = await ensureDownloadMark(fixture.workspaceId, fixture.linkId, fixture.trackId);
+    const row = await ensureDownloadMark(fixture.workspaceId, { listenLinkId: fixture.linkId }, fixture.trackId);
     expect(row.mark).toBe(long);
     expect(row.shortMark).toMatch(/^[0-9a-f]{5}$/);
   });
@@ -60,7 +60,7 @@ describe("ensureDownloadMark", () => {
   it("refuses a link of another workspace", async () => {
     const fixture = await createListenFixture();
     const other = await createWorkspace("Other");
-    await expect(ensureDownloadMark(other, fixture.linkId, fixture.trackId)).rejects.toThrow();
+    await expect(ensureDownloadMark(other, { listenLinkId: fixture.linkId }, fixture.trackId)).rejects.toThrow();
   });
 });
 
@@ -68,7 +68,7 @@ describe("findShortMarkMatches", () => {
   it("names the person only for this track of this workspace", async () => {
     const fixture = await createListenFixture({ contactName: "Lena Okafor" });
     const { workspaceId, linkId, trackId } = fixture;
-    const { shortMark } = await ensureDownloadMark(workspaceId, linkId, trackId);
+    const { shortMark } = await ensureDownloadMark(workspaceId, { listenLinkId: linkId }, trackId);
     expect(await findShortMarkMatches(workspaceId, trackId, [shortMark])).toEqual([
       expect.objectContaining({ recipientName: "Lena Okafor", trackId }),
     ]);
@@ -108,7 +108,7 @@ describe("findMarkMatches", () => {
     const fixture = await createListenFixture({ contactName: "Lena Okafor" });
     const { id, mark } = await ensureDownloadMark(
       fixture.workspaceId,
-      fixture.linkId,
+      { listenLinkId: fixture.linkId },
       fixture.trackId,
     );
     const random = "c887c2d03d223e65c30f4e50d8f96677";
@@ -130,7 +130,7 @@ describe("findMarkMatches", () => {
 
   it("finds nothing for another workspace's mark, a random one or none", async () => {
     const fixture = await createListenFixture();
-    const { mark } = await ensureDownloadMark(fixture.workspaceId, fixture.linkId, fixture.trackId);
+    const { mark } = await ensureDownloadMark(fixture.workspaceId, { listenLinkId: fixture.linkId }, fixture.trackId);
     const other = await createWorkspace("Other");
     expect(await findMarkMatches(other, [mark])).toEqual([]);
     expect(await findMarkMatches(fixture.workspaceId, ["0".repeat(32)])).toEqual([]);
@@ -144,14 +144,14 @@ describe("what removes a mark", () => {
 
   it("goes with the link", async () => {
     const fixture = await createListenFixture();
-    await ensureDownloadMark(fixture.workspaceId, fixture.linkId, fixture.trackId);
+    await ensureDownloadMark(fixture.workspaceId, { listenLinkId: fixture.linkId }, fixture.trackId);
     await db().delete(listenLink).where(eq(listenLink.id, fixture.linkId));
     expect(await marksOf(fixture.linkId)).toEqual([]);
   });
 
   it("goes when the contact is erased, although the anonymous link stays", async () => {
     const fixture = await createListenFixture();
-    await ensureDownloadMark(fixture.workspaceId, fixture.linkId, fixture.trackId);
+    await ensureDownloadMark(fixture.workspaceId, { listenLinkId: fixture.linkId }, fixture.trackId);
     await memberHeaders(fixture.workspaceId);
     const [member] = await db()
       .select({ userId: workspaceMember.userId })

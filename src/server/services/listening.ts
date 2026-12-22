@@ -174,7 +174,7 @@ async function downloadStateOf(
   });
 }
 
-async function downloadWillBeMarked(
+export async function downloadWillBeMarked(
   workspaceId: string,
   trackId: string,
   deps: MarkingDeps,
@@ -227,7 +227,7 @@ export interface ListeningPage {
   soundcloudLink: boolean;
 }
 
-function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPlayer {
+export function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPlayer {
   if (!asset) return { kind: "none" };
   if (asset.kind === "dropbox") {
     return { kind: "audio", src: audioSrc, peaks: null, durationMs: null };
@@ -579,7 +579,12 @@ export async function startDownload(
   const source = await loadDownloadSource(link.workspaceId, linkTrack.trackId);
   if (!source) return UNAVAILABLE;
   const prepared = await prepareDownload(
-    { workspaceId: link.workspaceId, linkId: link.id, trackId: linkTrack.trackId, source },
+    {
+      workspaceId: link.workspaceId,
+      owner: { listenLinkId: link.id },
+      trackId: linkTrack.trackId,
+      source,
+    },
     deps,
   );
   if (prepared.kind === "failed") return { ok: false, reason: "not_prepared" };

@@ -10,6 +10,7 @@ import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
   getDownloadTrackDetails,
   getLinkTrack,
+  type DownloadTrackDetails,
   getStreamAsset,
   type StoredAsset,
 } from "@/server/repositories/listen-links";
@@ -17,6 +18,7 @@ import { getTrackAudio } from "@/server/repositories/track-audio";
 import { addServedBytes } from "@/server/repositories/traffic";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, trackParam, type OpenListenLink } from "./listening";
+import type { MarkOwner } from "@/server/repositories/download-marks";
 import { loadDownloadSource, prepareDownload, type MarkingDeps } from "./marked-downloads";
 import { streamResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
 
@@ -173,21 +175,26 @@ export async function streamAudio(
   if (!(await mayStreamNow(link, input, now))) return unavailableResponse();
   const linkTrack = await requestedTrack(link, input.track);
   if (!linkTrack) return unavailableResponse();
-  const upload = await getTrackAudio(link.workspaceId, linkTrack.trackId);
+  return streamTrackAudio(link.workspaceId, linkTrack.trackId, input, fetchImpl);
+}
+
+/**
+ * One track's sound, once the caller checked that the visitor may hear it:
+ * the uploaded file, or the Dropbox file relayed so its link never leaves.
+ */
+export async function streamTrackAudio(
+  workspaceId: string,
+  trackId: string,
+  input: { range: string | null; copyWanted?: boolean; signal?: AbortSignal },
+  fetchImpl: Fetch = fetch,
+): Promise<Response> {
+  const upload = await getTrackAudio(workspaceId, trackId);
   if (upload) {
-    return counted(
-      link.workspaceId,
-      await streamResponse(upload, input.range, input.copyWanted ?? false),
-    );
+    return counted(workspaceId, await streamResponse(upload, input.range, input.copyWanted ?? false));
   }
   return counted(
-    link.workspaceId,
-    await relayAsset(
-      await getStreamAsset(link.workspaceId, linkTrack.trackId),
-      input,
-      () => "inline",
-      fetchImpl,
-    ),
+    workspaceId,
+    await relayAsset(await getStreamAsset(workspaceId, trackId), input, () => "inline", fetchImpl),
   );
 }
 
@@ -224,7 +231,8 @@ async function mayStreamNow(
  * gets a 503. Neither ever gets the unmarked file.
  */
 export function notPreparedResponse(
-  token: string,
+  /** The page that says so, such as `/l/{token}/download/retry`. */
+  retryPath: string,
   request: { range: string | null; headers?: Headers },
 ): Response {
   const pressed =
@@ -232,7 +240,7 @@ export function notPreparedResponse(
   return pressed
     ? new Response(null, {
         status: 303,
-        headers: { Location: `/l/${token}/download/retry`, "Cache-Control": "no-store" },
+        headers: { Location: retryPath, "Cache-Control": "no-store" },
       })
     : new Response(null, {
         status: 503,
@@ -264,17 +272,48 @@ export async function streamDownloadFile(
   if (!verifyDownload({ linkId: link.id, trackId }, input, input.now)) return unavailableResponse();
   const details = await getDownloadTrackDetails(link.workspaceId, link.id, trackId);
   if (!details) return unavailableResponse();
-  const source = await loadDownloadSource(link.workspaceId, details.trackId);
+  return sendDownloadFile(
+    {
+      workspaceId: link.workspaceId,
+      owner: { listenLinkId: link.id },
+      details,
+      retryPath: `/l/${input.token}/download/retry`,
+      ...input,
+    },
+    deps,
+  );
+}
+
+/**
+ * The person's own copy of a track, once the caller checked the grant: marked
+ * when this server marks files, and never the unmarked file when marking
+ * failed.
+ */
+export async function sendDownloadFile(
+  input: {
+    workspaceId: string;
+    owner: MarkOwner;
+    details: DownloadTrackDetails;
+    retryPath: string;
+    range: string | null;
+    tagComment?: string;
+    headers?: Headers;
+    signal?: AbortSignal;
+  },
+  deps: MarkingDeps = {},
+): Promise<Response> {
+  const { workspaceId, details } = input;
+  const source = await loadDownloadSource(workspaceId, details.trackId);
   if (!source) return unavailableResponse();
 
   const prepared = await prepareDownload(
-    { workspaceId: link.workspaceId, linkId: link.id, trackId: details.trackId, source },
+    { workspaceId, owner: input.owner, trackId: details.trackId, source },
     deps,
   );
-  if (prepared.kind === "failed") return notPreparedResponse(input.token, input);
+  if (prepared.kind === "failed") return notPreparedResponse(input.retryPath, input);
   const sendFile = async (file: DownloadFile, fileName?: string) =>
     counted(
-      link.workspaceId,
+      workspaceId,
       await taggedDownloadResponse(
         file,
         { ...details, label: null, comment: input.tagComment ?? null },
@@ -289,7 +328,7 @@ export async function streamDownloadFile(
   }
   if (source.kind === "upload") return sendFile(source.file);
   return counted(
-    link.workspaceId,
+    workspaceId,
     await relayDropbox(
       source.url,
       input,
@@ -354,10 +393,18 @@ export async function streamArtwork(
   const link = await openListenLink(input.token, input.now);
   if (!link) return unavailableResponse();
   const linkTrack = await requestedTrack(link, input.track);
-  if (!linkTrack?.artworkUrl) return unavailableResponse();
+  return serveArtwork(linkTrack?.artworkUrl ?? null, fetchImpl);
+}
+
+/** A track's artwork from this origin, for a page that may show it. */
+export async function serveArtwork(
+  artworkUrl: string | null,
+  fetchImpl: Fetch = fetch,
+): Promise<Response> {
+  if (!artworkUrl) return unavailableResponse();
   let artwork: Awaited<ReturnType<typeof fetchArtwork>>;
   try {
-    artwork = await fetchArtwork(linkTrack.artworkUrl, fetchImpl);
+    artwork = await fetchArtwork(artworkUrl, fetchImpl);
   } catch (error) {
     log.warn("artwork could not be fetched", { error });
     artwork = null;

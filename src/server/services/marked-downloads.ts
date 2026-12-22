@@ -15,6 +15,7 @@ import {
   getMarkPlan,
   keepMarkPlan,
   type DownloadMark,
+  type MarkOwner,
 } from "@/server/repositories/download-marks";
 import { campaignHasDownloadLinks, getDownloadAsset } from "@/server/repositories/listen-links";
 import { listReleaseTracks } from "@/server/repositories/releases";
@@ -245,7 +246,7 @@ async function makeCopy(
  * this is the only place that decides it.
  */
 export async function prepareDownload(
-  job: { workspaceId: string; linkId: string; trackId: string; source: DownloadSource },
+  job: { workspaceId: string; owner: MarkOwner; trackId: string; source: DownloadSource },
   deps: MarkingDeps = {},
 ): Promise<PreparedDownload> {
   const { source } = job;
@@ -256,7 +257,7 @@ export async function prepareDownload(
   const format = source.markedFormat;
   try {
     const store = markedCopies();
-    const mark = await ensureDownloadMark(job.workspaceId, job.linkId, job.trackId);
+    const mark = await ensureDownloadMark(job.workspaceId, job.owner, job.trackId);
     const copyName = store.copyName({ markId: mark.id, source: source.id, format });
     const { making, runs } = state();
     let copy = making.get(copyName);

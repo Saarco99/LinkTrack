@@ -17,7 +17,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/l/[token
   });
   if (!started.ok) {
     return started.reason === "not_prepared"
-      ? notPreparedResponse(token, { range: null, headers: request.headers })
+      ? notPreparedResponse(`/l/${token}/download/retry`, { range: null, headers: request.headers })
       : unavailableResponse();
   }
   return new Response(null, {

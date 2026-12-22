@@ -5,6 +5,7 @@ import { decrypt, encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
   campaignRecipient,
+  catalogLink,
   contact,
   downloadMark,
   listenLink,
@@ -28,6 +29,9 @@ export interface DownloadMark {
   shortMark: string;
 }
 
+/** Whose copies: a campaign recipient's listening link, or a contact's catalog. */
+export type MarkOwner = { listenLinkId: string } | { catalogLinkId: string };
+
 /** Two people could draw the same short mark; then one of them draws again. */
 const SHORT_MARK_DRAWS = 20;
 
@@ -37,21 +41,24 @@ const SHORT_MARK_DRAWS = 20;
  */
 export async function ensureDownloadMark(
   workspaceId: string,
-  listenLinkId: string,
+  owner: MarkOwner,
   trackId: string,
 ): Promise<DownloadMark> {
+  const ownerColumn =
+    "listenLinkId" in owner ? downloadMark.listenLinkId : downloadMark.catalogLinkId;
+  const ownerId = "listenLinkId" in owner ? owner.listenLinkId : owner.catalogLinkId;
   await db()
     .insert(downloadMark)
     .values({
       workspaceId,
-      listenLinkId,
+      ...owner,
       trackId,
       mark: randomBytes(MARK_BYTES).toString("hex"),
     })
-    .onConflictDoNothing({ target: [downloadMark.listenLinkId, downloadMark.trackId] });
+    .onConflictDoNothing({ target: [ownerColumn, downloadMark.trackId] });
   const ofThisLink = and(
     eq(downloadMark.workspaceId, workspaceId),
-    eq(downloadMark.listenLinkId, listenLinkId),
+    eq(ownerColumn, ownerId),
     eq(downloadMark.trackId, trackId),
   );
   for (let draw = 0; draw < SHORT_MARK_DRAWS; draw += 1) {
@@ -128,6 +135,8 @@ export interface MarkMatch {
   recipientName: string | null;
   contactId: string | null;
   firstDownloadedAt: Date | null;
+  /** Downloaded from the person's catalog page, not from a campaign. */
+  fromCatalog: boolean;
 }
 
 /**
@@ -166,6 +175,7 @@ function matchesOf(workspaceId: string, ...conditions: SQL[]): Promise<MarkMatch
       recipientName: sql<
         string | null
       >`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot})`,
+      fromCatalog: sql<boolean>`${downloadMark.catalogLinkId} is not null`,
       contactId: contact.id,
       firstDownloadedAt: downloadMark.firstDownloadedAt,
     })
@@ -174,14 +184,14 @@ function matchesOf(workspaceId: string, ...conditions: SQL[]): Promise<MarkMatch
       track,
       and(eq(track.workspaceId, downloadMark.workspaceId), eq(track.id, downloadMark.trackId)),
     )
-    .innerJoin(
+    .leftJoin(
       listenLink,
       and(
         eq(listenLink.workspaceId, downloadMark.workspaceId),
         eq(listenLink.id, downloadMark.listenLinkId),
       ),
     )
-    .innerJoin(
+    .leftJoin(
       campaignRecipient,
       and(
         eq(campaignRecipient.workspaceId, listenLink.workspaceId),
@@ -189,10 +199,17 @@ function matchesOf(workspaceId: string, ...conditions: SQL[]): Promise<MarkMatch
       ),
     )
     .leftJoin(
+      catalogLink,
+      and(
+        eq(catalogLink.workspaceId, downloadMark.workspaceId),
+        eq(catalogLink.id, downloadMark.catalogLinkId),
+      ),
+    )
+    .leftJoin(
       contact,
       and(
-        eq(contact.workspaceId, campaignRecipient.workspaceId),
-        eq(contact.id, campaignRecipient.contactId),
+        eq(contact.workspaceId, downloadMark.workspaceId),
+        eq(contact.id, sql`coalesce(${campaignRecipient.contactId}, ${catalogLink.contactId})`),
       ),
     )
     .where(and(eq(downloadMark.workspaceId, workspaceId), ...conditions))
