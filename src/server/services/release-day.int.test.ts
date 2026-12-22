@@ -16,6 +16,7 @@ import {
   workspace,
   workspaceMember,
 } from "@/server/db/schema";
+import { markReleased } from "@/server/repositories/release-day";
 import { getTrack, updateTrack } from "@/server/repositories/tracks";
 import { getReleaseDay, saveReleaseDay, switchDueReleases, undoReleaseDay } from "./release-day";
 import { recordOptOut } from "./suppression";
@@ -350,6 +351,26 @@ describe("switchDueReleases", () => {
       releasedAt: null,
     });
     expect(await thanksCampaigns(workspaceId, trackId)).toHaveLength(0);
+  });
+
+  it("does not switch a track whose date moved ahead after the sweep listed it", async () => {
+    const { workspaceId, trackId, userId } = await promoted();
+    await saveReleaseDay(
+      workspaceId,
+      trackId,
+      { releaseDate: "2026-12-30", links: LINKS },
+      userId,
+      TODAY,
+    );
+    // The sweep read 23 December as due; the artist then moved the day to the 30th.
+    const released = await db().transaction((tx) =>
+      markReleased(tx, workspaceId, trackId, midnight, "2026-12-23"),
+    );
+    expect(released).toBeNull();
+    expect(await getTrack(workspaceId, trackId)).toMatchObject({
+      status: "scheduled",
+      releasedAt: null,
+    });
   });
 
   it("leaves a track that was undone before its day", async () => {

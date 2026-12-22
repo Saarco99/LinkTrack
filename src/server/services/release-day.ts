@@ -4,7 +4,7 @@ import { defaultLocale } from "@/i18n/config";
 import messages from "@/i18n/messages/en.json";
 import { logger } from "@/lib/logger";
 import { db } from "@/server/db/client";
-import { releaseIsDue, type ReleaseDayInput } from "@/server/domain/release-day";
+import { localDateIn, releaseIsDue, type ReleaseDayInput } from "@/server/domain/release-day";
 import { addRecipientChannels } from "@/server/repositories/campaigns";
 import type { Executor } from "@/server/repositories/messages";
 import {
@@ -133,11 +133,17 @@ export async function switchDueReleases(now: Date): Promise<number> {
     releaseIsDue(candidate, candidate.timeZone, now),
   );
   let switched = 0;
-  for (const { workspaceId, trackId } of due) {
+  for (const { workspaceId, trackId, timeZone } of due) {
     // One track's failure must not stop the others.
     try {
       const done = await db().transaction(async (tx) => {
-        const released = await markReleased(tx, workspaceId, trackId, now);
+        const released = await markReleased(
+          tx,
+          workspaceId,
+          trackId,
+          now,
+          localDateIn(now, timeZone),
+        );
         if (!released) return false;
         await prepareThanks(tx, workspaceId, trackId, released, { kind: "system" });
         return true;

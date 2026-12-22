@@ -247,6 +247,8 @@ export async function markReleased(
   workspaceId: string,
   trackId: string,
   now: Date,
+  /** The artist's local date now (YYYY-MM-DD); the date is checked again here. */
+  today: string,
 ): Promise<{ title: string; version: string | null } | null> {
   const [row] = await tx
     .update(track)
@@ -259,6 +261,8 @@ export async function markReleased(
         isNotNull(track.releaseDaySetAt),
         isNull(track.releasedAt),
         isNull(track.archivedAt),
+        // The artist may have moved the day ahead since the sweep listed it.
+        lte(track.releaseDate, today),
       ),
     )
     .returning({ title: track.title, version: track.version });
