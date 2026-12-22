@@ -24,5 +24,8 @@ await build({
   // The worker runs server code only: this resolves `server-only` to its
   // empty module, the way Next.js does for server components.
   conditions: ["react-server"],
+  // These bundles are never test builds: the test licence key stays refused
+  // whatever the environment says when they run (src/server/licence/keys.ts).
+  define: { "process.env.LINKTRACK_TEST_BUILD": '""' },
   logLevel: "info",
 });

@@ -3,8 +3,9 @@ import { signLicence, type LicencePayload } from "../../src/server/licence/token
 
 /**
  * The TEST signing key. It is public on purpose: the app accepts its public
- * key (TEST_PUBLIC_KEY in src/server/licence/keys.ts) only when APP_URL is
- * localhost, so a licence signed with it is good for tests and nothing else.
+ * key (TEST_PUBLIC_KEY in src/server/licence/keys.ts) only in a build made for
+ * the tests whose APP_URL is localhost, so a licence signed with it is good for
+ * tests and nothing else.
  */
 export const TEST_PRIVATE_KEY = createPrivateKey(
   [

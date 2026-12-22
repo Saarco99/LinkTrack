@@ -29,4 +29,6 @@ export const integrationEnv = {
   // Licensed like the hosted site, with the test key; the personal-copy tests
   // remove it for their own file.
   LINKTRACK_LICENCE: testLicence(),
+  // The suite runs from source, as a test build: the test key counts.
+  LINKTRACK_TEST_BUILD: "1",
 } as const;

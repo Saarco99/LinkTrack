@@ -55,8 +55,8 @@ const serverEnv = {
   LOG_LEVEL: "warn",
   PLANS_ENABLED: "false",
   NEXT_TELEMETRY_DISABLED: "1",
-  // Licensed like the hosted site, with the test key, which counts only on
-  // localhost. The personal-copy instance below runs without one. A real
+  // Licensed like the hosted site, with the test key, which counts only in a
+  // test build on localhost. The personal-copy instance below runs without one. A real
   // licence in .env never reaches a test instance.
   LINKTRACK_LICENCE: testLicence(),
   SUPPORT_EMAIL: "",
@@ -181,6 +181,9 @@ export default defineConfig({
         timeout: 240_000,
         env: {
           ...serverEnv,
+          // Read by `pnpm build` only: a build made for the tests accepts the
+          // test licence key on localhost. CI sets it on its build step.
+          LINKTRACK_TEST_BUILD: "1",
           PATH: [FAKE_PROGRAMS, process.env.PATH].join(path.delimiter),
           PORT: String(E2E_PORT),
           DATABASE_URL: E2E_DATABASE_URL,

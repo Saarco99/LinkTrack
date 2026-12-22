@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   poweredByHeader: false,
+  // Fixed at build time, so starting a built copy with it set changes nothing:
+  // only a build made for the tests accepts the test licence key
+  // (src/server/licence/keys.ts).
+  env: { LINKTRACK_TEST_BUILD: process.env.LINKTRACK_TEST_BUILD === "1" ? "1" : "" },
   // Defence in depth for every app page.
   // Listening pages and shared reports are skipped: src/proxy.ts sends their
   // stricter set, and a header set twice would reach the browser twice. HSTS

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testLicence } from "@tests/support/licence";
 
 async function load(config: { APP_URL: string; LINKTRACK_LICENCE?: string }) {
@@ -10,7 +10,12 @@ async function load(config: { APP_URL: string; LINKTRACK_LICENCE?: string }) {
   return import("./licence");
 }
 
-afterEach(() => vi.doUnmock("@/lib/env"));
+// Like the builds the e2e suite makes, which accept the test key on localhost.
+beforeEach(() => vi.stubEnv("LINKTRACK_TEST_BUILD", "1"));
+afterEach(() => {
+  vi.doUnmock("@/lib/env");
+  vi.unstubAllEnvs();
+});
 
 describe("licence service", () => {
   it("makes a copy without a licence a personal copy with room for one account", async () => {
@@ -36,6 +41,15 @@ describe("licence service", () => {
       LINKTRACK_LICENCE: testLicence({ maxAccounts: 25 }),
     });
     expect(licence.accountCap()).toEqual({ max: 25, personal: false });
+  });
+
+  it("refuses a test-key licence on localhost in a normal build", async () => {
+    vi.stubEnv("LINKTRACK_TEST_BUILD", "");
+    const licence = await load({
+      APP_URL: "http://localhost:3000",
+      LINKTRACK_LICENCE: testLicence(),
+    });
+    expect(licence.licenceStanding()).toEqual({ mode: "personal", reason: "invalid" });
   });
 
   it("refuses a test-key licence on a public address", async () => {

@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **An email is not lost when its catalog link cannot be looked up.** If finding the catalog link failed while an email was going out, the email ended up as "delivery unknown" and was never sent. It now goes out without the catalog line.
 - **"New" stays on catalog tracks for the whole visit.** Tracks added since the person's last visit lost their "New" badge as soon as the person answered "Will you play it?". The badges now stay until the page is closed.
 - **Catalog answers count in their visit.** An answer on a catalog page is now recorded in the visit it was given in, as on a listening page.
+- **The test licence key works only in test builds.** Before, a copy whose `APP_URL` was `http://localhost` accepted licences signed with the test key, whose private half is public, so a copy kept on localhost behind a proxy could unlock everything by settings alone. Now the test key also needs a build made for the tests (`LINKTRACK_TEST_BUILD=1` when running `next build`, fixed into the build). The Docker image and `pnpm build` make normal builds, and setting the flag when starting one changes nothing (ADR 0005).
 
 ## [1.0.0] - 2026-12-22
 
