@@ -203,7 +203,7 @@ Refs #<issue>
 ## 9. Open-source hygiene
 
 - Repository essentials (create in Phase 0): `README.md`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant), `SECURITY.md`, `CHANGELOG.md`, `.env.example`, issue and PR templates, CI workflow (lint, typecheck, test, build on every PR), Dependabot or Renovate, `.editorconfig`, `.nvmrc`.
-- **License:** AGPL-3.0-only (maintainer decision, 2026-12-21; see `docs/PROJECT_CONTEXT.md` §10). Ask the maintainer before changing it.
+- **License:** FSL-1.1-ALv2 (maintainer decision, 2026-12-22; replaces AGPL-3.0-only of 2026-12-21; see `docs/PROJECT_CONTEXT.md` §10 and `docs/adr/0004-license-fsl.md`). Anyone may use, change and run it for their own use; nobody but the maintainer may offer it to others as a competing service. Each version becomes Apache-2.0 two years after release. Ask the maintainer before changing it.
 - Nothing in the code is specific to one artist. Names, links, branding and copy come from settings or env. Seeds and fixtures use **fictional** people and `example.com` addresses only.
 - Every env variable is documented in `.env.example` with a comment. The app runs with only the required ones set, and optional features turn themselves off cleanly.
 - Write ADRs (`docs/adr/NNNN-title.md`) for decisions that are hard to reverse: stack, data model, tracking approach, license.

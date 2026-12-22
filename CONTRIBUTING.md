@@ -77,7 +77,7 @@ The data model is described in [ADR-0003](docs/adr/0003-data-model.md). In short
 
 ## Dependencies
 
-New dependencies need a reason in the PR description. Prefer well-maintained, permissively licensed packages that are compatible with the project's license, AGPL-3.0-only. pnpm blocks install scripts unless they are allowed in `pnpm-workspace.yaml`, and refuses versions published in the last 24 hours. Do not weaken either setting without explaining why in the PR.
+New dependencies need a reason in the PR description. Prefer well-maintained, permissively licensed packages that are compatible with the project's license, FSL-1.1-ALv2. Avoid GPL and AGPL packages in the app itself; separate programs in the Docker image are listed in [THIRD_PARTY.md](THIRD_PARTY.md). pnpm blocks install scripts unless they are allowed in `pnpm-workspace.yaml`, and refuses versions published in the last 24 hours. Do not weaken either setting without explaining why in the PR.
 
 ## Commits and pull requests
 
@@ -87,6 +87,14 @@ New dependencies need a reason in the PR description. Prefer well-maintained, pe
 - Add a line to `CHANGELOG.md` under **Unreleased** for user-visible changes.
 - PRs are squash-merged with a Conventional Commit title.
 
-## License
+## License and sign-off
 
-LinkTrack is licensed under [AGPL-3.0-only](LICENSE). By contributing, you agree that your contribution is licensed under the same terms.
+LinkTrack is licensed under the [Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2). Contributions are accepted under the project licence, and they may be used in the hosted service at linktrack.app, including its paid plans.
+
+Sign off every commit to confirm the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change, or have the right to submit it under the project licence. `git commit -s` adds the line for you:
+
+```
+Signed-off-by: Your Name <you@example.com>
+```
+
+Use your real name and an address you can be reached at. A PR with commits that are not signed off cannot be merged.

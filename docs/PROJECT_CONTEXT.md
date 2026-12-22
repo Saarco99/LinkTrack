@@ -426,7 +426,7 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 
 ### 10.1 Decided (2026-12-15, before Phase 0)
 
-1. **License: AGPL-3.0-only** (confirmed by the maintainer 2026-12-21). `LICENSE` holds the text; `package.json` says `AGPL-3.0-only`.
+1. **License: FSL-1.1-ALv2** (maintainer decision 2026-12-22; replaces AGPL-3.0-only of 2026-12-21). The maintainer is the only one who offers LinkTrack as a service to others (linktrack.app). Anyone may read, change, contribute and run it for their own use; a competing hosted service is not allowed. Each version becomes Apache-2.0 two years after release. `LICENSE` holds the official text from fsl.software; `package.json` says `FSL-1.1-ALv2`; see ADR-0004.
 2. **Name:** "LinkTrack" / `linktrack` is the working name for packages and images. The name check (below) is still open.
 3. **Hosting:** self-hosted first. Users join workspaces through a `workspace_member` table (user, workspace, role) instead of a `workspaceId` column on the user, so label mode needs no migration of the auth tables. See ADR-0001.
 4. **Sign-up:** the first user to sign up creates the workspace and becomes its owner. After that, sign-up is closed unless `ALLOW_SIGNUP=true`, in which case each new user gets their own workspace. Invites come with label mode (Phase 3).
@@ -453,7 +453,7 @@ Per-account SMTP/IMAP credentials live **in the database, encrypted**, not in en
 ### 10.2 Still open
 
 1. **Name check.** "LinkTrack" is a generic term and other products use similar names. Check GitHub, npm and domains, and trademarks in key markets, before public launch. Found 2026-12-18: a Shopify link-tracking app is also called LinkTrack, and LinkTrackr is a link-cloaking product. `linktrack.app` had no registration record that day; the maintainer wants it.
-2. ~~License~~: decided 2026-12-21, AGPL-3.0-only (§10.1).
+2. ~~License~~: decided 2026-12-22, FSL-1.1-ALv2 (§10.1; replaces AGPL-3.0-only of 2026-12-21).
 3. ~~Code of Conduct contact~~: decided 2026-12-21, security@linktrack.app.
 4. **Repository publication.** The checkout has no public repository URL yet. After publication, add the GitHub Actions status badge and replace the clone URL placeholder in the README.
 5. **Hosted instance mail provider.** Choose the instance mail service before opening hosted sign-up.

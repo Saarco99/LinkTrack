@@ -7,6 +7,7 @@ An ADR records a decision that is hard to reverse: the stack, the data model, th
 | [0001](0001-stack-and-architecture.md) | Stack and architecture | Accepted |
 | [0002](0002-tracking-approach.md) | Tracking approach | Accepted |
 | [0003](0003-data-model.md) | Data model for the email MVP | Proposed |
+| [0004](0004-license-fsl.md) | License under FSL-1.1-ALv2 | Proposed |
 
 ## Writing a new ADR
 

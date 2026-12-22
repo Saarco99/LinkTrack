@@ -139,4 +139,4 @@ See [FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md) for proposed work. It is a candida
 
 ## Documentation
 
-Start at the [documentation index](docs/README.md). The separate programs in the Docker image, the fonts, icons and lists inside the app, and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). LinkTrack is licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only): you may use, change and share it, and if you run a changed version as a service for others, you must offer them its source code.
+Start at the [documentation index](docs/README.md). The separate programs in the Docker image, the fonts, icons and lists inside the app, and their licences are in [THIRD_PARTY.md](THIRD_PARTY.md). Security reports must be private; see [SECURITY.md](SECURITY.md). LinkTrack is licensed under the [Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2): you may use, change and run it for your own use, but not offer it to others as a competing service. Each version becomes Apache-2.0 two years after its release.

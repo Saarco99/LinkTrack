@@ -34,6 +34,9 @@ the SIL Open Font License 1.1 (`node_modules/geist/LICENSE.txt`). They are
 built into the app and served from the server's own address; no page asks a
 font service for anything.
 
+These programs keep their own licences. LinkTrack's licence (FSL-1.1-ALv2)
+does not cover them, and theirs does not cover LinkTrack.
+
 Building the image for your own server needs nothing more. If you give the
 built image to others, these licences ask you to offer them the sources too.
 
