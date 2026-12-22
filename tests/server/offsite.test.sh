@@ -80,7 +80,16 @@ case "$1" in
 esac
 SH
 chmod +x "$bin"/*
-export PATH="$bin:$PATH" FAKE_CALLS="$tmp/calls" FAKE_BUCKET="$bucket_dir"
+
+# Only the system tools the scripts and this test need, so a real gcloud or
+# gsutil on this machine (GitHub's runners have both) never takes part.
+sys="$tmp/sys"
+mkdir -p "$sys"
+for tool in awk basename bash cat chmod cp date df dirname du env find gpg gpgconf grep \
+  install mkdir mktemp mv rm sed sort tail tar tr wc; do
+  ln -s "$(command -v "$tool")" "$sys/$tool"
+done
+export PATH="$bin:$sys" FAKE_CALLS="$tmp/calls" FAKE_BUCKET="$bucket_dir"
 
 # A copy of the scripts in a fake checkout, with its own .env.
 repo="$tmp/repo"

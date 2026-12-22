@@ -3,8 +3,6 @@ import { expect, test } from "@playwright/test";
 import { setPlatformAccess } from "./support/admin";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
-// Named to sort after auth.spec.ts, which needs an empty instance.
-
 test.skip(!canReachDatabase, "needs the e2e database");
 
 test("an artist reports a problem, an admin answers, the artist reads the answer", async ({

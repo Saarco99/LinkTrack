@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Off-site backups use the Google Cloud tool already on the PATH.** `backup.sh` and `restore.sh` now look in `/snap/bin` and `/usr/lib/google-cloud-sdk/bin` only when neither `gcloud` nor `gsutil` is on the PATH, so they no longer pick another copy of `gcloud` from there over the one you have.
 - **The server install works the same at any provider.** `install.sh` now finds the server's public IP on the server itself (Hetzner, DigitalOcean and most others) and still asks Google Cloud's metadata server on a Google VM; where the server cannot see it (AWS, Azure), it asks you to type it or skip, and no outside service is contacted. When the address does not answer, it says to open ports 80 and 443 in your provider's firewall, with Google Cloud as one example, and to allow them in `ufw` when that firewall is on.
 - **An email is not lost when its catalog link cannot be looked up.** If finding the catalog link failed while an email was going out, the email ended up as "delivery unknown" and was never sent. It now goes out without the catalog line.
 - **"New" stays on catalog tracks for the whole visit.** Tracks added since the person's last visit lost their "New" badge as soon as the person answered "Will you play it?". The badges now stay until the page is closed.
