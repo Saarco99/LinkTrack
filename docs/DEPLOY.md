@@ -220,16 +220,37 @@ sent use it, and they open on the new address by themselves.
    (choose **Apple chip** or **Intel chip**, as **Apple menu → About This Mac**
    shows). It is free for personal use and small businesses. Open it once and
    wait until it says it is running.
-2. **Open Terminal** (Applications → Utilities) and download LinkTrack. If the
+2. **Open Terminal** (Applications → Utilities) and paste this line. If the
    Mac asks to install the "command line developer tools" for `git`, click
    **Install** and run the line again.
+
+   ```bash
+   git clone https://github.com/Saarco99/LinkTrack.git && cd LinkTrack && ./scripts/quickstart.sh
+   ```
+
+   It checks that Docker is running, makes the settings file (`.env`) with new
+   random secrets, starts LinkTrack (5 to 15 minutes the first time, while it
+   builds) and prints the address to open when it answers.
+3. **Open [http://localhost:3000](http://localhost:3000)** and create your
+   account. Keep a copy of `.env` (in the `LinkTrack` folder) somewhere safe:
+   without its `ENCRYPTION_KEY`, saved mailbox passwords cannot be read after a
+   restore.
+
+To start LinkTrack again later, run `./scripts/quickstart.sh` in the
+`LinkTrack` folder; it keeps your `.env` as it is.
+
+### Or set it up by hand on a Mac
+
+Instead of steps 2 and 3 above:
+
+1. **Download LinkTrack** in Terminal:
 
    ```bash
    git clone https://github.com/Saarco99/LinkTrack.git
    cd LinkTrack
    ```
 
-3. **Make the settings file** with new random secrets. Paste these four lines
+2. **Make the settings file** with new random secrets. Paste these four lines
    as they are:
 
    ```bash
@@ -244,13 +265,13 @@ sent use it, and they open on the new address by themselves.
    Keep a copy of `.env` somewhere safe: without its `ENCRYPTION_KEY`, saved
    mailbox passwords cannot be read after a restore.
 
-4. **Start it.** The first time takes 5 to 15 minutes while it builds:
+3. **Start it.** The first time takes 5 to 15 minutes while it builds:
 
    ```bash
    docker compose up -d --build
    ```
 
-5. **Open [http://localhost:3000](http://localhost:3000)** and create your
+4. **Open [http://localhost:3000](http://localhost:3000)** and create your
    account. The first account on a new instance always gets in.
 
 If port 3000 is taken, add `WEB_PORT=3001` to `.env`, set
@@ -308,17 +329,39 @@ docker compose up -d
 2. **Install [Git for Windows](https://git-scm.com/download/win)** with its
    default choices. (Or, without git: on the GitHub page press **Code →
    Download ZIP** and unpack it; you then update by downloading a new ZIP and
-   copying your `.env` into it.)
-3. **Open PowerShell** (Start menu, type PowerShell) and download LinkTrack.
-   The `core.autocrlf=false` part keeps the files' line endings as they are, the
+   copying your `.env` into it. In step 3, open PowerShell in the unpacked
+   folder and run only the part after the last `;`.)
+3. **Open PowerShell** (Start menu, type PowerShell) and paste this line. The
+   `core.autocrlf=false` part keeps the files' line endings as they are, the
    way the Linux containers expect them:
+
+   ```powershell
+   git clone --config core.autocrlf=false https://github.com/Saarco99/LinkTrack.git; cd LinkTrack; powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
+   ```
+
+   It checks that Docker is running, makes the settings file (`.env`) with new
+   random secrets, starts LinkTrack (5 to 15 minutes the first time, while it
+   builds) and prints the address to open when it answers.
+4. **Open [http://localhost:3000](http://localhost:3000)** and create your
+   account. Keep a copy of `.env` (in the `LinkTrack` folder) somewhere safe;
+   open it with `notepad .env` to change a setting.
+
+To start LinkTrack again later, run
+`powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1` in the
+`LinkTrack` folder; it keeps your `.env` as it is.
+
+### Or set it up by hand on Windows
+
+Instead of steps 3 and 4 above:
+
+1. **Download LinkTrack** in PowerShell:
 
    ```powershell
    git clone --config core.autocrlf=false https://github.com/Saarco99/LinkTrack.git
    cd LinkTrack
    ```
 
-4. **Make the settings file** with new random secrets. Windows has no
+2. **Make the settings file** with new random secrets. Windows has no
    `openssl`, so PowerShell makes them. Paste these lines as they are:
 
    ```powershell
@@ -336,7 +379,7 @@ docker compose up -d
    The same four values as on a Mac are the only ones needed. To change `.env`
    later, open it with `notepad .env`. Keep a copy of it somewhere safe.
 
-5. **Start it** (5 to 15 minutes the first time) and open it:
+3. **Start it** (5 to 15 minutes the first time) and open it:
 
    ```powershell
    docker compose up -d --build

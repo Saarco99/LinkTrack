@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **One command on your own computer.** `./scripts/quickstart.sh` (Mac and Linux) and `scripts\quickstart.ps1` (Windows) check that Docker is running, make `.env` with new random secrets the first time (an existing `.env` is kept as it is and never printed), start LinkTrack and print the address to open once it answers. The README and the deploy guide now start with this one line; the manual steps stay below it.
+
 ### Changed
 
 - **Email buttons in LinkTrack orange.** The buttons in emails (Pro) are now orange with dark words instead of black, and keep their shape in light and dark mail apps. Review shows them the same way.

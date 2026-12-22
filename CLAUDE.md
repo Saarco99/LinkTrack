@@ -121,6 +121,8 @@ pnpm build                                     # Next.js standalone build
 pnpm start                                     # run the standalone build (reads .env)
 pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist/worker.cjs)
 docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
+./scripts/quickstart.sh                        # same on this computer in one step: checks Docker, makes .env with new secrets, waits until it answers
+                                               # (Windows: powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1; test: bash tests/server/quickstart.test.sh)
 sudo ./scripts/server/install.sh                # public Ubuntu/Debian server: Docker, HTTPS (Caddy), nightly backups (docs/DEPLOY.md)
 sudo ./scripts/server/backup.sh                 # back up the server's database and uploads now (restore.sh, update.sh alongside)
                                                # (with BACKUP_GCS_BUCKET and BACKUP_GCS_PASSPHRASE in .env, also an encrypted copy to Google Cloud)

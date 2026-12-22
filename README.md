@@ -198,6 +198,26 @@ It asks for your web address and email, then prints the address to open. Create 
 
 ### On your own computer
 
+#### Quick start
+
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. Then paste one line.
+
+On a Mac or Linux, in Terminal:
+
+```bash
+git clone https://github.com/Saarco99/LinkTrack.git && cd LinkTrack && ./scripts/quickstart.sh
+```
+
+On Windows, in PowerShell (also install [Git for Windows](https://git-scm.com/download/win)):
+
+```powershell
+git clone --config core.autocrlf=false https://github.com/Saarco99/LinkTrack.git; cd LinkTrack; powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
+```
+
+It checks that Docker is running, makes the settings file (`.env`) with new random secrets, starts LinkTrack and tells you the address to open when it answers. The first time takes 5 to 15 minutes while it builds. Run it again any time to start LinkTrack; it keeps your `.env` as it is.
+
+#### Or set it up by hand
+
 Install Docker Desktop (or Docker Engine with the Compose plugin), then:
 
 ```bash
