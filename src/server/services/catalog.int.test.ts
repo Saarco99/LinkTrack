@@ -218,6 +218,14 @@ describe("who gets the link in emails", () => {
     );
     expect(await catalogLinkForDelivery(workspaceId, other, plans)).toBeNull();
   });
+
+  it("never a sample contact, and a sample contact's page stays closed", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await db().update(contact).set({ isSample: true }).where(eq(contact.id, contactId));
+    expect(await catalogLinesFor(workspaceId, [contactId], plans)).toEqual(new Map());
+    expect(await catalogLinkForDelivery(workspaceId, contactId, plans)).toBeNull();
+    expect(await openCatalogLink(token, plans)).toBeNull();
+  });
 });
 
 describe("the catalog from a listening page", () => {
