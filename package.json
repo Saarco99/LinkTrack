@@ -1,7 +1,7 @@
 {
   "name": "linktrack",
   "license": "FSL-1.1-ALv2",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Send unreleased tracks privately to DJs, producers and labels, and follow every response in one dashboard.",
   "repository": {

@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
 ### Added
 
 - **One command on your own computer.** `./scripts/quickstart.sh` (Mac and Linux) and `scripts\quickstart.ps1` (Windows) check that Docker is running, make `.env` with new random secrets the first time (an existing `.env` is kept as it is and never printed), start LinkTrack and print the address to open once it answers. The README and the deploy guide now start with this one line; the manual steps stay below it.
@@ -238,5 +240,6 @@ First public release. LinkTrack sends unreleased tracks privately to hand-picked
 - Sent rates (opened, played, completed, feedback, replies) now count each recipient once, and a reply to either the first message or the follow-up counts. The played, not opened and replied filters show each recipient once, on their latest sent message. Sent counts for 7 and 30 days still count messages.
 - Campaign reports and their CSV export now show a recipient as replied when they answered the follow-up.
 
-[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Saarco99/LinkTrack/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Saarco99/LinkTrack/releases/tag/v1.0.0
