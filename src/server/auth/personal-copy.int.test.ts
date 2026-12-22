@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Auth } from "@/server/auth/auth";
 import { hashPassword } from "@/server/auth/password";
 import { db } from "@/server/db/client";
-import { account, user } from "@/server/db/schema";
+import { account, trackAudio, user } from "@/server/db/schema";
 
 // A copy without a licence, for this file only: set before the first env()
 // read, and the cached auth instance is dropped. Sign-up is open and plans are
@@ -79,6 +79,35 @@ describe("plans on a personal copy", () => {
     await grantPlan({ workspaceId, plan: "max", endsAt: null, note: "", grantedBy: owner.id });
     expect(await effectivePlan(workspaceId)).toBe("personal");
     expect(await hasBenefit(workspaceId, "ownLook")).toBe(false);
+  });
+
+  it("count no workspace over a plan's storage limit, whatever plan is on record", async () => {
+    const { workspacesOverLimit } = await import("@/server/services/plans");
+    const { grantPlan } = await import("@/server/repositories/billing");
+    const { DEFAULT_PLAN_CATALOG } = await import("@/server/domain/plan-settings");
+    const { createTrack, createWorkspace } = await import("@tests/integration/fixtures");
+    const workspaceId = await createWorkspace("Echo Harbour");
+    await grantPlan({ workspaceId, plan: "pro", endsAt: null, note: "", grantedBy: null });
+    const trackId = await createTrack(workspaceId, "Long Set");
+    await db()
+      .insert(trackAudio)
+      .values({
+        workspaceId,
+        trackId,
+        storageKey: `${workspaceId}/long-set.wav`,
+        originalName: "long-set.wav",
+        contentType: "audio/wav",
+        sizeBytes: 1.5 * 1024 ** 3,
+      });
+    const smallPro = {
+      ...DEFAULT_PLAN_CATALOG,
+      plans: {
+        ...DEFAULT_PLAN_CATALOG.plans,
+        pro: { ...DEFAULT_PLAN_CATALOG.plans.pro, storageMb: 1024 },
+      },
+    };
+    // Every workspace here has Basic as a personal copy, which no plan limit covers.
+    expect(await workspacesOverLimit(smallPro)).toEqual({ basic: 0, pro: 0, max: 0 });
   });
 
   it("says so on the admin health screen, with the number of accounts", async () => {

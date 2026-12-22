@@ -73,7 +73,8 @@ export function planStorageLimit(plan: EffectivePlan, { plans }: PlanCatalog): n
 
 /**
  * How many workspaces would store more than these limits allow, per plan they
- * are on. Counted as if plans were on, so an admin can prepare before that.
+ * are on. Counted as if plans were on, so an admin can prepare before that,
+ * but never on a personal copy, where every workspace has Basic.
  */
 export async function workspacesOverLimit(
   catalog: PlanCatalog,
@@ -86,7 +87,12 @@ export async function workspacesOverLimit(
     large.flatMap(({ workspaceId, usedBytes }) => {
       const stored = inputs.get(workspaceId);
       if (!stored) return [];
-      const plan = resolvePlan({ ...stored, plansEnabled: true, now });
+      const plan = resolvePlan({
+        ...stored,
+        plansEnabled: true,
+        personalCopy: isPersonalCopy(now),
+        now,
+      });
       return plan === "unlimited" || plan === "personal" ? [] : [{ plan, usedBytes }];
     }),
     catalog,
