@@ -368,7 +368,7 @@ Artist profile · tracks and assets · contacts (CRUD, CSV import, tags, dedupe)
 ✅ *E2E: create track → campaign → approve → email arrives in Mailpit → open link → play → feedback → dashboard shows each step. Opted-out contact cannot be selected.*
 
 **Phase 2 — Channels and productivity**
-SoundCloud and Trackstack assisted queues (keyboard-driven, built) · AI draft openers (optional) · follow-up drafts (built) · scheduling in recipient timezone (built) · templates library · per-track support list · PDF campaign report · live activity feed and notifications.
+SoundCloud and Trackstack assisted queues (keyboard-driven, built) · follow-up drafts (built) · scheduling in recipient timezone (built) · templates library · per-track support list · PDF campaign report · live activity feed and notifications.
 
 *Built (2026-12-16):* Follow-up drafts are created once, after seven days, only when the initial message was neither opened nor replied to, was sent within the last 30 days, and the contact remains reachable. The artist can choose a later creation time in the workspace time zone. The worker creates drafts only; they still require explicit review and approval. A follow-up draft is dropped as soon as the recipient opens the link or replies; approval and the send job check again (open, reply, opt-out, revoked link) and cancel a follow-up that is no longer wanted. Follow-ups are approved one by one, never with "Approve all".
 
@@ -418,7 +418,6 @@ DEV_POSTGRES_PORT=            # docker-compose.dev.yml only
 Planned (added with the feature that reads them):
 
 ```
-ANTHROPIC_API_KEY=            # optional; enables AI drafts
 S3_ENDPOINT= / S3_BUCKET= / S3_ACCESS_KEY= / S3_SECRET_KEY=   # optional; uploads (Phase 3)
 DEFAULT_DAILY_SEND_CAP=50     # optional (Phase 1)
 ```

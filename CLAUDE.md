@@ -13,7 +13,7 @@ Core loop:
 
 1. **Track library.** Each track has metadata, a private SoundCloud link and/or a Dropbox link, an optional public link, and the artist's profile links.
 2. **Campaign.** Pick one track, then pick recipients per channel: **Email**, **SoundCloud DM**, **Trackstack**.
-3. **Compose.** Write one message with merge fields, or a personal message per recipient. Optional AI-drafted first lines.
+3. **Compose.** Write one message with merge fields, or a personal message per recipient.
 4. **Review and approve.** The artist sees every message exactly as it will be delivered and approves it explicitly.
 5. **Deliver.** Email is sent automatically. SoundCloud and Trackstack go through an **assisted queue**: copy, open the profile or inbox, mark as sent.
 6. **Track.** Each recipient gets a **unique listening page**. LinkTrack records opens, plays, listen depth, downloads, feedback and replies, and shows them on the dashboard and in a contact timeline.
@@ -47,7 +47,6 @@ These override any feature request. If a task conflicts with one, stop and expla
 | Validation | Zod | At every boundary: forms, actions, route handlers, env, jobs |
 | UI | Tailwind CSS + shadcn/ui, Recharts for charts | Dark theme first, accessible (WCAG 2.1 AA) |
 | i18n | next-intl | English default. RTL-safe layout (logical CSS properties) |
-| AI drafts | Provider interface, Anthropic Claude as the default | Feature is off when no API key is set |
 | Tests | Vitest (unit/integration), Playwright (e2e) | |
 | Lint/format | ESLint + Prettier | |
 | Deploy | Docker Compose (`web` + `worker` + `postgres`) | One-command self-hosting is a first-class goal |
