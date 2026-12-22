@@ -190,7 +190,10 @@ export async function streamTrackAudio(
 ): Promise<Response> {
   const upload = await getTrackAudio(workspaceId, trackId);
   if (upload) {
-    return counted(workspaceId, await streamResponse(upload, input.range, input.copyWanted ?? false));
+    return counted(
+      workspaceId,
+      await streamResponse(upload, input.range, input.copyWanted ?? false),
+    );
   }
   return counted(
     workspaceId,

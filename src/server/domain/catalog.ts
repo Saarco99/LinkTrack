@@ -49,11 +49,10 @@ export const catalogWordsSchema = z
     section: wordSchema(catalogWordLimits.section),
     emailLine: wordSchema(catalogWordLimits.emailLine),
   })
-  .transform(
-    (words): CatalogWords =>
-      Object.fromEntries(
-        Object.entries(words).filter(([, text]) => text !== undefined && text !== ""),
-      ),
+  .transform((words): CatalogWords =>
+    Object.fromEntries(
+      Object.entries(words).filter(([, text]) => text !== undefined && text !== ""),
+    ),
   );
 
 export const catalogTrackSchema = z.strictObject({

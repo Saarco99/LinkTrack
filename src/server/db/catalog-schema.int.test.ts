@@ -55,7 +55,9 @@ describe("catalog schema", () => {
     const workspaceId = await createWorkspace();
     const contactId = await createContact(workspaceId);
     await expectPgError(
-      db().insert(catalogLink).values({ workspaceId, contactId, tokenHash: "x".repeat(43) }),
+      db()
+        .insert(catalogLink)
+        .values({ workspaceId, contactId, tokenHash: "x".repeat(43) }),
       PG_CHECK_VIOLATION,
     );
   });

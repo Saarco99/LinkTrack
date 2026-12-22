@@ -43,7 +43,8 @@ describe("messageIdHeader", () => {
 
 describe("composeEmail", () => {
   it("adds the HTML part next to the plain text when there is one", async () => {
-    const html = '<!doctype html><html><body><a href="https://promo.example.com/l/TOKEN">Listen</a></body></html>';
+    const html =
+      '<!doctype html><html><body><a href="https://promo.example.com/l/TOKEN">Listen</a></body></html>';
     const raw = (await composeEmail(sender, outgoing({ html }))).toString("utf8");
     expect(raw).toMatch(/^Content-Type: multipart\/alternative;/m);
     expect(raw).toMatch(/^Content-Type: text\/plain; charset=utf-8$/m);

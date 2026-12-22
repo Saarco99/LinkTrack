@@ -168,7 +168,10 @@ describe("renderAssistedText with a catalog", () => {
       appUrl: "https://linktrack.example.com/",
       token,
       optOutLine: null,
-      catalog: { line: "More of my music:", url: `https://linktrack.example.com/c/${catalogToken}` },
+      catalog: {
+        line: "More of my music:",
+        url: `https://linktrack.example.com/c/${catalogToken}`,
+      },
       kind: "initial",
     });
     expect(result).toEqual({

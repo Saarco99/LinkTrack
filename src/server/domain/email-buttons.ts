@@ -55,7 +55,8 @@ function escape(text: string): string {
 const BUTTON_STYLE =
   "display:inline-block;margin:6px 0;padding:12px 18px;background:#1f1f1f;color:#ffffff;" +
   "border:1px solid #1f1f1f;border-radius:4px;font-weight:600;text-decoration:none";
-const BODY_STYLE = "margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5";
+const BODY_STYLE =
+  "margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5";
 
 function partHtml(part: EmailPart): string {
   switch (part.kind) {

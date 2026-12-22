@@ -26,9 +26,7 @@ describe("inCatalogAudience", () => {
   const person = { tags: ["Radio", "Warm"], tier: "B" as const };
 
   it("takes everyone when the artist chose everyone", () => {
-    expect(
-      inCatalogAudience(person, { audience: "everyone", lists: [], tiers: [] }),
-    ).toBe(true);
+    expect(inCatalogAudience(person, { audience: "everyone", lists: [], tiers: [] })).toBe(true);
   });
 
   it("takes people on a chosen list or with a chosen tier", () => {
@@ -39,9 +37,9 @@ describe("inCatalogAudience", () => {
   });
 
   it("leaves out people on no chosen list and with no chosen tier", () => {
-    expect(
-      inCatalogAudience(person, { audience: "chosen", lists: ["Labels"], tiers: ["A"] }),
-    ).toBe(false);
+    expect(inCatalogAudience(person, { audience: "chosen", lists: ["Labels"], tiers: ["A"] })).toBe(
+      false,
+    );
     expect(
       inCatalogAudience({ tags: [], tier: null }, { audience: "chosen", lists: [], tiers: [] }),
     ).toBe(false);
