@@ -17,7 +17,7 @@ import {
   addRecipients,
   createCampaign,
   getCampaign,
-  getPreviewData,
+  getPreviewRows,
   listCampaignRecipients,
   listCampaigns,
   listRecipientCandidates,
@@ -136,7 +136,7 @@ describe("a campaign on a release", () => {
         body: "Hi Mara,\n\nHarbour Lights EP\n{{listen_link}}",
       },
     ]);
-    expect((await getPreviewData(workspaceId, campaignId))?.track).toEqual({
+    expect((await getPreviewRows(workspaceId, campaignId))?.track).toEqual({
       title: "Harbour Lights EP",
       isRelease: true,
       hasSoundCloudLink: false,

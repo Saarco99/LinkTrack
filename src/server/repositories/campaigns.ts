@@ -66,7 +66,6 @@ import {
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
 import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
 import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
-import { catalogLinesFor } from "@/server/services/catalog";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { addressBounced } from "./bounces";
@@ -1249,8 +1248,10 @@ export async function saveCampaignTemplate(
 }
 
 /** One person in the composer's preview: only what writing their message needs. */
-export interface PreviewRecipient {
+export interface PreviewRecipientRow {
   messageId: string;
+  /** For the server's own lookups (the catalog line); not sent to the browser. */
+  contactId: string;
   name: string;
   alias: string | null;
   channel: RecipientChannel;
@@ -1259,14 +1260,12 @@ export interface PreviewRecipient {
   /** Nothing goes out to them, whatever the message says. */
   notContactable: NotContactableReason | null;
   addressBounced: boolean;
-  /** The line their first message gets with the catalog link, or null when it does not go to them. */
-  catalogLine: string | null;
 }
 
-export interface PreviewData extends RenderContext {
+export interface PreviewRows extends RenderContext {
   /** The sender name on the mail account, as the email's From line shows it. */
   fromName: string | null;
-  recipients: PreviewRecipient[];
+  recipients: PreviewRecipientRow[];
 }
 
 /**
@@ -1274,10 +1273,10 @@ export interface PreviewData extends RenderContext {
  * types. Saved texts hold link placeholders, so no listening token can reach
  * the browser, and addresses stay on the server.
  */
-export async function getPreviewData(
+export async function getPreviewRows(
   workspaceId: string,
   campaignId: string,
-): Promise<PreviewData | null> {
+): Promise<PreviewRows | null> {
   const database = db();
   const [campaignRow] = await database
     .select({
@@ -1335,10 +1334,7 @@ export async function getPreviewData(
     // The review step lists people in the same order.
     .orderBy(asc(sql`lower(${contact.name})`), asc(message.id));
   const contactIds = rows.map((row) => row.contactId);
-  const [notContactable, catalogLines] = await Promise.all([
-    findNotContactable(workspaceId, contactIds),
-    catalogLinesFor(workspaceId, contactIds),
-  ]);
+  const notContactable = await findNotContactable(workspaceId, contactIds);
   const template = templateOf(campaignRow);
   return {
     ...context,
@@ -1347,13 +1343,13 @@ export async function getPreviewData(
       const reason = keptReason(row.state, hasOwnText(row, template, context));
       return {
         messageId: row.messageId,
+        contactId: row.contactId,
         name: row.name,
         alias: row.alias,
         channel: row.channel,
         kept: reason === null ? null : { reason, subject: row.subject, body: row.body },
         notContactable: notContactable.get(row.contactId) ?? null,
         addressBounced: row.addressBounced,
-        catalogLine: catalogLines.get(row.contactId) ?? null,
       };
     }),
   };

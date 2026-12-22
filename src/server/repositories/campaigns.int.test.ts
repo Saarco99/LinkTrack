@@ -28,7 +28,7 @@ import {
   createCampaign,
   getCampaign,
   getCampaignProgress,
-  getPreviewData,
+  getPreviewRows,
   listCampaignRecipients,
   listCampaigns,
   listRecipientCandidates,
@@ -40,6 +40,7 @@ import {
   saveMessageText,
 } from "./campaigns";
 import { createContact } from "./contacts";
+import { loadPreviewData } from "@/server/services/campaign-preview";
 import { saveCatalogSettings } from "@/server/services/catalog";
 import { recordOptOut } from "@/server/services/suppression";
 import { applyMessageTransition } from "./messages";
@@ -563,7 +564,7 @@ describe("the composer's preview", () => {
       soundcloudUrl: "theo-example",
     });
     await addRecipients(workspaceId, campaignId, [mara, theo], userId);
-    const data = await getPreviewData(workspaceId, campaignId);
+    const data = await getPreviewRows(workspaceId, campaignId);
     if (!data) throw new Error("no preview data");
     expect(data.recipients).toEqual([
       expect.objectContaining({ name: "Mara Example", alias: "DJ Mara", channel: "email" }),
@@ -614,7 +615,7 @@ describe("the composer's preview", () => {
       actor: { kind: "user", userId },
     });
 
-    const data = await getPreviewData(workspaceId, campaignId);
+    const data = await getPreviewRows(workspaceId, campaignId);
     expect(data?.recipients.map((row) => [row.name, row.kept, row.notContactable])).toEqual([
       [
         "Ava Example",
@@ -629,7 +630,7 @@ describe("the composer's preview", () => {
 
   it("is scoped to the workspace", async () => {
     const { campaignId } = await setup();
-    expect(await getPreviewData(await createWorkspace(), campaignId)).toBeNull();
+    expect(await getPreviewRows(await createWorkspace(), campaignId)).toBeNull();
   });
 
   it("gives the catalog line only to the people the catalog goes to", async () => {
@@ -651,10 +652,12 @@ describe("the composer's preview", () => {
     });
     const theo = await contactIn(workspaceId, { name: "Theo Example", email: "theo@example.com" });
     await addRecipients(workspaceId, campaignId, [mara, theo], userId);
-    const data = await getPreviewData(workspaceId, campaignId);
+    // The catalog line comes from the service, which the composer reads.
+    const data = await loadPreviewData(workspaceId, campaignId);
     expect(data?.recipients.map((row) => [row.name, row.catalogLine])).toEqual([
       ["Mara Example", "Hear the rest:"],
       ["Theo Example", null],
     ]);
+    expect(data?.recipients[0]).not.toHaveProperty("contactId");
   });
 });

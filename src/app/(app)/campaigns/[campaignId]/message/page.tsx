@@ -7,8 +7,9 @@ import { requireMember } from "@/server/auth/session";
 import { env } from "@/lib/env";
 import { detectProvider } from "@/server/domain/email-providers";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
-import { getCampaign, getPreviewData } from "@/server/repositories/campaigns";
+import { getCampaign } from "@/server/repositories/campaigns";
 import { listMessageTemplates } from "@/server/repositories/message-templates";
+import { loadPreviewData } from "@/server/services/campaign-preview";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
 import { saveTemplateAction } from "../../actions";
 import { StepNoticeBox } from "../../step-notice";
@@ -24,7 +25,7 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const [campaign, preview, templates] = await Promise.all([
     getCampaign(membership.workspaceId, campaignId),
-    getPreviewData(membership.workspaceId, campaignId),
+    loadPreviewData(membership.workspaceId, campaignId),
     listMessageTemplates(membership.workspaceId),
   ]);
   if (!campaign || !preview) notFound();

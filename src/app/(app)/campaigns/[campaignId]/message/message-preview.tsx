@@ -14,7 +14,7 @@ import {
   type MessagePreview,
   type PreviewSettings,
 } from "@/server/domain/message-preview";
-import type { PreviewData, PreviewRecipient } from "@/server/repositories/campaigns";
+import type { PreviewData, PreviewRecipient } from "@/server/services/campaign-preview";
 import { MessagePaper } from "../message-paper";
 import { useTemplateText } from "../../use-template-text";
 

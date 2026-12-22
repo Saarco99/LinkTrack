@@ -10,7 +10,7 @@ import type { OpenStep } from "@/server/domain/campaign-steps";
 import { messageParts, type MessageValues } from "@/server/domain/message-compose";
 import { openingText } from "@/server/domain/message-templates";
 import type { PreviewSettings } from "@/server/domain/message-preview";
-import type { PreviewData } from "@/server/repositories/campaigns";
+import type { PreviewData } from "@/server/services/campaign-preview";
 import { MessageFields, messageIsValid } from "../../message-fields";
 import { startTexts } from "../../start-texts";
 import { StepBar, stepButtonClass } from "../../step-bar";
