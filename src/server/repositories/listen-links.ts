@@ -451,6 +451,25 @@ export async function getDownloadAsset(
   return row ?? null;
 }
 
+/** Which of these tracks have a download asset, in one query. */
+export async function listTracksWithDownloadAsset(
+  workspaceId: string,
+  trackIds: readonly string[],
+): Promise<Set<string>> {
+  if (trackIds.length === 0) return new Set();
+  const rows = await db()
+    .selectDistinct({ trackId: trackAsset.trackId })
+    .from(trackAsset)
+    .where(
+      and(
+        eq(trackAsset.workspaceId, workspaceId),
+        inArray(trackAsset.trackId, [...trackIds]),
+        eq(trackAsset.purpose, "download"),
+      ),
+    );
+  return new Set(rows.map((row) => row.trackId));
+}
+
 /** The instance owner's own privacy text, or null to show the default one. */
 export async function getPrivacyNotice(workspaceId: string): Promise<string | null> {
   const [row] = await db()

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { shownWordsOf, type PageWords } from "@/server/domain/page-words";
 import { getListeningWords } from "@/server/repositories/listening-words";
-import { openCatalogLink } from "./catalog";
+import { openCatalogLinkForRender } from "./catalog";
 import { openListenLink } from "./listening";
 import { hasBenefit } from "./plans";
 
@@ -35,6 +35,6 @@ export const wordsOfListenToken = cache(async (token: string): Promise<PageWords
 
 /** The same words on a catalog page: its answer buttons share the listening page's. */
 export const wordsOfCatalogToken = cache(async (token: string): Promise<PageWords> => {
-  const link = await openCatalogLink(token);
+  const link = await openCatalogLinkForRender(token);
   return link ? shownWords(link.workspaceId) : {};
 });

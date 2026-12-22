@@ -36,12 +36,14 @@ import {
   getDownloadAsset,
   getPrivacyNotice,
   listStreamAssets,
+  listTracksWithDownloadAsset,
 } from "@/server/repositories/listen-links";
 import { getTrackAudio, listTrackAudio } from "@/server/repositories/track-audio";
 import {
   catalogOnListenPage,
   catalogUrlForListenLink,
   openCatalogLink,
+  openCatalogLinkForRender,
   type CatalogOptions,
   type OpenCatalogLink,
 } from "./catalog";
@@ -134,7 +136,11 @@ export async function loadCatalogPage(
   options: CatalogOptions & { deps?: MarkingDeps } = {},
 ): Promise<CatalogPage | null> {
   const now = options.now ?? new Date();
-  const link = await openCatalogLink(token, options);
+  // The layout's look and the page's words open the same link in this render.
+  const link =
+    options.now === undefined && options.plansOn === undefined
+      ? await openCatalogLinkForRender(token)
+      : await openCatalogLink(token, options);
   if (!link) return null;
   const [content, answers, artistPreview, stored] = await Promise.all([
     getCatalogPageContent(link.workspaceId, link.contactId),
@@ -143,9 +149,14 @@ export async function loadCatalogPage(
     getCatalog(link.workspaceId),
   ]);
   const trackIds = content.tracks.map((track) => track.trackId);
-  const [uploads, streamAssets] = await Promise.all([
+  const offered = content.tracks.filter((track) => track.download !== "off");
+  const [uploads, streamAssets, downloadAssets] = await Promise.all([
     listTrackAudio(link.workspaceId, trackIds),
     listStreamAssets(link.workspaceId, trackIds),
+    listTracksWithDownloadAsset(
+      link.workspaceId,
+      offered.map((track) => track.trackId),
+    ),
   ]);
   const fresh = newTrackIds(content.tracks, link.lastVisitAt);
   const sessionId = signListenSession(link.id, now);
@@ -154,12 +165,10 @@ export async function loadCatalogPage(
   const tracks = await Promise.all(
     content.tracks.map(async (track): Promise<CatalogPageTrack> => {
       const upload = uploads.get(track.trackId);
-      const downloadState = await downloadStateOf(
-        link,
-        track.trackId,
-        track.download,
-        answers.has(track.trackId),
-      );
+      const downloadState = catalogDownloadState(track.download, {
+        hasFile: upload !== undefined || downloadAssets.has(track.trackId),
+        answered: answers.has(track.trackId),
+      });
       return {
         ...track,
         player: upload

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createTranslator } from "use-intl/core";
 import { defaultLocale } from "@/i18n/config";
 import messages from "@/i18n/messages/en.json";
@@ -160,6 +161,14 @@ export async function openCatalogLink(
     lastVisitAt: link.lastVisitAt,
   };
 }
+
+/**
+ * openCatalogLink once per page render: the page, its look and its words all
+ * need the open link, and each opening costs several queries.
+ */
+export const openCatalogLinkForRender = cache((token: string): Promise<OpenCatalogLink | null> =>
+  openCatalogLink(token),
+);
 
 /**
  * The contact's catalog address, made the first time it is needed. Only the
