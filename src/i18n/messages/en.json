@@ -60,7 +60,7 @@
       },
       "stats": {
         "title": "See who really listened",
-        "body": "Who opened the link, who pressed play, how much they heard and what they said. A heat map shows which parts they played again. Skipping ahead never counts."
+        "body": "Who opened the link, who listened for more than 5 seconds, how much they heard and what they said. A heat map shows which parts they played again. Skipping ahead never counts."
       },
       "ownEmail": {
         "title": "Sent from your own email",
@@ -301,6 +301,7 @@
           "Home shows your numbers at a glance and the latest activity: who opened their link, played the track, left feedback or replied.",
           "Sent lists every message with its result: link opened, plays, how much of the track they heard, downloads, feedback and replies. Filter by campaign, track, state or result.",
           "The squares at the top of Sent count things like People reached, Played, Listened to the end, Will play it and Replied. Press Choose squares to pick the ones you care about and put them in order.",
+          "Played means they listened for more than 5 seconds. Pressing play and stopping sooner only counts as opening the link.",
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
           "Each contact’s page has a timeline of everything they did with your tracks.",
@@ -434,7 +435,7 @@
       "honestStats": {
         "title": "Honest listening stats",
         "points": [
-          "See who opened their link, who pressed play and how much of the track they heard.",
+          "See who opened their link, who listened for more than 5 seconds and how much of the track they heard.",
           "Listened to the end means they really heard almost all of it. Skipping ahead doesn’t count, and neither do your own visits.",
           "A press of a SoundCloud link shows as Went to SoundCloud and is never counted as a play, because LinkTrack can’t see plays on SoundCloud.",
           "Feedback, “will play it” answers, downloads and replies, for each person and each campaign.",
@@ -785,7 +786,7 @@
       "unknownContact": "A contact",
       "types": {
         "opened": "opened their private link",
-        "played": "pressed play",
+        "played": "played the track",
         "feedback": "left feedback",
         "replied": "replied",
         "soundcloud": "went to SoundCloud"
@@ -889,7 +890,7 @@
         "sent30": "Messages that went out in the last 30 days.",
         "opened": "Opened their private link, or pressed its SoundCloud link.",
         "wentToSoundCloud": "Pressed the SoundCloud link. What happens on SoundCloud is not visible here, so it is never counted as a play.",
-        "played": "Started the track on their private listening page.",
+        "played": "Listened for more than 5 seconds on their private listening page. Pressing play and stopping sooner is not a play.",
         "completed": "Really listened to almost all of it. Skipping ahead does not count.",
         "downloaded": "Downloaded the track through their private link.",
         "feedback": "Sent a rating or a comment.",
@@ -1896,7 +1897,7 @@
       "empty": "No activity for this contact yet.",
       "messageState": "Message status: {state}",
       "opened": "Opened the private link",
-      "played": "Started playing",
+      "played": "Played (listened for more than 5 seconds)",
       "listenDepth": "Heard {percent}% of the track",
       "listenedToEnd": "Listened to the end",
       "downloaded": "Downloaded the track",
@@ -1994,7 +1995,7 @@
       "feedbackBeforeDownload": "Ask for feedback before a download",
       "feedbackBeforeDownloadHint": "With downloads on, recipients rate the track and leave a comment before the file unlocks.",
       "playLimit": "Plays per recipient",
-      "playLimitHint": "Each visit that starts the track counts as one play. You can change it per recipient later.",
+      "playLimitHint": "Each visit where they listen for more than 5 seconds counts as one play. You can change it per recipient later.",
       "noPlayLimit": "No limit",
       "playLimitOption": "{count, plural, one {# play} other {# plays}}",
       "trackOrRelease": "Track or release",

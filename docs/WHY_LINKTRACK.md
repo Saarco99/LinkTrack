@@ -28,7 +28,7 @@ Every promo goes out **from your own email account**, one at a time, with a rand
 Each recipient gets their own private listening page. LinkTrack records, for that one person:
 
 - whether they opened it
-- whether they pressed play
+- whether they really played it (listened for more than 5 seconds)
 - how far into the track they got (25, 50, 75 %, the end)
 - downloads, if you allowed them
 - their feedback: a rating, a comment, and "I'll play it / Maybe / Not for me"

@@ -119,6 +119,7 @@ Replies and opt-outs are recorded separately (`reply`, `suppression`) and never 
 - **Sessions.** The page response includes a signed session id: an HMAC of `(link id, random id, issued at)` under an HKDF sub-key. The `listen_session` row is created on the first beacon that carries a valid signature, a visible tab and a user agent that is not a known bot. Link scanners that only `GET` the page leave no rows (ADR-0002).
 - **Events.** The page aggregates player events in the browser (the widget fires every ~19 ms) and sends batches with the session's cumulative listened time and crossed milestones, plus a final one through `navigator.sendBeacon` on `pagehide`. The server:
   - rejects impossible sequences (milestones without `play_start`, more listened time than wall-clock time since the session started),
+  - records `play_start` only once the session's accepted listened time on the track is more than 5 seconds (note of 2026-12-22 below),
   - inserts milestone events (duplicates removed by the unique index),
   - raises `listen_session.listened_ms` only upward, capped at the track duration plus 10 %,
   - updates the link aggregates in the same transaction.
@@ -205,3 +206,9 @@ Alternatives considered:
 - **Treat every campaign as a release of one track.** One code path, but it rewrites every existing row and puts a join between each link and its numbers.
 - **One link per track and recipient.** The old tables would do, but people would get up to 20 links and one play limit would become 20.
 - **Copy the track list into the campaign when it is sent.** Sent links would never change, but a fixed typo or a replaced track would not reach anyone.
+
+## Note of 2026-12-22: a play needs more than 5 seconds (migration `0048_play_needs_five_seconds`)
+
+The maintainer decided that, everywhere in LinkTrack, a listen is a play only after more than 5 seconds of real listening. The rule lives in one place, `src/server/domain/listening/play.ts`. Rather than a new column or a query-time filter on every count, `play_start` itself now means "a play": the page sends it once it has heard more than 5 seconds of the track, and `planBeacon` re-checks it against the listened time it accepted. Every count built on `play_start` or on the `plays` totals therefore follows the rule with no change of its own.
+
+A query-time rule over `listen_session.listened_ms` was considered and rejected: sessions are deleted by retention while the link totals stay, so older plays could not be recounted that way. Existing data is corrected once instead: the migration removes `play_start` events of visits with 5 seconds or less on that track, unless the visit reached a depth milestone, lowers `plays` on `listen_link` and `listen_link_track` by what it removed (never recounting, for the same retention reason), and clears those visits' heat-map parts. Listened time is left as it is.
