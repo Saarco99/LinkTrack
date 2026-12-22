@@ -4,11 +4,12 @@
 # Takes a backup, pulls, rebuilds, and restarts. Database changes are applied
 # by the migrate step before the app starts.
 set -euo pipefail
+# shellcheck source=scripts/server/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_root
 
 say "Backing up before the update"
-"$REPO_DIR/scripts/server/backup.sh"
+backup_now
 
 say "Getting the newest code"
 # The checkout belongs to the user who cloned it; pull as them.

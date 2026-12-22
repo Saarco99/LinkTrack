@@ -1,24 +1,49 @@
 #!/usr/bin/env bash
 # Puts a backup back: REPLACES the current database and uploads with it.
-#   sudo ./scripts/server/restore.sh                 # lists the backups
+#   sudo ./scripts/server/restore.sh                         # lists the backups on this server
 #   sudo ./scripts/server/restore.sh 2026-12-17T0330Z
+#   sudo ./scripts/server/restore.sh --cloud                 # lists the copies in Google Cloud
+#   sudo ./scripts/server/restore.sh --cloud 2026-12-17T0330Z
+#
+# A copy from Google Cloud is downloaded and decrypted (BACKUP_GCS_BUCKET and
+# BACKUP_GCS_PASSPHRASE in .env) into BACKUP_DIR/<date>-cloud first.
 #
 # The .env in use must hold the same ENCRYPTION_KEY as when the backup was
 # made (the backup folder keeps a copy in env.backup), or saved mailbox
-# passwords cannot be read and have to be entered again.
+# passwords cannot be read and have to be entered again. When they differ,
+# this asks whether to put the backup's key in .env.
 set -euo pipefail
+# shellcheck source=scripts/server/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+# shellcheck source=scripts/server/offsite.sh
+source "$(dirname "${BASH_SOURCE[0]}")/offsite.sh"
 require_root
 
-if [ $# -eq 0 ]; then
+if [ "${1:-}" = "--cloud" ]; then
+  offsite_enabled || fail "BACKUP_GCS_BUCKET is not set in .env (docs/DEPLOY.md, Off-site backups)"
+  if [ $# -eq 1 ]; then
+    echo "Copies in Google Cloud (gs://$(offsite_bucket)):"
+    offsite_list
+    echo
+    echo "Restore one with: sudo $0 --cloud <date>"
+    exit 0
+  fi
+  [[ "$2" =~ $OFFSITE_STAMP_RE ]] || fail "\"$2\" is not a backup date like 2026-12-17T0330Z"
+  name="$2-cloud"
+  say "Downloading and decrypting the copy from $2"
+  offsite_fetch "$2" "$BACKUP_DIR/$name"
+  echo "Saved in $BACKUP_DIR/$name"
+elif [ $# -eq 0 ]; then
   echo "Backups in $BACKUP_DIR:"
   ls -1 "$BACKUP_DIR" 2>/dev/null || echo "  (none)"
   echo
   echo "Restore one with: sudo $0 <name>"
+  offsite_enabled && echo "Copies in Google Cloud: sudo $0 --cloud"
   exit 0
+else
+  name="$1"
 fi
 
-name="$1"
 [[ "$name" =~ ^[0-9A-Za-z:.-]+$ ]] || fail "that is not a backup name"
 source_dir="$BACKUP_DIR/$name"
 [ -f "$source_dir/database.dump" ] || fail "no backup at $source_dir"
@@ -29,10 +54,14 @@ db_name="$(env_value POSTGRES_DB)"
 db_user="${db_user:-linktrack}"
 db_name="${db_name:-linktrack}"
 
-if [ -f "$source_dir/env.backup" ] &&
-  [ "$(grep -E '^ENCRYPTION_KEY=' "$source_dir/env.backup")" != "$(grep -E '^ENCRYPTION_KEY=' "$REPO_DIR/.env")" ]; then
+backup_key=""
+[ -f "$source_dir/env.backup" ] && backup_key="$(grep -E '^ENCRYPTION_KEY=' "$source_dir/env.backup" || true)"
+use_backup_key=no
+if [ -n "$backup_key" ] && [ "$backup_key" != "$(grep -E '^ENCRYPTION_KEY=' "$REPO_DIR/.env" || true)" ]; then
   echo "Warning: ENCRYPTION_KEY in .env differs from the one in this backup."
-  echo "Saved mailbox passwords will not open. The backup's .env is $source_dir/env.backup"
+  echo "With the current key, saved mailbox passwords will not open."
+  echo "On a new server, answer yes. The current .env is kept as .env.before-restore."
+  read -r -p "Put the backup's ENCRYPTION_KEY in .env? Type yes or no: " use_backup_key
 fi
 
 echo
@@ -42,7 +71,7 @@ read -r -p "Type RESTORE to continue: " answer
 [ "$answer" = "RESTORE" ] || fail "nothing changed"
 
 say "Taking a safety backup of the current state first"
-"$REPO_DIR/scripts/server/backup.sh"
+backup_now
 
 say "Stopping the app"
 compose stop web worker
@@ -54,6 +83,14 @@ compose exec -T postgres pg_restore -U "$db_user" -d "$db_name" --clean --if-exi
 say "Restoring uploads"
 docker run --rm -i -v "$UPLOADS_VOLUME:/data" alpine:3 \
   sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' <"$source_dir/uploads.tar.gz"
+
+if [ "$use_backup_key" = "yes" ]; then
+  say "Putting the backup's ENCRYPTION_KEY in .env"
+  cp -p "$REPO_DIR/.env" "$REPO_DIR/.env.before-restore"
+  # Written in place, so .env keeps its owner and permissions.
+  updated="$(awk -v line="$backup_key" '/^ENCRYPTION_KEY=/ { print line; next } { print }' "$REPO_DIR/.env")"
+  printf '%s\n' "$updated" >"$REPO_DIR/.env"
+fi
 
 say "Starting the app (newer database changes are applied on start)"
 compose up -d

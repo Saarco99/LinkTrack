@@ -1,8 +1,12 @@
+# shellcheck shell=bash
 # Shared by the server scripts. Sourced, not run.
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/linktrack}"
+# Where backup.sh notes when the last backup finished, for the admin health screen.
+STATUS_DIR="${STATUS_DIR:-/var/lib/linktrack}"
 # docker-compose.yml names the project "linktrack", so its volumes are named:
+# shellcheck disable=SC2034 # used by the scripts that source this file
 UPLOADS_VOLUME="linktrack_uploads"
 
 say() { printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
@@ -12,7 +16,7 @@ fail() {
 }
 
 require_root() {
-  [ "$(id -u)" -eq 0 ] || fail "run this with sudo, for example: sudo $0 $*"
+  [ "$(id -u)" -eq 0 ] || fail "run this with sudo, for example: sudo $0"
 }
 
 # Every docker compose call goes through here, so the server override and
@@ -32,6 +36,22 @@ env_value() {
   # awk, not grep: a missing key must give "" and not fail under pipefail.
   awk -v key="$key" 'index($0, key "=") == 1 { value = substr($0, length(key) + 2) } END { print value }' \
     "$REPO_DIR/.env" | sed -e 's/^"//' -e 's/"$//'
+}
+
+# backup.sh exits with this when the backup is saved on this server but its
+# copy to Google Cloud failed.
+BACKUP_OFFSITE_FAILED=3
+
+# Runs backup.sh before an update or a restore. A backup that is saved here
+# but not copied off-site does not stop them.
+backup_now() {
+  local status=0
+  "$REPO_DIR/scripts/server/backup.sh" || status=$?
+  if [ "$status" -eq "$BACKUP_OFFSITE_FAILED" ]; then
+    echo "Going on: the backup is saved on this server."
+    return 0
+  fi
+  return "$status"
 }
 
 # Frees what the server piles up: build leftovers from updates, old system

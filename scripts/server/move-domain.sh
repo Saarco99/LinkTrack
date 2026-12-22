@@ -4,6 +4,7 @@
 # Point the new name's DNS A record at this server first, and keep the old
 # name pointing here too: links that were already sent use it.
 set -euo pipefail
+# shellcheck source=scripts/server/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 new="${1:-}"

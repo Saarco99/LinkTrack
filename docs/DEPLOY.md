@@ -300,14 +300,8 @@ Every night the server saves the database and uploaded audio to
 logs above 200 MB and rotated log files older than a week. `update.sh` does the
 same after each update, and each container keeps at most 30 MB of logs.
 
-A backup on the same VM does not survive losing the VM. To copy each backup
-to Google Cloud Storage as well:
-
-1. Create a bucket: **Cloud Storage → Buckets → Create**, same region as the
-   VM, access **not public**.
-2. Give the VM access: stop the VM, **Edit → Access scopes → Set access for
-   each API → Storage: Read Write**, start it again.
-3. Add `BACKUP_GCS_BUCKET=your-bucket-name` to `.env`.
+A backup on the same VM does not survive losing the VM. To keep a copy
+somewhere else too, see [Off-site backups](#off-site-backups-google-cloud).
 
 Commands:
 
@@ -320,6 +314,126 @@ sudo ./scripts/server/restore.sh 2026-12-17T0330Z  # put one back (asks you to t
 
 Restore replaces everything with the backup, after first taking a safety
 backup of the current state.
+
+### Off-site backups (Google Cloud)
+
+Each night's backup can also go to a Google Cloud Storage bucket, so losing
+the VM does not lose your data. The copy is **encrypted on the server** with a
+passphrase only you have, so Google, or anyone who gets into the bucket, cannot
+read it. Copies are kept 30 days (`BACKUP_GCS_KEEP_DAYS`), then removed.
+
+> **Keep the passphrase in your password manager.** Without it, nobody can open
+> the copies, not you and not us. It is in the server's `.env`, which is gone
+> with a lost VM.
+
+**1. Open Cloud Shell.** In the Google Cloud console, press the **>_** icon at
+the top right. Fill in your VM's name, its zone (the **Zone** column under
+**Compute Engine → VM instances**) and a bucket name of your own (lowercase,
+unique in all of Google Cloud, for example `yourname-linktrack-backups`):
+
+```bash
+VM=linktrack
+ZONE=europe-west1-b
+BUCKET=yourname-linktrack-backups
+```
+
+**2. Create the bucket**, in the VM's region and never public:
+
+```bash
+gcloud storage buckets create gs://$BUCKET --location=${ZONE%-*} --uniform-bucket-level-access --public-access-prevention
+```
+
+(Or in the console: **Cloud Storage → Buckets → Create**, type the name,
+**Region** = the VM's region, keep **Enforce public access prevention**
+ticked, **Create**.)
+
+**3. Let the VM use this bucket, and only this one:**
+
+```bash
+SA=$(gcloud compute instances describe $VM --zone=$ZONE --format='value(serviceAccounts[0].email)')
+echo $SA
+gcloud storage buckets add-iam-policy-binding gs://$BUCKET --member=serviceAccount:$SA --role=roles/storage.objectAdmin
+```
+
+If `echo $SA` prints nothing, the VM has no service account: use
+`SA=$(gcloud iam service-accounts list --filter='displayName:Compute Engine default' --format='value(email)')`
+and run the last line, then use step 4 as written.
+
+**4. Allow the VM to write to Cloud Storage.** A VM made with the default
+settings may only *read* Cloud Storage, and changing that needs the VM stopped
+for a minute or two, so LinkTrack is offline meanwhile. First check that the
+VM's IP is static (section 1): an IP that is not static changes when the VM
+stops, and your web address stops working until you update its DNS.
+
+```bash
+gcloud compute instances stop $VM --zone=$ZONE
+gcloud compute instances set-service-account $VM --zone=$ZONE --service-account=$SA --scopes=default,storage-rw
+gcloud compute instances start $VM --zone=$ZONE
+```
+
+(Or in the console: open the VM, **Stop**, **Edit**, under **Access scopes**
+choose **Set access for each API**, set **Storage** to **Read Write**, **Save**,
+**Start**.) LinkTrack starts again by itself with the VM.
+
+**5. Turn it on, on the server.** Click **SSH** next to the VM and run, with
+your bucket name in the second line:
+
+```bash
+cd ~/LinkTrack
+sudo apt-get install -y gnupg
+sudo sed -i '/^#* *BACKUP_GCS_/d' .env
+echo "BACKUP_GCS_BUCKET=yourname-linktrack-backups" | sudo tee -a .env
+echo "BACKUP_GCS_PASSPHRASE=$(openssl rand -base64 33)" | sudo tee -a .env >/dev/null
+sudo grep '^BACKUP_GCS_PASSPHRASE=' .env
+```
+
+The last line shows the passphrase: **save it in your password manager now.**
+The `sed` line removes earlier `BACKUP_GCS_` lines, so the steps can be run
+again. Never change the passphrase later: copies made before would need the old one.
+
+**6. Try it:**
+
+```bash
+sudo ./scripts/server/backup.sh
+```
+
+Near the end it says `Uploaded gs://… (… bytes, encrypted)`. In the console,
+**Cloud Storage → Buckets → your bucket** now shows a file
+`linktrack-backup-<date>.tar.gpg`. From now on every nightly backup does the
+same. If you set `BACKUP_GCS_BUCKET` with an older LinkTrack, the bucket also
+has folders named by date: those copies are **not encrypted** and are not
+removed by themselves, so delete them there.
+
+If a copy fails (for example the VM lost access to the bucket), the backup is
+still saved on the server and the backup's last lines say what went wrong.
+The backup then does not count as done, so a few hours later you get the
+"nightly backup is missing" alert email (see [Email alerts](#email-alerts)).
+
+#### Restoring from Google Cloud
+
+```bash
+sudo ./scripts/server/restore.sh --cloud                   # list the copies
+sudo ./scripts/server/restore.sh --cloud 2026-12-17T0330Z  # download, decrypt, put back
+```
+
+It asks you to type RESTORE, like a normal restore.
+
+**The VM is gone?** Make a new one (sections 1 to 3), then steps 3 and 4 above
+with the new VM's name (the bucket exists already). On the new server, add the
+two lines from step 5 to `.env`, but with the passphrase **from your password
+manager** instead of a new one:
+
+```bash
+cd ~/LinkTrack
+echo "BACKUP_GCS_BUCKET=yourname-linktrack-backups" | sudo tee -a .env
+echo "BACKUP_GCS_PASSPHRASE=paste-it-here" | sudo tee -a .env >/dev/null
+sudo ./scripts/server/restore.sh --cloud
+sudo ./scripts/server/restore.sh --cloud <the newest date>
+```
+
+When it asks whether to put the backup's `ENCRYPTION_KEY` in `.env`, answer
+**yes**: saved mailbox passwords only open with that key. The new server's own
+`.env` is kept as `.env.before-restore`.
 
 ## Updating
 
@@ -371,7 +485,9 @@ and run the command from the email. If that does not help:
 
 - **The nightly backup is missing:** read the last lines of
   `sudo ./scripts/server/backup.sh`. "No space left on device" means the disk is
-  full, see below.
+  full, see below. "Copying it to Google Cloud failed" means the backup is on
+  the server but not in the bucket: the red error line above it says why, and
+  [Off-site backups](#off-site-backups-google-cloud) has the steps to check.
 - **The disk is almost full:** make it bigger. In Google Cloud, open **Compute
   Engine → Disks**, choose the disk, **Edit**, type a larger size and save. Then
   restart the VM. A disk can grow but never shrink, and 10 GB more costs about $1

@@ -124,6 +124,9 @@ pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist
 docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
 sudo ./scripts/server/install.sh                # public Ubuntu/Debian server: Docker, HTTPS (Caddy), nightly backups (docs/DEPLOY.md)
 sudo ./scripts/server/backup.sh                 # back up the server's database and uploads now (restore.sh, update.sh alongside)
+                                               # (with BACKUP_GCS_BUCKET and BACKUP_GCS_PASSPHRASE in .env, also an encrypted copy to Google Cloud)
+sudo ./scripts/server/restore.sh --cloud [date] # list the off-site copies, or download, decrypt and restore one
+bash tests/server/offsite.test.sh              # off-site backup checks with fake docker and gcloud (Linux with gpg; CI also runs shellcheck -x)
 sudo ./scripts/server/move-domain.sh <address>  # move a running server to a new web address; links already sent keep working
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack

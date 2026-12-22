@@ -5,6 +5,7 @@
 # Safe to run again: it keeps an existing .env and only adds what is missing.
 # docs/DEPLOY.md walks through the whole setup.
 set -euo pipefail
+# shellcheck source=scripts/server/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_root
 
@@ -31,6 +32,13 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
   apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 fi
 systemctl enable --now docker >/dev/null
+
+# gpg encrypts the off-site backup copies. Most images already have it.
+if ! command -v gpg >/dev/null; then
+  say "Installing gpg (for encrypted off-site backups)"
+  { apt-get update -q && apt-get install -y -q gnupg; } ||
+    echo "Warning: could not install gpg. Off-site backups need it: sudo apt-get install -y gnupg"
+fi
 
 # --- Memory -----------------------------------------------------------------
 # Building the app needs about 3 GB of memory. Small VMs get a swap file so
@@ -98,9 +106,12 @@ LOG_LEVEL=info
 NEXT_TELEMETRY_DISABLED=1
 
 # Nightly backups (scripts/server/backup.sh): days to keep on this server,
-# and an optional Google Cloud Storage bucket to copy them to.
+# and an optional Google Cloud Storage bucket to copy them to, encrypted with
+# the passphrase (docs/DEPLOY.md, Off-site backups).
 BACKUP_KEEP_DAYS=3
 # BACKUP_GCS_BUCKET=my-linktrack-backups
+# BACKUP_GCS_PASSPHRASE=
+# BACKUP_GCS_KEEP_DAYS=30
 
 # The instance mailer for account emails (see .env.example), for example a
 # dedicated Gmail account with an app password:
