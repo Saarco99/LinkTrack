@@ -347,6 +347,8 @@ Bug fixes, features and ideas are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 Please report security problems privately, never in a public issue. See [SECURITY.md](SECURITY.md).
 
+Need help? [SUPPORT.md](SUPPORT.md) says where to ask what.
+
 ## License
 
 LinkTrack is fair source under the [Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2). You may use, change and run it for your own use and contribute to it, but not offer it to others as a competing service. Each version becomes Apache-2.0 two years after its release.

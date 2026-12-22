@@ -87,6 +87,13 @@ New dependencies need a reason in the PR description. Prefer well-maintained, pe
 - Add a line to `CHANGELOG.md` under **Unreleased** for user-visible changes.
 - PRs are squash-merged with a Conventional Commit title.
 
+## Releases
+
+- Every change adds a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md), in the same pull request.
+- The maintainer cuts a release: the `Unreleased` section becomes the new version with its date, and the commit gets a tag such as `v1.2.0`.
+- Versions follow [Semantic Versioning](https://semver.org): a change that self-hosters must act on (a breaking change) raises the first number, a new feature the second, a fix the third.
+- Each release on GitHub carries the changelog section as its notes.
+
 ## License and sign-off
 
 LinkTrack is licensed under the [Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2). Contributions are accepted under the project licence, and they may be used in the hosted service at linktrack.app, including its paid plans.

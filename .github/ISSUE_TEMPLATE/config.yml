@@ -1,2 +1,12 @@
 # Security issues go through a private advisory (see SECURITY.md), never an issue.
 blank_issues_enabled: false
+contact_links:
+  - name: Help with linktrack.app (account, plan, payment)
+    url: mailto:support@linktrack.app
+    about: Write to support for anything about your account on linktrack.app.
+  - name: Report a security problem
+    url: https://github.com/Saarco99/LinkTrack/security/advisories/new
+    about: Report it privately, never in a public issue.
+  - name: How to get help
+    url: https://github.com/Saarco99/LinkTrack/blob/main/SUPPORT.md
+    about: Where to ask what, in one page.
