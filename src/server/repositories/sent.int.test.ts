@@ -369,7 +369,7 @@ describe("sent repository", () => {
     const tree = await createFullTree(workspaceId);
     const timeline = await getContactTimeline(workspaceId, tree.contactId);
     expect(timeline.map((item) => item.kind).sort()).toEqual(
-      ["replied", "feedback", "opened", "message_state"].sort(),
+      ["replied", "feedback", "opened", "release_link", "message_state"].sort(),
     );
     expect(timeline.find((item) => item.kind === "replied")).toMatchObject({
       kind: "replied",

@@ -39,6 +39,7 @@ import {
   messageTemplate,
   messageTransition,
   release,
+  releaseClick,
   releaseTrack,
   reply,
   session,
@@ -52,6 +53,7 @@ import {
   track,
   trackAsset,
   trackAudio,
+  trackReleaseLink,
   trackReportLink,
   user,
   watermarkKey,
@@ -337,6 +339,16 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(listenLinkTrack)
     .values({ workspaceId, listenLinkId: linkId, trackId, plays: 1 });
+  await database
+    .insert(trackReleaseLink)
+    .values({ workspaceId, trackId, position: 1, url: "https://example.com/night-drive" });
+  await database.insert(releaseClick).values({
+    workspaceId,
+    listenLinkId: linkId,
+    listenSessionId: sessionId,
+    trackId,
+    store: "Listen",
+  });
   await database
     .insert(feedback)
     .values({ workspaceId, listenLinkId: linkId, rating: 5, favoriteTrackId: trackId });
