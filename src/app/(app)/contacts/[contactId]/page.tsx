@@ -18,11 +18,27 @@ import {
   type ContactTimelineEntry,
 } from "@/server/repositories/contact-timeline";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
+import {
+  getCatalogTimeline,
+  type CatalogTimelineEntry,
+} from "@/server/repositories/catalog-results";
+import { lowestPlanWith } from "@/server/domain/plans";
+import { catalogStatusOf } from "@/server/services/catalog";
+import { planNames } from "@/server/services/plan-names";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
-import { eraseContactAction, setContactArchivedAction, updateContactAction } from "../actions";
+import {
+  copyCatalogLinkAction,
+  eraseContactAction,
+  newCatalogLinkAction,
+  setCatalogEndAction,
+  setCatalogTurnedOffAction,
+  setContactArchivedAction,
+  updateContactAction,
+} from "../actions";
 import { ContactForm, type ContactFormValues } from "../contact-form";
 import { contactFormOptions } from "../form-options";
 import { SampleBadge } from "../../sample-data/sample-badge";
+import { CatalogBox } from "./catalog-box";
 import { EraseContactForm } from "./erase-contact-form";
 
 export default async function ContactPage({
@@ -70,10 +86,11 @@ async function ContactDetail({
     getFormatter(),
   ]);
   if (!z.uuid().safeParse(contactId).success) notFound();
-  const [contact, warmth, timeline] = await Promise.all([
+  const [contact, warmth, timeline, catalogTimeline] = await Promise.all([
     getContact(membership.workspaceId, contactId),
     contactWarmth(membership.workspaceId, [contactId]),
     getContactTimeline(membership.workspaceId, contactId),
+    getCatalogTimeline(membership.workspaceId, contactId),
   ]);
   if (!contact) notFound();
   const archived = contact.archivedAt !== null;
@@ -129,7 +146,10 @@ async function ContactDetail({
         </Alert>
       ) : null}
       <ListeningSummary warmth={warmth.get(contact.id) ?? NO_WARMTH} />
-      <ContactTimeline items={timeline} />
+      {contact.isSample ? null : (
+        <ContactCatalog workspaceId={membership.workspaceId} contactId={contact.id} />
+      )}
+      <ContactTimeline items={timeline} catalogItems={catalogTimeline} />
       {contact.isSample ? null : (
         <ContactSoundCloudSignals
           scope={{ workspaceId: membership.workspaceId, sessionId, now }}
@@ -167,7 +187,63 @@ async function SampleContactNotice() {
   );
 }
 
-async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry[] }) {
+/** The person's catalog line, with what the artist can change for them. */
+async function ContactCatalog({
+  workspaceId,
+  contactId,
+}: {
+  workspaceId: string;
+  contactId: string;
+}) {
+  const [status, names, t, format] = await Promise.all([
+    catalogStatusOf(workspaceId, contactId),
+    planNames(),
+    getTranslations("contacts.catalog"),
+    getFormatter(),
+  ]);
+  if (!status) return null;
+  const date = status.endsAt ? format.dateTime(status.endsAt, { dateStyle: "medium" }) : null;
+  const reason = status.closedReason;
+  return (
+    <CatalogBox
+      planName={status.planIncludes ? null : names[lowestPlanWith("catalog")]}
+      status={{
+        inEmails: status.inEmails,
+        open: reason === null,
+        closedText:
+          reason === null
+            ? null
+            : reason === "ended"
+              ? t("closed.ended", { date: date ?? "" })
+              : t(`closed.${reason}`),
+        turnedOff: status.turnedOff,
+      }}
+      endedOn={reason === null && date ? t("endsOn", { date }) : null}
+      endsOnValue={status.endsAt ? status.endsAt.toISOString().slice(0, 10) : ""}
+      turnOff={setCatalogTurnedOffAction.bind(null, contactId, true)}
+      turnOn={setCatalogTurnedOffAction.bind(null, contactId, false)}
+      saveEnd={setCatalogEndAction.bind(null, contactId)}
+      copyLink={copyCatalogLinkAction.bind(null, contactId)}
+      newLink={newCatalogLinkAction.bind(null, contactId)}
+    />
+  );
+}
+
+type ShownEntry =
+  | { source: "campaign"; entry: ContactTimelineEntry }
+  | { source: "catalog"; entry: CatalogTimelineEntry };
+
+async function ContactTimeline({
+  items: campaignItems,
+  catalogItems,
+}: {
+  items: readonly ContactTimelineEntry[];
+  catalogItems: readonly CatalogTimelineEntry[];
+}) {
+  const items: ShownEntry[] = [
+    ...campaignItems.map((entry) => ({ source: "campaign" as const, entry })),
+    ...catalogItems.map((entry) => ({ source: "catalog" as const, entry })),
+  ].sort((a, b) => b.entry.happenedAt.getTime() - a.entry.happenedAt.getTime());
   const [t, tStates, tChannels, tBounces, format] = await Promise.all([
     getTranslations("contacts.timeline"),
     getTranslations("campaigns.states"),
@@ -175,6 +251,20 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
     getTranslations("bounces.short"),
     getFormatter(),
   ]);
+  const catalogLabel = (item: CatalogTimelineEntry): string => {
+    switch (item.kind) {
+      case "opened":
+      case "played":
+      case "downloaded":
+        return t(`catalog.${item.kind}`);
+      case "listen_depth":
+        return item.depthPercent === 100
+          ? t("catalog.listenedToEnd")
+          : t("catalog.listenDepth", { percent: item.depthPercent });
+      case "answered":
+        return t(`catalog.answered.${item.willPlay}`);
+    }
+  };
   const timelineLabel = (item: ContactTimelineEntry): string => {
     switch (item.kind) {
       case "message_state":
@@ -198,6 +288,48 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
           : t("feedbackWithRating", { rating: item.rating });
     }
   };
+  const campaignEntry = (item: ContactTimelineEntry) => (
+    <li
+      key={item.id}
+      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
+    >
+      <div className="min-w-0 flex-1">
+        <p className={item.kind === "bounced" ? "font-medium text-destructive" : "font-medium"}>
+          {timelineLabel(item)}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {item.campaignName} · {item.trackTitle}
+          {item.releaseTrackTitle ? `: ${item.releaseTrackTitle}` : ""} · {tChannels(item.channel)}
+        </p>
+        {item.kind === "feedback" && item.comment ? (
+          <blockquote className="mt-1 text-sm text-muted-foreground">“{item.comment}”</blockquote>
+        ) : null}
+        {item.kind === "feedback" && item.favoriteTitle ? (
+          <p className="text-sm text-muted-foreground">
+            {t("favorite", { track: item.favoriteTitle })}
+          </p>
+        ) : null}
+        {item.kind !== "feedback" ? null : item.trackAnswers.length > 0 ? (
+          <ul className="text-sm text-muted-foreground">
+            {item.trackAnswers.map((answer, index) => (
+              <li key={index}>{t(`trackWillPlay.${answer.willPlay}`, { track: answer.title })}</li>
+            ))}
+          </ul>
+        ) : item.willPlay ? (
+          <p className="text-sm text-muted-foreground">{t(`willPlay.${item.willPlay}`)}</p>
+        ) : null}
+        {item.kind === "replied" && item.snippet ? (
+          <blockquote className="mt-1 text-sm text-muted-foreground">“{item.snippet}”</blockquote>
+        ) : null}
+      </div>
+      <time className="text-xs text-muted-foreground">
+        {format.dateTime(item.happenedAt, {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })}
+      </time>
+    </li>
+  );
   return (
     <section aria-labelledby="contact-timeline-heading" className="flex flex-col gap-3">
       <h2 id="contact-timeline-heading" className="font-pixel text-xl">
@@ -207,59 +339,30 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
         <ol className="flex flex-col divide-y divide-border pixel-box border bg-card px-4">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
-            >
-              <div className="min-w-0 flex-1">
-                <p
-                  className={
-                    item.kind === "bounced" ? "font-medium text-destructive" : "font-medium"
-                  }
-                >
-                  {timelineLabel(item)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {item.campaignName} · {item.trackTitle}
-                  {item.releaseTrackTitle ? `: ${item.releaseTrackTitle}` : ""} ·{" "}
-                  {tChannels(item.channel)}
-                </p>
-                {item.kind === "feedback" && item.comment ? (
-                  <blockquote className="mt-1 text-sm text-muted-foreground">
-                    “{item.comment}”
-                  </blockquote>
-                ) : null}
-                {item.kind === "feedback" && item.favoriteTitle ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t("favorite", { track: item.favoriteTitle })}
+          {items.map((shown) =>
+            shown.source === "catalog" ? (
+              <li
+                key={shown.entry.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{catalogLabel(shown.entry)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("catalog.source")}
+                    {shown.entry.trackName ? ` · ${shown.entry.trackName}` : ""}
                   </p>
-                ) : null}
-                {item.kind !== "feedback" ? null : item.trackAnswers.length > 0 ? (
-                  <ul className="text-sm text-muted-foreground">
-                    {item.trackAnswers.map((answer, index) => (
-                      <li key={index}>
-                        {t(`trackWillPlay.${answer.willPlay}`, { track: answer.title })}
-                      </li>
-                    ))}
-                  </ul>
-                ) : item.willPlay ? (
-                  <p className="text-sm text-muted-foreground">{t(`willPlay.${item.willPlay}`)}</p>
-                ) : null}
-                {item.kind === "replied" && item.snippet ? (
-                  <blockquote className="mt-1 text-sm text-muted-foreground">
-                    “{item.snippet}”
-                  </blockquote>
-                ) : null}
-              </div>
-              <time className="text-xs text-muted-foreground">
-                {format.dateTime(item.happenedAt, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </time>
-            </li>
-          ))}
+                </div>
+                <time className="text-xs text-muted-foreground">
+                  {format.dateTime(shown.entry.happenedAt, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+              </li>
+            ) : (
+              campaignEntry(shown.entry)
+            ),
+          )}
         </ol>
       )}
     </section>

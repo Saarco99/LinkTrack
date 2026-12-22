@@ -23,6 +23,14 @@ import {
   updateContact,
   type ContactSaveResult,
 } from "@/server/repositories/contacts";
+import {
+  catalogStatusOf,
+  copyCatalogLink,
+  newCatalogLink,
+  setCatalogEnd,
+  setCatalogTurnedOff,
+  type CopyCatalogLinkResult,
+} from "@/server/services/catalog";
 import { importContacts, previewContactImport } from "@/server/services/contact-import";
 import { mergeContacts } from "@/server/services/contact-merge";
 import { expandSoundCloudLink, lookupSoundCloudProfile } from "@/server/services/soundcloud";
@@ -214,5 +222,51 @@ export async function dismissDuplicateAction(first: string, second: string): Pro
   const { membership } = await requireMember();
   if (!idSchema.safeParse(first).success || !idSchema.safeParse(second).success) return;
   await dismissDuplicatePair(membership.workspaceId, first, second);
+  refresh();
+}
+
+/** The contact is the workspace's: the catalog rows are made for it on demand. */
+async function catalogContact(
+  contactId: unknown,
+): Promise<{ workspaceId: string; contactId: string } | null> {
+  const { membership } = await requireMember();
+  const parsed = idSchema.safeParse(contactId);
+  if (!parsed.success) return null;
+  const status = await catalogStatusOf(membership.workspaceId, parsed.data);
+  return status && { workspaceId: membership.workspaceId, contactId: parsed.data };
+}
+
+/** "Turn off for this person" and back on. Open to every plan: it only closes a page. */
+export async function setCatalogTurnedOffAction(contactId: string, off: boolean): Promise<void> {
+  const found = await catalogContact(contactId);
+  if (!found || typeof off !== "boolean") return;
+  await setCatalogTurnedOff(found.workspaceId, found.contactId, off);
+  refresh();
+}
+
+const endDateSchema = z.union([z.literal(""), z.iso.date()]);
+
+/** The last day their page opens, or none. The page closes at the end of that day (UTC). */
+export async function setCatalogEndAction(contactId: string, formData: FormData): Promise<void> {
+  const found = await catalogContact(contactId);
+  const parsed = endDateSchema.safeParse(formData.get("endsOn"));
+  if (!found || !parsed.success) return;
+  const endsAt = parsed.data === "" ? null : new Date(`${parsed.data}T23:59:59.999Z`);
+  await setCatalogEnd(found.workspaceId, found.contactId, endsAt);
+  refresh();
+}
+
+/** The person's catalog address, for the artist to send by hand. Never logged. */
+export async function copyCatalogLinkAction(contactId: string): Promise<CopyCatalogLinkResult> {
+  const found = await catalogContact(contactId);
+  if (!found) return { ok: false, error: "not_found" };
+  return copyCatalogLink(found.workspaceId, found.contactId);
+}
+
+/** Closes the old address for good; the next message or copy makes a new one. */
+export async function newCatalogLinkAction(contactId: string): Promise<void> {
+  const found = await catalogContact(contactId);
+  if (!found) return;
+  await newCatalogLink(found.workspaceId, found.contactId);
   refresh();
 }

@@ -1,0 +1,117 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
+import { buttonVariants } from "@/components/ui/button";
+import { requireMember } from "@/server/auth/session";
+import { catalogTrackTotals, type CatalogPersonTrack } from "@/server/domain/catalog-results";
+import { listCatalogPersonTracks } from "@/server/repositories/catalog-results";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("catalog.results");
+  return { title: t("title") };
+}
+
+export default async function CatalogResultsPage() {
+  const t = await getTranslations();
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link
+          href="/tracks/catalog"
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← {t("catalog.results.back")}
+        </Link>
+        <PageTitle tagline="catalog">{t("catalog.results.title")}</PageTitle>
+      </div>
+      <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
+        <Results />
+      </Suspense>
+    </>
+  );
+}
+
+/**
+ * Per track: how many people played it, how far, downloads and answers; then
+ * each person. Counted like listening pages: plays only from real playback.
+ */
+async function Results() {
+  const { membership } = await requireMember();
+  const [rows, t] = await Promise.all([
+    listCatalogPersonTracks(membership.workspaceId),
+    getTranslations("catalog.results"),
+  ]);
+  if (rows.length === 0) return <p className="text-muted-foreground">{t("empty")}</p>;
+  const totals = catalogTrackTotals(rows);
+  const people = new Map<string, { name: string; rows: CatalogPersonTrack[] }>();
+  for (const row of rows) {
+    const person = people.get(row.contactId) ?? { name: row.name, rows: [] };
+    person.rows.push(row);
+    people.set(row.contactId, person);
+  }
+  return (
+    <div className="flex max-w-3xl flex-col gap-8">
+      <a
+        href="/api/catalog/export"
+        className={buttonVariants({ variant: "outline", className: "self-start" })}
+      >
+        {t("export")}
+      </a>
+      <section aria-labelledby="catalog-tracks-heading" className="flex flex-col gap-3">
+        <h2 id="catalog-tracks-heading" className="font-pixel text-xl">
+          {t("tracksHeading")}
+        </h2>
+        <ul className="flex flex-col divide-y divide-border pixel-box border bg-card px-4">
+          {totals.map((total) => (
+            <li key={total.trackId} className="flex flex-col gap-1 py-3">
+              <p className="font-medium break-words">{total.trackName}</p>
+              <p className="text-sm text-muted-foreground">
+                {[
+                  t("listeners", { count: total.listeners }),
+                  t("plays", { count: total.plays }),
+                  total.averageDepthPercent === null
+                    ? null
+                    : t("depth", { percent: total.averageDepthPercent }),
+                  t("downloads", { count: total.downloads }),
+                ]
+                  .filter((part) => part !== null)
+                  .join(" · ")}
+              </p>
+              <p className="text-sm text-muted-foreground">{t("answers", total.answers)}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-labelledby="catalog-people-heading" className="flex flex-col gap-3">
+        <h2 id="catalog-people-heading" className="font-pixel text-xl">
+          {t("peopleHeading")}
+        </h2>
+        <ul className="flex flex-col divide-y divide-border pixel-box border bg-card px-4">
+          {[...people].map(([contactId, person]) => (
+            <li key={contactId} className="flex flex-col gap-1 py-3">
+              <Link href={`/contacts/${contactId}`} className="font-medium hover:underline">
+                {person.name}
+              </Link>
+              <ul className="text-sm text-muted-foreground">
+                {person.rows.map((row) => (
+                  <li key={row.trackId}>
+                    {t("personTrack", {
+                      track: row.trackName,
+                      plays: row.plays,
+                      depth: row.maxDepthPercent,
+                      downloads: row.downloads,
+                    })}
+                    {row.willPlay ? ` · ${t(`willPlay.${row.willPlay}`)}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

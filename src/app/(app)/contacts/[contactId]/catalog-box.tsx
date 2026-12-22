@@ -1,0 +1,127 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { CopyCatalogLinkResult } from "@/server/services/catalog";
+
+/**
+ * One person's catalog: whether it goes to them, turning it off, an end
+ * date, and their link to send by hand.
+ */
+export function CatalogBox({
+  planName,
+  status,
+  endedOn,
+  endsOnValue,
+  turnOff,
+  turnOn,
+  saveEnd,
+  copyLink,
+  newLink,
+}: {
+  /** Null while the plan includes the catalog. */
+  planName: string | null;
+  status: { inEmails: boolean; open: boolean; closedText: string | null; turnedOff: boolean };
+  endedOn: string | null;
+  /** The saved last day, as YYYY-MM-DD. */
+  endsOnValue: string;
+  turnOff: () => Promise<void>;
+  turnOn: () => Promise<void>;
+  saveEnd: (formData: FormData) => Promise<void>;
+  copyLink: () => Promise<CopyCatalogLinkResult>;
+  newLink: () => Promise<void>;
+}) {
+  const t = useTranslations("contacts.catalog");
+  const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  if (planName !== null) {
+    return (
+      <Section>
+        <p className="text-sm text-muted-foreground">{t("noPlan", { plan: planName })}</p>
+      </Section>
+    );
+  }
+
+  const copy = () =>
+    startTransition(async () => {
+      const result = await copyLink();
+      if (!result.ok) return setCopied("failed");
+      try {
+        await navigator.clipboard.writeText(result.url);
+        setCopied("copied");
+      } catch {
+        setCopied("failed");
+      }
+    });
+
+  return (
+    <Section>
+      <div className="flex flex-col gap-1 text-sm">
+        <p>{status.open ? t("open") : status.closedText}</p>
+        {endedOn ? <p className="text-muted-foreground">{endedOn}</p> : null}
+        <p className="text-muted-foreground">
+          {status.inEmails ? t("inEmails") : t("notInEmails")}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <form action={status.turnedOff ? turnOn : turnOff}>
+          <Button type="submit" variant="outline">
+            {status.turnedOff ? t("turnOn") : t("turnOff")}
+          </Button>
+        </form>
+        {status.open ? (
+          <Button type="button" variant="outline" pending={pending} onClick={copy}>
+            {t("copy")}
+          </Button>
+        ) : null}
+        <p role="status" className="text-sm text-muted-foreground empty:hidden">
+          {copied === "copied" ? t("copied") : copied === "failed" ? t("copyFailed") : null}
+        </p>
+      </div>
+      <form action={saveEnd} className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="catalog-ends-on">{t("endLabel")}</Label>
+          <Input
+            id="catalog-ends-on"
+            name="endsOn"
+            type="date"
+            defaultValue={endsOnValue}
+            className="w-auto"
+          />
+        </div>
+        <Button type="submit" variant="secondary">
+          {t("saveEnd")}
+        </Button>
+      </form>
+      <form action={newLink} className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="ghost">
+          {t("newLink")}
+        </Button>
+        <p className="text-xs text-muted-foreground">{t("newLinkHint")}</p>
+      </form>
+      <Link
+        href="/tracks/catalog"
+        className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        {t("edit")}
+      </Link>
+    </Section>
+  );
+}
+
+function Section({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("contacts.catalog");
+  return (
+    <section aria-labelledby="contact-catalog-heading" className="flex flex-col gap-3">
+      <h2 id="contact-catalog-heading" className="font-pixel text-xl">
+        {t("heading")}
+      </h2>
+      <div className="flex flex-col gap-4 pixel-box border bg-card p-4">{children}</div>
+    </section>
+  );
+}

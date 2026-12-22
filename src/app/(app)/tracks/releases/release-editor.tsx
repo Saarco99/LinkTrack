@@ -27,9 +27,9 @@ export interface EditorTrack {
 }
 
 /** Bigger on a phone, for a thumb. */
-const BUTTON_SIZE = "size-10 sm:size-8";
+export const BUTTON_SIZE = "size-10 sm:size-8";
 
-type Direction = "up" | "down";
+export type Direction = "up" | "down";
 
 /**
  * The release's title and its tracks in playing order. Every track has up and
@@ -281,7 +281,7 @@ export function ReleaseEditor({
  * Stays focusable at the end of the list (aria-disabled), so a keyboard user
  * who moved a track all the way up does not lose their place.
  */
-function MoveButton({
+export function MoveButton({
   direction,
   trackId,
   label,

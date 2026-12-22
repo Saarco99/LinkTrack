@@ -9,6 +9,7 @@ import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { catalogLink, catalogLinkTrack, catalogTrack } from "@/server/db/schema";
 import type { CatalogDownload } from "@/server/domain/catalog";
+import { getCatalogTimeline, listCatalogPersonTracks } from "@/server/repositories/catalog-results";
 import { ensureDownloadMark, findMarkMatches } from "@/server/repositories/download-marks";
 import { catalogLinkForDelivery, saveCatalogSettings } from "./catalog";
 import {
@@ -254,5 +255,53 @@ describe("catalog audio", () => {
       () => Promise.reject(new Error("no request expected")),
     );
     expect(response.status).toBe(404);
+  });
+});
+
+describe("the artist's catalog results", () => {
+  it("shows what the person played, how far, and what they answered", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    // Half of the fixture's 300-second track, within the time since the page opened.
+    await page.send(
+      {
+        events: ["play_start", "progress_25", "progress_50"],
+        listenedMs: 150_000,
+        track: fixture.tracks[0],
+      },
+      170,
+    );
+    expect(
+      await submitCatalogAnswer({
+        token: fixture.token,
+        trackId: fixture.tracks[1],
+        willPlay: "yes",
+        signedSessionId: page.sid,
+        headers: browserHeaders(),
+        now: at(180),
+      }),
+    ).toEqual({ ok: true });
+
+    const rows = await listCatalogPersonTracks(fixture.workspaceId);
+    expect(
+      rows.map((row) => [row.trackId, row.name, row.plays, row.maxDepthPercent, row.willPlay]),
+    ).toEqual([
+      [fixture.tracks[0], "Avery Example", 1, 50, null],
+      [fixture.tracks[1], "Avery Example", 0, 0, "yes"],
+    ]);
+
+    const timeline = await getCatalogTimeline(fixture.workspaceId, fixture.contactId);
+    // One beacon carries the play and its depth, at the same moment.
+    expect(timeline.map((entry) => entry.kind)[0]).toBe("answered");
+    expect(
+      timeline
+        .map((entry) => entry.kind)
+        .slice(1, 4)
+        .sort(),
+    ).toEqual(["listen_depth", "listen_depth", "played"]);
+    expect(timeline.at(-1)?.kind).toBe("opened");
+    expect(timeline[0]).toMatchObject({ kind: "answered", willPlay: "yes" });
+    expect(await getCatalogTimeline(fixture.workspaceId, crypto.randomUUID())).toEqual([]);
   });
 });

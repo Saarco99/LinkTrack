@@ -30,6 +30,9 @@ export default async function TracksPage({ searchParams }: PageProps<"/tracks">)
           <Link href="/tracks/releases" className={buttonVariants({ variant: "outline" })}>
             {t("tracks.allReleases")}
           </Link>
+          <Link href="/tracks/catalog" className={buttonVariants({ variant: "outline" })}>
+            {t("tracks.catalog")}
+          </Link>
           <Link href="/tracks/new" className={buttonVariants()}>
             {t("tracks.new")}
           </Link>

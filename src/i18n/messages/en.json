@@ -1919,6 +1919,19 @@
         "yes": "They will play {track}",
         "maybe": "They might play {track}",
         "no": "They will not play {track}"
+      },
+      "catalog": {
+        "source": "Catalog",
+        "opened": "Opened your catalog",
+        "played": "Played a catalog track",
+        "listenedToEnd": "Listened to the end",
+        "listenDepth": "Listened to {percent}%",
+        "downloaded": "Downloaded from your catalog",
+        "answered": {
+          "yes": "Will play it",
+          "maybe": "Might play it",
+          "no": "Won't play it"
+        }
       }
     },
     "duplicates": {
@@ -1946,7 +1959,32 @@
       "dismiss": "Not the same person",
       "mergedNotice": "Contacts merged. Check the details below."
     },
-    "emailBouncedNotice": "An email to {email} came back on {date} because this address does not exist. LinkTrack will not email it again until you change it below."
+    "emailBouncedNotice": "An email to {email} came back on {date} because this address does not exist. LinkTrack will not email it again until you change it below.",
+    "catalog": {
+      "heading": "Catalog",
+      "noPlan": "Your catalog is part of {plan}.",
+      "inEmails": "Their first messages carry the link to your catalog.",
+      "notInEmails": "Their messages don't carry the catalog link.",
+      "open": "Their catalog page is open.",
+      "closed": {
+        "no_plan": "Their catalog page is closed: your plan doesn't include the catalog.",
+        "not_contactable": "Their catalog page is closed: they can't be contacted.",
+        "turned_off": "Their catalog page is turned off.",
+        "ended": "Their catalog page ended on {date}.",
+        "empty": "Your catalog has no tracks yet."
+      },
+      "endsOn": "Open until {date}.",
+      "turnOff": "Turn off for this person",
+      "turnOn": "Turn on again",
+      "endLabel": "Last day (optional)",
+      "saveEnd": "Save date",
+      "copy": "Copy link",
+      "copied": "Link copied.",
+      "copyFailed": "The link could not be copied. The page must be open for them.",
+      "newLink": "Make a new link",
+      "newLinkHint": "The old link stops working for good.",
+      "edit": "Edit your catalog"
+    }
   },
   "campaigns": {
     "title": "Campaigns",

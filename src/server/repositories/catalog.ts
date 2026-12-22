@@ -80,6 +80,27 @@ export async function listCatalogTracks(workspaceId: string): Promise<CatalogTra
     .orderBy(asc(catalogTrack.position));
 }
 
+export type CatalogCandidate = Omit<CatalogTrackView, "download" | "addedAt">;
+
+/** The tracks the artist can add: their own, not archived, never the sample. */
+export async function listCatalogCandidates(workspaceId: string): Promise<CatalogCandidate[]> {
+  return db()
+    .select({
+      trackId: track.id,
+      title: track.title,
+      version: track.version,
+      status: track.status,
+      artworkUrl: track.artworkUrl,
+      isArchived: sql<boolean>`false`,
+      hasAudio: trackHasAudio,
+    })
+    .from(track)
+    .where(
+      and(eq(track.workspaceId, workspaceId), eq(track.isSample, false), isNull(track.archivedAt)),
+    )
+    .orderBy(asc(sql`lower(${track.title})`), asc(track.id));
+}
+
 export type SaveCatalogResult = { ok: true } | { ok: false; error: "track_unavailable" };
 
 /**
