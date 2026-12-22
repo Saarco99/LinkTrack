@@ -2,7 +2,6 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { findMember } from "@/server/auth/session";
 import { writeCsv } from "@/server/domain/csv";
-import { answerColumns } from "@/server/domain/own-questions";
 import { reportTrackName } from "@/server/domain/release-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 
@@ -32,8 +31,6 @@ export async function GET(
   ]);
   // A release adds columns for each track, so there is still one row per message.
   const releaseTracks = report.releaseTracks ?? [];
-  // Each of the artist's own questions, under its words as they were asked.
-  const questions = answerColumns(report.messages.flatMap((message) => message.answers));
   const headers = [
     t("campaign"),
     t("track"),
@@ -63,7 +60,6 @@ export async function GET(
       ];
     }),
     ...(report.releaseTracks ? [t("favorite")] : []),
-    ...questions.map((question) => question.questionText),
   ];
   const favorites = new Map(releaseTracks.map((track) => [track.id, reportTrackName(track)]));
   const rows = report.messages.map((message) => [
@@ -95,12 +91,6 @@ export async function GET(
       ];
     }),
     ...(report.releaseTracks ? [favorites.get(message.favoriteTrackId ?? "") ?? ""] : []),
-    ...questions.map(
-      ({ questionId, questionText }) =>
-        message.answers.find(
-          (answer) => answer.questionId === questionId && answer.questionText === questionText,
-        )?.answer ?? "",
-    ),
   ]);
   const csv = writeCsv(headers, rows);
   return new Response(csv, {

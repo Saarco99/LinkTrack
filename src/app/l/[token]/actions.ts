@@ -3,7 +3,6 @@
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import type { FeedbackFormState } from "@/components/listen/feedback-form";
-import type { OwnQuestionsState } from "@/components/listen/own-questions-form";
 import type { WillPlayState } from "@/components/listen/will-play";
 import { fieldErrorsOf, readForm } from "@/lib/form";
 import {
@@ -13,7 +12,6 @@ import {
   type WillPlay,
 } from "@/server/domain/listening/feedback";
 import { submitFeedback, submitWillPlay } from "@/server/services/listening";
-import { submitAnswers } from "@/server/services/page-extras";
 
 /**
  * The recipient's feedback. No login: the token is the credential, and
@@ -77,36 +75,4 @@ export async function submitWillPlayAction(
   });
   if (!result.ok) return { status: "error", answer: previous.answer, error: result.error };
   return { status: "saved", answer };
-}
-
-/**
- * Answers to the artist's own questions. Like the feedback: no login, the
- * token is the credential, and the service checks it, the plan and every
- * answer against the questions the page asks now. Answers are never logged.
- */
-export async function submitAnswersAction(
-  token: string,
-  _previous: OwnQuestionsState,
-  formData: FormData,
-): Promise<OwnQuestionsState> {
-  const values: Record<string, string> = {};
-  for (const [name, value] of formData) {
-    if (name.startsWith("answer-") && typeof value === "string") values[name] = value;
-  }
-  if (typeof token !== "string") {
-    return { status: "error", values, fieldErrors: {}, formError: "unavailable" };
-  }
-  const result = await submitAnswers({ token, form: values, headers: await headers() });
-  if (result.ok) return { status: "saved", values };
-  if (result.error !== "invalid") {
-    return { status: "error", values, fieldErrors: {}, formError: result.error };
-  }
-  const fieldErrors: Record<string, string> = {};
-  let formError: string | undefined;
-  for (const issue of result.issues) {
-    const [field] = issue.path;
-    if (typeof field === "string") fieldErrors[field] ??= issue.message;
-    else formError ??= issue.message;
-  }
-  return { status: "error", values, fieldErrors, formError };
 }

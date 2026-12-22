@@ -13,14 +13,12 @@ import {
 } from "@/components/listen/listen-layout";
 import { ListenVisit } from "@/components/listen/listen-visit";
 import { LookPart } from "@/components/listen/look-part";
-import { MoreFromMeSection } from "@/components/listen/more-from-me";
-import { OwnQuestionsForm } from "@/components/listen/own-questions-form";
+import { PageWordsProvider } from "@/components/listen/page-words";
 import { WillPlay } from "@/components/listen/will-play";
 import { cn } from "@/lib/utils";
 import type { LookColors, ShownLogo } from "@/server/domain/listening-look";
 import type { BackdropKind, HeadingFont } from "@/server/domain/listening-style";
-import type { MoreFromMe } from "@/server/domain/more-from-me";
-import type { OwnQuestion } from "@/server/domain/own-questions";
+import type { PageWords } from "@/server/domain/page-words";
 
 /** A made-up track: a quiet start, a build, a break and a drop. */
 const PEAKS = Array.from({ length: 400 }, (_, index) => {
@@ -37,8 +35,8 @@ export interface PreviewExtras {
   backdrop: BackdropKind;
   /** The picture for a "picture" background: a new one or the one saved. */
   pictureSrc: string | null;
-  questions: readonly OwnQuestion[];
-  moreFromMe: MoreFromMe;
+  /** The artist's words that pass the rules; the rest keep the page's own. */
+  words: PageWords;
 }
 
 /**
@@ -90,52 +88,37 @@ export function LookPreview({
         <div inert className="flex flex-1 flex-col">
           <ListenShell as="div">
             <ListenVisit sessionId="preview">
-              <TrackHeading
-                artist={{
-                  name: artist.name,
-                  profileName: artist.name,
-                  pictureId: artist.pictureId,
-                  logo,
-                }}
-                track={{
-                  title: tPreview("track"),
-                  version: tPreview("version"),
-                  bpm: 124,
-                  musicalKey: "8A",
-                  genre: null,
-                }}
-                artwork={null}
-              />
-              <ListenGreeting firstName={tPreview("recipient")} isRelease={false} />
-              <ListenSection id="preview-player" title={t("player.heading")}>
-                <PreviewPlayer look={look} />
-                <WillPlay action={keep} initial="maybe" disabled={false} />
-              </ListenSection>
-              <ListenSection
-                id="preview-feedback"
-                title={t("feedback.heading")}
-                description={t("feedback.description")}
-              >
-                <FeedbackForm action={keep} initial={{ rating: "5" }} disabled={false} />
-              </ListenSection>
-              {extras.questions.length > 0 ? (
-                <ListenSection
-                  id="preview-own-questions"
-                  title={t("ownQuestions.heading")}
-                  description={t("ownQuestions.description")}
-                >
-                  <OwnQuestionsForm
-                    // Typing a question draws the form again with its new words.
-                    key={JSON.stringify(extras.questions)}
-                    questions={extras.questions}
-                    action={keep}
-                    initial={{}}
-                    disabled={false}
-                  />
+              <PageWordsProvider words={extras.words}>
+                <TrackHeading
+                  artist={{
+                    name: artist.name,
+                    profileName: artist.name,
+                    pictureId: artist.pictureId,
+                    logo,
+                  }}
+                  track={{
+                    title: tPreview("track"),
+                    version: tPreview("version"),
+                    bpm: 124,
+                    musicalKey: "8A",
+                    genre: null,
+                  }}
+                  artwork={null}
+                />
+                <ListenGreeting firstName={tPreview("recipient")} isRelease={false} />
+                <ListenSection id="preview-player" title={t("player.heading")}>
+                  <PreviewPlayer look={look} />
+                  <WillPlay action={keep} initial="maybe" disabled={false} />
                 </ListenSection>
-              ) : null}
+                <ListenSection
+                  id="preview-feedback"
+                  title={extras.words.feedbackHeading ?? t("feedback.heading")}
+                  description={t("feedback.description")}
+                >
+                  <FeedbackForm action={keep} initial={{ rating: "5" }} disabled={false} />
+                </ListenSection>
+              </PageWordsProvider>
             </ListenVisit>
-            <MoreFromMeSection links={extras.moreFromMe} artistName={artist.name} />
             <ListenFooter token="preview" />
           </ListenShell>
         </div>

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useActionState, useId } from "react";
 import { cn } from "@/lib/utils";
 import { useListenVisit } from "./listen-visit";
+import { usePageWord } from "./page-words";
 
 const ANSWERS = ["yes", "maybe", "no"] as const;
 type Answer = (typeof ANSWERS)[number];
@@ -31,6 +32,7 @@ export function WillPlay({
 }) {
   const t = useTranslations("listen.willPlay");
   const visit = useListenVisit();
+  const word = usePageWord();
   const [state, formAction, pending] = useActionState(action, {
     status: "idle",
     answer: initial,
@@ -42,7 +44,7 @@ export function WillPlay({
       <input type="hidden" name="sid" value={visit} />
       {track ? <input type="hidden" name="trackId" value={track.id} /> : null}
       <p id={labelId} className={compact ? "text-sm text-muted-foreground" : "font-pixel text-lg"}>
-        {t("question")}
+        {word("question", t("question"))}
         {track ? <span className="sr-only"> {track.name}</span> : null}
       </p>
       <div role="group" aria-labelledby={labelId} className="flex flex-wrap gap-2">
@@ -66,7 +68,8 @@ export function WillPlay({
                   : "bg-card hover:bg-muted",
               )}
             >
-              {t(`answers.${answer}`)}
+              {/* Only the words change: the answer sent stays yes, maybe or no. */}
+              {word(answer, t(`answers.${answer}`))}
             </button>
           );
         })}

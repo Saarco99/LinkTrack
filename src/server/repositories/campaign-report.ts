@@ -21,7 +21,6 @@ import type { WillPlay } from "@/server/domain/listening/feedback";
 import type { MessageState } from "@/server/domain/message-state";
 import type { ReportTrack, TrackListening } from "@/server/domain/release-report";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
-import { listAnswersByLink, type ShownAnswer } from "./feedback-answers";
 
 const repliedMessage = alias(message, "replied_message");
 
@@ -45,8 +44,6 @@ export interface CampaignReportMessage {
   /** What they did on each track of a release, for the tracks they touched. */
   tracks: ReadonlyMap<string, TrackListening>;
   favoriteTrackId: string | null;
-  /** Answers to the artist's own questions, each with the question as it was asked. */
-  answers: readonly ShownAnswer[];
   replied: boolean;
   canDownload: boolean;
   downloads: number;
@@ -144,7 +141,6 @@ async function listTrackListening(
 }
 
 const NO_TRACKS: ReadonlyMap<string, TrackListening> = new Map();
-const NO_ANSWERS: readonly ShownAnswer[] = [];
 
 /** Campaign results and recipient-level CSV data scoped to the current workspace. */
 export async function getCampaignReport(
@@ -247,15 +243,10 @@ export async function getCampaignReport(
   const first = rows[0];
   if (!first) return null;
   const { releaseId } = first;
-  const [listening, answers] = await Promise.all([
+  const listening =
     releaseId === null
       ? new Map<string, Map<string, TrackListening>>()
-      : listTrackListening(workspaceId, campaignId),
-    listAnswersByLink(
-      workspaceId,
-      rows.flatMap((row) => (row.listenLinkId ? [row.listenLinkId] : [])),
-    ),
-  ]);
+      : await listTrackListening(workspaceId, campaignId);
 
   const messages: CampaignReportMessage[] = [];
   for (const row of rows) {
@@ -277,7 +268,6 @@ export async function getCampaignReport(
       feedbackWillPlay: row.feedbackWillPlay,
       tracks: (row.listenLinkId && listening.get(row.listenLinkId)) || NO_TRACKS,
       favoriteTrackId: row.favoriteTrackId,
-      answers: (row.listenLinkId && answers.get(row.listenLinkId)) || NO_ANSWERS,
       replied: Boolean(row.replied),
       canDownload: row.canDownload,
       downloads: row.downloads,

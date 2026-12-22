@@ -550,8 +550,7 @@
     "benefits": {
       "ownLook": "Your own colours and logo on your listening pages",
       "pageStyle": "A heading font and a background picture of your choice on your listening pages",
-      "ownQuestions": "Up to 3 questions of your own under the feedback on your listening pages",
-      "moreFromMe": "A “More from me” part on your listening pages, with your press kit and released tracks"
+      "pageWords": "Your own words for the question, the buttons and the feedback labels on your listening pages"
     },
     "storageHint": "For the WAV and MP3 files you upload, your profile picture and your logo. SoundCloud and Dropbox links don’t use storage.",
     "priceFree": "Free",
@@ -1460,9 +1459,9 @@
   },
   "look": {
     "title": "Your look",
-    "description": "Choose the colours, logo, heading font and background for your listening pages, and add your own questions and links. The preview shows what people see when they open your link.",
+    "description": "Choose the colours, logo, heading font, background and words for your listening pages. The preview shows what people see when they open your link.",
     "tryItOut": "Try everything here. Saving it for the people you send to is part of {plan}.",
-    "keptForLater": "Your look, questions and links are saved, but your listening pages use the LinkTrack look now. They come back when you are on {plan} again.",
+    "keptForLater": "Your look and words are saved, but your listening pages use the LinkTrack look and words now. They come back when you are on {plan} again.",
     "preview": {
       "heading": "Preview",
       "label": "Preview of your listening page. It changes as you choose.",
@@ -1524,13 +1523,13 @@
     "saved": "Saved. All your listening pages use it now, also the links you already sent.",
     "back": {
       "button": "Back to the LinkTrack look",
-      "hint": "Hold the button to delete your colours, logo, font and background and go back to the LinkTrack look. Your questions and links stay.",
+      "hint": "Hold the button to delete your colours, logo, font and background and go back to the LinkTrack look. Your words stay.",
       "confirm": "Delete your colours, logo, font and background and go back to the LinkTrack look?",
       "done": "Your listening pages use the LinkTrack look again."
     },
     "plan": {
       "title": "This is part of {plan}",
-      "body": "Your own look, font, background, questions and links come with {plan}. Nothing was saved, and your listening pages stay as they are.",
+      "body": "Your own look, font, background and words come with {plan}. Nothing was saved, and your listening pages stay as they are.",
       "link": "See the plans"
     },
     "errors": {
@@ -1577,42 +1576,24 @@
         "missing": "Choose a picture, or pick another background."
       }
     },
-    "questions": {
-      "heading": "Your own questions",
-      "hint": "Up to 3 questions, shown under the usual feedback. The usual questions stay as they are. Answers show in your campaign results, the CSV and each contact's page.",
-      "label": "Question {number} and its answers",
-      "text": "Question {number}",
-      "kind": "How people answer",
-      "kinds": {
-        "text": "A short answer (up to 300 characters)",
-        "choice": "Buttons you name (2 to 4)"
+    "words": {
+      "heading": "Words on your page",
+      "hint": "Rename the texts people see. Leave a box empty to keep the usual words. The buttons keep their meaning: your results still say I’ll play it, Maybe and Not for me.",
+      "fields": {
+        "question": "The question",
+        "yes": "The “yes” button",
+        "maybe": "The “maybe” button",
+        "no": "The “no” button",
+        "feedbackHeading": "The feedback heading",
+        "rating": "The rating label",
+        "preferredVersion": "The preferred version label",
+        "comment": "The comment label"
       },
-      "choice": "Button {number}",
-      "removeChoice": "Remove button {number}",
-      "addChoice": "Add a button",
-      "remove": "Remove question {number}",
-      "add": "Add a question",
-      "full": "You have 3 questions, the most a page shows."
-    },
-    "more": {
-      "heading": "More from me",
-      "hint": "A small part at the bottom of your pages with plain links: your press kit and up to 3 released tracks. Your profile links stay where they are.",
-      "pressKit": "Press kit link",
-      "pressKitHint": "Optional. A link that starts with https://.",
-      "released": "Released track {number}",
-      "title": "Title of track {number}",
-      "url": "Link to track {number}",
-      "remove": "Remove track {number}",
-      "add": "Add a released track"
-    },
-    "extrasErrors": {
-      "required": "Fill this in, or remove it.",
-      "tooLong": "This is too long.",
-      "tooMany": "There are too many here.",
-      "choicesNeeded": "Give at least 2 buttons.",
-      "duplicateChoice": "Two buttons have the same name.",
-      "invalidUrl": "Enter a full link that starts with https://.",
-      "invalid": "Check this field."
+      "limit": "Up to {max} characters.",
+      "errors": {
+        "tooLong": "This is too long.",
+        "invalidCharacters": "Use plain words on one line, without < or >."
+      }
     }
   },
   "contacts": {
@@ -1911,7 +1892,6 @@
       "downloaded": "Downloaded the track",
       "feedback": "Left feedback",
       "feedbackWithRating": "Left feedback · {rating}/5",
-      "answered": "Answered your questions",
       "replied": "Replied",
       "willPlay": {
         "yes": "They said they will play it",
@@ -2378,11 +2358,6 @@
         "title": "Campaign results",
         "description": "Who opened, played and answered, counted only for messages that went out.",
         "downloadCsv": "Download as a spreadsheet",
-        "answers": {
-          "heading": "Answers to your questions",
-          "description": "Each answer is shown under the question as it was asked then.",
-          "count": "{count, plural, one {# answer} other {# answers}}"
-        },
         "stages": {
           "sent": "Sent",
           "opened": "Opened the link",
@@ -3301,7 +3276,7 @@
       "title": "Privacy notice",
       "back": "Back to the listening page",
       "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
-      "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads, the feedback you send and your answers to any questions of the artist's own. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
+      "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads and the feedback you send. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
@@ -3334,29 +3309,6 @@
       "downloadsMarked": "Your downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "someDownloadsMarked": "Some of these downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "downloadsLocked": "Rate the release and leave a comment to unlock the downloads."
-    },
-    "ownQuestions": {
-      "heading": "Quick questions",
-      "description": "Optional. Only the artist sees your answers.",
-      "textHint": "Up to {max} characters.",
-      "submit": "Send answers",
-      "update": "Save changes",
-      "pending": "Sending…",
-      "saved": "Thanks, the artist will see your answers.",
-      "errors": {
-        "emptyAnswers": "Answer at least one question before sending.",
-        "tooLong": "This answer is too long.",
-        "invalidChoice": "Choose one of the buttons.",
-        "unavailable": "This link is no longer available, so your answers were not saved.",
-        "preview": "Answers are off while you are signed in to this workspace.",
-        "failed": "Your answers were not saved. Please try again."
-      }
-    },
-    "moreFromMe": {
-      "heading": "More from {artist}",
-      "headingNoName": "More from the artist",
-      "pressKit": "Press kit",
-      "releasedHint": "Released music. Links open in a new tab."
     }
   },
   "player": {

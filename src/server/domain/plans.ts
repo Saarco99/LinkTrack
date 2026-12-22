@@ -106,7 +106,7 @@ export function resolvePlan(input: PlanInputs): EffectivePlan {
  * server, and write its line under "plans.benefits" in the messages. The plan
  * cards then list it. Nothing that is free today may become one.
  */
-export const PLAN_BENEFITS = ["ownLook", "pageStyle", "ownQuestions", "moreFromMe"] as const;
+export const PLAN_BENEFITS = ["ownLook", "pageStyle", "pageWords"] as const;
 export type PlanBenefit = (typeof PLAN_BENEFITS)[number];
 
 /** The lowest plan with each benefit. A higher plan never gives less. */
@@ -114,10 +114,8 @@ const BENEFIT_FROM: Record<PlanBenefit, GivenPlanId> = {
   ownLook: "pro",
   // A heading font and a background picture (domain/listening-style.ts).
   pageStyle: "pro",
-  // Up to three questions of the artist's own (domain/own-questions.ts).
-  ownQuestions: "pro",
-  // A press kit and released tracks (domain/more-from-me.ts).
-  moreFromMe: "pro",
+  // The page's own words, renamed by the artist (domain/page-words.ts).
+  pageWords: "pro",
 };
 
 export const lowestPlanWith = (benefit: PlanBenefit): GivenPlanId => BENEFIT_FROM[benefit];

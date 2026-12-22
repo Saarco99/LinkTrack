@@ -21,8 +21,7 @@ import {
 import { ListenBackdrop } from "@/components/listen/listen-backdrop";
 import { ListenVisit, VisitLink } from "@/components/listen/listen-visit";
 import { ListeningPlayer } from "@/components/listen/listening-player";
-import { MoreFromMeSection } from "@/components/listen/more-from-me";
-import { OwnQuestionsForm } from "@/components/listen/own-questions-form";
+import { PageWordsProvider } from "@/components/listen/page-words";
 import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
 import { PageLoading } from "@/components/pixel/page-loading";
@@ -39,10 +38,9 @@ import {
 } from "@/server/services/listening";
 import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
 import { artistBackdropPath } from "@/server/domain/listening-style";
-import { initialAnswers } from "@/server/domain/own-questions";
 import { lookOfListenToken } from "@/server/services/listening-look";
-import { extrasOfListenToken } from "@/server/services/page-extras";
-import { submitAnswersAction, submitFeedbackAction, submitWillPlayAction } from "./actions";
+import { wordsOfListenToken } from "@/server/services/page-words";
+import { submitFeedbackAction, submitWillPlayAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen");
@@ -73,10 +71,10 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
-  const [page, look, extras] = await Promise.all([
+  const [page, look, words] = await Promise.all([
     loadListeningPage(token, requestHeaders),
     lookOfListenToken(token),
-    extrasOfListenToken(token),
+    wordsOfListenToken(token),
   ]);
   if (!page) return <LinkUnavailable />;
   const t = await getTranslations("listen");
@@ -95,74 +93,60 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
     <ListenShell>
       {backdrop ? <ListenBackdrop {...backdrop} /> : null}
       <ListenVisit sessionId={page.sessionId}>
-        {release ? (
-          <ReleaseHeading artist={artist} title={release.title} trackCount={page.tracks.length} />
-        ) : (
-          <TrackHeading
-            artist={artist}
-            track={firstTrack}
-            artwork={
-              firstTrack.hasArtwork ? (
-                <ArtworkImage
-                  src={`/l/${token}/artwork`}
-                  alt={t("artworkAlt", { track: trackName(firstTrack) })}
-                />
-              ) : null
-            }
-          />
-        )}
-
-        <ListenGreeting firstName={page.firstName} isRelease={release !== null} />
-
-        {page.artistPreview ? (
-          <Alert>
-            <AlertDescription>{t("artistPreview")}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <ListenSection id="player-heading" title={t("player.heading")}>
+        <PageWordsProvider words={words}>
           {release ? (
-            <ReleaseListening page={page} token={token} />
+            <ReleaseHeading artist={artist} title={release.title} trackCount={page.tracks.length} />
           ) : (
-            <TrackListening page={page} token={token} />
+            <TrackHeading
+              artist={artist}
+              track={firstTrack}
+              artwork={
+                firstTrack.hasArtwork ? (
+                  <ArtworkImage
+                    src={`/l/${token}/artwork`}
+                    alt={t("artworkAlt", { track: trackName(firstTrack) })}
+                  />
+                ) : null
+              }
+            />
           )}
-        </ListenSection>
 
-        <ListenSection
-          id="feedback-heading"
-          title={t("feedback.heading")}
-          description={t("feedback.description")}
-        >
-          <FeedbackForm
-            action={submitFeedbackAction.bind(null, token)}
-            initial={feedbackValues(page.feedback)}
-            disabled={page.artistPreview}
-            tracks={
-              release
-                ? page.tracks.map((track) => ({ id: track.trackId, name: trackName(track) }))
-                : null
-            }
-          />
-        </ListenSection>
+          <ListenGreeting firstName={page.firstName} isRelease={release !== null} />
 
-        {extras.questions.length > 0 ? (
+          {page.artistPreview ? (
+            <Alert>
+              <AlertDescription>{t("artistPreview")}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <ListenSection id="player-heading" title={t("player.heading")}>
+            {release ? (
+              <ReleaseListening page={page} token={token} />
+            ) : (
+              <TrackListening page={page} token={token} />
+            )}
+          </ListenSection>
+
           <ListenSection
-            id="own-questions-heading"
-            title={t("ownQuestions.heading")}
-            description={t("ownQuestions.description")}
+            id="feedback-heading"
+            title={words.feedbackHeading ?? t("feedback.heading")}
+            description={t("feedback.description")}
           >
-            <OwnQuestionsForm
-              questions={extras.questions}
-              action={submitAnswersAction.bind(null, token)}
-              initial={initialAnswers(extras.questions, extras.answers)}
+            <FeedbackForm
+              action={submitFeedbackAction.bind(null, token)}
+              initial={feedbackValues(page.feedback)}
               disabled={page.artistPreview}
+              tracks={
+                release
+                  ? page.tracks.map((track) => ({ id: track.trackId, name: trackName(track) }))
+                  : null
+              }
             />
           </ListenSection>
-        ) : null}
+        </PageWordsProvider>
       </ListenVisit>
 
       <ArtistAbout page={page} />
-      <MoreFromMeSection links={extras.moreFromMe} artistName={profileName ?? artistName} />
       <ListenFooter token={token} />
     </ListenShell>
   );

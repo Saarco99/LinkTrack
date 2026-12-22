@@ -5,8 +5,8 @@ import { listeningLook, workspace } from "@/server/db/schema";
 import { isHexColor } from "@/server/domain/color";
 import type { LookColors, LookLogo, SavedLook } from "@/server/domain/listening-look";
 import type { BackdropPicture, HeadingFont, SavedBackdrop } from "@/server/domain/listening-style";
-import type { SavedExtras } from "@/server/domain/page-extras";
-import { storeListeningExtras } from "./listening-extras";
+import type { PageWords } from "@/server/domain/page-words";
+import { storeListeningWords } from "./listening-words";
 
 interface StoredFile {
   storageKey: string;
@@ -103,8 +103,8 @@ export interface LookChanges {
   logo: LogoChange;
   /** Left out: the font and the background stay as they are. */
   style?: { font: HeadingFont; backdrop: BackdropChange };
-  /** Left out: the questions and links stay as they are. */
-  extras?: SavedExtras;
+  /** Left out: the words on the page stay as they are. */
+  words?: PageWords;
 }
 
 const logoColumns = (logo: NewLogo | null) => ({
@@ -131,12 +131,12 @@ export type StoreLookResult =
   { ok: true; unusedKeys: string[] } | { ok: false; error: "not_found" | "no_backdrop" };
 
 /**
- * Saves the colours, the logo, the style and the extras together. A picture
+ * Saves the colours, the logo, the style and the words together. A picture
  * that is to be kept must be there; nothing is saved when it is not.
  */
 export async function storeListeningLook(
   workspaceId: string,
-  { colors: { accent, background }, logo, style, extras }: LookChanges,
+  { colors: { accent, background }, logo, style, words }: LookChanges,
 ): Promise<StoreLookResult> {
   return db().transaction(async (tx) => {
     // Locking the workspace makes two saves at once take turns.
@@ -187,7 +187,7 @@ export async function storeListeningLook(
     } else {
       await tx.insert(listeningLook).values({ workspaceId, ...values });
     }
-    if (extras) await storeListeningExtras(tx, workspaceId, extras);
+    if (words) await storeListeningWords(tx, workspaceId, words);
     return { ok: true, unusedKeys };
   });
 }

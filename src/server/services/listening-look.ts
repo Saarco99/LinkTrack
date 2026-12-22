@@ -14,7 +14,7 @@ import {
   shownStyleOf,
   type StyleInput,
 } from "@/server/domain/listening-style";
-import { benefitsUsedBy, EMPTY_EXTRAS, type SavedExtras } from "@/server/domain/page-extras";
+import { benefitsUsedBy, type PageWords } from "@/server/domain/page-words";
 import { cleanLogo, cleanPicture } from "@/server/domain/picture-container";
 import {
   deleteListeningLook,
@@ -126,11 +126,11 @@ export type SaveLookResult =
       error: "plan_needed" | "logo_invalid" | "backdrop_invalid" | "not_found";
     };
 
-/** What one save of the Look page carries. Left out: the style or extras stay as they are. */
-export type LookSave = LookInput & { style?: StyleInput; extras?: SavedExtras };
+/** What one save of the Look page carries. Left out: the style or the words stay as they are. */
+export type LookSave = LookInput & { style?: StyleInput; words?: PageWords };
 
 /**
- * Saves colours, logo, style and extras together, for a plan that includes
+ * Saves colours, logo, style and words together, for a plan that includes
  * everything that is used. Otherwise nothing at all is saved.
  */
 export async function saveListeningLook(
@@ -144,7 +144,7 @@ export async function saveListeningLook(
       font: input.style?.headingFont ?? "pixel",
       backdrop: input.style?.backdrop ?? "plain",
     },
-    input.extras ?? EMPTY_EXTRAS,
+    input.words ?? {},
   );
   const included = await Promise.all(
     used.map((benefit) => hasBenefit(workspaceId, benefit, now, plansOn)),
@@ -182,7 +182,7 @@ export async function saveListeningLook(
       colors: input,
       logo,
       ...(input.style && backdrop ? { style: { font: input.style.headingFont, backdrop } } : {}),
-      ...(input.extras ? { extras: input.extras } : {}),
+      ...(input.words ? { words: input.words } : {}),
     });
   } catch (error) {
     await dropNew();
@@ -198,8 +198,8 @@ export async function saveListeningLook(
 
 /**
  * Back to the LinkTrack look: colours, logo, font and background. Open to
- * every plan: it only takes something away. Questions and links are not part
- * of the look and stay.
+ * every plan: it only takes something away. The words are not part of the
+ * look and stay.
  */
 export async function removeListeningLook(workspaceId: string): Promise<void> {
   const removed = await deleteListeningLook(workspaceId);

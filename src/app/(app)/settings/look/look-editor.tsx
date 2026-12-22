@@ -11,7 +11,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { isHexColor } from "@/server/domain/color";
-import { withHttps } from "@/server/domain/artist-profile";
 import {
   LINKTRACK_LOOK,
   LOOK_BACKGROUNDS,
@@ -28,20 +27,20 @@ import {
   type BackdropKind,
   type HeadingFont,
 } from "@/server/domain/listening-style";
-import type { MoreFromMe } from "@/server/domain/more-from-me";
-import type { OwnQuestion } from "@/server/domain/own-questions";
-import { extrasSchema, type SavedExtras } from "@/server/domain/page-extras";
+import {
+  PAGE_WORD_KEYS,
+  pageWordsSchema,
+  wordErrorsOf,
+  type PageWordError,
+  type PageWordKey,
+  type PageWords,
+} from "@/server/domain/page-words";
 import { removeLookAction, saveLookAction, type SaveLookAnswer } from "./actions";
 import { readBackdrop, type BackdropFileError, type PickedBackdrop } from "./backdrop-file";
-import {
-  MoreFromMeEditor,
-  QuestionsEditor,
-  type DraftMoreFromMe,
-  type ExtrasErrors,
-} from "./extras-editor";
 import { readLogo, type LogoFileError, type PickedLogo } from "./logo-file";
 import { LookPreview, LookSample } from "./look-preview";
 import { BackdropChoice, FontChoice } from "./style-editor";
+import { WordsEditor, type DraftWords } from "./words-editor";
 
 type SaveError = Exclude<SaveLookAnswer, { ok: true }>["error"] | "check";
 
@@ -51,44 +50,30 @@ type LogoDraft =
 
 const KEEP: LogoDraft = { change: "keep" };
 
-const draftOf = ({ moreFromMe }: SavedExtras): DraftMoreFromMe => ({
-  pressKit: moreFromMe.pressKit ?? "",
-  released: moreFromMe.released,
-});
+const draftOf = (words: PageWords): DraftWords =>
+  Object.fromEntries(PAGE_WORD_KEYS.map((key) => [key, words[key] ?? ""])) as DraftWords;
 
-/** What the preview can show of links still being typed: only the ones that can be links. */
-function previewLinks({ pressKit, released }: DraftMoreFromMe): MoreFromMe {
-  const https = (url: string) => {
-    const full = withHttps(url.trim());
-    return full.startsWith("https://") && URL.canParse(full) ? full : null;
-  };
-  return {
-    pressKit: https(pressKit),
-    released: released.flatMap(({ title, url }) => {
-      const link = https(url);
-      return title.trim() && link ? [{ title: title.trim(), url: link }] : [];
+/** What the preview can show of words still being typed: the ones that pass. */
+function previewWords(draft: DraftWords): PageWords {
+  return Object.fromEntries(
+    PAGE_WORD_KEYS.flatMap((key) => {
+      const parsed = pageWordsSchema.safeParse({ [key]: draft[key] });
+      const word = parsed.success ? parsed.data[key] : undefined;
+      return word ? [[key, word]] : [];
     }),
-  };
+  );
 }
 
-/** The same rules the server uses, as field path → error code. */
-function extrasErrorsOf(questions: OwnQuestion[], links: DraftMoreFromMe): ExtrasErrors {
-  const parsed = extrasSchema.safeParse({ questions, moreFromMe: links });
-  if (parsed.success) return {};
-  const errors: ExtrasErrors = {};
-  for (const issue of parsed.error.issues) errors[issue.path.join(".")] ??= issue.message;
-  return errors;
-}
 export function LookEditor({
   saved,
-  savedExtras,
+  savedWords,
   included,
   planName,
   artist,
 }: {
   saved: SavedLook | null;
-  /** The questions and links saved, whether or not the plan shows them. */
-  savedExtras: SavedExtras;
+  /** The words saved, whether or not the plan shows them. */
+  savedWords: PageWords;
   /** The artist's plan shows their own look. */
   included: boolean;
   /** The lowest plan that does. */
@@ -108,9 +93,8 @@ export function LookEditor({
   const [backdrop, setBackdrop] = useState<BackdropKind>(savedStyle.backdrop.kind);
   const [picture, setPicture] = useState<PickedBackdrop | null>(null);
   const [pictureError, setPictureError] = useState<BackdropFileError | "missing" | null>(null);
-  const [questions, setQuestions] = useState<OwnQuestion[]>(savedExtras.questions);
-  const [links, setLinks] = useState<DraftMoreFromMe>(draftOf(savedExtras));
-  const [extrasErrors, setExtrasErrors] = useState<ExtrasErrors>({});
+  const [words, setWords] = useState<DraftWords>(() => draftOf(savedWords));
+  const [wordErrors, setWordErrors] = useState<Partial<Record<PageWordKey, PageWordError>>>({});
   const [saving, startSaving] = useTransition();
   const [removing, startRemoving] = useTransition();
   const busy = saving || removing;
@@ -170,8 +154,8 @@ export function LookEditor({
 
   const save = () => {
     edit();
-    const errors = extrasErrorsOf(questions, links);
-    setExtrasErrors(errors);
+    const errors = wordErrorsOf(words);
+    setWordErrors(errors);
     const pictureMissing = backdrop === "picture" && pictureSrc === null;
     if (pictureMissing) setPictureError("missing");
     if (Object.keys(errors).length > 0 || pictureMissing) {
@@ -183,7 +167,7 @@ export function LookEditor({
     form.set("backdrop", backdrop);
     form.set("backdropChange", picture && backdrop === "picture" ? "replace" : "keep");
     if (picture && backdrop === "picture") form.set("backdropPicture", picture.blob);
-    form.set("extras", JSON.stringify({ questions, moreFromMe: links }));
+    form.set("words", JSON.stringify(words));
     form.set("accent", colors.accent);
     form.set("background", colors.background);
     form.set("logoChange", logoDraft.change);
@@ -233,8 +217,7 @@ export function LookEditor({
             font,
             backdrop,
             pictureSrc,
-            questions: questions.filter((question) => question.text.trim() !== ""),
-            moreFromMe: previewLinks(links),
+            words: previewWords(words),
           }}
         />
       </section>
@@ -395,25 +378,14 @@ export function LookEditor({
           onPicture={(file) => void choosePicture(file)}
         />
 
-        <QuestionsEditor
-          questions={questions}
-          errors={extrasErrors}
+        <WordsEditor
+          value={words}
+          errors={wordErrors}
           disabled={busy}
           onChange={(next) => {
             edit();
-            setExtrasErrors({});
-            setQuestions(next);
-          }}
-        />
-
-        <MoreFromMeEditor
-          value={links}
-          errors={extrasErrors}
-          disabled={busy}
-          onChange={(next) => {
-            edit();
-            setExtrasErrors({});
-            setLinks(next);
+            setWordErrors({});
+            setWords(next);
           }}
         />
 

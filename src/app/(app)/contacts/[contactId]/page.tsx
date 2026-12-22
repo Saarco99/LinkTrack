@@ -196,8 +196,6 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
         return item.rating === null
           ? t("feedback")
           : t("feedbackWithRating", { rating: item.rating });
-      case "answered":
-        return t("answered");
     }
   };
   return (
@@ -231,16 +229,6 @@ async function ContactTimeline({ items }: { items: readonly ContactTimelineEntry
                   <blockquote className="mt-1 text-sm text-muted-foreground">
                     “{item.comment}”
                   </blockquote>
-                ) : null}
-                {item.kind === "answered" ? (
-                  <dl className="mt-1 flex flex-col gap-1 text-sm">
-                    {item.answers.map((answer, index) => (
-                      <div key={index}>
-                        <dt className="text-muted-foreground">{answer.questionText}</dt>
-                        <dd className="break-words">{answer.answer}</dd>
-                      </div>
-                    ))}
-                  </dl>
                 ) : null}
                 {item.kind === "feedback" && item.favoriteTitle ? (
                   <p className="text-sm text-muted-foreground">

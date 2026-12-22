@@ -48,7 +48,7 @@ const errorsOf = (changes: Record<string, string | undefined>) => {
   return parsed.ok ? {} : parsed.fieldErrors;
 };
 
-const PAID_BENEFITS = ["ownLook", "pageStyle", "ownQuestions", "moreFromMe"];
+const PAID_BENEFITS = ["ownLook", "pageStyle", "pageWords"];
 
 describe("the defaults", () => {
   it("give 1, 10 and 50 GB, the app's own names and no price", () => {

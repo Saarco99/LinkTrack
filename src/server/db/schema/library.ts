@@ -20,8 +20,7 @@ import type { HexColor } from "../../domain/color";
 import { LOGO_TONES } from "../../domain/listening-logo";
 import { LOOK_BACKGROUNDS } from "../../domain/listening-look";
 import { BACKDROP_KINDS, HEADING_FONTS } from "../../domain/listening-style";
-import type { ReleasedLink } from "../../domain/more-from-me";
-import type { OwnQuestion } from "../../domain/own-questions";
+import type { PageWords } from "../../domain/page-words";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { workspace } from "./workspace";
 
@@ -147,36 +146,21 @@ export const listeningLook = pgTable(
 );
 
 /**
- * What the artist adds to their listening pages besides the look, one row per
- * workspace: questions of their own and the "More from me" links. Like the
- * look, it stays when the plan ends and comes back with the plan. Both lists
- * are checked with Zod on the way in and again on the way out.
+ * The artist's own words for the texts their listening pages already have,
+ * one row per workspace (domain/page-words.ts). Like the look, it stays when
+ * the plan ends and comes back with the plan, and it is checked with Zod on
+ * the way in and again on the way out.
  */
-export const listeningExtras = pgTable(
-  "listening_extras",
+export const listeningWords = pgTable(
+  "listening_words",
   {
     workspaceId: uuid()
       .primaryKey()
       .references(() => workspace.id, { onDelete: "cascade" }),
-    questions: jsonb().$type<OwnQuestion[]>().notNull().default([]),
-    pressKitUrl: text(),
-    releasedLinks: jsonb().$type<ReleasedLink[]>().notNull().default([]),
+    words: jsonb().$type<PageWords>().notNull().default({}),
     ...timestamps,
   },
-  (table) => [
-    check(
-      "listening_extras_questions_check",
-      sql`jsonb_typeof(${table.questions}) = 'array' and jsonb_array_length(${table.questions}) <= 3`,
-    ),
-    check(
-      "listening_extras_released_links_check",
-      sql`jsonb_typeof(${table.releasedLinks}) = 'array' and jsonb_array_length(${table.releasedLinks}) <= 3`,
-    ),
-    check(
-      "listening_extras_press_kit_url_check",
-      sql`${table.pressKitUrl} ~ '^https://' and char_length(${table.pressKitUrl}) <= 500`,
-    ),
-  ],
+  (table) => [check("listening_words_words_check", sql`jsonb_typeof(${table.words}) = 'object'`)],
 );
 
 export const trackStatus = pgEnum("track_status", ["unreleased", "scheduled", "released"]);

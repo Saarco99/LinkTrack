@@ -10,6 +10,7 @@ import { useErrorText } from "@/components/use-error-text";
 import type messages from "@/i18n/messages/en.json";
 import type { FormValues } from "@/lib/form";
 import { useListenVisit } from "./listen-visit";
+import { usePageWord } from "./page-words";
 
 type FeedbackErrorKey = keyof (typeof messages)["listen"]["feedback"]["errors"];
 
@@ -103,6 +104,7 @@ export function FeedbackForm({
 }) {
   const t = useTranslations("listen.feedback");
   const visit = useListenVisit();
+  const word = usePageWord();
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFeedbackState);
 
@@ -126,7 +128,11 @@ export function FeedbackForm({
     <form action={formAction} className="flex flex-col gap-6" noValidate>
       <input type="hidden" name="sid" value={visit} />
       <fieldset disabled={disabled || pending} className="flex flex-col gap-6">
-        <ChoiceGroup legend={t("rating")} error={fieldError("rating")} errorId="rating-error">
+        <ChoiceGroup
+          legend={word("rating", t("rating"))}
+          error={fieldError("rating")}
+          errorId="rating-error"
+        >
           {RATINGS.map((value) => (
             <Choice
               key={value}
@@ -155,7 +161,7 @@ export function FeedbackForm({
         ) : (
           <FormField
             id="preferredVersion"
-            label={t("preferredVersion")}
+            label={word("preferredVersion", t("preferredVersion"))}
             hint={t("preferredVersionHint")}
             error={fieldError("preferredVersion")}
             defaultValue={values.preferredVersion ?? ""}
@@ -165,7 +171,7 @@ export function FeedbackForm({
         )}
         <TextareaField
           id="comment"
-          label={t("comment")}
+          label={word("comment", t("comment"))}
           hint={t("commentHint")}
           error={fieldError("comment")}
           defaultValue={values.comment ?? ""}

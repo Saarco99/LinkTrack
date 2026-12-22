@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { requireMember } from "@/server/auth/session";
 import { lookInputSchema } from "@/server/domain/listening-look";
 import { styleInputSchema } from "@/server/domain/listening-style";
-import { extrasInputSchema } from "@/server/domain/page-extras";
+import { pageWordsInputSchema } from "@/server/domain/page-words";
 import {
   removeListeningLook,
   saveListeningLook,
@@ -14,7 +14,7 @@ import {
 export type SaveLookAnswer = SaveLookResult | { ok: false; error: "invalid" };
 
 /**
- * Saves colours, logo, font, background, questions and links in one step.
+ * Saves colours, logo, font, background and words in one step.
  * The plan is checked here, on the server: the page lets everybody try a
  * look, whatever their plan.
  */
@@ -23,12 +23,12 @@ export async function saveLookAction(formData: FormData): Promise<SaveLookAnswer
   const fields = Object.fromEntries(formData);
   const look = lookInputSchema.safeParse(fields);
   const style = styleInputSchema.safeParse(fields);
-  const extras = extrasInputSchema.safeParse(fields.extras ?? undefined);
-  if (!look.success || !style.success || !extras.success) return { ok: false, error: "invalid" };
+  const words = pageWordsInputSchema.safeParse(fields.words ?? undefined);
+  if (!look.success || !style.success || !words.success) return { ok: false, error: "invalid" };
   const result = await saveListeningLook(membership.workspaceId, {
     ...look.data,
     style: style.data,
-    extras: extras.data,
+    ...(words.data ? { words: words.data } : {}),
   });
   if (result.ok) refresh();
   return result;

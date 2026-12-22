@@ -6,7 +6,6 @@ import {
   campaign,
   campaignRecipient,
   feedback,
-  feedbackAnswer,
   listenEvent,
   listenLink,
   listenLinkTrack,
@@ -50,11 +49,6 @@ export type ContactTimelineEntry = TimelineBase &
         trackAnswers: { title: string; willPlay: WillPlay }[];
         favoriteTitle: string | null;
         comment: string | null;
-      }
-    | {
-        kind: "answered";
-        /** Answers to the artist's own questions, each with the question as it was asked. */
-        answers: { questionText: string; answer: string }[];
       }
     | { kind: "replied"; snippet: string | null }
     | { kind: "bounced"; reason: BounceReason }
@@ -109,65 +103,6 @@ async function listTrackAnswers(
     byLink.set(listenLinkId, [...(byLink.get(listenLinkId) ?? []), { title, willPlay }]);
   }
   return byLink;
-}
-
-/** One entry per link with answers to the artist's own questions, at the latest answer. */
-async function listAnswered(
-  workspaceId: string,
-  contactId: string,
-): Promise<Extract<ContactTimelineEntry, { kind: "answered" }>[]> {
-  const rows = await db()
-    .select({
-      listenLinkId: feedbackAnswer.listenLinkId,
-      questionText: feedbackAnswer.questionText,
-      answer: feedbackAnswer.answer,
-      answeredAt: feedbackAnswer.updatedAt,
-      campaignName: campaign.name,
-      trackTitle: subjectTitle,
-      channel: campaignRecipient.channel,
-    })
-    .from(feedbackAnswer)
-    .innerJoin(
-      listenLink,
-      and(
-        eq(listenLink.workspaceId, feedbackAnswer.workspaceId),
-        eq(listenLink.id, feedbackAnswer.listenLinkId),
-      ),
-    )
-    .innerJoin(
-      campaignRecipient,
-      and(
-        eq(campaignRecipient.workspaceId, listenLink.workspaceId),
-        eq(campaignRecipient.id, listenLink.campaignRecipientId),
-      ),
-    )
-    .innerJoin(
-      campaign,
-      and(
-        eq(campaign.workspaceId, campaignRecipient.workspaceId),
-        eq(campaign.id, campaignRecipient.campaignId),
-      ),
-    )
-    .leftJoin(track, trackOfCampaign)
-    .leftJoin(release, releaseOfCampaign)
-    .where(
-      and(eq(feedbackAnswer.workspaceId, workspaceId), eq(campaignRecipient.contactId, contactId)),
-    )
-    .orderBy(asc(feedbackAnswer.createdAt), asc(feedbackAnswer.questionId));
-  const byLink = new Map<string, Extract<ContactTimelineEntry, { kind: "answered" }>>();
-  for (const { listenLinkId, questionText, answer, answeredAt, ...about } of rows) {
-    const entry = byLink.get(listenLinkId) ?? {
-      id: `answers-${listenLinkId}`,
-      kind: "answered" as const,
-      happenedAt: answeredAt,
-      ...about,
-      answers: [],
-    };
-    entry.answers.push({ questionText, answer });
-    if (answeredAt > entry.happenedAt) entry.happenedAt = answeredAt;
-    byLink.set(listenLinkId, entry);
-  }
-  return [...byLink.values()];
 }
 
 /** Every known message and listening milestone for a contact, newest first. */
@@ -386,13 +321,10 @@ export async function getContactTimeline(
       ),
   ]);
 
-  const [answers, answered] = await Promise.all([
-    listTrackAnswers(
-      workspaceId,
-      feedbackRows.map((row) => row.listenLinkId),
-    ),
-    listAnswered(workspaceId, contactId),
-  ]);
+  const answers = await listTrackAnswers(
+    workspaceId,
+    feedbackRows.map((row) => row.listenLinkId),
+  );
 
   const entries: ContactTimelineEntry[] = [
     ...transitions.map((row) => ({
@@ -433,7 +365,6 @@ export async function getContactTimeline(
       favoriteTitle: row.favoriteTitle,
       comment: row.comment,
     })),
-    ...answered,
     ...replies.map((row) => ({
       id: `reply-${row.id}`,
       kind: "replied" as const,
