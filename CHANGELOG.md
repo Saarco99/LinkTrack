@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Nothing typed in a text box is lost while a page loads.** Every text box that opens with text in it (track notes, contact notes, your bio and signature, plan descriptions and the others) showed that text before the page had finished loading, and anything typed in that moment was replaced by the starting text once loading finished, with no sign. Such a text box is now read-only until the page is ready, which is usually a fraction of a second. Empty text boxes never lost anything and stay as they were.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

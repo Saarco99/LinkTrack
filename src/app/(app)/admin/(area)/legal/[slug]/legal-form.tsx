@@ -26,8 +26,8 @@ export function LegalForm({ slug, body }: { slug: LegalPageSlug; body: string })
   const failed = state.status === "error" ? state : null;
   const code = failed?.fieldErrors.body ?? failed?.formError ?? null;
   const message = code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : null;
-  // Until React takes over, it would put the starting text back over anything
-  // typed, and a press would send the form without showing the result.
+  // The text box waits for React on its own (see Textarea). Until React takes
+  // over, a press would send the form without showing the result.
   const ready = useHydrated();
 
   return (
@@ -38,7 +38,6 @@ export function LegalForm({ slug, body }: { slug: LegalPageSlug; body: string })
         hint={t("textHint")}
         defaultValue={failed?.values.body ?? body}
         maxLength={LEGAL_BODY_MAX}
-        readOnly={!ready}
         rows={20}
         className="max-h-[65vh] overflow-y-auto"
       />
