@@ -159,10 +159,12 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await juno
     .getByRole("textbox", { name: "Message" })
     .fill("Juno, this one is for your Sunday set:\n{{listen_link}}");
-  await juno.getByRole("button", { name: "Save this message" }).click();
+  // Approving saves the change first, so the text approved is the one on screen.
+  await juno.getByRole("button", { name: /^Approve and send/ }).click();
+  await expect(juno.getByText("Waiting to send", { exact: true })).toBeVisible();
   await expect(juno).toContainText("Juno, this one is for your Sunday set:");
 
-  await approveAll(page, 2);
+  await approveAll(page, 1);
   await expect(wren.getByText("Waiting to send", { exact: true })).toBeVisible();
   await expect(juno.getByText("Waiting to send", { exact: true })).toBeVisible();
   // The worker is not running here, so both stay in the paced queue.

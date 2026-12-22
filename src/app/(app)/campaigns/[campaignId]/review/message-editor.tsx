@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useRef, useState } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
@@ -48,18 +48,34 @@ export function MessageEditor({
   const errorText = useErrorText();
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState(initial);
-  const [state, formAction, pending] = useActionState(
-    async (previous: TemplateState, formData: FormData) => {
-      const result = await action(previous, formData);
-      if (result.status === "saved") setSaved(values);
-      return result;
-    },
-    idleTemplateState,
-  );
-  useMarkUnsaved(messageId, values.subject !== saved.subject || values.body !== saved.body);
+  const [state, setState] = useState<TemplateState>(idleTemplateState);
+  const [pending, startSaving] = useTransition();
   const editor = useRef<HTMLDetailsElement>(null);
   // A long review list starts an editor only where the artist opens one.
   const [opened, setOpened] = useState(false);
+  // The form's button and the buttons that go on (approve, another step) both
+  // save through here, so a failed save shows its error in this editor.
+  const save = useCallback(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const sent = values;
+        const data = new FormData();
+        if (subjectEnabled) data.set("subject", sent.subject);
+        data.set("body", sent.body);
+        startSaving(async () => {
+          const result = await action(idleTemplateState, data);
+          setState(result);
+          if (result.status === "saved") setSaved(sent);
+          else if (editor.current) {
+            editor.current.open = true;
+            setOpened(true);
+          }
+          resolve(result.status === "saved");
+        });
+      }),
+    [action, subjectEnabled, values],
+  );
+  useMarkUnsaved(messageId, values.subject !== saved.subject || values.body !== saved.body, save);
   const failed = state.status === "error" ? state : null;
   const code = failed?.formError;
   const formError =
@@ -109,7 +125,14 @@ export function MessageEditor({
         <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           {t("edit")}
         </summary>
-        <form action={formAction} className="flex flex-col gap-3 p-3" noValidate>
+        <form
+          className="flex flex-col gap-3 p-3"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
           <FormError message={formError ?? null} />
           {failed?.problem ? <ProblemList problem={failed.problem} /> : null}
           {opened ? (

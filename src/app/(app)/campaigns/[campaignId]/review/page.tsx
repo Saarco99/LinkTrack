@@ -297,7 +297,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   });
 
   return (
-    <UnsavedEditsProvider>
+    <UnsavedEditsProvider campaignId={campaignId}>
       <div className="flex flex-col gap-6">
         {notice ? <StepNoticeBox notice={notice} /> : null}
         {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}

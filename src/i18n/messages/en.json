@@ -2328,6 +2328,7 @@
         "byHand": "{count, plural, one {# SoundCloud, Trackstack or Instagram message is not sent for you. It goes to your send-by-hand list.} other {# SoundCloud, Trackstack or Instagram messages are not sent for you. They go to your send-by-hand list.}}",
         "alreadyReceived": "{count, plural, one {# of them goes to someone who already got this music.} other {# of them go to people who already got this music.}}",
         "leftOut": "{count, plural, one {# draft is not included: it can’t be sent yet, or it is a follow-up you approve by itself.} other {# drafts are not included: they can’t be sent yet, or they are follow-ups you approve one by one.}}",
+        "notSaved": "A change to a message could not be saved. The message shows what to fix; nothing was approved.",
         "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
         "back": "Go back",
         "confirm": "{count, plural, one {Hold to send # message} other {Hold to send # messages}}",
@@ -2508,7 +2509,6 @@
       },
       "addressBounced": "An earlier email to this address came back because it does not exist, so this one cannot be approved. Change the address on the contact page.",
       "tooLongForInstagram": "This message is longer than Instagram usually takes in one message (about {limit, number} characters), so it may be cut. Shorten it, or send it in two parts.",
-      "saveEditFirst": "Save your changes first, then approve.",
       "list": {
         "heading": "{count, plural, one {# message} other {# messages}}",
         "attention": "{count, plural, one {# needs a look} other {# need a look}}",

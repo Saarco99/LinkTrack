@@ -152,6 +152,16 @@ test("the step bar keeps what was picked and written", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
   await expect(page.getByRole("article", { name: "Maya Stone" })).toContainText("For Maya");
 
+  // An edit on the review step is saved before another step opens, too.
+  const maya = await openMessage(page, "Maya Stone");
+  await maya.getByText("Edit this message").click();
+  await maya.getByRole("textbox", { name: "Message" }).fill("Only for Maya:\n{{listen_link}}");
+  await steps.getByRole("link", { name: "People" }).click();
+  await expect(page).toHaveURL(/\/recipients$/);
+  await steps.getByRole("link", { name: "Review" }).click();
+  const saved = await openMessage(page, "Maya Stone");
+  await expect(saved.getByTestId("message-preview")).toContainText("Only for Maya:");
+
   // Text with a problem cannot be saved, so the artist decides.
   await steps.getByRole("link", { name: "Message" }).click();
   await subject.fill("For {{nope}}");
@@ -234,25 +244,28 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await expect(first.getByText("Waiting to send", { exact: true })).toBeVisible();
   await expect(row).toBeFocused();
 
-  // A change that is not saved is never approved over.
+  // A change that cannot be saved stops the main button, and says so.
   const fourth = await openMessage(page, "Person 004");
   await fourth.getByText("Edit this message").click();
-  await fourth.getByRole("textbox", { name: "Message" }).fill("Only for you:\n{{listen_link}}");
-  await expect(fourth.getByRole("button", { name: /^Approve and send/ })).toBeDisabled();
+  const fourthText = fourth.getByRole("textbox", { name: "Message" });
+  await fourthText.fill("Only for you: {{nope}}\n{{listen_link}}");
   await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "could not be saved" })).toBeVisible();
   const question = page.getByRole("alertdialog", { name: "Approve and send 97 messages?" });
-  await expect(question).toContainText("97 emails go out from nova@example.com, one at a time");
-  await expect(question).toContainText("2 drafts are not included");
-  await expect(question.getByRole("button", { name: "Hold to send 97 messages" })).toBeDisabled();
-  await question.getByRole("button", { name: "Go back" }).click();
+  await expect(question).toBeHidden();
   // Closing the row keeps the text.
   const fourthRow = fourth.getByRole("heading").getByRole("button");
   await fourthRow.click();
   await fourthRow.click();
-  await expect(fourth.getByRole("textbox", { name: "Message" })).toContainText("Only for you:");
-  await fourth.getByRole("button", { name: "Save this message" }).click();
+  await expect(fourthText).toContainText("Only for you: {{nope}}");
+  // A change that can be saved is saved by the main button, then it asks.
+  await fourthText.fill("Only for you:\n{{listen_link}}");
+  await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
+  await expect(question).toContainText("97 emails go out from nova@example.com, one at a time");
+  await expect(question).toContainText("2 drafts are not included");
+  await expect(question.getByRole("button", { name: "Hold to send 97 messages" })).toBeEnabled();
+  await question.getByRole("button", { name: "Go back" }).click();
   await expect(fourth.getByTestId("message-preview")).toContainText("Only for you:");
-  await expect(fourthRow).toBeFocused();
 
   await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
   await shot(page, "08-approve-all");

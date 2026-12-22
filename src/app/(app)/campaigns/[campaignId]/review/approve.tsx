@@ -29,14 +29,35 @@ export function ApproveOne({
   name: string;
 }) {
   const t = useTranslations("campaigns.review");
-  const unsaved = useUnsavedEdits().ids.has(messageId);
+  const { ids, save } = useUnsavedEdits();
+  const [saving, setSaving] = useState(false);
+  const saved = useRef(false);
   return (
-    <form action={action} className="contents">
+    <form
+      action={action}
+      className="contents"
+      onSubmit={(event) => {
+        // The second submit, after the save, goes through as it is.
+        if (saved.current || !ids.has(messageId)) {
+          saved.current = false;
+          return;
+        }
+        // The edits are saved first, so the text approved is the one on screen.
+        event.preventDefault();
+        const form = event.currentTarget;
+        setSaving(true);
+        void save(messageId).then((ok) => {
+          setSaving(false);
+          if (!ok) return;
+          saved.current = true;
+          form.requestSubmit();
+        });
+      }}
+    >
       <input type="hidden" name="messageId" value={messageId} />
-      <Button type="submit" disabled={unsaved} aria-label={t("approveNamed", { name })}>
+      <Button type="submit" pending={saving} aria-label={t("approveNamed", { name })}>
         {t("approve")}
       </Button>
-      {unsaved ? <span className="text-sm text-signal">{t("saveEditFirst")}</span> : null}
     </form>
   );
 }
@@ -69,8 +90,11 @@ export function ApproveBar({
   waitingByHand: number;
 }) {
   const t = useTranslations("campaigns.review.approveAll");
-  const unsaved = useUnsavedEdits().ids.size;
+  const { ids, saveAll } = useUnsavedEdits();
+  const unsaved = ids.size;
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notSaved, setNotSaved] = useState(false);
   const [approved, setApproved] = useState<number | null>(null);
   const [letGo, setLetGo] = useState(false);
   const [held, setHeld] = useState(false);
@@ -88,6 +112,21 @@ export function ApproveBar({
       setOpen(false);
       setHeld(false);
     });
+  }
+
+  // Like "Next" on the steps before, the button saves edits first, then asks.
+  async function goOn() {
+    setNotSaved(false);
+    if (unsaved > 0) {
+      setSaving(true);
+      const saved = await saveAll();
+      setSaving(false);
+      if (!saved) {
+        setNotSaved(true);
+        return;
+      }
+    }
+    changeOpen(true);
   }
 
   function changeOpen(next: boolean) {
@@ -113,18 +152,25 @@ export function ApproveBar({
       <StepBar
         note={note}
         message={
-          <p
-            ref={result}
-            tabIndex={-1}
-            role="status"
-            className="text-sm text-success outline-none empty:hidden"
-          >
-            {approved !== null ? t("done", { count: approved }) : null}
-          </p>
+          <>
+            {notSaved ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t("notSaved")}
+              </p>
+            ) : null}
+            <p
+              ref={result}
+              tabIndex={-1}
+              role="status"
+              className="text-sm text-success outline-none empty:hidden"
+            >
+              {approved !== null ? t("done", { count: approved }) : null}
+            </p>
+          </>
         }
       >
         {total > 0 ? (
-          <Button size="lg" className={stepButtonClass} onClick={() => changeOpen(true)}>
+          <Button size="lg" className={stepButtonClass} pending={saving} onClick={goOn}>
             {t("button", { count: total })}
           </Button>
         ) : waitingByHand > 0 ? (
