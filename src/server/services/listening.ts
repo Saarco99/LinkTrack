@@ -393,11 +393,11 @@ export async function loadOutNowPage(
   ]);
   const track = content?.tracks[0];
   if (!content || !track) return null;
-  const { recipient, tracks: _tracks, release: _release, ...publicContent } = content;
+  const { recipient, artistName, artistBio, artistLinks, profileName, artistPictureId } = content;
   return {
     sessionId: signListenSession(link.id, now),
     firstName: recipient ? deriveFirstName(recipient) : null,
-    content: publicContent,
+    content: { artistName, artistBio, artistLinks, profileName, artistPictureId },
     track,
     links: links.map((stored) => ({
       store: stored.position,

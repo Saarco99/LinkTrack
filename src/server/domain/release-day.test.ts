@@ -158,8 +158,8 @@ describe("releaseIsDue", () => {
     expect(
       releaseIsDue({ ...scheduled, releasedAt: midnightBerlin }, "Europe/Berlin", midnightBerlin),
     ).toBe(false);
-    expect(
-      releaseIsDue({ ...scheduled, releaseDate: null }, "Europe/Berlin", midnightBerlin),
-    ).toBe(false);
+    expect(releaseIsDue({ ...scheduled, releaseDate: null }, "Europe/Berlin", midnightBerlin)).toBe(
+      false,
+    );
   });
 });
