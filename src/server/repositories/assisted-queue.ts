@@ -21,6 +21,7 @@ import {
   type AssistedChannel,
 } from "@/server/domain/assisted-queue";
 import type { MessageKind } from "@/server/db/schema/campaigns";
+import { thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import {
   checkRecipientContactable,
@@ -185,6 +186,8 @@ export type AssistedQueueError =
   | "link_revoked"
   /** Marked as sent before it was ever copied, so it could not carry the link. */
   | "not_copied"
+  /** An "It's out" thank-you while its track is not out (Not out yet). */
+  | "track_not_out"
   | "invalid_message";
 
 export type AssistedCopyGrant =
@@ -218,11 +221,14 @@ async function lockWaiting(executor: Executor, workspaceId: string, messageId: s
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      releaseThanks: campaign.releaseThanks,
+      trackReleasedAt: track.releasedAt,
     })
     .from(message)
     .innerJoin(campaignRecipient, recipientOfMessage)
     .innerJoin(campaign, campaignOfRecipient)
     .innerJoin(workspace, eq(workspace.id, message.workspaceId))
+    .leftJoin(track, trackOfCampaign)
     .leftJoin(contact, contactOfRecipient)
     .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)))
     .for("update", { of: message });
@@ -255,6 +261,18 @@ async function suppressIfNotContactable(
     now,
   });
   return contactability.reason === "not_found" ? "not_found" : contactability.reason;
+}
+
+/** The artist copied the message: a listening token was issued for it. */
+async function wasCopied(executor: Executor, workspaceId: string, messageId: string) {
+  const [token] = await executor
+    .select({ id: listenLinkToken.id })
+    .from(listenLinkToken)
+    .where(
+      and(eq(listenLinkToken.workspaceId, workspaceId), eq(listenLinkToken.messageId, messageId)),
+    )
+    .limit(1);
+  return token !== undefined;
 }
 
 /**
@@ -294,6 +312,20 @@ export async function issueAssistedCopy(
         now,
       });
       return { ok: false, error: "follow_up_not_needed" };
+    }
+    if (!thanksMayGo(row)) {
+      // Never copied: approved in a race with Not out yet, so back to draft.
+      // Copied before: it may be on its way, so it stays to be marked as sent.
+      if (!(await wasCopied(tx, workspaceId, messageId))) {
+        await applyMessageTransition(tx, {
+          workspaceId,
+          messageId,
+          event: "hold_for_release",
+          actor: "system",
+          now,
+        });
+      }
+      return { ok: false, error: "track_not_out" };
     }
     if (!row.body) return { ok: false, error: "invalid_message" };
 
@@ -355,14 +387,7 @@ export async function markAssistedSent(
     );
     if (blocked) return { ok: false, error: blocked };
 
-    const [token] = await tx
-      .select({ id: listenLinkToken.id })
-      .from(listenLinkToken)
-      .where(
-        and(eq(listenLinkToken.workspaceId, workspaceId), eq(listenLinkToken.messageId, messageId)),
-      )
-      .limit(1);
-    if (!token) return { ok: false, error: "not_copied" };
+    if (!(await wasCopied(tx, workspaceId, messageId))) return { ok: false, error: "not_copied" };
 
     const result = await applyMessageTransition(tx, {
       workspaceId,
