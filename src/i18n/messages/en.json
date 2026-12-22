@@ -822,6 +822,8 @@
     },
     "filters": {
       "label": "Filter messages",
+      "toggle": "Filter",
+      "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
       "state": "State",
       "allStates": "All states",
       "stateOptions": {

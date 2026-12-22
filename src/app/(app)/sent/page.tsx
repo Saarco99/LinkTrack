@@ -7,6 +7,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { ContactAvatar } from "@/components/contact-avatar";
+import { FilterPanel } from "@/components/filter-panel";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
@@ -102,7 +103,10 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     getSentTilesChoice(membership.workspaceId, user.id),
     getSentFilterOptions(membership.workspaceId),
   ]);
-  const filtered = Boolean(filters.state || filters.campaignId || subject || filters.result);
+  const activeFilters = [filters.state, filters.campaignId, subject, filters.result].filter(
+    Boolean,
+  ).length;
+  const filtered = activeFilters > 0;
   const waitingByHand = await countAssistedQueue(membership.workspaceId);
   const downloadsOn = await listDownloadEnabledMessages(
     membership.workspaceId,
@@ -112,90 +116,98 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   return (
     <div className="flex flex-col gap-6">
       {page.hasPending ? <AutoRefresh active /> : null}
-      <form
-        method="get"
-        className="flex flex-wrap items-end gap-3 pixel-box border bg-card p-4"
-        aria-label={t("filters.label")}
+      <FilterPanel
+        toggle={t("filters.toggle")}
+        activeCount={activeFilters}
+        activeLabel={t("filters.active", { count: activeFilters })}
       >
-        <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
-          <span>{t("filters.state")}</span>
-          <select
-            name="state"
-            defaultValue={filters.state ?? ""}
-            className="h-10 border bg-background px-2"
-          >
-            <option value="">{t("filters.allStates")}</option>
-            {MESSAGE_STATES.map((state) => (
-              <option key={state} value={state}>
-                {t(`filters.stateOptions.${state}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
-          <span>{t("filters.campaign")}</span>
-          <select
-            name="campaign"
-            defaultValue={filters.campaignId ?? ""}
-            className="h-10 border bg-background px-2"
-          >
-            <option value="">{t("filters.allCampaigns")}</option>
-            {options.campaigns.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
-          <span>{t(options.releases.length > 0 ? "filters.trackOrRelease" : "filters.track")}</span>
-          <select
-            name="track"
-            defaultValue={subject ? subjectValue(subject) : ""}
-            className="h-10 border bg-background px-2"
-          >
-            <option value="">{t("filters.allTracks")}</option>
-            {options.tracks.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title}
-              </option>
-            ))}
-            {options.releases.length > 0 ? (
-              <optgroup label={t("filters.releases")}>
-                {options.releases.map((item) => (
-                  <option key={item.id} value={subjectValue({ releaseId: item.id })}>
-                    {item.title}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-          </select>
-        </label>
-        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
-          <span>{t("filters.result")}</span>
-          <select
-            name="result"
-            defaultValue={filters.result ?? ""}
-            className="h-10 border bg-background px-2"
-          >
-            <option value="">{t("filters.allResults")}</option>
-            {(["not_opened", "played", "replied", "needs_attention", "bounced"] as const).map(
-              (result) => (
-                <option key={result} value={result}>
-                  {t(`results.${result}`)}
+        <form
+          method="get"
+          className="flex flex-wrap items-end gap-3 pixel-box border bg-card p-4"
+          aria-label={t("filters.label")}
+        >
+          <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
+            <span>{t("filters.state")}</span>
+            <select
+              name="state"
+              defaultValue={filters.state ?? ""}
+              className="h-10 border bg-background px-2"
+            >
+              <option value="">{t("filters.allStates")}</option>
+              {MESSAGE_STATES.map((state) => (
+                <option key={state} value={state}>
+                  {t(`filters.stateOptions.${state}`)}
                 </option>
-              ),
-            )}
-          </select>
-        </label>
-        <input type="hidden" name="page" value="1" />
-        <Button type="submit">{t("filters.apply")}</Button>
-        {Object.keys(query).length > 0 ? (
-          <Link href="/sent" className={buttonVariants({ variant: "outline" })}>
-            {t("filters.clear")}
-          </Link>
-        ) : null}
-      </form>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
+            <span>{t("filters.campaign")}</span>
+            <select
+              name="campaign"
+              defaultValue={filters.campaignId ?? ""}
+              className="h-10 border bg-background px-2"
+            >
+              <option value="">{t("filters.allCampaigns")}</option>
+              {options.campaigns.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
+            <span>
+              {t(options.releases.length > 0 ? "filters.trackOrRelease" : "filters.track")}
+            </span>
+            <select
+              name="track"
+              defaultValue={subject ? subjectValue(subject) : ""}
+              className="h-10 border bg-background px-2"
+            >
+              <option value="">{t("filters.allTracks")}</option>
+              {options.tracks.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+              {options.releases.length > 0 ? (
+                <optgroup label={t("filters.releases")}>
+                  {options.releases.map((item) => (
+                    <option key={item.id} value={subjectValue({ releaseId: item.id })}>
+                      {item.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </select>
+          </label>
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
+            <span>{t("filters.result")}</span>
+            <select
+              name="result"
+              defaultValue={filters.result ?? ""}
+              className="h-10 border bg-background px-2"
+            >
+              <option value="">{t("filters.allResults")}</option>
+              {(["not_opened", "played", "replied", "needs_attention", "bounced"] as const).map(
+                (result) => (
+                  <option key={result} value={result}>
+                    {t(`results.${result}`)}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <input type="hidden" name="page" value="1" />
+          <Button type="submit">{t("filters.apply")}</Button>
+          {Object.keys(query).length > 0 ? (
+            <Link href="/sent" className={buttonVariants({ variant: "outline" })}>
+              {t("filters.clear")}
+            </Link>
+          ) : null}
+        </form>
+      </FilterPanel>
       <SentTiles
         tiles={computeSentTiles(counts, tileChoice)}
         choice={tileChoice}

@@ -68,8 +68,31 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sent");
   await expect(page.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Result")).toBeVisible();
+  // On a phone the filters fold behind one button, so the list comes first.
+  const filterButton = page.getByRole("button", { name: "Filter", exact: true });
+  await expect(filterButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("Result")).toBeHidden();
   await expect(page.getByRole("article")).toHaveCount(3);
+  await page.screenshot({ path: test.info().outputPath("sent-phone-closed.png") });
+  await filterButton.click();
+  await expect(filterButton).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByLabel("State")).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath("sent-phone-open.png") });
+  await page.keyboard.press("Escape");
+  await expect(filterButton).toHaveAttribute("aria-expanded", "false");
+  await expect(filterButton).toBeFocused();
+  await expect(page.getByLabel("Result")).toBeHidden();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Result").selectOption("played");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  const activeButton = page.getByRole("button", { name: "Filter, 1 on" });
+  await expect(activeButton.locator("[aria-hidden=true]")).toHaveText("Filter · 1");
+  await expect(activeButton).toHaveAttribute("aria-expanded", "false");
+  await activeButton.click();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
   // The card's track and campaign line keeps its width: the badge and date
   // wrap below it rather than squeezing it to one word per line.
   const cardLine = page
