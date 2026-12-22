@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { generateListenToken } from "@/server/crypto/tokens";
 import {
+  CATALOG_LINK_PLACEHOLDER,
+  catalogPageUrl,
   LISTEN_LINK_MASK,
   LISTEN_LINK_PLACEHOLDER,
   MERGE_FIELDS,
@@ -14,6 +16,7 @@ import {
   renderForStorage,
   renderPreview,
   templateSegments,
+  withCatalog,
   type DeliverableBody,
   type MergeData,
   type StoredBody,
@@ -674,5 +677,83 @@ it("isBodyOnlyField names the fields a subject cannot hold", () => {
     "signature",
     "listen_link",
     "soundcloud_link",
+    "catalog_link",
   ]);
+});
+
+describe("{{catalog_link}}", () => {
+  const catalogToken = generateListenToken().token;
+  const catalogUrl = catalogPageUrl(APP_URL, catalogToken);
+  const line = "More of my music:";
+
+  it("is a known field that only goes in the message", () => {
+    expect(MERGE_FIELDS).toContain("catalog_link");
+    expect(isBodyOnlyField("catalog_link")).toBe(true);
+    expect(parseTemplate("Hi {{catalog_link}}", "subject").issues).toMatchObject([
+      { code: "body_only_field", field: "catalog_link" },
+    ]);
+  });
+
+  it("stays a placeholder in the stored text", () => {
+    expect(stored("More: {{catalog_link}}").body).toBe(`More: ${CATALOG_LINK_PLACEHOLDER}`);
+  });
+
+  it("flags a pasted catalog address", () => {
+    expect(parseTemplate(`Here: ${catalogUrl}`, "body").issues).toMatchObject([
+      { code: "listen_url_in_text" },
+    ]);
+  });
+
+  it("adds the artist's line under the listening link of a first message", () => {
+    expect(withCatalog("Hi\n{{listen_link}}\nBye", { line }, "initial")).toBe(
+      `Hi\n{{listen_link}}\n${line} {{catalog_link}}\nBye`,
+    );
+  });
+
+  it("adds the line at the end when there is no listening link", () => {
+    expect(withCatalog("Hi there", { line }, "initial")).toBe(`Hi there\n${line} {{catalog_link}}`);
+  });
+
+  it("adds no line to a follow-up, or where the artist placed the link", () => {
+    expect(withCatalog("Hi {{listen_link}}", { line }, "follow_up")).toBe("Hi {{listen_link}}");
+    const placed = "Hi {{listen_link}}\nAll of it: {{catalog_link}}";
+    expect(withCatalog(placed, { line }, "initial")).toBe(placed);
+  });
+
+  it("leaves out every line with the link when the catalog is not on for the person", () => {
+    expect(withCatalog("Hi {{listen_link}}\nAll: {{catalog_link}}\nBye", null, "follow_up")).toBe(
+      "Hi {{listen_link}}\nBye",
+    );
+  });
+
+  it("masks the catalog link in the preview", () => {
+    expect(renderPreview(stored("Hi {{listen_link}}").body, APP_URL, { line })).toEqual({
+      ok: true,
+      body: `Hi ${APP_URL}/l/${LISTEN_LINK_MASK}\n${line} ${APP_URL}/c/${LISTEN_LINK_MASK}`,
+    });
+  });
+
+  it("puts the person's catalog address in the delivered text", () => {
+    const listenUrl = listenPageUrl(APP_URL, generateListenToken().token);
+    expect(
+      renderForDelivery(stored("Hi {{listen_link}}").body, listenUrl, { line, url: catalogUrl }),
+    ).toEqual({ ok: true, body: `Hi ${listenUrl}\n${line} ${catalogUrl}` });
+  });
+
+  it("refuses a catalog address that is not one", () => {
+    const listenUrl = listenPageUrl(APP_URL, generateListenToken().token);
+    expect(
+      renderForDelivery("{{listen_link}} {{catalog_link}}", listenUrl, {
+        line,
+        url: `${APP_URL}/x/${catalogToken}`,
+      }),
+    ).toEqual({ ok: false, error: "invalid_listen_url" });
+  });
+
+  it("drops a hand-placed link when no catalog goes to the person", () => {
+    const listenUrl = listenPageUrl(APP_URL, generateListenToken().token);
+    expect(
+      renderForDelivery("{{listen_link}}\nMore: {{catalog_link}}", listenUrl, null, "follow_up"),
+    ).toEqual({ ok: true, body: listenUrl });
+  });
 });

@@ -3,7 +3,9 @@ import {
   LISTEN_LINK_MASK,
   renderForStorage,
   renderPreview,
+  type CatalogInMessage,
   type MergeData,
+  type MessageKind,
   type MessageTemplate,
   type StorageRenderResult,
 } from "./merge-fields";
@@ -37,8 +39,11 @@ export function previewStoredBody(
   storedBody: string,
   channel: RecipientChannel,
   settings: PreviewSettings,
+  /** The person's catalog line, when the catalog goes to them (Pro and Max). */
+  catalog: CatalogInMessage = null,
+  kind: MessageKind = "initial",
 ): string | null {
-  const preview = renderPreview(storedBody, settings.appUrl);
+  const preview = renderPreview(storedBody, settings.appUrl, catalog, kind);
   if (!preview.ok) return null;
   return appendOptOutFooter(preview.body, {
     line: settings.optOutLine,
@@ -57,10 +62,11 @@ export function previewMessage(
   channel: RecipientChannel,
   data: MergeData,
   settings: PreviewSettings,
+  catalog: CatalogInMessage = null,
 ): MessagePreview {
   const stored = renderForStorage(templateForChannel(channel, template), data);
   if (!stored.ok) return stored;
-  const body = previewStoredBody(stored.body, channel, settings);
+  const body = previewStoredBody(stored.body, channel, settings, catalog);
   if (body === null) throw new Error("a freshly rendered message has no preview");
   return { ok: true, subject: stored.subject, body };
 }

@@ -152,3 +152,28 @@ describe("renderAssistedText", () => {
     ).toEqual({ ok: false, error: "invalid_message" });
   });
 });
+
+describe("renderAssistedText with a catalog", () => {
+  const stored = renderForStorage(
+    { subject: null, body: "Hi {{first_name}},\n{{listen_link}}" },
+    { recipient: { name: "Mara Example" }, artist: { displayName: "Nova" }, track: { title: "X" } },
+  );
+  if (!stored.ok) throw new Error("fixture does not render");
+
+  it("adds the same catalog line as an email", () => {
+    const { token } = generateListenToken();
+    const catalogToken = generateListenToken().token;
+    const result = renderAssistedText({
+      storedBody: stored.body,
+      appUrl: "https://linktrack.example.com/",
+      token,
+      optOutLine: null,
+      catalog: { line: "More of my music:", url: `https://linktrack.example.com/c/${catalogToken}` },
+      kind: "initial",
+    });
+    expect(result).toEqual({
+      ok: true,
+      text: `Hi Mara,\nhttps://linktrack.example.com/l/${token}\nMore of my music: https://linktrack.example.com/c/${catalogToken}`,
+    });
+  });
+});

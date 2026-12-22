@@ -552,7 +552,9 @@
     "benefits": {
       "ownLook": "Your own colours and logo on your listening pages",
       "pageStyle": "A heading font and a background picture of your choice on your listening pages",
-      "pageWords": "Your own words for the question, the buttons and the feedback labels on your listening pages"
+      "pageWords": "Your own words for the question, the buttons and the feedback labels on your listening pages",
+      "catalog": "A private catalog page for each contact, with more of your music",
+      "emailButtons": "Links in your emails as buttons, if you want them"
     },
     "storageHint": "For the WAV and MP3 files you upload, your profile picture and your logo. SoundCloud and Dropbox links don’t use storage.",
     "priceFree": "Free",
@@ -2181,7 +2183,8 @@
       "best_moment": "Best moment",
       "signature": "My signature",
       "listen_link": "Listening link",
-      "soundcloud_link": "SoundCloud link"
+      "soundcloud_link": "SoundCloud link",
+      "catalog_link": "Catalog link"
     },
     "fields": {
       "first_name": "Their first name",
@@ -2197,7 +2200,8 @@
       "best_moment": "The time to skip to",
       "signature": "From your artist profile",
       "listen_link": "Their own private link",
-      "soundcloud_link": "Opens your track on SoundCloud. LinkTrack sees the press, not the plays."
+      "soundcloud_link": "Opens your track on SoundCloud. LinkTrack sees the press, not the plays.",
+      "catalog_link": "Their own catalog page. Left out for people who don't get your catalog."
     },
     "problems": {
       "unknown_field": "LinkTrack can't fill in “{field}”. Delete it, or use the buttons to add a name, a track or a link.",

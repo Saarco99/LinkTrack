@@ -31,21 +31,25 @@ export const MERGE_FIELDS = [
   "signature",
   "listen_link",
   "soundcloud_link",
+  "catalog_link",
 ] as const;
 
 export type MergeField = (typeof MERGE_FIELDS)[number];
 /** Fields that become the recipient's own links, filled at delivery. */
-export type LinkField = "listen_link" | "soundcloud_link";
+export type LinkField = "listen_link" | "soundcloud_link" | "catalog_link";
 /** Fields filled when the message is saved. The links are filled at delivery. */
 export type ValueField = Exclude<MergeField, LinkField>;
 
 const LINK_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>([
   "listen_link",
   "soundcloud_link",
+  "catalog_link",
 ]);
 
 export const LISTEN_LINK_PLACEHOLDER = "{{listen_link}}";
 export const SOUNDCLOUD_LINK_PLACEHOLDER = "{{soundcloud_link}}";
+/** The person's own catalog page (Pro and Max), filled at delivery like the listening link. */
+export const CATALOG_LINK_PLACEHOLDER = "{{catalog_link}}";
 /** Appended to the listening URL: the page that records the press, then opens SoundCloud. */
 export const SOUNDCLOUD_LINK_PATH = "/soundcloud";
 /** Stands in for the token wherever the artist sees a message before it is sent. */
@@ -62,9 +66,10 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set(MERGE_FIELDS);
 // The 22-character base64url listening token (128 bits, server/crypto/tokens).
 // Repeated here to keep this module import-free; a test keeps them in sync.
 const TOKEN = "[A-Za-z0-9_-]{22}";
-// A listening-page path holding a real token or the preview mask.
-const LISTEN_PATH = new RegExp(`/l/(?:${TOKEN}(?![A-Za-z0-9_-])|•+)`, "g");
+// A listening or catalog path holding a real token or the preview mask.
+const LISTEN_PATH = new RegExp(`/[lc]/(?:${TOKEN}(?![A-Za-z0-9_-])|•+)`, "g");
 const LISTEN_URL = new RegExp(`^https?://[^\\s/?#]+(?:/[^\\s?#]*)?/l/${TOKEN}$`);
+const CATALOG_URL = new RegExp(`^https?://[^\\s/?#]+(?:/[^\\s?#]*)?/c/${TOKEN}$`);
 const SINGLE_BRACES = /(?<!\{)\{\s*([a-z_]+)\s*\}(?!\})/g;
 const LINE_BREAK = /\r\n?|[\n\v\f\u0085\u2028\u2029]/g;
 // An unterminated embedding, override or isolate in a value would reorder the
@@ -423,6 +428,7 @@ export function renderForStorage(template: MessageTemplate, data: MergeData): St
   const valueOf = (field: MergeField): string => {
     if (field === "listen_link") return LISTEN_LINK_PLACEHOLDER;
     if (field === "soundcloud_link") return SOUNDCLOUD_LINK_PLACEHOLDER;
+    if (field === "catalog_link") return CATALOG_LINK_PLACEHOLDER;
     const value = RESOLVERS[field](data);
     if (value === null) missing.add(field);
     else if (!isSafeValue(value)) unsafe.add(field);
@@ -454,20 +460,62 @@ export function soundCloudLinkUrl(listenUrl: string): string {
   return `${listenUrl}${SOUNDCLOUD_LINK_PATH}`;
 }
 
-/** Fills both link fields from one listening URL, so they always share the token. */
-function linkValue(listenUrl: string) {
-  return (field: MergeField): string =>
-    field === "soundcloud_link" ? soundCloudLinkUrl(listenUrl) : listenUrl;
+/** The person's catalog page. `appUrl` is APP_URL, with or without a trailing slash. */
+export function catalogPageUrl(appUrl: string, token: string): string {
+  return `${appUrl.replace(/\/+$/, "")}/c/${token}`;
+}
+
+/** Fills the link fields: both listening ones from one URL, so they share the token. */
+function linkValue(listenUrl: string, catalogUrl: string) {
+  return (field: MergeField): string => {
+    if (field === "soundcloud_link") return soundCloudLinkUrl(listenUrl);
+    if (field === "catalog_link") return catalogUrl;
+    return listenUrl;
+  };
+}
+
+export type MessageKind = "initial" | "follow_up";
+
+/** The artist's line before the catalog link, when the catalog goes to this person. */
+export type CatalogInMessage = { line: string } | null;
+
+/**
+ * Where the catalog link goes in one person's message. When the catalog is on
+ * for them and a first message has no `{{catalog_link}}`, the artist's line
+ * with the link goes under the listening link (or last, without one).
+ * Follow-ups only carry it where the artist put it. When the catalog is not
+ * on for them, every line holding the link is left out, so nobody gets a
+ * closed page.
+ */
+export function withCatalog(storedBody: string, catalog: CatalogInMessage, kind: MessageKind) {
+  const lines = storedBody.split("\n");
+  if (catalog === null) {
+    return lines.filter((line) => !line.includes(CATALOG_LINK_PLACEHOLDER)).join("\n");
+  }
+  if (kind !== "initial" || storedBody.includes(CATALOG_LINK_PLACEHOLDER)) return storedBody;
+  const added = `${inlineValue(catalog.line) ?? ""} ${CATALOG_LINK_PLACEHOLDER}`.trim();
+  const listenLine = lines.findIndex((line) => line.includes(LISTEN_LINK_PLACEHOLDER));
+  lines.splice(listenLine === -1 ? lines.length : listenLine + 1, 0, added);
+  return lines.join("\n");
 }
 
 export type PreviewResult =
   { ok: true; body: string } | { ok: false; error: "invalid_stored_body" };
 
-/** The message as the artist approves it: exact, except that the token is masked. */
-export function renderPreview(storedBody: string, appUrl: string): PreviewResult {
-  const segments = storedSegments(storedBody);
+/** The message as the artist approves it: exact, except that the tokens are masked. */
+export function renderPreview(
+  storedBody: string,
+  appUrl: string,
+  catalog: CatalogInMessage = null,
+  kind: MessageKind = "initial",
+): PreviewResult {
+  const segments = storedSegments(withCatalog(storedBody, catalog, kind));
   if (segments === null) return { ok: false, error: "invalid_stored_body" };
-  return { ok: true, body: fill(segments, linkValue(listenPageUrl(appUrl, LISTEN_LINK_MASK))) };
+  const masked = linkValue(
+    listenPageUrl(appUrl, LISTEN_LINK_MASK),
+    catalogPageUrl(appUrl, LISTEN_LINK_MASK),
+  );
+  return { ok: true, body: fill(segments, masked) };
 }
 
 export type DeliveryResult =
@@ -476,13 +524,25 @@ export type DeliveryResult =
 
 /**
  * Puts the freshly issued listening URL into a stored body, at the moment of
- * delivery; `{{soundcloud_link}}` gets the same URL's `/soundcloud` page.
+ * delivery; `{{soundcloud_link}}` gets the same URL's `/soundcloud` page, and
+ * `{{catalog_link}}` the person's catalog address (see `withCatalog`).
  */
-export function renderForDelivery(storedBody: string, listenUrl: string): DeliveryResult {
+export function renderForDelivery(
+  storedBody: string,
+  listenUrl: string,
+  catalog: { line: string; url: string } | null = null,
+  kind: MessageKind = "initial",
+): DeliveryResult {
   if (!LISTEN_URL.test(listenUrl) || !URL.canParse(listenUrl)) {
     return { ok: false, error: "invalid_listen_url" };
   }
-  const segments = storedSegments(storedBody);
+  if (catalog !== null && (!CATALOG_URL.test(catalog.url) || !URL.canParse(catalog.url))) {
+    return { ok: false, error: "invalid_listen_url" };
+  }
+  const segments = storedSegments(withCatalog(storedBody, catalog, kind));
   if (segments === null) return { ok: false, error: "invalid_stored_body" };
-  return { ok: true, body: fill(segments, linkValue(listenUrl)) as DeliverableBody };
+  return {
+    ok: true,
+    body: fill(segments, linkValue(listenUrl, catalog?.url ?? "")) as DeliverableBody,
+  };
 }

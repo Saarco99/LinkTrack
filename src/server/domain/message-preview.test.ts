@@ -121,3 +121,20 @@ describe("keptReason", () => {
     expect(keptReason(state, false)).toBe(reason);
   });
 });
+
+describe("the catalog line", () => {
+  it("shows the person's catalog line, masked, before the opt-out footer", () => {
+    const stored = renderForStorage({ subject: "Hi", body: "Hi\n{{listen_link}}" }, data);
+    if (!stored.ok) throw new Error("expected the message to render");
+    const shown = previewStoredBody(stored.body, "email", settings, { line: "More:" });
+    expect(shown).toContain(`More: https://music.example.com/c/${LISTEN_LINK_MASK}`);
+    expect(shown?.indexOf("More:")).toBeLessThan(shown?.indexOf("Not for you?") ?? 0);
+  });
+
+  it("shows no line on a follow-up", () => {
+    const stored = renderForStorage({ subject: "Hi", body: "Hi\n{{listen_link}}" }, data);
+    if (!stored.ok) throw new Error("expected the message to render");
+    const shown = previewStoredBody(stored.body, "email", settings, { line: "More:" }, "follow_up");
+    expect(shown).not.toContain("/c/");
+  });
+});

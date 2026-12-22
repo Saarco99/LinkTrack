@@ -9,6 +9,7 @@ import {
   LISTEN_LINK_MASK,
   listenPageUrl,
   renderForDelivery,
+  type MessageKind,
   type DeliverableBody,
 } from "./merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "./unsubscribe";
@@ -148,8 +149,16 @@ export function renderAssistedText(input: {
   token: string;
   /** Null when the artist turned the opt-out line off. */
   optOutLine: string | null;
+  /** The person's catalog line and address, when the catalog goes to them. */
+  catalog?: { line: string; url: string } | null;
+  kind?: MessageKind;
 }): AssistedTextResult {
-  const rendered = renderForDelivery(input.storedBody, listenPageUrl(input.appUrl, input.token));
+  const rendered = renderForDelivery(
+    input.storedBody,
+    listenPageUrl(input.appUrl, input.token),
+    input.catalog ?? null,
+    input.kind ?? "initial",
+  );
   if (!rendered.ok) return { ok: false, error: "invalid_message" };
   return {
     ok: true,
