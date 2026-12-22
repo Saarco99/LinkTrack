@@ -110,7 +110,7 @@
           "Press Create account and enter your name, your email address and a password of at least 12 characters.",
           "If LinkTrack sends you an email to confirm your address, open it and press the link.",
           "If the sign-up page shows Continue with Google, you can use your Google account instead.",
-          "For extra safety, open Settings, then Security, and turn on two-factor authentication. You then enter a code from an authenticator app on your phone each time you sign in. Keep the backup codes somewhere safe.",
+          "For extra safety, open Account, then Security, and turn on two-factor authentication. You then enter a code from an authenticator app on your phone each time you sign in. Keep the backup codes somewhere safe.",
           "After you sign in, Home shows a short checklist called Send your first track, with a button for each of the next steps."
         ]
       },
@@ -128,7 +128,7 @@
         "title": "Set up your artist profile",
         "intro": "Your profile is what people see on their listening page, so take a minute to make it yours.",
         "steps": [
-          "Open Settings, then Profile.",
+          "Open Account, then Profile.",
           "Fill in your artist name, a short bio and a signature. The bio shows on listening pages, and the signature can go at the end of your messages.",
           "Add your links: SoundCloud, Instagram, Spotify, Beatport, Bandcamp and your website. They show on every listening page.",
           "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
@@ -138,7 +138,7 @@
         "title": "Give your listening pages your own look",
         "intro": "Your listening pages can have your colours and your logo. You see a live preview while you choose.",
         "steps": [
-          "Open Settings, then Look.",
+          "Open Account, then Look.",
           "Press one of the ready-made looks, or choose a background and your colour. If your colour is hard to read on that background, LinkTrack uses a lighter or darker shade of it for text, and tells you.",
           "Press Add a logo. A PNG with a see-through background works best.",
           "Press Save my look. All your listening pages change at once, also the links you already sent.",
@@ -150,7 +150,7 @@
         "title": "Connect your email",
         "intro": "LinkTrack sends your promos from your own email address, one at a time, so they arrive like a personal message from you. You only connect your email once.",
         "steps": [
-          "Open Settings, then Email. Type your artist name and your email address, and pick where your email is: Gmail, iCloud Mail or Yahoo Mail.",
+          "Open Account, then Email. Type your artist name and your email address, and pick where your email is: Gmail, iCloud Mail or Yahoo Mail.",
           "Create an app password. It is a separate password just for LinkTrack, so LinkTrack never sees your real one. The screen shows the steps and has a button that opens the right page.",
           "Paste the app password and press Connect email. It is stored encrypted and never shown again.",
           "Press Send a test email. It goes to your own inbox, so you can check that everything works.",
@@ -263,7 +263,7 @@
         "title": "Sending",
         "intro": "Approved emails go out one at a time from your own address, with a random gap between them and a daily limit. That way they look and arrive like personal email.",
         "steps": [
-          "To start with, LinkTrack sends one email every 30 to 90 seconds, and at most 50 in 24 hours. You can change both in Settings, then Email.",
+          "To start with, LinkTrack sends one email every 30 to 90 seconds, and at most 50 in 24 hours. You can change both in Account, then Email.",
           "The campaign shows how many emails are sent and how many are waiting. If sending pauses, for example because your email password changed, it tells you why, and sending picks up again once you fix it.",
           "If an email comes back because the address does not exist, LinkTrack marks it and won’t email that address again until you change it on the contact.",
           "Want to follow up? On a sent message, pick a date for a follow-up draft. LinkTrack waits at least a few days, then writes the draft for you to review and approve. It never sends a follow-up by itself, and drops it if the person already opened your track or replied."
@@ -303,7 +303,7 @@
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
           "Each contact’s page has a timeline of everything they did with your tracks.",
-          "If this server sends account emails, you can turn on the Daily digest in Settings, then Email, to get yesterday’s activity in one email each day."
+          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each day."
         ]
       },
       "heatMap": {
@@ -345,7 +345,7 @@
         "title": "See your contacts on SoundCloud",
         "intro": "Connect your SoundCloud account to see which of your contacts follow you, or liked, reposted or commented on your tracks there. It only reads; LinkTrack never posts, likes, follows or sends messages on SoundCloud.",
         "steps": [
-          "Open Settings, then Profile, and choose Connect SoundCloud. SoundCloud asks you to sign in and allow LinkTrack.",
+          "Open Account, then Profile, and choose Connect SoundCloud. SoundCloud asks you to sign in and allow LinkTrack.",
           "LinkTrack checks right away, and again when you choose Check now (once every 15 minutes).",
           "For a contact to be found, their SoundCloud profile link must be saved on the contact. For a track, its SoundCloud link must be saved on the track.",
           "A contact’s page and a track’s page show what LinkTrack found in a box called On SoundCloud. These are SoundCloud’s numbers, so they are never counted as plays.",
@@ -372,7 +372,7 @@
         "title": "Opt-outs and do not contact",
         "intro": "The people you send to can always ask you to stop, and LinkTrack makes sure their wish is respected.",
         "steps": [
-          "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Settings, then Email.",
+          "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Account, then Email.",
           "Every listening page has a Do not contact me again link, even when the line in the email is off.",
           "Once someone opts out, LinkTrack won’t send them anything again: not by email, not on SoundCloud, not on Trackstack and not on Instagram.",
           "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it erases their personal data for good."
@@ -380,7 +380,7 @@
       },
       "emailSettings": {
         "title": "Email settings and the inbox",
-        "intro": "Settings, then Email, has a few more tools that help your promos land in the inbox.",
+        "intro": "Account, then Email, has a few more tools that help your promos land in the inbox.",
         "steps": [
           "Under Deliverability you see your current sending limits.",
           "End messages with an opt-out line is on to start with. You can change the wording (keep the link field in it), or switch the line off.",
@@ -393,9 +393,9 @@
         "title": "Your plan and storage",
         "intro": "Everything you need to send and follow your promos is on every plan. Paid plans give you more room for the audio files you upload, and your own colours and logo.",
         "steps": [
-          "Open Settings, then Plan. You see your plan and how much of your storage is used.",
+          "Open Account, then Plan. You see your plan and how much of your storage is used.",
           "Every account starts on Basic, with 1 GB. Pro has 10 GB and Max has 50 GB.",
-          "Pro and Max also include your own colours and logo on your listening pages, under Settings, then Look. If a paid plan ends, your pages go back to the LinkTrack look. Your own look is kept and comes back with the plan.",
+          "Pro and Max also include your own colours and logo on your listening pages, under Account, then Look. If a paid plan ends, your pages go back to the LinkTrack look. Your own look is kept and comes back with the plan.",
           "Pro and Max are not on sale yet, so there is nothing to buy.",
           "Your audio files, your profile picture and your logo use storage. SoundCloud and Dropbox links don’t.",
           "If your storage is full, new uploads are refused, but everything you uploaded still plays. To make room, remove the audio from a track you no longer send."
@@ -739,7 +739,7 @@
     "security": "Security",
     "plan": "Plan",
     "signOut": "Sign out",
-    "settings": "Settings",
+    "settings": "Account",
     "admin": "Admin",
     "help": "Help"
   },
@@ -3070,7 +3070,7 @@
       "start": {
         "title": "Connect in five steps",
         "steps": [
-          "In LinkTrack, open Settings, then Email. Already connected, and want to change it? Press Change email settings.",
+          "In LinkTrack, open Account, then Email. Already connected, and want to change it? Press Change email settings.",
           "Type your artist name under Your name, and your address under Your email address.",
           "Under Your email is with, pick Gmail, iCloud Mail or Yahoo Mail. Then make an app password, as shown below.",
           "Paste it into App password and press Connect email.",
@@ -3117,7 +3117,7 @@
         "intro": "Is your email somewhere else, for example with the company that hosts your website? Then you copy a few settings from your provider.",
         "steps": [
           "Find the settings. Search your provider’s help pages for “SMTP settings”, or ask their support for the SMTP and IMAP server, port and security.",
-          "In LinkTrack, open Settings, then Email, and press Use other email settings (advanced).",
+          "In LinkTrack, open Account, then Email, and press Use other email settings (advanced).",
           "Copy in the settings. The list below says what each one means.",
           "Press Save email account, then Test connection."
         ],
@@ -3152,14 +3152,14 @@
         "title": "How many emails can you send?",
         "points": [
           "The 50 a day you see is LinkTrack's own starting number, not Gmail's. A personal Gmail account can send about 500 emails in 24 hours. Other providers have their own limits.",
-          "To send more: open Settings, then Email, press Change email settings, find Sending pace, change Emails per 24 hours and save. It counts from then on.",
+          "To send more: open Account, then Email, press Change email settings, find Sending pace, change Emails per 24 hours and save. It counts from then on.",
           "How high is safe? Up to about 100 a day to people who don't know you. More is possible, up to Gmail's limit, but if people mark you as spam, Google can stop your account from sending. The inbox check warns you above 100 on Gmail.",
           "Longer list? The rest waits and goes out by itself when there is room again, with a pause of 30 to 90 seconds between emails."
         ]
       },
       "problems": {
         "title": "If something goes wrong",
-        "intro": "Open Settings, then Email, and press Test connection. Find the message you see here.",
+        "intro": "Open Account, then Email, and press Test connection. Find the message you see here.",
         "fixes": {
           "auth_failed": "Use an app password, not your normal password. If you did, make a new one and paste it in again. Also check that your email address has no typing mistake.",
           "host_not_found": "Compare the server name with your provider’s help page. It has no https:// and no spaces.",

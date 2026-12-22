@@ -110,7 +110,7 @@ two-step sign-in must keep using its password and code.
 
 ## 5a. Connect Gmail (optional, needs Google's review for the public)
 
-Lets artists connect their Gmail in Settings → Email with one button, instead
+Lets artists connect their Gmail in Account → Email with one button, instead
 of creating an app password. LinkTrack asks Google only for permission to
 **send** (the `gmail.send` scope) plus which address was connected; it can
 never read anyone's email. It uses the same Google client as section 5.
@@ -156,7 +156,7 @@ never read anyone's email. It uses the same Google client as section 5.
 
 If Google withdraws the permission (the artist removed it in their Google
 Account, changed their password, or 7 days ran out in Testing), sending from
-that account pauses and Settings → Email shows "Connect Gmail again". Emails
+that account pauses and Account → Email shows "Connect Gmail again". Emails
 waiting to go out stay queued.
 
 Connect Gmail cannot read mail, so artists mark replies by hand. With an app
@@ -209,7 +209,7 @@ developers.soundcloud.com/docs/api/register-app).
    ```
 
    and run `sudo ./scripts/server/update.sh`. The **Connect SoundCloud** box then
-   shows under Settings → Profile, the guide explains it, and the built-in
+   shows under Account → Profile, the guide explains it, and the built-in
    privacy page gets a paragraph about it.
 5. Try it with your own account: Connect SoundCloud, wait a minute, then open
    a contact whose SoundCloud profile is saved.
@@ -340,7 +340,7 @@ cd ~/LinkTrack
 sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml run --rm migrate node dist/admin-grant.cjs you@example.com
 ```
 
-Then turn on two-step sign-in under **Settings → Security**, and an
+Then turn on two-step sign-in under **Account → Security**, and an
 **Admin** link appears in the menu. If you signed up with Google, that page
 asks you to create a password first. Nobody can become an admin from the
 website itself. To take the role away, add `--revoke` to the same command.
@@ -405,7 +405,7 @@ Plans are off by default: every account uses `STORAGE_LIMIT_MB`, and a given
 plan is saved but changes nothing. To turn them on, set `PLANS_ENABLED=true` in
 `.env` and start the app again. Every account is then on Basic (1 GB of uploads)
 unless it was given Pro (10 GB) or Max (50 GB; you can change these sizes, see below), and artists see their plan under
-**Settings → Plan**. Nothing is deleted, but check the free disk space on the
+**Account → Plan**. Nothing is deleted, but check the free disk space on the
 health screen before you give large plans.
 
 ### Changing plans and prices
@@ -452,7 +452,7 @@ where no money moves. It has its own account and its own key.
    It creates the products and tells Polar where to report payments, so there
    is nothing to copy between the two sites.
 
-Then buy a plan yourself under **Settings → Plan**, with a second account. On
+Then buy a plan yourself under **Account → Plan**, with a second account. On
 the test site, use the card number `4242 4242 4242 4242` with any future date.
 
 To take real money, do steps 2 to 4 again with a key from the real site and
