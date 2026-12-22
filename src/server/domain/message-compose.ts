@@ -58,9 +58,3 @@ export function chosenStart(text: MessageValues, starts: StartTexts): StartKey |
     START_KEYS.find((key) => starts[key].subject === subject && starts[key].body === body) ?? null
   );
 }
-
-/** Whether replacing the message would lose words the artist wrote. */
-export function hasArtistText(text: MessageValues, starts: StartTexts): boolean {
-  const empty = text.subject.trim() === "" && text.body.trim() === "";
-  return !empty && chosenStart(text, starts) === null;
-}

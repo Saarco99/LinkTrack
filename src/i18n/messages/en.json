@@ -232,7 +232,8 @@
           "In another campaign, pick it under Your templates and press Use template.",
           "It takes the place of the text that is there. If you wrote that text yourself, LinkTrack asks first.",
           "The tags are saved too, so the new campaign fills in its own names, track and links.",
-          "To rename or delete a template, open Campaigns and press Templates."
+          "To rename or delete a template, open Campaigns and press Templates.",
+          "There, Use for new campaigns makes one template the default: every new campaign’s message starts with it. Stop using for new campaigns brings back LinkTrack’s own text."
         ]
       },
       "review": {
@@ -2507,8 +2508,17 @@
       "deleteFor": "Delete “{name}”",
       "deleteTitle": "Delete “{name}”?",
       "deleteText": "The template is removed. Campaigns that used it keep their message.",
+      "deleteTextDefault": "The template is removed, and new campaigns start with LinkTrack’s own text again. Campaigns that used it keep their message.",
       "deleteConfirm": "Delete template",
       "deleted": "Template deleted.",
+      "defaultNote": "Pick one template with Use for new campaigns: every new campaign’s message then starts with it. Without one, it starts with LinkTrack’s own text.",
+      "isDefault": "Used for new campaigns",
+      "makeDefault": "Use for new campaigns",
+      "makeDefaultFor": "Use for new campaigns: “{name}”",
+      "clearDefault": "Stop using for new campaigns",
+      "clearDefaultFor": "Stop using for new campaigns: “{name}”",
+      "defaultSet": "New campaigns now start with “{name}”.",
+      "defaultCleared": "New campaigns start with LinkTrack’s own text again.",
       "cancel": "Cancel",
       "yours": "Your templates",
       "pick": "Pick a template",

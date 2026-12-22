@@ -52,8 +52,10 @@ test("save a message as a template, use it again and manage it", async ({ page }
 
   // Back to a ready-made text: that one is not the artist's own, so the
   // template goes in without asking, with its fields still fields.
+  // Once saved as a template, the words are kept, so a ready-made start
+  // replaces them without asking.
   await page.getByRole("button", { name: "A label" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Replace my text" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(subject).toContainText("a demo from");
   await page.getByRole("combobox", { name: "Pick a template" }).selectOption("DJs I know");
   await page.getByRole("button", { name: "Use template" }).click();
@@ -95,4 +97,67 @@ test("save a message as a template, use it again and manage it", async ({ page }
   await confirm.getByRole("button", { name: "Delete template" }).click();
   await expect(page.getByText("Template deleted.")).toBeVisible();
   await expect(page.getByText("No templates yet.")).toBeVisible();
+});
+
+test("one template can be where every new campaign's message starts", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  for (const name of ["Labels", "DJs I know"]) {
+    await query(
+      `insert into message_template (workspace_id, name, subject, body) values ($1, $2, $3, $4)`,
+      [workspaceId, name, `{{first_name}}, for ${name}`, "Hey {{first_name}}:\n{{listen_link}}"],
+    );
+  }
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const openMessageStep = async () => {
+    await page.goto(`/campaigns/${campaignId}/message`);
+    await expect(subject).toBeVisible();
+  };
+
+  // No default: LinkTrack's own friendly text, as before.
+  await openMessageStep();
+  await expect(subject).toContainText("before it's out");
+
+  await page.goto("/campaigns/templates");
+  const list = page.getByRole("list", { name: "Your templates" });
+  const labels = list.getByRole("listitem").filter({ hasText: "Labels" });
+  const djs = list.getByRole("listitem").filter({ hasText: "DJs I know" });
+  await labels.getByRole("button", { name: "Use for new campaigns: “Labels”" }).click();
+  await expect(labels).toContainText("New campaigns now start with “Labels”.");
+  await expect(labels).toContainText("Used for new campaigns");
+  // Choosing another moves the default.
+  await djs.getByRole("button", { name: "Use for new campaigns: “DJs I know”" }).click();
+  await expect(djs).toContainText("Used for new campaigns");
+  await expect(labels).not.toContainText("Used for new campaigns");
+  await expect(djs.getByRole("button", { name: /^Stop using/ })).toBeFocused();
+  if (process.env.E2E_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/templates-default-phone.png` });
+  }
+
+  await openMessageStep();
+  await expect(subject).toHaveText("Name, for DJs I know");
+  // The template's text is not the artist's own: a ready-made start replaces it without asking.
+  await page.getByRole("button", { name: "A label" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(subject).toContainText("a demo from");
+
+  // Clearing it brings back LinkTrack's own text.
+  await page.goto("/campaigns/templates");
+  await djs.getByRole("button", { name: "Stop using for new campaigns: “DJs I know”" }).click();
+  await expect(djs).toContainText("New campaigns start with LinkTrack’s own text again.");
+  await openMessageStep();
+  await expect(subject).toContainText("before it's out");
+
+  // Deleting the default clears it too.
+  await page.goto("/campaigns/templates");
+  await labels.getByRole("button", { name: "Use for new campaigns: “Labels”" }).click();
+  await expect(labels).toContainText("Used for new campaigns");
+  await labels.getByRole("button", { name: "Delete “Labels”" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Delete “Labels”?" });
+  await expect(confirm).toContainText("new campaigns start with LinkTrack’s own text again");
+  await confirm.getByRole("button", { name: "Delete template" }).click();
+  await expect(page.getByText("Template deleted.")).toBeVisible();
+  await openMessageStep();
+  await expect(subject).toContainText("before it's out");
 });

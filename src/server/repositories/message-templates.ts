@@ -9,6 +9,8 @@ export interface MessageTemplateRow {
   name: string;
   subject: string;
   body: string;
+  /** A new campaign's message opens with this template. */
+  isDefault: boolean;
 }
 
 const columns = {
@@ -16,6 +18,7 @@ const columns = {
   name: messageTemplate.name,
   subject: messageTemplate.subject,
   body: messageTemplate.body,
+  isDefault: messageTemplate.isDefault,
 };
 
 export async function listMessageTemplates(workspaceId: string): Promise<MessageTemplateRow[]> {
@@ -79,4 +82,47 @@ export async function deleteMessageTemplate(
     .where(and(eq(messageTemplate.workspaceId, workspaceId), eq(messageTemplate.id, templateId)))
     .returning({ id: messageTemplate.id });
   return deleted.length > 0;
+}
+
+/**
+ * Makes one template the workspace's default, or clears it with null. False
+ * when the template is not this workspace's; the current default then stays.
+ */
+export async function setDefaultMessageTemplate(
+  workspaceId: string,
+  templateId: string | null,
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    // Two choices at once would both clear, then both set, and collide.
+    await tx
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+      .for("update");
+    if (templateId !== null) {
+      const [found] = await tx
+        .select({ id: messageTemplate.id })
+        .from(messageTemplate)
+        .where(
+          and(eq(messageTemplate.workspaceId, workspaceId), eq(messageTemplate.id, templateId)),
+        );
+      if (!found) return false;
+    }
+    // The old default is cleared first: the database allows only one.
+    await tx
+      .update(messageTemplate)
+      .set({ isDefault: false, updatedAt: new Date() })
+      .where(
+        and(eq(messageTemplate.workspaceId, workspaceId), eq(messageTemplate.isDefault, true)),
+      );
+    if (templateId !== null) {
+      await tx
+        .update(messageTemplate)
+        .set({ isDefault: true, updatedAt: new Date() })
+        .where(
+          and(eq(messageTemplate.workspaceId, workspaceId), eq(messageTemplate.id, templateId)),
+        );
+    }
+    return true;
+  });
 }

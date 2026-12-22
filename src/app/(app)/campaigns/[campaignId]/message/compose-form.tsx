@@ -8,6 +8,7 @@ import { useErrorText } from "@/components/use-error-text";
 import { cn } from "@/lib/utils";
 import type { OpenStep } from "@/server/domain/campaign-steps";
 import { messageParts, type MessageValues } from "@/server/domain/message-compose";
+import { openingText } from "@/server/domain/message-templates";
 import type { PreviewSettings } from "@/server/domain/message-preview";
 import type { PreviewData } from "@/server/repositories/campaigns";
 import { MessageFields, messageIsValid } from "../../message-fields";
@@ -51,14 +52,16 @@ export function ComposeForm({
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
   const [state, formAction, pending] = useActionState(action, idleTemplateState);
   // Controlled, so React's reset after the action leaves the text in place.
-  const [values, setValues] = useState<MessageValues>(saved ?? starts.friend);
+  const defaultTemplate = templates.find((template) => template.isDefault) ?? null;
+  const opening = openingText(saved, defaultTemplate, starts);
+  const [values, setValues] = useState<MessageValues>(opening);
   /** Which of the two buttons was pressed, so only that one looks busy. */
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
   const recipientCount = preview.recipients.length;
   const valid = messageIsValid(values, { soundcloudLink });
   // What a reload would bring back. The text offered at first is not a change.
-  const kept = saved ?? starts.friend;
+  const kept = opening;
   const changed = values.subject !== kept.subject || values.body !== kept.body;
   const failed = state.status === "error" ? state : null;
   const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
@@ -113,7 +116,7 @@ export function ComposeForm({
     <form action={formAction} className="flex flex-col gap-8" noValidate>
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          <StartFrom values={values} starts={starts} onPick={setValues} />
+          <StartFrom values={values} starts={starts} templates={templates} onPick={setValues} />
           <SavedTemplates
             values={values}
             starts={starts}

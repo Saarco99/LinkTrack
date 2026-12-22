@@ -13,6 +13,7 @@ import {
   createMessageTemplate,
   deleteMessageTemplate,
   renameMessageTemplate,
+  setDefaultMessageTemplate,
 } from "@/server/repositories/message-templates";
 import type { RenameTemplateState, SaveAsTemplateState } from "./state";
 
@@ -56,6 +57,19 @@ export async function renameTemplateAction(
   if (!renamed) return { status: "error", value, reason: "not_found" };
   refresh();
   return { status: "saved" };
+}
+
+/**
+ * Makes a template the one new campaigns start with, or clears that with
+ * null. False when the template no longer exists.
+ */
+export async function setDefaultTemplateAction(templateId: unknown): Promise<boolean> {
+  const { membership } = await requireMember();
+  const parsed = idSchema.nullable().safeParse(templateId);
+  if (!parsed.success) return false;
+  const done = await setDefaultMessageTemplate(membership.workspaceId, parsed.data);
+  if (done) refresh();
+  return done;
 }
 
 export async function deleteTemplateAction(templateId: string): Promise<void> {

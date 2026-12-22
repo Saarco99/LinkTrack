@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { BOUNCE_REASONS } from "../../domain/bounces";
@@ -134,11 +135,17 @@ export const messageTemplate = pgTable(
     name: text().notNull(),
     subject: text().notNull(),
     body: text().notNull(),
+    /** A new campaign's message opens with this one. Deleting it clears the choice. */
+    isDefault: boolean().notNull().default(false),
     ...timestamps,
   },
   (table) => [
     unique("message_template_workspace_id_id_key").on(table.workspaceId, table.id),
     index("message_template_workspace_id_idx").on(table.workspaceId),
+    // One default per workspace, held by the database itself.
+    uniqueIndex("message_template_one_default_idx")
+      .on(table.workspaceId)
+      .where(sql`${table.isDefault}`),
   ],
 );
 

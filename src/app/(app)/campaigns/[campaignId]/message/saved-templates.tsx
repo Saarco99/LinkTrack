@@ -22,6 +22,8 @@ import { idleSaveAsTemplateState, type SaveAsTemplateState } from "../../templat
 export interface TemplateChoice extends MessageValues {
   id: string;
   name: string;
+  /** New campaigns open with this one. */
+  isDefault: boolean;
 }
 
 const popup =

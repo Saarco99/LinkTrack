@@ -18,6 +18,9 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/campai
         </Link>
         <PageTitle tagline="templates">{t("campaigns.templates.title")}</PageTitle>
         <p className="max-w-2xl text-muted-foreground">{t("campaigns.templates.description")}</p>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          {t("campaigns.templates.defaultNote")}
+        </p>
       </div>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <Templates searchParams={searchParams} />
@@ -52,6 +55,7 @@ async function Templates({
               id={template.id}
               name={template.name}
               subject={template.subject}
+              isDefault={template.isDefault}
             />
           ))}
         </ul>

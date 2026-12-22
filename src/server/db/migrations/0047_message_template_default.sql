@@ -1,0 +1,2 @@
+ALTER TABLE "message_template" ADD COLUMN "is_default" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "message_template_one_default_idx" ON "message_template" USING btree ("workspace_id") WHERE "message_template"."is_default";

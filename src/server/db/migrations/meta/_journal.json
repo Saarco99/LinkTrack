@@ -330,6 +330,13 @@
       "when": 1797921202973,
       "tag": "0046_listening_words",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797924725619,
+      "tag": "0047_message_template_default",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { campaignLimits } from "./campaigns";
 import {
   messageTemplateNameSchema,
   messageTemplateSchema,
+  openingText,
   replaceNeedsConfirm,
   templateLimits,
 } from "./message-templates";
@@ -90,5 +91,25 @@ describe("replaceNeedsConfirm", () => {
   it("asks once the artist wrote words of their own", () => {
     expect(replaceNeedsConfirm({ ...starts.dj, body: "My own words" }, starts, saved)).toBe(true);
     expect(replaceNeedsConfirm({ subject: "Only a subject", body: "" }, starts, saved)).toBe(true);
+  });
+});
+
+describe("openingText", () => {
+  const mine = { subject: "{{first_name}}, mine", body: "My words\r\n{{listen_link}}" };
+
+  it("keeps a message the campaign already saved", () => {
+    const saved = { subject: "Saved", body: "Saved text" };
+    expect(openingText(saved, mine, starts)).toEqual(saved);
+  });
+
+  it("starts a new message with the default template, with LF line breaks", () => {
+    expect(openingText(null, mine, starts)).toEqual({
+      subject: "{{first_name}}, mine",
+      body: "My words\n{{listen_link}}",
+    });
+  });
+
+  it("starts with the built-in friend text when no template is the default", () => {
+    expect(openingText(null, null, starts)).toEqual(starts.friend);
   });
 });

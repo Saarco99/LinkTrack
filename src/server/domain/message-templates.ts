@@ -73,3 +73,22 @@ export function replaceNeedsConfirm(
   const unchanged = [...Object.values(starts), ...templates];
   return !unchanged.some((text) => sameText(current, text));
 }
+
+/**
+ * The text a campaign's message step opens with: what the campaign saved,
+ * else the template the artist made the default, else the friendly start.
+ */
+export function openingText(
+  saved: MessageValues | null,
+  defaultTemplate: MessageValues | null,
+  starts: StartTexts,
+): MessageValues {
+  if (saved) return saved;
+  if (defaultTemplate) {
+    return {
+      subject: normalizeLineBreaks(defaultTemplate.subject),
+      body: normalizeLineBreaks(defaultTemplate.body),
+    };
+  }
+  return starts.friend;
+}

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { campaignLimits } from "./campaigns";
-import {
-  chosenStart,
-  hasArtistText,
-  messageParts,
-  normalizeLineBreaks,
-  textOverLimit,
-} from "./message-compose";
+import { chosenStart, messageParts, normalizeLineBreaks, textOverLimit } from "./message-compose";
 
 const starts = {
   friend: { subject: "{{first_name}}, a new one", body: "Hey {{first_name}},\n\n{{listen_link}}" },
@@ -73,11 +67,5 @@ describe("starting texts", () => {
       chosenStart({ ...starts.friend, body: "Hey {{first_name}},\r\n\r\n{{listen_link}}" }, starts),
     ).toBe("friend");
     expect(chosenStart({ ...starts.dj, subject: "Mine" }, starts)).toBeNull();
-  });
-
-  it("only text the artist wrote is worth asking about", () => {
-    expect(hasArtistText(starts.label, starts)).toBe(false);
-    expect(hasArtistText({ subject: " ", body: "\n" }, starts)).toBe(false);
-    expect(hasArtistText({ ...starts.label, body: "My own words" }, starts)).toBe(true);
   });
 });

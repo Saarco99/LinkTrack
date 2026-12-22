@@ -7,20 +7,23 @@ import { Button } from "@/components/ui/button";
 import {
   START_KEYS,
   chosenStart,
-  hasArtistText,
   type MessageValues,
   type StartKey,
   type StartTexts,
 } from "@/server/domain/message-compose";
+import { replaceNeedsConfirm } from "@/server/domain/message-templates";
 
 /** Ready-made texts to start from. Words the artist wrote are never replaced without asking. */
 export function StartFrom({
   values,
   starts,
+  templates,
   onPick,
 }: {
   values: MessageValues;
   starts: StartTexts;
+  /** A saved template's text, untouched, is not the artist's own words either. */
+  templates: readonly MessageValues[];
   onPick: (values: MessageValues) => void;
 }) {
   const t = useTranslations("campaigns.message");
@@ -30,7 +33,7 @@ export function StartFrom({
   const chosen = chosenStart(values, starts);
 
   function pick(key: StartKey) {
-    if (hasArtistText(values, starts)) {
+    if (replaceNeedsConfirm(values, starts, templates)) {
       setAsked(key);
       setOpen(true);
     } else {

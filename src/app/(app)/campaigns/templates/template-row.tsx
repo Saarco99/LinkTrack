@@ -2,18 +2,28 @@
 
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { TaggedText } from "@/components/message-editor/tagged-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useErrorText } from "@/components/use-error-text";
 import { templateLimits } from "@/server/domain/message-templates";
-import { deleteTemplateAction, renameTemplateAction } from "./actions";
+import { deleteTemplateAction, renameTemplateAction, setDefaultTemplateAction } from "./actions";
 import { idleRenameTemplateState, type RenameTemplateState } from "./state";
 
-/** One template: its name and subject, with rename and delete. */
-export function TemplateRow({ id, name, subject }: { id: string; name: string; subject: string }) {
+/** One template: its name and subject, with rename, delete and the default switch. */
+export function TemplateRow({
+  id,
+  name,
+  subject,
+  isDefault,
+}: {
+  id: string;
+  name: string;
+  subject: string;
+  isDefault: boolean;
+}) {
   const t = useTranslations("campaigns.templates");
   const errorText = useErrorText();
   const inputId = useId();
@@ -71,7 +81,14 @@ export function TemplateRow({ id, name, subject }: { id: string; name: string; s
       ) : (
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="font-medium break-words">{name}</span>
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-medium break-words">{name}</span>
+              {isDefault ? (
+                <span className="pixel-box-match bg-card px-2 py-0.5 font-pixel text-xs text-success">
+                  {t("isDefault")}
+                </span>
+              ) : null}
+            </span>
             <span className="truncate text-sm text-muted-foreground">
               {t("subject")} <TaggedText text={subject} />
             </span>
@@ -81,7 +98,8 @@ export function TemplateRow({ id, name, subject }: { id: string; name: string; s
               {t("renamed")}
             </span>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <DefaultSwitch id={id} name={name} isDefault={isDefault} />
             <Button
               ref={renameButton}
               type="button"
@@ -91,7 +109,7 @@ export function TemplateRow({ id, name, subject }: { id: string; name: string; s
             >
               {t("rename")}
             </Button>
-            <DeleteTemplate id={id} name={name} />
+            <DeleteTemplate id={id} name={name} isDefault={isDefault} />
           </div>
         </div>
       )}
@@ -99,7 +117,57 @@ export function TemplateRow({ id, name, subject }: { id: string; name: string; s
   );
 }
 
-function DeleteTemplate({ id, name }: { id: string; name: string }) {
+/** Makes this template the one new campaigns start with, or stops that. */
+function DefaultSwitch({ id, name, isDefault }: { id: string; name: string; isDefault: boolean }) {
+  const t = useTranslations("campaigns.templates");
+  const [pending, startSwitching] = useTransition();
+  const button = useRef<HTMLButtonElement>(null);
+  const wasPending = useRef(false);
+  // The button is disabled while it works, which drops focus: give it back.
+  useEffect(() => {
+    if (wasPending.current && !pending) button.current?.focus();
+    wasPending.current = pending;
+  }, [pending]);
+  /** What the last press did; shown only while the template is still in that state. */
+  const [said, setSaid] = useState<"set" | "cleared" | "missing" | null>(null);
+  const shown =
+    said === "missing" || (said === "set" && isDefault) || (said === "cleared" && !isDefault)
+      ? said
+      : null;
+
+  return (
+    <>
+      <Button
+        ref={button}
+        type="button"
+        variant={isDefault ? "outline" : "secondary"}
+        size="sm"
+        pending={pending}
+        aria-label={t(isDefault ? "clearDefaultFor" : "makeDefaultFor", { name })}
+        onClick={() =>
+          startSwitching(async () => {
+            const done = await setDefaultTemplateAction(isDefault ? null : id);
+            setSaid(done ? (isDefault ? "cleared" : "set") : "missing");
+          })
+        }
+      >
+        {t(isDefault ? "clearDefault" : "makeDefault")}
+      </Button>
+      <span role="status" className="order-last basis-full text-sm text-success empty:hidden">
+        {shown === "set"
+          ? t("defaultSet", { name })
+          : shown === "cleared"
+            ? t("defaultCleared")
+            : null}
+        {shown === "missing" ? (
+          <span className="text-destructive">{t("errors.not_found")}</span>
+        ) : null}
+      </span>
+    </>
+  );
+}
+
+function DeleteTemplate({ id, name, isDefault }: { id: string; name: string; isDefault: boolean }) {
   const t = useTranslations("campaigns.templates");
   return (
     <AlertDialog.Root>
@@ -116,7 +184,7 @@ function DeleteTemplate({ id, name }: { id: string; name: string }) {
             {t("deleteTitle", { name })}
           </AlertDialog.Title>
           <AlertDialog.Description className="text-sm text-muted-foreground">
-            {t("deleteText")}
+            {t(isDefault ? "deleteTextDefault" : "deleteText")}
           </AlertDialog.Description>
           <form action={deleteTemplateAction.bind(null, id)} className="flex justify-end gap-2">
             <AlertDialog.Close render={<Button variant="outline" />}>
