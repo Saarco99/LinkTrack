@@ -14,7 +14,7 @@ import {
   getStreamAsset,
   type StoredAsset,
 } from "@/server/repositories/listen-links";
-import { getTrackAudio } from "@/server/repositories/track-audio";
+import { getTrackStreamFile } from "@/server/repositories/track-audio";
 import { addServedBytes } from "@/server/repositories/traffic";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, trackParam, type OpenListenLink } from "./listening";
@@ -188,7 +188,7 @@ export async function streamTrackAudio(
   input: { range: string | null; copyWanted?: boolean; signal?: AbortSignal },
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
-  const upload = await getTrackAudio(workspaceId, trackId);
+  const upload = await getTrackStreamFile(workspaceId, trackId);
   if (upload) {
     return counted(
       workspaceId,

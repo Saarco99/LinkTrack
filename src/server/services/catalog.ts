@@ -135,14 +135,15 @@ export async function openCatalogLink(
   const link = await findCatalogLinkByTokenHash(hashListenToken(token));
   if (!link?.tokenHash || !listenTokenMatches(token, link.tokenHash)) return null;
   const now = options.now ?? new Date();
-  const [stored, planIncludes, facts] = await Promise.all([
+  // One round trip, not two: every play and seek of the catalog opens the link.
+  const [stored, planIncludes, facts, blocked] = await Promise.all([
     getCatalog(link.workspaceId),
     hasBenefit(link.workspaceId, "catalog", now, options.plansOn),
     getCatalogContactFacts(link.workspaceId, [link.contactId]),
+    findNotContactable(link.workspaceId, [link.contactId]),
   ]);
   const person = facts.get(link.contactId);
   if (!person) return null;
-  const blocked = await findNotContactable(link.workspaceId, [link.contactId]);
   const open = catalogPageOpen({
     planIncludes,
     contactable: !person.isArchived && !blocked.has(link.contactId),

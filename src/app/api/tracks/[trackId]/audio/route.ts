@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { findMember } from "@/server/auth/session";
-import { getTrackAudio } from "@/server/repositories/track-audio";
+import { getTrackStreamFile } from "@/server/repositories/track-audio";
 import { wantsStreamCopy } from "@/server/domain/stream-copy";
 import { streamResponse, uploadTrackAudio, type UploadResult } from "@/server/services/track-audio";
 
@@ -68,7 +68,7 @@ export async function GET(request: Request, context: RouteContext<"/api/tracks/[
   if (!member) return answer(401);
   const trackId = trackIdSchema.safeParse((await context.params).trackId);
   if (!trackId.success) return answer(404);
-  const audio = await getTrackAudio(member.membership.workspaceId, trackId.data);
+  const audio = await getTrackStreamFile(member.membership.workspaceId, trackId.data);
   if (!audio) return answer(404);
   return streamResponse(
     audio,

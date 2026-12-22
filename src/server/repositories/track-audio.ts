@@ -43,6 +43,28 @@ export async function getTrackAudio(
   return row ?? null;
 }
 
+/** Where an upload and its stream copy are stored, without the waveform. */
+export type StoredStreamFile = Pick<StoredTrackAudio, "storageKey" | "streamKey" | "contentType">;
+
+/**
+ * Just what a player's request needs to find the file. Players send a request
+ * for every start and seek, so the waveform (thousands of peaks) stays out.
+ */
+export async function getTrackStreamFile(
+  workspaceId: string,
+  trackId: string,
+): Promise<StoredStreamFile | null> {
+  const [row] = await db()
+    .select({
+      storageKey: trackAudio.storageKey,
+      streamKey: trackAudio.streamKey,
+      contentType: trackAudio.contentType,
+    })
+    .from(trackAudio)
+    .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)));
+  return row ?? null;
+}
+
 /** The uploaded audio of several tracks at once, for the tracks list. */
 export async function listTrackAudio(
   workspaceId: string,
