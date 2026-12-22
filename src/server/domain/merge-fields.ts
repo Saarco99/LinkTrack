@@ -479,18 +479,47 @@ export type MessageKind = "initial" | "follow_up";
 /** The artist's line before the catalog link, when the catalog goes to this person. */
 export type CatalogInMessage = { line: string } | null;
 
+const OTHER_LINK_PLACEHOLDERS = [LISTEN_LINK_PLACEHOLDER, SOUNDCLOUD_LINK_PLACEHOLDER];
+
+/**
+ * A line without its catalog link. Alone, the line goes; next to a listening
+ * link, only the catalog link and the words leading to it go, because the
+ * listening link must always reach the person.
+ */
+function withoutCatalogLink(line: string): string | null {
+  if (!OTHER_LINK_PLACEHOLDERS.some((placeholder) => line.includes(placeholder))) return null;
+  let rest = line;
+  for (let at = rest.indexOf(CATALOG_LINK_PLACEHOLDER); at !== -1;) {
+    const from = Math.max(
+      0,
+      ...OTHER_LINK_PLACEHOLDERS.map((placeholder) => {
+        const found = rest.lastIndexOf(placeholder, at);
+        return found === -1 ? 0 : found + placeholder.length;
+      }),
+    );
+    rest = rest.slice(0, from) + rest.slice(at + CATALOG_LINK_PLACEHOLDER.length);
+    at = rest.indexOf(CATALOG_LINK_PLACEHOLDER);
+  }
+  return rest.trim();
+}
+
 /**
  * Where the catalog link goes in one person's message. When the catalog is on
  * for them and a first message has no `{{catalog_link}}`, the artist's line
  * with the link goes under the listening link (or last, without one).
  * Follow-ups only carry it where the artist put it. When the catalog is not
- * on for them, every line holding the link is left out, so nobody gets a
- * closed page.
+ * on for them, the link is left out, so nobody gets a closed page.
  */
 export function withCatalog(storedBody: string, catalog: CatalogInMessage, kind: MessageKind) {
   const lines = storedBody.split("\n");
   if (catalog === null) {
-    return lines.filter((line) => !line.includes(CATALOG_LINK_PLACEHOLDER)).join("\n");
+    return lines
+      .flatMap((line) => {
+        if (!line.includes(CATALOG_LINK_PLACEHOLDER)) return [line];
+        const kept = withoutCatalogLink(line);
+        return kept === null ? [] : [kept];
+      })
+      .join("\n");
   }
   if (kind !== "initial" || storedBody.includes(CATALOG_LINK_PLACEHOLDER)) return storedBody;
   const added = `${inlineValue(catalog.line) ?? ""} ${CATALOG_LINK_PLACEHOLDER}`.trim();

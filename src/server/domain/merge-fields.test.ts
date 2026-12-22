@@ -726,6 +726,18 @@ describe("{{catalog_link}}", () => {
     );
   });
 
+  it("keeps the listening link that shares a line with the catalog link", () => {
+    expect(withCatalog("Listen: {{listen_link}} · more: {{catalog_link}}", null, "initial")).toBe(
+      "Listen: {{listen_link}}",
+    );
+    expect(
+      withCatalog("More: {{catalog_link}} and the track: {{listen_link}}", null, "initial"),
+    ).toBe("and the track: {{listen_link}}");
+    expect(withCatalog("{{soundcloud_link}} or {{catalog_link}}!", null, "initial")).toBe(
+      "{{soundcloud_link}}!",
+    );
+  });
+
   it("masks the catalog link in the preview", () => {
     expect(renderPreview(stored("Hi {{listen_link}}").body, APP_URL, { line })).toEqual({
       ok: true,
