@@ -18,7 +18,7 @@ fi
 
 OFFSITE_PREFIX="linktrack-backup-"
 OFFSITE_SUFFIX=".tar.gpg"
-OFFSITE_STAMP_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z$'
+OFFSITE_STAMP_RE="$BACKUP_STAMP_RE"
 
 offsite_bucket() {
   local bucket
