@@ -99,3 +99,22 @@ test("two accounts with one mailbox share Basic, and the admin sees them", async
   await page.getByRole("link", { name: `${name}@gmail.com` }).click();
   await expect(page.getByRole("heading", { name: `${name}@gmail.com` })).toBeVisible();
 });
+
+test("teams and groups can write for a deal, below the plans", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const path of ["/plans", "/settings/plan"]) {
+    if (path === "/settings/plan") {
+      await signInAsNewMember(page, { ownWorkspace: true, secondInstance: true });
+    }
+    await page.goto(path);
+    const box = page.getByRole("region", { name: "Teams and groups" });
+    await expect(box).toContainText("For a label, a management company or a group of artists");
+    await expect(box.getByRole("link", { name: "Email us about a team deal" })).toHaveAttribute(
+      "href",
+      "mailto:support@example.com?subject=Team%20or%20group%20deal%20for%20LinkTrack",
+    );
+  }
+  await page.goto("/plans");
+  await page.getByRole("region", { name: "Teams and groups" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("plans-team-deals-phone.png") });
+});

@@ -565,6 +565,11 @@
       "catalog": "A private catalog page for each contact, with more of your music",
       "emailButtons": "Links in your emails as buttons, if you want them"
     },
+    "teams": {
+      "heading": "Teams and groups",
+      "body": "For a label, a management company or a group of artists, write to us for a team deal.",
+      "button": "Email us about a team deal"
+    },
     "storageHint": "For the WAV and MP3 files you upload, your profile picture and your logo. SoundCloud and Dropbox links don’t use storage.",
     "priceFree": "Free",
     "priceMonth": "{price} a month",

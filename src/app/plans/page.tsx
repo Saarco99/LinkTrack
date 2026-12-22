@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
 import { PlanCard } from "@/components/plans/plan-card";
+import { TeamDeals } from "@/components/plans/team-deals";
 import { Badge } from "@/components/ui/badge";
 import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
@@ -78,6 +79,7 @@ export default async function PlansPage() {
         ))}
       </ul>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("storageHint")}</p>
+      <TeamDeals />
 
       <section aria-labelledby="included-title" className="flex flex-col gap-3">
         <h2 id="included-title" className="font-pixel text-xl text-signal">

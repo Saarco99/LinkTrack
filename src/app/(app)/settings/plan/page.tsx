@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { PlanCard } from "@/components/plans/plan-card";
+import { TeamDeals } from "@/components/plans/team-deals";
 import { Badge } from "@/components/ui/badge";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireMember } from "@/server/auth/session";
@@ -195,6 +196,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/settings/plan">, "
           </p>
         ) : null}
       </section>
+      <TeamDeals />
     </>
   );
 }
