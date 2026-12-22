@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Release day.** When a track comes out, press Release day on its page and add up to 4 store or streaming links (named for you, and renamable). Every private listening link of the track turns into an Out now page with plain store buttons: the private player and downloads are gone, the opt-out link stays. On an EP link, a track that is out loses its player and download. You can set it ahead, and the pages switch at the start of that day in your time zone. LinkTrack drafts one thank-you campaign, "It's out", to everyone who played the track, answered or replied (never to people who opted out), and you review and approve it like any campaign. Home reminds you on the day, each store button counts its presses (never as plays), and Not out yet brings the private pages back.
 
+### Fixed
+
+- **Nothing typed in the legal pages editor is lost while it loads.** The editor showed its text before the page had finished loading. Anything typed in that moment was replaced by the starting text once loading finished, so publishing straight away was refused and "Published." never showed. The text box is now read-only, and Save draft and Publish are greyed out, until the editor is ready, which is usually a fraction of a second.
+
 ### Security
 
 - **No old esbuild through drizzle-kit.** drizzle-kit 0.31 brought in esbuild 0.18 through `@esbuild-kit/core-utils`, which GitHub flags for its development server (GHSA-67mh-4wv8-2f99). LinkTrack never ran that server, but a pnpm override in `pnpm-workspace.yaml` now gives that package esbuild 0.25 until a stable drizzle-kit drops it.
