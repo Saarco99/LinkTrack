@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The "It's out" thank-you waits while the track is not out.** After Not out yet, the thank-you note could still be approved and sent, telling people the track was out while their links showed the private player again. It now can't be approved until you press Release day again, and your changes to it are kept. Messages you had already approved but that had not gone out go back to draft, so you approve them again once the track is out. The same happens when you move the release date ahead.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

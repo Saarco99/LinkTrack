@@ -66,6 +66,7 @@ import {
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
 import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
 import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
+import { thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { addressBounced } from "./bounces";
@@ -130,6 +131,10 @@ export interface CampaignDetails {
   optOutLine: string | null;
   /** Fictional demo campaign: shown read-only, never changed or sent. */
   isSample: boolean;
+  /** The track's "It's out" thank-you (release day). */
+  releaseThanks: boolean;
+  /** When the track came out; null while it is not out (or the campaign sends a release). */
+  trackReleasedAt: Date | null;
 }
 
 export interface TrackChoice {
@@ -327,6 +332,8 @@ export async function getCampaign(
       optOutLine: workspace.optOutLine,
       optOutLineEnabled: workspace.optOutLineEnabled,
       isSample: campaign.isSample,
+      releaseThanks: campaign.releaseThanks,
+      trackReleasedAt: track.releasedAt,
     })
     .from(campaign)
     .innerJoin(workspace, eq(workspace.id, campaign.workspaceId))
@@ -1473,6 +1480,26 @@ export async function renderProblemFor(
 }
 
 /**
+ * Whether the campaign's messages may be approved now (release-day.ts
+ * `thanksMayGo`). The track row is read with a share lock, so an approval
+ * and "Not out yet" (which updates the track first) take turns: the undo
+ * then finds the approved messages, or the approval sees the track not out.
+ */
+async function mayApproveNow(tx: Executor, workspaceId: string, campaignId: string) {
+  const [row] = await tx
+    .select({ releaseThanks: campaign.releaseThanks, trackId: campaign.trackId })
+    .from(campaign)
+    .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+  if (!row?.releaseThanks || row.trackId === null) return true;
+  const [subject] = await tx
+    .select({ releasedAt: track.releasedAt })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, row.trackId)))
+    .for("share");
+  return thanksMayGo({ releaseThanks: true, trackReleasedAt: subject?.releasedAt ?? null });
+}
+
+/**
  * Approves drafts that have their final text: the artist's explicit decision
  * that this exact message may be delivered (CLAUDE.md §2.1). `messageIds`
  * null approves every ready draft of the campaign. Follow-ups are approved
@@ -1487,6 +1514,8 @@ export async function approveMessages(
   options: { now?: Date } = {},
 ): Promise<{ approved: number }> {
   return db().transaction(async (tx) => {
+    // "It's out" waits while its track is not out (Not out yet).
+    if (!(await mayApproveNow(tx, workspaceId, campaignId))) return { approved: 0 };
     const conditions: (SQL | undefined)[] = [
       eq(message.workspaceId, workspaceId),
       eq(campaignRecipient.campaignId, campaignId),
