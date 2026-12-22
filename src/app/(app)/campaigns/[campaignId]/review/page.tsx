@@ -34,6 +34,7 @@ import {
   type ReviewMessage,
 } from "@/server/domain/campaign-review";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
+import { thanksMayGo } from "@/server/domain/release-day";
 import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { isKnownTimeZone } from "@/server/domain/morning-delivery";
@@ -248,6 +249,8 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   const facts = items.map(reviewFacts);
   const ready = items.filter((_item, index) => facts[index] && inApproveAll(facts[index]));
   const notice = parseStepNotice(query);
+  // "It's out" after Not out yet: kept with its edits, approved once the track is out again.
+  const waitsForRelease = !thanksMayGo(campaign);
 
   if (recipients.length === 0) {
     return (
@@ -310,7 +313,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       body: (
         <MessageBody
           item={item}
-          approvable={canApprove(message)}
+          approvable={!waitsForRelease && canApprove(message)}
           campaignId={campaignId}
           from={campaign.accountFromName ?? campaign.accountFromEmail ?? ""}
           timeZone={campaign.timeZone}
@@ -337,6 +340,9 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           <>
             {facts.some((message) => message.state === "draft") ? (
               <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
+            ) : null}
+            {waitsForRelease ? (
+              <p className="max-w-2xl text-sm font-medium text-signal">{t("waitsForRelease")}</p>
             ) : null}
             {/* Without a time zone there is no morning to aim for. */}
             {recipients.some(
@@ -369,7 +375,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           )}
         />
         <ReviewList rows={rows} />
-        {campaign.isSample ? null : (
+        {campaign.isSample || waitsForRelease ? null : (
           <ApproveBar
             action={approveAllAction.bind(null, campaignId)}
             messageIds={ready.map((item) => item.recipient.messageId)}

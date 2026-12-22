@@ -7,9 +7,11 @@ import {
   eq,
   exists,
   gt,
+  inArray,
   isNotNull,
   isNull,
   lte,
+  not,
   or,
   sql,
 } from "drizzle-orm";
@@ -20,6 +22,7 @@ import {
   channelAccount,
   feedback,
   listenLink,
+  listenLinkToken,
   listenSession,
   message,
   releaseClick,
@@ -32,7 +35,7 @@ import {
 import { isOutBy, type ReleaseLinkInput, type StoreClickCount } from "@/server/domain/release-day";
 import type { TrackStatus } from "@/server/domain/tracks";
 import type { CampaignStatus } from "./campaigns";
-import type { Executor } from "./messages";
+import { applyMessageTransition, type Executor } from "./messages";
 
 export interface ReleaseLinkView {
   position: number;
@@ -185,8 +188,12 @@ export async function storeReleaseDay(
 }
 
 /** "Not out yet": the private pages come back. Links, date and any draft stay. */
-export async function clearReleaseDay(workspaceId: string, trackId: string): Promise<boolean> {
-  const updated = await db()
+export async function clearReleaseDay(
+  workspaceId: string,
+  trackId: string,
+  executor: Executor = db(),
+): Promise<boolean> {
+  const updated = await executor
     .update(track)
     .set({ releaseDaySetAt: null, releasedAt: null, status: "unreleased" })
     .where(
@@ -199,6 +206,73 @@ export async function clearReleaseDay(workspaceId: string, trackId: string): Pro
     )
     .returning({ id: track.id });
   return updated.length > 0;
+}
+
+/**
+ * Moves the track's thank-you messages that have not gone out back to draft,
+ * their text kept, because the track is no longer out: each needs a new
+ * approval once it is. An assisted message the artist already copied stays,
+ * as it may be on its way; it can be marked as sent, never copied again
+ * (assisted-queue.ts). Returns how many moved.
+ */
+export async function holdThanksForRelease(
+  tx: Executor,
+  workspaceId: string,
+  trackId: string,
+  actorUserId: string,
+): Promise<number> {
+  const copied = exists(
+    tx
+      .select({ one: sql`1` })
+      .from(listenLinkToken)
+      .where(
+        and(
+          eq(listenLinkToken.workspaceId, message.workspaceId),
+          eq(listenLinkToken.messageId, message.id),
+        ),
+      ),
+  );
+  const waiting = await tx
+    .select({ id: message.id })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(campaign.trackId, trackId),
+        eq(campaign.releaseThanks, true),
+        or(
+          inArray(message.state, ["approved", "queued"]),
+          and(eq(message.state, "awaiting_manual"), not(copied)),
+        ),
+      ),
+    )
+    .for("update", { of: message });
+  let held = 0;
+  for (const { id } of waiting) {
+    const result = await applyMessageTransition(tx, {
+      workspaceId,
+      messageId: id,
+      event: "hold_for_release",
+      actor: "user",
+      actorUserId,
+    });
+    if (result.ok) held += 1;
+  }
+  return held;
 }
 
 export interface ReleaseCandidate {

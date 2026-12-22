@@ -1077,6 +1077,7 @@
       "link_expired": "Their private link has expired, so this can't be sent. Remove it from the list.",
       "link_revoked": "Their private link was turned off, so this can't be sent. Remove it from the list.",
       "not_copied": "Copy the message first, so what you send carries their private link.",
+      "track_not_out": "This thank-you waits until the track is out again.",
       "invalid_message": "This message can't be prepared. Open the campaign and check its text.",
       "unexpected": "Something went wrong. Please try again."
     },
@@ -1423,7 +1424,7 @@
       "start": "Release day",
       "change": "Change",
       "undo": "Not out yet",
-      "undoHint": "Not out yet brings the private listening pages back. Nothing is deleted.",
+      "undoHint": "Not out yet brings the private listening pages back. Nothing is deleted. The thank-you note waits until the track is out again.",
       "saved": {
         "out": "It's out. The listening pages now show your store buttons.",
         "scheduled": "Release day is set. The pages switch on the day."
@@ -2414,6 +2415,7 @@
       "noMessage": "The message is not written yet.",
       "writeMessage": "Next: write the message",
       "intro": "Open a message to see it exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
+      "waitsForRelease": "This thank-you waits until the track is out again. Press Release day on the track, then approve it here. Your changes are kept.",
       "approveAll": {
         "button": "{count, plural, one {Approve and send # message} other {Approve and send all # messages}}",
         "ready": "{count, number} ready{leftOut, plural, =0 {} other {, # not included}}. You confirm before anything is sent.",

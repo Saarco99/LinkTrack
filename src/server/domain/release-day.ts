@@ -254,3 +254,16 @@ export function releaseIsDue(
     isOutBy(track.releaseDate, timeZone, now)
   );
 }
+
+/**
+ * Whether a campaign's messages may be approved or delivered now. The
+ * "It's out" thank-you tells people the track is out, so it waits while
+ * the track is not (after Not out yet, or with the date moved ahead);
+ * every other campaign goes as usual.
+ */
+export function thanksMayGo(campaign: {
+  releaseThanks: boolean;
+  trackReleasedAt: Date | null;
+}): boolean {
+  return !campaign.releaseThanks || campaign.trackReleasedAt !== null;
+}

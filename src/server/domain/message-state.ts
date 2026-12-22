@@ -61,6 +61,7 @@ export const MESSAGE_EVENTS = [
   "cancel",
   "mark_sent",
   "reopen",
+  "hold_for_release",
 ] as const;
 export type MessageEvent = (typeof MESSAGE_EVENTS)[number];
 
@@ -131,6 +132,19 @@ const RULES: Record<MessageEvent, EventRule> = {
   reopen: {
     actors: ["user"],
     from: { failed: { automatic: "draft" }, cancelled: both("draft") },
+  },
+  // A release thank-you whose track is no longer out (Not out yet): back to
+  // draft, text kept, so it needs a new approval once the track is out
+  // again. The artist's undo moves it; the send job and the copy step move
+  // one approved in a race with the undo.
+  hold_for_release: {
+    actors: ["user", "worker", "system"],
+    from: {
+      approved: both("draft"),
+      queued: { automatic: "draft" },
+      awaiting_manual: { assisted: "draft" },
+    },
+    reason: "track_not_out",
   },
 };
 
