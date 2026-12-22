@@ -2,9 +2,6 @@ import { expect, test } from "@playwright/test";
 import { emailOf, setPlatformAccess } from "./support/admin";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
-// Named to sort after auth.spec.ts: the suite runs files in order, and that
-// spec needs an empty instance so its first visitor may still sign up.
-
 test.skip(!canReachDatabase, "needs the e2e database");
 
 // The app's shell streams before the access check, so a refusal is the

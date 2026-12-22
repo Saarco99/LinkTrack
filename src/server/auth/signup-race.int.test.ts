@@ -43,15 +43,57 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const PASSWORD = "correct horse battery staple";
 
-describe("sign-ups at the same moment, with room for one more account", () => {
-  it("let exactly one in and remove the others", async () => {
-    // Fictional people (CLAUDE.md §9).
-    const emails = Array.from({ length: 4 }, (_, i) => `racer-${i}-${randomUUID()}@example.com`);
-    const results = await Promise.allSettled(
+/**
+ * Runs the sign-ups so that every one passes the first check (before the
+ * account is saved) while no account is saved yet, which is the race the
+ * locked second check exists for. Left to timing, a slower machine finishes
+ * one sign-up before another starts: the late one is then refused by the
+ * first check, and with a mailer Better Auth answers that refusal like a
+ * success (no enumeration), so the race was not tested at all.
+ *
+ * A separate connection holds a lock on the user table that lets reads
+ * through but makes every insert wait; it is let go once all of them wait.
+ */
+async function signUpAtTheSameMoment(emails: string[]) {
+  const gate = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await gate.connect();
+  try {
+    await gate.query("begin");
+    await gate.query('lock table "user" in exclusive mode');
+    const results = Promise.allSettled(
       emails.map((email) =>
         getAuth().api.signUpEmail({ body: { name: "Nova Lights", email, password: PASSWORD } }),
       ),
     );
+    await waitForInsertsBlocked(gate, emails.length);
+    await gate.query("commit");
+    return await results;
+  } finally {
+    await gate.end();
+  }
+}
+
+async function waitForInsertsBlocked(gate: pg.Client, expected: number): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const { rows } = await gate.query<{ waiting: number }>(
+      `select count(*)::int as waiting from pg_locks
+       where relation = '"user"'::regclass and not granted`,
+    );
+    const waiting = rows[0]?.waiting ?? 0;
+    if (waiting >= expected) return;
+    if (Date.now() > deadline) {
+      throw new Error(`only ${waiting} of ${expected} sign-ups reached the insert`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+describe("sign-ups at the same moment, with room for one more account", () => {
+  it("let exactly one in and remove the others", async () => {
+    // Fictional people (CLAUDE.md §9).
+    const emails = Array.from({ length: 4 }, (_, i) => `racer-${i}-${randomUUID()}@example.com`);
+    const results = await signUpAtTheSameMoment(emails);
 
     const refused = results.filter((result) => result.status === "rejected");
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);

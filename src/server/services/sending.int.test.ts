@@ -770,8 +770,8 @@ describe("the catalog in emails", () => {
     const outgoing = ready.sent[0];
     const listen = LISTEN.exec(outgoing?.body ?? "")?.[0] ?? "";
     const catalogUrl = CATALOG.exec(outgoing?.body ?? "")?.[0] ?? "";
-    expect(outgoing?.html).toContain(`<a href="${listen}" style=`);
-    expect(outgoing?.html).toContain(`<a href="${catalogUrl}" style=`);
+    expect(outgoing?.html).toContain(`<a href="${listen}" class="lt-button" style=`);
+    expect(outgoing?.html).toContain(`<a href="${catalogUrl}" class="lt-button" style=`);
     expect(outgoing?.html).not.toContain("<img");
   });
 
