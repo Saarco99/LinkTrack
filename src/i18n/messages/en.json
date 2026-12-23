@@ -98,13 +98,50 @@
   "guide": {
     "metaTitle": "How to use LinkTrack",
     "title": "How to use LinkTrack",
-    "intro": "This guide walks you through LinkTrack from start to finish: from creating your account to seeing who listened to your track. Follow it in order the first time, then come back to any part when you need it.",
+    "intro": "Six steps take you from your first track to your first listener. Each part below has short steps and a picture. Press More to read the details.",
+    "overview": {
+      "heading": "Your first promo in six steps",
+      "steps": {
+        "tracks": {
+          "title": "Add a track",
+          "line": "Upload it, or paste its SoundCloud link."
+        },
+        "contacts": {
+          "title": "Add contacts",
+          "line": "The DJs, producers and labels you send to."
+        },
+        "campaign": {
+          "title": "Make a campaign",
+          "line": "Pick the track, the people and the message."
+        },
+        "review": {
+          "title": "Approve",
+          "line": "Read every message. Nothing goes out without you."
+        },
+        "sending": {
+          "title": "Send",
+          "line": "Emails go out one by one from your own address."
+        },
+        "results": {
+          "title": "See who listened",
+          "line": "Opens, plays, feedback and replies."
+        }
+      }
+    },
     "tocLabel": "In this guide",
     "stepsLabel": "Steps",
+    "more": "More",
     "backToContents": "Back to the contents",
     "sections": {
       "account": {
         "title": "Create your account",
+        "do": [
+          "Press Create account.",
+          "Enter your name, your email address and a password of at least 12 characters.",
+          "If LinkTrack emails you a link, press it to confirm your address.",
+          "For extra safety, turn on two-factor authentication under Account, then Security."
+        ],
+        "alt": "The sign-up page, with boxes for your name, email address and password.",
         "intro": "Your account comes with its own private space for your tracks, contacts and campaigns. Nobody else can see them.",
         "steps": [
           "Press Create account and enter your name, your email address and a password of at least 12 characters.",
@@ -116,6 +153,12 @@
       },
       "phone": {
         "title": "Use it on your phone",
+        "do": [
+          "Open LinkTrack in your phone’s browser and sign in.",
+          "On Home, press Add to Home Screen.",
+          "Follow the one or two steps it shows."
+        ],
+        "alt": "Home on a phone, with the Add to Home Screen button.",
         "intro": "LinkTrack works in your phone’s browser. Add it to your home screen to open it like an app, with its own icon and without the browser bars.",
         "steps": [
           "On Android, open Home and press Add to Home Screen, then confirm. You can also find the button under Account, then Profile.",
@@ -125,6 +168,12 @@
       },
       "sampleData": {
         "title": "Look around with sample data",
+        "do": [
+          "On Home, press Show me sample data.",
+          "Look around: Home, Sent, the campaign and each person’s timeline.",
+          "When you are done, press Remove sample data."
+        ],
+        "alt": "Home for a new account, with the Show me sample data button.",
         "intro": "Want to see LinkTrack working before you add your own music? Fill it with a made-up track, made-up people and a finished campaign.",
         "steps": [
           "On Home, press Show me sample data. The button is there only while you have no tracks and no campaigns.",
@@ -135,6 +184,13 @@
       },
       "profile": {
         "title": "Set up your artist profile",
+        "do": [
+          "Open Account, then Profile.",
+          "Fill in your artist name, a short bio and a signature.",
+          "Add your links, like SoundCloud, Instagram and Spotify.",
+          "Press Add a photo."
+        ],
+        "alt": "The profile page, with the artist name, bio and links.",
         "intro": "Your profile is what people see on their listening page, so take a minute to make it yours.",
         "steps": [
           "Open Account, then Profile.",
@@ -145,6 +201,13 @@
       },
       "look": {
         "title": "Give your listening pages your own look",
+        "do": [
+          "Open Account, then Look.",
+          "Press a ready-made look, or pick a background and your colour.",
+          "Press Add a logo.",
+          "Press Save my look."
+        ],
+        "alt": "The Look page, with ready-made looks and a live preview of a listening page.",
         "intro": "Your listening pages can have your colours and your logo. You see a live preview while you choose.",
         "steps": [
           "Open Account, then Look.",
@@ -157,6 +220,14 @@
       },
       "email": {
         "title": "Connect your email",
+        "do": [
+          "Open Account, then Email.",
+          "Pick where your email is: Gmail, iCloud Mail or Yahoo Mail.",
+          "Make an app password. The screen shows how.",
+          "Paste it and press Connect email.",
+          "Press Send a test email."
+        ],
+        "alt": "The Email page, with your name, your email address and where your email is.",
         "intro": "LinkTrack sends your promos from your own email address, one at a time, so they arrive like a personal message from you. You only connect your email once.",
         "steps": [
           "Open Account, then Email. Type your artist name and your email address, and pick where your email is: Gmail, iCloud Mail or Yahoo Mail.",
@@ -169,6 +240,13 @@
       },
       "tracks": {
         "title": "Add a track",
+        "do": [
+          "Open Tracks and press New track.",
+          "Paste your SoundCloud link and press Fill in details.",
+          "Check the details and press Create track.",
+          "Want to upload the file? Open the track and press Add audio."
+        ],
+        "alt": "The New track page, with the box for a SoundCloud link at the top.",
         "intro": "Your tracks live in a private library. Each track needs something to play: an audio file you upload, or a private SoundCloud or Dropbox link.",
         "steps": [
           "Open Tracks and press New track.",
@@ -183,6 +261,13 @@
       },
       "releases": {
         "title": "Send an EP or album",
+        "do": [
+          "Add each track to your library first.",
+          "Open Tracks, press Releases, then New release.",
+          "Add the tracks and put them in order.",
+          "Press Create release, then Start a campaign."
+        ],
+        "alt": "The New release page, with the release title and the tracks in order.",
         "intro": "A release puts 2 to 20 of your tracks together behind one private link.",
         "steps": [
           "Add the tracks to your library first, one by one.",
@@ -197,6 +282,13 @@
       },
       "contacts": {
         "title": "Add the people you send to",
+        "do": [
+          "Open Contacts and press New contact.",
+          "Enter a name and at least one way to reach them.",
+          "Press Create contact.",
+          "Many people? Press Import a spreadsheet."
+        ],
+        "alt": "The contacts list, with each person’s name, role and how to reach them.",
         "intro": "Contacts are the DJs, producers and labels you send to. Each person needs at least one way to reach them: an email address, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
         "steps": [
           "One by one: open Contacts, press New contact, enter their name and at least one way to reach them, and press Create contact.",
@@ -210,6 +302,14 @@
       },
       "campaign": {
         "title": "Create a campaign",
+        "do": [
+          "Open Campaigns and press New campaign.",
+          "Give it a name and pick the track.",
+          "Choose the link settings, like downloads and plays.",
+          "Press Next: pick people and tick who gets it.",
+          "For each person, choose Email, SoundCloud, Trackstack or Instagram."
+        ],
+        "alt": "The New campaign page, with the name, the track and the link settings.",
         "intro": "A campaign sends one track, or one release, to the people you pick.",
         "steps": [
           "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from.",
@@ -221,6 +321,14 @@
       },
       "message": {
         "title": "Write your message",
+        "do": [
+          "Pick a starting text under Start from.",
+          "Change any word you like.",
+          "Keep the Listening link tag: it gives each person their own private link.",
+          "Check the preview for each person.",
+          "Press Next. Nothing is sent yet."
+        ],
+        "alt": "The message step, with the coloured tags and a preview for one person.",
         "intro": "You write one message, and LinkTrack fills in the details for each person. It goes out as plain text, like a personal email, not a newsletter.",
         "steps": [
           "Pick a starting text under Start from: A friend, A DJ I don’t know or A label. You can change every word.",
@@ -235,6 +343,12 @@
       },
       "templates": {
         "title": "Save a message as a template",
+        "do": [
+          "On a campaign’s Message step, press Save as template.",
+          "Give it a name and press Save template.",
+          "Next time, pick it under Your templates and press Use template."
+        ],
+        "alt": "The Templates page, with one saved message.",
         "intro": "Wrote a message you like? Keep it, and use it again in your next campaign.",
         "steps": [
           "On a campaign’s Message step, press Save as template. Give it a name and press Save template.",
@@ -247,6 +361,13 @@
       },
       "review": {
         "title": "Review and approve",
+        "do": [
+          "Press a message to read it.",
+          "Look at the Inbox check.",
+          "Press Send this message to myself to see it in your inbox.",
+          "Press Approve and send, or Approve and send all."
+        ],
+        "alt": "The review step, with one message open and its Inbox check.",
         "intro": "Nothing is ever sent until you approve it. The review step shows every message exactly as each person will get it.",
         "steps": [
           "Every message is one closed row, with the person’s name, the subject and whether it is ready. Press a row to read the whole message. A row that needs a look says why, without opening it.",
@@ -258,6 +379,12 @@
       },
       "morning": {
         "title": "Send in their morning",
+        "do": [
+          "Open the person’s contact page and set their Time zone.",
+          "On the review step, tick Deliver in each person’s morning.",
+          "Approve as usual."
+        ],
+        "alt": "The review step, with the box to deliver in each person’s morning.",
         "intro": "Emails can arrive between 9 and 11 in the morning, where each person lives. This is off until you turn it on for a campaign.",
         "steps": [
           "First, open the person’s contact page. Under Time zone, type their city, pick it from the list and press Save changes.",
@@ -271,6 +398,13 @@
       },
       "sending": {
         "title": "Sending",
+        "do": [
+          "Nothing to do: approved emails go out one at a time.",
+          "The campaign shows how many are sent and how many are waiting.",
+          "If sending pauses, it tells you why.",
+          "Want a follow-up? Pick a date on a sent message. You approve the draft."
+        ],
+        "alt": "The Sent page, with each message and what the person did.",
         "intro": "Approved emails go out one at a time from your own address, with a random gap between them and a daily limit. That way they look and arrive like personal email.",
         "steps": [
           "To start with, LinkTrack sends one email every 30 to 90 seconds, and at most 50 in 24 hours. You can change both in Account, then Email.",
@@ -281,6 +415,13 @@
       },
       "byHand": {
         "title": "Send by hand on SoundCloud, Trackstack and Instagram",
+        "do": [
+          "Open Send by hand from Home, the campaign or Sent.",
+          "Press Copy message.",
+          "Press Open SoundCloud profile, paste the message there and send it.",
+          "Press Mark as sent."
+        ],
+        "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
         "intro": "SoundCloud, Trackstack and Instagram don’t let apps start a conversation for you, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
         "steps": [
           "After you approve them, SoundCloud, Trackstack and Instagram messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
@@ -292,6 +433,13 @@
       },
       "copy": {
         "title": "Copy a campaign",
+        "do": [
+          "Open Campaigns and press Copy on the campaign.",
+          "Pick the track and who gets it.",
+          "Press Continue, then Yes, make the copy.",
+          "Read the drafts and approve them."
+        ],
+        "alt": "The campaigns list, with a Copy button on each campaign.",
         "intro": "Send your next track to the same people, or the same track to new people, without starting over.",
         "steps": [
           "Open Campaigns and press Copy on the campaign. The same button is on the campaign’s own page.",
@@ -305,6 +453,13 @@
       },
       "results": {
         "title": "See who listened",
+        "do": [
+          "Open Home for the latest activity.",
+          "Open Sent to see every message and its result.",
+          "Open a contact to see their timeline.",
+          "Played means they listened for more than 5 seconds."
+        ],
+        "alt": "Home, with your numbers and the latest activity.",
         "intro": "Every person’s private link records what they did, so you know who really listened. LinkTrack only counts what it can see: when someone presses a SoundCloud link, it shows Went to SoundCloud, but never counts it as a play.",
         "steps": [
           "Home shows your numbers at a glance and the latest activity: who opened their link, played the track, left feedback or replied.",
@@ -319,6 +474,12 @@
       },
       "heatMap": {
         "title": "See which parts people heard",
+        "do": [
+          "Open a track and find Where people listened.",
+          "The brighter a part, the more people heard it.",
+          "Point at a part, or tap it, to see its time."
+        ],
+        "alt": "The listening heat map of a track, drawn as bars.",
         "intro": "The listening heat map draws your track as bars. The brighter a part is, the more people heard it.",
         "steps": [
           "Open a track and look for Where people listened. A campaign’s results have the same map for just that campaign. For a release, there is one for each track.",
@@ -331,6 +492,13 @@
       },
       "support": {
         "title": "Log who played it and share a report",
+        "do": [
+          "Open the track and go to Where it was played.",
+          "Fill in who played it, where and when, and press Add to the list.",
+          "Under Share a report, press Make a link.",
+          "Press Copy link right away: it is shown only once."
+        ],
+        "alt": "A track’s Where it was played list and Share a report.",
         "intro": "Keep a list of where your track was played, and show a label or the press how it is doing.",
         "steps": [
           "Open the track and go to Where it was played. Fill in who played it, where and when, and press Add to the list.",
@@ -345,6 +513,13 @@
       },
       "releaseDay": {
         "title": "Release day: when the track comes out",
+        "do": [
+          "Open the track and press Release day.",
+          "Pick the release date.",
+          "Add up to 4 store links.",
+          "Approve the It's out thank-you campaign, if you like."
+        ],
+        "alt": "The Release day page, with the date and the store links.",
         "intro": "When a track is released, LinkTrack turns its private listening pages into Out now pages and drafts a thank-you note to the people who supported it. Nothing is sent until you approve it.",
         "steps": [
           "Open the track and press Release day.",
@@ -358,6 +533,12 @@
       },
       "replies": {
         "title": "Replies",
+        "do": [
+          "Replies come to your own inbox.",
+          "With an app password, LinkTrack marks them as Replied.",
+          "If not, press Mark as replied on the campaign’s review step."
+        ],
+        "alt": "A contact’s timeline, from sent to replied.",
         "intro": "Replies come straight to your own inbox, like any other email.",
         "steps": [
           "If you connected Gmail, iCloud Mail or Yahoo Mail with an app password, LinkTrack notices replies to your promos and marks them as Replied.",
@@ -367,6 +548,13 @@
       },
       "soundcloud": {
         "title": "See your contacts on SoundCloud",
+        "do": [
+          "Open Account, then Profile.",
+          "Press Connect SoundCloud and allow LinkTrack.",
+          "Save SoundCloud links on your contacts and tracks.",
+          "Look for On SoundCloud on their pages."
+        ],
+        "alt": "The Connect SoundCloud box on the profile page.",
         "intro": "Connect your SoundCloud account to see which of your contacts already follow you, and who liked, reposted or commented on your tracks, so you know who’s warm before you send your next promo. It only reads; LinkTrack never posts, likes, follows or sends messages on SoundCloud.",
         "steps": [
           "Open Account, then Profile, and choose Connect SoundCloud. SoundCloud asks you to sign in and allow LinkTrack.",
@@ -379,6 +567,13 @@
       },
       "leaks": {
         "title": "Find out whose copy leaked",
+        "do": [
+          "Download the leaked file you found.",
+          "Press Find the leak.",
+          "Drop the file there and wait a few minutes.",
+          "See whose copy it was. Ask before you accuse."
+        ],
+        "alt": "The Find the leak page, with the box to drop a file.",
         "intro": "Every WAV or MP3 downloaded from a listening page carries a mark you can’t hear. It is different for each person’s link. If your unreleased track turns up online, you can see whose copy it was.",
         "steps": [
           "There is nothing to turn on. WAV downloads stay WAV and MP3 downloads stay MP3. Listeners are told about the mark beside the download button.",
@@ -394,6 +589,13 @@
       },
       "optOuts": {
         "title": "Opt-outs and do not contact",
+        "do": [
+          "Nothing to set up: every email and listening page has an opt-out link.",
+          "People who opt out get nothing again, on any channel.",
+          "To stop someone yourself, mark them Do not contact.",
+          "To remove someone for good, press Delete contact."
+        ],
+        "alt": "A campaign’s results, with one person marked Opted out.",
         "intro": "The people you send to can always ask you to stop, and LinkTrack makes sure their wish is respected.",
         "steps": [
           "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Account, then Email.",
@@ -404,6 +606,13 @@
       },
       "emailSettings": {
         "title": "Email settings and the inbox",
+        "do": [
+          "Open Account, then Email.",
+          "See your sending limits under Deliverability.",
+          "Change the opt-out line, or switch it off.",
+          "Own domain? Press Check domain records."
+        ],
+        "alt": "The Email page of a connected account, with the sending limits.",
         "intro": "Account, then Email, has a few more tools that help your promos land in the inbox.",
         "steps": [
           "Under Deliverability you see your current sending limits.",
@@ -415,6 +624,12 @@
       },
       "plan": {
         "title": "Your plan and storage",
+        "do": [
+          "Open Account, then Plan.",
+          "See your plan and how much storage you use.",
+          "Basic has 1 GB, Pro 10 GB and Max 50 GB."
+        ],
+        "alt": "The Plan page, with your plan and storage.",
         "intro": "Everything you need to send and follow your promos is on every plan. Paid plans give you more room for the audio files you upload, and your own colours and logo.",
         "steps": [
           "Open Account, then Plan. You see your plan and how much of your storage is used.",

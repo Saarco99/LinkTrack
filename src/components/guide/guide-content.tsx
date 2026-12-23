@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { connection } from "next/server";
+import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { messageList } from "@/lib/message-list";
+import { cn } from "@/lib/utils";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
 import { soundCloudEnabled } from "@/server/services/soundcloud-connect";
 import { Steps } from "./email-setup-help";
+import { PHONE_PICTURES, PICTURES } from "./pictures";
 
 /** The order a new artist goes through LinkTrack, first sign-up to first reply. */
 const SECTIONS = [
@@ -37,6 +40,16 @@ const SECTIONS = [
   "emailSettings",
   "plan",
 ] as const;
+
+/** The main path, drawn as a strip of steps at the top. Each links to its part. */
+const OVERVIEW = [
+  ["tracks", "disc"],
+  ["contacts", "users"],
+  ["campaign", "mail"],
+  ["review", "check"],
+  ["sending", "send"],
+  ["results", "headphones"],
+] as const satisfies readonly (readonly [(typeof SECTIONS)[number], PixelIconName])[];
 
 const INBOX_PARTS = [
   ["promotionsHeading", "promotions"],
@@ -83,6 +96,36 @@ export async function GuideContent({
 
   return (
     <div className="flex flex-col gap-10">
+      <nav aria-labelledby="overview-title" className="flex flex-col gap-4">
+        <h2 id="overview-title" className="font-pixel text-2xl text-balance">
+          {t("overview.heading")}
+        </h2>
+        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {OVERVIEW.map(([section, icon], index) => (
+            <li key={section} className="flex">
+              <a
+                href={`#${anchor(section)}`}
+                className="group flex flex-1 flex-col gap-2 pixel-box border bg-card p-3 transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <span aria-hidden className="flex items-center justify-between">
+                  <span className="grid size-9 place-items-center bg-secondary text-signal group-hover:text-primary">
+                    <PixelIcon name={icon} className="size-5" />
+                  </span>
+                  <span className="font-pixel text-2xl text-primary">{index + 1}</span>
+                </span>
+                <span className="font-pixel text-lg leading-tight text-balance">
+                  <span className="sr-only">{index + 1}. </span>
+                  {t(`overview.steps.${section}.title`)}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {t(`overview.steps.${section}.line`)}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
       <nav
         id={CONTENTS_ID}
         aria-label={t("tocLabel")}
@@ -108,29 +151,70 @@ export async function GuideContent({
 
       {sections.map((section, index) => {
         const id = anchor(section);
+        const picture = PICTURES[section];
         return (
           <section
             key={section}
             id={id}
             aria-labelledby={`${id}-title`}
-            className="flex scroll-mt-6 flex-col gap-3"
+            className="flex scroll-mt-6 flex-col gap-4 border-t border-border pt-8"
           >
             <h2 id={`${id}-title`} className="font-pixel text-2xl text-balance">
               <span className="text-primary">{index + 1}.</span> {t(`sections.${section}.title`)}
             </h2>
-            <p className="max-w-3xl text-muted-foreground">{t(`sections.${section}.intro`)}</p>
-            <Steps
-              label={t("stepsLabel")}
-              items={messageList(t.raw(`sections.${section}.steps`))}
-            />
-            {section === "email" ? (
-              <Link
-                href={emailHelpHref}
-                className="self-start text-primary underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+              <div className="flex min-w-0 flex-col gap-4">
+                <Steps
+                  label={t("stepsLabel")}
+                  items={messageList(t.raw(`sections.${section}.do`))}
+                />
+                {section === "email" ? (
+                  <Link
+                    href={emailHelpHref}
+                    className="self-start text-primary underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    {t("emailHelp")}
+                  </Link>
+                ) : null}
+              </div>
+              <figure
+                className={cn(
+                  "w-fit max-w-full min-w-0 overflow-hidden pixel-box border bg-card lg:row-span-2",
+                  PHONE_PICTURES.has(section) && "max-w-sm justify-self-center",
+                )}
               >
-                {t("emailHelp")}
-              </Link>
-            ) : null}
+                {/* Small on a phone: a tap opens it at full size, without JavaScript. */}
+                <a
+                  href={picture.src}
+                  className="block focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  {/* Already sized and compressed; next/image would only add a second copy. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={picture.src}
+                    width={picture.width}
+                    height={picture.height}
+                    alt={t(`sections.${section}.alt`)}
+                    loading="lazy"
+                    decoding="async"
+                    className="block h-auto max-w-full"
+                  />
+                </a>
+              </figure>
+              <details className="group min-w-0 self-start">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-2 pixel-box border px-3 py-1.5 text-sm hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                  <PixelIcon name="down" className="size-3 group-open:rotate-180" />
+                  {t("more")}
+                </summary>
+                <div className="flex flex-col gap-3 pt-4 text-sm">
+                  <p className="text-muted-foreground">{t(`sections.${section}.intro`)}</p>
+                  <Steps
+                    label={t("stepsLabel")}
+                    items={messageList(t.raw(`sections.${section}.steps`))}
+                  />
+                </div>
+              </details>
+            </div>
             <a
               href={`#${CONTENTS_ID}`}
               className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"

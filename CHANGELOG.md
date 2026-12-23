@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **The guide shows you the way instead of telling it.** How to use LinkTrack now opens with your first promo in six steps (add a track, add contacts, make a campaign, approve, send, see who listened), each with an icon and a link to its part. Every part has at most five short steps and a picture of the real screen, made from made-up data. The longer explanation is folded under More, which opens without JavaScript. Links to a part of the guide, from the app's help or anywhere else, still land on it. On a phone, tap a picture to see it full size.
+
 ## [1.2.1] - 2026-12-23
 
 ### Fixed
