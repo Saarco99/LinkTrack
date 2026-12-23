@@ -188,7 +188,7 @@ function TagField({
         ))}
       </ul>
       {warnings.map((line) => (
-        <p key={line} className="text-sm text-amber-600 dark:text-amber-400" role="status">
+        <p key={line} className="text-sm text-warning" role="status">
           {line}
         </p>
       ))}

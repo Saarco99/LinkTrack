@@ -66,6 +66,7 @@ pnpm db:studio                       # browse the database
 pnpm lint                            # ESLint
 pnpm typecheck                       # next typegen + tsc --noEmit
 pnpm format                          # Prettier (format:check in CI)
+pnpm theme:contrast                  # WCAG contrast of every app theme and accent, as Markdown tables
 pnpm test                            # Vitest unit tests
 pnpm test:integration                # Vitest against Postgres; recreates linktrack_test
 pnpm test:e2e                        # Playwright; recreates its own databases

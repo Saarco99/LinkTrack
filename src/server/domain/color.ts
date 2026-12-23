@@ -1,7 +1,8 @@
 /*
- * Colour maths for the artist's own listening pages (domain/listening-look.ts).
- * Every colour is a "#rrggbb" string, so a contrast that is checked here is
- * the contrast the browser shows, rounding included.
+ * Colour maths for the artist's own listening pages (domain/listening-look.ts)
+ * and the app's themes (domain/app-theme.ts). Every colour is checked as a
+ * "#rrggbb" string, so a contrast that is checked here is the contrast the
+ * browser shows, rounding included.
  */
 
 export type HexColor = `#${string}`;
@@ -118,6 +119,64 @@ export function withLightness(color: HexColor, target: number): HexColor {
     fromLinear(Math.min(1, Math.max(0, value))),
   ) as unknown as Triple;
   return fromChannels([red, green, blue]);
+}
+
+/** A colour as `oklch(L C H)` or `oklch(L C H / A%)` writes it, the way globals.css does. */
+export interface Oklch {
+  lightness: number;
+  chroma: number;
+  hue: number;
+  /** From 0 (clear) to 1 (solid). */
+  alpha: number;
+}
+
+const OKLCH = /^oklch\((\d*\.?\d+) (\d*\.?\d+) (\d*\.?\d+)(?: \/ (\d*\.?\d+)%)?\)$/;
+
+/** Only the plain form above: anything else is not a colour this app writes. */
+export function parseOklch(value: string): Oklch | null {
+  const match = OKLCH.exec(value);
+  if (!match) return null;
+  const [lightness, chroma, hue, percent] = match.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  if (lightness > 1 || (match[4] !== undefined && percent > 100)) return null;
+  return { lightness, chroma, hue, alpha: match[4] === undefined ? 1 : percent / 100 };
+}
+
+function oklabOf({ lightness, chroma, hue }: Oklch): Oklab {
+  const angle = (hue * Math.PI) / 180;
+  return { lightness, a: chroma * Math.cos(angle), b: chroma * Math.sin(angle) };
+}
+
+/** Whether a screen that shows sRGB can show the colour as it is, without clipping it. */
+export function isInSrgb(color: Oklch): boolean {
+  return isShowable(toLinearRgb(oklabOf(color)));
+}
+
+/**
+ * The solid colour an sRGB screen shows: channels outside it are clipped, as
+ * browsers do. The alpha is left out; `blend` lays it over what is below.
+ */
+export function oklchToHex(color: Oklch): HexColor {
+  const [red, green, blue] = toLinearRgb(oklabOf(color)).map((value) =>
+    fromLinear(Math.min(1, Math.max(0, value))),
+  ) as unknown as Triple;
+  return fromChannels([red, green, blue]);
+}
+
+/** The strongest chroma up to `chroma` that sRGB can show at this lightness and hue. */
+export function fitChroma(lightness: number, chroma: number, hue: number): number {
+  if (isInSrgb({ lightness, chroma, hue, alpha: 1 })) return chroma;
+  let [low, high] = [0, chroma];
+  for (let round = 0; round < 16; round += 1) {
+    const middle = (low + high) / 2;
+    if (isInSrgb({ lightness, chroma: middle, hue, alpha: 1 })) low = middle;
+    else high = middle;
+  }
+  return low;
 }
 
 const SHADE_STEP = 0.005;

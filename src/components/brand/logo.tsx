@@ -84,7 +84,8 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("flex items-center gap-2.5", className)}>
       <LogoMark />
-      <span className="font-pixel text-xl">
+      {/* The name keeps the pixel font, even where the app's theme turned it off. */}
+      <span className="font-(family-name:--font-geist-pixel-square) text-xl">
         Link<span className="text-primary">Track</span>
       </span>
     </span>

@@ -117,6 +117,7 @@ E2E_EXTERNAL_BASE_URL=http://localhost:3000 pnpm test:e2e  # same suite against 
                                                # (feature specs also need E2E_DATABASE_URL and E2E_AUTH_SECRET for that instance;
                                                # the account email specs run only against the instances the suite starts)
 pnpm format                                    # Prettier write (format:check in CI)
+pnpm theme:contrast                            # print the WCAG contrast of every app theme and accent as Markdown tables; exits 1 if one fails
 pnpm build                                     # Next.js standalone build
 pnpm start                                     # run the standalone build (reads .env)
 pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist/worker.cjs)
