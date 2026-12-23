@@ -1,6 +1,6 @@
 # ADR-0001: Stack and architecture
 
-- **Status:** Accepted
+- **Status:** Accepted. The self-hosted product in the Context is superseded by [ADR-0006](0006-hosted-only.md) (2026-12-23): LinkTrack is offered as linktrack.app; the stack and architecture are unchanged.
 - **Date:** 2026-12-15
 - **Deciders:** maintainer
 

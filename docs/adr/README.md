@@ -4,11 +4,12 @@ An ADR records a decision that is hard to reverse: the stack, the data model, th
 
 | # | Title | Status |
 |---|---|---|
-| [0001](0001-stack-and-architecture.md) | Stack and architecture | Accepted |
+| [0001](0001-stack-and-architecture.md) | Stack and architecture | Accepted (self-hosting context superseded by ADR-0006) |
 | [0002](0002-tracking-approach.md) | Tracking approach | Accepted |
 | [0003](0003-data-model.md) | Data model for the email MVP | Proposed |
-| [0004](0004-license-fsl.md) | License under FSL-1.1-ALv2 | Accepted |
+| [0004](0004-license-fsl.md) | License under FSL-1.1-ALv2 | Accepted (self-hosting consequence superseded by ADR-0006) |
 | [0005](0005-personal-copies-and-hosted-licence.md) | Personal copies and the hosted licence | Accepted |
+| [0006](0006-hosted-only.md) | linktrack.app is the only supported way to use LinkTrack | Accepted |
 
 ## Writing a new ADR
 
