@@ -14,7 +14,7 @@ LinkTrack started as a self-hosted app (ADR-0001), and ADR-0004 kept "self-hosti
 - **Security work moves to the artist:** HTTPS certificates; updates and security patches, which ship often (12 dependency updates in one pull request, #31); nightly and off-site backups; keeping `ENCRYPTION_KEY` and `AUTH_SECRET` safe; the server firewall and two-step sign-in. A missed update or a lost key exposes unreleased audio and contacts' personal data (CLAUDE.md §2, rules 3 and 4).
 - **Support cost.** The quick-start scripts for macOS, Linux and Windows, the installer, backups, restore and move-domain scripts all need upkeep for very few users.
 
-linktrack.app already handles all of this: HTTPS, updates, nightly encrypted off-site backups and monitoring.
+linktrack.app already handles all of this: HTTPS, updates, nightly backups (with an encrypted off-site copy when it is configured) and health checks.
 
 ## Decision
 

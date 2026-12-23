@@ -177,7 +177,7 @@ LinkTrack is one website, [linktrack.app](https://linktrack.app), with a free pl
 - **Your links work for everyone.** A copy on your own computer makes links that only open on that computer.
 - **Your emails reach the inbox.** Free web addresses for home setups usually land in spam.
 - **The hard parts are done for you:** HTTPS, updates, security patches, nightly backups and keeping the secret keys safe.
-- **Your unreleased music and your contacts' details stay protected.** A missed update or a lost key can't expose them.
+- **Your unreleased music and your contacts' details stay protected.** Updates and keys are looked after for you.
 
 **[Sign up free at linktrack.app →](https://linktrack.app)**
 
