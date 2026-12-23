@@ -227,6 +227,16 @@ describe("a track that is out, inside a link to a release", () => {
     expect(byId.get(fixture.kept)?.download).toBe("ready");
   });
 
+  it("carries the out track's store buttons, and none for the others", async () => {
+    const fixture = await epWithOneOut();
+    const page = await loadListeningPage(fixture.token, browserHeaders());
+    const byId = new Map(page?.tracks.map((item) => [item.trackId, item]));
+    expect(byId.get(fixture.out)?.storeLinks).toEqual([
+      { store: 1, label: "Beatport", url: BEATPORT },
+    ]);
+    expect(byId.get(fixture.kept)?.storeLinks).toEqual([]);
+  });
+
   it("is not streamed or downloaded", async () => {
     const fixture = await epWithOneOut();
     const audio = await streamAudio(

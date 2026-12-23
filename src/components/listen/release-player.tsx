@@ -9,6 +9,7 @@ import { ArtworkImage } from "./artwork-image";
 import { ReleaseTracker } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
 import { TrackPlayer, useBeacons, type Player, type PlayerControls } from "./listening-player";
+import { OutNowLinks, type OutNowButton } from "./out-now";
 import { WillPlay, type WillPlayState } from "./will-play";
 
 export interface ReleasePlayerTrack {
@@ -27,6 +28,11 @@ export interface ReleasePlayerTrack {
   willPlay: "yes" | "maybe" | "no" | null;
   /** Downloads are on, unlocked, and this track has a file. */
   canDownload: boolean;
+  /**
+   * The public links of a track that is out (release day), shown instead of
+   * its player, answer and download; empty for a track that is not out.
+   */
+  storeLinks: readonly OutNowButton[];
 }
 
 const isPlayable = (player: Player) => player.kind === "audio" || player.kind === "soundcloud";
@@ -154,7 +160,7 @@ export function ReleasePlayer({
                   {track.details ? (
                     <p className="text-sm text-muted-foreground">{track.details}</p>
                   ) : null}
-                  {playerOf(track).kind === "none" ? (
+                  {playerOf(track).kind === "none" && track.storeLinks.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t("noAudio")}</p>
                   ) : null}
                 </div>
@@ -164,23 +170,27 @@ export function ReleasePlayer({
                   </span>
                 ) : null}
               </div>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <WillPlay
-                  action={willPlayAction}
-                  initial={track.willPlay}
-                  disabled={disabled}
-                  track={{ id: track.id, name: track.name }}
-                />
-                {track.canDownload ? (
-                  <a
-                    href={`${basePath}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
-                    aria-label={t("download", { track: track.name })}
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    {t("downloadShort")}
-                  </a>
-                ) : null}
-              </div>
+              {track.storeLinks.length > 0 ? (
+                <OutNowLinks name={track.name} links={track.storeLinks} />
+              ) : (
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <WillPlay
+                    action={willPlayAction}
+                    initial={track.willPlay}
+                    disabled={disabled}
+                    track={{ id: track.id, name: track.name }}
+                  />
+                  {track.canDownload ? (
+                    <a
+                      href={`${basePath}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
+                      aria-label={t("download", { track: track.name })}
+                      className={buttonVariants({ variant: "outline" })}
+                    >
+                      {t("downloadShort")}
+                    </a>
+                  ) : null}
+                </div>
+              )}
             </li>
           );
         })}

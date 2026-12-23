@@ -85,3 +85,33 @@ export function OutNowButtons({
     </ul>
   );
 }
+
+/**
+ * A track that is out, on a page of several tracks (a release, a catalog):
+ * plain links to where it is, with no store logo or script. Presses are not
+ * counted there; only a single track's Out now page counts them.
+ */
+export function OutNowLinks({ name, links }: { name: string; links: readonly OutNowButton[] }) {
+  const t = useTranslations("listen.outNow");
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="font-pixel text-sm text-primary">{t("banner")}</p>
+      <ul className="flex flex-wrap gap-2" aria-label={t("buttonsFor", { track: name })}>
+        {links.map((link) => (
+          <li key={link.store}>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {link.label ?? t("listen")}
+              <span className="sr-only"> {t("opensNewTab")}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

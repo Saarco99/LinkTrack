@@ -383,6 +383,7 @@ async function ReleaseListening({ page, token }: { page: ListeningPage; token: s
           highlight: highlightOf(track),
           willPlay: track.willPlay,
           canDownload: track.download === "ready",
+          storeLinks: track.storeLinks,
         }))}
         willPlayAction={submitWillPlayAction.bind(null, token)}
         disabled={page.artistPreview}
