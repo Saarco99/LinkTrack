@@ -113,12 +113,26 @@ describe("checkOfJob", () => {
       check: { state: "failed", error: "interrupted" },
       lost: { state: "failed", error: "interrupted" },
     });
+  });
+
+  it("took too long when it ran past its time, as the worker would have said", () => {
     const tooLong = job({
       state: "active",
       startedOn: ago(MAX_RUN_SECONDS * SECOND + SECOND),
       heartbeatOn: ago(SECOND),
     });
-    expect(checkOfJob(tooLong, now)?.check).toMatchObject({ error: "interrupted" });
+    expect(checkOfJob(tooLong, now)).toMatchObject({
+      check: { state: "failed", error: "took_too_long" },
+      lost: { state: "failed", error: "took_too_long" },
+    });
+    // The queue stopped it for running out of time.
+    const expired = job({
+      state: "failed",
+      startedOn: ago(MAX_RUN_SECONDS * SECOND + MINUTE),
+      completedOn: ago(MINUTE),
+      output: { message: "job timed out" },
+    });
+    expect(checkOfJob(expired, now)?.check).toMatchObject({ error: "took_too_long" });
   });
 
   it("is interrupted when the queue gave the check up or its answer cannot be read", () => {

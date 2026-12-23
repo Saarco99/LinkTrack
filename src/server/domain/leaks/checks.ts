@@ -99,6 +99,9 @@ export const unknownLeakCheck = (id: string): LeakCheck => ({
   ...failed("interrupted"),
 });
 
+const ranTooLong = (job: LeakJob, until: Date) =>
+  job.startedOn !== null && until.getTime() - job.startedOn.getTime() >= MAX_RUN_SECONDS * 1000;
+
 /** Why a job still open can never end by itself, or null while it can. */
 function lostReason(job: LeakJob, now: Date): LeakCheckOutput | null {
   const since = (date: Date | null) => now.getTime() - (date ?? job.createdOn).getTime();
@@ -108,9 +111,9 @@ function lostReason(job: LeakJob, now: Date): LeakCheckOutput | null {
     // An upload may take long; the wait for a worker starts once it ended.
     return since(job.startAfter) > MAX_WAIT_MS ? failed("busy") : null;
   }
-  const silent = since(job.heartbeatOn ?? job.startedOn) > LOST_AFTER_MS;
-  const tooLong = since(job.startedOn) > MAX_RUN_SECONDS * 1000;
-  return silent || tooLong ? failed("interrupted") : null;
+  // What the worker answers itself once its programs reach their limit.
+  if (ranTooLong(job, now)) return failed("took_too_long");
+  return since(job.heartbeatOn ?? job.startedOn) > LOST_AFTER_MS ? failed("interrupted") : null;
 }
 
 /**
@@ -132,8 +135,11 @@ export function checkOfJob(
     if (job.state === "completed" && output.success) {
       return { check: { ...base, ...output.data }, lost: null };
     }
-    // Failed or cancelled by the queue: the worker died, or the check ran out of time.
-    return { check: { ...base, ...failed("interrupted") }, lost: null };
+    // Failed or cancelled by the queue: the check ran out of time, or the worker died.
+    const ended = ranTooLong(job, job.completedOn)
+      ? failed("took_too_long")
+      : failed("interrupted");
+    return { check: { ...base, ...ended }, lost: null };
   }
   const lost = lostReason(job, now);
   return { check: lost ? { ...base, ...lost } : { ...base, state: "checking" }, lost };
