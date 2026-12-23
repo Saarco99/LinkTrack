@@ -171,17 +171,17 @@
 }
 @utility animate-rise {
   @media (prefers-reduced-motion: no-preference) {
-    animation: rise 200ms steps(6, end);
+    animation: rise 200ms var(--motion-ease, steps(6, end));
   }
 }
 @utility animate-hop {
   @media (prefers-reduced-motion: no-preference) {
-    animation: hop 260ms steps(6, end);
+    animation: hop 260ms var(--motion-ease, steps(6, end));
   }
 }
 @utility animate-shake {
   @media (prefers-reduced-motion: no-preference) {
-    animation: shake 280ms steps(8, end);
+    animation: shake 280ms var(--motion-ease, steps(8, end));
   }
 }
 @utility animate-fill {
@@ -190,7 +190,7 @@
     transform-origin: right;
   }
   @media (prefers-reduced-motion: no-preference) {
-    animation: fill-up 700ms steps(20, end);
+    animation: fill-up 700ms var(--motion-ease, steps(20, end));
   }
 }
 /* One square that throws ten more: a small thank-you, once. */
@@ -201,7 +201,7 @@
     width: 5px;
     height: 5px;
     opacity: 0;
-    animation: pixel-burst 900ms steps(18, end) 120ms;
+    animation: pixel-burst 900ms var(--motion-ease, steps(18, end)) 120ms;
   }
 }
 /* A bright piece runs along a button's lower edge while its work is under way. */
@@ -216,7 +216,7 @@
     height: 4px;
     background: linear-gradient(currentColor, currentColor) no-repeat 0 0 / 34% 100%;
     @media (prefers-reduced-motion: no-preference) {
-      animation: busy-slide 1.1s steps(22, end) infinite;
+      animation: busy-slide 1.1s var(--motion-loop, steps(22, end)) infinite;
     }
     @media (prefers-reduced-motion: reduce) {
       background-size: 100% 100%;
@@ -224,7 +224,7 @@
   }
 }
 @utility animate-eq {
-  animation: eq-bounce 0.9s steps(4, end) infinite;
+  animation: eq-bounce 0.9s var(--motion-ease, steps(4, end)) infinite;
   transform-origin: bottom;
 }
 /* A focused control is never left behind the campaign steps' bar (and phones' tab bar). */
@@ -233,11 +233,12 @@ html:has([data-step-bar]) {
 }
 /*
  * The 8-bit box: a 2px edge drawn with four offset shadows, which leaves the
- * corners notched. It composes with Tailwind's focus rings.
+ * corners notched. It composes with Tailwind's focus rings. A smooth app theme
+ * rounds it and draws a thin edge with a soft shadow instead (--box-edges).
  */
 @utility pixel-box {
   border-color: transparent;
-  border-radius: 0;
+  border-radius: var(--radius);
   --tw-shadow: var(--pixel-edges);
   box-shadow:
     var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
@@ -253,43 +254,51 @@ html:has([data-step-bar]) {
  * (domain/listening-look.ts): the edges take the colour of where they are declared.
  */
 @utility look-scope {
-  --pixel-edges:
-    0 -2px 0 0 var(--pixel-edge), 0 2px 0 0 var(--pixel-edge), -2px 0 0 0 var(--pixel-edge),
-    2px 0 0 0 var(--pixel-edge);
+  --pixel-edges: var(
+    --box-edges,
+    0 -2px 0 0 var(--pixel-edge),
+    0 2px 0 0 var(--pixel-edge),
+    -2px 0 0 0 var(--pixel-edge),
+    2px 0 0 0 var(--pixel-edge)
+  );
 }
 /* The same box lit up, for the one thing on a page that must stand out. */
 @utility pixel-box-lit {
-  border-radius: 0;
-  box-shadow:
+  border-radius: var(--radius);
+  box-shadow: var(
+    --box-lit,
     0 -2px 0 0 var(--primary),
     0 2px 0 0 var(--primary),
     -2px 0 0 0 var(--primary),
     2px 0 0 0 var(--primary),
-    8px 8px 0 0 var(--signal);
+    8px 8px 0 0 var(--signal)
+  );
 }
 @utility pixel-box-match {
-  border-radius: 0;
-  box-shadow:
+  border-radius: var(--radius);
+  box-shadow: var(
+    --box-match,
     0 -2px 0 0 var(--success),
     0 2px 0 0 var(--success),
     -2px 0 0 0 var(--success),
-    2px 0 0 0 var(--success);
+    2px 0 0 0 var(--success)
+  );
 }
 /* Clickable cards lift and cast a hard purple shadow, like an old arcade menu. */
 @utility pop-hover {
   transition:
-    transform 120ms steps(2, end),
-    box-shadow 120ms steps(2, end);
+    transform 120ms var(--motion-ease, steps(2, end)),
+    box-shadow 120ms var(--motion-ease, steps(2, end));
   &:hover,
   &:focus-visible {
     transform: translate(-2px, -2px);
-    --tw-shadow: var(--pixel-edges), 6px 6px 0 0 var(--signal);
+    --tw-shadow: var(--pixel-edges), var(--box-hover, 6px 6px 0 0 var(--signal));
     box-shadow: var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
   }
   /* Pressed, the card goes down onto its shadow. */
   &:active {
     transform: translate(2px, 2px);
-    --tw-shadow: var(--pixel-edges), 2px 2px 0 0 var(--signal);
+    --tw-shadow: var(--pixel-edges), var(--box-press, 2px 2px 0 0 var(--signal));
   }
 }
 /* A soft neon glow for short display text, never for body copy. */
@@ -444,6 +453,16 @@ html:has([data-step-bar]) {
   --sidebar-ring: oklch(0.66 0.29 302);
   /* Recipients always see the pixel font where a page asks for it. */
   --display-font: initial;
+  /* And the pixel look: a smooth app theme (domain/app-theme.ts) stops here. */
+  --radius: 0rem;
+  --box-edges: initial;
+  --box-lit: initial;
+  --box-match: initial;
+  --box-hover: initial;
+  --box-press: initial;
+  --button-drop: initial;
+  --motion-ease: initial;
+  --motion-loop: initial;
 }
 
 @layer base {
