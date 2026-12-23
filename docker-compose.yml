@@ -87,6 +87,9 @@ services:
       # SoundCloud" (all optional).
       <<: [*app-env, *system-mail-env, *google-env, *soundcloud-env]
       UPLOADS_DIR: /app/data/uploads
+      # The home page's launch video (optional), kept in the uploads volume,
+      # for example /app/data/uploads/site/linktrack-launch.mp4 (docs/DEPLOY.md).
+      LAUNCH_VIDEO_PATH: ${LAUNCH_VIDEO_PATH:-}
       # Selling plans through Polar (optional); only the web app talks to it.
       POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
       POLAR_SANDBOX: ${POLAR_SANDBOX:-false}

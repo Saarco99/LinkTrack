@@ -46,7 +46,9 @@ export default async function HomePage() {
             </Link>
           </div>
         </div>
-        <LaunchVideo />
+        <Suspense fallback={null}>
+          <LaunchVideo />
+        </Suspense>
       </section>
 
       <Suspense fallback={null}>

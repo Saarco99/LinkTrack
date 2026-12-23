@@ -89,6 +89,8 @@ const serverEnv = {
   SOUNDCLOUD_CLIENT_ID: "",
   SOUNDCLOUD_CLIENT_SECRET: "",
   SOUNDCLOUD_FAKE_URL: "",
+  // No launch video, except on the main instance, which gets a tiny stand-in.
+  LAUNCH_VIDEO_PATH: "",
 };
 
 export default defineConfig({
@@ -200,6 +202,9 @@ export default defineConfig({
           DATABASE_URL: E2E_DATABASE_URL,
           APP_URL: E2E_BASE_URL,
           ALLOW_SIGNUP: "false",
+          LAUNCH_VIDEO_PATH: fileURLToPath(
+            new URL("./tests/e2e/fixtures/launch-video.mp4", import.meta.url),
+          ),
         },
       },
 });

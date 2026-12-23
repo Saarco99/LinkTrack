@@ -1,24 +1,25 @@
 import { getTranslations } from "next-intl/server";
-import { cn } from "@/lib/utils";
+import { connection } from "next/server";
+import { launchVideoFile } from "@/server/services/launch-video";
 import { LaunchVideoPlayer } from "./launch-video-player";
 
-/** Served from public/launch, never from a video host: the home page loads nothing from outside. */
-export const LAUNCH_VIDEO_SRC = "/launch/linktrack-launch.mp4";
-export const LAUNCH_VIDEO_POSTER = "/launch/linktrack-launch-poster.jpg";
-
 /**
- * The launch video in a phone frame. It never starts by itself (so it also
- * respects reduced motion), loads nothing until it is played, and starts muted.
- * It loads nothing from outside, so the page needs no CSP change for it.
+ * The launch video in a phone frame, from this server (src/app/launch/video),
+ * never from a video host. It never starts by itself (so it also respects
+ * reduced motion), loads nothing until it is played, and starts muted. Without
+ * LAUNCH_VIDEO_PATH, or with its file missing, there is no video block at all.
+ * That is known only where the app runs, so the check waits for a request.
  */
-export async function LaunchVideo({ className }: { className?: string }) {
+export async function LaunchVideo() {
+  await connection();
+  if (!(await launchVideoFile())) return null;
   const t = await getTranslations("home.video");
   return (
-    <figure className={cn("flex flex-col items-center gap-3", className)}>
-      <div className="w-full max-w-52 md:max-w-60 rounded-[2rem] border-4 border-border bg-black p-1.5 shadow-[8px_8px_0_0_var(--signal)]">
+    <figure className="flex flex-col items-center gap-3">
+      <div className="w-full max-w-52 rounded-[2rem] border-4 border-border bg-black p-1.5 shadow-[8px_8px_0_0_var(--signal)] md:max-w-60">
         <LaunchVideoPlayer
-          src={LAUNCH_VIDEO_SRC}
-          poster={LAUNCH_VIDEO_POSTER}
+          src="/launch/video"
+          poster="/launch/linktrack-launch-poster.jpg"
           label={t("label")}
           play={t("play")}
           unsupported={t("unsupported")}
