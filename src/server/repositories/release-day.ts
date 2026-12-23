@@ -23,9 +23,11 @@ import {
   feedback,
   listenLink,
   listenLinkToken,
+  listenLinkTrack,
   listenSession,
   message,
   releaseClick,
+  releaseTrack,
   reply,
   track,
   trackReleaseLink,
@@ -386,7 +388,10 @@ export async function markReleased(
 /**
  * The people who supported the track: on its own campaigns (not the
  * thank-you), they played it (more than 5 seconds, play.ts), answered, or
- * replied. One pick per contact, on the channel of their latest support.
+ * replied. On an EP or album campaign, they played this track, answered
+ * "Will you play it?" for it, or picked it as their favourite; a reply or a
+ * rating there is about the whole release, so it does not count for one
+ * track. One pick per contact, on the channel of their latest support.
  * Opt-outs and "do not contact" are left to addRecipientChannels, which
  * refuses them on every channel.
  */
@@ -421,16 +426,33 @@ export async function findSupporters(
         ),
       ),
   );
-  const rows = await tx
-    .select({ contactId: campaignRecipient.contactId, channel: campaignRecipient.channel })
-    .from(campaignRecipient)
-    .innerJoin(
-      campaign,
-      and(
-        eq(campaign.workspaceId, campaignRecipient.workspaceId),
-        eq(campaign.id, campaignRecipient.campaignId),
-      ),
-    )
+  const pick = {
+    contactId: campaignRecipient.contactId,
+    channel: campaignRecipient.channel,
+    createdAt: campaignRecipient.createdAt,
+    id: campaignRecipient.id,
+  };
+  const recipientOf = and(
+    eq(campaignRecipient.workspaceId, listenLink.workspaceId),
+    eq(campaignRecipient.id, listenLink.campaignRecipientId),
+  );
+  const campaignOf = and(
+    eq(campaign.workspaceId, campaignRecipient.workspaceId),
+    eq(campaign.id, campaignRecipient.campaignId),
+  );
+  const promoted = and(
+    eq(campaign.releaseThanks, false),
+    eq(campaign.isSample, false),
+    isNotNull(campaignRecipient.contactId),
+  );
+  // Three parts: the track's own campaigns, the per-track rows of release
+  // links (from the listen_link_track workspace and track index), and release
+  // favourites. Feedback has no index on the favourite track, so the last
+  // part scans feedback rows (one per link at most).
+  const own = await tx
+    .select(pick)
+    .from(campaign)
+    .innerJoin(campaignRecipient, campaignOf)
     .innerJoin(
       listenLink,
       and(
@@ -440,15 +462,57 @@ export async function findSupporters(
     )
     .where(
       and(
-        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaign.workspaceId, workspaceId),
         eq(campaign.trackId, trackId),
-        eq(campaign.releaseThanks, false),
-        eq(campaign.isSample, false),
-        isNotNull(campaignRecipient.contactId),
+        promoted,
         or(gt(listenLink.plays, 0), answered, replied),
       ),
+    );
+  const onRelease = await tx
+    .select(pick)
+    .from(listenLinkTrack)
+    .innerJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, listenLinkTrack.workspaceId),
+        eq(listenLink.id, listenLinkTrack.listenLinkId),
+      ),
     )
-    .orderBy(desc(campaignRecipient.createdAt), desc(campaignRecipient.id));
+    .innerJoin(campaignRecipient, recipientOf)
+    .innerJoin(campaign, campaignOf)
+    .where(
+      and(
+        eq(listenLinkTrack.workspaceId, workspaceId),
+        eq(listenLinkTrack.trackId, trackId),
+        or(gt(listenLinkTrack.plays, 0), isNotNull(listenLinkTrack.willPlay)),
+        isNotNull(campaign.releaseId),
+        promoted,
+      ),
+    );
+  const favourites = await tx
+    .select(pick)
+    .from(feedback)
+    .innerJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, feedback.workspaceId),
+        eq(listenLink.id, feedback.listenLinkId),
+      ),
+    )
+    .innerJoin(campaignRecipient, recipientOf)
+    .innerJoin(campaign, campaignOf)
+    .where(
+      and(
+        eq(feedback.workspaceId, workspaceId),
+        eq(feedback.favoriteTrackId, trackId),
+        isNotNull(campaign.releaseId),
+        promoted,
+      ),
+    );
+  // Latest support first, so each contact keeps the channel they last answered on.
+  const rows = [...own, ...onRelease, ...favourites].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1),
+  );
   const picks = new Map<string, DeliveryChannel>();
   for (const row of rows) {
     if (row.contactId !== null && !picks.has(row.contactId)) picks.set(row.contactId, row.channel);
@@ -457,17 +521,30 @@ export async function findSupporters(
 }
 
 /**
- * The account the thank-you email goes from: the one the track's latest
- * campaign used, else the workspace's first; null when there is none.
+ * The account the thank-you email goes from: the one the latest campaign
+ * of the track, or of a release it is on, used; else the workspace's
+ * first; null when there is none.
  */
 async function accountFor(tx: Executor, workspaceId: string, trackId: string) {
+  const onRelease = exists(
+    tx
+      .select({ one: sql`1` })
+      .from(releaseTrack)
+      .where(
+        and(
+          eq(releaseTrack.workspaceId, campaign.workspaceId),
+          eq(releaseTrack.releaseId, campaign.releaseId),
+          eq(releaseTrack.trackId, trackId),
+        ),
+      ),
+  );
   const [used] = await tx
     .select({ id: campaign.channelAccountId })
     .from(campaign)
     .where(
       and(
         eq(campaign.workspaceId, workspaceId),
-        eq(campaign.trackId, trackId),
+        or(eq(campaign.trackId, trackId), onRelease),
         isNotNull(campaign.channelAccountId),
       ),
     )

@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createChannelAccount } from "@tests/integration/fixtures";
-import { createListenFixture } from "@tests/integration/listening-fixtures";
+import { createListenFixture, createReleaseFixture } from "@tests/integration/listening-fixtures";
 import { createUser } from "@tests/integration/opt-out-fixtures";
 import { db } from "@/server/db/client";
 import {
@@ -10,6 +10,7 @@ import {
   contact,
   feedback,
   listenLink,
+  listenLinkTrack,
   message,
   messageTransition,
   reply,
@@ -194,6 +195,104 @@ describe("saveReleaseDay", () => {
       { position: 2, url: SMART, label: "Everywhere" },
     ]);
     expect(view?.thanksCampaign).toEqual({ id: thanks.id, status: "draft" });
+  });
+
+  it("thanks the people who supported the track on a release, and only them", async () => {
+    // An EP of two tracks; Slow Tide comes out. Opted-out people stay out.
+    const ep = await createReleaseFixture({
+      titles: ["Night Drive", "Slow Tide"],
+      contactName: "Mara Played",
+    });
+    const { workspaceId, releaseId, campaignId, trackIds } = ep;
+    const [nightDrive = "", slowTide = ""] = trackIds;
+    const userId = await createUser();
+    await db().insert(workspaceMember).values({ workspaceId, userId, role: "owner" });
+    const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
+    await db()
+      .update(campaign)
+      .set({ channelAccountId: accountId })
+      .where(eq(campaign.id, campaignId));
+    const another = (contactName: string) =>
+      createListenFixture({
+        workspaceId,
+        contactName,
+        releaseId,
+        reuse: { trackId: nightDrive, campaignId },
+      });
+    const answered = await another("Ines Answered");
+    const favourite = await another("Quinn Favourite");
+    const otherTrack = await another("Owen Other Track");
+    const optedOut = await another("Olive Optedout");
+    const onTrack = (
+      linkId: string,
+      trackId: string,
+      values: { plays?: number; willPlay?: "maybe" },
+    ) =>
+      db()
+        .insert(listenLinkTrack)
+        .values({ workspaceId, listenLinkId: linkId, trackId, ...values });
+    await onTrack(ep.linkId, slowTide, { plays: 1 });
+    await onTrack(answered.linkId, slowTide, { willPlay: "maybe" });
+    await db().insert(feedback).values({
+      workspaceId,
+      listenLinkId: favourite.linkId,
+      rating: 4,
+      favoriteTrackId: slowTide,
+    });
+    await onTrack(otherTrack.linkId, nightDrive, { plays: 2 });
+    await onTrack(optedOut.linkId, slowTide, { plays: 1 });
+    await recordOptOut(workspaceId, optedOut.contactId, {
+      source: "manual",
+      actor: { kind: "user", userId },
+    });
+    // A reply and a rating on a release are about the whole release.
+    const replied = await another("Rhea Replied");
+    const [sent] = await db()
+      .insert(message)
+      .values({
+        workspaceId,
+        campaignRecipientId: replied.recipientId,
+        toAddress: "rhea@example.com",
+        state: "sent",
+        sentAt: TODAY,
+      })
+      .returning({ id: message.id });
+    if (!sent) throw new Error("no message");
+    await db()
+      .insert(reply)
+      .values({ workspaceId, messageId: sent.id, source: "manual", receivedAt: TODAY });
+    const rated = await another("Rory Rated");
+    await db()
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId: rated.linkId, rating: 5, comment: "Big EP" });
+    const blocked = await another("Dana Donotcontact");
+    await onTrack(blocked.linkId, slowTide, { plays: 1 });
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, blocked.contactId));
+    // Bea played Slow Tide on the EP and on its own campaign: one thank-you.
+    const both = await another("Bea Both");
+    await onTrack(both.linkId, slowTide, { plays: 1 });
+    const single = await createListenFixture({
+      workspaceId,
+      reuse: { trackId: slowTide, contactId: both.contactId },
+    });
+    await db().update(listenLink).set({ plays: 1 }).where(eq(listenLink.id, single.linkId));
+
+    const saved = await saveReleaseDay(
+      workspaceId,
+      slowTide,
+      { releaseDate: "2026-12-22", links: LINKS },
+      userId,
+      TODAY,
+    );
+    if (!saved.ok || saved.thanksCampaignId === null) throw new Error("no thank-you drafted");
+    const [thanks] = await thanksCampaigns(workspaceId, slowTide);
+    // The mail account is the one the release's campaign used.
+    expect(thanks?.channelAccountId).toBe(accountId);
+    const drafts = await draftOf(workspaceId, saved.thanksCampaignId);
+    expect(drafts.map((row) => row.contactId).sort()).toEqual(
+      [ep.contactId, answered.contactId, favourite.contactId, both.contactId].sort(),
+    );
+    expect(drafts[0]?.body).toContain("thanks for supporting Slow Tide (Extended Mix) early.");
   });
 
   it("sets a future date ahead without changing any page or drafting", async () => {

@@ -2,23 +2,18 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { CatalogTrackRow, type CatalogTrackFace } from "./catalog-track-row";
 import { ReleaseTracker } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
 import { TrackPlayer, useBeacons, type PlayerControls } from "./listening-player";
 import { OnePlaying } from "./one-playing";
+import { OutNowLinks } from "./out-now";
 import type { ReleasePlayerTrack } from "./release-player";
 import type { WillPlayState } from "./will-play";
 
-export interface CatalogTrackItem
-  extends CatalogTrackFace, Pick<ReleasePlayerTrack, "player" | "highlight"> {
-  /**
-   * The public links of a track that is out (release day), shown instead of
-   * its player, answer and download; empty for a track that is not out.
-   */
-  storeLinks: { store: number; label: string | null; url: string }[];
-}
+/** A catalog track: its row, plus the release player's sound and store links. */
+export type CatalogTrackItem = CatalogTrackFace &
+  Pick<ReleasePlayerTrack, "player" | "highlight" | "storeLinks">;
 
 type WillPlayAction = (state: WillPlayState, formData: FormData) => Promise<WillPlayState>;
 
@@ -124,31 +119,5 @@ function CatalogTrack({
       disabled={disabled}
       downloadHref={`${basePath}/download?${new URLSearchParams({ track: id, s: visit })}`}
     />
-  );
-}
-
-/** A track that is out: plain links to where it is, no store logo or script. */
-function OutNowLinks({ name, links }: { name: string; links: CatalogTrackItem["storeLinks"] }) {
-  const t = useTranslations("listen.outNow");
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="font-pixel text-sm text-primary">{t("banner")}</p>
-      <ul className="flex flex-wrap gap-2" aria-label={t("buttonsFor", { track: name })}>
-        {links.map((link) => (
-          <li key={link.store}>
-            <a
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              referrerPolicy="no-referrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {link.label ?? t("listen")}
-              <span className="sr-only"> {t("opensNewTab")}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

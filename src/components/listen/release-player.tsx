@@ -9,6 +9,7 @@ import { ArtworkImage } from "./artwork-image";
 import { ReleaseTracker } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
 import { TrackPlayer, useBeacons, type Player, type PlayerControls } from "./listening-player";
+import { OutNowLinks, type OutNowButton } from "./out-now";
 import { WillPlay, type WillPlayState } from "./will-play";
 
 export interface ReleasePlayerTrack {
@@ -27,6 +28,11 @@ export interface ReleasePlayerTrack {
   willPlay: "yes" | "maybe" | "no" | null;
   /** Downloads are on, unlocked, and this track has a file. */
   canDownload: boolean;
+  /**
+   * The public links of a track that is out (release day), shown instead of
+   * its player, answer and download; empty for a track that is not out.
+   */
+  storeLinks: readonly OutNowButton[];
 }
 
 const isPlayable = (player: Player) => player.kind === "audio" || player.kind === "soundcloud";
@@ -53,6 +59,7 @@ export function ReleasePlayer({
   disabled: boolean;
 }) {
   const t = useTranslations("listen.release");
+  const playerT = useTranslations("listen.player");
   const visit = useListenVisit();
   const tracker = useBeacons(basePath, () => new ReleaseTracker(visit));
   // Sending feedback renders the page again with a new visit in the audio
@@ -96,30 +103,39 @@ export function ReleasePlayer({
     .findLast((track) => isPlayable(playerOf(track)));
   const nextTrack = tracks.slice(currentIndex + 1).find((track) => isPlayable(playerOf(track)));
   const player = playerOf(current);
+  // With nothing to play (every track out, or no sound yet), the top player
+  // would only say the audio is missing; the list says why for each track.
+  // Plays used up is said once here, since the list has no line for it.
+  const anyPlayable = tracks.some((track) => isPlayable(playerOf(track)));
+  const usedUp = tracks.some((track) => playerOf(track).kind === "used_up");
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3">
-        <p className="font-pixel text-lg" aria-live="polite">
-          <span className="text-muted-foreground">{currentIndex + 1}. </span>
-          {current.name}
-        </p>
-        <TrackPlayer
-          // Uploaded and Dropbox tracks share one player; SoundCloud's is a frame per track.
-          key={player.kind === "soundcloud" ? current.id : player.kind}
-          player={player}
-          tracker={tracker.track(current.id)}
-          trackName={current.name}
-          highlight={current.highlight}
-          controls={controls}
-          onPlayingChange={setIsPlaying}
-          onEnded={startNext}
-          artist={current.artist ?? artistName}
-          artworkUrl={current.artworkSrc}
-          onPreviousTrack={previousTrack ? () => start(previousTrack) : null}
-          onNextTrack={nextTrack ? () => start(nextTrack) : null}
-        />
-      </div>
+      {anyPlayable ? (
+        <div className="flex flex-col gap-3">
+          <p className="font-pixel text-lg" aria-live="polite">
+            <span className="text-muted-foreground">{currentIndex + 1}. </span>
+            {current.name}
+          </p>
+          <TrackPlayer
+            // Uploaded and Dropbox tracks share one player; SoundCloud's is a frame per track.
+            key={player.kind === "soundcloud" ? current.id : player.kind}
+            player={player}
+            tracker={tracker.track(current.id)}
+            trackName={current.name}
+            highlight={current.highlight}
+            controls={controls}
+            onPlayingChange={setIsPlaying}
+            onEnded={startNext}
+            artist={current.artist ?? artistName}
+            artworkUrl={current.artworkSrc}
+            onPreviousTrack={previousTrack ? () => start(previousTrack) : null}
+            onNextTrack={nextTrack ? () => start(nextTrack) : null}
+          />
+        </div>
+      ) : usedUp ? (
+        <p className="text-sm text-muted-foreground">{playerT("usedUp")}</p>
+      ) : null}
       <ol aria-label={t("trackList")} className="flex flex-col divide-y divide-border border-t">
         {tracks.map((track, index) => {
           const isCurrent = track.id === current.id;
@@ -154,7 +170,7 @@ export function ReleasePlayer({
                   {track.details ? (
                     <p className="text-sm text-muted-foreground">{track.details}</p>
                   ) : null}
-                  {playerOf(track).kind === "none" ? (
+                  {playerOf(track).kind === "none" && track.storeLinks.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t("noAudio")}</p>
                   ) : null}
                 </div>
@@ -164,23 +180,27 @@ export function ReleasePlayer({
                   </span>
                 ) : null}
               </div>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <WillPlay
-                  action={willPlayAction}
-                  initial={track.willPlay}
-                  disabled={disabled}
-                  track={{ id: track.id, name: track.name }}
-                />
-                {track.canDownload ? (
-                  <a
-                    href={`${basePath}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
-                    aria-label={t("download", { track: track.name })}
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    {t("downloadShort")}
-                  </a>
-                ) : null}
-              </div>
+              {track.storeLinks.length > 0 ? (
+                <OutNowLinks name={track.name} links={track.storeLinks} />
+              ) : (
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <WillPlay
+                    action={willPlayAction}
+                    initial={track.willPlay}
+                    disabled={disabled}
+                    track={{ id: track.id, name: track.name }}
+                  />
+                  {track.canDownload ? (
+                    <a
+                      href={`${basePath}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
+                      aria-label={t("download", { track: track.name })}
+                      className={buttonVariants({ variant: "outline" })}
+                    >
+                      {t("downloadShort")}
+                    </a>
+                  ) : null}
+                </div>
+              )}
             </li>
           );
         })}

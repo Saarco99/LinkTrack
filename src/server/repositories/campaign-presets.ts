@@ -4,7 +4,12 @@ import { db } from "@/server/db/client";
 import { campaignPreset, channelAccount, contact, release, track } from "@/server/db/schema";
 import type { CampaignSubject } from "@/server/domain/campaign-subject";
 import type { CampaignPresetInput } from "@/server/domain/campaigns";
-import { addRecipients, createCampaign, saveCampaignTemplate } from "./campaigns";
+import {
+  addRecipients,
+  createCampaign,
+  keepRefusedTemplate,
+  saveCampaignTemplate,
+} from "./campaigns";
 
 export interface PresetSummary {
   id: string;
@@ -119,7 +124,14 @@ export async function deletePreset(workspaceId: string, presetId: string): Promi
 }
 
 export type DraftFromPresetResult =
-  | { ok: true; campaignId: string; added: number; skipped: number }
+  | {
+      ok: true;
+      campaignId: string;
+      added: number;
+      skipped: number;
+      /** The preset's message did not pass for this subject; it waits on the message step. */
+      messageRefused: boolean;
+    }
   | { ok: false; error: "not_found" | "no_account" };
 
 /** The title the campaign is named after; a track's with its version. */
@@ -170,10 +182,11 @@ export async function draftCampaignFromPreset(
     return { ok: false, error: created.field === "trackId" ? "not_found" : "no_account" };
   }
   // The template first, so every recipient added below gets a drafted message.
-  await saveCampaignTemplate(workspaceId, created.id, {
-    subject: preset.subjectTemplate,
-    body: preset.bodyTemplate,
-  });
+  const template = { subject: preset.subjectTemplate, body: preset.bodyTemplate };
+  const saved = await saveCampaignTemplate(workspaceId, created.id, template);
+  // A track's preset used on a release can name a track's own field. Its words
+  // stay, so the message step shows what to take out instead of a blank message.
+  if (!saved.ok) await keepRefusedTemplate(workspaceId, created.id, template);
   let added = 0;
   let skipped = 0;
   if (preset.listName) {
@@ -194,7 +207,7 @@ export async function draftCampaignFromPreset(
       actorUserId,
     ));
   }
-  return { ok: true, campaignId: created.id, added, skipped };
+  return { ok: true, campaignId: created.id, added, skipped, messageRefused: !saved.ok };
 }
 
 /** The new-track automation: one drafted campaign per preset that asks for it. */

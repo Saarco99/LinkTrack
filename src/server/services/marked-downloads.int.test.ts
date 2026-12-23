@@ -473,6 +473,53 @@ describe("a server without the marking programs", () => {
     expect((await bytesOf(response)).subarray(12, 60)).toEqual(quietWav().subarray(12, 60));
     expect(await markOf(fixture)).toBeUndefined();
   });
+
+  it("sends each track of a release as uploaded, counted per track, with no mark", async () => {
+    const fixture = await createReleaseFixture({
+      titles: ["Night Drive", "Slow Tide"],
+      allowDownload: true,
+      downloadUrl: null,
+    });
+    const [, second = ""] = fixture.trackIds;
+    for (const trackId of fixture.trackIds) {
+      const result = await uploadTrackAudio(fixture.workspaceId, trackId, {
+        fileName: "master.wav",
+        body: new Blob([new Uint8Array(quietWav())]).stream(),
+      });
+      if (!result.ok) throw new Error(result.error);
+    }
+    const started = await startDownload(
+      {
+        token: fixture.token,
+        track: second,
+        signedSessionId: await visit(fixture),
+        headers: browserHeaders(),
+      },
+      { tool: null },
+    );
+    if (!started.ok) throw new Error(started.reason);
+    expect(started.counted).toBe(true);
+    const query = new URL(started.location, "http://localhost").searchParams;
+    const response = await streamDownloadFile(
+      {
+        token: fixture.token,
+        track: query.get("track"),
+        expires: query.get("expires"),
+        signature: query.get("signature"),
+        range: null,
+      },
+      { tool: null },
+    );
+    expect((await bytesOf(response)).subarray(12, 60)).toEqual(quietWav().subarray(12, 60));
+    expect(
+      await db().select().from(downloadMark).where(eq(downloadMark.listenLinkId, fixture.linkId)),
+    ).toEqual([]);
+    const perTrack = await db()
+      .select({ trackId: listenLinkTrack.trackId, downloads: listenLinkTrack.downloads })
+      .from(listenLinkTrack)
+      .where(eq(listenLinkTrack.listenLinkId, fixture.linkId));
+    expect(perTrack).toEqual([{ trackId: second, downloads: 1 }]);
+  });
 });
 
 describe("what the listening page tells", () => {

@@ -62,7 +62,10 @@ export function MessageFields({
   const bodyRef = useRef<TagEditorHandle>(null);
   const [target, setTarget] = useState<Part>("body");
 
-  const options: TemplateOptions = soundcloudLink === undefined ? {} : { soundcloudLink };
+  const options: TemplateOptions = {
+    ...(soundcloudLink === undefined ? {} : { soundcloudLink }),
+    ...(isRelease ? { release: true } : {}),
+  };
   const problemsOf = (part: Part): string[] => {
     const over = textOverLimit(values[part], campaignLimits[part]);
     const error = errors?.[part];

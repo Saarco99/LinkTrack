@@ -178,31 +178,37 @@ export function FeedbackForm({
           maxLength={2000}
           rows={5}
         />
-        <div className="flex flex-col gap-2">
-          <div className="flex items-start gap-2">
-            <input
-              id="publicCredit"
-              name="publicCredit"
-              type="checkbox"
-              defaultChecked={values.publicCredit === "on"}
-              aria-describedby="publicCredit-hint"
-              className="mt-0.5 size-4 accent-primary-ink"
+        {/* A credit goes next to one track; feedback on a release is about all of
+            them, so it is never credited and the page does not ask for consent. */}
+        {tracks ? null : (
+          <>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-start gap-2">
+                <input
+                  id="publicCredit"
+                  name="publicCredit"
+                  type="checkbox"
+                  defaultChecked={values.publicCredit === "on"}
+                  aria-describedby="publicCredit-hint"
+                  className="mt-0.5 size-4 accent-primary-ink"
+                />
+                <Label htmlFor="publicCredit">{t("publicCredit")}</Label>
+              </div>
+              <p id="publicCredit-hint" className="text-xs text-muted-foreground">
+                {t("publicCreditHint")}
+              </p>
+            </div>
+            <FormField
+              id="creditName"
+              label={t("creditName")}
+              hint={t("creditNameHint")}
+              error={fieldError("creditName")}
+              defaultValue={values.creditName ?? ""}
+              maxLength={100}
+              autoComplete="name"
             />
-            <Label htmlFor="publicCredit">{t("publicCredit")}</Label>
-          </div>
-          <p id="publicCredit-hint" className="text-xs text-muted-foreground">
-            {t("publicCreditHint")}
-          </p>
-        </div>
-        <FormField
-          id="creditName"
-          label={t("creditName")}
-          hint={t("creditNameHint")}
-          error={fieldError("creditName")}
-          defaultValue={values.creditName ?? ""}
-          maxLength={100}
-          autoComplete="name"
-        />
+          </>
+        )}
       </fieldset>
       <FormError message={formError} />
       <div className="flex flex-wrap items-center gap-4">

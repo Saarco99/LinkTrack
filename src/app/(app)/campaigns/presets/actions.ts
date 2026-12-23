@@ -61,5 +61,5 @@ export async function draftFromPresetAction(formData: FormData): Promise<void> {
     user.id,
   );
   if (!result.ok) return;
-  redirect(`/campaigns/${result.campaignId}`);
+  redirect(`/campaigns/${result.campaignId}${result.messageRefused ? "/message" : ""}`);
 }
