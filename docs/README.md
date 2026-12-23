@@ -2,7 +2,8 @@
 
 ## Project
 
-- [Project README](../README.md) — product overview, why the website, and local setup.
+- [Project README](../README.md) — product overview, features and why the website.
+- [Development guide](DEVELOPMENT.md) — stack, architecture, local setup, commands, project structure and testing.
 - [Development rules](../CLAUDE.md) — product constraints, conventions and definition of done.
 - [Why LinkTrack](WHY_LINKTRACK.md) — the problem the app aims to solve and what it does today.
 - [Project context](PROJECT_CONTEXT.md) — research, platform constraints, privacy decisions and open design context.
