@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **How marked downloads work, on one page.** `docs/marked-downloads.md` explains how each download gets its own mark and how Find the leak traces a leaked file, with flow diagrams, the limits, the privacy rules, how to test it and a map of the code.
+### Changed
+
+- **LinkTrack is one website: [linktrack.app](https://linktrack.app).** It is now the only supported way to use LinkTrack, with a free plan and paid plans. The README explains why in a few lines: links made on a personal computer only open there, free web addresses land in spam, and the website handles HTTPS, updates, security patches, backups and key safety for you. The code stays open under the same licence, and anyone may still run a copy for their own use, without support. `docs/DEPLOY.md` is now the maintainer's guide to how linktrack.app is deployed (ADR 0006).
+
+### Removed
+
+- **The quick start for your own computer.** `scripts/quickstart.sh`, `scripts/quickstart.ps1`, their test and the Mac and Windows setup guides are gone. The server scripts in `scripts/server/` and `docker-compose.yml` stay, because linktrack.app runs on them.
 
 ## [1.2.1] - 2026-12-23
 

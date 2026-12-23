@@ -1,6 +1,6 @@
 # Marked downloads and the leak finder
 
-How LinkTrack hides a personal mark in every download, and how a leaked file is traced back to the copy it came from. This page is for contributors and for people who run a server. Every statement points to the code that does it.
+How LinkTrack hides a personal mark in every download, and how a leaked file is traced back to the copy it came from. This page is for contributors. Every statement points to the code that does it.
 
 ## What it does
 
