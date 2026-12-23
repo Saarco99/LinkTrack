@@ -129,8 +129,8 @@ test("signing in brings the account's theme and signing out takes it away, with 
     email = rows[0]?.email ?? "";
     await pool.query(
       `insert into account (account_id, provider_id, user_id, password)
-       values ($1, 'credential', $1, $2)`,
-      [userId, await hashPassword(password)],
+       values ($1, 'credential', $2, $3)`,
+      [userId, userId, await hashPassword(password)],
     );
   } finally {
     await pool.end();
