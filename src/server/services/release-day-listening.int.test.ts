@@ -227,6 +227,16 @@ describe("a track that is out, inside a link to a release", () => {
     expect(byId.get(fixture.kept)?.download).toBe("ready");
   });
 
+  it("carries the out track's store buttons, and none for the others", async () => {
+    const fixture = await epWithOneOut();
+    const page = await loadListeningPage(fixture.token, browserHeaders());
+    const byId = new Map(page?.tracks.map((item) => [item.trackId, item]));
+    expect(byId.get(fixture.out)?.storeLinks).toEqual([
+      { store: 1, label: "Beatport", url: BEATPORT },
+    ]);
+    expect(byId.get(fixture.kept)?.storeLinks).toEqual([]);
+  });
+
   it("is not streamed or downloaded", async () => {
     const fixture = await epWithOneOut();
     const audio = await streamAudio(
@@ -256,6 +266,20 @@ describe("a track that is out, inside a link to a release", () => {
     );
     expect(file.status).toBe(404);
     expect(neverFetch).not.toHaveBeenCalled();
+  });
+
+  it("takes no answer for it, and still takes one for the others", async () => {
+    const fixture = await epWithOneOut();
+    const answer = (trackId: string) =>
+      submitWillPlay({
+        token: fixture.token,
+        willPlay: "yes",
+        trackId,
+        signedSessionId: null,
+        headers: browserHeaders(),
+      });
+    expect(await answer(fixture.out)).toEqual({ ok: false, error: "unavailable" });
+    expect(await answer(fixture.kept)).toMatchObject({ ok: true });
   });
 
   it("counts no play for it", async () => {

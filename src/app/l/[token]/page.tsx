@@ -39,7 +39,7 @@ import {
   type OutNowPage,
 } from "@/server/services/listening";
 import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
-import { artistBackdropPath } from "@/server/domain/listening-style";
+import { backdropOf } from "@/server/domain/listening-style";
 import { catalogOfListenToken } from "@/server/services/catalog-page";
 import { lookOfListenToken } from "@/server/services/listening-look";
 import { wordsOfListenToken } from "@/server/services/page-words";
@@ -93,7 +93,14 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
     logo: shownLogoOf(look),
   };
 
-  const backdrop = backdropOf(look, page, token);
+  const withArtwork = page.tracks.find((track) => track.hasArtwork);
+  // A release serves each track's artwork by its id; a single track has one.
+  const artworkSrc = !withArtwork
+    ? null
+    : release
+      ? `/l/${token}/artwork?${new URLSearchParams({ track: withArtwork.trackId })}`
+      : `/l/${token}/artwork`;
+  const backdrop = backdropOf(look, artworkSrc);
 
   return (
     <ListenShell>
@@ -191,16 +198,10 @@ async function OutNow({
     pictureId: content.artistPictureId,
     logo: shownLogoOf(look),
   };
-  const backdrop = look?.style.backdrop;
-  const shownBackdrop =
-    backdrop?.kind === "picture"
-      ? { src: artistBackdropPath(backdrop.picture.id), blur: false }
-      : backdrop?.kind === "artwork" && track.hasArtwork
-        ? { src: `/l/${token}/artwork`, blur: true }
-        : null;
+  const backdrop = backdropOf(look, track.hasArtwork ? `/l/${token}/artwork` : null);
   return (
     <ListenShell>
-      {shownBackdrop ? <ListenBackdrop {...shownBackdrop} /> : null}
+      {backdrop ? <ListenBackdrop {...backdrop} /> : null}
       <ListenVisit sessionId={page.sessionId}>
         <TrackHeading
           artist={artist}
@@ -248,25 +249,6 @@ async function OutNow({
       <ListenFooter basePath={`/l/${token}`} outNow />
     </ListenShell>
   );
-}
-
-/** The picture behind the page, when the look has one and there is a picture to show. */
-function backdropOf(
-  look: SavedLook | null,
-  page: ListeningPage,
-  token: string,
-): { src: string; blur: boolean } | null {
-  const backdrop = look?.style.backdrop;
-  if (backdrop?.kind === "picture") {
-    return { src: artistBackdropPath(backdrop.picture.id), blur: false };
-  }
-  if (backdrop?.kind !== "artwork") return null;
-  const withArtwork = page.tracks.find((track) => track.hasArtwork);
-  if (!withArtwork) return null;
-  const src = page.content.release
-    ? `/l/${token}/artwork?${new URLSearchParams({ track: withArtwork.trackId })}`
-    : `/l/${token}/artwork`;
-  return { src, blur: true };
 }
 
 function trackName({ title, version }: Pick<ListeningTrack, "title" | "version">): string {
@@ -383,6 +365,7 @@ async function ReleaseListening({ page, token }: { page: ListeningPage; token: s
           highlight: highlightOf(track),
           willPlay: track.willPlay,
           canDownload: track.download === "ready",
+          storeLinks: track.storeLinks,
         }))}
         willPlayAction={submitWillPlayAction.bind(null, token)}
         disabled={page.artistPreview}

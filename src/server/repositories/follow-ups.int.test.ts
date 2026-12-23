@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createContact, createFullTree, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createContact,
+  createFullTree,
+  createRelease,
+  createTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
 import {
+  campaign,
   campaignRecipient,
   contact,
   listenLink,
@@ -263,6 +270,47 @@ async function createArtist(workspaceId: string) {
   await db().insert(workspaceMember).values({ workspaceId, userId: artist.id, role: "owner" });
   return artist.id;
 }
+
+describe("follow-ups on a release campaign", () => {
+  it("are drafted like a track's, for the same person and link", async () => {
+    const workspaceId = await createWorkspace();
+    const tree = await createFullTree(workspaceId);
+    const releaseId = await createRelease(workspaceId, [
+      tree.trackId,
+      await createTrack(workspaceId, "Slow Tide"),
+    ]);
+    const [release] = await db()
+      .insert(campaign)
+      .values({
+        workspaceId,
+        releaseId,
+        name: "EP promo",
+        channelAccountId: tree.channelAccountId,
+        linkExpiryDays: 30,
+      })
+      .returning({ id: campaign.id });
+    if (!release) throw new Error("no campaign");
+    const sent = await prepareSentMessage(workspaceId, { ...tree, campaignId: release.id });
+    await createDueFollowUpDrafts(workspaceId, {
+      bodyTemplate: "Hi {{first_name}},\n\n{{listen_link}}",
+      subjectPrefix: "Re: ",
+      now: new Date(),
+    });
+    const drafts = await db()
+      .select({ state: message.state, subject: message.subject, body: message.body })
+      .from(message)
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.campaignRecipientId, sent.recipientId),
+          eq(message.kind, "follow_up"),
+        ),
+      );
+    expect(drafts).toEqual([
+      { state: "draft", subject: "Re: A track for you", body: "Hi Avery,\n\n{{listen_link}}" },
+    ]);
+  });
+});
 
 describe("follow-up cut-off", () => {
   it("drafts nothing for messages sent more than thirty days ago", async () => {

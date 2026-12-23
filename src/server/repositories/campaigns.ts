@@ -1147,6 +1147,23 @@ export async function removeRecipient(workspaceId: string, recipientId: string):
 /** Why a draft has no text yet; null when it renders. */
 export type RenderProblem = Exclude<StorageRenderResult, { ok: true }>;
 
+/**
+ * Puts a message the checks refused on a new campaign, with no draft made
+ * from it: a track's preset used on a release can name a track's own field
+ * ({{bpm}}). The message step then shows the words and what to change, and
+ * nothing can be approved until the artist saves a message that passes.
+ */
+export async function keepRefusedTemplate(
+  workspaceId: string,
+  campaignId: string,
+  template: CampaignTemplate,
+): Promise<void> {
+  await db()
+    .update(campaign)
+    .set({ subjectTemplate: template.subject, bodyTemplate: template.body, updatedAt: new Date() })
+    .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+}
+
 export type TemplateSaveResult =
   | { ok: true; rendered: number; personal: number; unrendered: number; missing: ValueField[] }
   | { ok: false; error: "not_found" }

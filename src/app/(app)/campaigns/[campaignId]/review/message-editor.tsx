@@ -156,7 +156,7 @@ export function MessageEditor({
               type="submit"
               size="sm"
               pending={pending}
-              disabled={!messageIsValid(values, { soundcloudLink })}
+              disabled={!messageIsValid(values, { soundcloudLink, release: isRelease })}
             >
               {t("savePersonal")}
             </Button>

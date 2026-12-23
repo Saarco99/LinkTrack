@@ -6,10 +6,12 @@ import {
   MIN_TEXT_CONTRAST,
   READY_LOOKS,
   type LookPalette,
+  type SavedLook,
 } from "./listening-look";
 import {
   artistBackdropPath,
   BACKDROP_KINDS,
+  backdropOf,
   backdropLimits,
   backdropLookOf,
   fitBackdrop,
@@ -137,6 +139,36 @@ describe("backdrop pictures", () => {
 
   it("is served from a random id", () => {
     expect(artistBackdropPath("abc")).toBe("/artist-background/abc");
+  });
+});
+
+describe("backdropOf", () => {
+  const picture = { id: "p".repeat(22), width: 1600, height: 900 };
+  const lookWith = (backdrop: SavedLook["style"]["backdrop"]): SavedLook => ({
+    accent: "#ff7420",
+    background: "black",
+    logo: null,
+    style: { font: "pixel", backdrop },
+  });
+  const artwork = "/c/token/artwork?track=1";
+
+  it("shows nothing without a look, or on a plain page", () => {
+    expect(backdropOf(null, artwork)).toBeNull();
+    expect(backdropOf(lookWith({ kind: "plain" }), artwork)).toBeNull();
+  });
+
+  it("shows the artist's own picture sharp, whatever the artwork", () => {
+    const expected = { src: artistBackdropPath(picture.id), blur: false };
+    expect(backdropOf(lookWith({ kind: "picture", picture }), artwork)).toEqual(expected);
+    expect(backdropOf(lookWith({ kind: "picture", picture }), null)).toEqual(expected);
+  });
+
+  it("blurs the page's artwork, and shows nothing when no track has any", () => {
+    expect(backdropOf(lookWith({ kind: "artwork" }), artwork)).toEqual({
+      src: artwork,
+      blur: true,
+    });
+    expect(backdropOf(lookWith({ kind: "artwork" }), null)).toBeNull();
   });
 });
 

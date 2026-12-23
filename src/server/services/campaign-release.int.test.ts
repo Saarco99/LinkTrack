@@ -1,20 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   createChannelAccount,
   createRelease,
   createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
+import { browserHeaders } from "@tests/integration/listening-fixtures";
+import {
+  deleteMessages,
+  MAILPIT_SMTP_HOST,
+  MAILPIT_SMTP_PORT,
+  waitForMessage,
+} from "@tests/support/mailpit";
+import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import { message, user, workspaceMember } from "@/server/db/schema";
+import { channelAccount, message, user, workspaceMember } from "@/server/db/schema";
 import type { CampaignSubject } from "@/server/domain/campaign-subject";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
 import { draftCampaignFromPreset, savePreset } from "@/server/repositories/campaign-presets";
 import {
   addRecipients,
+  approveMessages,
   createCampaign,
   getCampaign,
   getPreviewRows,
@@ -28,8 +37,15 @@ import { createContact } from "@/server/repositories/contacts";
 import { setReleaseArchived } from "@/server/repositories/releases";
 import { getSentFilterOptions, listSentMessages } from "@/server/repositories/sent";
 import { previewCampaignRerun, runCampaignAgain } from "./campaign-rerun";
+import { emailAdapterFor } from "./email-adapters";
+import { loadListeningPage } from "./listening";
+import { sendNextEmail } from "./sending";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
+
+const APP_URL = "https://linktrack.example.com";
+const mailpitIds: string[] = [];
+afterAll(() => deleteMessages(mailpitIds));
 
 const TEMPLATE = {
   subject: "{{first_name}}, {{track}} is yours",
@@ -142,15 +158,61 @@ describe("a campaign on a release", () => {
       hasSoundCloudLink: false,
     });
 
-    await saveCampaignTemplate(workspaceId, campaignId, {
+    // A track's own field is refused as such, not blamed on a missing value
+    // the artist could never fill in (#54).
+    const refused = await saveCampaignTemplate(workspaceId, campaignId, {
       ...TEMPLATE,
       body: "{{track}} at {{bpm}} BPM {{listen_link}}",
     });
-    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
-    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toMatchObject({
-      error: "missing_values",
-      fields: ["bpm"],
+    expect(refused).toMatchObject({
+      ok: false,
+      error: "render",
+      problem: {
+        error: "invalid_template",
+        bodyIssues: [{ code: "track_field_in_release", field: "bpm" }],
+      },
     });
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient?.body).toBe("Hi Mara,\n\nHarbour Lights EP\n{{listen_link}}");
+    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toBeNull();
+  });
+
+  it("is delivered by email with one link to the whole release (Mailpit)", async () => {
+    const { workspaceId, userId, accountId, releaseId, maraId, campaignFor } = await setup();
+    await db()
+      .update(channelAccount)
+      .set({
+        smtpHost: MAILPIT_SMTP_HOST,
+        smtpPort: MAILPIT_SMTP_PORT,
+        smtpSecurity: "none",
+        credentialsEncrypted: encrypt(
+          "credentials",
+          JSON.stringify({ smtpPassword: "fixture-password" }),
+        ),
+      })
+      .where(eq(channelAccount.id, accountId));
+    const campaignId = await campaignFor({ releaseId });
+    await addRecipients(workspaceId, campaignId, [maraId], userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    // Nothing goes out before approval.
+    const deps = {
+      now: () => new Date(),
+      random: () => 0,
+      appUrl: APP_URL,
+      adapterFor: emailAdapterFor,
+    };
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "idle" });
+    await approveMessages(workspaceId, campaignId, null, userId);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+
+    const caught = await waitForMessage(`to:"mara@example.com" subject:"Harbour Lights EP"`);
+    mailpitIds.push(caught.id);
+    expect(caught.headers.Subject).toEqual(["Mara, Harbour Lights EP is yours"]);
+    expect(caught.text).toMatch(/Not for you\? Let me know here:/);
+    const token = /\/l\/([A-Za-z0-9_-]{22})\b/.exec(caught.text)?.[1];
+    if (!token) throw new Error("no listening link in the email");
+    const page = await loadListeningPage(token, browserHeaders());
+    expect(page?.tracks.map((item) => item.title)).toEqual(["Night Drive", "Slow Tide"]);
   });
 
   it("warns about people who already got it, or a part of it", async () => {
@@ -228,7 +290,7 @@ describe("a campaign on a release", () => {
     if (!preset.ok) throw new Error(preset.error);
     const drafted = await draftCampaignFromPreset(workspaceId, preset.id, { releaseId }, userId);
     if (!drafted.ok) throw new Error(drafted.error);
-    expect(drafted.added).toBe(1);
+    expect(drafted).toMatchObject({ added: 1, messageRefused: false });
     expect(await getCampaign(workspaceId, drafted.campaignId)).toMatchObject({
       name: "Harbour Lights EP: Techno DJs",
       releaseId,
@@ -241,6 +303,42 @@ describe("a campaign on a release", () => {
     expect(
       await draftCampaignFromPreset(workspaceId, preset.id, { releaseId: foreignRelease }, userId),
     ).toEqual({ ok: false, error: "not_found" });
+  });
+
+  it("keeps a track preset's words on a release, for the message step to show what to change", async () => {
+    const { workspaceId, userId, accountId, releaseId } = await setup();
+    const words = {
+      subject: "{{first_name}}, {{track}} at {{bpm}} BPM",
+      body: "Hi {{first_name}},\n\n{{track}} in {{key}}\n{{listen_link}}",
+    };
+    const preset = await savePreset(workspaceId, null, {
+      name: "Techno DJs",
+      listName: "techno djs",
+      channelAccountId: accountId,
+      ...words,
+      linkExpiryDays: 14,
+      allowDownload: false,
+      autoDraftOnNewTrack: false,
+    });
+    if (!preset.ok) throw new Error(preset.error);
+    const drafted = await draftCampaignFromPreset(workspaceId, preset.id, { releaseId }, userId);
+    if (!drafted.ok) throw new Error(drafted.error);
+    expect(drafted).toMatchObject({ added: 1, messageRefused: true });
+    expect(await getCampaign(workspaceId, drafted.campaignId)).toMatchObject({
+      subjectTemplate: words.subject,
+      bodyTemplate: words.body,
+    });
+    // No draft is made from words that do not pass, so nothing can be approved.
+    const [recipient] = await listCampaignRecipients(workspaceId, drafted.campaignId);
+    expect(recipient).toMatchObject({ subject: null, body: null });
+    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toMatchObject({
+      error: "invalid_template",
+      subjectIssues: [{ code: "track_field_in_release", field: "bpm" }],
+      bodyIssues: [{ code: "track_field_in_release", field: "key" }],
+    });
+    expect(await approveMessages(workspaceId, drafted.campaignId, null, userId)).toEqual({
+      approved: 0,
+    });
   });
 
   it("shows in Sent under its title, with its own filter next to the tracks", async () => {

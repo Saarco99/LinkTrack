@@ -14,6 +14,7 @@ import { contact, track, trackAsset, trackAudio, trackReleaseLink } from "@/serv
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog";
+import { getCatalogPageContent } from "@/server/repositories/catalog-activity";
 import { optOutByCatalogToken } from "./opt-out";
 import { recordOptOut } from "./suppression";
 import {
@@ -338,5 +339,42 @@ describe("listCatalogCandidates", () => {
       await saveCatalogSettings(workspaceId, settings([streamOnly, withLink, uploaded]), plans),
     ).toEqual({ ok: true });
     expect(flags((await getCatalog(workspaceId)).tracks)).toEqual(expected);
+  });
+});
+
+describe("the editor's catalog rows", () => {
+  it("say which tracks the person's page shows, and how long an uploaded file is", async () => {
+    const { workspaceId, tracks } = await proWorkspace();
+    const [stays = "", archived = ""] = tracks;
+    const silent = await createPlayableTrack(workspaceId, "Slow Tide");
+    const uploaded = await createTrack(workspaceId, "Low Tide");
+    await db()
+      .insert(trackAudio)
+      .values({
+        workspaceId,
+        trackId: uploaded,
+        storageKey: `${workspaceId}/${randomUUID()}.wav`,
+        originalName: "low-tide.wav",
+        contentType: "audio/wav",
+        sizeBytes: 44,
+        durationMs: 300_000,
+      });
+    expect(
+      await saveCatalogSettings(workspaceId, settings([stays, archived, silent, uploaded]), plans),
+    ).toEqual({ ok: true });
+    await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, archived));
+    await db().delete(trackAsset).where(eq(trackAsset.trackId, silent));
+
+    const rows = (await getCatalog(workspaceId)).tracks;
+    expect(rows.map((row) => [row.trackId, row.onPage, row.fileDurationMs])).toEqual([
+      [stays, true, null],
+      [archived, false, null],
+      [silent, false, null],
+      [uploaded, true, 300_000],
+    ]);
+    const page = await getCatalogPageContent(workspaceId, await createContact(workspaceId));
+    expect(page.tracks.map((row) => row.trackId)).toEqual(
+      rows.filter((row) => row.onPage).map((row) => row.trackId),
+    );
   });
 });

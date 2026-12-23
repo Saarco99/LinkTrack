@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   browserHeaders,
   createListenFixture,
+  createReleaseFixture,
   memberHeaders,
 } from "@tests/integration/listening-fixtures";
 import { signListenSession } from "@/server/crypto/listening";
@@ -12,6 +13,7 @@ import {
   catalogLink,
   catalogLinkTrack,
   catalogTrack,
+  listenLinkTrack,
   trackAsset,
   trackAudio,
 } from "@/server/db/schema";
@@ -374,5 +376,46 @@ describe("the artist's catalog results", () => {
     expect(timeline.at(-1)?.kind).toBe("opened");
     expect(timeline[0]).toMatchObject({ kind: "answered", willPlay: "yes" });
     expect(await getCatalogTimeline(fixture.workspaceId, crypto.randomUUID())).toEqual([]);
+  });
+});
+
+describe("a catalog with the tracks of a release", () => {
+  it("lists them one by one, and counts their plays on the catalog, not on the release's link", async () => {
+    const ep = await createReleaseFixture({
+      titles: ["Night Drive", "Slow Tide"],
+      contactName: "Avery Example",
+    });
+    const [, second = ""] = ep.trackIds;
+    const saved = await saveCatalogSettings(ep.workspaceId, {
+      inEmails: true,
+      audience: "everyone",
+      lists: [],
+      tiers: [],
+      words: { heading: "More from Nova Lights" },
+      tracks: ep.trackIds.map((trackId) => ({ trackId, download: "off" as const })),
+    });
+    expect(saved).toEqual({ ok: true });
+    const delivered = await catalogLinkForDelivery(ep.workspaceId, ep.contactId);
+    const token = delivered?.url.split("/c/")[1];
+    const [link] = await db()
+      .select({ id: catalogLink.id })
+      .from(catalogLink)
+      .where(eq(catalogLink.contactId, ep.contactId));
+    if (!token || !link) throw new Error("expected a catalog link");
+    const page = await loadCatalogPage(token, browserHeaders(), { now: RENDERED, deps: noMarks });
+    expect(page?.tracks.map((track) => track.trackId)).toEqual(ep.trackIds);
+
+    const catalogVisit = visit({ token, linkId: link.id });
+    expect(await catalogVisit.send({ events: ["page_view"] }, 1)).toBe("recorded");
+    expect(
+      await catalogVisit.send({ events: ["play_start"], listenedMs: 8000, track: second }, 10),
+    ).toBe("recorded");
+    expect(await linkTotals(link.id)).toEqual({ sessions: 1, plays: 1 });
+    expect(
+      await db()
+        .select({ trackId: listenLinkTrack.trackId })
+        .from(listenLinkTrack)
+        .where(eq(listenLinkTrack.listenLinkId, ep.linkId)),
+    ).toEqual([]);
   });
 });

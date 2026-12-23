@@ -238,6 +238,11 @@ export interface ListeningTrack extends ListenPageTrack {
   downloadIsMarked: boolean;
   /** "Will you play it?" for this track. */
   willPlay: WillPlay | null;
+  /**
+   * A track of a release that is out (release day): where to find it, shown
+   * instead of its player, answer and download. Empty for any other track.
+   */
+  storeLinks: OutNowLink[];
 }
 
 export interface ListeningPage {
@@ -338,6 +343,7 @@ export async function loadListeningPage(
         willPlay: content.release
           ? (answers.get(track.trackId) ?? null)
           : (feedback?.willPlay ?? null),
+        storeLinks: released ? await outNowLinksOf(link.workspaceId, track.trackId) : [],
       };
     }),
   );
@@ -360,6 +366,15 @@ export interface OutNowLink {
   /** The button's name; null: the page's word for "Listen". */
   label: string | null;
   url: string;
+}
+
+/** The public links of a track that is out, in button order. */
+async function outNowLinksOf(workspaceId: string, trackId: string): Promise<OutNowLink[]> {
+  return (await listReleaseLinks(workspaceId, trackId)).map((stored) => ({
+    store: stored.position,
+    label: releaseButtonName(stored),
+    url: stored.url,
+  }));
 }
 
 export interface OutNowPage {
@@ -390,7 +405,7 @@ export async function loadOutNowPage(
   if (!out) return null;
   const [content, links, artistPreview] = await Promise.all([
     getListenPageContent(link.workspaceId, link.id),
-    listReleaseLinks(link.workspaceId, out.trackId),
+    outNowLinksOf(link.workspaceId, out.trackId),
     isArtistVisitor(headers, link.workspaceId),
   ]);
   const track = content?.tracks[0];
@@ -401,11 +416,7 @@ export async function loadOutNowPage(
     firstName: recipient ? deriveFirstName(recipient) : null,
     content: { artistName, artistBio, artistLinks, profileName, artistPictureId },
     track,
-    links: links.map((stored) => ({
-      store: stored.position,
-      label: releaseButtonName(stored),
-      url: stored.url,
-    })),
+    links,
     artistPreview,
   };
 }
@@ -690,7 +701,8 @@ export async function submitWillPlay(input: {
   const requested = trackParam(input.trackId);
   const linkTrack =
     requested === undefined ? null : await getLinkTrack(link.workspaceId, link.id, requested);
-  if (!linkTrack) return { ok: false, error: "unavailable" };
+  // A track of a release that is out takes no answer, like a single track that is out.
+  if (!linkTrack || linkTrack.released) return { ok: false, error: "unavailable" };
   const saved = await saveWillPlay(link.workspaceId, link.id, input.willPlay, {
     sessionId: claim?.sessionId ?? null,
     now,

@@ -24,6 +24,15 @@ export function formatDuration(totalSeconds: number): string {
     : `${minutes}:${seconds}`;
 }
 
+/** The artist's own number, or else what the uploaded file says. */
+export function trackLengthSeconds(
+  durationSeconds: number | null,
+  fileDurationMs: number | null,
+): number | null {
+  if (durationSeconds !== null) return durationSeconds;
+  return fileDurationMs === null ? null : Math.round(fileDurationMs / 1000);
+}
+
 const text = (max: number) => z.string().max(max, { error: "tooLong" });
 
 const duration = z.string().transform((value, ctx) => {

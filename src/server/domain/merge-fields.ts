@@ -63,6 +63,16 @@ const BODY_ONLY_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>([
 ]);
 const KNOWN_FIELDS: ReadonlySet<string> = new Set(MERGE_FIELDS);
 
+// A release has a title; these belong to one track of it.
+const TRACK_ONLY_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>([
+  "track_version",
+  "bpm",
+  "key",
+  "genre",
+  "best_moment",
+  "soundcloud_link",
+]);
+
 // The 22-character base64url listening token (128 bits, server/crypto/tokens).
 // Repeated here to keep this module import-free; a test keeps them in sync.
 const TOKEN = "[A-Za-z0-9_-]{22}";
@@ -88,6 +98,8 @@ export type TemplatePart = "subject" | "body";
 export type TemplateIssue = { start: number; end: number } & (
   | { code: "unknown_field"; field: string }
   | { code: "single_braces" | "body_only_field"; field: MergeField }
+  /** A field about one track, in a campaign that sends a release (which has none). */
+  | { code: "track_field_in_release"; field: MergeField }
   | {
       code:
         | "empty_field"
@@ -106,6 +118,12 @@ export interface TemplateOptions {
    * yet (a preset), and the field is accepted.
    */
   soundcloudLink?: boolean;
+  /**
+   * The campaign sends a release. Its fields about one track (BPM, key, best
+   * moment, SoundCloud link...) can never have a value, so each is an issue
+   * where it is written, rather than a value to fill in.
+   */
+  release?: boolean;
 }
 
 export interface TemplateCheck {
@@ -159,6 +177,8 @@ function scan(text: string, part: TemplatePart, options: TemplateOptions = {}): 
     } else {
       if (part === "subject" && BODY_ONLY_FIELDS.has(name)) {
         issues.push({ code: "body_only_field", field: name, ...span });
+      } else if (options.release === true && TRACK_ONLY_FIELDS.has(name)) {
+        issues.push({ code: "track_field_in_release", field: name, ...span });
       } else if (name === "soundcloud_link" && options.soundcloudLink === false) {
         issues.push({ code: "soundcloud_link_unavailable", ...span });
       }
@@ -237,16 +257,6 @@ export function templateSegments(text: string): TemplateSegment[] {
 export function isLinkField(field: MergeField): field is LinkField {
   return LINK_FIELDS.has(field);
 }
-
-// A release has a title; these belong to one track of it.
-const TRACK_ONLY_FIELDS: ReadonlySet<MergeField> = new Set<MergeField>([
-  "track_version",
-  "bpm",
-  "key",
-  "genre",
-  "best_moment",
-  "soundcloud_link",
-]);
 
 /** Whether a field has no value when the campaign sends a release. */
 export function isTrackOnlyField(field: MergeField): boolean {
@@ -412,10 +422,12 @@ export type StorageRenderResult =
  * fails with `missing_values` rather than leaving a blank in the message.
  */
 export function renderForStorage(template: MessageTemplate, data: MergeData): StorageRenderResult {
-  const options: TemplateOptions =
-    data.track.hasSoundCloudLink === undefined
+  const options: TemplateOptions = {
+    ...(data.track.hasSoundCloudLink === undefined
       ? {}
-      : { soundcloudLink: data.track.hasSoundCloudLink };
+      : { soundcloudLink: data.track.hasSoundCloudLink }),
+    ...(data.track.isRelease === true ? { release: true } : {}),
+  };
   const subject = template.subject === null ? null : scan(template.subject, "subject", options);
   const body = scan(template.body, "body", options);
   const subjectIssues = subject?.issues ?? [];

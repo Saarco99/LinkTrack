@@ -59,7 +59,8 @@ export function ComposeForm({
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
   const recipientCount = preview.recipients.length;
-  const valid = messageIsValid(values, { soundcloudLink });
+  const isRelease = preview.track.isRelease === true;
+  const valid = messageIsValid(values, { soundcloudLink, release: isRelease });
   // What a reload would bring back. The text offered at first is not a change.
   const kept = opening;
   const changed = values.subject !== kept.subject || values.body !== kept.body;
@@ -129,7 +130,7 @@ export function ComposeForm({
             onChange={setValues}
             errors={{ subject: fieldError("subject"), body: fieldError("body") }}
             soundcloudLink={soundcloudLink}
-            isRelease={preview.track.isRelease === true}
+            isRelease={isRelease}
           />
         </div>
 
