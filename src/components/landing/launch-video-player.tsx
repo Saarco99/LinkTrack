@@ -29,10 +29,16 @@ export function LaunchVideoPlayer({
   const video = useRef<HTMLVideoElement>(null);
   const hydrated = useHydrated();
   const [started, setStarted] = useState(false);
+  // Played with the browser's controls before the page was hydrated: React
+  // missed that play event, so the button must not come back over the video.
+  useEffect(() => {
+    if (hydrated && video.current && !video.current.paused) setStarted(true);
+  }, [hydrated]);
   // The button goes away once it plays, so keyboard focus moves to the controls.
   useEffect(() => {
     if (started) video.current?.focus();
   }, [started]);
+  const controls = started || !hydrated;
   return (
     <div className="relative">
       <video
@@ -41,9 +47,11 @@ export function LaunchVideoPlayer({
         src={src}
         poster={poster}
         preload="none"
-        controls={started || !hydrated}
-        // Safari focuses a video only when it has a tab index.
-        tabIndex={-1}
+        controls={controls}
+        // In the tab order whenever its controls show (Safari also needs a tab
+        // index to focus it); while the button stands in for them, only the
+        // button is.
+        tabIndex={controls ? 0 : -1}
         muted
         playsInline
         aria-label={label}

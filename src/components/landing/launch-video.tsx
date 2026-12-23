@@ -12,13 +12,15 @@ import { LaunchVideoPlayer } from "./launch-video-player";
  */
 export async function LaunchVideo() {
   await connection();
-  if (!(await launchVideoFile())) return null;
+  const file = await launchVideoFile();
+  if (!file) return null;
   const t = await getTranslations("home.video");
   return (
     <figure className="flex flex-col items-center gap-3">
       <div className="w-full max-w-52 rounded-[2rem] border-4 border-border bg-black p-1.5 shadow-[8px_8px_0_0_var(--signal)] md:max-w-60">
         <LaunchVideoPlayer
-          src="/launch/video"
+          // A new file gets a new address, so a day of caching never mixes two files.
+          src={`/launch/video?v=${Math.trunc(file.modifiedMs)}`}
           poster="/launch/linktrack-launch-poster.jpg"
           label={t("label")}
           play={t("play")}

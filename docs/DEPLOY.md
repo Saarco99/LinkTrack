@@ -499,9 +499,11 @@ then run `sudo ./scripts/server/update.sh`. Check the server's free disk space w
 The home page can show a short launch video. The file is not in the
 repository, so the home page shows no video until you add one:
 
-1. Copy the MP4 to the server, then into the uploads volume:
+1. Copy the MP4 to the server, then into the uploads volume. The copy keeps
+   the file's permissions, so make it readable first:
 
    ```bash
+   chmod 644 ~/linktrack-launch.mp4
    cd ~/LinkTrack
    C="sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml"
    $C exec web mkdir -p /app/data/uploads/site
@@ -513,7 +515,8 @@ repository, so the home page shows no video until you add one:
 
 The video then plays from your own server, at `/launch/video`. Keep it small
 (4 MB or less, H.264 MP4). To swap it, copy the new file over the old one; the
-page picks it up within a minute. Backups include it, like every upload.
+page picks it up within a minute. If the file is missing or can't be read, the
+home page shows no video. Backups include it, like every upload.
 
 ### Marked downloads and finding a leak
 

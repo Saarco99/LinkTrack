@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "zod";
 
 export const logLevels = ["debug", "info", "warn", "error"] as const;
@@ -49,7 +50,12 @@ export const envSchema = z
     // kept out of the repository (docs/DEPLOY.md). Optional: without it, or
     // when the file is missing, the home page shows no video.
     LAUNCH_VIDEO_PATH: oneLine
-      .pipe(z.string().startsWith("/", "must be an absolute path").max(1000))
+      .pipe(
+        z
+          .string()
+          .max(1000)
+          .refine((value) => path.isAbsolute(value), "must be an absolute path"),
+      )
       .optional(),
     // Storage each workspace may use for uploads, in MB. 0 means no limit.
     STORAGE_LIMIT_MB: z.coerce.number().int().min(0).max(10_000_000).default(1024),

@@ -75,63 +75,82 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
   await expect(page).toHaveURL(/\/features$/);
 });
 
-test("the launch video waits for a click, starts muted and comes from this site", async ({
-  page,
-}) => {
-  const requested: string[] = [];
-  page.on("request", (request) => requested.push(request.url()));
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+test.describe("launch video", () => {
+  test.skip(
+    !!process.env.E2E_EXTERNAL_BASE_URL,
+    "needs the stand-in clip that only the suite's own instance is given",
+  );
 
-  const video = page.getByRole("main").locator("video");
-  await expect(video).toHaveAccessibleName("LinkTrack in 37 seconds. Music, no voice.");
-  await expect(video).toHaveAttribute("preload", "none");
-  await expect(video).toHaveAttribute("poster", "/launch/linktrack-launch-poster.jpg");
-  const play = page.getByRole("button", { name: "Play the video" });
-  await expect(play).toBeVisible();
-  expect(
-    await video.evaluate((element: HTMLVideoElement) => ({
-      paused: element.paused,
-      muted: element.muted,
-      controls: element.controls,
-      autoplay: element.autoplay,
-      src: new URL(element.currentSrc || element.src).pathname,
-    })),
-  ).toEqual({
-    paused: true,
-    muted: true,
-    controls: false,
-    autoplay: false,
-    src: "/launch/video",
+  test("waits for a click, starts muted and comes from this site", async ({ page }) => {
+    const requested: string[] = [];
+    page.on("request", (request) => requested.push(request.url()));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const main = page.getByRole("main");
+    const video = main.locator("video");
+    await expect(video).toHaveAccessibleName("LinkTrack in 37 seconds. Music, no voice.");
+    await expect(video).toHaveAttribute("preload", "none");
+    await expect(video).toHaveAttribute("poster", "/launch/linktrack-launch-poster.jpg");
+    const play = page.getByRole("button", { name: "Play the video" });
+    await expect(play).toBeVisible();
+    expect(
+      await video.evaluate((element: HTMLVideoElement) => ({
+        paused: element.paused,
+        muted: element.muted,
+        controls: element.controls,
+        autoplay: element.autoplay,
+        path: new URL(element.currentSrc || element.src).pathname,
+        version: new URL(element.currentSrc || element.src).search,
+      })),
+    ).toMatchObject({
+      paused: true,
+      muted: true,
+      controls: false,
+      autoplay: false,
+      path: "/launch/video",
+      version: expect.stringMatching(/^\?v=\d+$/),
+    });
+
+    // Before it plays, Tab goes from the buttons above straight to Play.
+    const createAccount = main.getByRole("link", { name: "Create account" });
+    await createAccount.focus();
+    await page.keyboard.press("Tab");
+    await expect(play).toBeFocused();
+
+    // Nothing loads until the visitor asks for it.
+    expect(requested.some((url) => url.includes("/launch/video"))).toBe(false);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => requested.some((url) => url.includes("/launch/video?v="))).toBe(true);
+    await expect(play).toBeHidden();
+    await expect(video).toHaveJSProperty("controls", true);
+    await expect(video).toBeFocused();
+
+    // Once it plays, its controls are in the tab order.
+    await createAccount.focus();
+    await page.keyboard.press("Tab");
+    await expect(video).toBeFocused();
+
+    const origin = new URL(page.url()).origin;
+    expect(requested.filter((url) => /^https?:/.test(url) && !url.startsWith(origin))).toEqual([]);
   });
 
-  // Nothing loads until the visitor asks for it.
-  expect(requested.some((url) => url.includes("/launch/video"))).toBe(false);
-  await play.click();
-  await expect.poll(() => requested.some((url) => url.endsWith("/launch/video"))).toBe(true);
-  await expect(play).toBeHidden();
-  await expect(video).toHaveJSProperty("controls", true);
-  await expect(video).toBeFocused();
+  test("is served in parts, as Safari asks for it", async ({ request }) => {
+    const whole = await request.get("/launch/video");
+    expect(whole.status()).toBe(200);
+    expect(whole.headers()["content-type"]).toBe("video/mp4");
+    expect(whole.headers()["accept-ranges"]).toBe("bytes");
+    const size = (await whole.body()).length;
+    expect(size).toBeGreaterThan(100);
 
-  const origin = new URL(page.url()).origin;
-  expect(requested.filter((url) => /^https?:/.test(url) && !url.startsWith(origin))).toEqual([]);
-});
+    const part = await request.get("/launch/video", { headers: { Range: "bytes=0-1" } });
+    expect(part.status()).toBe(206);
+    expect(part.headers()["content-range"]).toBe(`bytes 0-1/${size}`);
+    expect((await part.body()).length).toBe(2);
 
-test("the launch video is served in parts, as Safari asks for it", async ({ request }) => {
-  const whole = await request.get("/launch/video");
-  expect(whole.status()).toBe(200);
-  expect(whole.headers()["content-type"]).toBe("video/mp4");
-  expect(whole.headers()["accept-ranges"]).toBe("bytes");
-  const size = (await whole.body()).length;
-  expect(size).toBeGreaterThan(100);
-
-  const part = await request.get("/launch/video", { headers: { Range: "bytes=0-1" } });
-  expect(part.status()).toBe(206);
-  expect(part.headers()["content-range"]).toBe(`bytes 0-1/${size}`);
-  expect((await part.body()).length).toBe(2);
-
-  const past = await request.get("/launch/video", { headers: { Range: `bytes=${size}-` } });
-  expect(past.status()).toBe(416);
+    const past = await request.get("/launch/video", { headers: { Range: `bytes=${size}-` } });
+    expect(past.status()).toBe(416);
+  });
 });
 
 test("the guide has a table of contents whose links jump to each part", async ({ page }) => {
