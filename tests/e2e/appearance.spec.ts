@@ -178,7 +178,7 @@ test("Midnight is the smooth look: plain font and round corners, in the app only
   await expect(page.locator("h1").first()).not.toHaveCSS("font-family", /GeistPixel/);
   await expect(page.locator(".pixel-box").first()).toHaveCSS("border-top-left-radius", "12px");
   // Line icons instead of pixel ones: one icon per link is shown.
-  expect(await navIcon(page)).toEqual({ shown: 1, lucide: true });
+  await expectNavIcon(page, "line");
 
   await page.goto("/settings/appearance");
   await expect(page.getByText("Midnight is the smooth, modern look")).toBeVisible();
@@ -194,7 +194,7 @@ test("Midnight is the smooth look: plain font and round corners, in the app only
   // Studio keeps the pixel icons.
   await setTheme(userId, "studio");
   await page.goto("/dashboard");
-  expect(await navIcon(page)).toEqual({ shown: 1, lucide: false });
+  await expectNavIcon(page, "pixel");
   await setTheme(userId, "midnight");
 
   // Recipients see the pixel look, square corners and all.
@@ -214,13 +214,12 @@ test("Midnight is the smooth look: plain font and round corners, in the app only
   }
 });
 
-/** The Home link's icons: how many are shown, and whether it is the line (lucide) one. */
-async function navIcon(page: Page) {
+/** The Home link shows exactly one icon: the line (lucide) one, or the pixel one. */
+async function expectNavIcon(page: Page, kind: "line" | "pixel") {
   const shown = page.getByRole("link", { name: "Home" }).first().locator("svg:visible");
-  return {
-    shown: await shown.count(),
-    lucide: (await shown.first().getAttribute("class"))?.includes("lucide") ?? false,
-  };
+  await expect(shown).toHaveCount(1);
+  if (kind === "line") await expect(shown).toHaveClass(/\blucide\b/);
+  else await expect(shown).not.toHaveClass(/\blucide\b/);
 }
 
 async function setTheme(userId: string, theme: string) {
