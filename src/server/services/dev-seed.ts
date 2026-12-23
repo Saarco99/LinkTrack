@@ -83,6 +83,8 @@ export type DevSeedResult =
 export interface DevSeedOptions {
   /** Defaults to NODE_ENV from the environment. */
   nodeEnv?: string;
+  /** Defaults to APP_URL from the environment. */
+  appUrl?: string;
   now?: Date;
 }
 
@@ -232,13 +234,17 @@ async function stampFeedback(workspaceId: string, listenLinkId: string, at: Date
  * nothing and contacts nobody: email stays in draft, Trackstack and Instagram
  * messages are marked as sent by hand, and listening happens through the
  * listening page's services, never over the network. It refuses in
- * production and on a database that already has an account; a run that
+ * production, for an app address that is not on this computer, and on a
+ * database that already has an account; a run that
  * fails part way leaves its rows, so start again from a fresh database.
  */
 export async function seedDevelopmentDatabase(
   options: DevSeedOptions = {},
 ): Promise<DevSeedResult> {
-  const refusal = seedRefusal(options.nodeEnv ?? env().NODE_ENV);
+  const refusal = seedRefusal({
+    nodeEnv: options.nodeEnv ?? env().NODE_ENV,
+    appUrl: options.appUrl ?? env().APP_URL,
+  });
   if (refusal) return { ok: false, error: refusal };
   if ((await countUsers()) > 0) return { ok: false, error: "not_empty" };
   if (!(await currentSignUpDecision(SEED_ARTIST.email)).allowed) {

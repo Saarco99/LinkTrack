@@ -62,9 +62,10 @@ feedback answer, so Home and the campaign results have something to show. It
 prints the email and a new random password to sign in with. It goes through
 the app's own repositories and services, sends nothing (email stays in
 draft; Trackstack and Instagram messages are marked as sent by hand) and
-contacts no other site. It refuses with `NODE_ENV=production` and on a
-database that already has an account, so to start over, drop and recreate
-the database and run `pnpm db:migrate` again. If `OWNER_EMAIL` is set, unset
+contacts no other site. It is only for a database on this computer: it
+refuses with `NODE_ENV=production`, when `APP_URL` is not on `localhost`,
+`127.0.0.1` or `::1`, and on a database that already has an account, so to
+start over, drop and recreate the database and run `pnpm db:migrate` again. If `OWNER_EMAIL` is set, unset
 it for the run.
 
 Mailpit catches all development email at `http://localhost:8025`, and

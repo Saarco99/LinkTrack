@@ -107,7 +107,8 @@ pnpm db:migrate                                # apply migrations to DATABASE_UR
 pnpm db:studio                                 # browse the database (drizzle-kit studio)
 pnpm db:seed                                   # fill an empty dev database: a fictional artist, tracks, contacts,
                                                # one campaign (draft, approved, sent) and listening activity; prints
-                                               # the sign-in; sends nothing, refuses in production and on a database with an account
+                                               # the sign-in; sends nothing; refuses in production, when APP_URL is not
+                                               # localhost, 127.0.0.1 or ::1, and on a database with an account
 pnpm lint                                      # ESLint
 pnpm typecheck                                 # next typegen + tsc --noEmit
 pnpm test                                      # Vitest unit tests

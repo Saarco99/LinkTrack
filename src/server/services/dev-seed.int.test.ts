@@ -38,6 +38,14 @@ describe("seedDevelopmentDatabase", () => {
     expect(await rowCount(schema.workspace)).toBe(0);
   });
 
+  it("refuses an app address that is not on this computer, and writes nothing", async () => {
+    expect(await seedDevelopmentDatabase({ appUrl: "https://linktrack.app" })).toEqual({
+      ok: false,
+      error: "not_local",
+    });
+    expect(await rowCount(schema.user)).toBe(0);
+  });
+
   it("fills an empty database through the app's rules, and sends nothing", async () => {
     const result = await seedDevelopmentDatabase();
     if (!result.ok) throw new Error(result.error);

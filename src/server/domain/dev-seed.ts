@@ -17,11 +17,28 @@ import { HEARD_SLOT_MS, type HeardRun } from "./listening/heard";
  * because the worker looks up their pictures on SoundCloud.
  */
 
-export type SeedRefusal = "production";
+export type SeedRefusal = "production" | "not_local";
 
-/** The seed writes made-up people and activity: never on a live site. */
-export function seedRefusal(nodeEnv: string | undefined): SeedRefusal | null {
-  return nodeEnv === "production" ? "production" : null;
+/** Host names of this computer, as `URL.hostname` writes them. */
+const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * The seed writes made-up people and activity: never on a live site. NODE_ENV
+ * falls back to "development" when it is unset, so it cannot tell a server
+ * apart on its own; the app's address must also be on this computer.
+ */
+export function seedRefusal(input: {
+  nodeEnv: string | undefined;
+  appUrl: string;
+}): SeedRefusal | null {
+  if (input.nodeEnv === "production") return "production";
+  let host: string;
+  try {
+    host = new URL(input.appUrl).hostname;
+  } catch {
+    return "not_local";
+  }
+  return LOCAL_HOSTS.has(host) ? null : "not_local";
 }
 
 export const SEED_EMAIL_DOMAIN = "example.com";

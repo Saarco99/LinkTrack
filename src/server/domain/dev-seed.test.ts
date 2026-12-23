@@ -13,11 +13,30 @@ import { trackInputSchema } from "./tracks";
 const TRACK_MS = 384_000;
 
 describe("seedRefusal", () => {
-  it("refuses in production only", () => {
-    expect(seedRefusal("production")).toBe("production");
-    expect(seedRefusal("development")).toBeNull();
-    expect(seedRefusal("test")).toBeNull();
-    expect(seedRefusal(undefined)).toBeNull();
+  const local = "http://localhost:3000";
+
+  it("refuses in production", () => {
+    expect(seedRefusal({ nodeEnv: "production", appUrl: local })).toBe("production");
+    expect(seedRefusal({ nodeEnv: "development", appUrl: local })).toBeNull();
+    expect(seedRefusal({ nodeEnv: "test", appUrl: local })).toBeNull();
+    expect(seedRefusal({ nodeEnv: undefined, appUrl: local })).toBeNull();
+  });
+
+  it("runs only for an app on this computer", () => {
+    for (const appUrl of ["http://localhost:3417", "http://127.0.0.1:3000", "http://[::1]:3000"]) {
+      expect(seedRefusal({ nodeEnv: "development", appUrl }), appUrl).toBeNull();
+    }
+  });
+
+  it("refuses a public host, even without NODE_ENV", () => {
+    for (const appUrl of [
+      "https://linktrack.app",
+      "https://staging.example.com",
+      "http://203.0.113.7:3000",
+      "http://localhost.example.com",
+    ]) {
+      expect(seedRefusal({ nodeEnv: undefined, appUrl }), appUrl).toBe("not_local");
+    }
   });
 });
 

@@ -11,6 +11,8 @@ const log = logger.child({ component: "db-seed" });
 
 const FAILURES: Record<DevSeedFailure, string> = {
   production: "the seed never runs with NODE_ENV=production",
+  not_local:
+    "the seed is only for a database on this computer: APP_URL must be on localhost, 127.0.0.1 or ::1",
   not_empty:
     "the database already has an account; the seed only fills an empty one (recreate the database and run pnpm db:migrate first)",
   signup_closed:
