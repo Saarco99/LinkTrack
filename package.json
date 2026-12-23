@@ -34,6 +34,7 @@
     "licence:keygen": "tsx src/server/cli/licence-keygen.ts",
     "licence:sign": "tsx src/server/cli/licence-sign.ts",
     "theme:contrast": "tsx src/server/cli/theme-contrast.ts",
+    "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env src/server/cli/db-seed.ts",
     "db:studio": "drizzle-kit studio",
     "worker:dev": "tsx watch --conditions=react-server --env-file-if-exists=.env worker/index.ts",
     "worker:build": "node scripts/build-worker.mjs",

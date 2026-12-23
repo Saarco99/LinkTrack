@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **`pnpm db:seed` for contributors.** It fills an empty development database with a fictional artist, tracks, contacts and one campaign part way through (drafts, an approved message and sent ones, with a few listening visits and one feedback answer), and prints the sign-in. It goes through the app's own rules, sends nothing and contacts no other site, and is only for a database on this computer: it refuses in production, when the app's address is not on localhost, and on a database that already has an account.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added

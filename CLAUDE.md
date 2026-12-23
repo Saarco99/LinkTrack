@@ -105,6 +105,10 @@ pnpm worker:dev                                # background worker with reload (
 pnpm db:generate --name <name>                 # generate a SQL migration from schema changes
 pnpm db:migrate                                # apply migrations to DATABASE_URL
 pnpm db:studio                                 # browse the database (drizzle-kit studio)
+pnpm db:seed                                   # fill an empty dev database: a fictional artist, tracks, contacts,
+                                               # one campaign (draft, approved, sent) and listening activity; prints
+                                               # the sign-in; sends nothing; refuses in production, when APP_URL is not
+                                               # localhost, 127.0.0.1 or ::1, and on a database with an account
 pnpm lint                                      # ESLint
 pnpm typecheck                                 # next typegen + tsc --noEmit
 pnpm test                                      # Vitest unit tests
@@ -144,7 +148,7 @@ pnpm licence:sign --key <file> --licensee <name> --host <host> [--max-accounts N
 
 **Maintainer only on linktrack.app:** the `sudo ./scripts/server/*` commands and `pnpm licence:keygen` / `pnpm licence:sign` work on linktrack.app's server or the maintainer's keys, so contributors and their assistants do not run them. `pnpm admin:grant` is fine on your own development database; on linktrack.app only the maintainer runs it. The `tests/server/*` checks are safe to run anywhere.
 
-There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.
+`pnpm db:seed` is a contributor tool for development databases only (it is not in the Docker image). It writes fictional people only (`example.com` addresses, `linktrack-seed` handles, no SoundCloud contacts) through the same repositories and services as the app, and points the email account at the dev Mailpit.
 
 Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMTP server with a web UI at http://localhost:8025. Mailpit has **no IMAP** (only POP3), so reply detection is tested against **GreenMail** (also in `docker-compose.dev.yml`, IMAP on port 3143); see `docs/PROJECT_CONTEXT.md` §3.3. Never send real emails from tests or seeds.
 
