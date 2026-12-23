@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Choose how LinkTrack looks.** Settings → Appearance has four themes for the app and the public site: Studio (the look you know, still the default), Daylight (light and warm), Midnight (deep blue with cyan and pink) and High contrast (black and white with bright colours; every text meets WCAG AAA). Pick one of six accent colours, and turn the pixel font for titles and buttons off if the plain font reads easier. A live preview follows every choice, and it is saved for your account, so every device you sign in on looks the same. The theme is there from the first moment a page shows, also with JavaScript off. Every theme with every accent passes WCAG 2.1 AA, checked by a test (`pnpm theme:contrast` prints the ratios). Themes are on every plan. Your listening pages, catalog and shared reports never change: the people you send music to always see your own look, or LinkTrack's.
+
 ### Fixed
 
 - **The catalog editor keeps what you saved on screen.** After you pressed Save catalog, every track's download setting jumped back to "Downloads off" and "Who gets it" lost its choice, although the catalog was saved as you set it. Saving again without looking could then keep settings you thought you had changed. The editor now stays exactly as you left it, also when saving needs Pro.
@@ -12,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Downloads on a track with nothing to download now say so.** A track heard only through a SoundCloud or streaming link has no file to give, so "Downloads on" and "After an answer" did nothing on the page, with no sign. The editor now says to upload the audio file or add a download link on the track's page.
 - **A catalog whose plan ended says it is kept.** It said "Set up your catalog... Saving it needs Pro" as if nothing was saved. It now says your catalog is kept but nobody can open it until you have Pro again.
 - **Forms pressed before the page is ready no longer lose the press.** Sign in, sign up, forgot password, new password, the two-step code, two-step settings, Add to list, Fill from SoundCloud and a message's own text sent a plain request to the page when pressed before it had loaded: nothing happened, and what was typed (a password too) ended up in the address. They now wait for the page and send it then; Add to list posts it to the server. A unit test checks that every form with its own submit handler also has an action.
+- **Studio is easier to see.** In the app, the pixel edges around fields and boxes, the focus ring and the purple labels now stand out enough from the page (WCAG 1.4.11 and 1.4.3). Listening pages keep the same look as before. The in-app previews of a listening page, catalog or report now show exactly what recipients see.
 
 ## [1.3.0] - 2026-12-23
 

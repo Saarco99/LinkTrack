@@ -37,6 +37,14 @@ export const user = pgTable("user", {
   suspendReason: text(),
   /** Whether a platform admin gets an email when the server has a problem. */
   serverAlerts: boolean().notNull().default(true),
+  /**
+   * Settings → Appearance (domain/app-theme.ts), for this person on every
+   * workspace and device. Values are checked in the app; a null accent keeps
+   * the theme's own.
+   */
+  appTheme: text().notNull().default("studio"),
+  appAccent: text(),
+  pixelFont: boolean().notNull().default(true),
   ...timestamps,
 });
 

@@ -1,0 +1,166 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  APP_ACCENTS,
+  APP_THEMES,
+  appearanceCss,
+  appearanceInputSchema,
+  contrastChecks,
+  DEFAULT_APPEARANCE,
+  ownAccentOf,
+  paletteOf,
+  storedAppearanceSchema,
+  STUDIO_BASE,
+  THEME_VARIABLES,
+  type AppAccent,
+} from "./app-theme";
+import { isInSrgb, parseOklch } from "./color";
+
+const ACCENT_CHOICES: (AppAccent | null)[] = [null, ...APP_ACCENTS];
+
+describe("contrast", () => {
+  it.each(APP_THEMES)("%s passes every check, with every accent", (theme) => {
+    for (const accent of ACCENT_CHOICES) {
+      const failing = contrastChecks(theme, accent)
+        .filter((check) => check.ratio < check.minimum)
+        .map((check) => `${accent ?? "own"}: ${check.name} ${check.ratio.toFixed(2)}`);
+      expect(failing).toEqual([]);
+    }
+  });
+
+  it("checks the focus ring as it is drawn, at half strength", () => {
+    const names = contrastChecks("daylight", null).map((check) => check.name);
+    expect(names).toContain("ring/50 on background");
+    expect(names).toContain("ring/50 on card");
+  });
+
+  it("asks AAA of every text in High contrast, and AA of the rest", () => {
+    for (const check of contrastChecks("contrast", null)) {
+      expect(check.minimum).toBe(check.kind === "text" ? 7 : 3);
+    }
+    for (const check of contrastChecks("daylight", "gold")) {
+      expect(check.minimum).toBe(check.kind === "text" ? 4.5 : 3);
+    }
+  });
+});
+
+describe("palettes", () => {
+  it("are whole, and every value is an oklch colour", () => {
+    for (const theme of APP_THEMES) {
+      for (const accent of ACCENT_CHOICES) {
+        const palette = paletteOf({ theme, accent });
+        for (const name of THEME_VARIABLES) {
+          expect(parseOklch(palette[name]), `${theme}/${accent}: ${name}`).not.toBeNull();
+        }
+      }
+    }
+  });
+
+  it("make accents that every screen shows as checked", () => {
+    for (const theme of APP_THEMES) {
+      for (const accent of APP_ACCENTS) {
+        if (accent === ownAccentOf(theme)) continue;
+        const color = parseOklch(paletteOf({ theme, accent }).primary);
+        expect(color && isInSrgb(color), `${theme}/${accent}`).toBe(true);
+      }
+    }
+  });
+
+  it("keep High contrast accents clear colours, not near white", () => {
+    for (const accent of ["orange", "pink", "purple", "blue"] as const) {
+      const color = parseOklch(paletteOf({ theme: "contrast", accent }).primary);
+      expect(color?.lightness, accent).toBeLessThanOrEqual(0.8);
+      expect(color?.chroma, accent).toBeGreaterThanOrEqual(0.12);
+    }
+  });
+
+  it("treat the theme's own accent as no choice", () => {
+    for (const theme of APP_THEMES) {
+      expect(paletteOf({ theme, accent: ownAccentOf(theme) })).toEqual(
+        paletteOf({ theme, accent: null }),
+      );
+    }
+  });
+
+  it("swap the two colours when the accent is the second colour's", () => {
+    const studio = paletteOf({ theme: "studio", accent: null });
+    const purple = paletteOf({ theme: "studio", accent: "purple" });
+    expect(parseOklch(purple.primary)?.hue).toBe(302);
+    expect(parseOklch(purple.signal)?.hue).toBe(parseOklch(studio.primary)?.hue);
+  });
+
+  it("keep Studio as globals.css has it for recipient pages", () => {
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    const block = /\.dark,\s*\.studio-scope\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const declared = Object.fromEntries(
+      [...block.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2]]),
+    );
+    for (const name of THEME_VARIABLES) {
+      expect(declared[name], name).toBe(STUDIO_BASE[name]);
+    }
+  });
+});
+
+describe("appearanceCss", () => {
+  it("stays off pages that carry an artist's own look", () => {
+    const css = appearanceCss({ theme: "daylight", accent: "teal", pixelFont: true });
+    expect(css.startsWith(":root:not(:has([data-own-look])){")).toBe(true);
+    expect(css).toContain("--app-theme:daylight");
+  });
+
+  it("sets every variable, so a later sheet replaces an earlier one whole", () => {
+    const css = appearanceCss(DEFAULT_APPEARANCE);
+    for (const name of THEME_VARIABLES) expect(css).toContain(`--${name}:`);
+    expect(css).toContain("--display-font:initial");
+    expect(appearanceCss({ ...DEFAULT_APPEARANCE, pixelFont: false })).toContain(
+      "--display-font:var(--font-geist-sans)",
+    );
+  });
+
+  it("holds nothing but declarations of known values", () => {
+    for (const theme of APP_THEMES) {
+      for (const accent of ACCENT_CHOICES) {
+        const css = appearanceCss({ theme, accent, pixelFont: false });
+        const body = /^[^{]+\{([^}]*)\}\n$/.exec(css)?.[1];
+        expect(body).toBeDefined();
+        for (const declaration of body?.split(";") ?? []) {
+          expect(declaration).toMatch(
+            /^--[a-z0-9-]+:(oklch\([0-9. /%]+\)|initial|var\(--font-geist-sans\)|[a-z]+)$/,
+          );
+        }
+      }
+    }
+  });
+});
+
+describe("appearanceInputSchema", () => {
+  it("reads the form, where an unticked box sends nothing", () => {
+    expect(
+      appearanceInputSchema.parse({ theme: "midnight", accent: "theme", pixelFont: "on" }),
+    ).toEqual({ theme: "midnight", accent: null, pixelFont: true });
+    expect(appearanceInputSchema.parse({ theme: "contrast", accent: "gold" })).toEqual({
+      theme: "contrast",
+      accent: "gold",
+      pixelFont: false,
+    });
+  });
+
+  it("refuses anything else", () => {
+    for (const input of [
+      {},
+      { theme: "neon", accent: "theme" },
+      { theme: "studio", accent: "#ff0000" },
+      { theme: "studio", accent: "theme", pixelFont: "yes" },
+    ]) {
+      expect(appearanceInputSchema.safeParse(input).success).toBe(false);
+    }
+  });
+});
+
+describe("storedAppearanceSchema", () => {
+  it("falls back to the default for what this version does not know", () => {
+    expect(
+      storedAppearanceSchema.parse({ theme: "neon", accent: "plaid", pixelFont: false }),
+    ).toEqual({ theme: "studio", accent: null, pixelFont: false });
+  });
+});

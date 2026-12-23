@@ -1,12 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { loadPage } from "@/lib/full-page-load";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
 import { sendByHand } from "@/lib/form";
 
@@ -14,7 +14,6 @@ type Method = "totp" | "backup";
 
 export function TwoFactorForm() {
   const t = useTranslations("auth");
-  const router = useRouter();
   const [method, setMethod] = useState<Method>("totp");
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
@@ -32,7 +31,7 @@ export function TwoFactorForm() {
       setPending(false);
       return;
     }
-    router.push("/dashboard");
+    loadPage("/dashboard");
   }
 
   function switchMethod() {

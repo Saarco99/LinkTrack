@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getDirection } from "@/i18n/config";
 import { cn } from "@/lib/utils";
+import { APP_THEME_STYLESHEET } from "@/server/domain/app-theme";
 import { LINKTRACK_PAGE_COLOR } from "@/server/domain/listening-look";
 import { headingFontVariables } from "./heading-fonts";
 import "./globals.css";
@@ -35,6 +36,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       )}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        {/*
+         * The person's theme (Settings → Appearance). React puts it in <head>, where it
+         * holds the first paint until it has loaded: no flash of Studio, no script needed.
+         */}
+        <link rel="stylesheet" href={APP_THEME_STYLESHEET} precedence="app-theme" />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>
