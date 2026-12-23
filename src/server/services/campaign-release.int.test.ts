@@ -1,20 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   createChannelAccount,
   createRelease,
   createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
+import { browserHeaders } from "@tests/integration/listening-fixtures";
+import {
+  deleteMessages,
+  MAILPIT_SMTP_HOST,
+  MAILPIT_SMTP_PORT,
+  waitForMessage,
+} from "@tests/support/mailpit";
+import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import { message, user, workspaceMember } from "@/server/db/schema";
+import { channelAccount, message, user, workspaceMember } from "@/server/db/schema";
 import type { CampaignSubject } from "@/server/domain/campaign-subject";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
 import { draftCampaignFromPreset, savePreset } from "@/server/repositories/campaign-presets";
 import {
   addRecipients,
+  approveMessages,
   createCampaign,
   getCampaign,
   getPreviewRows,
@@ -28,8 +37,15 @@ import { createContact } from "@/server/repositories/contacts";
 import { setReleaseArchived } from "@/server/repositories/releases";
 import { getSentFilterOptions, listSentMessages } from "@/server/repositories/sent";
 import { previewCampaignRerun, runCampaignAgain } from "./campaign-rerun";
+import { emailAdapterFor } from "./email-adapters";
+import { loadListeningPage } from "./listening";
+import { sendNextEmail } from "./sending";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
+
+const APP_URL = "https://linktrack.example.com";
+const mailpitIds: string[] = [];
+afterAll(() => deleteMessages(mailpitIds));
 
 const TEMPLATE = {
   subject: "{{first_name}}, {{track}} is yours",
@@ -159,6 +175,44 @@ describe("a campaign on a release", () => {
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
     expect(recipient?.body).toBe("Hi Mara,\n\nHarbour Lights EP\n{{listen_link}}");
     expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toBeNull();
+  });
+
+  it("is delivered by email with one link to the whole release (Mailpit)", async () => {
+    const { workspaceId, userId, accountId, releaseId, maraId, campaignFor } = await setup();
+    await db()
+      .update(channelAccount)
+      .set({
+        smtpHost: MAILPIT_SMTP_HOST,
+        smtpPort: MAILPIT_SMTP_PORT,
+        smtpSecurity: "none",
+        credentialsEncrypted: encrypt(
+          "credentials",
+          JSON.stringify({ smtpPassword: "fixture-password" }),
+        ),
+      })
+      .where(eq(channelAccount.id, accountId));
+    const campaignId = await campaignFor({ releaseId });
+    await addRecipients(workspaceId, campaignId, [maraId], userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    // Nothing goes out before approval.
+    const deps = {
+      now: () => new Date(),
+      random: () => 0,
+      appUrl: APP_URL,
+      adapterFor: emailAdapterFor,
+    };
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "idle" });
+    await approveMessages(workspaceId, campaignId, null, userId);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+
+    const caught = await waitForMessage(`to:"mara@example.com" subject:"Harbour Lights EP"`);
+    mailpitIds.push(caught.id);
+    expect(caught.headers.Subject).toEqual(["Mara, Harbour Lights EP is yours"]);
+    expect(caught.text).toMatch(/Not for you\? Let me know here:/);
+    const token = /\/l\/([A-Za-z0-9_-]{22})\b/.exec(caught.text)?.[1];
+    if (!token) throw new Error("no listening link in the email");
+    const page = await loadListeningPage(token, browserHeaders());
+    expect(page?.tracks.map((item) => item.title)).toEqual(["Night Drive", "Slow Tide"]);
   });
 
   it("warns about people who already got it, or a part of it", async () => {
