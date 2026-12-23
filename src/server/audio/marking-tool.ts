@@ -68,7 +68,7 @@ export const MP3_KBITS = 320;
  * a -10 dB master leaves -51 dB, and the mark is still found after MP3 128 and
  * 96 and AAC 128, and in 30 s clips of the MP3 128 and AAC 128 turned down 3 dB.
  * At 5 it was lost in the MP3 128 of a 30 s clip, at 4 in a quieter 30 s AAC
- * clip (measured 2026-12-19, see the design doc). The cost: clips under 15 s
+ * clip (measured 2026-12-19, see docs/marked-downloads.md). The cost: clips under 15 s
  * are found less often than at 10.
  */
 export const MARK_STRENGTH = 6;
