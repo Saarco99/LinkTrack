@@ -22,7 +22,7 @@ LinkTrack is pre-1.0. Only the latest release on `main` receives security fixes.
 
 ## Scope
 
-In scope: this repository, its Docker images and the default configuration. Out of scope: vulnerabilities in a self-hoster's own infrastructure (reverse proxy, mail provider, host OS), and social engineering.
+In scope: this repository, its Docker images and the default configuration. linktrack.app is the only supported deployment ([ADR 0006](docs/adr/0006-hosted-only.md)). Out of scope: vulnerabilities in the infrastructure of someone else's copy (reverse proxy, mail provider, host OS), and social engineering.
 
 ## How LinkTrack protects data
 

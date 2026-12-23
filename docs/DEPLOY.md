@@ -1,31 +1,30 @@
-# Run LinkTrack
+# How linktrack.app is deployed
 
-This guide puts LinkTrack on a Linux server with your own web address and
-HTTPS, or on your own Mac or Windows PC. Every command is shown in full: copy
-it, paste it, press Enter.
+This is the maintainer's guide to running [linktrack.app](https://linktrack.app):
+the server, HTTPS, backups, updates and the optional extras. It is kept in the
+repository because the live site is a clone of it and updates with
+`scripts/server/update.sh`.
 
-## 1. Choose how to run it
+**Artists:** you don't need this guide. Sign up at
+[linktrack.app](https://linktrack.app) instead; the site handles all of it for
+you. **Contributors:** to work on the code, see
+[For developers](../README.md#for-developers) in the README.
 
-| Where | Good for | You need |
-|---|---|---|
-| **[A Linux server](#2-a-linux-server)** | Sending real promos. DJs and labels open their listening links from anywhere, over HTTPS, on your own web address. Nightly backups. | A small server from any provider (about $5 a month), a web address you own, about 30 minutes |
-| **[Your own Mac](#3-your-own-mac)** | Trying LinkTrack out, or using it alone on one computer | Docker Desktop, about 10 GB of free disk |
-| **[Your own Windows PC](#4-your-own-windows-pc)** | The same as the Mac | Docker Desktop with WSL 2, about 10 GB of free disk |
+## 1. About this guide
 
-On your own computer LinkTrack lives at `http://localhost:3000`, which only
-that computer can open. Listening links you send from there do not work for
-anyone else, so use a server once you send promos.
+LinkTrack is offered as one website, linktrack.app (see
+[ADR 0006](adr/0006-hosted-only.md)). Running your own copy is not a supported
+product any more. The code stays under the
+[Functional Source License](../LICENSE), so anyone may still run it for their
+own use, but these steps are written for linktrack.app and get no support for
+other sites.
 
-LinkTrack is under the [Functional Source License](../LICENSE). Running it for
-your own use is fine. Offering it to other people as a hosted service is not
-allowed.
-
-A copy you run yourself is a **personal copy**: it has one account and
-everything in Basic. The first person to sign up gets that account, and sign-up
-then closes, whatever `ALLOW_SIGNUP` says. The Pro and Max extras and plans are
-not part of a personal copy. Teams, labels and managers use
-[linktrack.app](https://linktrack.app), which runs with a licence (see
+A copy without a licence is a **personal copy**: it has one account and
+everything in Basic, and sign-up closes after the first account, whatever
+`ALLOW_SIGNUP` says. linktrack.app runs with a licence (see
 [Personal copy and licence](#personal-copy-and-licence)).
+
+Every command is shown in full: copy it, paste it, press Enter.
 
 ## 2. A Linux server
 
@@ -223,189 +222,28 @@ anything, and keeps a copy of the old `.env`. Everyone signs in again once.
 Keep the old address pointing at the server. Listening links that were already
 sent use it, and they open on the new address by themselves.
 
-## 3. Your own Mac
+## 3. Why not a personal computer
 
-1. **Install Docker Desktop** from
-   [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/)
-   (choose **Apple chip** or **Intel chip**, as **Apple menu → About This Mac**
-   shows). It is free for personal use and small businesses. Open it once and
-   wait until it says it is running.
-2. **Open Terminal** (Applications → Utilities) and paste this line. If the
-   Mac asks to install the "command line developer tools" for `git`, click
-   **Install** and run the line again.
+LinkTrack on a laptop or desktop lives at `http://localhost:3000`, which only
+that computer can open. Listening links sent from there do not work for anyone
+else. A free test address (such as one from `sslip.io`) does open, but spam
+filters distrust it, so promos land in spam. A site that sends promos needs a
+public server, a web address of its own and HTTPS, which is what section 2 sets
+up. That is why the quick-start scripts for Mac, Linux and Windows were removed
+(ADR 0006).
 
-   ```bash
-   git clone https://github.com/Saarco99/LinkTrack.git && cd LinkTrack && ./scripts/quickstart.sh
-   ```
+## 4. Local development
 
-   It checks that Docker is running, makes the settings file (`.env`) with new
-   random secrets, starts LinkTrack (5 to 15 minutes the first time, while it
-   builds) and prints the address to open when it answers.
-3. **Open [http://localhost:3000](http://localhost:3000)** and create your
-   account. Keep a copy of `.env` (in the `LinkTrack` folder) somewhere safe:
-   without its `ENCRYPTION_KEY`, saved mailbox passwords cannot be read after a
-   restore.
-
-To start LinkTrack again later, run `./scripts/quickstart.sh` in the
-`LinkTrack` folder; it keeps your `.env` as it is.
-
-### Or set it up by hand on a Mac
-
-Instead of steps 2 and 3 above:
-
-1. **Download LinkTrack** in Terminal:
-
-   ```bash
-   git clone https://github.com/Saarco99/LinkTrack.git
-   cd LinkTrack
-   ```
-
-2. **Make the settings file** with new random secrets. Paste these four lines
-   as they are:
-
-   ```bash
-   cp .env.example .env
-   sed -i '' "s|^AUTH_SECRET=.*|AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n')|" .env
-   sed -i '' "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=$(openssl rand -base64 32)|" .env
-   sed -i '' "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
-   ```
-
-   These are the only values LinkTrack needs: `AUTH_SECRET`, `ENCRYPTION_KEY`,
-   `POSTGRES_PASSWORD`, and `APP_URL`, which is already `http://localhost:3000`.
-   Keep a copy of `.env` somewhere safe: without its `ENCRYPTION_KEY`, saved
-   mailbox passwords cannot be read after a restore.
-
-3. **Start it.** The first time takes 5 to 15 minutes while it builds:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-4. **Open [http://localhost:3000](http://localhost:3000)** and create your
-   account. The first account on a new instance always gets in.
-
-If port 3000 is taken, add `WEB_PORT=3001` to `.env`, set
-`APP_URL=http://localhost:3001`, and start it again. If the build stops with
-"killed" or "out of memory", give Docker more memory under **Docker Desktop →
-Settings → Resources** (4 GB or more).
-
-### Everyday commands (Mac and Windows)
-
-Run these in the `LinkTrack` folder, in Terminal on a Mac or PowerShell on
-Windows. Docker Desktop must be running.
-
-| To | Run |
-|---|---|
-| Stop LinkTrack (your data stays) | `docker compose stop` |
-| Start it again | `docker compose up -d` |
-| Update to the newest version (back up first) | `git pull` then `docker compose up -d --build` |
-| Make your account the admin | `docker compose run --rm migrate node dist/admin-grant.cjs you@example.com` |
-| Reset a forgotten password | `docker compose run --rm migrate node dist/auth-reset-password.cjs you@example.com` |
-| See what went wrong | `docker compose logs --tail 100 web worker` |
-
-LinkTrack starts by itself whenever Docker Desktop starts. Never run
-`docker compose down -v`: the `-v` deletes all tracks, contacts and stats.
-
-**Back up** (the database, then the uploaded audio and pictures, into the
-`LinkTrack` folder):
-
-```bash
-docker compose exec postgres pg_dump -U linktrack -d linktrack --format=custom -f /tmp/linktrack.dump
-docker compose cp postgres:/tmp/linktrack.dump ./linktrack-database.dump
-docker run --rm -v linktrack_uploads:/data:ro -v "${PWD}:/backup" alpine:3 tar -C /data --exclude=./.marked -czf /backup/linktrack-uploads.tar.gz .
-```
-
-Copy the two files and `.env` somewhere else, such as an external drive.
-
-**Restore** a backup made this way. It replaces everything in LinkTrack, and
-needs the `.env` from the same install:
-
-```bash
-docker compose stop web worker
-docker compose cp ./linktrack-database.dump postgres:/tmp/linktrack.dump
-docker compose exec postgres pg_restore -U linktrack -d linktrack --clean --if-exists --no-owner /tmp/linktrack.dump
-docker run --rm -v linktrack_uploads:/data -v "${PWD}:/backup" alpine:3 sh -c "find /data -mindepth 1 -delete && tar -C /data -xzf /backup/linktrack-uploads.tar.gz"
-docker compose up -d
-```
-
-## 4. Your own Windows PC
-
-1. **Install Docker Desktop** from
-   [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/).
-   Keep **Use WSL 2** ticked during the install. If it says WSL needs
-   installing or updating, open **PowerShell as administrator**, run
-   `wsl --install`, and restart the PC. Open Docker Desktop and wait until it
-   says it is running.
-2. **Install [Git for Windows](https://git-scm.com/download/win)** with its
-   default choices. (Or, without git: on the GitHub page press **Code →
-   Download ZIP** and unpack it; you then update by downloading a new ZIP and
-   copying your `.env` into it. In step 3, open PowerShell in the unpacked
-   folder and run only the part after the last `;`.)
-3. **Open PowerShell** (Start menu, type PowerShell) and paste this line. The
-   `core.autocrlf=false` part keeps the files' line endings as they are, the
-   way the Linux containers expect them:
-
-   ```powershell
-   git clone --config core.autocrlf=false https://github.com/Saarco99/LinkTrack.git; cd LinkTrack; powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
-   ```
-
-   It checks that Docker is running, makes the settings file (`.env`) with new
-   random secrets, starts LinkTrack (5 to 15 minutes the first time, while it
-   builds) and prints the address to open when it answers.
-4. **Open [http://localhost:3000](http://localhost:3000)** and create your
-   account. Keep a copy of `.env` (in the `LinkTrack` folder) somewhere safe;
-   open it with `notepad .env` to change a setting.
-
-To start LinkTrack again later, run
-`powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1` in the
-`LinkTrack` folder; it keeps your `.env` as it is.
-
-### Or set it up by hand on Windows
-
-Instead of steps 3 and 4 above:
-
-1. **Download LinkTrack** in PowerShell:
-
-   ```powershell
-   git clone --config core.autocrlf=false https://github.com/Saarco99/LinkTrack.git
-   cd LinkTrack
-   ```
-
-2. **Make the settings file** with new random secrets. Windows has no
-   `openssl`, so PowerShell makes them. Paste these lines as they are:
-
-   ```powershell
-   Copy-Item .env.example .env
-   function New-Bytes($n) { $b = New-Object byte[] $n; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $b }
-   $auth = [Convert]::ToBase64String((New-Bytes 48))
-   $key = [Convert]::ToBase64String((New-Bytes 32))
-   $db = -join ((New-Bytes 24) | ForEach-Object { $_.ToString('x2') })
-   $file = Join-Path $PWD '.env'
-   $text = [IO.File]::ReadAllText($file)
-   $text = $text -replace '(?m)^AUTH_SECRET=.*$', "AUTH_SECRET=$auth" -replace '(?m)^ENCRYPTION_KEY=.*$', "ENCRYPTION_KEY=$key" -replace '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$db"
-   [IO.File]::WriteAllText($file, $text)
-   ```
-
-   The same four values as on a Mac are the only ones needed. To change `.env`
-   later, open it with `notepad .env`. Keep a copy of it somewhere safe.
-
-3. **Start it** (5 to 15 minutes the first time) and open it:
-
-   ```powershell
-   docker compose up -d --build
-   Start-Process http://localhost:3000
-   ```
-
-   Create your account there.
-
-Stopping, updating, backing up and restoring work with the same commands as on
-a Mac: see [Everyday commands](#everyday-commands-mac-and-windows).
+To change the code, run LinkTrack from source with the development database
+and the fake mail servers: see
+[Local development](../README.md#local-development) in the README and
+[CONTRIBUTING.md](../CONTRIBUTING.md). Never send real email from a development
+copy.
 
 ## 5. Optional extras
 
-Each extra is a few lines in `.env`. After changing `.env`, apply it: on a
-server run `sudo ./scripts/server/update.sh` in `~/LinkTrack`; on your own
-computer run `docker compose up -d`. In the steps below, `your-address` means
+Each extra is a few lines in `.env`. After changing `.env`, apply it: run
+`sudo ./scripts/server/update.sh` in `~/LinkTrack`. In the steps below, `your-address` means
 your web address, such as `promo.yourname.com`.
 
 ### Account emails
@@ -576,20 +414,14 @@ artist disconnects or you remove the key from SoundCloud.
 
 ## Running your site
 
-The parts below work the same on a server and on your own computer, unless
-they say otherwise.
-
 ### Admin area
 
-Make your own account the site admin (once). On a server:
+Make your own account the site admin (once):
 
 ```bash
 cd ~/LinkTrack
 sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml run --rm migrate node dist/admin-grant.cjs you@example.com
 ```
-
-On your own computer, use the admin command in
-[Everyday commands](#everyday-commands-mac-and-windows).
 
 Then turn on two-step sign-in under **Account → Security**, and an
 **Admin** link appears in the menu. If you signed up with Google, that page
@@ -817,9 +649,6 @@ built-in text until you publish your own. A published page can be replaced at
 any time, but not taken down from the admin area.
 
 ### When something is wrong
-
-The commands here are for a server. On your own computer, see
-[Everyday commands](#everyday-commands-mac-and-windows).
 
 - **People see "Your download is not ready":** the marked copy could not be
   made, and LinkTrack never sends an unmarked one instead. Check free space with

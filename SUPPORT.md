@@ -8,9 +8,9 @@ LinkTrack is made for artists first, so there are a few ways to get an answer.
 - **Your account, your plan or a payment:** write to [support@linktrack.app](mailto:support@linktrack.app).
 - **A team or group deal** for a label, management or a group of artists: write to [support@linktrack.app](mailto:support@linktrack.app?subject=Team%20or%20group%20deal%20for%20LinkTrack) with the subject "Team or group deal for LinkTrack".
 
-## Running your own copy
+## Bugs and ideas
 
-- **Setting it up:** follow [docs/DEPLOY.md](docs/DEPLOY.md), which covers a Linux server, a Mac and a Windows PC.
+- **Running your own copy:** the licence allows it for your own use, but it is not supported ([ADR 0006](docs/adr/0006-hosted-only.md)). Use [linktrack.app](https://linktrack.app) instead.
 - **Something doesn't work:** search the [existing issues](https://github.com/Saarco99/LinkTrack/issues) first, then open a bug report with the steps to see it.
 - **An idea:** open a feature request and say what you were trying to do.
 
