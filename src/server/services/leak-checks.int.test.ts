@@ -451,6 +451,29 @@ describe("limits that hold for every web process", () => {
     expect((await resultOf(workspaceId, result.check.id)).state).toBe("done");
   });
 
+  it("says a check was interrupted when its file went while it arrived", async () => {
+    const workspaceId = await createWorkspace();
+    const upload = slowBody(quietWav());
+    const result = startLeakCheck(
+      workspaceId,
+      { fileName: "leaked.wav", body: upload.body, declaredBytes: null },
+      { tool, boss: web },
+    );
+    await vi.waitFor(async () => expect(await leftovers()).toHaveLength(1), { timeout: 15_000 });
+    // As the worker does with the file of a check whose place lapsed.
+    const [name] = await leftovers();
+    await rm(path.join(leakDir, name ?? ""));
+    upload.finish();
+    const ended = await result;
+    expect(ended).toMatchObject({ ok: true, check: { state: "failed", error: "interrupted" } });
+    if (!ended.ok) return;
+    expect(await leakCheck(workspaceId, ended.check.id, { boss: otherWeb })).toMatchObject({
+      state: "failed",
+      error: "interrupted",
+    });
+    expect(await leftovers()).toEqual([]);
+  });
+
   it("counts a refused file toward the hour, as a check", async () => {
     const workspaceId = await createWorkspace();
     const zip = Buffer.concat([Buffer.from("PK\u0003\u0004"), Buffer.alloc(2000)]);

@@ -73,6 +73,9 @@ async function queueOf(deps: QueueDeps): Promise<PgBoss | null> {
   }
 }
 
+const isMissingFile = (error: unknown) =>
+  typeof error === "object" && error !== null && (error as { code?: unknown }).code === "ENOENT";
+
 const dateOf = (value: Date | string | null | undefined) =>
   value === null || value === undefined ? null : new Date(value);
 
@@ -237,7 +240,23 @@ export async function startLeakCheck(
     const file = await files.create(id);
     const saved = await saveStream(input.body, file, audioLimits.maxBytes);
     if (!saved.ok) return saved;
-    const head = await readFileBytes(file, 0, 12);
+    const head = await readFileBytes(file, 0, 12).catch((error: unknown) => {
+      if (isMissingFile(error)) return null;
+      throw error;
+    });
+    if (head === null) {
+      // The place lapsed while the file arrived, and the worker deleted the file.
+      await boss.complete(
+        LEAK_CHECK_QUEUE,
+        id,
+        { state: "failed", error: "interrupted" },
+        {
+          includeQueued: true,
+        },
+      );
+      handedOver = true;
+      return { ok: true, check: { ...unknownLeakCheck(id), fileName } };
+    }
     if (sniffLeakFormat(head) === null) return { ok: false, error: "not_audio" };
     clearInterval(hold);
     // A push-back that lands after the release would hold the worker off for 90 s.
