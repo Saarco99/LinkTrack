@@ -173,7 +173,11 @@ export async function startLeakCheck(
     /** From Content-Length, to refuse a large file before it arrives. */
     declaredBytes: number | null;
   },
-  deps: MarkingDeps & QueueDeps = {},
+  deps: MarkingDeps &
+    QueueDeps & {
+      /** How often the start is pushed back while the file arrives; tests shorten it. */
+      holdEveryMs?: number;
+    } = {},
 ): Promise<{ ok: true; check: LeakCheck } | { ok: false; error: LeakStartError }> {
   const tool = await markingToolFor(deps);
   if (tool === null) return { ok: false, error: "not_available" };
@@ -207,11 +211,22 @@ export async function startLeakCheck(
 
   const files = leakFiles();
   // A slow upload keeps the check's place; a stopped process lets it go.
-  const hold = setInterval(() => {
-    boss
-      .update(LEAK_CHECK_QUEUE, undefined, { id, startAfter: HOLD_SECONDS })
-      .catch((error: unknown) => log.error("could not hold the place of a leak check", { error }));
-  }, HEARTBEAT_SECONDS * 1000);
+  // One push-back at a time, kept so the release can wait for it.
+  let holding: Promise<void> | null = null;
+  const hold = setInterval(
+    () => {
+      holding ??= boss
+        .update(LEAK_CHECK_QUEUE, undefined, { id, startAfter: HOLD_SECONDS })
+        .then(
+          () => undefined,
+          (error: unknown) => log.error("could not hold the place of a leak check", { error }),
+        )
+        .finally(() => {
+          holding = null;
+        });
+    },
+    deps.holdEveryMs ?? HEARTBEAT_SECONDS * 1000,
+  );
   // Released to the worker, or given up by the queue meanwhile: no longer refused here.
   let handedOver = false;
   let released = false;
@@ -222,10 +237,11 @@ export async function startLeakCheck(
     const file = await files.create(id);
     const saved = await saveStream(input.body, file, audioLimits.maxBytes);
     if (!saved.ok) return saved;
-    if (sniffLeakFormat(await readFileBytes(file, 0, 12)) === null) {
-      return { ok: false, error: "not_audio" };
-    }
+    const head = await readFileBytes(file, 0, 12);
+    if (sniffLeakFormat(head) === null) return { ok: false, error: "not_audio" };
     clearInterval(hold);
+    // A push-back that lands after the release would hold the worker off for 90 s.
+    await holding;
     const release = await boss.update(
       LEAK_CHECK_QUEUE,
       { ...data, uploaded: true },

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { PgBoss } from "pg-boss";
+import { PgBoss, type UpdateOptions } from "pg-boss";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorkspace } from "@tests/integration/fixtures";
 import {
@@ -17,7 +17,7 @@ import { MarkingError, type MarkingTool } from "@/server/audio/marking-tool";
 import { signDownload } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { downloadMark, listenLink } from "@/server/db/schema";
-import type { LeakCheck } from "@/server/domain/leaks/checks";
+import { HOLD_SECONDS, type LeakCheck } from "@/server/domain/leaks/checks";
 import { registerLeakCheckJobs } from "@/server/jobs";
 import { LEAK_CHECK_QUEUE } from "@/server/jobs/leak-checks";
 import { ensureWatermarkKey } from "@/server/repositories/download-marks";
@@ -418,6 +418,37 @@ describe("limits that hold for every web process", () => {
     const [through] = results.flatMap((result) => (result.ok ? [result.check] : []));
     expect((await resultOf(workspaceId, through?.id)).state).toBe("done");
     expect(await leftovers()).toEqual([]);
+  });
+
+  it("does not let a late push-back of the start delay a released check", async () => {
+    const workspaceId = await createWorkspace();
+    // Each push-back of the start reaches the database 300 ms after it was sent.
+    const slowHolds = new Proxy(web, {
+      get(target, property) {
+        if (property === "update") {
+          return async (name: string, data: object | undefined, options?: UpdateOptions) => {
+            if (options?.startAfter === HOLD_SECONDS) {
+              await new Promise((resolve) => setTimeout(resolve, 300));
+            }
+            return target.update(name, data, options);
+          };
+        }
+        const value: unknown = Reflect.get(target, property, target);
+        return typeof value === "function" ? (value as () => unknown).bind(target) : value;
+      },
+    });
+    const upload = slowBody(quietWav());
+    const running = startLeakCheck(
+      workspaceId,
+      { fileName: "leaked.wav", body: upload.body, declaredBytes: null },
+      { tool, boss: slowHolds, holdEveryMs: 50 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    upload.finish();
+    const result = await running;
+    if (!result.ok) throw new Error(result.error);
+    // A start pushed 90 s ahead after the release would keep the worker away that long.
+    expect((await resultOf(workspaceId, result.check.id)).state).toBe("done");
   });
 
   it("counts a refused file toward the hour, as a check", async () => {
