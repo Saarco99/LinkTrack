@@ -181,6 +181,29 @@ test("a check that stopped halfway says so, and asks for the file again", async 
   await page.screenshot({ path: test.info().outputPath("interrupted.png") });
 });
 
+test("a page that cannot get the check's answer stops asking, and says so", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const check = await seedWaitingLeakCheck(workspaceId, "found-online.wav");
+  try {
+    let asked = 0;
+    // As when the server breaks, the artist is signed out or marks were turned off.
+    await page.route("**/api/leaks?check=*", (route) => {
+      asked += 1;
+      return route.fulfill({ status: 500, json: {} });
+    });
+    await openLeaks(page);
+    await expect(
+      page.getByText("This page lost touch with the check, so it stopped waiting for it."),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Looking for a mark…")).toBeHidden();
+    const stoppedAt = asked;
+    await page.waitForTimeout(5_000);
+    expect(asked).toBe(stoppedAt);
+  } finally {
+    await check.giveUp();
+  }
+});
+
 test("a file that is not audio is refused with a way forward", async ({ page }) => {
   await signInAsNewMember(page, { ownWorkspace: true });
   await openLeaks(page);
