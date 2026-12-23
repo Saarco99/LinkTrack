@@ -267,6 +267,60 @@ describe("{{soundcloud_link}}", () => {
   });
 });
 
+describe("a campaign that sends a release", () => {
+  const release: MergeData = {
+    ...data,
+    track: { title: "Harbour Lights EP", isRelease: true, hasSoundCloudLink: false },
+  };
+
+  it("names each field about one track, where it is, instead of asking for a value", () => {
+    expect(
+      parseTemplate("{{track}} ({{bpm}} BPM, {{key}})", "subject", { release: true }).issues,
+    ).toEqual([
+      { code: "track_field_in_release", field: "bpm", start: 11, end: 18 },
+      { code: "track_field_in_release", field: "key", start: 24, end: 31 },
+    ]);
+    expect(
+      parseTemplate("Best bit at {{best_moment}}: {{soundcloud_link}}", "body", {
+        release: true,
+        soundcloudLink: false,
+      }).issues,
+    ).toEqual([
+      { code: "track_field_in_release", field: "best_moment", start: 12, end: 27 },
+      { code: "track_field_in_release", field: "soundcloud_link", start: 29, end: 48 },
+    ]);
+  });
+
+  it("accepts the release's own fields", () => {
+    expect(
+      parseTemplate("{{track}} / {{track_title}} by {{artist}}: {{listen_link}}", "body", {
+        release: true,
+      }).issues,
+    ).toEqual([]);
+  });
+
+  it("refuses to store a track's field, saying where it is", () => {
+    expect(
+      renderForStorage({ subject: "{{track}}", body: "{{genre}} {{listen_link}}" }, release),
+    ).toEqual({
+      ok: false,
+      error: "invalid_template",
+      subjectIssues: [],
+      bodyIssues: [{ code: "track_field_in_release", field: "genre", start: 0, end: 9 }],
+    });
+    expect(
+      renderForStorage(
+        { subject: "{{track}} for {{first_name}}", body: "{{listen_link}}" },
+        release,
+      ),
+    ).toEqual({
+      ok: true,
+      subject: "Harbour Lights EP for Noa",
+      body: LISTEN_LINK_PLACEHOLDER,
+    });
+  });
+});
+
 describe("findUntrackedLinks", () => {
   it("finds SoundCloud and Dropbox links typed by hand, with or without a scheme", () => {
     const text = [

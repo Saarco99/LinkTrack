@@ -14,6 +14,7 @@ export function useTemplateText() {
         return t(item.code, { field: item.field });
       case "single_braces":
       case "body_only_field":
+      case "track_field_in_release":
         return t(item.code, { field: labels[item.field] });
       case "listen_url_in_text":
         return t(item.code, { field: labels.listen_link });

@@ -142,15 +142,23 @@ describe("a campaign on a release", () => {
       hasSoundCloudLink: false,
     });
 
-    await saveCampaignTemplate(workspaceId, campaignId, {
+    // A track's own field is refused as such, not blamed on a missing value
+    // the artist could never fill in (#54).
+    const refused = await saveCampaignTemplate(workspaceId, campaignId, {
       ...TEMPLATE,
       body: "{{track}} at {{bpm}} BPM {{listen_link}}",
     });
-    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
-    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toMatchObject({
-      error: "missing_values",
-      fields: ["bpm"],
+    expect(refused).toMatchObject({
+      ok: false,
+      error: "render",
+      problem: {
+        error: "invalid_template",
+        bodyIssues: [{ code: "track_field_in_release", field: "bpm" }],
+      },
     });
+    const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+    expect(recipient?.body).toBe("Hi Mara,\n\nHarbour Lights EP\n{{listen_link}}");
+    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toBeNull();
   });
 
   it("warns about people who already got it, or a part of it", async () => {
