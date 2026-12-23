@@ -22,9 +22,12 @@ import { approveMessages, saveMessageText } from "@/server/repositories/campaign
 import {
   clearReleaseDay,
   holdThanksForRelease,
+  lockTrackRelease,
   markReleased,
 } from "@/server/repositories/release-day";
-import { claimNextEmail } from "@/server/repositories/sending";
+import { storeListenToken } from "@/server/repositories/listen-links";
+import { claimNextEmail, ensureListenLink } from "@/server/repositories/sending";
+import { generateListenToken } from "@/server/crypto/tokens";
 import { getTrack, updateTrack } from "@/server/repositories/tracks";
 import { getReleaseDay, saveReleaseDay, switchDueReleases, undoReleaseDay } from "./release-day";
 import { recordOptOut } from "./suppression";
@@ -664,6 +667,75 @@ describe("the thank-you while its track is not out", () => {
       });
       const states = (await draftOf(workspaceId, thanksId)).map((row) => row.state).sort();
       expect(states).toEqual(["draft", "queued", "queued"]);
+    });
+
+    it("waits for a copy that started first, and keeps the copied message", async () => {
+      const fixture = await released(onSoundCloud);
+      const { workspaceId, trackId, userId, thanksId, played } = fixture;
+      await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY });
+      const mara = await maraOf(workspaceId, thanksId, played.contactId);
+      const [row] = await db()
+        .select({ recipientId: message.campaignRecipientId })
+        .from(message)
+        .where(eq(message.id, mara.id));
+      if (!row) throw new Error("no message");
+
+      // The copy step, as issueAssistedCopy runs it: the track first, then the token.
+      let finishCopy = () => {};
+      const copyMayFinish = new Promise<void>((resolve) => {
+        finishCopy = resolve;
+      });
+      let trackLocked = () => {};
+      const locked = new Promise<void>((resolve) => {
+        trackLocked = resolve;
+      });
+      const copy = db().transaction(async (tx) => {
+        expect(await lockTrackRelease(tx, workspaceId, trackId)).toEqual({
+          releasedAt: TODAY,
+        });
+        trackLocked();
+        await copyMayFinish;
+        const linkId = await ensureListenLink(tx, workspaceId, row.recipientId, {
+          allowDownload: false,
+        });
+        const issued = generateListenToken();
+        await storeListenToken(
+          workspaceId,
+          linkId,
+          { hash: issued.hash, issuedAt: LATER, messageId: mara.id },
+          tx,
+        );
+      });
+      await locked;
+      const undo = undoReleaseDay(workspaceId, trackId, userId);
+      expect(await stillWaiting(undo)).toBe(true);
+      finishCopy();
+      await copy;
+      expect(await undo).toBe(true);
+      expect((await maraOf(workspaceId, thanksId, played.contactId)).state).toBe("awaiting_manual");
+    });
+
+    describe("lockTrackRelease with skipLocked", () => {
+      it("says locked only for a track that exists and is being changed", async () => {
+        const fixture = await released();
+        const undo = notOutYetRunning(fixture, { holdMessages: false });
+        await undo.ready;
+        expect(
+          await db().transaction((tx) =>
+            lockTrackRelease(tx, fixture.workspaceId, fixture.trackId, { skipLocked: true }),
+          ),
+        ).toBe("locked");
+        await undo.commit();
+      });
+
+      it("reads a missing track as not out, so the send job holds the message back", async () => {
+        const fixture = await released();
+        expect(
+          await db().transaction((tx) =>
+            lockTrackRelease(tx, fixture.workspaceId, crypto.randomUUID(), { skipLocked: true }),
+          ),
+        ).toEqual({ releasedAt: null });
+      });
     });
   });
 });

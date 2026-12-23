@@ -231,7 +231,16 @@ export async function lockTrackRelease(
     .from(track)
     .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
     .for("share", options.skipLocked ? { skipLocked: true } : {});
-  return row ?? (options.skipLocked ? "locked" : { releasedAt: null });
+  if (row) return row;
+  if (!options.skipLocked) return { releasedAt: null };
+  // SKIP LOCKED returns no row for a missing track too. Only a track that
+  // exists is "locked"; a missing one is not out, so its thank-you is held
+  // back instead of keeping the account busy forever.
+  const [exists] = await tx
+    .select({ id: track.id })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+  return exists ? "locked" : { releasedAt: null };
 }
 
 /**

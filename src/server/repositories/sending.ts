@@ -204,6 +204,7 @@ export async function claimNextEmail(
     // A thank-you reads its track under a share lock (lock order in
     // release-day.ts). This step already holds the message, so it never
     // waits on the track: while Not out yet is changing it, try again later.
+    // `busy` pauses this account's queue for 15 s (BUSY_RETRY_MS in jobs/email.ts).
     let trackReleasedAt: Date | null = null;
     if (next.releaseThanks && next.trackId !== null) {
       const subject = await lockTrackRelease(tx, workspaceId, next.trackId, { skipLocked: true });
