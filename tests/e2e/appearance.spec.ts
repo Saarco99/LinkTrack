@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
+import { hashPassword } from "@/server/auth/password";
 import { paletteOf } from "@/server/domain/app-theme";
 import { E2E_DATABASE_URL } from "./config";
 import { seedListenLink } from "./support/listening";
@@ -111,6 +112,49 @@ test("pages recipients see keep their own look, whatever the artist's theme", as
   } finally {
     await recipient.close();
   }
+});
+
+test("signing in brings the account's theme and signing out takes it away, with no reload", async ({
+  page,
+}) => {
+  const { userId } = await signInAsNewMember(page);
+  const password = "correct-horse-battery-staple";
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  let email: string;
+  try {
+    const { rows } = await pool.query<{ email: string }>(
+      `update "user" set app_theme = 'midnight' where id = $1 returning email`,
+      [userId],
+    );
+    email = rows[0]?.email ?? "";
+    await pool.query(
+      `insert into account (account_id, provider_id, user_id, password)
+       values ($1, 'credential', $1, $2)`,
+      [userId, await hashPassword(password)],
+    );
+  } finally {
+    await pool.end();
+  }
+  await page.context().clearCookies();
+  // An address of its own: auth.spec.ts may have used up the sign-in limit of this one.
+  await page.setExtraHTTPHeaders({ "X-Forwarded-For": "203.0.113.52" });
+
+  await page.goto("/sign-in");
+  expect(await shownTheme(page)).toEqual({ theme: "studio", background: background("studio") });
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  // Polled, never reloaded: a client-side navigation would keep Studio here for good.
+  await expect
+    .poll(() => shownTheme(page))
+    .toEqual({ theme: "midnight", background: background("midnight") });
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect
+    .poll(() => shownTheme(page))
+    .toEqual({ theme: "studio", background: background("studio") });
 });
 
 /** What a recipient page shows: theme, colours and the heading font. */

@@ -1,18 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { loadPage } from "@/lib/full-page-load";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
 import { CheckInbox } from "../check-inbox";
 
 export function SignInForm() {
   const t = useTranslations("auth");
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
@@ -42,7 +41,7 @@ export function SignInForm() {
     }
     const needsSecondFactor =
       data !== null && "twoFactorRedirect" in data && data.twoFactorRedirect;
-    router.push(needsSecondFactor ? "/two-factor" : "/dashboard");
+    loadPage(needsSecondFactor ? "/two-factor" : "/dashboard");
   }
 
   if (unconfirmed) {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
@@ -15,6 +15,7 @@ import { UploadWidget } from "@/components/uploads/upload-widget";
 import { uploads } from "@/components/uploads/uploads";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { loadPage } from "@/lib/full-page-load";
 import { cn } from "@/lib/utils";
 
 type NavKey =
@@ -89,7 +90,6 @@ function useHelpHref() {
 }
 
 function useSignOut() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [asking, setAsking] = useState(false);
   const leave = async () => {
@@ -97,8 +97,7 @@ function useSignOut() {
     setPending(true);
     uploads.stopAll();
     await authClient.signOut();
-    router.push("/sign-in");
-    router.refresh();
+    loadPage("/sign-in");
   };
   const signOut = () => {
     if (uploads.isBusy()) setAsking(true);
