@@ -33,11 +33,11 @@ flowchart TD
     J --> K
     K --> L["Weeks later: the track turns up online"]
     L --> M["Artist drops the leaked file on Find the leak"]
-    M --> N["Background check: whole mark, short marks, speed search"]
+    M --> N["Check in the worker: whole mark, short marks, speed search"]
     N --> O{"A pattern equals a stored mark of this workspace?"}
     O -- "yes" --> P["Result: whose copy, which track, first downloaded when"]
     O -- "no" --> Q["Result: no mark of this workspace found"]
-    P --> R["Leaked file deleted, result kept in memory for 1 hour"]
+    P --> R["Leaked file deleted, result kept in the job queue for 1 hour"]
     Q --> R
 ```
 
@@ -121,13 +121,17 @@ What happens when the artist drops a leaked file on `/leaks`.
 ```mermaid
 flowchart TD
     A["Artist drops a file on /leaks"] --> B["PUT /api/leaks: same origin, signed-in member"]
-    B --> C{"Marks on, under 300 MB, no other check in this workspace, under 10 per hour, disk room?"}
+    B --> C{"Marks on, under 300 MB, no open check in this workspace, under 10 this hour, disk room?"}
     C -- "no" --> R["Refused with a reason"]
-    C -- "yes" --> D["Save to a work file; first bytes must be WAV, MP3, FLAC or OGG"]
+    C -- "yes" --> D["Save to UPLOADS_DIR/.marked/leaks, named after the check; first bytes must be WAV, MP3, FLAC or OGG"]
     D -- "not audio" --> R
-    D --> E["Answer 202 at once; the page asks again every 2 s"]
-    D --> F["Wait for the one leak-check slot"]
-    F --> G{"Workspace has a marking key?"}
+    D --> Q["Queue a leaks.check job: one open per workspace"]
+    Q -- "another web process queued one first" --> R
+    Q --> E["Answer 202 at once; the page asks about this check every 2 s"]
+    Q --> F["The worker takes the job, one check at a time"]
+    F --> W{"Waited over 20 min?"}
+    W -- "yes" --> BU["Busy, no search"]
+    W -- "no" --> G{"Workspace has a marking key?"}
     G -- "no" --> N["No match"]
     G -- "yes" --> S1["1: whole-track mark, normal speed"]
     S1 -- "no match" --> S2["2: short marks, at each place a stored mark plan fits"]
@@ -136,44 +140,65 @@ flowchart TD
     S1 -- "match" --> M["Compare with stored marks of this workspace"]
     S2 -- "match" --> M
     S3 -- "match" --> M
-    M --> H["Result held in memory for 1 hour"]
+    M --> H["Answer stored as the job's output, deleted after 1 hour"]
     N --> H
+    BU --> H
     H --> Z["Uploaded file deleted, whatever happened"]
 ```
 
 ### Step by step
 
 1. **Upload.** `src/app/(app)/leaks/leak-finder.tsx` sends the file with `PUT /api/leaks`. The route (`src/app/api/leaks/route.ts`) accepts only requests whose `Origin` is the app's own, from a signed-in member.
-2. **Start.** `startLeakCheck` in `src/server/services/leak-checks.ts` refuses when marks are off, the file is over 300 MB, a check is already running for the workspace, the workspace has used its 10 checks this hour, or the disk has no room. The file must start like WAV, MP3, FLAC or OGG (`sniffLeakFormat`).
-3. **Background.** The search runs as a promise inside the web process, not as a pg-boss job. The route answers `202` straight away and the page polls `GET /api/leaks` every 2 seconds.
-4. **Three searches**, quickest first, stopping at the first that names someone (`search`):
+2. **Start.** `startLeakCheck` in `src/server/services/leak-checks.ts` refuses when marks are off, the file is over 300 MB, the workspace has a check waiting or running, it has started 10 checks in the last hour, or the disk has no room. The file must start like WAV, MP3, FLAC or OGG (`sniffLeakFormat`). The limits are read from the job queue, so they hold for every web process and survive a restart.
+3. **Queue.** The file is saved as `UPLOADS_DIR/.marked/leaks/<check id>` (`src/server/storage/leak-files.ts`), in the uploads volume that the web app and the worker share, and the web app sends a `leaks.check` pg-boss job with the same id (`src/server/jobs/leak-checks.ts`). The job holds the workspace and the file's name, nothing else. The queue's `exclusive` policy, keyed by workspace, keeps one check waiting or running per workspace even when two web processes start one at the same moment. The route answers `202` straight away and the page asks `GET /api/leaks?check=<id>` every 2 seconds.
+4. **Worker.** The worker takes one check at a time (`registerLeakCheckJobs` in `src/server/jobs/index.ts`), so a check's minute of CPU is never spent in the process that serves pages. A check that waited more than 20 minutes ends as "busy" without a search, since the page already said so.
+5. **Three searches**, quickest first, stopping at the first that names someone (`search`):
    1. The whole-track mark at normal speed. Finds copies from before short marks in seconds.
    2. Short marks. `findShortMarks` lines up the leaked file's loudness outline with every stored mark plan of the workspace (`src/server/domain/leaks/alignment.ts`), tries the best 4 places, cuts the windows at each, and reads them. A changed speed is undone by reading at the original rate.
    3. The whole-track mark with `--detect-speed`, about three times slower than the first.
-5. **Match.** audiowmark prints random patterns even for a clean file, so a pattern counts only when it equals a stored mark. Scores are ignored on purpose (`marksFrom` in `src/server/domain/leaks/marking.ts`). Short marks count only on the track whose plan found them (`findShortMarkMatches`).
-6. **Result.** Track, version, the contact's name (or the name saved when the campaign was sent), whether it came from a catalog, and when it was first downloaded. Kept in memory for one hour after the check ends.
-7. **Clean-up.** The uploaded file is deleted when the check ends, whether it found something, found nothing or failed.
+6. **Match.** audiowmark prints random patterns even for a clean file, so a pattern counts only when it equals a stored mark. Scores are ignored on purpose (`marksFrom` in `src/server/domain/leaks/marking.ts`). Short marks count only on the track whose plan found them (`findShortMarkMatches`).
+7. **Result.** Track, version, the contact's name (or the name saved when the campaign was sent), whether it came from a catalog, and when it was first downloaded. The worker returns it, and pg-boss keeps it as the job's output. Every way a check ends is an answer, so the queue never stores an error.
+8. **Clean-up.** The worker deletes the uploaded file when the check ends, whether it found something, found nothing or failed.
+
+### When a check is lost
+
+A restart or deploy of the web app loses nothing: the check is in the queue, and any web process answers for it. The worker can still stop halfway (a deploy, a crash). `checkOfJob` in `src/server/domain/leaks/checks.ts` turns what the queue holds into what the page shows, so the page never waits forever:
+
+| The queue holds                                                    | The page shows                                     |
+| ------------------------------------------------------------------ | -------------------------------------------------- |
+| A job waiting for less than 20 minutes, or running with a heartbeat in the last 90 s | Looking for a mark                  |
+| A job waiting for more than 20 minutes                             | Busy: other checks are still running                |
+| A running job silent for 90 s, or running for over 40 minutes      | Interrupted: drop the file in again                 |
+| A job pg-boss failed (heartbeat lost, time ran out) or cancelled   | Interrupted                                        |
+| No job with that id in this workspace                              | Interrupted                                        |
+
+pg-boss's own monitor fails a job whose worker stopped sending heartbeats (every 15 s, `heartbeatSeconds: 30`), and no check is tried twice (`retryLimit: 0`). A job that can never end by itself does not keep the workspace's one place: the next start settles it with the answer its page was shown and deletes its file.
 
 ```mermaid
 sequenceDiagram
     participant Page as Leaks page
-    participant API as /api/leaks
-    participant Check as leak-checks.ts
+    participant API as /api/leaks (web)
+    participant Queue as pg-boss (Postgres)
+    participant Worker as Worker
     participant Tool as audiowmark
     participant DB as Postgres
     Page->>API: PUT the file
-    API->>Check: startLeakCheck
+    API->>API: save to .marked/leaks/<id>
+    API->>Queue: send leaks.check (id, one per workspace)
     API-->>Page: 202, checking
     par search
-        Check->>DB: read the marking key
-        Check->>Tool: whole mark, short marks, then speed search
-        Tool-->>Check: patterns
-        Check->>DB: find stored marks in this workspace
-        Check->>Check: keep the result in memory, delete the file
+        Queue->>Worker: the job
+        Worker->>DB: read the marking key
+        Worker->>Tool: whole mark, short marks, then speed search
+        Tool-->>Worker: patterns
+        Worker->>DB: find stored marks in this workspace
+        Worker->>Queue: answer as the job's output
+        Worker->>Worker: delete the file
     and poll
         loop every 2 s
-            Page->>API: GET
-            API-->>Page: checking or done
+            Page->>API: GET ?check=<id>
+            API->>Queue: find the job of this workspace
+            API-->>Page: checking, done, failed or interrupted
         end
     end
 ```
@@ -237,16 +262,16 @@ Defined in `src/server/db/schema/listening.ts`.
 
 Both are started as separate processes, with no shell, a minimal environment (none of the app's secrets) and lower priority than the web app (`src/server/audio/programs.ts`). Mark strength is 6, below audiowmark's default of 10, measured as the quietest that still survives MP3 128 (`MARK_STRENGTH`).
 
-The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark` stage and copies it (with libzita-resampler) into the `marking` stage, which installs LAME with `apk add lame`. The **web** image is built on `marking`, so marking and leak checks run in the web process. The **worker** image ships LAME only, for streaming copies. Licences are in `THIRD_PARTY.md`.
+The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark` stage and copies it (with libzita-resampler) into the `marking` stage, which installs LAME with `apk add lame`. Both images are built on `marking`: the **web** image marks downloads, and the **worker** image looks for marks in leaked files and makes the streaming copies with LAME. Licences are in `THIRD_PARTY.md`.
 
 ### Pacing
 
 | Work        | At once      | Wait limit | Other limits                                        |
 | ----------- | ------------ | ---------- | --------------------------------------------------- |
 | Marked copy | 1 per server | 60 s       | Dropbox fetch: 120 s, 1 GB                          |
-| Leak check  | 1 per server | 20 min     | 1 running and 10 per hour per workspace, 300 MB file |
+| Leak check  | 1 per worker | 20 min     | 1 waiting or running and 10 per hour per workspace, 300 MB file, 40 min per check |
 
-A leak check that waits too long ends as "busy". Program timeouts are 60 s for marking and 10 min for searching.
+A leak check that waits too long ends as "busy". Program timeouts are 60 s for marking and 10 min for searching. The leak check limits are read from the job queue, not from a process's memory, so they hold across web processes and restarts.
 
 ### Clean-up of old copies
 
@@ -257,6 +282,11 @@ Copies live in `<UPLOADS_DIR>/.marked`, on the same disk as uploads (`src/server
 - All copies together stay under 2 GB, and 500 MB of the disk is kept free. To make room, the oldest copies not used in the last 10 minutes go first.
 
 `startMarkedCopyCleanUp` runs at start-up and then every hour, from `src/instrumentation-node.ts`.
+
+Leak checks have their own sweep, the `leaks.sweep` job in the worker, at its start and then every minute (`purgeLeakChecks` and `removeLeftoverLeakFiles` in `src/server/services/leak-checks.ts`):
+
+- A check's job, with its result, is deleted an hour after the check ended. The page stops showing it at that hour too. pg-boss's own `deleteAfterSeconds` is only a backstop, since its maintenance runs once a day.
+- A file in `.marked/leaks` is deleted when its check has ended, or when it has no check and has not been written to for an hour (an upload may take that long). A file whose check waits or runs stays.
 
 ### Formats that can be marked
 
@@ -273,7 +303,7 @@ Uploads are always WAV or MP3. Other formats only come from Dropbox links.
 ## Privacy and security
 
 - **No audio URLs, tokens or marks in logs.** `MarkingError` and `ProgramError` carry only a reason (`timeout`, `stopped`, `failed`), never paths, keys or marks. The logger also redacts tokens and query strings (`src/lib/logger.ts`).
-- **Leak results name people, so they are not stored.** They live in memory for one hour and are lost on restart. The uploaded file is always deleted.
+- **Leak results name people, so they are kept for one hour only.** They are the output of the check's job in pg-boss's table, which the worker's sweep deletes an hour after the check ended (pg-boss keeps no archive). The job's data holds only the workspace and the file's name. LinkTrack never stores an error in a job: a check that fails ends with a reason such as `unreadable`, and pg-boss's own note on a job it failed says only why (a lost heartbeat, a timeout). The uploaded file is always deleted, by the worker after the check, or by the sweep when a worker or web process stopped halfway.
 - **One workspace only.** Every lookup is scoped by `workspaceId`, and each workspace has its own key, so another workspace can neither read its marks nor match them. An integration test checks that another workspace learns nothing.
 - **Recipients are told.** The listening page says the download is marked, beside the button and in its privacy notice, only when it really is.
 
@@ -282,7 +312,8 @@ Uploads are always WAV or MP3. Other formats only come from Dropbox links.
 | Command                                 | What it checks                                                                 |
 | --------------------------------------- | ------------------------------------------------------------------------------ |
 | `pnpm test`                             | Pure rules: formats, short marks, windows, alignment, WAV handling, clean-up   |
-| `pnpm test:integration`                 | The flows against Postgres with a fake marking tool (`tests/support/fake-marking.ts`): `marked-downloads.int.test.ts`, `leak-checks.int.test.ts`, `listening-media.int.test.ts` |
+| `pnpm test:integration`                 | The flows against Postgres with a fake marking tool (`tests/support/fake-marking.ts`): `marked-downloads.int.test.ts`, `leak-checks.int.test.ts` (with a real pg-boss queue, two web clients and a worker: limits across processes, restarts, interrupted checks, clean-up), `listening-media.int.test.ts` |
+| `pnpm test:e2e`                         | `leak-finder.spec.ts`, with stand-in programs and a worker that runs only the leak jobs (`tests/e2e/support/leak-worker.ts`, started by global setup) |
 | `docker build --target marks-check .`   | Marks, converts, cuts and reads back real files with the real audiowmark and LAME, in the image that ships them (`tests/marks/`). CI runs it on every PR |
 | `pnpm test:marks`                       | The same on your machine; fails when the two programs are not on the `PATH`    |
 
@@ -294,7 +325,11 @@ Uploads are always WAV or MP3. Other formats only come from Dropbox links.
 | `src/server/domain/leaks/windows.ts`                   | Where the short-mark windows go                                        |
 | `src/server/domain/leaks/alignment.ts`                 | Lining up a leaked file with a master by loudness                      |
 | `src/server/services/marked-downloads.ts`              | `prepareDownload`: the marked-or-not-sent decision, copy making, pacing |
-| `src/server/services/leak-checks.ts`                   | Leak check start, limits, the three searches, results in memory        |
+| `src/server/services/leak-checks.ts`                   | Leak check start and limits (web), the three searches and the clean-up (worker) |
+| `src/server/domain/leaks/checks.ts`                    | What the page is told for a job in the queue; limits and times         |
+| `src/server/jobs/leak-checks.ts`                       | The `leaks.check` and `leaks.sweep` queues, job data, the job runner   |
+| `src/server/jobs/client.ts`                            | The web app's client of the job queue                                  |
+| `src/server/storage/leak-files.ts`                     | Files dropped on Find the leak, named after their check                |
 | `src/server/services/marked-copies-clean-up.ts`        | Hourly clean-up of copies, work files and key folders                  |
 | `src/server/storage/marked-copies.ts`                  | Copy store: names, disk cap, free-space reserve, age limits            |
 | `src/server/repositories/download-marks.ts`            | Marks, keys, mark plans and matching, all scoped to a workspace        |
@@ -307,6 +342,6 @@ Uploads are always WAV or MP3. Other formats only come from Dropbox links.
 | `src/server/services/listening-media.ts`               | Serving the file behind a signed grant, the retry answer               |
 | `src/app/l/[token]/download/`, `src/app/c/[token]/download/` | Download routes and retry pages                                  |
 | `src/app/(app)/leaks/`                                 | Find the leak page and upload form                                     |
-| `src/app/api/leaks/route.ts`                           | Start a check (`PUT`) and read the latest (`GET`)                      |
+| `src/app/api/leaks/route.ts`                           | Start a check (`PUT`), read one (`GET ?check=<id>`) or the latest (`GET`) |
 | `src/server/db/schema/listening.ts`                    | `download_mark`, `mark_plan`, `watermark_key`                          |
-| `Dockerfile` (`audiowmark`, `marking`, `marks-check`)  | Building and shipping the programs, and the real-program check         |
+| `Dockerfile` (`audiowmark`, `marking`, `marks-check`, `web`, `worker`) | Building and shipping the programs in both images, and the real-program check |

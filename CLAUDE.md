@@ -110,6 +110,7 @@ pnpm typecheck                                 # next typegen + tsc --noEmit
 pnpm test                                      # Vitest unit tests
 pnpm test:integration                          # Vitest against Postgres; recreates the linktrack_test database each run
 pnpm test:e2e                                  # Playwright; recreates the linktrack_e2e and linktrack_mail_e2e databases each run
+                                               # (global setup also starts a worker that runs only the leak check jobs)
                                                # (a second instance on E2E_PORT+1 has the mailer on Mailpit, for account emails)
 docker build --target marks-check .            # check marked downloads with the real audiowmark and LAME, in the image that ships them
 pnpm test:marks                                # same check on this machine; fails when the two programs are not on the PATH
