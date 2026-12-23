@@ -79,7 +79,7 @@ You are welcome to use an assistant such as Claude Code, Cursor, Codex or Copilo
 - **Run the checks** in [`CLAUDE.md` §7](CLAUDE.md#7-testing-and-definition-of-done) before you open a PR, and report honestly what you did not run.
 - **Issue first,** then one branch and one pull request per issue, using the PR template.
 
-For Claude Code users, the repository's `.claude/settings.json` already turns off AI attribution and blocks force-pushes, `git commit --no-verify`, reading `.env` files and changing your git identity. Other tools do not read this file, so check their settings yourself.
+For Claude Code users, the repository's `.claude/settings.json` already turns off AI attribution and blocks force-pushes, `git commit --no-verify`, reading `.env`, `.env.local`, `.env.*.local` and `.env.production` and changing your git identity. Other tools do not read this file, so check their settings yourself.
 
 ## Database changes
 
@@ -101,7 +101,7 @@ New dependencies need a reason in the PR description. Prefer well-maintained, pe
 
 ## Releases
 
-- Every change adds a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md), in the same pull request.
+- Every user-visible change adds a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md), in the same pull request.
 - The maintainer cuts a release: the `Unreleased` section becomes the new version with its date, and the commit gets a tag such as `v1.2.0`.
 - Versions follow [Semantic Versioning](https://semver.org): a change that whoever runs a copy, linktrack.app included, must act on (a breaking change) raises the first number, a new feature the second, a fix the third.
 - Each release on GitHub carries the changelog section as its notes.

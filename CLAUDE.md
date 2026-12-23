@@ -140,7 +140,7 @@ pnpm licence:keygen --out <folder>             # maintainer only: make the licen
 pnpm licence:sign --key <file> --licensee <name> --host <host> [--max-accounts N] [--expires YYYY-MM-DD]  # print a licence for LINKTRACK_LICENCE (ADR 0005); neither reads .env
 ```
 
-**Maintainer only:** the `sudo ./scripts/server/*` commands, `pnpm admin:grant`, `pnpm licence:keygen` and `pnpm licence:sign` run against linktrack.app's server or the maintainer's keys. Contributors and their assistants do not run them; the `tests/server/*` checks are safe to run anywhere.
+**Maintainer only on linktrack.app:** the `sudo ./scripts/server/*` commands and `pnpm licence:keygen` / `pnpm licence:sign` work on linktrack.app's server or the maintainer's keys, so contributors and their assistants do not run them. `pnpm admin:grant` is fine on your own development database; on linktrack.app only the maintainer runs it. The `tests/server/*` checks are safe to run anywhere.
 
 There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.
 
@@ -205,7 +205,7 @@ Refs #<issue>
 
 **PRs** use the template in `.github/pull_request_template.md`: summary, why, screenshots for UI, test notes, migration notes, checklist. Squash-merge into `main` with a Conventional Commit title.
 
-**Releases** (maintainer only) use SemVer (`vX.Y.Z` tags) and keep `CHANGELOG.md` in [Keep a Changelog](https://keepachangelog.com/) format. Update the `Unreleased` section in the same PR as the change.
+**Releases** are cut by the maintainer only. They use SemVer (`vX.Y.Z` tags) and keep `CHANGELOG.md` in [Keep a Changelog](https://keepachangelog.com/) format. Update the `Unreleased` section in the same PR as the change.
 
 ## 9. Open-source hygiene
 
