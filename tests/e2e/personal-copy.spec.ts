@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 const PERSONAL_COPY_MESSAGE =
-  "This is a personal copy of LinkTrack and has room for one account. For a team, use linktrack.app.";
+  "This LinkTrack server has room for one account, and it is taken. To get your own account, sign up at linktrack.app.";
 
 test("the first visitor signs up and gets everything in Basic", async ({ page }) => {
   await page.goto("/sign-up");
@@ -19,7 +19,7 @@ test("the first visitor signs up and gets everything in Basic", async ({ page })
   await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
   await page.goto("/settings/look");
   await expect(
-    page.getByText("This is a personal copy of LinkTrack, so saving it for the people you send to"),
+    page.getByText("On your own server, your listeners see the LinkTrack look."),
   ).toBeVisible();
 });
 

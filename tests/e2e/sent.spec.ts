@@ -225,7 +225,9 @@ test("Sent shows the last campaign with one press, and shows every campaign with
   await shortcut.click();
   await expect(page).toHaveURL(/\/sent\?campaign=[0-9a-f-]{36}&result=played$/);
   await expect(page.getByRole("button", { name: "Filter, 2 on" })).toBeVisible();
-  await expect(shortcut).toHaveAccessibleName(/Shown\. Press to show every campaign\./);
+  await expect(shortcut).toHaveAccessibleName(
+    /Only this campaign is shown\. Press to show every campaign\./,
+  );
   await expect(page.getByRole("article")).toHaveCount(1);
   const folder = process.env.E2E_SHOTS;
   if (folder) await page.screenshot({ path: `${folder}/sent-last-campaign-phone.png` });

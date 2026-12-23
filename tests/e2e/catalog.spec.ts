@@ -306,7 +306,7 @@ test("a listening page leads to the person's own catalog", async ({ page, browse
   await recipient.close();
 });
 
-test("an artist on Basic can try the catalog, and saving says it is part of Pro", async ({
+test("an artist on Basic can try the catalog, and saving says it is available on Pro", async ({
   page,
 }) => {
   const { workspaceId } = await newArtist(page);
@@ -315,7 +315,7 @@ test("an artist on Basic can try the catalog, and saving says it is part of Pro"
     page.getByRole("group", { name: "Preview of your catalog page" }).getByText("Harbour Lights"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Save catalog" }).click();
-  await expect(page.getByRole("heading", { name: "This is part of Pro" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Available on Pro" })).toBeVisible();
   expect(await query(`select 1 from catalog_track where workspace_id = $1`, [workspaceId])).toEqual(
     [],
   );
