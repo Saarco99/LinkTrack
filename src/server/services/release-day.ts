@@ -14,6 +14,7 @@ import {
   findSupporters,
   findThanksCampaign,
   getReleaseDay,
+  holdThanksForRelease,
   listReleaseCandidates,
   markReleased,
   storeReleaseDay,
@@ -106,7 +107,11 @@ export async function saveReleaseDay(
   return db().transaction(async (tx): Promise<SaveReleaseDayResult> => {
     const stored = await storeReleaseDay(tx, workspaceId, trackId, input, now);
     if (!stored.ok) return { ok: false };
-    if (!stored.out) return { ok: true, out: false, thanksCampaignId: null };
+    if (!stored.out) {
+      // The date moved ahead of a track that was out: its thank-you waits too.
+      await holdThanksForRelease(tx, workspaceId, trackId, actorUserId);
+      return { ok: true, out: false, thanksCampaignId: null };
+    }
     const thanksCampaignId = await prepareThanks(
       tx,
       workspaceId,
@@ -118,9 +123,24 @@ export async function saveReleaseDay(
   });
 }
 
-/** "Not out yet": the private pages come back; nothing is deleted. */
-export async function undoReleaseDay(workspaceId: string, trackId: string): Promise<boolean> {
-  return clearReleaseDay(workspaceId, trackId);
+/**
+ * "Not out yet": the private pages come back; nothing is deleted. The
+ * thank-you draft stays with its edits, but a message telling people the
+ * track is out must not go while it is not: any approved and not yet sent
+ * goes back to draft, for a new approval once the track is out again.
+ */
+export async function undoReleaseDay(
+  workspaceId: string,
+  trackId: string,
+  actorUserId: string,
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    const cleared = await clearReleaseDay(workspaceId, trackId, tx);
+    if (cleared) {
+      await holdThanksForRelease(tx, workspaceId, trackId, actorUserId);
+    }
+    return cleared;
+  });
 }
 
 /**

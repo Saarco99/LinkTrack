@@ -5,10 +5,9 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { useHydrated } from "@/components/use-hydrated";
-import { idleFormState } from "@/lib/form";
-import { LEGAL_BODY_MAX, type LegalPageSlug } from "@/server/domain/legal-pages";
-import { saveLegalPageAction, type LegalFormState } from "../actions";
+import { idleFormState, type FormAction } from "@/lib/form";
+import { LEGAL_BODY_MAX } from "@/server/domain/legal-pages";
+import type { LegalFormState } from "../actions";
 
 const KNOWN_ERRORS = ["empty", "too_long", "unfinished"] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
@@ -17,19 +16,22 @@ function isKnown(code: string): code is KnownError {
   return (KNOWN_ERRORS as readonly string[]).includes(code);
 }
 
-export function LegalForm({ slug, body }: { slug: LegalPageSlug; body: string }) {
+export function LegalForm({
+  action,
+  body,
+}: {
+  /** saveLegalPageAction bound to the page's slug (see FormAction). */
+  action: FormAction<LegalFormState>;
+  body: string;
+}) {
   const t = useTranslations("admin.legal");
   const [state, formAction, pending] = useActionState<LegalFormState, FormData>(
-    saveLegalPageAction.bind(null, slug),
+    action,
     idleFormState,
   );
   const failed = state.status === "error" ? state : null;
   const code = failed?.fieldErrors.body ?? failed?.formError ?? null;
   const message = code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : null;
-  // The text box waits for React on its own (see Textarea). Until React takes
-  // over, a press would send the form without showing the result.
-  const ready = useHydrated();
-
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
       <TextareaField
@@ -43,16 +45,10 @@ export function LegalForm({ slug, body }: { slug: LegalPageSlug; body: string })
       />
       <FormError message={message} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button
-          type="submit"
-          name="intent"
-          value="draft"
-          variant="outline"
-          disabled={pending || !ready}
-        >
+        <Button type="submit" name="intent" value="draft" variant="outline" disabled={pending}>
           {t("saveDraft")}
         </Button>
-        <Button type="submit" name="intent" value="publish" disabled={pending || !ready}>
+        <Button type="submit" name="intent" value="publish" disabled={pending}>
           {t("publish")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">

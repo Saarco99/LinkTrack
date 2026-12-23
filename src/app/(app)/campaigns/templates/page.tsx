@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { requireMember } from "@/server/auth/session";
 import { listMessageTemplates } from "@/server/repositories/message-templates";
+import { deleteTemplateAction } from "./actions";
 import { TemplateRow } from "./template-row";
 
 export default async function TemplatesPage({ searchParams }: PageProps<"/campaigns/templates">) {
@@ -53,6 +54,7 @@ async function Templates({
             <TemplateRow
               key={template.id}
               id={template.id}
+              deleteAction={deleteTemplateAction.bind(null, template.id)}
               name={template.name}
               subject={template.subject}
               isDefault={template.isDefault}

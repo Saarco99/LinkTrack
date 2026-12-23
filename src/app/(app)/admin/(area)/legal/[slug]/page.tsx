@@ -6,6 +6,7 @@ import { requireAdmin } from "@/server/auth/admin";
 import { LEGAL_PAGE_SLUGS } from "@/server/domain/legal-pages";
 import { LEGAL_TEMPLATES } from "@/server/legal/templates";
 import { getLegalPage } from "@/server/repositories/legal-pages";
+import { saveLegalPageAction } from "../actions";
 import { LegalForm } from "./legal-form";
 
 export const instant = false;
@@ -44,7 +45,10 @@ export default async function AdminLegalEditorPage({ params }: PageProps<"/admin
         <p className="text-sm text-muted-foreground">{t(`unpublished.${slug.data}`)}</p>
       )}
       {page ? null : <p className="max-w-prose text-sm">{t("template")}</p>}
-      <LegalForm slug={slug.data} body={page?.body ?? LEGAL_TEMPLATES[slug.data]} />
+      <LegalForm
+        action={saveLegalPageAction.bind(null, slug.data)}
+        body={page?.body ?? LEGAL_TEMPLATES[slug.data]}
+      />
     </section>
   );
 }

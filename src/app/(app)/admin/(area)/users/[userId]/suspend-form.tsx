@@ -5,8 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { idleFormState } from "@/lib/form";
-import { suspendUserAction } from "../actions";
+import { idleFormState, type FormAction } from "@/lib/form";
 
 const KNOWN_ERRORS = [
   "reason_required",
@@ -21,12 +20,10 @@ function isKnown(code: string): code is KnownError {
   return (KNOWN_ERRORS as readonly string[]).includes(code);
 }
 
-export function SuspendForm({ userId }: { userId: string }) {
+/** `action` is suspendUserAction bound to the user (see FormAction). */
+export function SuspendForm({ action }: { action: FormAction }) {
   const t = useTranslations("admin.user");
-  const [state, formAction, pending] = useActionState(
-    suspendUserAction.bind(null, userId),
-    idleFormState,
-  );
+  const [state, formAction, pending] = useActionState(action, idleFormState);
   const failed = state.status === "error" ? state : null;
   const code = failed?.fieldErrors.reason ?? failed?.formError ?? null;
   const message = code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : null;

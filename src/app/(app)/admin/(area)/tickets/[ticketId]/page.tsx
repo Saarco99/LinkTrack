@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/server/auth/admin";
 import { getTicket } from "@/server/repositories/support-tickets";
 import { TicketStatusBadge } from "@/components/ticket-status-badge";
+import { updateTicketAction } from "../actions";
 import { TicketForm } from "./ticket-form";
 
 export const instant = false;
@@ -64,7 +65,11 @@ export default async function AdminTicketPage({ params }: PageProps<"/admin/tick
         <p className="text-sm break-words whitespace-pre-wrap">{ticket.message}</p>
       </div>
       <div className="pixel-box border bg-card p-4">
-        <TicketForm ticketId={ticket.id} reply={ticket.reply} status={ticket.status} />
+        <TicketForm
+          action={updateTicketAction.bind(null, ticket.id)}
+          reply={ticket.reply}
+          status={ticket.status}
+        />
       </div>
     </section>
   );

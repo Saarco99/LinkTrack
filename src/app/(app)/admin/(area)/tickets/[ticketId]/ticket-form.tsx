@@ -5,13 +5,12 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { idleFormState } from "@/lib/form";
+import { idleFormState, type FormAction } from "@/lib/form";
 import {
   TICKET_REPLY_MAX,
   TICKET_STATUSES,
   type TicketStatus,
 } from "@/server/domain/support-tickets";
-import { updateTicketAction } from "../actions";
 
 const KNOWN_ERRORS = ["reply_required", "too_long", "status", "not_found"] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
@@ -21,20 +20,18 @@ function isKnown(code: string): code is KnownError {
 }
 
 export function TicketForm({
-  ticketId,
+  action,
   reply,
   status,
 }: {
-  ticketId: string;
+  /** updateTicketAction bound to the ticket (see FormAction). */
+  action: FormAction;
   reply: string | null;
   status: TicketStatus;
 }) {
   const t = useTranslations("admin.tickets");
   const statusLabel = useTranslations("tickets.status");
-  const [state, formAction, pending] = useActionState(
-    updateTicketAction.bind(null, ticketId),
-    idleFormState,
-  );
+  const [state, formAction, pending] = useActionState(action, idleFormState);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
     code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : undefined;

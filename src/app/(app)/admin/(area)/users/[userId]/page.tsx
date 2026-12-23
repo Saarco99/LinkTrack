@@ -13,7 +13,7 @@ import { servedBytesFor } from "@/server/repositories/traffic";
 import { getUserForAdminWithPlan } from "@/server/services/admin-users";
 import { planNames } from "@/server/services/plan-names";
 import { PlanBadges } from "../../plan-badges";
-import { signOutEverywhereAction, unsuspendUserAction } from "../actions";
+import { signOutEverywhereAction, suspendUserAction, unsuspendUserAction } from "../actions";
 import { isPersonalCopy } from "@/server/services/licence";
 import { PlanSection } from "./plan-section";
 import { SuspendForm } from "./suspend-form";
@@ -132,7 +132,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
         <div className="flex flex-col gap-3">
           <h3 className="font-pixel text-base">{t("suspendHeading")}</h3>
           <p className="text-sm text-muted-foreground">{t("suspendExplain")}</p>
-          <SuspendForm userId={target.id} />
+          <SuspendForm action={suspendUserAction.bind(null, target.id)} />
         </div>
       )}
 
