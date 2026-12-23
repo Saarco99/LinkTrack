@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import * as OTPAuth from "otpauth";
 
 // One story, in order: the first artist signs up, the instance closes, 2FA is
@@ -75,6 +75,27 @@ test("a wrong password is refused", async ({ page }) => {
   await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(alertWith(page, "Email or password is incorrect.")).toBeVisible();
+});
+
+test("a sign-in pressed before the page is ready waits for it and keeps the password private", async ({
+  page,
+}) => {
+  // Hold the page's scripts until after the press, so React is not running yet.
+  const held: Route[] = [];
+  await page.route("**/_next/static/**/*.js", (route) => {
+    held.push(route);
+  });
+  await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Email").fill(artist.email);
+  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  expect(held.length).toBeGreaterThan(0);
+  expect(page.url()).not.toContain("password");
+
+  await page.unroute("**/_next/static/**/*.js");
+  await Promise.all(held.map((route) => route.continue()));
+  await expect(alertWith(page, "Email or password is incorrect.")).toBeVisible();
+  expect(page.url()).toMatch(/\/sign-in$/);
 });
 
 test("the artist turns on two-factor authentication", async ({ page }) => {

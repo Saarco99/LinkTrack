@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **Clearer words across the app.** Lines that read like a mistake now say plainly what happens. The look designer said "Saving it for the people you send to is part of Pro"; it now says "Try any look here. Your listeners see it on Pro." Words like instance, workspace and personal copy are gone from the artist's screens, and "This is part of Pro" notes now say "Available on Pro".
+- **Forms pressed before the page is ready no longer lose the press.** Sign in, sign up, forgot password, new password, the two-step code, two-step settings, Add to list, Fill from SoundCloud and a message's own text sent a plain request to the page when pressed before it had loaded: nothing happened, and what was typed (a password too) ended up in the address. They now wait for the page and send it then; Add to list posts it to the server. A unit test checks that every form with its own submit handler also has an action.
 
 ## [1.2.1] - 2026-12-23
 
