@@ -86,6 +86,16 @@ test("a sign-in pressed before the page is ready waits for it and keeps the pass
   await page.route("**/_next/static/**/*.js", (route) =>
     holding ? void held.push(route) : route.continue(),
   );
+  // Answered here: one more real sign-in would pass the per-minute limit the
+  // tests below need.
+  const sent: string[] = [];
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    sent.push(route.request().postData() ?? "");
+    return route.fulfill({
+      status: 401,
+      json: { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" },
+    });
+  });
   await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Email").fill(artist.email);
   await page.getByLabel("Password").fill("not-the-password");
@@ -96,6 +106,8 @@ test("a sign-in pressed before the page is ready waits for it and keeps the pass
   holding = false;
   await Promise.all(held.map((route) => route.continue()));
   await expect(alertWith(page, "Email or password is incorrect.")).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain(artist.email);
   expect(page.url()).toMatch(/\/sign-in$/);
 });
 
