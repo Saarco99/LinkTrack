@@ -494,6 +494,30 @@ much is used, and an upload that would go past it is refused. To change it, set
 then run `sudo ./scripts/server/update.sh`. Check the server's free disk space with
 `df -h /` before raising it.
 
+### Launch video
+
+The home page can show a short launch video. The file is not in the
+repository, so the home page shows no video until you add one:
+
+1. Copy the MP4 to the server, then into the uploads volume. The copy keeps
+   the file's permissions, so make it readable first:
+
+   ```bash
+   chmod 644 ~/linktrack-launch.mp4
+   cd ~/LinkTrack
+   C="sudo docker compose -f docker-compose.yml -f deploy/docker-compose.server.yml"
+   $C exec web mkdir -p /app/data/uploads/site
+   $C cp ~/linktrack-launch.mp4 web:/app/data/uploads/site/linktrack-launch.mp4
+   ```
+
+2. Add `LAUNCH_VIDEO_PATH=/app/data/uploads/site/linktrack-launch.mp4` to `.env`,
+   then run `sudo ./scripts/server/update.sh`.
+
+The video then plays from your own server, at `/launch/video`. Keep it small
+(4 MB or less, H.264 MP4). To swap it, copy the new file over the old one; the
+page picks it up within a minute. If the file is missing or can't be read, the
+home page shows no video. Backups include it, like every upload.
+
 ### Marked downloads and finding a leak
 
 Each WAV or MP3 that someone downloads from a listening page carries an
