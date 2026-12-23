@@ -111,10 +111,15 @@ function formTags(source: string): string[] {
 /**
  * Before the page is ready there is no onSubmit yet, so a form without an
  * action sends a plain GET to the page: nothing is saved, nothing is said,
- * and what was typed (a password too) ends up in the address.
+ * and what was typed (a password too) ends up in the address. A string
+ * action does the same unless the form says method="post"; a function action
+ * becomes a POST, or waits for the page.
  */
 const sentOnlyByHand = (source: string) =>
-  formTags(source).some((tag) => /\sonSubmit=/.test(tag) && !/\saction=/.test(tag));
+  formTags(source).some(
+    (tag) =>
+      /\sonSubmit=/.test(tag) && !/\saction=\{\}/.test(tag) && !/\smethod=["']post["']/i.test(tag),
+  );
 
 describe("forms", () => {
   const root = path.resolve(import.meta.dirname, "../..");
@@ -149,6 +154,10 @@ describe("forms", () => {
     expect(sentOnlyByHand("<form action={send} onSubmit={sendByHand(send)}>")).toBe(false);
     expect(sentOnlyByHand('<form method="post" action={url} onSubmit={check}>')).toBe(false);
     expect(sentOnlyByHand("<form action={save}>")).toBe(false);
+    // A string action without method="post" still sends a GET before the page is ready.
+    expect(sentOnlyByHand('<form action="" onSubmit={send}>')).toBe(true);
+    expect(sentOnlyByHand('<form action="/x" onSubmit={send}>')).toBe(true);
+    expect(sentOnlyByHand('<form action="/x" method="post" onSubmit={send}>')).toBe(false);
   });
 
   it("always have an action next to an onSubmit, so a press before the page is ready works", () => {
