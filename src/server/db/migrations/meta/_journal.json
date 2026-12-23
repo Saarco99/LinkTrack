@@ -365,6 +365,13 @@
       "when": 1797982183066,
       "tag": "0051_release_click_url",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798010491223,
+      "tag": "0052_app_appearance",
+      "breakpoints": true
     }
   ]
 }
