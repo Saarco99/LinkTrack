@@ -82,9 +82,10 @@ test("a sign-in pressed before the page is ready waits for it and keeps the pass
 }) => {
   // Hold the page's scripts until after the press, so React is not running yet.
   const held: Route[] = [];
-  await page.route("**/_next/static/**/*.js", (route) => {
-    held.push(route);
-  });
+  let holding = true;
+  await page.route("**/_next/static/**/*.js", (route) =>
+    holding ? void held.push(route) : route.continue(),
+  );
   await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Email").fill(artist.email);
   await page.getByLabel("Password").fill("not-the-password");
@@ -92,7 +93,7 @@ test("a sign-in pressed before the page is ready waits for it and keeps the pass
   expect(held.length).toBeGreaterThan(0);
   expect(page.url()).not.toContain("password");
 
-  await page.unroute("**/_next/static/**/*.js");
+  holding = false;
   await Promise.all(held.map((route) => route.continue()));
   await expect(alertWith(page, "Email or password is incorrect.")).toBeVisible();
   expect(page.url()).toMatch(/\/sign-in$/);
