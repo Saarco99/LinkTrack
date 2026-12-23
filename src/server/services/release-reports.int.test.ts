@@ -42,7 +42,11 @@ async function markSent(fixture: ListenFixture) {
 const WHOLE = ["play_start", "progress_25", "progress_50", "progress_75", "complete"];
 
 /** One visit that plays each of these tracks (300 s long) for the given time, one after another. */
-async function listen(fixture: ListenFixture, plays: readonly (readonly [string, number])[]) {
+/** Each play is on a track of the release, or on the single track (null). */
+async function listen(
+  fixture: ListenFixture,
+  plays: readonly (readonly [string | null, number])[],
+) {
   const renderedAt = new Date(Date.now() - 60 * MINUTE);
   const sid = signListenSession(fixture.linkId, renderedAt);
   let now = renderedAt.getTime() + 1000;
@@ -62,7 +66,7 @@ async function listen(fixture: ListenFixture, plays: readonly (readonly [string,
         events,
         listenedMs: seconds * 1000,
         heard: [[0, seconds * 1000, 1]],
-        track,
+        ...(track === null ? {} : { track }),
       }),
     ).toBe("recorded");
   }
@@ -246,6 +250,24 @@ describe("a visit that played several tracks", () => {
       "played",
       "played",
     ]);
+    // Each play line names the track of the release that visit played first.
+    const playedTracks = latest
+      .filter((row) => row.type === "played")
+      .map((row) => row.releaseTrackTitle)
+      .sort();
+    expect(playedTracks).toEqual(["Night Drive", "Slow Tide"]);
+    expect(latest.find((row) => row.type === "opened")?.releaseTrackTitle).toBeUndefined();
+  });
+
+  it("leaves the track out on Home when the link sends one track", async () => {
+    const single = await createListenFixture();
+    await markSent(single);
+    await listen(single, [[null, 300]]);
+    const played = (await listLatestActivity(single.workspaceId)).find(
+      (row) => row.type === "played",
+    );
+    expect(played).toMatchObject({ trackTitle: "Night Drive" });
+    expect(played?.releaseTrackTitle).toBeUndefined();
   });
 });
 

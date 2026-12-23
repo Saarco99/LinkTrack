@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -55,6 +56,8 @@ export interface HomeActivity {
   messageId: string;
   contactName: string | null;
   trackTitle: string;
+  /** For a play on a release: the track that visit played first. */
+  releaseTrackTitle?: string;
   type: "opened" | "played" | "soundcloud" | "feedback" | "replied";
   happenedAt: Date;
   /** Made-up activity from the sample data. */
@@ -189,6 +192,9 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
   };
 }
 
+/** The track of a release a listening event happened on. */
+const eventTrack = alias(track, "event_track");
+
 function activityType(event: string): HomeActivity["type"] {
   switch (event) {
     case "page_view":
@@ -213,6 +219,7 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
         contactName: contact.name,
         snapshot: campaignRecipient.displayNameSnapshot,
         trackTitle: subjectTitle,
+        releaseTrackTitle: eventTrack.title,
         isSample: campaign.isSample,
         event: listenEvent.type,
         happenedAt: listenEvent.createdAt,
@@ -257,6 +264,13 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
       )
       .leftJoin(track, trackOfCampaign)
       .leftJoin(release, releaseOfCampaign)
+      .leftJoin(
+        eventTrack,
+        and(
+          eq(eventTrack.workspaceId, listenEvent.workspaceId),
+          eq(eventTrack.id, listenEvent.trackId),
+        ),
+      )
       .leftJoin(
         contact,
         and(
@@ -375,6 +389,9 @@ export async function listLatestActivity(workspaceId: string): Promise<HomeActiv
       messageId: row.messageId,
       contactName: row.contactName ?? row.snapshot,
       trackTitle: row.trackTitle,
+      ...(row.event === "play_start" && row.releaseTrackTitle !== null
+        ? { releaseTrackTitle: row.releaseTrackTitle }
+        : {}),
       isSample: row.isSample,
       type: activityType(row.event),
       happenedAt: row.happenedAt,

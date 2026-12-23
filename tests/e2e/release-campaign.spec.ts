@@ -306,6 +306,13 @@ test("a release campaign, from making the release to its results", async ({
     expect(theo.endsWith('"Last Ferry"')).toBe(true);
   });
 
+  await test.step("Home names the track Theo played, not just the release", async () => {
+    await page.goto("/dashboard");
+    const latest = page.getByRole("region", { name: "Latest activity" });
+    await expect(latest.getByText("played Last Ferry · Night Ferry")).toBeVisible();
+    await expect(latest.getByText("played the track")).toHaveCount(0);
+  });
+
   await test.step("Low Sun comes out: Theo is thanked, and his page shows the store", async () => {
     await page.getByRole("link", { name: "Tracks" }).first().click();
     await page.getByRole("link", { name: "Low Sun" }).click();
