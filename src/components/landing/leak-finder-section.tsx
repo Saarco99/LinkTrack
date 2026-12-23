@@ -45,17 +45,14 @@ export async function LeakFinderSection() {
         </div>
         <ol className="flex flex-col gap-3">
           {STEPS.map((step, index) => (
-            <li key={step} className="flex gap-3">
+            <li key={step} className="flex items-center gap-3">
               <span
                 aria-hidden
                 className="grid size-8 shrink-0 place-items-center bg-signal font-pixel text-signal-foreground"
               >
                 {index + 1}
               </span>
-              <div className="min-w-0">
-                <h3 className="font-pixel text-lg">{t(`steps.${step}.title`)}</h3>
-                <p className="text-sm text-muted-foreground">{t(`steps.${step}.body`)}</p>
-              </div>
+              <h3 className="min-w-0 font-pixel text-lg">{t(`steps.${step}`)}</h3>
             </li>
           ))}
         </ol>

@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
 ### Added
 
 - **How marked downloads work, on one page.** `docs/marked-downloads.md` explains how each download gets its own mark and how Find the leak traces a leaked file, with flow diagrams, the limits, the privacy rules, how to test it and a map of the code.
@@ -12,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **LinkTrack is one website: [linktrack.app](https://linktrack.app).** It is now the only supported way to use LinkTrack, with a free plan and paid plans. The README explains why in a few lines: links made on a personal computer only open there, free web addresses land in spam, and the website handles HTTPS, updates, security patches, backups and key safety for you. The code stays open under the same licence, and anyone may still run a copy for their own use, without support. `docs/DEPLOY.md` is now the maintainer's guide to how linktrack.app is deployed (ADR 0006).
+- **A home page you can take in at a glance.** Each feature card is a title and one short line, and the leak finder keeps its picture with a one-line intro and three step titles. The full detail stays on What it does. The home page can also show a launch video in a phone frame next to the sign-in buttons: it plays only when you press play, starts muted, and comes from the server itself, never from a video site. The video is not in the repository; set `LAUNCH_VIDEO_PATH` to an MP4 on the server to show it (docs/DEPLOY.md, "Launch video"). Without it the home page shows no video.
 - **A shorter README.** It now reads in a few minutes: one-line bullets for the pitch, the steps and every feature. The stack, architecture, project structure, all commands and testing moved to `docs/DEVELOPMENT.md`.
 - **The guide shows you the way instead of telling it.** How to use LinkTrack now opens with your first promo in six steps (add a track, add contacts, make a campaign, approve, send, see who listened), each with an icon and a link to its part. Every part has at most five short steps and a picture of the real screen, made from made-up data. The longer explanation is folded under More, which opens without JavaScript. Links to a part of the guide, from the app's help or anywhere else, still land on it. On a phone, tap a picture to see it full size.
 
@@ -286,7 +289,8 @@ First public release. LinkTrack sends unreleased tracks privately to hand-picked
 - Sent rates (opened, played, completed, feedback, replies) now count each recipient once, and a reply to either the first message or the follow-up counts. The played, not opened and replied filters show each recipient once, on their latest sent message. Sent counts for 7 and 30 days still count messages.
 - Campaign reports and their CSV export now show a recipient as replied when they answered the follow-up.
 
-[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Saarco99/LinkTrack/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Saarco99/LinkTrack/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Saarco99/LinkTrack/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Saarco99/LinkTrack/compare/v1.0.0...v1.1.0

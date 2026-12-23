@@ -35,6 +35,16 @@ describe("parseEnv", () => {
     ]);
   });
 
+  it("takes the launch video only as an absolute path", () => {
+    expect(parseEnv(valid).LAUNCH_VIDEO_PATH).toBeUndefined();
+    expect(parseEnv({ ...valid, LAUNCH_VIDEO_PATH: "/srv/launch.mp4" }).LAUNCH_VIDEO_PATH).toBe(
+      "/srv/launch.mp4",
+    );
+    expect(issuesOf({ ...valid, LAUNCH_VIDEO_PATH: "launch.mp4" })).toEqual([
+      "LAUNCH_VIDEO_PATH: must be an absolute path",
+    ]);
+  });
+
   it("treats empty strings as missing", () => {
     expect(issuesOf({ ...valid, APP_URL: "" })).toEqual(["APP_URL: is required"]);
   });
