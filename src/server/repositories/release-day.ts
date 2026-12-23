@@ -445,8 +445,10 @@ export async function findSupporters(
     eq(campaign.isSample, false),
     isNotNull(campaignRecipient.contactId),
   );
-  // Each part starts from an index on the track: the track's own campaigns,
-  // then the per-track rows of release links, then release favourites.
+  // Three parts: the track's own campaigns, the per-track rows of release
+  // links (from the listen_link_track workspace and track index), and release
+  // favourites. Feedback has no index on the favourite track, so the last
+  // part scans feedback rows (one per link at most).
   const own = await tx
     .select(pick)
     .from(campaign)
