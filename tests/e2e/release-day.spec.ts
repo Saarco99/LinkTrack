@@ -2,8 +2,13 @@ import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
-import { readListenLink, seedListenLinkForTrack } from "./support/listening";
+import {
+  readListenLink,
+  seedListenLinkForRelease,
+  seedListenLinkForTrack,
+} from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { seedRelease } from "./support/releases";
 
 // Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
 
@@ -145,4 +150,49 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
     page.getByText(/^This thank-you waits until the track is out again\./),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Approve and send/ })).toHaveCount(0);
+});
+
+test("a release whose every track is out shows where to find each, and no empty player", async ({
+  page,
+  browser,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { releaseId, trackIds } = await seedRelease(workspaceId, "Harbour Lights EP", [
+    "Night Drive",
+    "Slow Tide",
+  ]);
+  const { token } = await seedListenLinkForRelease(workspaceId, releaseId);
+  for (const [index, trackId] of trackIds.entries()) {
+    await query(
+      `update track set status = 'released', release_date = current_date,
+         release_day_set_at = now(), released_at = now()
+       where id = $1`,
+      [trackId],
+    );
+    await query(
+      `insert into track_release_link (workspace_id, track_id, position, url)
+       values ($1, $2, 1, $3)`,
+      [workspaceId, trackId, `https://www.beatport.com/track/${index + 1}/1`],
+    );
+  }
+
+  const listener = await (await browser.newContext()).newPage();
+  await listener.goto(`/l/${token}`);
+  await expect(
+    listener.getByRole("heading", { level: 1, name: "Harbour Lights EP" }),
+  ).toBeVisible();
+  const list = listener.getByRole("list", { name: "Tracks on this release" });
+  for (const title of ["Night Drive", "Slow Tide"]) {
+    await expect(
+      list.getByRole("list", { name: `Where to find ${title}` }).getByRole("link", {
+        name: /Beatport/,
+      }),
+    ).toBeVisible();
+  }
+  // Nothing on it can play, so there is no player saying the audio is missing.
+  await expect(listener.getByText("The audio is not available right now.")).toHaveCount(0);
+  await expect(listener.getByText("This track is not available right now.")).toHaveCount(0);
+  await expect(listener.getByRole("button", { name: /^(Start|Play) / })).toHaveCount(0);
+  await expect(listener.getByRole("button", { name: "I'll play it" })).toHaveCount(0);
+  await listener.context().close();
 });

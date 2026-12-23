@@ -102,30 +102,35 @@ export function ReleasePlayer({
     .findLast((track) => isPlayable(playerOf(track)));
   const nextTrack = tracks.slice(currentIndex + 1).find((track) => isPlayable(playerOf(track)));
   const player = playerOf(current);
+  // With nothing to play (every track out, or no sound yet), the top player
+  // would only say the audio is missing; the list says why for each track.
+  const anyPlayable = tracks.some((track) => isPlayable(playerOf(track)));
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3">
-        <p className="font-pixel text-lg" aria-live="polite">
-          <span className="text-muted-foreground">{currentIndex + 1}. </span>
-          {current.name}
-        </p>
-        <TrackPlayer
-          // Uploaded and Dropbox tracks share one player; SoundCloud's is a frame per track.
-          key={player.kind === "soundcloud" ? current.id : player.kind}
-          player={player}
-          tracker={tracker.track(current.id)}
-          trackName={current.name}
-          highlight={current.highlight}
-          controls={controls}
-          onPlayingChange={setIsPlaying}
-          onEnded={startNext}
-          artist={current.artist ?? artistName}
-          artworkUrl={current.artworkSrc}
-          onPreviousTrack={previousTrack ? () => start(previousTrack) : null}
-          onNextTrack={nextTrack ? () => start(nextTrack) : null}
-        />
-      </div>
+      {anyPlayable ? (
+        <div className="flex flex-col gap-3">
+          <p className="font-pixel text-lg" aria-live="polite">
+            <span className="text-muted-foreground">{currentIndex + 1}. </span>
+            {current.name}
+          </p>
+          <TrackPlayer
+            // Uploaded and Dropbox tracks share one player; SoundCloud's is a frame per track.
+            key={player.kind === "soundcloud" ? current.id : player.kind}
+            player={player}
+            tracker={tracker.track(current.id)}
+            trackName={current.name}
+            highlight={current.highlight}
+            controls={controls}
+            onPlayingChange={setIsPlaying}
+            onEnded={startNext}
+            artist={current.artist ?? artistName}
+            artworkUrl={current.artworkSrc}
+            onPreviousTrack={previousTrack ? () => start(previousTrack) : null}
+            onNextTrack={nextTrack ? () => start(nextTrack) : null}
+          />
+        </div>
+      ) : null}
       <ol aria-label={t("trackList")} className="flex flex-col divide-y divide-border border-t">
         {tracks.map((track, index) => {
           const isCurrent = track.id === current.id;

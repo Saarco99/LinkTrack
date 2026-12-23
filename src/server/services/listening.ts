@@ -701,7 +701,8 @@ export async function submitWillPlay(input: {
   const requested = trackParam(input.trackId);
   const linkTrack =
     requested === undefined ? null : await getLinkTrack(link.workspaceId, link.id, requested);
-  if (!linkTrack) return { ok: false, error: "unavailable" };
+  // A track of a release that is out takes no answer, like a single track that is out.
+  if (!linkTrack || linkTrack.released) return { ok: false, error: "unavailable" };
   const saved = await saveWillPlay(link.workspaceId, link.id, input.willPlay, {
     sessionId: claim?.sessionId ?? null,
     now,

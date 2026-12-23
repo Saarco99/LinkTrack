@@ -268,6 +268,20 @@ describe("a track that is out, inside a link to a release", () => {
     expect(neverFetch).not.toHaveBeenCalled();
   });
 
+  it("takes no answer for it, and still takes one for the others", async () => {
+    const fixture = await epWithOneOut();
+    const answer = (trackId: string) =>
+      submitWillPlay({
+        token: fixture.token,
+        willPlay: "yes",
+        trackId,
+        signedSessionId: null,
+        headers: browserHeaders(),
+      });
+    expect(await answer(fixture.out)).toEqual({ ok: false, error: "unavailable" });
+    expect(await answer(fixture.kept)).toMatchObject({ ok: true });
+  });
+
   it("counts no play for it", async () => {
     const fixture = await epWithOneOut();
     const sid = signListenSession(fixture.linkId, new Date(Date.now() - 120_000));
