@@ -5,11 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Choose how LinkTrack looks.** Settings → Appearance has four themes for the app and the public site: Studio (the look you know, still the default), Daylight (light and warm), Midnight (deep blue with cyan and pink) and High contrast (black and white with bright colours; every text meets WCAG AAA). Pick one of six accent colours, and turn the pixel font for titles and buttons off if the plain font reads easier. A live preview follows every choice, and it is saved for your account, so every device you sign in on looks the same. The theme is there from the first moment a page shows, also with JavaScript off. Every theme with every accent passes WCAG 2.1 AA, checked by a test (`pnpm theme:contrast` prints the ratios). Themes are on every plan. Your listening pages, catalog and shared reports never change: the people you send music to always see your own look, or LinkTrack's.
+
+### Fixed
+
+- **Studio is easier to see.** In the app, the pixel edges around fields and boxes, the focus ring and the purple labels now stand out enough from the page (WCAG 1.4.11 and 1.4.3). Listening pages keep the same look as before. The in-app previews of a listening page, catalog or report now show exactly what recipients see.
+
 ## [1.3.0] - 2026-12-23
 
 ### Added
 
-- **Choose how LinkTrack looks.** Settings → Appearance has four themes for the app and the public site: Studio (the look you know, still the default), Daylight (light and warm), Midnight (deep blue with cyan and pink) and High contrast (black and white with bright colours; every text meets WCAG AAA). Pick one of six accent colours, and turn the pixel font for titles and buttons off if the plain font reads easier. A live preview follows every choice, and it is saved for your account, so every device you sign in on looks the same. The theme is there from the first moment a page shows, also with JavaScript off. Every theme with every accent passes WCAG 2.1 AA, checked by a test (`pnpm theme:contrast` prints the ratios). Themes are on every plan. Your listening pages, catalog and shared reports never change: the people you send music to always see your own look, or LinkTrack's.
 - **How marked downloads work, on one page.** `docs/marked-downloads.md` explains how each download gets its own mark and how Find the leak traces a leaked file, with flow diagrams, the limits, the privacy rules, how to test it and a map of the code.
 
 ### Changed
@@ -25,7 +32,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Studio is easier to see.** In the app, the pixel edges around fields and boxes, the focus ring and the purple labels now stand out enough from the page (WCAG 1.4.11 and 1.4.3). Listening pages keep the same look as before. The in-app previews of a listening page, catalog or report now show exactly what recipients see.
 - **Clearer words across the app.** Lines that read like a mistake now say plainly what happens. The look designer said "Saving it for the people you send to is part of Pro"; it now says "Try any look here. Your listeners see it on Pro." Words like instance, workspace and personal copy are gone from the artist's screens, and "This is part of Pro" notes now say "Available on Pro".
 
 ## [1.2.1] - 2026-12-23
