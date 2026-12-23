@@ -37,6 +37,11 @@ export const LEAK_SWEEP_SCHEDULE = "* * * * *";
 export const leakCheckJobData = z.object({
   workspaceId: z.uuid(),
   fileName: z.string().max(255).nullable(),
+  /**
+   * The check is queued before its file arrives, so that two uploads at once
+   * cannot both pass the limits. It is set once the whole file is saved.
+   */
+  uploaded: z.boolean(),
 });
 export type LeakCheckJobData = z.infer<typeof leakCheckJobData>;
 
@@ -51,7 +56,7 @@ export interface LeakCheckJobDeps {
 
 /** Runs one check. Every way it ends is an answer, so pg-boss stores no error. */
 export async function runLeakCheck(
-  job: { id: string; data: unknown; createdOn: Date; signal: AbortSignal },
+  job: { id: string; data: unknown; startAfter: Date; signal: AbortSignal },
   deps: LeakCheckJobDeps,
 ): Promise<LeakCheckOutput> {
   const data = leakCheckJobData.safeParse(job.data);
@@ -60,8 +65,13 @@ export async function runLeakCheck(
     await deps.discard(job.id);
     return { state: "failed", error: "failed" };
   }
+  // The web process that took the file stopped before all of it had arrived.
+  if (!data.data.uploaded) {
+    await deps.discard(job.id);
+    return { state: "failed", error: "interrupted" };
+  }
   // The page already said "busy" for it, so it must not turn into an answer now.
-  if (deps.now().getTime() - job.createdOn.getTime() > MAX_WAIT_MS) {
+  if (deps.now().getTime() - job.startAfter.getTime() > MAX_WAIT_MS) {
     await deps.discard(job.id);
     return { state: "failed", error: "busy" };
   }

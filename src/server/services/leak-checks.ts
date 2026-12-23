@@ -8,7 +8,10 @@ import { findShortMarks } from "@/server/audio/short-marks";
 import { audioLimits } from "@/server/domain/audio";
 import {
   CHECKS_PER_HOUR,
+  HEARTBEAT_SECONDS,
+  HOLD_SECONDS,
   KEEP_RESULT_MS,
+  REFUSED,
   checkOfJob,
   unknownLeakCheck,
   type LeakCheck,
@@ -81,8 +84,10 @@ function leakJobOf(job: JobWithMetadata<unknown>, workspaceId: string): LeakJob 
     id: job.id,
     state: job.state,
     fileName: data.data.fileName,
+    uploaded: data.data.uploaded,
     output: job.output,
     createdOn: dateOf(job.createdOn) ?? new Date(0),
+    startAfter: dateOf(job.startAfter) ?? new Date(0),
     startedOn: dateOf(job.startedOn),
     heartbeatOn: dateOf(job.heartbeatOn),
     completedOn: dateOf(job.completedOn),
@@ -119,38 +124,46 @@ export async function leakCheck(
   deps: QueueDeps = {},
 ): Promise<LeakCheck | null> {
   const boss = await queueOf(deps);
-  const [job] = boss
-    ? await workspaceJobs(boss, workspaceId, { id: id ?? undefined, limit: 1 })
+  const now = deps.now ?? new Date();
+  // Refused files are no checks to show, and an hour holds at most this many.
+  const jobs = boss
+    ? await workspaceJobs(boss, workspaceId, {
+        id: id ?? undefined,
+        limit: id === null ? CHECKS_PER_HOUR + 1 : 1,
+      })
     : [];
-  const check = job ? (checkOfJob(job, deps.now ?? new Date())?.check ?? null) : null;
+  const check = jobs.map((job) => checkOfJob(job, now)?.check).find((found) => found) ?? null;
   return check ?? (id === null ? null : unknownLeakCheck(id));
 }
 
 /**
- * Why the workspace may not start a check now, or null. A check that can
- * never end by itself is settled first, with the answer its page was shown,
- * so it does not keep the workspace's one place.
+ * Settles the workspace's checks that can never end by itself, with the
+ * answer their page was shown, so they do not keep its one place.
  */
-async function refusal(
-  boss: PgBoss,
-  workspaceId: string,
-  now: Date,
-): Promise<"running" | "too_many" | null> {
-  const jobs = await workspaceJobs(boss, workspaceId, { limit: CHECKS_PER_HOUR });
+async function settleLostChecks(boss: PgBoss, workspaceId: string, now: Date): Promise<void> {
+  const jobs = await workspaceJobs(boss, workspaceId, { limit: CHECKS_PER_HOUR + 1 });
   for (const job of jobs.filter(({ completedOn }) => completedOn === null)) {
     const lost = checkOfJob(job, now)?.lost ?? null;
-    if (lost === null) return "running";
+    if (lost === null) continue;
     await boss.complete(LEAK_CHECK_QUEUE, job.id, lost, { includeQueued: true });
     await leakFiles().remove(job.id);
   }
-  const lastHour = jobs.filter(({ createdOn }) => now.getTime() - createdOn.getTime() < HOUR_MS);
-  return lastHour.length >= CHECKS_PER_HOUR ? "too_many" : null;
+}
+
+/** Checks of the workspace begun in the hour before `now`, refused files included. */
+async function checksInLastHour(boss: PgBoss, workspaceId: string, now: Date): Promise<number> {
+  const jobs = await workspaceJobs(boss, workspaceId, { limit: CHECKS_PER_HOUR + 1 });
+  return jobs.filter(({ createdOn }) => now.getTime() - createdOn.getTime() < HOUR_MS).length;
 }
 
 /**
  * Takes a file the artist found online and queues the search for the worker,
- * because it takes a minute or more. The file is deleted whatever happens:
- * here when it is refused, by the worker once it was checked.
+ * because it takes a minute or more. The check is queued before the file
+ * arrives, so the queue gives the workspace its one place before any byte is
+ * stored: two uploads at once, in one web process or two, cannot both pass.
+ * The worker waits until the whole file is saved. The file is deleted
+ * whatever happens: here when it is refused, by the worker once it was
+ * checked, or at the worker's sweep when this process stopped halfway.
  */
 export async function startLeakCheck(
   workspaceId: string,
@@ -168,30 +181,69 @@ export async function startLeakCheck(
   if ((input.declaredBytes ?? 0) > audioLimits.maxBytes) return { ok: false, error: "too_large" };
   const boss = await queueOf(deps);
   if (boss === null) return { ok: false, error: "not_available" };
-  const refused = await refusal(boss, workspaceId, deps.now ?? new Date());
-  if (refused) return { ok: false, error: refused };
-  if (!(await markedCopies().makeRoom(input.declaredBytes ?? audioLimits.maxBytes, new Date()))) {
-    return { ok: false, error: "storage_full" };
-  }
+  const now = deps.now ?? new Date();
+  await settleLostChecks(boss, workspaceId, now);
 
   const id = randomUUID();
-  const files = leakFiles();
-  const file = await files.create(id);
-  let queued = false;
+  const fileName = cleanFileName(input.fileName);
+  const data: LeakCheckJobData = { workspaceId, fileName, uploaded: false };
+  let held: string | null;
   try {
+    held = await boss.send(LEAK_CHECK_QUEUE, data, {
+      id,
+      singletonKey: workspaceId,
+      startAfter: HOLD_SECONDS,
+    });
+  } catch (error) {
+    // A new web app beside a worker that has not made the queue yet, as in a deploy.
+    if (queueIsMissing(error)) return { ok: false, error: "not_available" };
+    throw error;
+  }
+  if (held === null) return { ok: false, error: "running" };
+  if ((await checksInLastHour(boss, workspaceId, now)) > CHECKS_PER_HOUR) {
+    await boss.deleteJob(LEAK_CHECK_QUEUE, id);
+    return { ok: false, error: "too_many" };
+  }
+
+  const files = leakFiles();
+  // A slow upload keeps the check's place; a stopped process lets it go.
+  const hold = setInterval(() => {
+    boss
+      .update(LEAK_CHECK_QUEUE, undefined, { id, startAfter: HOLD_SECONDS })
+      .catch((error: unknown) => log.error("could not hold the place of a leak check", { error }));
+  }, HEARTBEAT_SECONDS * 1000);
+  // Released to the worker, or given up by the queue meanwhile: no longer refused here.
+  let handedOver = false;
+  let released = false;
+  try {
+    if (!(await markedCopies().makeRoom(input.declaredBytes ?? audioLimits.maxBytes, new Date()))) {
+      return { ok: false, error: "storage_full" };
+    }
+    const file = await files.create(id);
     const saved = await saveStream(input.body, file, audioLimits.maxBytes);
     if (!saved.ok) return saved;
     if (sniffLeakFormat(await readFileBytes(file, 0, 12)) === null) {
       return { ok: false, error: "not_audio" };
     }
-    const fileName = cleanFileName(input.fileName);
-    const data: LeakCheckJobData = { workspaceId, fileName };
-    // Another web process may have queued one meanwhile; the queue keeps one.
-    queued = (await boss.send(LEAK_CHECK_QUEUE, data, { id, singletonKey: workspaceId })) !== null;
-    if (!queued) return { ok: false, error: "running" };
+    clearInterval(hold);
+    const release = await boss.update(
+      LEAK_CHECK_QUEUE,
+      { ...data, uploaded: true },
+      { id, startAfter: 0 },
+    );
+    handedOver = true;
+    released = release.updated > 0;
+    // The place was given up while the file arrived, so this check has no answer to come.
+    if (!released) return { ok: true, check: { ...unknownLeakCheck(id), fileName } };
     return { ok: true, check: { id, fileName, state: "checking" } };
   } finally {
-    if (!queued) await files.remove(id);
+    clearInterval(hold);
+    if (!handedOver) {
+      await boss
+        .complete(LEAK_CHECK_QUEUE, id, REFUSED, { includeQueued: true })
+        .catch((error: unknown) => log.error("could not end a refused leak check", { error }));
+    }
+    if (!released) await files.remove(id);
   }
 }
 

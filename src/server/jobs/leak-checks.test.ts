@@ -17,25 +17,39 @@ function deps(overrides: Partial<LeakCheckJobDeps> = {}): LeakCheckJobDeps {
   };
 }
 
-const job = (data: unknown, createdOn = new Date(now.getTime() - 1000)) => ({
+const job = (data: unknown, startAfter = new Date(now.getTime() - 1000)) => ({
   id,
   data,
-  createdOn,
+  startAfter,
   signal: new AbortController().signal,
 });
 
 describe("runLeakCheck", () => {
   it("checks the file of this job for this workspace", async () => {
     const d = deps();
-    const data = { workspaceId, fileName: "found-online.wav" };
+    const data = { workspaceId, fileName: "found-online.wav", uploaded: true };
     await expect(runLeakCheck(job(data), d)).resolves.toEqual({ state: "done", matches: [] });
     expect(d.check).toHaveBeenCalledExactlyOnceWith(workspaceId, id, expect.any(AbortSignal));
   });
 
   it("does not search for a check the artist was told is busy, and deletes its file", async () => {
     const d = deps();
-    const late = job({ workspaceId, fileName: null }, new Date(now.getTime() - MAX_WAIT_MS - 1));
+    const late = job(
+      { workspaceId, fileName: null, uploaded: true },
+      new Date(now.getTime() - MAX_WAIT_MS - 1),
+    );
     await expect(runLeakCheck(late, d)).resolves.toEqual({ state: "failed", error: "busy" });
+    expect(d.check).not.toHaveBeenCalled();
+    expect(d.discard).toHaveBeenCalledExactlyOnceWith(id);
+  });
+
+  it("does not search a file that never finished arriving, and deletes it", async () => {
+    const d = deps();
+    const cut = job({ workspaceId, fileName: "found-online.wav", uploaded: false });
+    await expect(runLeakCheck(cut, d)).resolves.toEqual({
+      state: "failed",
+      error: "interrupted",
+    });
     expect(d.check).not.toHaveBeenCalled();
     expect(d.discard).toHaveBeenCalledExactlyOnceWith(id);
   });

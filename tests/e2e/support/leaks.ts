@@ -18,7 +18,7 @@ export async function seedWaitingLeakCheck(
     migrate: false,
     registerInstance: false,
   }).start();
-  const data: LeakCheckJobData = { workspaceId, fileName };
+  const data: LeakCheckJobData = { workspaceId, fileName, uploaded: true };
   const id = await boss.send(LEAK_CHECK_QUEUE, data, {
     singletonKey: workspaceId,
     startAfter: new Date(Date.now() + 60 * 60 * 1000),

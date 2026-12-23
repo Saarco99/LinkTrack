@@ -21,6 +21,12 @@ export const HEARTBEAT_SECONDS = 30;
 export const MAX_RUN_SECONDS = 40 * 60;
 /** Silence for this long means the worker that had the check is gone. */
 const LOST_AFTER_MS = 3 * HEARTBEAT_SECONDS * 1000;
+/**
+ * While a file arrives, its check waits in the queue with a start this far
+ * ahead, moved on every HEARTBEAT_SECONDS by the web process that takes the
+ * file. A start that comes means that process is gone.
+ */
+export const HOLD_SECONDS = LOST_AFTER_MS / 1000;
 
 export type LeakStartError =
   "not_available" | "running" | "too_many" | "empty" | "too_large" | "not_audio" | "storage_full";
@@ -56,6 +62,13 @@ export const leakCheckOutputSchema = z.discriminatedUnion("state", [
 ]);
 export type LeakCheckOutput = z.infer<typeof leakCheckOutputSchema>;
 
+/**
+ * The end of a check whose file was refused once it had arrived, or never
+ * did. It is no answer to show, but it counts toward the hour, as before.
+ */
+export const REFUSED = { state: "refused" } as const;
+const refusedSchema = z.object({ state: z.literal("refused") });
+
 /** A check as the artist sees it. The name is unknown for a check nobody knows. */
 export type LeakCheck = { id: string; fileName: string | null } & (
   { state: "checking" } | LeakCheckOutput
@@ -66,8 +79,12 @@ export interface LeakJob {
   id: string;
   state: "created" | "retry" | "active" | "completed" | "cancelled" | "failed";
   fileName: string | null;
+  /** False while the file is still on its way. */
+  uploaded: boolean;
   output: unknown;
   createdOn: Date;
+  /** When the queue may hand the check to a worker. */
+  startAfter: Date;
   startedOn: Date | null;
   heartbeatOn: Date | null;
   completedOn: Date | null;
@@ -86,7 +103,10 @@ export const unknownLeakCheck = (id: string): LeakCheck => ({
 function lostReason(job: LeakJob, now: Date): LeakCheckOutput | null {
   const since = (date: Date | null) => now.getTime() - (date ?? job.createdOn).getTime();
   if (job.state === "created" || job.state === "retry") {
-    return since(job.createdOn) > MAX_WAIT_MS ? failed("busy") : null;
+    // The web process that took the file stopped holding its place.
+    if (!job.uploaded) return since(job.startAfter) > 0 ? failed("interrupted") : null;
+    // An upload may take long; the wait for a worker starts once it ended.
+    return since(job.startAfter) > MAX_WAIT_MS ? failed("busy") : null;
   }
   const silent = since(job.heartbeatOn ?? job.startedOn) > LOST_AFTER_MS;
   const tooLong = since(job.startedOn) > MAX_RUN_SECONDS * 1000;
@@ -94,7 +114,8 @@ function lostReason(job: LeakJob, now: Date): LeakCheckOutput | null {
 }
 
 /**
- * The check a job stands for, or null once its result is past keeping.
+ * The check a job stands for, or null once its result is past keeping, or
+ * for a refused file.
  * `lost` is set for an open job that can never end by itself: a worker that
  * went away, or none that took the check in time. It is then shown as
  * ended, and settled with that answer before the workspace starts another.
@@ -106,10 +127,13 @@ export function checkOfJob(
   const base = { id: job.id, fileName: job.fileName };
   if (job.completedOn !== null) {
     if (now.getTime() - job.completedOn.getTime() > KEEP_RESULT_MS) return null;
+    if (refusedSchema.safeParse(job.output).success) return null;
     const output = leakCheckOutputSchema.safeParse(job.output);
+    if (job.state === "completed" && output.success) {
+      return { check: { ...base, ...output.data }, lost: null };
+    }
     // Failed or cancelled by the queue: the worker died, or the check ran out of time.
-    const ended = job.state === "completed" && output.success ? output.data : failed("interrupted");
-    return { check: { ...base, ...ended }, lost: null };
+    return { check: { ...base, ...failed("interrupted") }, lost: null };
   }
   const lost = lostReason(job, now);
   return { check: lost ? { ...base, ...lost } : { ...base, state: "checking" }, lost };

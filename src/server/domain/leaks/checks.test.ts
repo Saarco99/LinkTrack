@@ -4,6 +4,7 @@ import {
   KEEP_RESULT_MS,
   MAX_RUN_SECONDS,
   MAX_WAIT_MS,
+  REFUSED,
   checkOfJob,
   type LeakJob,
 } from "./checks";
@@ -17,8 +18,10 @@ const job = (overrides: Partial<LeakJob>): LeakJob => ({
   id: "4f9c1a52-8f1e-4c8e-9d1b-2a3b4c5d6e7f",
   state: "created",
   fileName: "found-online.wav",
+  uploaded: true,
   output: null,
   createdOn: ago(MINUTE),
+  startAfter: ago(MINUTE),
   startedOn: null,
   heartbeatOn: null,
   completedOn: null,
@@ -64,11 +67,40 @@ describe("checkOfJob", () => {
   });
 
   it("is busy once no worker took the check in time", () => {
-    const waited = job({ createdOn: ago(MAX_WAIT_MS + SECOND) });
+    const waited = job({
+      createdOn: ago(MAX_WAIT_MS + 5 * MINUTE),
+      startAfter: ago(MAX_WAIT_MS + SECOND),
+    });
     expect(checkOfJob(waited, now)).toMatchObject({
       check: { state: "failed", error: "busy" },
       lost: { state: "failed", error: "busy" },
     });
+  });
+
+  it("counts the wait from when the file had arrived, not from when it was announced", () => {
+    // A slow upload of 25 minutes, then a minute in the queue.
+    const slow = job({ createdOn: ago(26 * MINUTE), startAfter: ago(MINUTE) });
+    expect(checkOfJob(slow, now)).toMatchObject({ check: { state: "checking" }, lost: null });
+  });
+
+  it("is checking while the file arrives, and interrupted once its upload stopped", () => {
+    const arriving = job({
+      uploaded: false,
+      createdOn: ago(10 * MINUTE),
+      startAfter: ago(-MINUTE),
+    });
+    expect(checkOfJob(arriving, now)).toMatchObject({ check: { state: "checking" }, lost: null });
+    // The web process that took the file stopped holding its place.
+    const stopped = job({ uploaded: false, startAfter: ago(SECOND) });
+    expect(checkOfJob(stopped, now)).toMatchObject({
+      check: { state: "failed", error: "interrupted" },
+      lost: { state: "failed", error: "interrupted" },
+    });
+  });
+
+  it("is no check at all for a file that was refused, though it counts toward the hour", () => {
+    const refused = job({ state: "completed", completedOn: ago(MINUTE), output: REFUSED });
+    expect(checkOfJob(refused, now)).toBeNull();
   });
 
   it("is interrupted when the worker that had it stopped answering", () => {

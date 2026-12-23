@@ -150,6 +150,20 @@ async function resultOf(workspaceId: string, id?: string, boss = otherWeb): Prom
   );
 }
 
+/** A file that arrives only when the test says so, as a slow upload does. */
+function slowBody(bytes: Uint8Array) {
+  const sent: { finish?: () => void } = {};
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      sent.finish = () => {
+        controller.enqueue(new Uint8Array(bytes));
+        controller.close();
+      };
+    },
+  });
+  return { body, finish: () => sent.finish?.() };
+}
+
 const leftovers = async () => (await readdir(leakDir).catch(() => [])).sort();
 
 describe("checking a leaked file", () => {
@@ -324,6 +338,31 @@ describe("a check that cannot give an answer", () => {
       error: "not_available",
     });
   });
+
+  it("is refused before the file arrives while the worker has not made its queue yet", async () => {
+    const workspaceId = await createWorkspace();
+    // A queue store without the check queue, as during a deploy whose worker is still old.
+    const early = await new PgBoss({
+      connectionString: process.env.DATABASE_URL ?? "",
+      schema: "pgboss_early",
+      supervise: false,
+      schedule: false,
+    }).start();
+    try {
+      const upload = slowBody(quietWav());
+      expect(
+        await startLeakCheck(
+          workspaceId,
+          { fileName: "leaked.wav", body: upload.body, declaredBytes: null },
+          { tool, boss: early },
+        ),
+      ).toEqual({ ok: false, error: "not_available" });
+      expect(await leftovers()).toEqual([]);
+    } finally {
+      await early.stop({ graceful: false });
+      await db().execute(sql`drop schema if exists pgboss_early cascade`);
+    }
+  });
 });
 
 describe("limits that hold for every web process", () => {
@@ -352,6 +391,44 @@ describe("limits that hold for every web process", () => {
     search.finish?.([]);
     expect((await resultOf(fixture.workspaceId, check.id)).state).toBe("done");
     expect((await resultOf(other, waiting.id)).state).toBe("done");
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("lets one of two uploads at once through, before either file has arrived", async () => {
+    const workspaceId = await createWorkspace();
+    const uploads = [slowBody(quietWav()), slowBody(quietWav())];
+    const ended: Awaited<ReturnType<typeof startLeakCheck>>[] = [];
+    const runs = uploads.map(({ body }, index) =>
+      startLeakCheck(
+        workspaceId,
+        { fileName: "leaked.wav", body, declaredBytes: null },
+        { tool, boss: index === 0 ? web : otherWeb },
+      ).then((result) => {
+        ended.push(result);
+        return result;
+      }),
+    );
+    // One is refused at once, so it never takes the room or the time of a file.
+    await vi.waitFor(() => expect(ended).toEqual([{ ok: false, error: "running" }]), {
+      timeout: 15_000,
+    });
+    for (const upload of uploads) upload.finish();
+    const results = await Promise.all(runs);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    const [through] = results.flatMap((result) => (result.ok ? [result.check] : []));
+    expect((await resultOf(workspaceId, through?.id)).state).toBe("done");
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("counts a refused file toward the hour, as a check", async () => {
+    const workspaceId = await createWorkspace();
+    const zip = Buffer.concat([Buffer.from("PK\u0003\u0004"), Buffer.alloc(2000)]);
+    for (let index = 0; index < 10; index += 1) {
+      const boss = index % 2 === 0 ? web : otherWeb;
+      expect(await start(workspaceId, zip, { boss })).toEqual({ ok: false, error: "not_audio" });
+    }
+    expect(await start(workspaceId, quietWav())).toEqual({ ok: false, error: "too_many" });
+    expect(await leakCheck(workspaceId, null, { boss: web })).toBeNull();
     expect(await leftovers()).toEqual([]);
   });
 
@@ -470,7 +547,8 @@ describe("a check that was interrupted", () => {
       });
       // The worker reads the check's age from the database's clock, not this test's.
       await db().execute(
-        sql`update pgboss.job set created_on = created_on - interval '21 minutes'
+        sql`update pgboss.job set created_on = created_on - interval '21 minutes',
+              start_after = start_after - interval '21 minutes'
             where name = ${LEAK_CHECK_QUEUE} and id = ${id}`,
       );
     } finally {
