@@ -157,6 +157,55 @@ test("signing in brings the account's theme and signing out takes it away, with 
     .toEqual({ theme: "studio", background: background("studio") });
 });
 
+test("Midnight is the smooth look: plain font and round corners, in the app only", async ({
+  page,
+  browser,
+}) => {
+  const { userId } = await signInAsNewMember(page);
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    // The pixel font stays chosen: the smooth look does not use it anyway.
+    await pool.query(
+      `update "user" set app_theme = 'midnight', app_accent = null, pixel_font = true
+       where id = $1`,
+      [userId],
+    );
+  } finally {
+    await pool.end();
+  }
+  await page.goto("/dashboard");
+  expect(await shownTheme(page)).toEqual({ theme: "midnight", background: background("midnight") });
+  await expect(page.locator("h1").first()).not.toHaveCSS("font-family", /GeistPixel/);
+  await expect(page.locator(".pixel-box").first()).toHaveCSS("border-top-left-radius", "12px");
+
+  await page.goto("/settings/appearance");
+  await expect(page.getByText("Midnight is the smooth, modern look")).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Pixel font for titles and buttons" }),
+  ).toBeHidden();
+  // Picking a pixel theme brings the switch back, still on.
+  await choose(page, "Studio");
+  await expect(
+    page.getByRole("checkbox", { name: "Pixel font for titles and buttons" }),
+  ).toBeChecked();
+
+  // Recipients see the pixel look, square corners and all.
+  const { token } = await seedListenLink();
+  const recipient = await browser.newContext();
+  try {
+    const stranger = await recipient.newPage();
+    const [artist, signedOut] = [
+      await lookAt(page, `/l/${token}`),
+      await lookAt(stranger, `/l/${token}`),
+    ];
+    expect(artist.theme).toBe("");
+    expect(artist.corners).toBe("0px");
+    expect(artist).toEqual(signedOut);
+  } finally {
+    await recipient.close();
+  }
+});
+
 /** What a recipient page shows: theme, colours and the heading font. */
 async function lookAt(page: Page, path: string) {
   await page.goto(path);
@@ -170,6 +219,9 @@ async function lookAt(page: Page, path: string) {
         primary: root.getPropertyValue("--primary").trim(),
         edge: root.getPropertyValue("--pixel-edge").trim(),
         display: root.getPropertyValue("--display-font").trim(),
+        radius: root.getPropertyValue("--radius").trim(),
+        corners: getComputedStyle(document.querySelector(".pixel-box") ?? document.body)
+          .borderTopLeftRadius,
       };
     })),
     headingFont: await heading.evaluate((element) => getComputedStyle(element).fontFamily),

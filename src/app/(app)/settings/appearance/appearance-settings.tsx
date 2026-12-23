@@ -11,6 +11,7 @@ import {
   APP_THEME_STYLESHEET,
   APP_THEMES,
   appearanceVariables,
+  lookOf,
   type AppAccent,
   type Appearance,
   type AppTheme,
@@ -80,7 +81,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
             {APP_THEMES.map((id) => (
               <label
                 key={id}
-                className="group flex cursor-pointer flex-col pixel-box border bg-card has-checked:pixel-box-lit has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                className="group flex cursor-pointer flex-col overflow-hidden pixel-box border bg-card has-checked:pixel-box-lit has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
               >
                 <input
                   type="radio"
@@ -142,7 +143,16 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
 
         <fieldset className="flex min-w-0 flex-col gap-3">
           <legend className="mb-1 font-pixel text-xl">{t("font.heading")}</legend>
-          <label className="flex cursor-pointer items-start gap-3">
+          {lookOf(theme) === "smooth" ? (
+            <p className="text-sm text-muted-foreground">
+              {t("font.smooth", { theme: t(`themes.${theme}.name`) })}
+            </p>
+          ) : null}
+          {/* Hidden, not removed: the choice is still sent and kept for the pixel themes. */}
+          <label
+            hidden={lookOf(theme) === "smooth"}
+            className="flex cursor-pointer items-start gap-3"
+          >
             <input
               type="checkbox"
               name="pixelFont"

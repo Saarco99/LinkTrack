@@ -1937,7 +1937,7 @@
       },
       "midnight": {
         "name": "Midnight",
-        "description": "Deep blue with cyan and pink."
+        "description": "The smooth, modern look: deep blue with cyan and pink, rounded corners and a plain font."
       },
       "contrast": {
         "name": "High contrast",
@@ -1960,7 +1960,8 @@
     "font": {
       "heading": "Font",
       "pixel": "Pixel font for titles and buttons",
-      "hint": "Turn it off to use the plain font everywhere. Some people find it easier to read."
+      "hint": "Turn it off to use the plain font everywhere. Some people find it easier to read.",
+      "smooth": "{theme} is the smooth, modern look, so it always uses the plain font. Your pixel font choice is kept for the other themes."
     },
     "preview": {
       "heading": "Preview",
