@@ -170,7 +170,7 @@ A restart or deploy of the web app loses nothing: the check is in the queue, and
 | The queue holds                                                    | The page shows                                     |
 | ------------------------------------------------------------------ | -------------------------------------------------- |
 | A job whose file is arriving and whose start is still ahead         | Looking for a mark                                 |
-| A job whose file is arriving and whose start has come (the web process stopped) | Interrupted: drop the file in again   |
+| A job whose file is arriving and whose start passed over 30 s ago (the web process stopped; the 30 s allow for a web clock ahead of the database's) | Interrupted: drop the file in again |
 | A released job waiting for less than 20 minutes, or running with a heartbeat in the last 90 s | Looking for a mark        |
 | A released job waiting for more than 20 minutes                     | Busy: other checks are still running               |
 | A running job silent for 90 s                                       | Interrupted                                        |

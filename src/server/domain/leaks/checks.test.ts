@@ -90,8 +90,11 @@ describe("checkOfJob", () => {
       startAfter: ago(-MINUTE),
     });
     expect(checkOfJob(arriving, now)).toMatchObject({ check: { state: "checking" }, lost: null });
+    // The start comes from the database's clock, this one from the web app's.
+    const skewed = job({ uploaded: false, startAfter: ago(HEARTBEAT_SECONDS * SECOND - SECOND) });
+    expect(checkOfJob(skewed, now)).toMatchObject({ check: { state: "checking" }, lost: null });
     // The web process that took the file stopped holding its place.
-    const stopped = job({ uploaded: false, startAfter: ago(SECOND) });
+    const stopped = job({ uploaded: false, startAfter: ago(HEARTBEAT_SECONDS * SECOND + SECOND) });
     expect(checkOfJob(stopped, now)).toMatchObject({
       check: { state: "failed", error: "interrupted" },
       lost: { state: "failed", error: "interrupted" },

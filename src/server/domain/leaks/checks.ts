@@ -106,8 +106,11 @@ const ranTooLong = (job: LeakJob, until: Date) =>
 function lostReason(job: LeakJob, now: Date): LeakCheckOutput | null {
   const since = (date: Date | null) => now.getTime() - (date ?? job.createdOn).getTime();
   if (job.state === "created" || job.state === "retry") {
-    // The web process that took the file stopped holding its place.
-    if (!job.uploaded) return since(job.startAfter) > 0 ? failed("interrupted") : null;
+    // The web process that took the file stopped holding its place. The start
+    // was set by the database's clock, so a web clock a little ahead gets room.
+    if (!job.uploaded) {
+      return since(job.startAfter) > HEARTBEAT_SECONDS * 1000 ? failed("interrupted") : null;
+    }
     // An upload may take long; the wait for a worker starts once it ended.
     return since(job.startAfter) > MAX_WAIT_MS ? failed("busy") : null;
   }
