@@ -91,7 +91,7 @@ New dependencies need a reason in the PR description. Prefer well-maintained, pe
 
 - Every change adds a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md), in the same pull request.
 - The maintainer cuts a release: the `Unreleased` section becomes the new version with its date, and the commit gets a tag such as `v1.2.0`.
-- Versions follow [Semantic Versioning](https://semver.org): a change that self-hosters must act on (a breaking change) raises the first number, a new feature the second, a fix the third.
+- Versions follow [Semantic Versioning](https://semver.org): a change that whoever runs a copy, linktrack.app included, must act on (a breaking change) raises the first number, a new feature the second, a fix the third.
 - Each release on GitHub carries the changelog section as its notes.
 
 ## License and sign-off
