@@ -32,3 +32,38 @@ test("an artist saves the profile with links typed the way people copy them", as
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1, name: "Hi, Nova Lights" })).toBeVisible();
 });
+
+test("a bio with text waits until the page is ready, so nothing typed is lost", async ({
+  page,
+}) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/settings/profile");
+  await page.getByLabel("Artist name").fill("Nova Lights");
+  await page.getByLabel("Short bio").fill("Deep house from the coast.");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+
+  // Holds the page's scripts back, like a slow phone: the bio is on screen
+  // before React takes over, and React would put its starting text back.
+  let release = () => {};
+  const scriptsHeld = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/static\/.+\.js(?:\?|$)/, async (route) => {
+    await scriptsHeld;
+    await route.continue();
+  });
+  await page.goto("/settings/profile", { waitUntil: "commit" });
+  const bio = page.getByLabel("Short bio");
+  await expect(bio).toHaveValue("Deep house from the coast.");
+  await expect(bio).not.toBeEditable();
+  // An empty box keeps what is typed, so it never waits.
+  await expect(page.getByLabel("Signature")).toBeEditable();
+
+  release();
+  await expect(bio).toBeEditable();
+  await bio.fill("Deep house and disco from the coast.");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await page.unroute(/\/_next\/static\/.+\.js(?:\?|$)/);
+  await page.reload();
+  await expect(bio).toHaveValue("Deep house and disco from the coast.");
+});

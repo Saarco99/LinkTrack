@@ -5,7 +5,6 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { useHydrated } from "@/components/use-hydrated";
 import { idleFormState, type FormAction } from "@/lib/form";
 import { LEGAL_BODY_MAX } from "@/server/domain/legal-pages";
 import type { LegalFormState } from "../actions";
@@ -33,10 +32,6 @@ export function LegalForm({
   const failed = state.status === "error" ? state : null;
   const code = failed?.fieldErrors.body ?? failed?.formError ?? null;
   const message = code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : null;
-  // Until React takes over, it would put the starting text back over anything
-  // typed. A press before then sends the form without JavaScript, which works.
-  const ready = useHydrated();
-
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
       <TextareaField
@@ -45,7 +40,6 @@ export function LegalForm({
         hint={t("textHint")}
         defaultValue={failed?.values.body ?? body}
         maxLength={LEGAL_BODY_MAX}
-        readOnly={!ready}
         rows={20}
         className="max-h-[65vh] overflow-y-auto"
       />
