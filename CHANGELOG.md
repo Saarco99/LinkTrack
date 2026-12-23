@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **A track that is out shows its store links on an EP or album page.** Once one track of a release was out, its row on the release's listening page said "This track is not available right now." and still asked "Will you play it?". It now shows the track's store links, like the catalog page does.
+- **No credit checkbox on an EP or album page.** The page asked to credit the listener "next to this track", but feedback on a release is about the whole release and is never shown in a support list. The checkbox is gone there.
 - **A clear message when a track-only field is in a release message.** Typing a field such as BPM or SoundCloud link into an EP or album message said the contact or track had no value and asked you to fill it in, which you could not. It now says the field is about one track and this campaign sends a release.
 - **Clearer words across the app.** Lines that read like a mistake now say plainly what happens. The look designer said "Saving it for the people you send to is part of Pro"; it now says "Try any look here. Your listeners see it on Pro." Words like instance, workspace and personal copy are gone from the artist's screens, and "This is part of Pro" notes now say "Available on Pro".
 
