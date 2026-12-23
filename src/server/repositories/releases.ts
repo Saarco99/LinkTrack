@@ -48,7 +48,8 @@ const trackOfRelease = and(
 
 // Spelled out: a select from one table writes its columns without the table
 // name, and inside these subqueries a bare "id" would be the audio row's own.
-const trackColumn = (name: string) => sql`${sql.identifier("track")}.${sql.identifier(name)}`;
+export const trackColumn = (name: string) =>
+  sql`${sql.identifier("track")}.${sql.identifier(name)}`;
 
 export const trackHasAudio = sql<boolean>`(
   exists (

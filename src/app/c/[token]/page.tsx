@@ -17,14 +17,10 @@ import { ListenVisit } from "@/components/listen/listen-visit";
 import { PageWordsProvider } from "@/components/listen/page-words";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
-import { artistBackdropPath } from "@/server/domain/listening-style";
-import { formatDuration } from "@/server/domain/tracks";
-import {
-  loadCatalogPage,
-  type CatalogPage,
-  type CatalogPageTrack,
-} from "@/server/services/catalog-page";
+import { shownLogoOf } from "@/server/domain/listening-look";
+import { backdropOf } from "@/server/domain/listening-style";
+import { formatDuration, trackLengthSeconds } from "@/server/domain/tracks";
+import { loadCatalogPage, type CatalogPageTrack } from "@/server/services/catalog-page";
 import { lookOfCatalogToken } from "@/server/services/listening-look";
 import { wordsOfCatalogToken } from "@/server/services/page-words";
 import { submitCatalogAnswerAction } from "./actions";
@@ -70,7 +66,11 @@ async function Catalog({ params }: Pick<PageProps<"/c/[token]">, "params">) {
   const heading =
     page.words.heading ??
     (page.artistName ? t("heading", { artist: page.artistName }) : t("headingNoName"));
-  const backdrop = backdropOf(look, page, basePath);
+  const withArtwork = page.tracks.find((track) => track.hasArtwork);
+  const backdrop = backdropOf(
+    look,
+    withArtwork ? artworkPath(basePath, withArtwork.trackId) : null,
+  );
   const ready = page.tracks.filter((track) => track.downloadState === "ready");
   const marked = ready.filter((track) => track.downloadIsMarked);
 
@@ -120,23 +120,18 @@ async function Catalog({ params }: Pick<PageProps<"/c/[token]">, "params">) {
               tracks={page.tracks.map((track) => ({
                 id: track.trackId,
                 name: trackName(track),
-                artist: track.artistDisplay === page.artistName ? null : track.artistDisplay,
-                details: [
-                  t(`status.${track.status}`),
-                  track.bpm === null ? null : tListen("release.bpm", { bpm: track.bpm }),
-                  track.musicalKey,
-                  track.genre,
-                ]
-                  .filter((detail) => detail !== null)
-                  .join(" · "),
-                length: lengthOf(track),
+                artistDisplay: track.artistDisplay,
+                status: track.status,
+                bpm: track.bpm,
+                musicalKey: track.musicalKey,
+                genre: track.genre,
+                lengthSeconds: lengthOf(track),
                 artworkSrc: track.hasArtwork ? artworkPath(basePath, track.trackId) : null,
+                isNew: track.isNew,
+                willPlay: track.willPlay,
+                download: track.downloadState,
                 player: track.player,
                 highlight: highlightOf(track),
-                willPlay: track.willPlay,
-                canDownload: track.downloadState === "ready",
-                badge: track.isNew ? t("new") : null,
-                note: track.downloadState === "needs_answer" ? t("answerFirst") : null,
                 storeLinks: track.releaseLinks,
               }))}
               willPlayAction={submitCatalogAnswerAction.bind(null, token)}
@@ -162,31 +157,12 @@ function artworkPath(basePath: string, trackId: string): string {
   return `${basePath}/artwork?${new URLSearchParams({ track: trackId })}`;
 }
 
-/** The picture behind the page, when the look has one and there is a picture to show. */
-function backdropOf(
-  look: SavedLook | null,
-  page: CatalogPage,
-  basePath: string,
-): { src: string; blur: boolean } | null {
-  const backdrop = look?.style.backdrop;
-  if (backdrop?.kind === "picture") {
-    return { src: artistBackdropPath(backdrop.picture.id), blur: false };
-  }
-  if (backdrop?.kind !== "artwork") return null;
-  const withArtwork = page.tracks.find((track) => track.hasArtwork);
-  return withArtwork ? { src: artworkPath(basePath, withArtwork.trackId), blur: true } : null;
-}
-
 function trackName({ title, version }: CatalogPageTrack): string {
   return version ? `${title} (${version})` : title;
 }
 
-/** The artist's own number, or else what the uploaded file says. */
-function lengthOf({ durationSeconds, player }: CatalogPageTrack): string | null {
-  if (durationSeconds !== null) return formatDuration(durationSeconds);
-  return player.kind === "audio" && player.durationMs !== null
-    ? formatDuration(Math.round(player.durationMs / 1000))
-    : null;
+function lengthOf({ durationSeconds, player }: CatalogPageTrack): number | null {
+  return trackLengthSeconds(durationSeconds, player.kind === "audio" ? player.durationMs : null);
 }
 
 function highlightOf({ highlightSeconds }: CatalogPageTrack) {
