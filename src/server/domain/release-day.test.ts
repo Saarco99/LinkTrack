@@ -6,6 +6,7 @@ import {
   releaseDayInputSchema,
   releaseIsDue,
   storeNameOf,
+  thanksMayGo,
 } from "./release-day";
 
 describe("storeNameOf", () => {
@@ -161,5 +162,19 @@ describe("releaseIsDue", () => {
     expect(releaseIsDue({ ...scheduled, releaseDate: null }, "Europe/Berlin", midnightBerlin)).toBe(
       false,
     );
+  });
+});
+
+describe("thanksMayGo", () => {
+  const out = new Date("2026-12-22T12:00:00Z");
+
+  it("lets a thank-you go only while its track is out", () => {
+    expect(thanksMayGo({ releaseThanks: true, trackReleasedAt: out })).toBe(true);
+    expect(thanksMayGo({ releaseThanks: true, trackReleasedAt: null })).toBe(false);
+  });
+
+  it("never holds back any other campaign", () => {
+    expect(thanksMayGo({ releaseThanks: false, trackReleasedAt: null })).toBe(true);
+    expect(thanksMayGo({ releaseThanks: false, trackReleasedAt: out })).toBe(true);
   });
 });

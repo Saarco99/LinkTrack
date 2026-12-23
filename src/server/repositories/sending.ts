@@ -24,13 +24,16 @@ import {
   contact,
   listenLink,
   message,
+  track,
   workspace,
 } from "@/server/db/schema";
 import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain/pacing";
+import { thanksMayGo } from "@/server/domain/release-day";
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable } from "@/server/services/suppression";
 import { addressBounced, recordBounce } from "./bounces";
+import { trackOfCampaign } from "./campaign-subject";
 import { followUpStillWanted } from "./follow-ups";
 import { isWorkspaceSuspended, workspaceSuspendedCondition } from "./platform-access";
 import { storeListenToken } from "./listen-links";
@@ -158,6 +161,8 @@ export async function claimNextEmail(
         optOutLineEnabled: workspace.optOutLineEnabled,
         emailButtons: workspace.emailButtons,
         addressBounced: addressBounced(),
+        releaseThanks: campaign.releaseThanks,
+        trackReleasedAt: track.releasedAt,
       })
       .from(message)
       .innerJoin(
@@ -175,6 +180,7 @@ export async function claimNextEmail(
         ),
       )
       .innerJoin(workspace, eq(workspace.id, message.workspaceId))
+      .leftJoin(track, trackOfCampaign)
       .leftJoin(
         contact,
         and(
@@ -236,6 +242,18 @@ export async function claimNextEmail(
         event: "suppress",
         actor: "worker",
         set: { errorCode: "address_bounced" },
+        now,
+      });
+      return { kind: "skipped" };
+    }
+    // "It's out" approved in a race with Not out yet: the track is private
+    // again, so the message goes back to draft for a new approval.
+    if (!thanksMayGo(next)) {
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId: next.id,
+        event: "hold_for_release",
+        actor: "worker",
         now,
       });
       return { kind: "skipped" };

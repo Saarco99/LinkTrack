@@ -103,6 +103,7 @@ failed, cancelled ──reopen──▶ draft (a new approval is needed)
 | `cancel` | `draft`, `approved`, `queued` or `awaiting_manual` → `cancelled` | artist |
 | `mark_sent` | `awaiting_manual` → `sent`; `failed` → `sent` for email, after the artist found it in the Sent folder | artist |
 | `reopen` | `failed` or `cancelled` → `draft` | artist |
+| `hold_for_release` | `approved`, `queued` or `awaiting_manual` → `draft`, reason `track_not_out`: an "It's out" thank-you whose track is no longer out (amended 2026-12-23) | artist (Not out yet), worker, app |
 
 This refines CLAUDE.md §4 with two states:
 

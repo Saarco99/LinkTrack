@@ -31,8 +31,8 @@ export async function saveReleaseDayAction(
 
 /** "Not out yet": the private listening pages come back. */
 export async function undoReleaseDayAction(trackId: string): Promise<void> {
-  const { membership } = await requireMember();
+  const { user, membership } = await requireMember();
   if (!idSchema.safeParse(trackId).success) return;
-  await undoReleaseDay(membership.workspaceId, trackId);
+  await undoReleaseDay(membership.workspaceId, trackId, user.id);
   refresh();
 }

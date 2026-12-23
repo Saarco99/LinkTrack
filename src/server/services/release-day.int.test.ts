@@ -11,12 +11,16 @@ import {
   feedback,
   listenLink,
   message,
+  messageTransition,
   reply,
   track,
   workspace,
   workspaceMember,
 } from "@/server/db/schema";
+import { issueAssistedCopy, markAssistedSent } from "@/server/repositories/assisted-queue";
+import { approveMessages, saveMessageText } from "@/server/repositories/campaigns";
 import { markReleased } from "@/server/repositories/release-day";
+import { claimNextEmail } from "@/server/repositories/sending";
 import { getTrack, updateTrack } from "@/server/repositories/tracks";
 import { getReleaseDay, saveReleaseDay, switchDueReleases, undoReleaseDay } from "./release-day";
 import { recordOptOut } from "./suppression";
@@ -90,6 +94,8 @@ async function promoted(timeZone = "Europe/Berlin") {
     workspaceId,
     trackId,
     userId,
+    accountId,
+    played: { contactId: first.contactId, recipientId: first.recipientId },
     supporters: [first.contactId, answered.contactId, replied.contactId],
     excluded: [optedOut.contactId, blocked.contactId, opened.contactId],
   };
@@ -111,6 +117,7 @@ async function thanksCampaigns(workspaceId: string, trackId: string) {
 async function draftOf(workspaceId: string, campaignId: string) {
   return db()
     .select({
+      id: message.id,
       contactId: campaignRecipient.contactId,
       channel: campaignRecipient.channel,
       state: message.state,
@@ -266,7 +273,7 @@ describe("undoReleaseDay", () => {
       userId,
       TODAY,
     );
-    expect(await undoReleaseDay(workspaceId, trackId)).toBe(true);
+    expect(await undoReleaseDay(workspaceId, trackId, userId)).toBe(true);
     const stored = await getTrack(workspaceId, trackId);
     expect(stored).toMatchObject({ status: "unreleased", releasedAt: null, releaseDaySetAt: null });
     expect((await getReleaseDay(workspaceId, trackId))?.links).toHaveLength(2);
@@ -382,8 +389,201 @@ describe("switchDueReleases", () => {
       userId,
       TODAY,
     );
-    await undoReleaseDay(workspaceId, trackId);
+    await undoReleaseDay(workspaceId, trackId, userId);
     await switchDueReleases(new Date("2026-12-24T12:00:00Z"));
     expect(await getTrack(workspaceId, trackId)).toMatchObject({ status: "unreleased" });
+  });
+});
+
+describe("the thank-you while its track is not out", () => {
+  const LATER = new Date(TODAY.getTime() + 24 * 60 * 60 * 1000);
+
+  async function released(
+    setup?: (fixture: Awaited<ReturnType<typeof promoted>>) => Promise<void>,
+  ) {
+    const fixture = await promoted();
+    await setup?.(fixture);
+    const saved = await saveReleaseDay(
+      fixture.workspaceId,
+      fixture.trackId,
+      { releaseDate: "2026-12-22", links: LINKS },
+      fixture.userId,
+      TODAY,
+    );
+    if (!saved.ok || !saved.thanksCampaignId) throw new Error("no draft");
+    return { ...fixture, thanksId: saved.thanksCampaignId };
+  }
+
+  /** What Not out yet does to the track alone: a race the message changes missed. */
+  async function trackNoLongerOut(trackId: string) {
+    await db()
+      .update(track)
+      .set({ releasedAt: null, releaseDaySetAt: null, status: "unreleased" })
+      .where(eq(track.id, trackId));
+  }
+
+  it("cannot be approved after Not out yet, and can once the track is out again, edits kept", async () => {
+    const { workspaceId, trackId, userId, thanksId, played } = await released();
+    const mara = (await draftOf(workspaceId, thanksId)).find(
+      (row) => row.contactId === played.contactId,
+    );
+    if (!mara) throw new Error("no draft for Mara");
+    const edited = "Hi Mara, you played it first. It's out now: {{listen_link}}";
+    expect(
+      await saveMessageText(workspaceId, mara.id, { subject: "It's out", body: edited }),
+    ).toEqual({ ok: true });
+
+    await undoReleaseDay(workspaceId, trackId, userId);
+    expect(await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY })).toEqual({
+      approved: 0,
+    });
+    expect(await approveMessages(workspaceId, thanksId, [mara.id], userId)).toEqual({
+      approved: 0,
+    });
+    expect((await draftOf(workspaceId, thanksId)).every((row) => row.state === "draft")).toBe(true);
+
+    await saveReleaseDay(
+      workspaceId,
+      trackId,
+      { releaseDate: "2026-12-22", links: LINKS },
+      userId,
+      TODAY,
+    );
+    expect(await thanksCampaigns(workspaceId, trackId)).toHaveLength(1);
+    expect(await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY })).toEqual({
+      approved: 3,
+    });
+    const after = await draftOf(workspaceId, thanksId);
+    expect(after.every((row) => row.state === "queued")).toBe(true);
+    expect(after.find((row) => row.id === mara.id)).toMatchObject({
+      subject: "It's out",
+      body: edited,
+    });
+  });
+
+  it("moves approved messages back to draft on Not out yet, so the send job has nothing", async () => {
+    const { workspaceId, trackId, userId, thanksId, accountId } = await released();
+    expect(await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY })).toEqual({
+      approved: 3,
+    });
+
+    await undoReleaseDay(workspaceId, trackId, userId);
+    const drafts = await draftOf(workspaceId, thanksId);
+    for (const draft of drafts) {
+      expect(draft).toMatchObject({ state: "draft", approvedAt: null, queuedAt: null });
+    }
+    const held = await db()
+      .select({
+        from: messageTransition.fromState,
+        to: messageTransition.toState,
+        actor: messageTransition.actorKind,
+        actorUserId: messageTransition.actorUserId,
+        reason: messageTransition.reason,
+      })
+      .from(messageTransition)
+      .where(
+        and(
+          eq(messageTransition.workspaceId, workspaceId),
+          eq(messageTransition.reason, "track_not_out"),
+        ),
+      );
+    expect(held).toHaveLength(3);
+    for (const row of held) {
+      expect(row).toEqual({
+        from: "queued",
+        to: "draft",
+        actor: "user",
+        actorUserId: userId,
+        reason: "track_not_out",
+      });
+    }
+    expect(await claimNextEmail(workspaceId, accountId, { now: LATER })).toEqual({
+      kind: "idle",
+    });
+  });
+
+  it("holds back in the send job a message approved in a race with Not out yet", async () => {
+    const { workspaceId, trackId, userId, thanksId, accountId } = await released();
+    await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY });
+    await trackNoLongerOut(trackId);
+
+    const results = [];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      results.push((await claimNextEmail(workspaceId, accountId, { now: LATER })).kind);
+    }
+    expect(results).toEqual(["skipped", "skipped", "skipped", "idle"]);
+    expect((await draftOf(workspaceId, thanksId)).every((row) => row.state === "draft")).toBe(true);
+  });
+
+  it("moves approved messages back to draft when the date moves ahead", async () => {
+    const { workspaceId, trackId, userId, thanksId } = await released();
+    await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY });
+    await saveReleaseDay(
+      workspaceId,
+      trackId,
+      { releaseDate: "2026-12-30", links: LINKS },
+      userId,
+      TODAY,
+    );
+    expect((await draftOf(workspaceId, thanksId)).every((row) => row.state === "draft")).toBe(true);
+  });
+
+  describe("on SoundCloud", () => {
+    /** Mara's support came by SoundCloud, so her thank-you goes there, by hand. */
+    const onSoundCloud = async ({
+      played,
+    }: {
+      played: { contactId: string; recipientId: string };
+    }) => {
+      await db()
+        .update(contact)
+        .set({
+          soundcloudUrl: "https://soundcloud.com/mara-played",
+          soundcloudUrlNormalized: "https://soundcloud.com/mara-played",
+        })
+        .where(eq(contact.id, played.contactId));
+      await db()
+        .update(campaignRecipient)
+        .set({ channel: "soundcloud" })
+        .where(eq(campaignRecipient.id, played.recipientId));
+    };
+
+    async function maraOf(workspaceId: string, thanksId: string, contactId: string) {
+      const row = (await draftOf(workspaceId, thanksId)).find(
+        (draft) => draft.contactId === contactId,
+      );
+      if (!row || row.channel !== "soundcloud") throw new Error("no SoundCloud message");
+      return row;
+    }
+
+    it("refuses a copy in a race with Not out yet and moves the message back to draft", async () => {
+      const { workspaceId, trackId, userId, thanksId, played } = await released(onSoundCloud);
+      await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY });
+      const mara = await maraOf(workspaceId, thanksId, played.contactId);
+      expect(mara.state).toBe("awaiting_manual");
+      await trackNoLongerOut(trackId);
+
+      expect(await issueAssistedCopy(workspaceId, mara.id, LATER)).toEqual({
+        ok: false,
+        error: "track_not_out",
+      });
+      expect((await maraOf(workspaceId, thanksId, played.contactId)).state).toBe("draft");
+    });
+
+    it("keeps a message already copied, so it can still be marked as sent, but never copied again", async () => {
+      const { workspaceId, trackId, userId, thanksId, played } = await released(onSoundCloud);
+      await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY });
+      const mara = await maraOf(workspaceId, thanksId, played.contactId);
+      expect(await issueAssistedCopy(workspaceId, mara.id, TODAY)).toMatchObject({ ok: true });
+
+      await undoReleaseDay(workspaceId, trackId, userId);
+      expect((await maraOf(workspaceId, thanksId, played.contactId)).state).toBe("awaiting_manual");
+      expect(await issueAssistedCopy(workspaceId, mara.id, LATER)).toEqual({
+        ok: false,
+        error: "track_not_out",
+      });
+      expect((await maraOf(workspaceId, thanksId, played.contactId)).state).toBe("awaiting_manual");
+      expect(await markAssistedSent(workspaceId, mara.id, userId, LATER)).toEqual({ ok: true });
+    });
   });
 });

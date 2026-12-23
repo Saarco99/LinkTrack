@@ -130,4 +130,18 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
   // The artist sees the press on the track page.
   await page.goto(`/tracks/${track.id}`);
   await expect(page.getByText("1 press")).toBeVisible();
+
+  // Not out yet: the thank-you note stays, but it can't be approved until the track is out again.
+  await page.getByRole("button", { name: "Not out yet" }).click();
+  await expect(page.getByRole("button", { name: "Not out yet" })).toHaveCount(0);
+  const [thanks] = await query<{ id: string }>(
+    "select id from campaign where workspace_id = $1 and release_thanks",
+    [workspaceId],
+  );
+  if (!thanks) throw new Error("no thank-you campaign");
+  await page.goto(`/campaigns/${thanks.id}/review`);
+  await expect(
+    page.getByText(/^This thank-you waits until the track is out again\./),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Approve and send/ })).toHaveCount(0);
 });

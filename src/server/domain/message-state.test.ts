@@ -35,6 +35,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: ["cancelled", "cancelled"],
     mark_sent: [X, X],
     reopen: [X, X],
+    hold_for_release: [X, X],
   },
   approved: {
     approve: [X, X],
@@ -48,6 +49,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: ["cancelled", "cancelled"],
     mark_sent: [X, X],
     reopen: [X, X],
+    hold_for_release: ["draft", "draft"],
   },
   queued: {
     approve: [X, X],
@@ -61,6 +63,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: ["cancelled", C],
     mark_sent: [X, X],
     reopen: [X, X],
+    hold_for_release: ["draft", C],
   },
   sending: {
     approve: [X, X],
@@ -74,6 +77,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: [X, X],
     mark_sent: [X, X],
     reopen: [X, X],
+    hold_for_release: [X, X],
   },
   sent: {
     approve: [X, X],
@@ -87,6 +91,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: [X, X],
     mark_sent: [X, X],
     reopen: [X, X],
+    hold_for_release: [X, X],
   },
   failed: {
     approve: [X, X],
@@ -100,6 +105,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: [X, X],
     mark_sent: ["sent", C],
     reopen: ["draft", C],
+    hold_for_release: [X, X],
   },
   cancelled: {
     approve: [X, X],
@@ -113,6 +119,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: [X, X],
     mark_sent: [X, X],
     reopen: ["draft", "draft"],
+    hold_for_release: [X, X],
   },
   awaiting_manual: {
     approve: [X, X],
@@ -126,6 +133,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     cancel: [C, "cancelled"],
     mark_sent: [C, "sent"],
     reopen: [X, X],
+    hold_for_release: [C, "draft"],
   },
 };
 
@@ -141,6 +149,7 @@ const ACTORS: Record<MessageEvent, readonly TransitionActor[]> = {
   cancel: ["user"],
   mark_sent: ["user"],
   reopen: ["user"],
+  hold_for_release: ["user", "worker", "system"],
 };
 
 const COLUMN: Record<DeliveryChannel, 0 | 1> = {
@@ -290,6 +299,20 @@ describe("transition records", () => {
         ok: true,
         to: "cancelled",
         record: { reason: "suppressed" },
+      });
+    }
+  });
+
+  it("mark a message held back for its release as track_not_out", () => {
+    for (const [from, channel, actor] of [
+      ["approved", "email", "user"],
+      ["queued", "email", "worker"],
+      ["awaiting_manual", "soundcloud", "system"],
+    ] as const) {
+      expect(transition({ from, event: "hold_for_release", channel, actor })).toMatchObject({
+        ok: true,
+        to: "draft",
+        record: { reason: "track_not_out" },
       });
     }
   });

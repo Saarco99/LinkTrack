@@ -14,6 +14,7 @@ export type QueueItemError =
   | "link_expired"
   | "link_revoked"
   | "not_copied"
+  | "track_not_out"
   | "invalid_message"
   | "unexpected";
 
