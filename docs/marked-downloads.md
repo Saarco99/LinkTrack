@@ -121,15 +121,18 @@ What happens when the artist drops a leaked file on `/leaks`.
 ```mermaid
 flowchart TD
     A["Artist drops a file on /leaks"] --> B["PUT /api/leaks: same origin, signed-in member"]
-    B --> C{"Marks on, under 300 MB, no open check in this workspace, under 10 this hour, disk room?"}
+    B --> C{"Marks on, file not said to be over 300 MB?"}
     C -- "no" --> R["Refused with a reason"]
-    C -- "yes" --> D["Save to UPLOADS_DIR/.marked/leaks, named after the check; first bytes must be WAV, MP3, FLAC or OGG"]
-    D -- "not audio" --> R
-    D --> Q["Queue a leaks.check job: one open per workspace"]
-    Q -- "another web process queued one first" --> R
-    Q --> E["Answer 202 at once; the page asks about this check every 2 s"]
-    Q --> F["The worker takes the job, one check at a time"]
-    F --> W{"Waited over 20 min?"}
+    C -- "yes" --> Q["Queue a leaks.check job held 90 s ahead: one open per workspace"]
+    Q -- "the workspace has one open" --> R
+    Q --> L{"Under 10 this hour, disk room?"}
+    L -- "no" --> R
+    L -- "yes" --> D["Save to UPLOADS_DIR/.marked/leaks, named after the check, holding the job; first bytes must be WAV, MP3, FLAC or OGG"]
+    D -- "not audio or too large: counts toward the hour" --> R
+    D --> RE["Release the job to the worker"]
+    RE --> E["Answer 202; the page asks about this check every 2 s"]
+    RE --> F["The worker takes the job, one check at a time"]
+    F --> W{"Waited over 20 min since release?"}
     W -- "yes" --> BU["Busy, no search"]
     W -- "no" --> G{"Workspace has a marking key?"}
     G -- "no" --> N["No match"]
@@ -149,8 +152,8 @@ flowchart TD
 ### Step by step
 
 1. **Upload.** `src/app/(app)/leaks/leak-finder.tsx` sends the file with `PUT /api/leaks`. The route (`src/app/api/leaks/route.ts`) accepts only requests whose `Origin` is the app's own, from a signed-in member.
-2. **Start.** `startLeakCheck` in `src/server/services/leak-checks.ts` refuses when marks are off, the file is over 300 MB, the workspace has a check waiting or running, it has started 10 checks in the last hour, or the disk has no room. The file must start like WAV, MP3, FLAC or OGG (`sniffLeakFormat`). The limits are read from the job queue, so they hold for every web process and survive a restart.
-3. **Queue.** The file is saved as `UPLOADS_DIR/.marked/leaks/<check id>` (`src/server/storage/leak-files.ts`), in the uploads volume that the web app and the worker share, and the web app sends a `leaks.check` pg-boss job with the same id (`src/server/jobs/leak-checks.ts`). The job holds the workspace and the file's name, nothing else. The queue's `exclusive` policy, keyed by workspace, keeps one check waiting or running per workspace even when two web processes start one at the same moment. The route answers `202` straight away and the page asks `GET /api/leaks?check=<id>` every 2 seconds.
+2. **Hold the place.** `startLeakCheck` in `src/server/services/leak-checks.ts` refuses when marks are off or the request says the file is over 300 MB. Then, before any byte of the file is stored, it sends a `leaks.check` pg-boss job (`src/server/jobs/leak-checks.ts`) that starts 90 s ahead (`HOLD_SECONDS`). The queue's `exclusive` policy, keyed by workspace, keeps one check waiting or running per workspace, so of two uploads at once, in one web process or two, the second is refused as "running" straight away and never takes disk room or time. With the place held, the check is refused when the workspace has begun more than 10 in the last hour (the job is then deleted, so it does not count) or the disk has no room. The limits are read from the job queue, not from a process's memory, so they hold for every web process and survive a restart. A queue the worker has not made yet, as during a deploy, answers "not available" before the upload.
+3. **Upload and release.** The file is saved as `UPLOADS_DIR/.marked/leaks/<check id>` (`src/server/storage/leak-files.ts`), in the uploads volume that the web app and the worker share. While it arrives, the web process moves the job's start on every 30 s, so a slow upload keeps the place. The file must start like WAV, MP3, FLAC or OGG (`sniffLeakFormat`). A file refused here (not audio, too large, empty) ends its job as refused: that is no answer to show, but it counts toward the 10, as before the check moved to the worker. A whole file releases the job: it is marked `uploaded` and starts now. The job holds the workspace, the file's name and that mark, nothing else. The route answers `202` and the page asks `GET /api/leaks?check=<id>` every 2 seconds. After 3 answers in a row it cannot use (offline, signed out, marks turned off, a broken server) it stops asking and says to reload the page.
 4. **Worker.** The worker takes one check at a time (`registerLeakCheckJobs` in `src/server/jobs/index.ts`), so a check's minute of CPU is never spent in the process that serves pages. A check that waited more than 20 minutes ends as "busy" without a search, since the page already said so.
 5. **Three searches**, quickest first, stopping at the first that names someone (`search`):
    1. The whole-track mark at normal speed. Finds copies from before short marks in seconds.
@@ -166,13 +169,16 @@ A restart or deploy of the web app loses nothing: the check is in the queue, and
 
 | The queue holds                                                    | The page shows                                     |
 | ------------------------------------------------------------------ | -------------------------------------------------- |
-| A job waiting for less than 20 minutes, or running with a heartbeat in the last 90 s | Looking for a mark                  |
-| A job waiting for more than 20 minutes                             | Busy: other checks are still running                |
-| A running job silent for 90 s, or running for over 40 minutes      | Interrupted: drop the file in again                 |
-| A job pg-boss failed (heartbeat lost, time ran out) or cancelled   | Interrupted                                        |
-| No job with that id in this workspace                              | Interrupted                                        |
+| A job whose file is arriving and whose start is still ahead         | Looking for a mark                                 |
+| A job whose file is arriving and whose start has come (the web process stopped) | Interrupted: drop the file in again   |
+| A released job waiting for less than 20 minutes, or running with a heartbeat in the last 90 s | Looking for a mark        |
+| A released job waiting for more than 20 minutes                     | Busy: other checks are still running               |
+| A running job silent for 90 s                                       | Interrupted                                        |
+| A job running for over 40 minutes, or one pg-boss failed when its time ran out | Took too long: try a shorter part      |
+| A job pg-boss failed otherwise (heartbeat lost) or cancelled        | Interrupted                                        |
+| No job with that id in this workspace                               | Interrupted                                        |
 
-pg-boss's own monitor fails a job whose worker stopped sending heartbeats (every 15 s, `heartbeatSeconds: 30`), and no check is tried twice (`retryLimit: 0`). A job that can never end by itself does not keep the workspace's one place: the next start settles it with the answer its page was shown and deletes its file.
+pg-boss's own monitor fails a job whose worker stopped sending heartbeats (every 15 s, `heartbeatSeconds: 30`), and no check is tried twice (`retryLimit: 0`). A job that can never end by itself does not keep the workspace's one place: the next start settles it with the answer its page was shown and deletes its file. A worker that takes a job whose file never finished arriving ends it as interrupted and deletes the part that came.
 
 ```mermaid
 sequenceDiagram
@@ -183,8 +189,14 @@ sequenceDiagram
     participant Tool as audiowmark
     participant DB as Postgres
     Page->>API: PUT the file
+    API->>Queue: send leaks.check (id, one per workspace, starts in 90 s)
+    Queue-->>API: the place, or none: refused as running
+    API->>Queue: count this hour's checks
+    loop every 30 s while the file arrives
+        API->>Queue: move the start on
+    end
     API->>API: save to .marked/leaks/<id>
-    API->>Queue: send leaks.check (id, one per workspace)
+    API->>Queue: release: uploaded, start now
     API-->>Page: 202, checking
     par search
         Queue->>Worker: the job
@@ -271,7 +283,7 @@ The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark`
 | Marked copy | 1 per server | 60 s       | Dropbox fetch: 120 s, 1 GB                          |
 | Leak check  | 1 per worker | 20 min     | 1 waiting or running and 10 per hour per workspace, 300 MB file, 40 min per check |
 
-A leak check that waits too long ends as "busy". Program timeouts are 60 s for marking and 10 min for searching. The leak check limits are read from the job queue, not from a process's memory, so they hold across web processes and restarts.
+A leak check that waits too long ends as "busy". Program timeouts are 60 s for marking and 10 min for searching. The leak check limits are read from the job queue, not from a process's memory, so they hold across web processes and restarts, and the workspace's place is taken before its file arrives.
 
 ### Clean-up of old copies
 
