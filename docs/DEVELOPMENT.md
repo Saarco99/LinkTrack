@@ -49,9 +49,23 @@ npm install -g pnpm@12                          # Node 25+ has no corepack
 pnpm install
 docker compose -f docker-compose.dev.yml up -d  # Postgres, Mailpit and GreenMail
 pnpm db:migrate
+pnpm db:seed                                    # optional: fictional data to sign in with
 pnpm dev                                        # http://localhost:3000
 pnpm worker:dev                                 # background worker, in a second terminal
 ```
+
+`pnpm db:seed` fills an empty development database with one fictional
+artist, three tracks (details only, no audio), eight contacts on
+`example.com` or with `linktrack-seed` handles, and one campaign with
+messages in draft, approved and sent, plus a few listening visits and one
+feedback answer, so Home and the campaign results have something to show. It
+prints the email and a new random password to sign in with. It goes through
+the app's own repositories and services, sends nothing (email stays in
+draft; Trackstack and Instagram messages are marked as sent by hand) and
+contacts no other site. It refuses with `NODE_ENV=production` and on a
+database that already has an account, so to start over, drop and recreate
+the database and run `pnpm db:migrate` again. If `OWNER_EMAIL` is set, unset
+it for the run.
 
 Mailpit catches all development email at `http://localhost:8025`, and
 GreenMail provides IMAP for reply tests. Never use real email credentials or
@@ -63,6 +77,7 @@ send real email from development or tests.
 pnpm db:generate --name <name>       # generate a SQL migration from schema changes
 pnpm db:migrate                      # apply migrations to DATABASE_URL
 pnpm db:studio                       # browse the database
+pnpm db:seed                         # fill an empty dev database with fictional data, print the sign-in
 pnpm lint                            # ESLint
 pnpm typecheck                       # next typegen + tsc --noEmit
 pnpm format                          # Prettier (format:check in CI)
