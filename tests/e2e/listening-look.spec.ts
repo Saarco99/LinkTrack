@@ -349,7 +349,7 @@ test("on Basic everything can be tried, and saving says kindly that it is part o
   // Their own logo, in their own browser: nothing was sent.
   await expect(preview.locator("img")).toHaveAttribute("src", /^blob:/);
   await page.getByRole("button", { name: "Save my look" }).click();
-  const note = page.getByRole("group", { name: "This is part of Pro" });
+  const note = page.getByRole("group", { name: "Available on Pro" });
   await expect(note).toBeFocused();
   await expect(note).toContainText("Nothing was saved");
   await expect(page.getByRole("button", { name: "Sunset" })).toHaveAttribute(

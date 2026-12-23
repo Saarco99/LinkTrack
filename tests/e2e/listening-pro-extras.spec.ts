@@ -297,7 +297,7 @@ test("on Basic the words can be tried, saving says it is part of Pro, and a repl
   const preview = page.getByRole("group", { name: /Preview of your listening page/ });
   await expect(preview.getByRole("button", { name: "Pass" })).toBeVisible();
   await page.getByRole("button", { name: "Save my look" }).click();
-  const note = page.getByRole("group", { name: "This is part of Pro" });
+  const note = page.getByRole("group", { name: "Available on Pro" });
   await expect(note).toBeFocused();
   await expect(note).toContainText("Nothing was saved");
   await expectNoSidewaysScroll(page);
