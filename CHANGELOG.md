@@ -7,7 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **LinkTrack is one website: [linktrack.app](https://linktrack.app).** It is now the only supported way to use LinkTrack, with a free plan and paid plans. The README explains why in a few lines: links made on a personal computer only open there, free web addresses land in spam, and the website handles HTTPS, updates, security patches, backups and key safety for you. The code stays open under the same licence, and anyone may still run a copy for their own use, without support. `docs/DEPLOY.md` is now the maintainer's guide to how linktrack.app is deployed (ADR 0006).
 - **A home page you can take in at a glance.** The home page now shows the 37-second launch video in a phone frame next to the sign-in buttons. It plays only when you press play, starts muted and loads from LinkTrack itself, never from a video site. Each feature card is a title and one short line, and the leak finder keeps its picture with a one-line intro and three step titles. The full detail stays on What it does.
+
+### Removed
+
+- **The quick start for your own computer.** `scripts/quickstart.sh`, `scripts/quickstart.ps1`, their test and the Mac and Windows setup guides are gone. The server scripts in `scripts/server/` and `docker-compose.yml` stay, because linktrack.app runs on them.
 
 ## [1.2.1] - 2026-12-23
 

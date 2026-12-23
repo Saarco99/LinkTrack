@@ -7,7 +7,7 @@ Background research, platform limits and open decisions are in [`docs/PROJECT_CO
 
 ## 1. What LinkTrack is
 
-LinkTrack is an **open-source, self-hostable web app** that lets music artists send **unreleased tracks** privately to hand-picked DJs, producers and labels, and follow every response in one dashboard.
+LinkTrack is a **web app, offered at [linktrack.app](https://linktrack.app), with its code open on GitHub,** that lets music artists send **unreleased tracks** privately to hand-picked DJs, producers and labels, and follow every response in one dashboard.
 
 Core loop:
 
@@ -18,7 +18,7 @@ Core loop:
 5. **Deliver.** Email is sent automatically. SoundCloud and Trackstack go through an **assisted queue**: copy, open the profile or inbox, mark as sent.
 6. **Track.** Each recipient gets a **unique listening page**. LinkTrack records opens, plays, listen depth, downloads, feedback and replies, and shows them on the dashboard and in a contact timeline.
 
-Audience: independent DJs, producers and small labels, most of them not technical. Keep every screen very simple (no jargon such as SMTP on the main path). The maintainer hosts one instance that artists sign up to, one workspace each; self-hosting stays supported. See `docs/PROJECT_CONTEXT.md` §10.1a and §4 below for the multi-tenancy rule.
+Audience: independent DJs, producers and small labels, most of them not technical. Keep every screen very simple (no jargon such as SMTP on the main path). The maintainer hosts one instance, linktrack.app, that artists sign up to, one workspace each, with free and paid plans. It is the only supported way to use LinkTrack; running your own copy is allowed by the licence but not a supported product (maintainer decision, 2026-12-23; `docs/adr/0006-hosted-only.md`). See `docs/PROJECT_CONTEXT.md` §10.1a and §4 below for the multi-tenancy rule.
 
 ## 2. Non-negotiable product rules
 
@@ -49,7 +49,7 @@ These override any feature request. If a task conflicts with one, stop and expla
 | i18n | next-intl | English default. RTL-safe layout (logical CSS properties) |
 | Tests | Vitest (unit/integration), Playwright (e2e) | |
 | Lint/format | ESLint + Prettier | |
-| Deploy | Docker Compose (`web` + `worker` + `postgres`) | One-command self-hosting is a first-class goal |
+| Deploy | Docker Compose (`web` + `worker` + `postgres`), Caddy for HTTPS | Runs linktrack.app through `scripts/server/*` (`docs/DEPLOY.md`). Keep these working: the live server updates from this repository |
 
 Do not add a dependency without stating why in the PR description. Prefer well-maintained, permissively licensed packages that are compatible with the project license.
 
@@ -84,7 +84,7 @@ docs/                     # project docs, ADRs in docs/adr/
 
 Adding a channel means adding an adapter. It never means changing campaign logic.
 
-**Multi-tenancy.** Every domain table has a `workspaceId`, and every query is scoped by it, from day one. Self-hosters get one workspace by default, but the data model must not block a hosted multi-user version later.
+**Multi-tenancy.** Every domain table has a `workspaceId`, and every query is scoped by it, from day one. linktrack.app has one workspace per artist; a copy without a licence has one account (ADR-0005). The data model must not block multi-user workspaces (label mode) later.
 
 **Message lifecycle** (explicit state machine in `src/server/domain/`):
 `draft → approved → queued → sent | failed` (assisted channels: `approved → awaiting_manual → sent`). Then `replied` and `opted_out` are tracked separately. Every transition is logged.
@@ -120,9 +120,7 @@ pnpm format                                    # Prettier write (format:check in
 pnpm build                                     # Next.js standalone build
 pnpm start                                     # run the standalone build (reads .env)
 pnpm worker:build && pnpm worker:start         # bundle and run the worker (dist/worker.cjs)
-docker compose up -d                           # full self-hosted stack (postgres, migrate, web, worker)
-./scripts/quickstart.sh                        # same on this computer in one step: checks Docker, makes .env with new secrets, waits until it answers
-                                               # (Windows: powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1; test: bash tests/server/quickstart.test.sh)
+docker compose up -d                           # full production stack (postgres, migrate, web, worker), as linktrack.app runs it
 sudo ./scripts/server/install.sh                # public Ubuntu/Debian server: Docker, HTTPS (Caddy), nightly backups (docs/DEPLOY.md)
 sudo ./scripts/server/backup.sh                 # back up the server's database and uploads now (restore.sh, update.sh alongside)
                                                # (with BACKUP_GCS_BUCKET and BACKUP_GCS_PASSPHRASE in .env, also an encrypted copy to Google Cloud)
@@ -211,6 +209,7 @@ Refs #<issue>
 
 - Repository essentials (create in Phase 0): `README.md`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant), `SECURITY.md`, `CHANGELOG.md`, `.env.example`, issue and PR templates, CI workflow (lint, typecheck, test, build on every PR), Dependabot or Renovate, `.editorconfig`, `.nvmrc`.
 - **License:** FSL-1.1-ALv2 (maintainer decision, 2026-12-22; replaces AGPL-3.0-only of 2026-12-21; see `docs/PROJECT_CONTEXT.md` §10 and `docs/adr/0004-license-fsl.md`). Anyone may use, change and run it for their own use; nobody but the maintainer may offer it to others as a competing service. Each version becomes Apache-2.0 two years after release. Ask the maintainer before changing it.
+- **Hosting:** linktrack.app is the only supported way to use LinkTrack (`docs/adr/0006-hosted-only.md`). Public docs point artists there; there is no public self-hosting guide or quick start. `docs/DEPLOY.md` is the maintainer's guide to how linktrack.app is deployed. The code is open so people can read it and contribute.
 - Nothing in the code is specific to one artist. Names, links, branding and copy come from settings or env. Seeds and fixtures use **fictional** people and `example.com` addresses only.
 - Every env variable is documented in `.env.example` with a comment. The app runs with only the required ones set, and optional features turn themselves off cleanly.
 - Write ADRs (`docs/adr/NNNN-title.md`) for decisions that are hard to reverse: stack, data model, tracking approach, license.

@@ -1,6 +1,6 @@
 # ADR-0004: License under FSL-1.1-ALv2
 
-- **Status:** Accepted (maintainer decision, 2026-12-22)
+- **Status:** Accepted (maintainer decision, 2026-12-22). The consequence "self-hosting for your own use stays a first-class, documented path" is superseded by [ADR-0006](0006-hosted-only.md) (2026-12-23); the licence is unchanged.
 - **Date:** 2026-12-22
 - **Deciders:** maintainer
 

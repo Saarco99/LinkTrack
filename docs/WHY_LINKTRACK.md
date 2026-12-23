@@ -17,7 +17,7 @@ Neither fits an independent artist who wants to reach *their own* people, person
 | A private link per person, so you see who listened and how far | no | yes | **yes** |
 | Your contacts stay yours (no shared DJ pool, never sold or reused) | yes | varies | **yes** |
 | Replies detected in your own inbox | no | varies | **yes** (IMAP, or mark a reply by hand) |
-| Self-hosted data under your control | yes | varies | **yes** |
+| Open code: anyone can check how tracking and privacy work | n/a | rarely | **yes** |
 
 ### 1. It feels personal because it is personal
 
