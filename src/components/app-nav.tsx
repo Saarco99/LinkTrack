@@ -26,6 +26,7 @@ type NavKey =
   | "leaks"
   | "profile"
   | "look"
+  | "appearance"
   | "email"
   | "security"
   | "plan"
@@ -44,6 +45,7 @@ const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "look", href: "/settings/look", icon: "brush" },
   { key: "email", href: "/settings/email", icon: "mail" },
   { key: "security", href: "/settings/security", icon: "shield" },
+  { key: "appearance", href: "/settings/appearance", icon: "theme" },
 ];
 // Shown only where downloads are marked. The phone's tab bar is full, so Home
 // links there instead.
