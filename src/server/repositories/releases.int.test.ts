@@ -5,7 +5,7 @@ import {
   createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
-import { createReleaseFixture } from "@tests/integration/listening-fixtures";
+import { createListenFixture, createReleaseFixture } from "@tests/integration/listening-fixtures";
 import { db } from "@/server/db/client";
 import { track } from "@/server/db/schema";
 import {
@@ -118,5 +118,18 @@ describe("releases", () => {
     const { workspaceId, releaseId } = await createReleaseFixture();
     expect(await countReleaseLinks(workspaceId, releaseId)).toBe(1);
     expect(await countReleaseLinks(await createWorkspace(), releaseId)).toBe(0);
+  });
+
+  it("counts a person with two links once, and leaves out links that no longer open", async () => {
+    const first = await createReleaseFixture();
+    const { workspaceId, releaseId, trackId, campaignId, contactId } = first;
+    // The same person on a copy of the campaign: a second link, one person.
+    await createListenFixture({ workspaceId, releaseId, reuse: { trackId, contactId } });
+    for (const state of ["expired", "revoked"] as const) {
+      await createListenFixture({ workspaceId, releaseId, state, reuse: { trackId, campaignId } });
+    }
+    expect(await countReleaseLinks(workspaceId, releaseId)).toBe(1);
+    await createListenFixture({ workspaceId, releaseId, reuse: { trackId, campaignId } });
+    expect(await countReleaseLinks(workspaceId, releaseId)).toBe(2);
   });
 });

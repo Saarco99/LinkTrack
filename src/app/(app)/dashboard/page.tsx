@@ -278,7 +278,10 @@ async function Home() {
                     </span>
                     <span className="text-muted-foreground">
                       {" "}
-                      {t(`activity.types.${item.type}`)} · {item.trackTitle}
+                      {item.releaseTrackTitle === undefined
+                        ? t(`activity.types.${item.type}`)
+                        : t("activity.playedTrack", { track: item.releaseTrackTitle })}{" "}
+                      · {item.trackTitle}
                     </span>
                   </span>
                   {item.isSample ? <SampleBadge /> : null}

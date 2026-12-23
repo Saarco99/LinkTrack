@@ -1051,6 +1051,7 @@
       "heading": "Latest activity",
       "viewAll": "View Sent",
       "unknownContact": "A contact",
+      "playedTrack": "played {track}",
       "types": {
         "opened": "opened their private link",
         "played": "played the track",

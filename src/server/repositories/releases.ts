@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -248,10 +248,15 @@ export async function setReleaseArchived(
   return updated.length > 0;
 }
 
-/** People who already have a link to this release: they see every change at once. */
+/**
+ * People whose link to this release still opens: they see every change at
+ * once. Someone sent it twice counts once; an erased contact counts per link.
+ */
 export async function countReleaseLinks(workspaceId: string, releaseId: string): Promise<number> {
   const [row] = await db()
-    .select({ total: sql<number>`count(*)::int` })
+    .select({
+      total: sql<number>`count(distinct coalesce(${campaignRecipient.contactId}::text, ${listenLink.id}::text))::int`,
+    })
     .from(listenLink)
     .innerJoin(
       campaignRecipient,
@@ -273,6 +278,7 @@ export async function countReleaseLinks(workspaceId: string, releaseId: string):
         eq(campaign.releaseId, releaseId),
         isNotNull(listenLink.tokenIssuedAt),
         isNull(listenLink.revokedAt),
+        or(isNull(listenLink.expiresAt), gt(listenLink.expiresAt, sql`now()`)),
       ),
     );
   return row?.total ?? 0;
