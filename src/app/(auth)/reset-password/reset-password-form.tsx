@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey } from "@/lib/auth-errors";
+import { sendByHand } from "@/lib/form";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password-limits";
 
 type Problem = "mismatch" | ReturnType<typeof authErrorKey>;
@@ -18,9 +19,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [done, setDone] = useState(false);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
+  async function send(form: FormData) {
     const newPassword = String(form.get("newPassword"));
     if (newPassword !== String(form.get("confirmPassword"))) {
       setProblem("mismatch");
@@ -50,7 +49,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (problem === "invalidToken") return <ExpiredLink />;
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      action={send}
+      onSubmit={(event) => sendByHand(event, send)}
+      className="flex flex-col gap-4"
+    >
       <FormError
         message={
           problem === null

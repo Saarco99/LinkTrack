@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type messages from "@/i18n/messages/en.json";
+import { sendByHand } from "@/lib/form";
 import type { ImportedTrackDetails } from "@/server/domain/soundcloud-import";
 import { createTrackAction, lookupSoundCloudAction } from "../actions";
 import { emptyTrackValues, TrackForm, type TrackFormValues } from "../track-form";
@@ -66,6 +67,8 @@ export function NewTrackForm() {
     });
   };
 
+  const lookupForm = (form: FormData) => lookup(String(form.get("link") ?? ""));
+
   return (
     <div className="flex flex-col gap-8">
       <section
@@ -80,15 +83,14 @@ export function NewTrackForm() {
         </div>
         <form
           className="flex flex-col gap-2 sm:flex-row sm:items-end"
-          onSubmit={(event) => {
-            event.preventDefault();
-            lookup(link);
-          }}
+          action={lookupForm}
+          onSubmit={(event) => sendByHand(event, lookupForm)}
         >
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Label htmlFor={inputId}>{t("label")}</Label>
             <Input
               id={inputId}
+              name="link"
               // Text, not url: the SoundCloud app shares a sentence with the link in it.
               type="text"
               inputMode="url"
