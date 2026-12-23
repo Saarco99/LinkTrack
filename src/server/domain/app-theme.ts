@@ -261,7 +261,7 @@ const MIDNIGHT: ThemePalette = {
   input: "oklch(0.9 0.03 240 / 18%)",
   ring: "oklch(0.82 0.13 345)",
   "pixel-edge": "oklch(0.9 0.04 240 / 42%)",
-  "grid-dot": "oklch(0.9 0.04 240 / 5%)",
+  "grid-dot": "oklch(0.9 0.04 240 / 0%)",
   "waveform-played": "oklch(0.8 0.13 205)",
   "waveform-unplayed": "oklch(0.48 0.03 250)",
   "waveform-hover": "oklch(0.64 0.09 205)",

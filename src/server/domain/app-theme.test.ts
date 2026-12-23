@@ -171,6 +171,12 @@ describe("looks", () => {
     );
   });
 
+  it("draw no retro dot grid in a smooth theme", () => {
+    for (const accent of ACCENT_CHOICES) {
+      expect(parseOklch(paletteOf({ theme: "midnight", accent })["grid-dot"])?.alpha).toBe(0);
+    }
+  });
+
   it("keep the pixel themes exactly as globals.css draws them", () => {
     for (const theme of ["studio", "daylight", "contrast"] as const) {
       const variables = appearanceVariables({ theme, accent: null, pixelFont: true });
