@@ -1,4 +1,4 @@
-# Self-hosted LinkTrack: Postgres, a one-off migration run, the web app and the
+# LinkTrack as linktrack.app runs it (docs/DEPLOY.md): Postgres, a one-off migration run, the web app and the
 # background worker. Configure it with a .env file next to this one (see
 # .env.example), then run: docker compose up -d
 name: linktrack

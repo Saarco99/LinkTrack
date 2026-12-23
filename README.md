@@ -21,7 +21,7 @@
 <p align="center">
   <a href="https://linktrack.app"><strong>Website</strong></a> ·
   <a href="#get-started"><strong>Get started</strong></a> ·
-  <a href="#run-it-yourself"><strong>Run it yourself</strong></a> ·
+  <a href="#why-the-website"><strong>Why the website</strong></a> ·
   <a href="#contributing"><strong>Contribute</strong></a>
 </p>
 
@@ -87,9 +87,7 @@ More background: [Why LinkTrack](docs/WHY_LINKTRACK.md).
 
 ## Get started
 
-The easiest way is the hosted version at **[linktrack.app](https://linktrack.app)**: create a free account and start sending. No server, no setup.
-
-Prefer to run it on your own computer or server? See [Run it yourself](#run-it-yourself).
+Go to **[linktrack.app](https://linktrack.app)**, create a free account and start sending. No server, no setup. See [Why the website](#why-the-website).
 
 ## How it works
 
@@ -170,83 +168,20 @@ Sending, listening stats and everything above are on every plan. Paid plans add 
 | A private catalog page for each contact | | ✓ | ✓ |
 | Links in your emails as buttons | | ✓ | ✓ |
 
-Basic is free. Prices and exact storage are on [linktrack.app](https://linktrack.app). On your own copy, plans are off unless you turn them on, and every feature is available.
+Basic is free. Prices and exact storage are on [linktrack.app](https://linktrack.app).
 
-## Run it yourself
+## Why the website
 
-LinkTrack runs on your own computer or server with Docker. This is for **your own use**, for example you, your band or your own label's releases, under the [licence](#license). Offering LinkTrack to other people as a hosted service is not allowed. A copy you run yourself is a personal copy: it has one account and everything in Basic; teams and labels use [linktrack.app](https://linktrack.app).
+LinkTrack is one website, [linktrack.app](https://linktrack.app), with a free plan and paid plans. You don't need a server, and it works the same for everyone:
 
-### What you need
+- **Your links work for everyone.** A copy on your own computer makes links that only open on that computer.
+- **Your emails reach the inbox.** Free web addresses for home setups usually land in spam.
+- **The hard parts are done for you:** HTTPS, updates, security patches, nightly backups and keeping the secret keys safe.
+- **Your unreleased music and your contacts' details stay protected.** A missed update or a lost key can't expose them.
 
-| | On a public server | On your own computer |
-|---|---|---|
-| Machine | Ubuntu or Debian with a public IP, 2 GB memory and 20 GB disk or more | Mac, Windows or Linux with Docker |
-| Web address | A domain you control, for HTTPS (one DNS record) | Not needed: `http://localhost:3000` |
-| Email | Your own mailbox with an app password, connected in the app | Same |
-| Optional | An SMTP service for account emails (sign-up confirmation, password reset, digests) | Not needed |
+**[Sign up free at linktrack.app →](https://linktrack.app)**
 
-### On a public server (recommended)
-
-One script installs Docker, sets up HTTPS with a free certificate, writes the settings with new random secrets, starts LinkTrack and schedules nightly backups:
-
-```bash
-git clone https://github.com/Saarco99/LinkTrack.git
-cd LinkTrack
-sudo ./scripts/server/install.sh
-```
-
-It asks for your web address and email, then prints the address to open. Create your account there. The full guide, with backups, updates, moving to a new address and the optional extras, is **[docs/DEPLOY.md](docs/DEPLOY.md)**.
-
-### On your own computer
-
-#### Quick start
-
-Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. Then paste one line.
-
-On a Mac or Linux, in Terminal:
-
-```bash
-git clone https://github.com/Saarco99/LinkTrack.git && cd LinkTrack && ./scripts/quickstart.sh
-```
-
-On Windows, in PowerShell (also install [Git for Windows](https://git-scm.com/download/win)):
-
-```powershell
-git clone --config core.autocrlf=false https://github.com/Saarco99/LinkTrack.git; cd LinkTrack; powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
-```
-
-It checks that Docker is running, makes the settings file (`.env`) with new random secrets, starts LinkTrack and tells you the address to open when it answers. The first time takes 5 to 15 minutes while it builds. Run it again any time to start LinkTrack; it keeps your `.env` as it is.
-
-#### Or set it up by hand
-
-Install Docker Desktop (or Docker Engine with the Compose plugin), then:
-
-```bash
-git clone https://github.com/Saarco99/LinkTrack.git
-cd LinkTrack
-cp .env.example .env
-```
-
-Fill in three values in `.env`:
-
-```bash
-openssl rand -base64 48  # AUTH_SECRET
-openssl rand -base64 32  # ENCRYPTION_KEY
-openssl rand -hex 24     # POSTGRES_PASSWORD
-```
-
-Then start it:
-
-```bash
-docker compose up -d
-```
-
-This starts Postgres, applies the database changes, and runs the web app and the background worker. Open `http://localhost:3000` and create the first account; it owns the workspace. Turn on two-step sign-in under **Security**.
-
-> [!IMPORTANT]
-> Keep a copy of `.env`, especially `ENCRYPTION_KEY`. Without it, saved mailbox passwords can't be read after a move or a restore.
-
-Every setting is explained in [`.env.example`](.env.example). Before you put an instance on the internet, read [SECURITY.md](SECURITY.md).
+The code stays open here so anyone can read how it works and help build it. The licence still lets you run a copy for your own use, but that is not supported. Why we chose this: [ADR 0006](docs/adr/0006-hosted-only.md).
 
 ---
 
@@ -344,7 +279,7 @@ src/
   lib/              env parsing, logger, small utilities
 worker/             worker entrypoint
 tests/              end-to-end, integration and marks tests (unit tests sit next to the code)
-scripts/server/     install, backup, restore, update and move-domain scripts
+scripts/server/     linktrack.app's install, backup, restore, update and move-domain scripts
 docs/               guides, project context and ADRs
 ```
 
@@ -355,7 +290,7 @@ Unit tests run with `pnpm test`. The integration and end-to-end suites create an
 ### Documentation
 
 - [docs/README.md](docs/README.md): documentation index
-- [docs/DEPLOY.md](docs/DEPLOY.md): server install, backups, updates and admin
+- [docs/DEPLOY.md](docs/DEPLOY.md): how linktrack.app is deployed (maintainer's guide)
 - [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md): platform research, limits and decisions
 - [docs/adr/](docs/adr/README.md): architecture decision records
 - [THIRD_PARTY.md](THIRD_PARTY.md): separate programs, fonts and assets, and their licences

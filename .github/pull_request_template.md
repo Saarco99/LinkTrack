@@ -16,7 +16,7 @@
 
 ## Migration notes
 
-<!-- New migrations, env variables or manual steps for self-hosters. "None" is fine. -->
+<!-- New migrations, env variables or manual steps for the linktrack.app server. "None" is fine. -->
 
 ## New dependencies
 
