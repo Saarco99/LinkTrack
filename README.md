@@ -27,7 +27,9 @@
 
 <h3 align="center">See it in 37 seconds</h3>
 
-https://github.com/user-attachments/assets/ff6316e4-4e93-4660-b543-ca34631b4a62
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/ff6316e4-4e93-4660-b543-ca34631b4a62"><img src="docs/readme/launch-video.jpg" alt="Play the 37-second LinkTrack video" width="260"></a>
+</p>
 
 <h3 align="center">Works with</h3>
 
