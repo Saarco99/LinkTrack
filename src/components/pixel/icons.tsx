@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { LINE_ICONS } from "./line-icons";
 
 /*
  * Pixel icons on an 8×8 grid: "#" is a lit pixel. Drawn here rather than
@@ -311,19 +312,34 @@ const ICONS = {
 
 export type PixelIconName = keyof typeof ICONS;
 
+export const PIXEL_ICON_NAMES = Object.keys(ICONS) as PixelIconName[];
+
+/**
+ * Both icons are drawn; the look's stylesheet (/theme.css) shows one of them
+ * (`pixel-icon` and `line-icon` in globals.css), so the right one is there on
+ * the first paint, before any script. Recipient pages always show the pixel one.
+ */
 export function PixelIcon({ name, className }: { name: PixelIconName; className?: string }) {
+  const { icon: LineIcon, filled } = LINE_ICONS[name];
   return (
-    <svg
-      viewBox="0 0 8 8"
-      aria-hidden
-      fill="currentColor"
-      className={cn("size-4 shrink-0 [shape-rendering:crispEdges]", className)}
-    >
-      {ICONS[name].flatMap((row, y) =>
-        [...row].map((cell, x) =>
-          cell === "#" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" /> : null,
-        ),
-      )}
-    </svg>
+    <>
+      <svg
+        viewBox="0 0 8 8"
+        aria-hidden
+        fill="currentColor"
+        className={cn("pixel-icon size-4 shrink-0 [shape-rendering:crispEdges]", className)}
+      >
+        {ICONS[name].flatMap((row, y) =>
+          [...row].map((cell, x) =>
+            cell === "#" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" /> : null,
+          ),
+        )}
+      </svg>
+      <LineIcon
+        aria-hidden
+        fill={filled ? "currentColor" : "none"}
+        className={cn("line-icon size-4 shrink-0", className)}
+      />
+    </>
   );
 }

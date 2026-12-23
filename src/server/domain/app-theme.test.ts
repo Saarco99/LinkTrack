@@ -5,8 +5,11 @@ import {
   APP_THEMES,
   appearanceCss,
   appearanceInputSchema,
+  appearanceVariables,
   contrastChecks,
   DEFAULT_APPEARANCE,
+  lookOf,
+  lookVariables,
   ownAccentOf,
   paletteOf,
   storedAppearanceSchema,
@@ -119,16 +122,78 @@ describe("appearanceCss", () => {
 
   it("holds nothing but declarations of known values", () => {
     for (const theme of APP_THEMES) {
+      const look = Object.entries(lookVariables(lookOf(theme))).map(
+        ([name, value]) => `${name}:${value}`,
+      );
       for (const accent of ACCENT_CHOICES) {
         const css = appearanceCss({ theme, accent, pixelFont: false });
         const body = /^[^{]+\{([^}]*)\}\n$/.exec(css)?.[1];
         expect(body).toBeDefined();
         for (const declaration of body?.split(";") ?? []) {
+          if (look.includes(declaration)) continue;
           expect(declaration).toMatch(
             /^--[a-z0-9-]+:(oklch\([0-9. /%]+\)|initial|var\(--font-geist-sans\)|[a-z]+)$/,
           );
         }
       }
+    }
+  });
+});
+
+describe("looks", () => {
+  it("make Midnight the smooth one, and keep the others pixel", () => {
+    expect(APP_THEMES.map((theme) => [theme, lookOf(theme)])).toEqual([
+      ["studio", "pixel"],
+      ["daylight", "pixel"],
+      ["midnight", "smooth"],
+      ["contrast", "pixel"],
+    ]);
+  });
+
+  it("give a smooth theme the plain font, whatever the pixel font choice", () => {
+    for (const pixelFont of [true, false]) {
+      expect(appearanceVariables({ theme: "midnight", accent: null, pixelFont })).toMatchObject({
+        "--display-font": "var(--font-geist-sans)",
+      });
+    }
+    expect(appearanceVariables({ theme: "studio", accent: null, pixelFont: true })).toMatchObject({
+      "--display-font": "initial",
+    });
+  });
+
+  it("round a smooth theme's corners and soften its edges and motion", () => {
+    const smooth = appearanceVariables({ theme: "midnight", accent: null, pixelFont: true });
+    expect(smooth["--radius"]).not.toBe("0rem");
+    expect(smooth["--box-edges"]).toContain("var(--pixel-edge)");
+    expect(smooth["--motion-ease"]).not.toContain("steps");
+    expect(smooth).toMatchObject({ "--pixel-icon": "none", "--line-icon": "block" });
+    expect(appearanceCss({ theme: "midnight", accent: "pink", pixelFont: true })).toContain(
+      `--radius:${smooth["--radius"]}`,
+    );
+  });
+
+  it("draw no retro dot grid in a smooth theme", () => {
+    for (const accent of ACCENT_CHOICES) {
+      expect(parseOklch(paletteOf({ theme: "midnight", accent })["grid-dot"])?.alpha).toBe(0);
+    }
+  });
+
+  it("keep the pixel themes exactly as globals.css draws them", () => {
+    for (const theme of ["studio", "daylight", "contrast"] as const) {
+      const variables = appearanceVariables({ theme, accent: null, pixelFont: true });
+      expect(variables["--radius"]).toBe("0rem");
+      for (const [name, value] of Object.entries(lookVariables("pixel"))) {
+        if (name !== "--radius") expect(value, name).toBe("initial");
+        expect(variables[name as keyof typeof variables]).toBe(value);
+      }
+    }
+  });
+
+  it("reset every look variable on recipient parts of a page (.studio-scope)", () => {
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    const block = /\.dark,\s*\.studio-scope\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const [name, value] of Object.entries(lookVariables("pixel"))) {
+      expect(block, name).toContain(`${name}: ${value};`);
     }
   });
 });

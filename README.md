@@ -124,7 +124,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 - **EP and album promos:** one link, results for every track.
 - **Artist catalog (Pro and Max):** one private page per person with more of your music.
 - **Your own look (Pro and Max):** your colours and logo, with a live preview. Everyone can try it.
-- **Themes for the app:** Studio, Daylight, Midnight or High contrast, an accent colour and the pixel font on or off, on every plan. Your listening pages keep their own look.
+- **Themes for the app:** Studio, Daylight, Midnight (smooth and modern, no pixel art) or High contrast, an accent colour and the pixel font on or off, on every plan. Your listening pages keep their own look.
 
 ### Tracking
 

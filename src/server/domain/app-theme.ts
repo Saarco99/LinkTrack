@@ -13,6 +13,14 @@ import { blend, contrast, fitChroma, oklchToHex, parseOklch, type HexColor } fro
 export const APP_THEMES = ["studio", "daylight", "midnight", "contrast"] as const;
 export type AppTheme = (typeof APP_THEMES)[number];
 
+/**
+ * How a theme draws things besides colour. Pixel: the pixel font, square
+ * corners, stepped edges and stepped motion. Smooth: a modern site, with the
+ * plain font, rounded corners, thin edges with a soft shadow and eased motion.
+ */
+export const APP_LOOKS = ["pixel", "smooth"] as const;
+export type AppLook = (typeof APP_LOOKS)[number];
+
 export const APP_ACCENTS = ["orange", "pink", "purple", "blue", "teal", "gold"] as const;
 export type AppAccent = (typeof APP_ACCENTS)[number];
 
@@ -253,7 +261,7 @@ const MIDNIGHT: ThemePalette = {
   input: "oklch(0.9 0.03 240 / 18%)",
   ring: "oklch(0.82 0.13 345)",
   "pixel-edge": "oklch(0.9 0.04 240 / 42%)",
-  "grid-dot": "oklch(0.9 0.04 240 / 5%)",
+  "grid-dot": "oklch(0.9 0.04 240 / 0%)",
   "waveform-played": "oklch(0.8 0.13 205)",
   "waveform-unplayed": "oklch(0.48 0.03 250)",
   "waveform-hover": "oklch(0.64 0.09 205)",
@@ -332,6 +340,7 @@ const CONTRAST: ThemePalette = {
 
 interface ThemeSpec {
   palette: ThemePalette;
+  look: AppLook;
   /** The accent the theme comes with: choosing it is the same as keeping the theme's own. */
   ownAccent: AppAccent;
   /**
@@ -350,6 +359,7 @@ interface ThemeSpec {
 const THEMES: Record<AppTheme, ThemeSpec> = {
   studio: {
     palette: { ...STUDIO_BASE, ...STUDIO_APP },
+    look: "pixel",
     ownAccent: "orange",
     accentLightness: 0.74,
     accentLabel: "oklch(0.17 0.02 45)",
@@ -358,6 +368,7 @@ const THEMES: Record<AppTheme, ThemeSpec> = {
   },
   daylight: {
     palette: DAYLIGHT,
+    look: "pixel",
     ownAccent: "orange",
     accentLightness: 0.49,
     accentLabel: "oklch(0.99 0.004 85)",
@@ -366,6 +377,7 @@ const THEMES: Record<AppTheme, ThemeSpec> = {
   },
   midnight: {
     palette: MIDNIGHT,
+    look: "smooth",
     ownAccent: "teal",
     accentLightness: 0.78,
     accentLabel: "oklch(0.18 0.03 240)",
@@ -374,6 +386,7 @@ const THEMES: Record<AppTheme, ThemeSpec> = {
   },
   contrast: {
     palette: CONTRAST,
+    look: "pixel",
     ownAccent: "gold",
     // As dark as 7:1 text allows, so each accent still reads as its own colour.
     accentLightness: { orange: 0.77, pink: 0.78, purple: 0.77, blue: 0.76, teal: 0.8, gold: 0.88 },
@@ -453,6 +466,64 @@ export function ownAccentOf(theme: AppTheme): AppAccent {
   return THEMES[theme].ownAccent;
 }
 
+export function lookOf(theme: AppTheme): AppLook {
+  return THEMES[theme].look;
+}
+
+type LookVariable =
+  | "--radius"
+  | "--box-edges"
+  | "--box-lit"
+  | "--box-match"
+  | "--box-hover"
+  | "--box-press"
+  | "--button-drop"
+  | "--pixel-icon"
+  | "--line-icon"
+  | "--motion-ease"
+  | "--motion-loop";
+
+/**
+ * What globals.css reads for corners, box edges and motion (pixel-box,
+ * pixel-box-lit, pop-hover, the animate-* utilities) and the buttons' raised
+ * edge (components/ui/button.tsx), and which icons show (components/pixel/icons.tsx). `initial` lets the
+ * pixel value written there through. The smooth edge is a 1px line in the
+ * pixel-edge colour, which the contrast checks hold at 3:1 like the pixel edge.
+ */
+const LOOK_VARIABLES: Record<AppLook, Readonly<Record<LookVariable, string>>> = {
+  pixel: {
+    "--radius": "0rem",
+    "--box-edges": "initial",
+    "--box-lit": "initial",
+    "--box-match": "initial",
+    "--box-hover": "initial",
+    "--box-press": "initial",
+    "--button-drop": "initial",
+    "--pixel-icon": "initial",
+    "--line-icon": "initial",
+    "--motion-ease": "initial",
+    "--motion-loop": "initial",
+  },
+  smooth: {
+    "--radius": "0.75rem",
+    "--box-edges":
+      "0 0 0 1px var(--pixel-edge),0 1px 2px oklch(0 0 0 / 24%),0 12px 32px -16px oklch(0 0 0 / 60%)",
+    "--box-lit": "0 0 0 2px var(--primary),0 14px 36px -14px var(--signal)",
+    "--box-match": "0 0 0 2px var(--success)",
+    "--box-hover": "0 16px 36px -14px var(--signal)",
+    "--box-press": "0 4px 12px -6px var(--signal)",
+    "--button-drop": "1px",
+    "--pixel-icon": "none",
+    "--line-icon": "block",
+    "--motion-ease": "cubic-bezier(0.2,0,0,1)",
+    "--motion-loop": "linear",
+  },
+};
+
+export function lookVariables(look: AppLook): Readonly<Record<LookVariable, string>> {
+  return LOOK_VARIABLES[look];
+}
+
 /**
  * Pages that show an artist's own look carry this attribute; the theme stays
  * off them even when the app's stylesheet is already loaded (a client-side
@@ -466,7 +537,9 @@ export const APP_THEME_STYLESHEET = "/theme.css";
 /** Display text in the plain font, or back to the pixel font (`initial` lets the fallback in). */
 const DISPLAY_FONTS = { pixel: "initial", plain: "var(--font-geist-sans)" } as const;
 
-export type AppearanceVariables = Readonly<Record<`--${ThemeVariable}` | "--display-font", string>>;
+export type AppearanceVariables = Readonly<
+  Record<`--${ThemeVariable}` | "--display-font" | LookVariable, string>
+>;
 
 /**
  * Every value the appearance sets, as React's `style` takes them (the live
@@ -478,9 +551,13 @@ export function appearanceVariables(appearance: Appearance): AppearanceVariables
   const variables = Object.fromEntries(
     THEME_VARIABLES.map((name) => [`--${name}`, palette[name]] as const),
   ) as Record<`--${ThemeVariable}`, string>;
+  const look = lookOf(appearance.theme);
+  // A smooth theme has no pixel font: the choice is kept for the pixel themes.
+  const pixelFont = look === "pixel" && appearance.pixelFont;
   return {
     ...variables,
-    "--display-font": appearance.pixelFont ? DISPLAY_FONTS.pixel : DISPLAY_FONTS.plain,
+    "--display-font": pixelFont ? DISPLAY_FONTS.pixel : DISPLAY_FONTS.plain,
+    ...LOOK_VARIABLES[look],
   };
 }
 
@@ -491,9 +568,12 @@ export function appearanceVariables(appearance: Appearance): AppearanceVariables
  * look at the page's styles.
  */
 export function appearanceCss(appearance: Appearance): string {
+  const look = LOOK_VARIABLES[lookOf(appearance.theme)] as Readonly<Record<string, string>>;
   const declarations = Object.entries(appearanceVariables(appearance)).map(([name, value]) => {
     const known =
-      parseOklch(value) !== null || (Object.values(DISPLAY_FONTS) as string[]).includes(value);
+      parseOklch(value) !== null ||
+      (Object.values(DISPLAY_FONTS) as string[]).includes(value) ||
+      look[name] === value;
     if (!known) throw new Error(`not a theme value: ${name}`);
     return `${name}:${value}`;
   });
