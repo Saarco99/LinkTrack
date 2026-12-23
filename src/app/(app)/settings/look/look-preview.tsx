@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { PlayButton } from "@/components/audio/play-button";
 import { WaveformCanvas } from "@/components/audio/waveform-canvas";
 import { FeedbackForm } from "@/components/listen/feedback-form";
+import { ListenBackdrop } from "@/components/listen/listen-backdrop";
 import { TrackHeading } from "@/components/listen/listen-heading";
 import {
   ListenFooter,
@@ -79,11 +80,7 @@ export function LookPreview({
             <div className="absolute inset-0 bg-background opacity-(--backdrop-tint)" />
           </div>
         ) : backdrop === "picture" && extras.pictureSrc ? (
-          <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a blob or same-origin file */}
-            <img src={extras.pictureSrc} alt="" className="size-full object-cover" />
-            <div className="absolute inset-0 bg-background opacity-(--backdrop-tint)" />
-          </div>
+          <ListenBackdrop src={extras.pictureSrc} blur={false} position="absolute" />
         ) : null}
         <div inert className="flex flex-1 flex-col">
           <ListenShell as="div">

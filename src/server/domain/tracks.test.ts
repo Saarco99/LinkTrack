@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fieldErrorsOf } from "@/lib/form";
-import { formatDuration, parseDuration, trackInputSchema } from "./tracks";
+import { formatDuration, parseDuration, trackInputSchema, trackLengthSeconds } from "./tracks";
 
 function errorsOf(input: Record<string, string>) {
   const result = trackInputSchema.safeParse(input);
@@ -29,6 +29,21 @@ describe("parseDuration and formatDuration", () => {
     for (const seconds of [0, 59, 60, 3599, 3600, 7322]) {
       expect(parseDuration(formatDuration(seconds))).toBe(seconds);
     }
+  });
+});
+
+describe("trackLengthSeconds", () => {
+  it("takes the artist's own number first", () => {
+    expect(trackLengthSeconds(225, 300_000)).toBe(225);
+  });
+
+  it("falls back to the uploaded file's length, in whole seconds", () => {
+    expect(trackLengthSeconds(null, 300_000)).toBe(300);
+    expect(trackLengthSeconds(null, 224_600)).toBe(225);
+  });
+
+  it("is unknown with neither", () => {
+    expect(trackLengthSeconds(null, null)).toBeNull();
   });
 });
 

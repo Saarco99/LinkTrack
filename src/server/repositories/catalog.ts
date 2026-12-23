@@ -21,16 +21,25 @@ import {
   type CatalogWords,
   type ContactTier,
 } from "@/server/domain/catalog";
-import { trackHasAudio } from "./releases";
+import { trackColumn, trackHasAudio } from "./releases";
 
 export interface CatalogTrackView {
   trackId: string;
   title: string;
   version: string | null;
+  artistDisplay: string | null;
   status: "unreleased" | "scheduled" | "released";
+  bpm: number | null;
+  musicalKey: string | null;
+  genre: string | null;
+  durationSeconds: number | null;
+  /** The uploaded file's length, for a track with no length of its own. */
+  fileDurationMs: number | null;
   artworkUrl: string | null;
   isArchived: boolean;
   hasAudio: boolean;
+  /** On the person's page (trackOnCatalogPage). */
+  onPage: boolean;
   /** An upload or a download link: without one, a download setting changes nothing on the page. */
   hasDownloadFile: boolean;
   /** Out (release day): no player file, no download. */
@@ -50,9 +59,11 @@ export interface StoredCatalog extends AudienceChoice {
 
 const ofWorkspace = (workspaceId: string) => eq(catalogTrack.workspaceId, workspaceId);
 
-// Qualified by hand, as in trackHasAudio (releases.ts): inside the subqueries
-// a bare "id" would be the file row's own.
-const trackColumn = (name: string) => sql`${sql.identifier("track")}.${sql.identifier(name)}`;
+/**
+ * The tracks of a catalog that the person's page shows: archived and silent
+ * ones stay out of sight. The editor's preview reads the same rule.
+ */
+export const trackOnCatalogPage = sql<boolean>`(${track.archivedAt} is null and ${trackHasAudio})`;
 
 /** The same test as the catalog page's download (services/catalog-page.ts). */
 const trackHasDownloadFile = sql<boolean>`(
@@ -73,6 +84,31 @@ const trackHasStoreLinks = sql<boolean>`exists (
   where ${trackReleaseLink.workspaceId} = ${trackColumn("workspace_id")}
     and ${trackReleaseLink.trackId} = ${trackColumn("id")}
 )`;
+const trackFileDurationMs = sql<number | null>`(
+  select ${trackAudio.durationMs} from ${trackAudio}
+  where ${trackAudio.workspaceId} = ${trackColumn("workspace_id")}
+    and ${trackAudio.trackId} = ${trackColumn("id")}
+)`;
+
+/** What the editor shows of a track, and its preview of the page. */
+const trackFacts = {
+  trackId: track.id,
+  title: track.title,
+  version: track.version,
+  artistDisplay: track.artistDisplay,
+  status: track.status,
+  bpm: track.bpm,
+  musicalKey: track.musicalKey,
+  genre: track.genre,
+  durationSeconds: track.durationSeconds,
+  fileDurationMs: trackFileDurationMs,
+  artworkUrl: track.artworkUrl,
+  hasAudio: trackHasAudio,
+  onPage: trackOnCatalogPage,
+  hasDownloadFile: trackHasDownloadFile,
+  out: trackIsOut,
+  hasStoreLinks: trackHasStoreLinks,
+};
 
 /** The artist's catalog, whether or not the plan shows it now; defaults before the first save. */
 export async function getCatalog(workspaceId: string): Promise<StoredCatalog> {
@@ -94,16 +130,8 @@ export async function getCatalog(workspaceId: string): Promise<StoredCatalog> {
 export async function listCatalogTracks(workspaceId: string): Promise<CatalogTrackView[]> {
   return db()
     .select({
-      trackId: track.id,
-      title: track.title,
-      version: track.version,
-      status: track.status,
-      artworkUrl: track.artworkUrl,
+      ...trackFacts,
       isArchived: sql<boolean>`${track.archivedAt} is not null`,
-      hasAudio: trackHasAudio,
-      hasDownloadFile: trackHasDownloadFile,
-      out: trackIsOut,
-      hasStoreLinks: trackHasStoreLinks,
       download: catalogTrack.download,
       addedAt: catalogTrack.addedAt,
     })
@@ -121,18 +149,7 @@ export type CatalogCandidate = Omit<CatalogTrackView, "download" | "addedAt">;
 /** The tracks the artist can add: their own, not archived, never the sample. */
 export async function listCatalogCandidates(workspaceId: string): Promise<CatalogCandidate[]> {
   return db()
-    .select({
-      trackId: track.id,
-      title: track.title,
-      version: track.version,
-      status: track.status,
-      artworkUrl: track.artworkUrl,
-      isArchived: sql<boolean>`false`,
-      hasAudio: trackHasAudio,
-      hasDownloadFile: trackHasDownloadFile,
-      out: trackIsOut,
-      hasStoreLinks: trackHasStoreLinks,
-    })
+    .select({ ...trackFacts, isArchived: sql<boolean>`false` })
     .from(track)
     .where(
       and(eq(track.workspaceId, workspaceId), eq(track.isSample, false), isNull(track.archivedAt)),
@@ -181,8 +198,8 @@ export async function saveCatalog(
             inArray(track.id, ids),
             eq(track.isSample, false),
             keptIds.length > 0
-              ? or(and(isNull(track.archivedAt), trackHasAudio), inArray(track.id, keptIds))
-              : and(isNull(track.archivedAt), trackHasAudio),
+              ? or(trackOnCatalogPage, inArray(track.id, keptIds))
+              : trackOnCatalogPage,
           ),
         );
       if (usable.length !== ids.length) return { ok: false, error: "track_unavailable" };
