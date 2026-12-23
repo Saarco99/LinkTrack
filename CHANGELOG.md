@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
 ### Added
 
 - **Choose how LinkTrack looks.** Settings → Appearance has four themes for the app and the public site: Studio (the look you know, still the default), Daylight (light and warm), Midnight (deep blue with cyan and pink) and High contrast (black and white with bright colours; every text meets WCAG AAA). Pick one of six accent colours, and turn the pixel font for titles and buttons off if the plain font reads easier. A live preview follows every choice, and it is saved for your account, so every device you sign in on looks the same. The theme is there from the first moment a page shows, also with JavaScript off. Every theme with every accent passes WCAG 2.1 AA, checked by a test (`pnpm theme:contrast` prints the ratios). Themes are on every plan. Your listening pages, catalog and shared reports never change: the people you send music to always see your own look, or LinkTrack's.
@@ -306,7 +308,8 @@ First public release. LinkTrack sends unreleased tracks privately to hand-picked
 - Sent rates (opened, played, completed, feedback, replies) now count each recipient once, and a reply to either the first message or the follow-up counts. The played, not opened and replied filters show each recipient once, on their latest sent message. Sent counts for 7 and 30 days still count messages.
 - Campaign reports and their CSV export now show a recipient as replied when they answered the follow-up.
 
-[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/Saarco99/LinkTrack/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Saarco99/LinkTrack/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Saarco99/LinkTrack/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Saarco99/LinkTrack/compare/v1.1.0...v1.2.0
