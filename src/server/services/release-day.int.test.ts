@@ -245,6 +245,37 @@ describe("saveReleaseDay", () => {
       source: "manual",
       actor: { kind: "user", userId },
     });
+    // A reply and a rating on a release are about the whole release.
+    const replied = await another("Rhea Replied");
+    const [sent] = await db()
+      .insert(message)
+      .values({
+        workspaceId,
+        campaignRecipientId: replied.recipientId,
+        toAddress: "rhea@example.com",
+        state: "sent",
+        sentAt: TODAY,
+      })
+      .returning({ id: message.id });
+    if (!sent) throw new Error("no message");
+    await db()
+      .insert(reply)
+      .values({ workspaceId, messageId: sent.id, source: "manual", receivedAt: TODAY });
+    const rated = await another("Rory Rated");
+    await db()
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId: rated.linkId, rating: 5, comment: "Big EP" });
+    const blocked = await another("Dana Donotcontact");
+    await onTrack(blocked.linkId, slowTide, { plays: 1 });
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, blocked.contactId));
+    // Bea played Slow Tide on the EP and on its own campaign: one thank-you.
+    const both = await another("Bea Both");
+    await onTrack(both.linkId, slowTide, { plays: 1 });
+    const single = await createListenFixture({
+      workspaceId,
+      reuse: { trackId: slowTide, contactId: both.contactId },
+    });
+    await db().update(listenLink).set({ plays: 1 }).where(eq(listenLink.id, single.linkId));
 
     const saved = await saveReleaseDay(
       workspaceId,
@@ -259,7 +290,7 @@ describe("saveReleaseDay", () => {
     expect(thanks?.channelAccountId).toBe(accountId);
     const drafts = await draftOf(workspaceId, saved.thanksCampaignId);
     expect(drafts.map((row) => row.contactId).sort()).toEqual(
-      [ep.contactId, answered.contactId, favourite.contactId].sort(),
+      [ep.contactId, answered.contactId, favourite.contactId, both.contactId].sort(),
     );
     expect(drafts[0]?.body).toContain("thanks for supporting Slow Tide (Extended Mix) early.");
   });
