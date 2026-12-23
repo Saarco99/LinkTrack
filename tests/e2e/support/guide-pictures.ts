@@ -15,6 +15,8 @@ export interface Shot {
   height?: number;
   /** Only the target and a small margin, instead of the page's whole column. */
   tight?: boolean;
+  /** The margin around a tight picture, in CSS pixels. */
+  pad?: number;
   /** A phone page: the picture is the whole width of the screen. */
   phone?: boolean;
 }
@@ -89,8 +91,9 @@ export async function shotOf(
   await showFictionalAddress(page);
   const targetBox = await box(target);
   const start = options.from ? await box(options.from) : targetBox;
-  const top = Math.max(0, start.y - PAD);
-  let bottom = targetBox.y + targetBox.height + PAD;
+  const pad = options.tight ? (options.pad ?? PAD) : PAD;
+  const top = Math.max(0, start.y - pad);
+  let bottom = targetBox.y + targetBox.height + pad;
   if (options.to) {
     const end = await box(options.to);
     bottom = end.y + end.height + PAD;
@@ -106,8 +109,8 @@ export async function shotOf(
     x = 0;
     width = page.viewportSize()?.width ?? 390;
   } else if (options.tight) {
-    x = Math.max(0, targetBox.x - PAD);
-    width = targetBox.width + 2 * PAD;
+    x = Math.max(0, targetBox.x - pad);
+    width = targetBox.width + 2 * pad;
   } else {
     ({ x, width } = await column(page));
   }

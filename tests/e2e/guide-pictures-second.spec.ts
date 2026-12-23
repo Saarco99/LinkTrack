@@ -14,6 +14,8 @@ test.skip(
 );
 test.skip(!canReachDatabase, "the guide's pictures need the isolated E2E database and app");
 
+test.use({ timezoneId: "Europe/London" });
+
 test("capture the guide's pictures of plans and Connect SoundCloud", async ({ page }) => {
   await page.setViewportSize({ width: 1120, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });

@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
-import { E2E_DATABASE_URL } from "./config";
+import { encrypt } from "@/server/crypto/encryption";
+import { createKeyring } from "@/server/crypto/keyring";
+import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY } from "./config";
 import { seedHeatMap, seedWaveform } from "./support/heat-map";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
@@ -25,6 +27,9 @@ test.skip(
 );
 
 const DESKTOP = { width: 1120, height: 900 };
+// Times in the pictures read the same wherever they are made.
+const TIME_ZONE = "Europe/London";
+test.use({ timezoneId: TIME_ZONE });
 
 /** The page's own title; a preview on the page can have one too. */
 function heading(page: Page): Locator {
@@ -70,11 +75,33 @@ async function seedLibrary(workspaceId: string): Promise<{ trackId: string }> {
        values ($1, 'Harbour Lights', 'Extended Mix', 124, 'Melodic house') returning id`,
       [workspaceId],
     );
+    const trackIds = [track.rows[0]?.id ?? ""];
     for (const title of ["Low Tide", "Lantern Room"]) {
-      await pool.query(`insert into track (workspace_id, title) values ($1, $2)`, [
-        workspaceId,
-        title,
-      ]);
+      const other = await pool.query<{ id: string }>(
+        `insert into track (workspace_id, title) values ($1, $2) returning id`,
+        [workspaceId, title],
+      );
+      trackIds.push(other.rows[0]?.id ?? "");
+    }
+    // Something to play, so no screen says the track is missing its audio.
+    // A made-up Dropbox link: nothing here ever loads it.
+    for (const [index, trackId] of trackIds.entries()) {
+      const file = `harbour-${index + 1}.mp3`;
+      await pool.query(
+        `insert into track_asset (workspace_id, track_id, kind, purpose, url_encrypted,
+           url_display, is_primary)
+         values ($1, $2, 'dropbox', 'stream', $3, $4, true)`,
+        [
+          workspaceId,
+          trackId,
+          encrypt(
+            "asset-url",
+            `https://www.dropbox.com/scl/fi/example/${file}?rlkey=example&raw=1`,
+            createKeyring(E2E_ENCRYPTION_KEY),
+          ),
+          `dropbox.com/…/${file}`,
+        ],
+      );
     }
     await pool.query(
       `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host,
@@ -95,7 +122,7 @@ async function seedLibrary(workspaceId: string): Promise<{ trackId: string }> {
         [workspaceId, name, email, soundcloud, timezone],
       );
     }
-    return { trackId: track.rows[0]?.id ?? "" };
+    return { trackId: trackIds[0] ?? "" };
   } finally {
     await pool.end();
   }
@@ -157,7 +184,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await page.getByLabel("Campaign name").fill("Harbour Lights — DJ promo");
   await page
     .getByLabel("Track", { exact: true })
-    .selectOption({ label: "Harbour Lights (Extended Mix) (no streaming link yet)" });
+    .selectOption({ label: "Harbour Lights (Extended Mix)" });
   await page.getByLabel("Send from").selectOption({ label: "Nova Studio <nova@example.com>" });
   await shot("campaign", heading(page), { from: backLink(page), height: 620 });
   await page.getByRole("button", { name: "Next: pick people" }).click();
@@ -171,7 +198,9 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
     .fill("A new one for your sets, {{first_name}}");
   await page
     .getByRole("textbox", { name: "Message" })
-    .fill("Hi {{first_name}},\n\nI thought this might fit your sets:\n{{listen_link}}\n\n— Nova");
+    .fill(
+      "Hi {{first_name}},\n\nI made {{track}} with your sets in mind:\n{{listen_link}}\n\n— Nova",
+    );
   await page.waitForLoadState("networkidle");
   await shot("message", page.getByRole("heading", { name: "Write your message" }), {
     height: 600,
@@ -194,7 +223,9 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot("sending", heading(page), { from: backLink(page), height: 560 });
   await visit(page, "/sent/queue");
-  await shot("by-hand", heading(page), { height: 640 });
+  await shot("by-hand", heading(page), {
+    to: page.getByRole("main").getByRole("article").first(),
+  });
   await visit(page, "/campaigns/templates");
   await shot("templates", heading(page), { from: backLink(page), height: 360 });
   await visit(page, "/campaigns");
@@ -202,7 +233,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   const copyDialog = page.getByRole("alertdialog");
   await expect(copyDialog.getByRole("heading", { name: "Copy this campaign?" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await shot("copy", copyDialog, { tight: true });
+  await shot("copy", copyDialog, { tight: true, pad: 0 });
   await page.keyboard.press("Escape");
   await visit(page, "/settings/email");
   const deliverability = page.getByRole("heading", { name: "Deliverability" });
@@ -254,6 +285,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
 
   // On a phone, Home offers to add LinkTrack to the home screen.
   const phone = await browser.newPage({
+    timezoneId: TIME_ZONE,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     isMobile: true,
