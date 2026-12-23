@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useState, type CSSProperties } from "react";
+import { useActionState, useId, useState, type CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -66,13 +66,17 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
   const [accent, setAccent] = useState<AppAccent | null>(saved.accent);
   const [pixelFont, setPixelFont] = useState(saved.pixelFont);
   const choice: Appearance = { theme, accent, pixelFont };
+  const ids = useId();
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    // Below the wide layout, a flex column: the preview stays in view at the
+    // bottom of the screen while the choices above it scroll (a grid row would
+    // hold it in place).
+    <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="flex min-w-0 flex-col gap-8">
         <fieldset className="flex min-w-0 flex-col gap-3">
           <legend className="mb-3 font-pixel text-xl">{t("theme.heading")}</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {APP_THEMES.map((id) => (
               <label
                 key={id}
@@ -84,16 +88,21 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
                   value={id}
                   defaultChecked={saved.theme === id}
                   onChange={() => setTheme(id)}
-                  className="sr-only"
+                  aria-labelledby={`${ids}-${id}-name`}
+                  aria-describedby={`${ids}-${id}-description`}
+                  className={cn("sr-only", CLEAR_OF_PREVIEW)}
                 />
                 <ThemeSwatch theme={id} />
                 <span className="flex items-center justify-between gap-2 px-3 pt-3 font-pixel text-base">
-                  {t(`themes.${id}.name`)}
+                  <span id={`${ids}-${id}-name`}>{t(`themes.${id}.name`)}</span>
                   <span aria-hidden className="hidden text-success group-has-checked:inline">
                     ✓
                   </span>
                 </span>
-                <span className="px-3 pt-1 pb-3 text-sm text-muted-foreground">
+                <span
+                  id={`${ids}-${id}-description`}
+                  className="px-3 pt-1 pb-3 text-sm text-muted-foreground"
+                >
                   {t(`themes.${id}.description`)}
                 </span>
               </label>
@@ -118,7 +127,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
                   value={id ?? "theme"}
                   defaultChecked={saved.accent === id}
                   onChange={() => setAccent(id)}
-                  className="sr-only"
+                  className={cn("sr-only", CLEAR_OF_PREVIEW)}
                 />
                 <span
                   aria-hidden
@@ -141,7 +150,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
               defaultChecked={saved.pixelFont}
               onChange={(event) => setPixelFont(event.currentTarget.checked)}
               aria-describedby="pixel-font-hint"
-              className="mt-0.5 size-4 shrink-0 accent-primary"
+              className={cn("mt-0.5 size-4 shrink-0 accent-primary", CLEAR_OF_PREVIEW)}
             />
             <span className="flex flex-col gap-1">
               <span>{t("font.pixel")}</span>
@@ -155,7 +164,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
 
       <section
         aria-labelledby="appearance-preview"
-        className="flex flex-col gap-3 lg:sticky lg:top-6"
+        className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--dock-space))] z-10 flex flex-col gap-2 border-t border-border bg-background pt-3 pb-2 md:bottom-(--dock-space) lg:top-6 lg:bottom-auto lg:gap-3 lg:border-t-0 lg:bg-transparent lg:pt-0 lg:pb-0"
       >
         <h2 id="appearance-preview" className="font-pixel text-xl">
           {t("preview.heading")}
@@ -165,6 +174,9 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
     </div>
   );
 }
+
+/** A choice that gets focus scrolls clear of the preview held at the bottom of the screen. */
+const CLEAR_OF_PREVIEW = "max-lg:scroll-mb-[26rem]";
 
 const styleOf = (appearance: Appearance) => appearanceVariables(appearance) as CSSProperties;
 
