@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,8 +8,9 @@ import {
   createWorkspace,
 } from "@tests/integration/fixtures";
 import { createListenFixture } from "@tests/integration/listening-fixtures";
+import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import { contact, track, trackAsset } from "@/server/db/schema";
+import { contact, track, trackAsset, trackAudio, trackReleaseLink } from "@/server/db/schema";
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog";
@@ -280,5 +282,61 @@ describe("listCatalogCandidates", () => {
       ]),
     );
     expect(candidates.map((candidate) => candidate.trackId)).not.toContain(archived);
+  });
+
+  it("says which tracks have a file to download, which are out, and which have store buttons", async () => {
+    const { workspaceId, tracks } = await proWorkspace();
+    const [streamOnly = "", withLink = ""] = tracks;
+    await db()
+      .insert(trackAsset)
+      .values({
+        workspaceId,
+        trackId: withLink,
+        kind: "dropbox",
+        purpose: "download",
+        urlEncrypted: encrypt("asset-url", "https://www.dropbox.com/scl/fi/example/master.wav"),
+        urlDisplay: "dropbox.com/…/master.wav",
+      });
+    const uploaded = await createTrack(workspaceId, "Low Tide");
+    await db()
+      .insert(trackAudio)
+      .values({
+        workspaceId,
+        trackId: uploaded,
+        storageKey: `${workspaceId}/${randomUUID()}.wav`,
+        originalName: "low-tide.wav",
+        contentType: "audio/wav",
+        sizeBytes: 44,
+      });
+    const day = new Date();
+    await db()
+      .update(track)
+      .set({ releaseDaySetAt: day, releasedAt: day })
+      .where(eq(track.id, uploaded));
+    const flags = (
+      rows: { trackId: string; hasDownloadFile: boolean; out: boolean; hasStoreLinks: boolean }[],
+    ) =>
+      Object.fromEntries(
+        rows.map((row) => [row.trackId, [row.hasDownloadFile, row.out, row.hasStoreLinks]]),
+      );
+    // Out, but no store buttons yet: the page keeps its answer buttons.
+    expect(flags(await listCatalogCandidates(workspaceId))[uploaded]).toEqual([true, true, false]);
+    await db().insert(trackReleaseLink).values({
+      workspaceId,
+      trackId: uploaded,
+      position: 1,
+      url: "https://open.example.com/track/low-tide",
+    });
+    const expected = {
+      [streamOnly]: [false, false, false],
+      [withLink]: [true, false, false],
+      [uploaded]: [true, true, true],
+    };
+    expect(flags(await listCatalogCandidates(workspaceId))).toEqual(expected);
+    // The editor's rows for tracks already in say the same.
+    expect(
+      await saveCatalogSettings(workspaceId, settings([streamOnly, withLink, uploaded]), plans),
+    ).toEqual({ ok: true });
+    expect(flags((await getCatalog(workspaceId)).tracks)).toEqual(expected);
   });
 });

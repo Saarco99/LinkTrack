@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The catalog editor keeps what you saved on screen.** After you pressed Save catalog, every track's download setting jumped back to "Downloads off" and "Who gets it" lost its choice, although the catalog was saved as you set it. Saving again without looking could then keep settings you thought you had changed. The editor now stays exactly as you left it, also when saving needs Pro.
+- **The catalog preview looks like the page people get.** It now uses your heading font, your background picture (or blurred artwork) and your own words on the answer buttons, shows your profile picture, a Download button for tracks with downloads on, Out now for tracks that are out and have store buttons, and leaves out the tracks the page hides (archived or without audio). A new Look part of the editor says where the colours, font and background come from, with a link to change them.
+- **Downloads on a track with nothing to download now say so.** A track heard only through a SoundCloud or streaming link has no file to give, so "Downloads on" and "After an answer" did nothing on the page, with no sign. The editor now says to upload the audio file or add a download link on the track's page.
+- **A catalog whose plan ended says it is kept.** It said "Set up your catalog... Saving it needs Pro" as if nothing was saved. It now says your catalog is kept but nobody can open it until you have Pro again.
+
 ## [1.3.0] - 2026-12-23
 
 ### Added
