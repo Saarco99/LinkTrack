@@ -1,6 +1,7 @@
 import type { Viewport } from "next";
 import { connection } from "next/server";
 import { LookStyle } from "@/components/listen/look-style";
+import { OwnLookPage } from "@/components/listen/own-look-page";
 import { pageColorOf } from "@/server/domain/listening-look";
 import { lookOfReportToken } from "@/server/services/listening-look";
 
@@ -24,6 +25,7 @@ export default async function ReportLayout({ children, params }: LayoutProps<"/r
   const { token } = await params;
   return (
     <>
+      <OwnLookPage />
       <LookStyle look={await lookOfReportToken(token)} />
       {children}
     </>
