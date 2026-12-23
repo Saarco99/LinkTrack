@@ -152,6 +152,7 @@ export async function GuideContent({
       {sections.map((section, index) => {
         const id = anchor(section);
         const picture = PICTURES[section];
+        const part = t(`sections.${section}.title`);
         return (
           <section
             key={section}
@@ -160,12 +161,12 @@ export async function GuideContent({
             className="flex scroll-mt-6 flex-col gap-4 border-t border-border pt-8"
           >
             <h2 id={`${id}-title`} className="font-pixel text-2xl text-balance">
-              <span className="text-primary">{index + 1}.</span> {t(`sections.${section}.title`)}
+              <span className="text-primary">{index + 1}.</span> {part}
             </h2>
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
               <div className="flex min-w-0 flex-col gap-4">
                 <Steps
-                  label={t("stepsLabel")}
+                  label={t("stepsLabel", { part })}
                   items={messageList(t.raw(`sections.${section}.do`))}
                 />
                 {section === "email" ? (
@@ -205,11 +206,12 @@ export async function GuideContent({
                 <summary className="inline-flex cursor-pointer list-none items-center gap-2 pixel-box border px-3 py-1.5 text-sm hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                   <PixelIcon name="down" className="size-3 group-open:rotate-180" />
                   {t("more")}
+                  <span className="sr-only"> {t("moreAbout", { part })}</span>
                 </summary>
                 <div className="flex flex-col gap-3 pt-4 text-sm">
                   <p className="text-muted-foreground">{t(`sections.${section}.intro`)}</p>
                   <Steps
-                    label={t("stepsLabel")}
+                    label={t("moreLabel", { part })}
                     items={messageList(t.raw(`sections.${section}.steps`))}
                   />
                 </div>

@@ -31,9 +31,9 @@ test("each part shows short steps and a picture, with the details folded away", 
 }) => {
   await page.goto("/guide");
   const part = page.getByRole("region", { name: /Review and approve/ });
-  await expect(part.getByRole("list", { name: "Steps" }).first().getByRole("listitem")).toHaveCount(
-    4,
-  );
+  await expect(
+    part.getByRole("list", { name: "Steps: Review and approve" }).getByRole("listitem"),
+  ).toHaveCount(4);
   await expect(
     part.getByRole("img", { name: "The review step, with one message open and its Inbox check." }),
   ).toBeVisible();
@@ -47,7 +47,10 @@ test("each part shows short steps and a picture, with the details folded away", 
 
   const details = part.getByText(/The review step shows every message exactly/);
   await expect(details).toBeHidden();
-  await part.getByText("More", { exact: true }).click();
+  await part.locator("summary").click();
+  await expect(
+    part.getByRole("list", { name: "Steps in detail: Review and approve" }),
+  ).toBeVisible();
   await expect(details).toBeVisible();
 });
 

@@ -129,15 +129,17 @@
       }
     },
     "tocLabel": "In this guide",
-    "stepsLabel": "Steps",
+    "stepsLabel": "Steps: {part}",
+    "moreLabel": "Steps in detail: {part}",
+    "moreAbout": "about {part}",
     "more": "More",
     "backToContents": "Back to the contents",
     "sections": {
       "account": {
         "title": "Create your account",
         "do": [
-          "Press Create account.",
-          "Enter your name, your email address and a password of at least 12 characters.",
+          "Open Create account.",
+          "Enter your name, your email address and a password of at least 12 characters, then press Create account.",
           "If LinkTrack emails you a link, press it to confirm your address.",
           "For extra safety, turn on two-factor authentication under Account, then Security."
         ],
@@ -404,7 +406,7 @@
           "If sending pauses, it tells you why.",
           "Want a follow-up? Pick a date on a sent message. You approve the draft."
         ],
-        "alt": "The Sent page, with each message and what the person did.",
+        "alt": "A campaign’s Sending box: how many emails are sent and how many are waiting, and the sending pace.",
         "intro": "Approved emails go out one at a time from your own address, with a random gap between them and a daily limit. That way they look and arrive like personal email.",
         "steps": [
           "To start with, LinkTrack sends one email every 30 to 90 seconds, and at most 50 in 24 hours. You can change both in Account, then Email.",
@@ -417,9 +419,10 @@
         "title": "Send by hand on SoundCloud, Trackstack and Instagram",
         "do": [
           "Open Send by hand from Home, the campaign or Sent.",
-          "Press Copy message.",
-          "Press Open SoundCloud profile, paste the message there and send it.",
-          "Press Mark as sent."
+          "Press Copy & open SoundCloud. It copies the message and opens their profile.",
+          "Paste the message there and send it.",
+          "Back in LinkTrack, press Mark as sent.",
+          "No profile link? Press Copy message instead. Copy only and Open SoundCloud profile do one part each."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
         "intro": "SoundCloud, Trackstack and Instagram don’t let apps start a conversation for you, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
@@ -439,7 +442,7 @@
           "Press Continue, then Yes, make the copy.",
           "Read the drafts and approve them."
         ],
-        "alt": "The campaigns list, with a Copy button on each campaign.",
+        "alt": "The Copy this campaign? box, with the track and who gets it.",
         "intro": "Send your next track to the same people, or the same track to new people, without starting over.",
         "steps": [
           "Open Campaigns and press Copy on the campaign. The same button is on the campaign’s own page.",
@@ -517,7 +520,7 @@
           "Open the track and press Release day.",
           "Pick the release date.",
           "Add up to 4 store links.",
-          "Approve the It's out thank-you campaign, if you like."
+          "Approve the It’s out thank-you campaign, if you like."
         ],
         "alt": "The Release day page, with the date and the store links.",
         "intro": "When a track is released, LinkTrack turns its private listening pages into Out now pages and drafts a thank-you note to the people who supported it. Nothing is sent until you approve it.",
@@ -590,7 +593,7 @@
       "optOuts": {
         "title": "Opt-outs and do not contact",
         "do": [
-          "Nothing to set up: every email and listening page has an opt-out link.",
+          "Nothing to set up: every listening page has an opt-out link, and every email too unless you turn the line off.",
           "People who opt out get nothing again, on any channel.",
           "To stop someone yourself, mark them Do not contact.",
           "To remove someone for good, press Delete contact."

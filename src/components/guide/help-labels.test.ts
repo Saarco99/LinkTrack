@@ -140,6 +140,8 @@ describe("the guide's short steps", () => {
     [sections.review, campaigns.review.approve],
     [sections.morning, messages.contacts.form.fields.timezone],
     [sections.morning, campaigns.review.morning.label],
+    [sections.byHand, messages.queue.copyAndOpen.soundcloud],
+    [sections.byHand, messages.queue.copyOnly],
     [sections.byHand, messages.queue.copy],
     [sections.byHand, messages.queue.open.soundcloud],
     [sections.byHand, messages.queue.markSent],
