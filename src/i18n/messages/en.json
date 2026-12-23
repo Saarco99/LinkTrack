@@ -537,7 +537,7 @@
         "title": "Built for artists, not agencies",
         "points": [
           "Look around with sample data before you add anything of your own.",
-          "Your own colours and logo on your listening pages, with a live preview. On a LinkTrack with plans, this is part of the paid ones.",
+          "Your own colours and logo on your listening pages, with a live preview. Available on the paid plans.",
           "Send an EP or album: 2 to 20 tracks behind one private link, with results for every track.",
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
           "Upload WAV or MP3 files. Listeners of a WAV hear a 320 kbps MP3 copy, and downloads stay in the original format.",
@@ -608,7 +608,6 @@
     ],
     "comingHeading": "Coming later",
     "coming": "Team seats. They will show here once they are ready.",
-    "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: nothing is locked, and you set the storage limit yourself.",
     "saleNote": "Start free and move up when you need more room or want your own look. You can cancel any time. Tax may be added when you pay, depending on your country.",
     "choose": "Choose {plan}"
   },
@@ -670,7 +669,7 @@
     },
     "signUp": {
       "title": "Create your account",
-      "description": "Each account gets its own private workspace.",
+      "description": "Your tracks, contacts and stats stay private to your account.",
       "submit": "Create account",
       "pending": "Creating account…",
       "haveAccount": "Already have an account?",
@@ -697,9 +696,9 @@
       "useAuthenticator": "Use your authenticator app instead"
     },
     "errors": {
-      "signupClosed": "Sign-up is closed on this instance. Ask its owner for access.",
-      "personalCopy": "This is a personal copy of LinkTrack and has room for one account. For a team, use linktrack.app.",
-      "accountLimit": "This copy of LinkTrack has no room for more accounts. Ask its owner.",
+      "signupClosed": "Sign-up is closed on this site. Ask the person who runs it for access.",
+      "personalCopy": "This LinkTrack server has room for one account, and it is taken. To get your own account, sign up at linktrack.app.",
+      "accountLimit": "This LinkTrack site has no room for more accounts. Ask the person who runs it.",
       "disposableEmail": "This is a throwaway email address. Sign up with the mailbox you use every day.",
       "invalidCredentials": "Email or password is incorrect.",
       "accountExists": "This account cannot be created. If you already have one, sign in.",
@@ -743,7 +742,7 @@
       "pending": "Sending…",
       "sent": "If an account uses {email}, a reset link is on its way. It works for 30 minutes.",
       "backToSignIn": "Back to sign in",
-      "unavailable": "This instance cannot send email, so it cannot reset passwords by email. Ask the person who runs it to reset yours."
+      "unavailable": "This site cannot send email, so it cannot reset passwords by email. Ask the person who runs it to reset yours."
     },
     "resetPassword": {
       "title": "Choose a new password",
@@ -885,7 +884,7 @@
     "filters": {
       "label": "Filter messages",
       "lastCampaign": "Last campaign: {name}",
-      "lastCampaignOff": "Shown. Press to show every campaign.",
+      "lastCampaignOff": "Only this campaign is shown. Press to show every campaign.",
       "toggle": "Filter",
       "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
       "state": "State",
@@ -1135,8 +1134,8 @@
     }
   },
   "noWorkspace": {
-    "title": "No workspace",
-    "description": "Your account is not a member of any workspace. Ask the instance owner for help.",
+    "title": "Account not ready",
+    "description": "Your account is not set up yet. Ask the person who runs this site for help.",
     "signOut": "Sign out"
   },
   "forms": {
@@ -1279,7 +1278,7 @@
       "uploading": "Upload progress",
       "progress": "Uploading… {percent}%",
       "processing": "Almost done…",
-      "waiting": "Waiting for the upload before it…",
+      "waiting": "Waiting for other uploads to finish…",
       "leave": "You can leave this page: the upload goes on while this tab stays open.",
       "retry": "Try again",
       "storage": "{used} of your {limit} used. Audio files, your profile picture and your logo count toward it.",
@@ -1561,7 +1560,7 @@
         "unreadable": "This photo could not be opened in your browser. Try a JPEG or PNG.",
         "too_large": "This picture is too large. Try another photo.",
         "empty": "The picture was empty. Try again.",
-        "not_found": "Your workspace could not be found. Reload the page and try again.",
+        "not_found": "Your account could not be found. Reload the page and try again.",
         "failed": "The picture could not be uploaded. Check your connection and try again."
       }
     }
@@ -1569,7 +1568,7 @@
   "look": {
     "title": "Your look",
     "description": "Choose the colours, logo, heading font, background and words for your listening pages. The preview shows what people see when they open your link.",
-    "tryItOut": "Try everything here. Saving it for the people you send to is part of {plan}.",
+    "tryItOut": "Try any look here. Your listeners see it on {plan}.",
     "keptForLater": "Your look and words are saved, but your listening pages use the LinkTrack look and words now. They come back when you are on {plan} again.",
     "preview": {
       "heading": "Preview",
@@ -1629,7 +1628,7 @@
     },
     "save": "Save my look",
     "saving": "Saving…",
-    "saved": "Saved. All your listening pages use it now, also the links you already sent.",
+    "saved": "Saved. All your listening pages use it now, including links you already sent.",
     "back": {
       "button": "Back to the LinkTrack look",
       "hint": "Hold the button to delete your colours, logo, font and background and go back to the LinkTrack look. Your words stay.",
@@ -1637,7 +1636,7 @@
       "done": "Your listening pages use the LinkTrack look again."
     },
     "plan": {
-      "title": "This is part of {plan}",
+      "title": "Available on {plan}",
       "body": "Your own look, font, background and words come with {plan}. Nothing was saved, and your listening pages stay as they are.",
       "link": "See the plans"
     },
@@ -1645,7 +1644,7 @@
       "logo_invalid": "This logo could not be saved. Choose another file.",
       "failed": "Your look was not saved. Please try again.",
       "backdrop_invalid": "This background picture could not be saved. Choose another file.",
-      "check": "Some fields need a look. Nothing was saved yet."
+      "check": "Some fields need fixing. Nothing was saved yet."
     },
     "font": {
       "heading": "Heading font",
@@ -1681,7 +1680,7 @@
         "svg": "SVG files can’t be used here. Choose a JPEG or PNG.",
         "unreadable": "This picture could not be opened in your browser. Try a JPEG or PNG.",
         "too_small": "This picture is too small to fill a page. Choose one at least 320 pixels on each side.",
-        "too_large": "This picture is too detailed to make small enough. Choose another one.",
+        "too_large": "This picture has too much fine detail to use. Choose a simpler one.",
         "missing": "Choose a picture, or pick another background."
       }
     },
@@ -2067,7 +2066,7 @@
     "emailBouncedNotice": "An email to {email} came back on {date} because this address does not exist. LinkTrack will not email it again until you change it below.",
     "catalog": {
       "heading": "Catalog",
-      "noPlan": "Your catalog is part of {plan}.",
+      "noPlan": "The catalog is available on {plan}.",
       "inEmails": "Their first messages carry the link to your catalog.",
       "notInEmails": "Their messages don't carry the catalog link.",
       "open": "Their catalog page is open.",
@@ -2085,7 +2084,7 @@
       "saveEnd": "Save date",
       "copy": "Copy link",
       "copied": "Link copied.",
-      "copyFailed": "The link could not be copied. The page must be open for them.",
+      "copyFailed": "The link could not be copied. Reload the page and try again.",
       "newLink": "Make a new link",
       "newLinkHint": "The old link stops working for good.",
       "edit": "Edit your catalog"
@@ -2135,7 +2134,7 @@
       "account": "Send from",
       "accountHint": "Emails go out from this account, at its pace and daily limit.",
       "linkExpiryDays": "Listening links expire after (days)",
-      "linkExpiryHint": "Each recipient gets their own link. You can revoke it at any time.",
+      "linkExpiryHint": "Each recipient gets their own link. You can turn it off at any time.",
       "allowDownload": "Allow downloads",
       "allowDownloadHint": "Off by default. Recipients can only stream the track.",
       "feedbackBeforeDownload": "Ask for feedback before a download",
@@ -2505,7 +2504,7 @@
         "formLabel": "Follow-up draft date and time",
         "dateTime": "Create a draft on",
         "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review, at the latest {maxDays} days after sending. It never sends a follow-up automatically.",
-        "timeZone": "Workspace time: {timeZone}.",
+        "timeZone": "Times are in {timeZone}.",
         "save": "Save date and time",
         "saved": "Saved. The follow-up still needs your approval.",
         "errors": {
@@ -2513,7 +2512,7 @@
           "not_eligible": "This message can no longer receive a follow-up draft.",
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
-          "invalid_time_zone": "The workspace time zone is invalid. Update it in settings.",
+          "invalid_time_zone": "Your account's time zone is not valid. Ask the person who runs this site to fix it.",
           "too_soon": "Choose a date at least seven days after the original message was sent.",
           "too_late": "Choose a date at most {days} days after the original message was sent."
         }
@@ -2838,8 +2837,8 @@
       "footerPreview": "Campaign emails will end with this opt-out line:\n{line}",
       "footerOff": "Campaign emails will have no opt-out line. Turn it back on in Email settings.",
       "privateLinkPlaceholder": "[a private opt-out link for each recipient]",
-      "headerEnabled": "The optional one-click header is enabled for campaign emails; test messages do not include campaign headers.",
-      "headerDisabled": "The one-click header is off. Campaign emails still include the visible opt-out link above.",
+      "headerEnabled": "Campaign emails also carry a one-click unsubscribe header for mail apps. This test email does not.",
+      "headerDisabled": "The one-click unsubscribe header is off for campaign emails.",
       "bodyGmail": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through your Gmail as {fromName} ({fromEmail}).\n\nThere is nothing else to do. You can delete this message."
     },
     "guided": {
@@ -2887,7 +2886,7 @@
       "cancel": "Cancel",
       "otherWays": "Other ways to connect (iCloud, Yahoo, or an app password)",
       "backToGmail": "Back to Connect Gmail",
-      "gmailDisconnected": "Gmail is disconnected. Emails waiting to go out stay queued until you connect again."
+      "gmailDisconnected": "Gmail is disconnected. Emails not sent yet go out when you connect again."
     },
     "connected": {
       "state": {
@@ -2912,7 +2911,7 @@
       "help": "Inbox placement guide",
       "paceSummary": "Current sending limits: up to {cap} emails a day, spaced {min}–{max} seconds apart.",
       "headerLabel": "Add the one-click unsubscribe header",
-      "headerHint": "Off by default for personal-volume sending. It does not change the opt-out line below.",
+      "headerHint": "Off by default, because you send personal amounts of email. It does not change the opt-out line below.",
       "footerEnabledLabel": "End messages with an opt-out line",
       "footerEnabledHint": "On by default. A short line with each person's own link to stop getting your tracks.",
       "footerOffWarning": "Messages will go out without the line. People can still stop your messages from their listening page, and LinkTrack still blocks anyone who opted out. In many countries promo emails must offer a way to opt out: you are responsible for following the rules where you and they are.",
@@ -2946,12 +2945,12 @@
       "deliveryNote": "It arrives around 9:00 UTC and covers the previous day in UTC, from midnight to midnight. No activity means you still get a digest with zero totals.",
       "turnOn": "Turn daily digest on",
       "turnOff": "Turn daily digest off",
-      "ownerOnly": "Only the workspace owner can turn the daily digest on or off.",
+      "ownerOnly": "Only the owner of this account can turn the daily digest on or off.",
       "errors": {
         "invalid": "That did not work. Reload the page and try again.",
-        "notOwner": "Only the workspace owner can turn the daily digest on or off.",
-        "unavailable": "This instance has no email set up for digests, so the daily digest is not available.",
-        "notFound": "Your workspace was not found. Reload the page and try again."
+        "notOwner": "Only the owner of this account can turn the daily digest on or off.",
+        "unavailable": "This site cannot send digest emails, so the daily digest is not available.",
+        "notFound": "Your account was not found. Reload the page and try again."
       }
     },
     "gmail": {
@@ -3010,7 +3009,7 @@
       "disconnect": {
         "button": "Disconnect Gmail",
         "working": "Disconnecting…",
-        "hint": "LinkTrack stops sending and Google forgets the permission. Emails waiting to go out stay queued.",
+        "hint": "LinkTrack stops sending and Google forgets the permission. Emails not sent yet go out when you connect again.",
         "noGmail": "There is no connected Gmail."
       }
     },
@@ -3023,7 +3022,7 @@
       "turnOn": "Use buttons",
       "turnOff": "Send plain text only",
       "plan": {
-        "title": "This is part of {plan}",
+        "title": "Available on {plan}",
         "body": "Link buttons come with {plan}. Nothing was changed, and your emails stay plain text.",
         "link": "See the plans"
       }
@@ -3115,7 +3114,7 @@
     "findings": {
       "unsubscribe_header": {
         "title": "One-click unsubscribe header is on",
-        "why": "A list-unsubscribe header can resemble a newsletter signal; providers require it mainly for bulk senders."
+        "why": "Mail apps may treat this header as a sign of a newsletter. Providers ask for it mainly from bulk senders."
       },
       "footer_wording": {
         "title": "Opt-out wording sounds like a mailing list",
@@ -3382,7 +3381,7 @@
     "greeting": "Hi {name}, this track was sent to you personally.",
     "greetingNoName": "Hi, this track was sent to you personally.",
     "privateNote": "It is unreleased: please do not share this link.",
-    "artistPreview": "You are signed in to this workspace, so this visit is not counted and the feedback form is off.",
+    "artistPreview": "You are signed in as the artist, so this visit is not counted and the feedback form is off.",
     "artworkAlt": "Artwork for {track}",
     "logoAlt": "{artist} logo",
     "logoAltNoName": "Artist’s logo",
@@ -3452,7 +3451,7 @@
         "emptyFeedback": "Add a rating or a comment before sending.",
         "creditNameRequired": "Enter the name to credit, or untick the box.",
         "unavailable": "This link is no longer available, so your feedback was not saved.",
-        "preview": "Feedback is off while you are signed in to this workspace."
+        "preview": "Feedback is off while you are signed in as the artist."
       },
       "favoriteTrack": "Your favourite track",
       "favoriteTrackHint": "Optional.",
@@ -3467,7 +3466,7 @@
     "privacy": {
       "title": "Privacy notice",
       "back": "Back to the listening page",
-      "defaultIntro": "This page was sent to you by the artist who runs this LinkTrack instance. They are responsible for the data described here.",
+      "defaultIntro": "This page was sent to you by the artist named on it, using LinkTrack. The artist is responsible for the data described here.",
       "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads, the feedback you send and, once the music is out, which store button you pressed. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
@@ -3483,7 +3482,7 @@
       "saved": "Thanks, the artist will see your answer.",
       "errors": {
         "unavailable": "This link is no longer available, so your answer was not saved.",
-        "preview": "Answers are off while you are signed in to this workspace."
+        "preview": "Answers are off while you are signed in as the artist."
       }
     },
     "release": {
@@ -4369,7 +4368,7 @@
     "editor": {
       "title": "Catalog",
       "description": "One private page per person with more of your music. They can listen, say if they'd play each track, and download the ones you allow.",
-      "tryItOut": "Your catalog is part of {plan}. You can set it up and see the preview here; saving needs {plan}.",
+      "tryItOut": "Set up your catalog and see the preview here. Saving it needs {plan}.",
       "tracks": {
         "heading": "Tracks ({count}/{max})",
         "none": "No tracks yet. Add the tracks you want people to hear.",
@@ -4433,7 +4432,7 @@
         "invalid": "Something in the catalog isn't right. Check the words and try again."
       },
       "plan": {
-        "title": "This is part of {plan}",
+        "title": "Available on {plan}",
         "body": "Your catalog comes with {plan}. Nothing was saved.",
         "link": "See the plans"
       }
@@ -4446,10 +4445,10 @@
       "peopleHeading": "Who did what",
       "listeners": "{count, plural, one {# listener} other {# listeners}}",
       "plays": "{count, plural, one {# play} other {# plays}}",
-      "depth": "{percent}% deep on average",
+      "depth": "listened {percent}% of the way in, on average",
       "downloads": "{count, plural, one {# download} other {# downloads}}",
       "answers": "Yes {yes} · Maybe {maybe} · No {no}",
-      "personTrack": "{track}: {plays, plural, one {# play} other {# plays}}, {depth}% deep, {downloads, plural, one {# download} other {# downloads}}",
+      "personTrack": "{track}: {plays, plural, one {# play} other {# plays}}, listened {depth}% of the way in, {downloads, plural, one {# download} other {# downloads}}",
       "export": "Download as spreadsheet",
       "csv": {
         "person": "Person",
@@ -4471,10 +4470,11 @@
     "catalog": "Hear more"
   },
   "personalCopy": {
-    "tryItOut": "Try everything here. This is a personal copy of LinkTrack, so saving it for the people you send to is available on linktrack.app.",
+    "tryItOut": "Try any look here. On your own server, your listeners see the LinkTrack look. Your own look is available on linktrack.app.",
+    "catalogTryItOut": "Set up your catalog and see the preview here. Saving it is available on linktrack.app.",
     "title": "Available on linktrack.app",
-    "body": "This is a personal copy of LinkTrack: it has everything in Basic. This extra is available on linktrack.app.",
+    "body": "LinkTrack on your own server has everything in Basic. This extra is available on linktrack.app.",
     "link": "Go to linktrack.app",
-    "catalog": "Catalog pages are available on linktrack.app. This is a personal copy of LinkTrack, with everything in Basic."
+    "catalog": "Catalog pages are available on linktrack.app. LinkTrack on your own server has everything in Basic."
   }
 }

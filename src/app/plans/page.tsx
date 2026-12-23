@@ -104,8 +104,6 @@ export default async function PlansPage() {
         <p className="max-w-3xl text-sm text-muted-foreground">{t("coming")}</p>
       </section>
 
-      <p className="max-w-3xl text-sm text-muted-foreground">{t("selfHosted")}</p>
-
       <div className="flex flex-wrap gap-3">
         <Link href="/features" className={buttonVariants({ variant: "secondary" })}>
           {site("features")}

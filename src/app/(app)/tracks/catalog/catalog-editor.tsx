@@ -104,7 +104,7 @@ export function CatalogEditor({
         <input type="hidden" name="settings" value={JSON.stringify(settings)} />
         {included ? null : (
           <p className="text-sm text-muted-foreground">
-            {personalCopy ? copyNote("tryItOut") : t("tryItOut", { plan: planName })}
+            {personalCopy ? copyNote("catalogTryItOut") : t("tryItOut", { plan: planName })}
           </p>
         )}
         <TrackList tracks={tracks} setTracks={setTracks} library={library} />
