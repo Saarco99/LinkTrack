@@ -9,6 +9,8 @@ import {
   contact,
   listenLink,
   track,
+  trackAsset,
+  trackAudio,
 } from "@/server/db/schema";
 import {
   catalogWordsSchema,
@@ -28,6 +30,10 @@ export interface CatalogTrackView {
   artworkUrl: string | null;
   isArchived: boolean;
   hasAudio: boolean;
+  /** An upload or a download link: without one, a download setting changes nothing on the page. */
+  hasDownloadFile: boolean;
+  /** Out (release day): the page shows its store buttons instead of the player. */
+  out: boolean;
   download: CatalogDownload;
   addedAt: Date;
 }
@@ -40,6 +46,25 @@ export interface StoredCatalog extends AudienceChoice {
 }
 
 const ofWorkspace = (workspaceId: string) => eq(catalogTrack.workspaceId, workspaceId);
+
+// Qualified by hand, as in trackHasAudio (releases.ts): inside the subqueries
+// a bare "id" would be the file row's own.
+const trackColumn = (name: string) => sql`${sql.identifier("track")}.${sql.identifier(name)}`;
+
+/** The same test as the catalog page's download (services/catalog-page.ts). */
+const trackHasDownloadFile = sql<boolean>`(
+  exists (
+    select 1 from ${trackAudio}
+    where ${trackAudio.workspaceId} = ${trackColumn("workspace_id")}
+      and ${trackAudio.trackId} = ${trackColumn("id")}
+  ) or exists (
+    select 1 from ${trackAsset}
+    where ${trackAsset.workspaceId} = ${trackColumn("workspace_id")}
+      and ${trackAsset.trackId} = ${trackColumn("id")}
+      and ${trackAsset.purpose} = 'download'
+  )
+)`;
+const trackIsOut = sql<boolean>`${track.releasedAt} is not null`;
 
 /** The artist's catalog, whether or not the plan shows it now; defaults before the first save. */
 export async function getCatalog(workspaceId: string): Promise<StoredCatalog> {
@@ -68,6 +93,8 @@ export async function listCatalogTracks(workspaceId: string): Promise<CatalogTra
       artworkUrl: track.artworkUrl,
       isArchived: sql<boolean>`${track.archivedAt} is not null`,
       hasAudio: trackHasAudio,
+      hasDownloadFile: trackHasDownloadFile,
+      out: trackIsOut,
       download: catalogTrack.download,
       addedAt: catalogTrack.addedAt,
     })
@@ -93,6 +120,8 @@ export async function listCatalogCandidates(workspaceId: string): Promise<Catalo
       artworkUrl: track.artworkUrl,
       isArchived: sql<boolean>`false`,
       hasAudio: trackHasAudio,
+      hasDownloadFile: trackHasDownloadFile,
+      out: trackIsOut,
     })
     .from(track)
     .where(

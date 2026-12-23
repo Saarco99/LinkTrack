@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,8 +8,9 @@ import {
   createWorkspace,
 } from "@tests/integration/fixtures";
 import { createListenFixture } from "@tests/integration/listening-fixtures";
+import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import { contact, track, trackAsset } from "@/server/db/schema";
+import { contact, track, trackAsset, trackAudio } from "@/server/db/schema";
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog";
@@ -280,5 +282,49 @@ describe("listCatalogCandidates", () => {
       ]),
     );
     expect(candidates.map((candidate) => candidate.trackId)).not.toContain(archived);
+  });
+
+  it("says which tracks have a file to download, and which are out", async () => {
+    const { workspaceId, tracks } = await proWorkspace();
+    const [streamOnly = "", withLink = ""] = tracks;
+    await db()
+      .insert(trackAsset)
+      .values({
+        workspaceId,
+        trackId: withLink,
+        kind: "dropbox",
+        purpose: "download",
+        urlEncrypted: encrypt("asset-url", "https://www.dropbox.com/scl/fi/example/master.wav"),
+        urlDisplay: "dropbox.com/…/master.wav",
+      });
+    const uploaded = await createTrack(workspaceId, "Low Tide");
+    await db()
+      .insert(trackAudio)
+      .values({
+        workspaceId,
+        trackId: uploaded,
+        storageKey: `${workspaceId}/${randomUUID()}.wav`,
+        originalName: "low-tide.wav",
+        contentType: "audio/wav",
+        sizeBytes: 44,
+      });
+    const day = new Date();
+    await db()
+      .update(track)
+      .set({ releaseDaySetAt: day, releasedAt: day })
+      .where(eq(track.id, uploaded));
+    const flags = (rows: { trackId: string; hasDownloadFile: boolean; out: boolean }[]) =>
+      Object.fromEntries(rows.map((row) => [row.trackId, [row.hasDownloadFile, row.out]]));
+    const expected = {
+      [streamOnly]: [false, false],
+      [withLink]: [true, false],
+      [uploaded]: [true, true],
+    };
+    expect(flags(await listCatalogCandidates(workspaceId))).toEqual(expected);
+    // The editor's rows for tracks already in say the same.
+    expect(
+      await saveCatalogSettings(workspaceId, settings([streamOnly, withLink, uploaded]), plans),
+    ).toEqual({ ok: true });
+    expect(flags((await getCatalog(workspaceId)).tracks)).toEqual(expected);
   });
 });

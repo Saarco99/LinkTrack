@@ -3,13 +3,22 @@
 import { GripVertical, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { ReleaseHeading } from "@/components/listen/listen-heading";
 import { ListenSection, ListenShell } from "@/components/listen/listen-layout";
 import { ListenVisit } from "@/components/listen/listen-visit";
 import { LookPart } from "@/components/listen/look-part";
+import { PageWordsProvider } from "@/components/listen/page-words";
 import { WillPlay } from "@/components/listen/will-play";
 import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
 import { TrackArtwork } from "@/components/track-artwork";
@@ -22,6 +31,7 @@ import {
   CATALOG_DOWNLOADS,
   CONTACT_TIERS,
   MAX_CATALOG_TRACKS,
+  catalogDownloadState,
   catalogWordLimits,
   type CatalogDownload,
   type CatalogSettingsInput,
@@ -29,6 +39,8 @@ import {
   type CatalogWords,
 } from "@/server/domain/catalog";
 import type { SavedLook, ShownLogo } from "@/server/domain/listening-look";
+import { artistBackdropPath } from "@/server/domain/listening-style";
+import type { PageWords } from "@/server/domain/page-words";
 import { moveItem } from "@/server/domain/release-order";
 import type { CatalogCandidate, StoredCatalog } from "@/server/repositories/catalog";
 import { trackLabel } from "../../campaigns/labels";
@@ -54,9 +66,10 @@ export function CatalogEditor({
   included,
   planName,
   personalCopy,
-  artistName,
+  artist,
   look,
   logo,
+  pageWords,
 }: {
   action: (state: CatalogSaveState, formData: FormData) => Promise<CatalogSaveState>;
   initial: StoredCatalog;
@@ -67,9 +80,12 @@ export function CatalogEditor({
   planName: string;
   /** No plans on this copy: the extras are on linktrack.app (ADR 0005). */
   personalCopy: boolean;
-  artistName: string;
+  /** As the page shows it: no name without an artist profile. */
+  artist: { name: string | null; pictureId: string | null };
+  /** The look and the answer words recipients get now. */
   look: SavedLook | null;
   logo: ShownLogo | null;
+  pageWords: PageWords;
 }) {
   const t = useTranslations("catalog.editor");
   const copyNote = useTranslations("personalCopy");
@@ -100,11 +116,25 @@ export function CatalogEditor({
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <form action={formAction} className="flex min-w-0 flex-col gap-8">
+      <form
+        // Sent by hand: a form action resets the form afterwards, which put
+        // every download back to "off" and cleared "Who gets it" on screen
+        // while the saved catalog kept them.
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          startTransition(() => formAction(data));
+        }}
+        className="flex min-w-0 flex-col gap-8"
+      >
         <input type="hidden" name="settings" value={JSON.stringify(settings)} />
         {included ? null : (
           <p className="text-sm text-muted-foreground">
-            {personalCopy ? copyNote("catalogTryItOut") : t("tryItOut", { plan: planName })}
+            {personalCopy
+              ? copyNote("catalogTryItOut")
+              : initial.tracks.length > 0
+                ? t("keptWithoutPlan", { plan: planName })
+                : t("tryItOut", { plan: planName })}
           </p>
         )}
         <TrackList tracks={tracks} setTracks={setTracks} library={library} />
@@ -189,7 +219,11 @@ export function CatalogEditor({
           <WordField
             name="heading"
             label={t("words.pageHeading")}
-            placeholder={tCatalog("page.heading", { artist: artistName })}
+            placeholder={
+              artist.name
+                ? tCatalog("page.heading", { artist: artist.name })
+                : tCatalog("page.headingNoName")
+            }
             words={words}
             setWords={setWords}
           />
@@ -208,6 +242,19 @@ export function CatalogEditor({
             setWords={setWords}
           />
         </fieldset>
+
+        <section aria-labelledby="catalog-look-heading" className="flex flex-col gap-2">
+          <h2 id="catalog-look-heading" className="font-pixel text-xl">
+            {t("look.heading")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("look.hint")}</p>
+          <Link
+            href="/settings/look"
+            className={buttonVariants({ variant: "outline", className: "self-start" })}
+          >
+            {t("look.link")}
+          </Link>
+        </section>
 
         <div className="flex flex-col gap-3">
           <FormError
@@ -267,9 +314,10 @@ export function CatalogEditor({
       <CatalogPreview
         tracks={tracks}
         words={words}
-        artistName={artistName}
+        artist={artist}
         look={look}
         logo={logo}
+        pageWords={pageWords}
       />
     </div>
   );
@@ -334,6 +382,8 @@ function TrackList({
   );
   const full = tracks.length >= MAX_CATALOG_TRACKS;
   const name = (track: CatalogCandidate) => trackLabel(track.title, track.version);
+  // The page offers a download only with a file to give (catalog-page.ts).
+  const noFile = (track: Row) => track.download !== "off" && !track.hasDownloadFile;
 
   function move(from: number, to: number) {
     const track = tracks[from];
@@ -454,6 +504,7 @@ function TrackList({
               </div>
               <NativeSelect
                 aria-label={t("tracks.download", { title: name(track) })}
+                aria-describedby={noFile(track) ? `catalog-no-file-${track.trackId}` : undefined}
                 className="w-full sm:ms-14"
                 value={track.download}
                 onChange={(event) =>
@@ -466,6 +517,14 @@ function TrackList({
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
+              {noFile(track) ? (
+                <p
+                  id={`catalog-no-file-${track.trackId}`}
+                  className="w-full text-xs text-muted-foreground sm:ms-14"
+                >
+                  {t("tracks.noDownloadFile")}
+                </p>
+              ) : null}
             </li>
           ))}
         </ol>
@@ -513,25 +572,39 @@ function TrackList({
   );
 }
 
+/** On the person's page: archived tracks and tracks with no audio stay out of sight. */
+const onPage = (track: Row) => !track.isArchived && track.hasAudio;
+
 /**
- * The page at phone size, in the look recipients get now. Made of the page's
- * own parts with nothing to press; it follows every change before saving.
+ * The page at phone size, in the look recipients get now: its colours, logo,
+ * heading font, background and answer words. Made of the page's own parts
+ * with nothing to press, as a person sees it before answering; it follows
+ * every change before saving.
  */
 function CatalogPreview({
   tracks,
   words,
-  artistName,
+  artist,
   look,
   logo,
+  pageWords,
 }: {
   tracks: Row[];
   words: CatalogWords;
-  artistName: string;
+  artist: { name: string | null; pictureId: string | null };
   look: SavedLook | null;
   logo: ShownLogo | null;
+  pageWords: PageWords;
 }) {
   const t = useTranslations("catalog.editor");
   const tPage = useTranslations("catalog.page");
+  const shown = tracks.filter(onPage);
+  const backdrop = look ? backdropOf(look, shown) : null;
+  const downloads = shown.map((track) =>
+    track.out
+      ? "off"
+      : catalogDownloadState(track.download, { hasFile: track.hasDownloadFile, answered: false }),
+  );
   return (
     <div
       role="group"
@@ -539,39 +612,132 @@ function CatalogPreview({
       tabIndex={0}
       className="h-[min(34rem,70svh)] w-full overflow-y-auto overscroll-contain pixel-box border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:sticky lg:top-6 lg:h-160"
     >
-      <LookPart look={look} className="flex min-h-full flex-col">
+      <LookPart
+        look={look}
+        style={
+          look
+            ? { font: look.style.font, backdrop: look.style.backdrop.kind !== "plain" }
+            : undefined
+        }
+        className="relative isolate flex min-h-full flex-col"
+      >
+        {backdrop ? (
+          <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a same-origin file or the artist's own artwork */}
+            <img
+              src={backdrop.src}
+              alt=""
+              className={cn("size-full object-cover", backdrop.blur && "scale-125 blur-2xl")}
+            />
+            <div className="absolute inset-0 bg-background opacity-(--backdrop-tint)" />
+          </div>
+        ) : null}
         <div inert className="flex flex-1 flex-col">
           <ListenShell as="div">
             <ListenVisit sessionId="preview">
-              <ReleaseHeading
-                artist={{ name: artistName, profileName: artistName, pictureId: null, logo }}
-                title={words.heading || tPage("heading", { artist: artistName })}
-                trackCount={tracks.length}
-              />
-              <p>{tPage("greeting", { name: t("preview.recipient") })}</p>
-              <ListenSection id="catalog-preview-tracks" title={words.section || tPage("section")}>
-                <ol className="flex flex-col divide-y divide-border">
-                  {tracks.map((track, index) => (
-                    <li key={track.trackId} className="flex flex-col gap-2 py-3">
-                      <p className="font-medium break-words">
-                        <span className="text-muted-foreground">{index + 1}. </span>
-                        {trackLabel(track.title, track.version)}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {tPage(`status.${track.status}`)}
-                      </p>
-                      <WillPlay action={keep} initial={null} disabled={false} />
-                      {track.download === "after_answer" ? (
-                        <p className="text-sm text-muted-foreground">{tPage("answerFirst")}</p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ol>
-              </ListenSection>
+              <PageWordsProvider words={pageWords}>
+                <ReleaseHeading
+                  artist={{
+                    name: artist.name,
+                    profileName: artist.name,
+                    pictureId: artist.pictureId,
+                    logo,
+                  }}
+                  title={
+                    words.heading ||
+                    (artist.name
+                      ? tPage("heading", { artist: artist.name })
+                      : tPage("headingNoName"))
+                  }
+                  trackCount={shown.length}
+                />
+                <p>{tPage("greeting", { name: t("preview.recipient") })}</p>
+                <ListenSection
+                  id="catalog-preview-tracks"
+                  title={words.section || tPage("section")}
+                >
+                  {downloads.includes("ready") ? (
+                    <p className="text-sm text-muted-foreground">{tPage("downloadsHint")}</p>
+                  ) : null}
+                  <ol
+                    aria-label={tPage("trackList")}
+                    className="flex flex-col divide-y divide-border border-t"
+                  >
+                    {shown.map((track, index) => (
+                      <PreviewTrack
+                        key={track.trackId}
+                        track={track}
+                        position={index + 1}
+                        download={downloads[index] ?? "off"}
+                      />
+                    ))}
+                  </ol>
+                </ListenSection>
+              </PageWordsProvider>
             </ListenVisit>
           </ListenShell>
         </div>
       </LookPart>
     </div>
+  );
+}
+
+/** The picture behind the page, as /c/[token] picks it. */
+function backdropOf(look: SavedLook, shown: Row[]): { src: string; blur: boolean } | null {
+  const { backdrop } = look.style;
+  if (backdrop.kind === "picture") {
+    return { src: artistBackdropPath(backdrop.picture.id), blur: false };
+  }
+  if (backdrop.kind !== "artwork") return null;
+  const artwork = shown.find((track) => track.artworkUrl !== null)?.artworkUrl;
+  return artwork ? { src: artwork, blur: true } : null;
+}
+
+/** One track as the page shows it (CatalogPlayers), without its player. */
+function PreviewTrack({
+  track,
+  position,
+  download,
+}: {
+  track: Row;
+  position: number;
+  download: ReturnType<typeof catalogDownloadState>;
+}) {
+  const tPage = useTranslations("catalog.page");
+  const tRelease = useTranslations("listen.release");
+  const tOutNow = useTranslations("listen.outNow");
+  const name = trackLabel(track.title, track.version);
+  return (
+    <li className="flex flex-col gap-3 py-4">
+      <div className="flex min-w-0 flex-col">
+        <p className="font-medium break-words">
+          <span className="text-muted-foreground">{position}. </span>
+          {name}
+        </p>
+        <p className="text-sm text-muted-foreground">{tPage(`status.${track.status}`)}</p>
+      </div>
+      {track.out ? (
+        <p className="font-pixel text-sm text-primary">{tOutNow("banner")}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <WillPlay
+              action={keep}
+              initial={null}
+              disabled={false}
+              track={{ id: track.trackId, name }}
+            />
+            {download === "ready" ? (
+              <span className={buttonVariants({ variant: "outline" })}>
+                {tRelease("downloadShort")}
+              </span>
+            ) : null}
+          </div>
+          {download === "needs_answer" ? (
+            <p className="text-sm text-muted-foreground">{tPage("answerFirst")}</p>
+          ) : null}
+        </>
+      )}
+    </li>
   );
 }
