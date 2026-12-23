@@ -11,6 +11,7 @@ import {
   track,
   trackAsset,
   trackAudio,
+  trackReleaseLink,
 } from "@/server/db/schema";
 import {
   catalogWordsSchema,
@@ -32,8 +33,10 @@ export interface CatalogTrackView {
   hasAudio: boolean;
   /** An upload or a download link: without one, a download setting changes nothing on the page. */
   hasDownloadFile: boolean;
-  /** Out (release day): the page shows its store buttons instead of the player. */
+  /** Out (release day): no player file, no download. */
   out: boolean;
+  /** Store buttons from Release day: an out track with some shows them instead of the player. */
+  hasStoreLinks: boolean;
   download: CatalogDownload;
   addedAt: Date;
 }
@@ -65,6 +68,11 @@ const trackHasDownloadFile = sql<boolean>`(
   )
 )`;
 const trackIsOut = sql<boolean>`${track.releasedAt} is not null`;
+const trackHasStoreLinks = sql<boolean>`exists (
+  select 1 from ${trackReleaseLink}
+  where ${trackReleaseLink.workspaceId} = ${trackColumn("workspace_id")}
+    and ${trackReleaseLink.trackId} = ${trackColumn("id")}
+)`;
 
 /** The artist's catalog, whether or not the plan shows it now; defaults before the first save. */
 export async function getCatalog(workspaceId: string): Promise<StoredCatalog> {
@@ -95,6 +103,7 @@ export async function listCatalogTracks(workspaceId: string): Promise<CatalogTra
       hasAudio: trackHasAudio,
       hasDownloadFile: trackHasDownloadFile,
       out: trackIsOut,
+      hasStoreLinks: trackHasStoreLinks,
       download: catalogTrack.download,
       addedAt: catalogTrack.addedAt,
     })
@@ -122,6 +131,7 @@ export async function listCatalogCandidates(workspaceId: string): Promise<Catalo
       hasAudio: trackHasAudio,
       hasDownloadFile: trackHasDownloadFile,
       out: trackIsOut,
+      hasStoreLinks: trackHasStoreLinks,
     })
     .from(track)
     .where(

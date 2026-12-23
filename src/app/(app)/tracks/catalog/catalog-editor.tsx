@@ -117,9 +117,11 @@ export function CatalogEditor({
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <form
-        // Sent by hand: a form action resets the form afterwards, which put
-        // every download back to "off" and cleared "Who gets it" on screen
-        // while the saved catalog kept them.
+        // Sent by hand once the page is ready: React's own submit resets the
+        // form afterwards, which put every download back to "off" and cleared
+        // "Who gets it" on screen while the saved catalog kept them. A
+        // prevented submit skips that; `action` still posts before hydration.
+        action={formAction}
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -716,7 +718,8 @@ function PreviewTrack({
         </p>
         <p className="text-sm text-muted-foreground">{tPage(`status.${track.status}`)}</p>
       </div>
-      {track.out ? (
+      {/* As CatalogPlayers: an out track without store buttons keeps its answer. */}
+      {track.out && track.hasStoreLinks ? (
         <p className="font-pixel text-sm text-primary">{tOutNow("banner")}</p>
       ) : (
         <>

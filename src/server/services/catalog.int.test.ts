@@ -10,7 +10,7 @@ import {
 import { createListenFixture } from "@tests/integration/listening-fixtures";
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import { contact, track, trackAsset, trackAudio } from "@/server/db/schema";
+import { contact, track, trackAsset, trackAudio, trackReleaseLink } from "@/server/db/schema";
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog";
@@ -284,7 +284,7 @@ describe("listCatalogCandidates", () => {
     expect(candidates.map((candidate) => candidate.trackId)).not.toContain(archived);
   });
 
-  it("says which tracks have a file to download, and which are out", async () => {
+  it("says which tracks have a file to download, which are out, and which have store buttons", async () => {
     const { workspaceId, tracks } = await proWorkspace();
     const [streamOnly = "", withLink = ""] = tracks;
     await db()
@@ -313,12 +313,24 @@ describe("listCatalogCandidates", () => {
       .update(track)
       .set({ releaseDaySetAt: day, releasedAt: day })
       .where(eq(track.id, uploaded));
-    const flags = (rows: { trackId: string; hasDownloadFile: boolean; out: boolean }[]) =>
-      Object.fromEntries(rows.map((row) => [row.trackId, [row.hasDownloadFile, row.out]]));
+    const flags = (
+      rows: { trackId: string; hasDownloadFile: boolean; out: boolean; hasStoreLinks: boolean }[],
+    ) =>
+      Object.fromEntries(
+        rows.map((row) => [row.trackId, [row.hasDownloadFile, row.out, row.hasStoreLinks]]),
+      );
+    // Out, but no store buttons yet: the page keeps its answer buttons.
+    expect(flags(await listCatalogCandidates(workspaceId))[uploaded]).toEqual([true, true, false]);
+    await db().insert(trackReleaseLink).values({
+      workspaceId,
+      trackId: uploaded,
+      position: 1,
+      url: "https://open.example.com/track/low-tide",
+    });
     const expected = {
-      [streamOnly]: [false, false],
-      [withLink]: [true, false],
-      [uploaded]: [true, true],
+      [streamOnly]: [false, false, false],
+      [withLink]: [true, false, false],
+      [uploaded]: [true, true, true],
     };
     expect(flags(await listCatalogCandidates(workspaceId))).toEqual(expected);
     // The editor's rows for tracks already in say the same.

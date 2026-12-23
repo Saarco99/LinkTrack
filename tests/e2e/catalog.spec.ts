@@ -422,6 +422,10 @@ test("on Pro, the words, the order and each download setting show in the preview
   const contactId = await addContact(workspaceId);
 
   await page.goto("/tracks/catalog");
+  // Pressed before the page is ready, the form still posts, never a GET with the catalog in the address.
+  await expect(
+    page.locator("form").filter({ has: page.locator('input[name="settings"]') }),
+  ).toHaveAttribute("method", /^post$/i);
   for (const title of ["Night Drive", "Harbour Lights"]) {
     await page.getByLabel("Add a track").selectOption({ label: title });
     await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -551,7 +555,8 @@ test("on Pro, the preview and the person's page are in the artist's look: colour
   const { workspaceId } = await newArtist(page);
   await givePro(workspaceId);
   const contactId = await addContact(workspaceId);
-  const pictureId = "e2ebackdrop0000000000a";
+  // The column is unique, and every run of the suite shares one database.
+  const pictureId = randomUUID().replaceAll("-", "").slice(0, 22);
   await query(
     `insert into listening_look (workspace_id, accent, background, heading_font, backdrop,
        backdrop_public_id, backdrop_storage_key, backdrop_content_type, backdrop_size_bytes,
