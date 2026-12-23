@@ -32,7 +32,7 @@ import {
   workspace,
   type DeliveryChannel,
 } from "@/server/db/schema";
-import { isOutBy, type ReleaseLinkInput } from "@/server/domain/release-day";
+import { isOutBy, type ReleaseLinkInput, type StoreClickCount } from "@/server/domain/release-day";
 import type { TrackStatus } from "@/server/domain/tracks";
 import type { CampaignStatus } from "./campaigns";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -52,8 +52,8 @@ export interface ReleaseDayView {
   timeZone: string;
   links: ReleaseLinkView[];
   thanksCampaign: { id: string; status: CampaignStatus } | null;
-  /** Presses on each store button, by the name the button had. */
-  clicks: { store: string; count: number }[];
+  /** Presses by link and the name the button had; countStorePresses adds them up. */
+  clicks: StoreClickCount[];
 }
 
 /** The public links of a track, in button order. */
@@ -115,11 +115,16 @@ export async function getReleaseDay(
     listReleaseLinks(workspaceId, trackId, database),
     findThanksCampaign(database, workspaceId, trackId),
     database
-      .select({ store: releaseClick.store, count: count() })
+      .select({
+        url: releaseClick.url,
+        store: releaseClick.store,
+        count: count(),
+        // A group always has a press, so its latest is never null.
+        lastAt: sql<Date>`max(${releaseClick.createdAt})`.mapWith(releaseClick.createdAt),
+      })
       .from(releaseClick)
       .where(and(eq(releaseClick.workspaceId, workspaceId), eq(releaseClick.trackId, trackId)))
-      .groupBy(releaseClick.store)
-      .orderBy(desc(count()), asc(releaseClick.store)),
+      .groupBy(releaseClick.url, releaseClick.store),
   ]);
   return { ...row, links, thanksCampaign, clicks };
 }
@@ -486,13 +491,33 @@ export async function deleteEmptyCampaign(tx: Executor, workspaceId: string, cam
 
 /**
  * Stores one press on a store button. Only a visit that exists (its page
- * view created it) counts, and only once per store; false otherwise.
+ * view created it) counts, only on a link that is one of the track's
+ * buttons, and only once per button; false otherwise.
  */
 export async function recordStoreClick(
   workspaceId: string,
-  click: { listenLinkId: string; sessionId: string; trackId: string; store: string; now: Date },
+  click: {
+    listenLinkId: string;
+    sessionId: string;
+    trackId: string;
+    store: string;
+    url: string;
+    now: Date;
+  },
 ): Promise<boolean> {
   const database = db();
+  const [button] = await database
+    .select({ position: trackReleaseLink.position })
+    .from(trackReleaseLink)
+    .where(
+      and(
+        eq(trackReleaseLink.workspaceId, workspaceId),
+        eq(trackReleaseLink.trackId, click.trackId),
+        eq(trackReleaseLink.url, click.url),
+      ),
+    )
+    .limit(1);
+  if (!button) return false;
   const [session] = await database
     .select({ id: listenSession.id })
     .from(listenSession)
@@ -512,6 +537,7 @@ export async function recordStoreClick(
       listenSessionId: click.sessionId,
       trackId: click.trackId,
       store: click.store,
+      url: click.url,
       createdAt: click.now,
     })
     .onConflictDoNothing()

@@ -1160,6 +1160,7 @@
       "tooManyTracks": "A release can have up to 20 tracks.",
       "duplicateTrack": "Each track can be on the release once.",
       "noLinks": "Add at least one link.",
+      "duplicateLink": "This link is already on another button. Use each link once.",
       "invalidLabel": "Use plain text on one line."
     }
   },
@@ -1414,6 +1415,7 @@
       "buttonsHeading": "Store buttons",
       "presses": "{count, plural, =0 {No presses yet} one {# press} other {# presses}}",
       "pressesNote": "A press on a store button counts as opening the release link, never as a play.",
+      "removedButton": "No longer on the page",
       "thanks": {
         "draft": "Your thank-you note is ready to review.",
         "started": "Your thank-you note is on its way.",
