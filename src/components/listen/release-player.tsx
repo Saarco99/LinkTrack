@@ -59,6 +59,7 @@ export function ReleasePlayer({
   disabled: boolean;
 }) {
   const t = useTranslations("listen.release");
+  const playerT = useTranslations("listen.player");
   const visit = useListenVisit();
   const tracker = useBeacons(basePath, () => new ReleaseTracker(visit));
   // Sending feedback renders the page again with a new visit in the audio
@@ -104,7 +105,9 @@ export function ReleasePlayer({
   const player = playerOf(current);
   // With nothing to play (every track out, or no sound yet), the top player
   // would only say the audio is missing; the list says why for each track.
+  // Plays used up is said once here, since the list has no line for it.
   const anyPlayable = tracks.some((track) => isPlayable(playerOf(track)));
+  const usedUp = tracks.some((track) => playerOf(track).kind === "used_up");
 
   return (
     <div className="flex flex-col gap-5">
@@ -130,6 +133,8 @@ export function ReleasePlayer({
             onNextTrack={nextTrack ? () => start(nextTrack) : null}
           />
         </div>
+      ) : usedUp ? (
+        <p className="text-sm text-muted-foreground">{playerT("usedUp")}</p>
       ) : null}
       <ol aria-label={t("trackList")} className="flex flex-col divide-y divide-border border-t">
         {tracks.map((track, index) => {

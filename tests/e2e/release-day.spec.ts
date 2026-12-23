@@ -196,3 +196,27 @@ test("a release whose every track is out shows where to find each, and no empty 
   await expect(listener.getByRole("button", { name: "I'll play it" })).toHaveCount(0);
   await listener.context().close();
 });
+
+test("a release link whose plays are used up says so, with no empty player", async ({
+  page,
+  browser,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { releaseId } = await seedRelease(workspaceId, "Harbour Lights EP", [
+    "Night Drive",
+    "Slow Tide",
+  ]);
+  const { token } = await seedListenLinkForRelease(workspaceId, releaseId, {
+    playLimit: 2,
+    plays: 2,
+  });
+  const listener = await (await browser.newContext()).newPage();
+  await listener.goto(`/l/${token}`);
+  await expect(
+    listener.getByRole("heading", { level: 1, name: "Harbour Lights EP" }),
+  ).toBeVisible();
+  await expect(listener.getByText("You have used every play of this promo.")).toBeVisible();
+  await expect(listener.getByText("The audio is not available right now.")).toHaveCount(0);
+  await expect(listener.getByRole("button", { name: /^(Start|Play) / })).toHaveCount(0);
+  await listener.context().close();
+});
