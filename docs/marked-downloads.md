@@ -79,8 +79,12 @@ flowchart TD
     N --> K
     K --> O["Count the download if a real session; recordMarkedDownload"]
     O --> P["Redirect to a signed, short-lived file address"]
+    I -.->|"marking error"| M
+    J -.->|"marking error"| M
     H -.->|"any error"| Q["Failed: nothing sent, retry page or 503"]
-    I -.->|"any error"| Q
+    I -.->|"timeout or other error"| Q
+    M -.->|"any error"| Q
+    N -.->|"any error"| Q
 ```
 
 ### Step by step
@@ -91,7 +95,7 @@ flowchart TD
 4. **Kept copy or new copy.** The copy's name is the mark id plus a hash of the source, so the same person and file always map to one copy. Requests for the same copy that arrive together share one run.
 5. **Mark plan.** `planFor` looks up `mark_plan` by track and audio (the upload's storage key, or the SHA-256 of a Dropbox file, since a link can point to a new file at any time). If none exists, `planMarks` in `src/server/audio/short-marks.ts` listens to the master once and picks window sets of 4, 6, 8 and 12 windows in quiet parts with enough midrange (`src/server/domain/leaks/windows.ts`). The first plan stored for a file stays, so every copy has its marks in the same places.
 6. **Short mark.** `addShortMark` cuts the windows out, joins them into one clip, marks it with `audiowmark --short 20`, fades the result back in, and checks it can still be read after a 96 kbit/s MP3. It uses the smallest set that passes.
-7. **Fallback.** When no set passes, or audiowmark exits with an error on the short mark, `markInto` writes the 128-bit mark through the whole track.
+7. **Fallback.** When no set passes, or making the plan or the short mark fails with a marking error, `markInto` writes the 128-bit mark through the whole track. A timeout, a stopped program or a database error is not a marking error: the download fails instead, so nothing goes out unmarked.
 8. **Output.** WAV stays WAV with the same rate and depth. Everything else becomes MP3 at 320 kbit/s through LAME (`src/server/audio/marking-tool.ts`).
 9. **Count.** Only after the copy is ready, and only for a session a page beacon created, not a bot and not the artist, is the download counted and `recordMarkedDownload` sets `firstDownloadedAt` / `lastDownloadedAt`. The artist previewing a recipient's page gets that person's copy without a first download being recorded.
 10. **Hand-off.** The route redirects to `/download/file` with a signed grant. That route calls `prepareDownload` again, which finds the kept copy, so a resumed download gets the same bytes. An ID3 tag is added on the way out (`taggedDownloadResponse` in `src/server/services/track-audio.ts`).
@@ -120,6 +124,7 @@ flowchart TD
     B --> C{"Marks on, under 300 MB, no other check in this workspace, under 10 per hour, disk room?"}
     C -- "no" --> R["Refused with a reason"]
     C -- "yes" --> D["Save to a work file; first bytes must be WAV, MP3, FLAC or OGG"]
+    D -- "not audio" --> R
     D --> E["Answer 202 at once; the page asks again every 2 s"]
     D --> F["Wait for the one leak-check slot"]
     F --> G{"Workspace has a marking key?"}
@@ -158,15 +163,18 @@ sequenceDiagram
     participant DB as Postgres
     Page->>API: PUT the file
     API->>Check: startLeakCheck
-    Check-->>Page: 202, checking
-    Check->>DB: read the marking key
-    Check->>Tool: whole mark, short marks, then speed search
-    Tool-->>Check: patterns
-    Check->>DB: find stored marks in this workspace
-    Check->>Check: keep the result in memory, delete the file
-    loop every 2 s
-        Page->>API: GET
-        API-->>Page: checking or done
+    API-->>Page: 202, checking
+    par search
+        Check->>DB: read the marking key
+        Check->>Tool: whole mark, short marks, then speed search
+        Tool-->>Check: patterns
+        Check->>DB: find stored marks in this workspace
+        Check->>Check: keep the result in memory, delete the file
+    and poll
+        loop every 2 s
+            Page->>API: GET
+            API-->>Page: checking or done
+        end
     end
 ```
 
@@ -194,7 +202,7 @@ The windows, the track length and a loudness outline (one byte per 50 ms, up to 
 
 ### Read-back check and fallback
 
-Before a copy goes out, `addShortMark` checks the marked windows: it encodes them, with the fades, as a 96 kbit/s MP3 and reads the mark back. A 112 kbit/s check once passed a copy that was lost in an MP3 128 of the whole track, so 96 leaves a margin (`CHECK_KBITS`). It tries the sets from smallest to largest and uses the first one that reads back. If none does (silence, or a track under about 15 seconds), or audiowmark exits with an error on the short mark, `markInto` in `src/server/services/marked-downloads.ts` writes the 128-bit mark through the whole track. A file that can be marked is never sent without a mark.
+Before a copy goes out, `addShortMark` checks the marked windows: it encodes them, with the fades, as a 96 kbit/s MP3 and reads the mark back. A 112 kbit/s check once passed a copy that was lost in an MP3 128 of the whole track, so 96 leaves a margin (`CHECK_KBITS`). It tries the sets from smallest to largest and uses the first one that reads back. If none does (silence, or a track too short for 4 windows, about 13 seconds), or audiowmark exits with an error on the short mark, `markInto` in `src/server/services/marked-downloads.ts` writes the 128-bit mark through the whole track. A file that can be marked is never sent without a mark.
 
 ### Mark strength 6, not 10
 
@@ -229,7 +237,7 @@ Defined in `src/server/db/schema/listening.ts`.
 
 Both are started as separate processes, with no shell, a minimal environment (none of the app's secrets) and lower priority than the web app (`src/server/audio/programs.ts`). Mark strength is 6, below audiowmark's default of 10, measured as the quietest that still survives MP3 128 (`MARK_STRENGTH`).
 
-The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark` stage and copies it, with LAME, into the `marking` stage. The **web** image is built on `marking`, so marking and leak checks run in the web process. The **worker** image ships LAME only, for streaming copies. Licences are in `THIRD_PARTY.md`.
+The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark` stage and copies it (with libzita-resampler) into the `marking` stage, which installs LAME with `apk add lame`. The **web** image is built on `marking`, so marking and leak checks run in the web process. The **worker** image ships LAME only, for streaming copies. Licences are in `THIRD_PARTY.md`.
 
 ### Pacing
 
