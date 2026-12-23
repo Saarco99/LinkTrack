@@ -9,7 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Not out yet and a copy or send at the same moment now take turns.** If you pressed Not out yet at almost the same moment as you copied a thank-you, a message you had just copied could go back to draft, so it could no longer be marked as sent. And a thank-you email the worker picked up at that moment could still go out after the track was private again. Copying and sending a thank-you now wait for Not out yet to finish, then follow it.
 
+- **Forms sent before a page is ready now get an answer.** A form sent before the page had finished loading, or with JavaScript off, could wait forever with no answer: the legal pages editor, the admin forms that suspend an account, give a plan or answer a ticket, and the artist's Copy campaign and Send this message to myself. They now save and show the page again, or show what went wrong. Save draft and Publish in the legal pages editor are no longer greyed out while it loads.
 - **The "It's out" thank-you waits while the track is not out.** After Not out yet, the thank-you note could still be approved and sent, telling people the track was out while their links showed the private player again. It now can't be approved until you press Release day again, and your changes to it are kept. Messages you had already approved but that had not gone out go back to draft, so you approve them again once the track is out. The same happens when you move the release date ahead.
+
+- **Store button presses stay with their button.** The track page counted presses by the button's name. Renaming a button split its count, and two buttons with the same name (say, a single and an album on Spotify) were added together. Each press now also keeps the button's link, and the count goes by it, so a renamed button keeps its count and same-named buttons are counted apart. Presses from before this change still show, and presses on buttons you removed are listed under the name they had. The Release day form no longer takes the same link on two buttons.
 
 ## [1.2.0] - 2026-12-23
 

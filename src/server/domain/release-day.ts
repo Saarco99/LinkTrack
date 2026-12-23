@@ -60,6 +60,67 @@ export function releaseButtonName(link: { url: string; label: string | null }): 
   return link.label ?? storeNameOf(link.url);
 }
 
+/** Presses stored for one link (null: recorded before links were kept) and name. */
+export interface StoreClickCount {
+  url: string | null;
+  /** The button's name when it was pressed. */
+  store: string;
+  count: number;
+  /** The latest of these presses. */
+  lastAt: Date;
+}
+
+export interface StorePresses {
+  /** Presses on each of the track's buttons, in button order. */
+  links: number[];
+  /** Presses on buttons no longer on the page, under the latest name they had. */
+  earlier: { store: string; count: number }[];
+}
+
+/**
+ * Presses per store button. A press is counted by its link, so renaming a
+ * button keeps its count and two buttons with the same name stay apart.
+ * Presses recorded before the link was kept go by name to the first
+ * button that has it now; any others are listed under the name they had.
+ * `listenWord` is the name of a button with no name of its own.
+ */
+export function countStorePresses(
+  links: readonly { url: string; label: string | null }[],
+  clicks: readonly StoreClickCount[],
+  listenWord: string,
+): StorePresses {
+  const counts = links.map(() => 0);
+  const earlier = new Map<string, { store: string; count: number; lastAt: Date }>();
+  const names = links.map((link) => releaseButtonName(link) ?? listenWord);
+  for (const click of clicks) {
+    const index =
+      click.url === null
+        ? names.indexOf(click.store)
+        : links.findIndex((link) => link.url === click.url);
+    if (index !== -1) {
+      counts[index] = (counts[index] ?? 0) + click.count;
+      continue;
+    }
+    const key = click.url === null ? `name:${click.store}` : `url:${click.url}`;
+    const found = earlier.get(key);
+    if (!found) {
+      earlier.set(key, { store: click.store, count: click.count, lastAt: click.lastAt });
+      continue;
+    }
+    found.count += click.count;
+    if (click.lastAt > found.lastAt) {
+      found.store = click.store;
+      found.lastAt = click.lastAt;
+    }
+  }
+  return {
+    links: counts,
+    earlier: [...earlier.values()]
+      .map(({ store, count }) => ({ store, count }))
+      .sort((a, b) => b.count - a.count || a.store.localeCompare(b.store)),
+  };
+}
+
 /** What an "Out now" page posts when a store button is pressed. */
 export const releaseClickSchema = z.strictObject({
   /** The signed session id the page received when it rendered. */
@@ -132,6 +193,9 @@ export const releaseDayInputSchema = z
         ctx.addIssue({ code: "custom", path: [`url${row}`], message: "tooLong" });
       } else if (!httpsUrl.safeParse(url).success) {
         ctx.addIssue({ code: "custom", path: [`url${row}`], message: "invalidUrl" });
+      } else if (links.some((link) => link.url === url)) {
+        // Presses are counted by link: two buttons with one link would share a count.
+        ctx.addIssue({ code: "custom", path: [`url${row}`], message: "duplicateLink" });
       }
       if (label !== undefined && label.length > RELEASE_LABEL_MAX) {
         ctx.addIssue({ code: "custom", path: [`label${row}`], message: "tooLong" });

@@ -5,7 +5,7 @@ import { GIVEN_PLAN_IDS, grantHasEnded } from "@/server/domain/plans";
 import { activeGrant, type ActiveGrant } from "@/server/repositories/billing";
 import type { PlanNames } from "@/server/services/plan-names";
 import { planCatalog, plansEnabled, planStorageLimit } from "@/server/services/plans";
-import { revokePlanAction } from "../actions";
+import { grantPlanAction, revokePlanAction } from "../actions";
 import { GrantForm } from "./grant-form";
 
 export async function PlanSection({
@@ -41,7 +41,7 @@ export async function PlanSection({
       {workspaceId ? (
         <>
           {grant ? <CurrentGrant userId={userId} grant={grant} plan={names[grant.plan]} /> : null}
-          <GrantForm userId={userId} options={options} />
+          <GrantForm action={grantPlanAction.bind(null, userId)} options={options} />
         </>
       ) : (
         <p className="text-sm text-muted-foreground">{t("errors.no_workspace")}</p>

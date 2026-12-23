@@ -300,6 +300,12 @@ export const releaseClick = pgTable(
     listenSessionId: uuid().notNull(),
     trackId: uuid().notNull(),
     store: text().notNull(),
+    /**
+     * The pressed button's link, which the counts go by: a renamed button
+     * keeps its count, and same-named buttons stay apart. Null on presses
+     * recorded before 2026-12-23, which go by name.
+     */
+    url: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -319,10 +325,17 @@ export const releaseClick = pgTable(
       columns: [table.workspaceId, table.trackId],
       foreignColumns: [track.workspaceId, track.id],
     }).onDelete("cascade"),
-    unique("release_click_listen_session_id_store_key").on(table.listenSessionId, table.store),
+    // Once per visit and button: by link, or by name for the older presses.
+    uniqueIndex("release_click_listen_session_id_url_key")
+      .on(table.listenSessionId, table.url)
+      .where(sql`${table.url} is not null`),
+    uniqueIndex("release_click_listen_session_id_store_key")
+      .on(table.listenSessionId, table.store)
+      .where(sql`${table.url} is null`),
     index("release_click_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
     index("release_click_listen_link_id_idx").on(table.listenLinkId),
     check("release_click_store_check", sql`char_length(${table.store}) between 1 and 40`),
+    check("release_click_url_check", sql`char_length(${table.url}) between 1 and 2000`),
   ],
 );
 

@@ -14,9 +14,10 @@ import {
 import { cn } from "@/lib/utils";
 import { RERUN_SKIP_REASONS, type CopyRecipients } from "@/server/domain/campaign-rerun";
 import { subjectValue } from "@/server/domain/campaign-subject";
-import { copyCampaignAction, copyDialogDataAction } from "./actions";
+import type { FormAction } from "@/lib/form";
+import { copyDialogDataAction } from "./actions";
 import { trackLabel } from "./labels";
-import { idleRunAgainState, type CopyDialogData } from "./run-again-state";
+import { idleRunAgainState, type CopyDialogData, type RunAgainState } from "./run-again-state";
 
 /**
  * The dialog's content is replaced while it is open (loading, choices,
@@ -34,10 +35,13 @@ function focusTitle(title: HTMLHeadingElement | null) {
  * a draft: nothing is sent until the artist approves each message.
  */
 export function CopyCampaign({
+  action,
   campaignId,
   campaignName,
   labelled = false,
 }: {
+  /** copyCampaignAction bound to the campaign (see FormAction). */
+  action: FormAction<RunAgainState>;
   campaignId: string;
   campaignName: string;
   /** In a list, the button names its campaign for screen readers. */
@@ -48,10 +52,7 @@ export function CopyCampaign({
   const [step, setStep] = useState<"explain" | "confirm">("explain");
   const [data, setData] = useState<CopyDialogData | "failed" | null>(null);
   const [loading, startLoading] = useTransition();
-  const [state, formAction, pending] = useActionState(
-    copyCampaignAction.bind(null, campaignId),
-    idleRunAgainState,
-  );
+  const [state, formAction, pending] = useActionState(action, idleRunAgainState);
 
   function openChange(next: boolean) {
     setOpen(next);

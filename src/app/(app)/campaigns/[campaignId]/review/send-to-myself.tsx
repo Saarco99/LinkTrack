@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { sendMessageToSelfAction } from "../../actions";
+import type { FormAction } from "@/lib/form";
 import { idleSelfTest, type SelfTestState } from "../../self-test-state";
 
 /**
@@ -11,12 +11,16 @@ import { idleSelfTest, type SelfTestState } from "../../self-test-state";
  * advance whether a message lands in the inbox, Promotions or spam, but the
  * artist's own mailbox shows it.
  */
-export function SendToMyself({ messageId, ownAddress }: { messageId: string; ownAddress: string }) {
+export function SendToMyself({
+  action,
+  ownAddress,
+}: {
+  /** sendMessageToSelfAction bound to the message (see FormAction). */
+  action: FormAction<SelfTestState>;
+  ownAddress: string;
+}) {
   const t = useTranslations("campaigns.review.selfTest");
-  const [state, formAction, pending] = useActionState(
-    sendMessageToSelfAction.bind(null, messageId),
-    idleSelfTest,
-  );
+  const [state, formAction, pending] = useActionState(action, idleSelfTest);
   return (
     <form action={formAction} className="flex flex-col items-start gap-1 text-sm">
       <Button type="submit" variant="outline" size="sm" pending={pending}>

@@ -23,8 +23,10 @@ import {
   submitFeedback,
   submitWillPlay,
 } from "./listening";
+import { countStorePresses } from "@/server/domain/release-day";
+import { recordStoreClick } from "@/server/repositories/release-day";
 import { streamAudio, streamDownloadFile, type Fetch } from "./listening-media";
-import { saveReleaseDay } from "./release-day";
+import { getReleaseDay, saveReleaseDay } from "./release-day";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
 
@@ -65,7 +67,7 @@ async function linkPlays(linkId: string) {
 
 async function clicksOf(linkId: string) {
   return db()
-    .select({ store: releaseClick.store })
+    .select({ store: releaseClick.store, url: releaseClick.url })
     .from(releaseClick)
     .where(eq(releaseClick.listenLinkId, linkId));
 }
@@ -287,10 +289,12 @@ describe("recordReleaseClick", () => {
     expect(await press(1)).toBe("recorded");
     expect(await press(1)).toBe("ignored");
     expect(await press(2)).toBe("recorded");
-    expect((await clicksOf(fixture.linkId)).map((row) => row.store).sort()).toEqual([
-      "Beatport",
-      "Listen",
-    ]);
+    expect((await clicksOf(fixture.linkId)).sort((a, b) => a.store.localeCompare(b.store))).toEqual(
+      [
+        { store: "Beatport", url: BEATPORT },
+        { store: "Listen", url: SMART },
+      ],
+    );
     // Never a play.
     expect(await linkPlays(fixture.linkId)).toEqual({ plays: 0, sessions: 1 });
   });
@@ -331,5 +335,120 @@ describe("recordReleaseClick", () => {
         headers: browserHeaders(),
       }),
     ).toBe("unavailable");
+  });
+});
+
+describe("store button presses on the track page", () => {
+  const SPOTIFY_SINGLE = "https://open.spotify.com/track/single";
+  const SPOTIFY_ALBUM = "https://open.spotify.com/album/album";
+
+  async function setLinks(
+    fixture: { workspaceId: string; trackId: string },
+    links: { url: string; label: string | null }[],
+  ) {
+    const saved = await saveReleaseDay(
+      fixture.workspaceId,
+      fixture.trackId,
+      { releaseDate: "2026-12-01", links },
+      await createUser(),
+    );
+    expect(saved).toMatchObject({ ok: true, out: true });
+  }
+
+  async function pressesOf(fixture: { workspaceId: string; trackId: string }) {
+    const view = await getReleaseDay(fixture.workspaceId, fixture.trackId);
+    if (!view) throw new Error("no release day");
+    return countStorePresses(view.links, view.clicks, "Listen");
+  }
+
+  const press = (fixture: { token: string }, sid: string, store: number) =>
+    recordReleaseClick({
+      token: fixture.token,
+      body: { sid, visible: true, store },
+      headers: browserHeaders(),
+    });
+
+  it("keeps a renamed button's presses in one row", async () => {
+    const fixture = await outLink();
+    expect(await press(fixture, await viewed(fixture), 1)).toBe("recorded");
+    await setLinks(fixture, [
+      { url: BEATPORT, label: "Buy on Beatport" },
+      { url: SMART, label: null },
+    ]);
+    expect(await press(fixture, await viewed(fixture), 1)).toBe("recorded");
+    expect(await pressesOf(fixture)).toEqual({ links: [2, 0], earlier: [] });
+  });
+
+  it("counts two buttons with the same name apart, each once per visit", async () => {
+    const fixture = await outLink();
+    await setLinks(fixture, [
+      { url: SPOTIFY_SINGLE, label: null },
+      { url: SPOTIFY_ALBUM, label: null },
+    ]);
+    const sid = await viewed(fixture);
+    expect(await press(fixture, sid, 1)).toBe("recorded");
+    expect(await press(fixture, sid, 2)).toBe("recorded");
+    expect(await press(fixture, sid, 2)).toBe("ignored");
+    expect(await pressesOf(fixture)).toEqual({ links: [1, 1], earlier: [] });
+  });
+
+  it("still shows presses recorded before links were kept", async () => {
+    const fixture = await outLink();
+    const sid = await viewed(fixture);
+    const [session] = await db()
+      .select({ id: listenSession.id })
+      .from(listenSession)
+      .where(eq(listenSession.listenLinkId, fixture.linkId));
+    if (!session) throw new Error("no visit");
+    await db()
+      .insert(releaseClick)
+      .values(
+        ["Beatport", "Old shop"].map((store) => ({
+          workspaceId: fixture.workspaceId,
+          listenLinkId: fixture.linkId,
+          listenSessionId: session.id,
+          trackId: fixture.trackId,
+          store,
+        })),
+      );
+    expect(await press(fixture, sid, 1)).toBe("recorded");
+    expect(await pressesOf(fixture)).toEqual({
+      links: [2, 0],
+      earlier: [{ store: "Old shop", count: 1 }],
+    });
+    // Older rows still count once per visit and name.
+    const again = await db()
+      .insert(releaseClick)
+      .values({
+        workspaceId: fixture.workspaceId,
+        listenLinkId: fixture.linkId,
+        listenSessionId: session.id,
+        trackId: fixture.trackId,
+        store: "Old shop",
+      })
+      .onConflictDoNothing()
+      .returning({ id: releaseClick.id });
+    expect(again).toEqual([]);
+    expect((await pressesOf(fixture)).earlier).toEqual([{ store: "Old shop", count: 1 }]);
+  });
+
+  it("refuses a link that is not one of the track's buttons", async () => {
+    const fixture = await outLink();
+    await viewed(fixture);
+    const [session] = await db()
+      .select({ id: listenSession.id })
+      .from(listenSession)
+      .where(eq(listenSession.listenLinkId, fixture.linkId));
+    if (!session) throw new Error("no visit");
+    const stored = await recordStoreClick(fixture.workspaceId, {
+      listenLinkId: fixture.linkId,
+      sessionId: session.id,
+      trackId: fixture.trackId,
+      store: "Beatport",
+      url: "https://www.beatport.com/track/someone-else/2",
+      now: new Date(),
+    });
+    expect(stored).toBe(false);
+    expect(await clicksOf(fixture.linkId)).toEqual([]);
   });
 });

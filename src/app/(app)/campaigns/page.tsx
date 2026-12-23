@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { listCampaigns } from "@/server/repositories/campaigns";
 import { CopyCampaign } from "./copy-campaign";
+import { copyCampaignAction } from "./actions";
 import { trackLabel } from "./labels";
 import { StateCounts } from "./state-counts";
 import { SampleBadge } from "../sample-data/sample-badge";
@@ -79,7 +80,12 @@ async function CampaignList() {
             )}
             {campaign.isSample ? null : (
               <div>
-                <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
+                <CopyCampaign
+                  action={copyCampaignAction.bind(null, campaign.id)}
+                  campaignId={campaign.id}
+                  campaignName={campaign.name}
+                  labelled
+                />
               </div>
             )}
           </li>
@@ -142,7 +148,12 @@ async function CampaignList() {
                 </td>
                 <td className="px-4 py-2 text-end">
                   {campaign.isSample ? null : (
-                    <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} labelled />
+                    <CopyCampaign
+                      action={copyCampaignAction.bind(null, campaign.id)}
+                      campaignId={campaign.id}
+                      campaignName={campaign.name}
+                      labelled
+                    />
                   )}
                 </td>
               </tr>

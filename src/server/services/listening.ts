@@ -446,6 +446,7 @@ export async function recordReleaseClick(input: {
     sessionId: claim.sessionId,
     trackId: out.trackId,
     store,
+    url: pressed.url,
     now,
   });
   return recorded ? "recorded" : "ignored";
