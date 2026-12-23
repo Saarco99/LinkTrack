@@ -1,0 +1,1 @@
+CREATE INDEX "listen_event_workspace_id_created_at_id_idx" ON "listen_event" USING btree ("workspace_id","created_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);
