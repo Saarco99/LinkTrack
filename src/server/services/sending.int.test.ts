@@ -40,7 +40,7 @@ import {
   markMessageSent,
   saveCampaignTemplate,
 } from "@/server/repositories/campaigns";
-import { createContact } from "@/server/repositories/contacts";
+import { createContact, updateContact } from "@/server/repositories/contacts";
 import { recordManualReply } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
 import { suspendUser, unsuspendUser } from "./admin-users";
@@ -466,6 +466,68 @@ describe("sending approved email", () => {
     const token = /\/l\/([A-Za-z0-9_-]{22})/.exec(sent[1]?.body ?? "")?.[1] ?? "";
     await optOutByListenToken(token, "unsubscribe_link");
     expect((await findNotContactable(workspaceId, contactIds)).has(contactIds[0] ?? "")).toBe(true);
+  });
+
+  describe("when the contact's address changed after approval", () => {
+    /** An approved email to an old address whose contact has a new one since. */
+    async function movedAfterApproval() {
+      const context = await setup();
+      const { workspaceId, campaignId, userId, contactIds } = context;
+      const contactId = contactIds[0] ?? "";
+      const [before] = await db().select().from(contact).where(eq(contact.id, contactId));
+      const oldAddress = before?.email ?? "";
+      await approveMessages(workspaceId, campaignId, null, userId);
+      const parsed = parseContactInput({
+        name: "Mara Example",
+        email: `mara-new-${randomUUID()}@example.com`,
+      });
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+      expect(await updateContact(workspaceId, contactId, parsed.contact)).toMatchObject({
+        ok: true,
+      });
+      const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
+      const messageId = recipient?.messageId ?? "";
+      expect(await messageRow(messageId)).toMatchObject({
+        state: "queued",
+        toAddress: oldAddress,
+      });
+      return { ...context, oldAddress, messageId };
+    }
+
+    it("cancels the email when the address it goes to opted out", async () => {
+      const { workspaceId, accountId, oldAddress, messageId } = await movedAfterApproval();
+      const other = await contactIn(workspaceId, "Olive Example", oldAddress);
+      await recordOptOut(workspaceId, other, {
+        source: "unsubscribe_link",
+        actor: { kind: "recipient" },
+      });
+
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+      expect(sent).toHaveLength(0);
+      expect(await messageRow(messageId)).toMatchObject({ state: "cancelled", attempts: 0 });
+    });
+
+    it("cancels the email when the address it goes to is marked do not contact", async () => {
+      const { workspaceId, accountId, oldAddress, messageId } = await movedAfterApproval();
+      const other = await contactIn(workspaceId, "Olive Example", oldAddress);
+      await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, other));
+
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+      expect(sent).toHaveLength(0);
+      expect(await messageRow(messageId)).toMatchObject({ state: "cancelled", attempts: 0 });
+    });
+
+    it("still sends to the approved address when nobody objected", async () => {
+      const { workspaceId, accountId, oldAddress, messageId } = await movedAfterApproval();
+      await contactIn(workspaceId, "Olive Example", oldAddress);
+
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+      expect(sent.map((outgoing) => outgoing.to.address)).toEqual([oldAddress]);
+      expect(await messageRow(messageId)).toMatchObject({ state: "sent" });
+    });
   });
 
   it("cancels an approved follow-up when the recipient replied before it went out", async () => {
