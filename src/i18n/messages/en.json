@@ -608,7 +608,7 @@
     ],
     "comingHeading": "Coming later",
     "coming": "Team seats. They will show here once they are ready.",
-    "selfHosted": "Running your own copy of LinkTrack? Plans don’t apply there: nothing is locked, and you set the storage limit yourself.",
+    "selfHosted": "Plans are for linktrack.app. LinkTrack on your own server has everything in Basic, for one account.",
     "saleNote": "Start free and move up when you need more room or want your own look. You can cancel any time. Tax may be added when you pay, depending on your country.",
     "choose": "Choose {plan}"
   },
