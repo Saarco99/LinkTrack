@@ -1,11 +1,9 @@
+import { z } from "zod";
 import { env } from "@/lib/env";
 import { findMember } from "@/server/auth/session";
+import type { LeakStartError } from "@/server/domain/leaks/checks";
 import { getWorkspaceTimeZone } from "@/server/repositories/download-marks";
-import {
-  latestLeakCheck,
-  startLeakCheck,
-  type LeakStartError,
-} from "@/server/services/leak-checks";
+import { leakCheck, startLeakCheck } from "@/server/services/leak-checks";
 import { marksAreOn } from "@/server/services/marked-downloads";
 
 function answer(status: number, body: Record<string, unknown> = {}): Response {
@@ -52,14 +50,22 @@ export async function PUT(request: Request) {
     : answer(STATUS[started.error], { error: started.error });
 }
 
-/** The workspace's latest check, asked for again and again while one runs. */
-export async function GET() {
+const checkId = z.uuid().nullable();
+
+/**
+ * One check of the workspace (`?check=<id>`), asked for again and again while
+ * it runs, or the latest. A check the server does not know comes back as
+ * interrupted, so the page never waits for it forever.
+ */
+export async function GET(request: Request) {
   const member = await findMember();
   if (!member) return answer(401);
   if (!(await marksAreOn())) return answer(404);
+  const id = checkId.safeParse(new URL(request.url).searchParams.get("check"));
+  if (!id.success) return answer(400);
   const { workspaceId } = member.membership;
   return answer(200, {
-    check: latestLeakCheck(workspaceId),
+    check: await leakCheck(workspaceId, id.data),
     timeZone: await getWorkspaceTimeZone(workspaceId),
   });
 }

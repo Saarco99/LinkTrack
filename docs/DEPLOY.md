@@ -523,8 +523,9 @@ home page shows no video. Backups include it, like every upload.
 Each WAV or MP3 that someone downloads from a listening page carries an
 inaudible mark of its own, and **Tracks → Find the leak** shows whose copy a
 leaked file was. There is nothing to set up: the programs it needs are built
-into the web image. The first build after this update therefore takes a few
-minutes longer.
+into the web image, which marks downloads, and the worker image, which looks
+for marks in leaked files. The first build after this update therefore takes a
+few minutes longer.
 
 - The first download by each person takes a few seconds to a minute, while
   their copy is made. The copy is then kept for a day.
@@ -533,7 +534,10 @@ minutes longer.
   disk is free, downloads stop with "try again in a minute", so keep an eye on
   `df -h /`.
 - Looking for a mark keeps one processor core busy for a minute or more. The
-  server checks one file at a time.
+  worker does it, one file at a time, so pages stay fast meanwhile; without a
+  running worker a check ends as "busy" after 20 minutes. A check survives a
+  restart of the web app. If the worker restarts during one (an update, say),
+  the page says the check was interrupted and asks for the file again.
 
 ### Personal copy and licence
 

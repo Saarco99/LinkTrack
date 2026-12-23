@@ -7,16 +7,13 @@ import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { PixelIcon } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
 import { audioLimits } from "@/server/domain/audio";
-import type { MarkMatch } from "@/server/repositories/download-marks";
-import type { LeakCheck, LeakStartError } from "@/server/services/leak-checks";
+import type { LeakCheck, LeakMatch, LeakStartError } from "@/server/domain/leaks/checks";
 
-/** A match as it arrives in JSON. */
-type Match = Omit<MarkMatch, "firstDownloadedAt"> & { firstDownloadedAt: string | null };
-type Check =
-  | Exclude<LeakCheck, { state: "done" }>
-  | (Omit<Extract<LeakCheck, { state: "done" }>, "matches"> & { matches: Match[] });
+type Check = LeakCheck;
+type Match = LeakMatch;
 
-type Problem = LeakStartError | "failed" | "interrupted";
+/** "lost": the page could not get a running check's answer, so it stopped asking. */
+type Problem = LeakStartError | "failed" | "lost";
 type Status =
   | { kind: "idle" }
   | { kind: "uploading"; percent: number }
@@ -25,6 +22,8 @@ type Status =
 
 const ACCEPT = ".wav,.mp3,.flac,.ogg,audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg";
 const POLL_MS = 2000;
+/** Answers in a row the page could not use before it stops asking: a few seconds. */
+const MAX_MISSES = 3;
 
 function send(
   file: File,
@@ -49,26 +48,31 @@ function send(
   });
 }
 
-async function fetchLatest(): Promise<{ check: Check | null; timeZone: string } | null> {
+/**
+ * One check by its id, or the latest; null when there is no answer to use:
+ * offline, signed out, marks turned off or a broken server.
+ */
+async function fetchCheck(
+  id: string | null,
+): Promise<{ check: Check | null; timeZone: string } | null> {
   try {
-    const response = await fetch("/api/leaks", { cache: "no-store" });
+    const query = id ? `?check=${encodeURIComponent(id)}` : "";
+    const response = await fetch(`/api/leaks${query}`, { cache: "no-store" });
     return response.ok
       ? ((await response.json()) as { check: Check | null; timeZone: string })
       : null;
   } catch {
-    // Offline for a moment: the next look tries again.
     return null;
   }
 }
 
 /** What the server's answer changes; it never hides an upload or an error. */
 function withLatest(current: Status, latest: Check | null): Status {
-  if (current.kind === "uploading" || current.kind === "refused") return current;
-  if (latest) return { kind: "check", check: latest };
-  // The server forgets a running check only when it is restarted.
-  return current.kind === "check" && current.check.state === "checking"
-    ? { kind: "refused", error: "interrupted" }
-    : current;
+  if (current.kind === "uploading" || current.kind === "refused" || !latest) return current;
+  // A check the server does not know has no name there; the page still has it.
+  const known = current.kind === "check" && current.check.id === latest.id;
+  const fileName = latest.fileName ?? (known ? current.check.fileName : null);
+  return { kind: "check", check: { ...latest, fileName } };
 }
 
 export function LeakFinder() {
@@ -77,25 +81,39 @@ export function LeakFinder() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [timeZone, setTimeZone] = useState("UTC");
   const [dragging, setDragging] = useState(false);
-  const checking = status.kind === "check" && status.check.state === "checking";
-  const busy = status.kind === "uploading" || checking;
+  const checkingId =
+    status.kind === "check" && status.check.state === "checking" ? status.check.id : null;
+  const busy = status.kind === "uploading" || checkingId !== null;
 
   // A check goes on without this page, so coming back shows where it is.
+  // While one runs, the page asks for that one: an unknown one ends as interrupted.
+  // A moment offline is tried again, but the page never asks forever.
   useEffect(() => {
     let left = false;
+    let misses = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
     const look = async () => {
-      const latest = await fetchLatest();
-      if (left || !latest) return;
+      const latest = await fetchCheck(checkingId);
+      if (left) return;
+      if (!latest) {
+        misses += 1;
+        if (checkingId && misses >= MAX_MISSES) {
+          clearInterval(timer);
+          setStatus({ kind: "refused", error: "lost" });
+        }
+        return;
+      }
+      misses = 0;
       setTimeZone(latest.timeZone);
       setStatus((current) => withLatest(current, latest.check));
     };
     void look();
-    const timer = checking ? setInterval(() => void look(), POLL_MS) : undefined;
+    if (checkingId) timer = setInterval(() => void look(), POLL_MS);
     return () => {
       left = true;
       clearInterval(timer);
     };
-  }, [checking]);
+  }, [checkingId]);
 
   const start = async (file: File) => {
     if (busy) return;
@@ -182,9 +200,11 @@ function CheckResult({ check, timeZone }: { check: Check; timeZone: string }) {
         check.state === "done" && check.matches.length > 0 ? "pixel-box-lit" : "pixel-box border",
       )}
     >
-      <p className="min-w-0 truncate text-sm text-muted-foreground" dir="auto">
-        {check.fileName}
-      </p>
+      {check.fileName ? (
+        <p className="min-w-0 truncate text-sm text-muted-foreground" dir="auto">
+          {check.fileName}
+        </p>
+      ) : null}
       {check.state === "checking" ? (
         <>
           <p className="flex items-center gap-3 font-pixel text-xl">

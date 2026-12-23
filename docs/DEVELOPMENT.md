@@ -69,7 +69,7 @@ pnpm format                          # Prettier (format:check in CI)
 pnpm theme:contrast                  # WCAG contrast of every app theme and accent, as Markdown tables
 pnpm test                            # Vitest unit tests
 pnpm test:integration                # Vitest against Postgres; recreates linktrack_test
-pnpm test:e2e                        # Playwright; recreates its own databases
+pnpm test:e2e                        # Playwright; recreates its own databases, runs the leak check jobs
 pnpm test:marks                      # marked downloads with audiowmark and LAME on the PATH
 docker build --target marks-check .  # the same check inside the image that ships them
 pnpm build && pnpm start             # standalone production build

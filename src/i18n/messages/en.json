@@ -1715,7 +1715,8 @@
       "unreadable": "This file could not be read, so there is no answer. Try another copy of it, or save it as a WAV or MP3 first.",
       "took_too_long": "The check took too long and was stopped, so there is no answer. Try a shorter part of the file, about a minute long.",
       "busy": "Other checks are still running, so this one did not start. Please try again later.",
-      "failed": "Something went wrong, so there is no answer. Please try again."
+      "failed": "Something went wrong, so there is no answer. Please try again.",
+      "interrupted": "The check was interrupted, so there is no answer. Please drop the file in again."
     },
     "errors": {
       "not_available": "This server cannot look for marks right now.",
@@ -1726,7 +1727,7 @@
       "not_audio": "This file is not a WAV, MP3, FLAC or OGG. Save it as one of those and try again.",
       "storage_full": "The server has no room for this file right now. Please try again later, or use a smaller file.",
       "failed": "The upload did not finish. Check your connection and try again.",
-      "interrupted": "The check was interrupted. Please start it again."
+      "lost": "This page lost touch with the check, so it stopped waiting for it. Reload the page to see its answer."
     },
     "limits": {
       "heading": "What a mark can and can’t tell you",

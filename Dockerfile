@@ -2,7 +2,8 @@
 # Two runtime images from one build: `web` (Next.js) and `worker` (pg-boss jobs
 # and the migration runner). docker-compose.yml picks the target per service.
 # `marks-check` is a test: it marks and reads real files with the programs that
-# the web image ships, and makes a stream copy with the LAME the worker ships.
+# both images ship (the web image marks downloads, the worker checks leaked
+# files and makes stream copies with LAME).
 
 ARG NODE_VERSION=26
 
@@ -88,10 +89,10 @@ USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
 
-FROM node:${NODE_VERSION}-alpine AS worker
-# LAME makes the lighter MP3 copies that listening pages stream instead of
-# uploaded WAV files (THIRD_PARTY.md).
-RUN apk add --no-cache lame && lame --version >/dev/null
+# Built on `marking` like the web image: audiowmark looks for marks in files
+# dropped on Find the leak, and LAME makes the lighter MP3 copies that
+# listening pages stream instead of uploaded WAV files (THIRD_PARTY.md).
+FROM marking AS worker
 WORKDIR /app
 ENV NODE_ENV=production \
     MIGRATIONS_DIR=/app/migrations

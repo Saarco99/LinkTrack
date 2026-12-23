@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { noiseWav } from "../marks/generated-sound";
+import { seedWaitingLeakCheck } from "./support/leaks";
 import { seedListenLinkForRelease, seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { releaseOf, shot } from "./support/releases";
@@ -162,6 +163,45 @@ test("the leak finder is in the side menu, and on Home on phones", async ({ page
   await page.screenshot({ path: test.info().outputPath("home-phone.png"), fullPage: true });
   await onHome.click();
   await expect(page).toHaveURL(/\/leaks$/);
+});
+
+test("a check that stopped halfway says so, and asks for the file again", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const check = await seedWaitingLeakCheck(workspaceId, "found-online.wav");
+  await openLeaks(page);
+  await expect(page.getByText("Looking for a mark…")).toBeVisible();
+  await check.giveUp();
+  await expect(
+    page.getByText(
+      "The check was interrupted, so there is no answer. Please drop the file in again.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("found-online.wav")).toBeVisible();
+  await expect(page.getByLabel("Choose the leaked file or drop it here")).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath("interrupted.png") });
+});
+
+test("a page that cannot get the check's answer stops asking, and says so", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const check = await seedWaitingLeakCheck(workspaceId, "found-online.wav");
+  try {
+    let asked = 0;
+    // As when the server breaks, the artist is signed out or marks were turned off.
+    await page.route("**/api/leaks?check=*", (route) => {
+      asked += 1;
+      return route.fulfill({ status: 500, json: {} });
+    });
+    await openLeaks(page);
+    await expect(
+      page.getByText("This page lost touch with the check, so it stopped waiting for it."),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Looking for a mark…")).toBeHidden();
+    const stoppedAt = asked;
+    await page.waitForTimeout(5_000);
+    expect(asked).toBe(stoppedAt);
+  } finally {
+    await check.giveUp();
+  }
 });
 
 test("a file that is not audio is refused with a way forward", async ({ page }) => {

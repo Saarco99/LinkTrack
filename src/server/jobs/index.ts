@@ -1,5 +1,6 @@
 import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
+import type { MarkingTool } from "@/server/audio/marking-tool";
 import { findStreamEncoder } from "@/server/audio/stream-encoder";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
@@ -14,6 +15,12 @@ import { sendNextEmail } from "@/server/services/sending";
 import { checkServerAlerts, readWebsite } from "@/server/services/server-alerts";
 import { makeStreamCopies, removeLeftoverEncodings } from "@/server/services/stream-copies";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
+import {
+  checkLeakedFile,
+  purgeLeakChecks,
+  removeLeftoverLeakFiles,
+} from "@/server/services/leak-checks";
+import { leakFiles } from "@/server/storage/leak-files";
 import { switchDueReleases } from "@/server/services/release-day";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
@@ -64,6 +71,14 @@ import {
   FOLLOW_UP_DRAFT_SCHEDULE,
   runFollowUpDraftSweep,
 } from "./follow-ups";
+import {
+  LEAK_CHECK_QUEUE,
+  LEAK_CHECK_QUEUE_OPTIONS,
+  LEAK_SWEEP_QUEUE,
+  LEAK_SWEEP_SCHEDULE,
+  runLeakCheck,
+  runLeakSweep,
+} from "./leak-checks";
 import { RELEASE_DAY_QUEUE, RELEASE_DAY_SCHEDULE, runReleaseDaySweep } from "./release-day";
 import { WEBSITE_CHECK_QUEUE, WEBSITE_CHECK_SCHEDULE } from "./website-check";
 
@@ -126,6 +141,54 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);
   await registerSoundCloudJob(boss, deps.logger);
   await registerStreamCopyJob(boss, deps.logger);
+  await registerLeakCheckJobs(boss, deps.logger);
+  await registerLeakSweepJob(boss, deps.logger);
+}
+
+/**
+ * Find the leak's checks, one at a time per worker: a check keeps a core busy
+ * for a minute or more. Without the marking programs each check ends at once
+ * as failed, and the error is logged, so no page waits for nothing.
+ */
+export async function registerLeakCheckJobs(
+  boss: PgBoss,
+  logger: Logger,
+  options: { tool?: MarkingTool | null; pollingIntervalSeconds?: number } = {},
+): Promise<void> {
+  const jobLogger = logger.child({ job: LEAK_CHECK_QUEUE });
+  await boss.createQueue(LEAK_CHECK_QUEUE, LEAK_CHECK_QUEUE_OPTIONS);
+  const { pollingIntervalSeconds } = options;
+  await boss.work(
+    LEAK_CHECK_QUEUE,
+    { includeMetadata: true, ...(pollingIntervalSeconds ? { pollingIntervalSeconds } : {}) },
+    async ([job]) => {
+      if (!job) return;
+      return runLeakCheck(job, {
+        check: (workspaceId, id, signal) =>
+          checkLeakedFile(workspaceId, id, { tool: options.tool, signal }),
+        discard: (id) => leakFiles().remove(id),
+        now: () => new Date(),
+        logger: jobLogger.child({ jobId: job.id }),
+      });
+    },
+  );
+}
+
+/** Deletes leak results past their hour, and files no check needs, every minute. */
+export async function registerLeakSweepJob(boss: PgBoss, logger: Logger): Promise<void> {
+  const sweepLogger = logger.child({ job: LEAK_SWEEP_QUEUE });
+  await boss.createQueue(LEAK_SWEEP_QUEUE, { policy: "stately" });
+  await boss.schedule(LEAK_SWEEP_QUEUE, LEAK_SWEEP_SCHEDULE, {});
+  await boss.work(LEAK_SWEEP_QUEUE, () =>
+    runLeakSweep({
+      purge: (now) => purgeLeakChecks(boss, now),
+      removeFiles: (now) => removeLeftoverLeakFiles(boss, now),
+      now: () => new Date(),
+      logger: sweepLogger,
+    }),
+  );
+  // Files a stopped worker left behind go now, not at the next minute.
+  await boss.send(LEAK_SWEEP_QUEUE, {});
 }
 
 async function registerSoundCloudJob(boss: PgBoss, logger: Logger): Promise<void> {
