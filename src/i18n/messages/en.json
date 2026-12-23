@@ -608,7 +608,6 @@
     ],
     "comingHeading": "Coming later",
     "coming": "Team seats. They will show here once they are ready.",
-    "selfHosted": "Plans are for linktrack.app. LinkTrack on your own server has everything in Basic, for one account.",
     "saleNote": "Start free and move up when you need more room or want your own look. You can cancel any time. Tax may be added when you pay, depending on your country.",
     "choose": "Choose {plan}"
   },
@@ -1279,7 +1278,7 @@
       "uploading": "Upload progress",
       "progress": "Uploading… {percent}%",
       "processing": "Almost done…",
-      "waiting": "Waiting for the other upload to finish…",
+      "waiting": "Waiting for other uploads to finish…",
       "leave": "You can leave this page: the upload goes on while this tab stays open.",
       "retry": "Try again",
       "storage": "{used} of your {limit} used. Audio files, your profile picture and your logo count toward it.",
@@ -1681,7 +1680,7 @@
         "svg": "SVG files can’t be used here. Choose a JPEG or PNG.",
         "unreadable": "This picture could not be opened in your browser. Try a JPEG or PNG.",
         "too_small": "This picture is too small to fill a page. Choose one at least 320 pixels on each side.",
-        "too_large": "This picture is too large to use. Choose a smaller one.",
+        "too_large": "This picture has too much fine detail to use. Choose a simpler one.",
         "missing": "Choose a picture, or pick another background."
       }
     },
@@ -2513,7 +2512,7 @@
           "not_eligible": "This message can no longer receive a follow-up draft.",
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
-          "invalid_time_zone": "The time zone for this campaign is not valid. Reload the page and try again.",
+          "invalid_time_zone": "Your account's time zone is not valid. Ask the person who runs this site to fix it.",
           "too_soon": "Choose a date at least seven days after the original message was sent.",
           "too_late": "Choose a date at most {days} days after the original message was sent."
         }
@@ -2887,7 +2886,7 @@
       "cancel": "Cancel",
       "otherWays": "Other ways to connect (iCloud, Yahoo, or an app password)",
       "backToGmail": "Back to Connect Gmail",
-      "gmailDisconnected": "Gmail is disconnected. Emails waiting to go out wait until you connect again."
+      "gmailDisconnected": "Gmail is disconnected. Emails not sent yet go out when you connect again."
     },
     "connected": {
       "state": {
@@ -3010,7 +3009,7 @@
       "disconnect": {
         "button": "Disconnect Gmail",
         "working": "Disconnecting…",
-        "hint": "LinkTrack stops sending and Google forgets the permission. Emails waiting to go out wait until you connect again.",
+        "hint": "LinkTrack stops sending and Google forgets the permission. Emails not sent yet go out when you connect again.",
         "noGmail": "There is no connected Gmail."
       }
     },
@@ -3115,7 +3114,7 @@
     "findings": {
       "unsubscribe_header": {
         "title": "One-click unsubscribe header is on",
-        "why": "Mail apps treat this header as a sign of a newsletter. Providers ask for it mainly from bulk senders."
+        "why": "Mail apps may treat this header as a sign of a newsletter. Providers ask for it mainly from bulk senders."
       },
       "footer_wording": {
         "title": "Opt-out wording sounds like a mailing list",
@@ -4446,7 +4445,7 @@
       "peopleHeading": "Who did what",
       "listeners": "{count, plural, one {# listener} other {# listeners}}",
       "plays": "{count, plural, one {# play} other {# plays}}",
-      "depth": "Listened {percent}% of the way in, on average",
+      "depth": "listened {percent}% of the way in, on average",
       "downloads": "{count, plural, one {# download} other {# downloads}}",
       "answers": "Yes {yes} · Maybe {maybe} · No {no}",
       "personTrack": "{track}: {plays, plural, one {# play} other {# plays}}, listened {depth}% of the way in, {downloads, plural, one {# download} other {# downloads}}",
@@ -4472,6 +4471,7 @@
   },
   "personalCopy": {
     "tryItOut": "Try any look here. On your own server, your listeners see the LinkTrack look. Your own look is available on linktrack.app.",
+    "catalogTryItOut": "Set up your catalog and see the preview here. Saving it is available on linktrack.app.",
     "title": "Available on linktrack.app",
     "body": "LinkTrack on your own server has everything in Basic. This extra is available on linktrack.app.",
     "link": "Go to linktrack.app",

@@ -105,7 +105,7 @@ test("an upload goes on while the artist uses other pages", async ({ page }) => 
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
   await pickFile(page, 4);
-  await expect(page.getByText("Waiting for the other upload to finish…")).toBeVisible();
+  await expect(page.getByText("Waiting for other uploads to finish…")).toBeVisible();
   await expect(widget.getByRole("listitem").filter({ hasText: "Second Tide" })).toContainText(
     "Waiting",
   );
