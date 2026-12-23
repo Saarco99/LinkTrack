@@ -29,9 +29,15 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
     capabilities.getByRole("heading", { name: "A private link for every person" }),
   ).toBeVisible();
 
-  // High on the page, above everything else it can do.
+  // Titles and one short line each: the detail lives on /features.
+  for (const line of await capabilities.locator("li p").allInnerTexts()) {
+    expect(line.trim().split(/\s+/).length, line).toBeLessThanOrEqual(8);
+  }
+
+  // High on the page, above everything else it can do. Step titles only.
   const leaks = page.getByRole("region", { name: "Leaked? Find out whose copy." });
   await expect(leaks.getByRole("heading", { level: 3 })).toHaveCount(3);
+  await expect(leaks.locator("ol p")).toHaveCount(0);
   await expect(leaks.getByRole("img")).toHaveAccessibleName(/Lena Okafor’s copy/);
   await expect(leaks).toContainText("names the copy, not the person who leaked it");
   const top = async (region: typeof leaks) => (await region.boundingBox())?.y ?? Number.NaN;
@@ -67,6 +73,53 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
   const footer = page.getByRole("navigation", { name: "More about LinkTrack" });
   await footer.getByRole("link", { name: "What it does" }).click();
   await expect(page).toHaveURL(/\/features$/);
+});
+
+test("the launch video waits for a click, starts muted and comes from this site", async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  page.on("request", (request) => requested.push(request.url()));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const video = page.getByRole("main").locator("video");
+  await expect(video).toHaveAccessibleName("LinkTrack in 37 seconds. Music, no voice.");
+  await expect(video).toHaveAttribute("preload", "none");
+  await expect(video).toHaveAttribute("poster", "/launch/linktrack-launch-poster.jpg");
+  expect(
+    await video.evaluate((element: HTMLVideoElement) => ({
+      paused: element.paused,
+      muted: element.muted,
+      controls: element.controls,
+      autoplay: element.autoplay,
+      src: new URL(element.currentSrc || element.src).pathname,
+    })),
+  ).toEqual({
+    paused: true,
+    muted: true,
+    controls: false,
+    autoplay: false,
+    src: "/launch/linktrack-launch.mp4",
+  });
+
+  const file = await page.request.get("/launch/linktrack-launch.mp4");
+  expect(file.ok()).toBe(true);
+  expect(file.headers()["content-type"]).toBe("video/mp4");
+  expect(Number(file.headers()["content-length"])).toBeLessThanOrEqual(4 * 1024 * 1024);
+  // Nothing loads until the visitor asks for it.
+  expect(requested.some((url) => url.endsWith(".mp4"))).toBe(false);
+  const play = page.getByRole("button", { name: "Play the video" });
+  await play.click();
+  await expect(play).toBeHidden();
+  expect(await video.evaluate((element: HTMLVideoElement) => element.controls)).toBe(true);
+  await expect(video).toBeFocused();
+  await expect
+    .poll(() => requested.some((url) => url.endsWith("/launch/linktrack-launch.mp4")))
+    .toBe(true);
+
+  const origin = new URL(page.url()).origin;
+  expect(requested.filter((url) => /^https?:/.test(url) && !url.startsWith(origin))).toEqual([]);
 });
 
 test("the guide has a table of contents whose links jump to each part", async ({ page }) => {

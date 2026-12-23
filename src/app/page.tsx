@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/brand/logo";
+import { LaunchVideo } from "@/components/landing/launch-video";
 import { LeakFinderSection } from "@/components/landing/leak-finder-section";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { PublicShell } from "@/components/public/public-shell";
@@ -29,20 +30,23 @@ export default async function HomePage() {
   const landing = await getTranslations("landing");
   return (
     <PublicShell current="home">
-      <section className="flex max-w-2xl flex-col gap-6 py-6 md:py-10">
-        <LogoMark className="size-14" />
-        <PageTitle tagline="landing" size="lg">
-          {t("title")}
-        </PageTitle>
-        <p className="text-lg text-muted-foreground">{t("tagline")}</p>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/sign-in" className={buttonVariants({ size: "lg" })}>
-            {t("signIn")}
-          </Link>
-          <Link href="/sign-up" className={buttonVariants({ variant: "secondary", size: "lg" })}>
-            {t("signUp")}
-          </Link>
+      <section className="grid gap-10 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:py-10">
+        <div className="flex max-w-2xl flex-col gap-6">
+          <LogoMark className="size-14" />
+          <PageTitle tagline="landing" size="lg">
+            {t("title")}
+          </PageTitle>
+          <p className="text-lg text-muted-foreground">{t("tagline")}</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/sign-in" className={buttonVariants({ size: "lg" })}>
+              {t("signIn")}
+            </Link>
+            <Link href="/sign-up" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+              {t("signUp")}
+            </Link>
+          </div>
         </div>
+        <LaunchVideo />
       </section>
 
       <Suspense fallback={null}>
@@ -50,18 +54,21 @@ export default async function HomePage() {
       </Suspense>
 
       <section aria-labelledby="capabilities-title" className="flex flex-col gap-5">
-        <div className="flex flex-col gap-2">
-          <h2 id="capabilities-title" className="font-pixel text-3xl text-balance">
-            {landing("capabilitiesHeading")}
-          </h2>
-          <p className="max-w-2xl text-muted-foreground">{landing("capabilitiesIntro")}</p>
-        </div>
+        <h2 id="capabilities-title" className="font-pixel text-3xl text-balance">
+          {landing("capabilitiesHeading")}
+        </h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {CAPABILITIES.map(({ key, icon }) => (
-            <li key={key} className="pixel-box flex flex-col gap-2 border bg-card p-5">
-              <PixelIcon name={icon} className="size-6 text-primary" />
-              <h3 className="font-pixel text-lg">{landing(`capabilities.${key}.title`)}</h3>
-              <p className="text-sm text-muted-foreground">{landing(`capabilities.${key}.body`)}</p>
+            <li key={key} className="pixel-box flex gap-4 border bg-card p-5">
+              <PixelIcon name={icon} className="size-7 shrink-0 text-primary" />
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="font-pixel text-lg leading-tight">
+                  {landing(`capabilities.${key}.title`)}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {landing(`capabilities.${key}.line`)}
+                </p>
+              </div>
             </li>
           ))}
         </ul>

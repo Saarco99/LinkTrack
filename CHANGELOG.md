@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **A home page you can take in at a glance.** The home page now shows the 37-second launch video in a phone frame next to the sign-in buttons. It plays only when you press play, starts muted and loads from LinkTrack itself, never from a video site. Each feature card is a title and one short line, and the leak finder keeps its picture with a one-line intro and three step titles. The full detail stays on What it does.
+
 ## [1.2.1] - 2026-12-23
 
 ### Fixed

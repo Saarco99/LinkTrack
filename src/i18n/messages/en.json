@@ -5,9 +5,16 @@
   },
   "home": {
     "title": "LinkTrack",
-    "tagline": "Send unreleased tracks privately to DJs, producers and labels, and follow every response in one place.",
+    "tagline": "Send unreleased tracks privately to DJs, producers and labels. See who really listened.",
     "signIn": "Sign in",
-    "signUp": "Create account"
+    "signUp": "Create account",
+    "video": {
+      "label": "LinkTrack in 37 seconds. Music, no voice.",
+      "caption": "See it in 37 seconds",
+      "play": "Play the video",
+      "description": "A short tour on a phone: pick DJs and labels, send each one a private link from your own email, see who played it and what they thought, and find out whose copy leaked.",
+      "unsupported": "Your browser can’t play this video."
+    }
   },
   "publicSite": {
     "navLabel": "Main",
@@ -23,22 +30,13 @@
   "landing": {
     "leaks": {
       "heading": "Leaked? Find out whose copy.",
-      "intro": "Every WAV and MP3 download carries a hidden mark that is different for each person. When your unreleased track turns up online, LinkTrack shows whose copy it was.",
+      "intro": "Every download carries a hidden mark, different for each person.",
       "steps": {
-        "send": {
-          "title": "Send it",
-          "body": "Each person gets their own private link. You choose who may download."
-        },
-        "mark": {
-          "title": "Every download gets a hidden mark",
-          "body": "You can’t hear it, and no two people get the same one. WAV stays WAV, and MP3 stays MP3."
-        },
-        "drop": {
-          "title": "Drop the leaked file in",
-          "body": "LinkTrack reads the mark and names the copy. It usually works even after the file was saved as another MP3 or cut down to part of the track."
-        }
+        "send": "Send it",
+        "mark": "Each download gets its own hidden mark",
+        "drop": "Drop the leaked file in"
       },
-      "honest": "The mark names the copy, not the person who leaked it. It covers downloads, not recordings of the stream.",
+      "honest": "The mark names the copy, not the person who leaked it. Downloads only.",
       "more": "How it works",
       "picture": {
         "label": "Three copies of the same track, each with a different mark. The leaked file has the same mark as Lena Okafor’s copy.",
@@ -52,31 +50,30 @@
       }
     },
     "capabilitiesHeading": "What LinkTrack can do",
-    "capabilitiesIntro": "Everything you need to get an unreleased track to the right people, and to know what they thought of it.",
     "capabilities": {
       "privateLinks": {
         "title": "A private link for every person",
-        "body": "Each DJ, producer or label gets their own listening page, for one track or a whole EP. Links expire, can be turned off any time, and downloads are off unless you allow them."
+        "line": "Expiring links. Downloads off unless you say."
       },
       "stats": {
         "title": "See who really listened",
-        "body": "Who opened the link, who listened for more than 5 seconds, how much they heard and what they said. A heat map shows which parts they played again. Skipping ahead never counts."
+        "line": "A play counts after 5 seconds."
       },
       "ownEmail": {
         "title": "Sent from your own email",
-        "body": "Promos go out from your own address, one at a time, like a personal message from you. They can even arrive in each person’s morning."
+        "line": "One at a time, like a personal note."
       },
       "approval": {
         "title": "Nothing goes out without you",
-        "body": "You see every message exactly as it will be delivered, and nothing is sent until you approve it. Every listening page has a do-not-contact link and no outside trackers."
+        "line": "You approve every message first."
       },
       "byHand": {
         "title": "SoundCloud, Trackstack and Instagram too",
-        "body": "A send-by-hand list gets each message ready with its private link: copy, paste, done. No bots, no tricks."
+        "line": "Copy, paste, done. No bots."
       },
       "report": {
         "title": "Show a label who plays it",
-        "body": "Keep a list of the shows and sets that played your track. Share it as a report with your numbers and quotes. Names appear only for people who agreed."
+        "line": "Share the sets that played your track."
       }
     },
     "learnHeading": "Find out more",
