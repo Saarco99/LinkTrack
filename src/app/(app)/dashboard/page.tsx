@@ -209,7 +209,7 @@ async function Home() {
           <li key={key}>
             <Link
               href={href}
-              className="pop-hover flex h-full flex-col gap-3 pixel-box border bg-card p-4 focus-visible:outline-none"
+              className="pop-hover flex h-full flex-col gap-3 pixel-box border bg-card p-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <span className="flex items-center justify-between gap-2">
                 <PixelIcon
