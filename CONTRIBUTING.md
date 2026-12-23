@@ -69,6 +69,18 @@ The full guide is [`CLAUDE.md`](CLAUDE.md) §3–§6. The short version:
 - Fixtures and seeds use fictional people and `example.com` addresses only. Never commit real personal data, secrets or audio.
 - Next.js 16 differs from older versions. When in doubt, read the docs bundled in `node_modules/next/dist/docs/`.
 
+## Using an AI coding assistant
+
+You are welcome to use an assistant such as Claude Code, Cursor, Codex or Copilot. The same rules apply as for any other contribution:
+
+- **The assistant follows [`CLAUDE.md`](CLAUDE.md),** just as a person would. Tools that look for [`AGENTS.md`](AGENTS.md) are pointed there.
+- **You are the author.** You are responsible for every line in your pull request, and your sign-off covers it. Read and understand the change before you submit it.
+- **No AI attribution** in commits, PR titles or bodies, code comments or the changelog (no `Co-Authored-By` trailers or "Generated with" lines). See [`CLAUDE.md` §8](CLAUDE.md#8-git-workflow).
+- **Run the checks** in [`CLAUDE.md` §7](CLAUDE.md#7-testing-and-definition-of-done) before you open a PR, and report honestly what you did not run.
+- **Issue first,** then one branch and one pull request per issue, using the PR template.
+
+For Claude Code users, the repository's `.claude/settings.json` already turns off AI attribution and blocks force-pushes, `git commit --no-verify`, reading `.env` files and changing your git identity. Other tools do not read this file, so check their settings yourself.
+
 ## Database changes
 
 Edit the schema in `src/server/db/schema/`, then run `pnpm db:generate --name <short_name>` and commit the generated SQL. Never edit a migration that has been merged. `pnpm test:integration` applies every migration to a fresh database, so it also checks that they run.

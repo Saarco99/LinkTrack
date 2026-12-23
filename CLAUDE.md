@@ -140,6 +140,8 @@ pnpm licence:keygen --out <folder>             # maintainer only: make the licen
 pnpm licence:sign --key <file> --licensee <name> --host <host> [--max-accounts N] [--expires YYYY-MM-DD]  # print a licence for LINKTRACK_LICENCE (ADR 0005); neither reads .env
 ```
 
+**Maintainer only:** the `sudo ./scripts/server/*` commands, `pnpm admin:grant`, `pnpm licence:keygen` and `pnpm licence:sign` run against linktrack.app's server or the maintainer's keys. Contributors and their assistants do not run them; the `tests/server/*` checks are safe to run anywhere.
+
 There is no seed command yet; `pnpm db:seed` (fictional artists and contacts only) arrives with the track and contact screens, once their repositories exist.
 
 Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMTP server with a web UI at http://localhost:8025. Mailpit has **no IMAP** (only POP3), so reply detection is tested against **GreenMail** (also in `docker-compose.dev.yml`, IMAP on port 3143); see `docs/PROJECT_CONTEXT.md` §3.3. Never send real emails from tests or seeds.
@@ -203,7 +205,7 @@ Refs #<issue>
 
 **PRs** use the template in `.github/pull_request_template.md`: summary, why, screenshots for UI, test notes, migration notes, checklist. Squash-merge into `main` with a Conventional Commit title.
 
-**Releases** use SemVer (`vX.Y.Z` tags) and keep `CHANGELOG.md` in [Keep a Changelog](https://keepachangelog.com/) format. Update the `Unreleased` section in the same PR as the change.
+**Releases** (maintainer only) use SemVer (`vX.Y.Z` tags) and keep `CHANGELOG.md` in [Keep a Changelog](https://keepachangelog.com/) format. Update the `Unreleased` section in the same PR as the change.
 
 ## 9. Open-source hygiene
 
