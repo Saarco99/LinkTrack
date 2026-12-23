@@ -1,0 +1,312 @@
+# Marked downloads and the leak finder
+
+How LinkTrack hides a personal mark in every download, and how a leaked file is traced back to the copy it came from. This page is for contributors. Every statement points to the code that does it.
+
+## What it does
+
+When a recipient downloads an unreleased track, LinkTrack gives them **their own copy** with an inaudible mark in it. If the track later turns up online, the artist drops the leaked file on **Find the leak** (`/leaks`) and LinkTrack says whose copy it was and when it was first downloaded.
+
+Limits, also shown on the `/leaks` page:
+
+- **It names the copy, not the person who leaked it.** A copy can be forwarded, stolen or shared by someone else.
+- **Downloads only.** The stream on the listening page carries no mark, so a recording of the stream cannot be traced.
+- **It usually survives** re-encoding to MP3 and cutting the track. A whole leaked track is found reliably, half a track usually, a short clip rarely. Measurements are in [PROJECT_CONTEXT.md §3.4a](PROJECT_CONTEXT.md).
+
+The feature is on only when the server has both marking programs (see [Programs](#programs-and-the-docker-image)). Without them, downloads go out as before and no screen mentions marks (`marksAreOn` in `src/server/services/marked-downloads.ts`).
+
+## The whole process
+
+From an uploaded track to a named copy. The two halves are shown in detail in [Marking flow](#marking-flow) and [Finding flow](#finding-flow).
+
+```mermaid
+flowchart TD
+    A["Artist uploads a track, or adds a Dropbox link"] --> B["Campaign with downloads on"]
+    B --> C["Each recipient gets a private listening link"]
+    C --> D["Recipient presses Download"]
+    D --> E["LinkTrack gives this person their own mark for this track"]
+    E --> F["First copy of this file: listen once, store a mark plan"]
+    F --> G["Mark a few short windows, check it survives a poor MP3"]
+    G --> H{"Readable?"}
+    H -- "yes" --> I["Copy with short marks"]
+    H -- "no" --> J["Copy with a whole-track mark"]
+    I --> K["Recipient gets their copy; first download time saved"]
+    J --> K
+    K --> L["Weeks later: the track turns up online"]
+    L --> M["Artist drops the leaked file on Find the leak"]
+    M --> N["Background check: whole mark, short marks, speed search"]
+    N --> O{"A pattern equals a stored mark of this workspace?"}
+    O -- "yes" --> P["Result: whose copy, which track, first downloaded when"]
+    O -- "no" --> Q["Result: no mark of this workspace found"]
+    P --> R["Leaked file deleted, result kept in memory for 1 hour"]
+    Q --> R
+```
+
+## Two kinds of mark
+
+Each person gets one row in `download_mark` per track, made on first download, so every download by that person carries the same mark (`ensureDownloadMark` in `src/server/repositories/download-marks.ts`).
+
+| Mark        | Size                     | Where in the audio                        | Used for                                            |
+| ----------- | ------------------------ | ----------------------------------------- | --------------------------------------------------- |
+| Short mark  | 20 bits, 5 hex digits    | A few windows of about 2 s each           | New copies (since 2026-12-20)                       |
+| Whole mark  | 128 bits, 32 hex digits  | From start to end                         | Fallback, and copies made before short marks        |
+
+- The short mark is unique **within a workspace** (about a million values; `00000` is never given out, because an empty window could read as it). If a random draw is taken, it draws again, up to 20 times.
+- The whole mark is random and unique on the whole server.
+- Outside the windows, a WAV download is the master to the last bit. MP3 downloads are encoded again as a whole, so they differ everywhere.
+
+## Marking flow
+
+What happens when a recipient presses Download on a listening page (`/l/[token]/download`) or a catalog page (`/c/[token]/download`).
+
+```mermaid
+flowchart TD
+    A["Recipient presses Download"] --> B{"Link open, downloads on, track not released, feedback given if asked?"}
+    B -- "no" --> X["Same 'unavailable' answer for every reason"]
+    B -- "yes" --> C["loadDownloadSource: Dropbox link wins over the upload"]
+    C --> D{"Marking programs on this server and a format that can be marked?"}
+    D -- "no" --> U["Unmarked: the file goes out as it is"]
+    D -- "yes" --> E["ensureDownloadMark: one mark per person per track"]
+    E --> F{"Copy for this mark and file already kept?"}
+    F -- "yes" --> K["Use the kept copy"]
+    F -- "no" --> G["Wait for the one marking slot"]
+    G --> H["Fetch from Dropbox, or read the upload"]
+    H --> I["Mark plan: stored, or made now by listening once"]
+    I --> J{"Short mark in the fewest windows still readable after a 96 kbit/s MP3?"}
+    J -- "yes" --> L["Write the copy with marked windows"]
+    J -- "no" --> M["Whole-track mark from start to end"]
+    L --> N["WAV, or MP3 at 320 kbit/s through LAME"]
+    M --> N
+    N --> K
+    K --> O["Count the download if a real session; recordMarkedDownload"]
+    O --> P["Redirect to a signed, short-lived file address"]
+    I -.->|"marking error"| M
+    J -.->|"marking error"| M
+    H -.->|"any error"| Q["Failed: nothing sent, retry page or 503"]
+    I -.->|"timeout or other error"| Q
+    M -.->|"any error"| Q
+    N -.->|"any error"| Q
+```
+
+### Step by step
+
+1. **Checks.** `startDownload` in `src/server/services/listening.ts` (or `startCatalogDownload` in `catalog-page.ts`) opens the link and checks downloads are allowed, the track is not out yet, and feedback is in when the campaign asks for it first. Every refusal gives the same answer, so a token cannot be probed.
+2. **Source.** `loadDownloadSource` picks a Dropbox link the artist added on purpose over the uploaded file. Its `markedFormat` comes from `markedFormatFor` (see [Formats](#formats-that-can-be-marked)).
+3. **Mark.** `prepareDownload` in `src/server/services/marked-downloads.ts` calls `ensureDownloadMark`. The owner is either the listening link or the catalog link.
+4. **Kept copy or new copy.** The copy's name is the mark id plus a hash of the source, so the same person and file always map to one copy. Requests for the same copy that arrive together share one run.
+5. **Mark plan.** `planFor` looks up `mark_plan` by track and audio (the upload's storage key, or the SHA-256 of a Dropbox file, since a link can point to a new file at any time). If none exists, `planMarks` in `src/server/audio/short-marks.ts` listens to the master once and picks window sets of 4, 6, 8 and 12 windows in quiet parts with enough midrange (`src/server/domain/leaks/windows.ts`). The first plan stored for a file stays, so every copy has its marks in the same places.
+6. **Short mark.** `addShortMark` cuts the windows out, joins them into one clip, marks it with `audiowmark --short 20`, fades the result back in, and checks it can still be read after a 96 kbit/s MP3. It uses the smallest set that passes.
+7. **Fallback.** When no set passes, or making the plan or the short mark fails with a marking error, `markInto` writes the 128-bit mark through the whole track. A timeout, a stopped program or a database error is not a marking error: the download fails instead, so nothing goes out unmarked.
+8. **Output.** WAV stays WAV with the same rate and depth. Everything else becomes MP3 at 320 kbit/s through LAME (`src/server/audio/marking-tool.ts`).
+9. **Count.** Only after the copy is ready, and only for a session a page beacon created, not a bot and not the artist, is the download counted and `recordMarkedDownload` sets `firstDownloadedAt` / `lastDownloadedAt`. The artist previewing a recipient's page gets that person's copy without a first download being recorded.
+10. **Hand-off.** The route redirects to `/download/file` with a signed grant. That route calls `prepareDownload` again, which finds the kept copy, so a resumed download gets the same bytes. An ID3 tag is added on the way out (`taggedDownloadResponse` in `src/server/services/track-audio.ts`).
+
+### The "marked or not sent" rule
+
+A file that can be marked is **marked, or not sent**. `prepareDownload` is the only place that decides this. It returns one of:
+
+| Result     | When                                                                  | What the recipient gets                                     |
+| ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `marked`   | The copy was made or found                                            | Their own copy                                              |
+| `unmarked` | No marking programs, or a format that cannot be marked (e.g. a ZIP)   | The file as it is                                           |
+| `failed`   | Any error: Dropbox did not serve the file, disk full, program failed  | A "try again" page, or `503` with `Retry-After` for a resume |
+
+A program that is installed but broken makes downloads **fail**, never go out unmarked: `findMarkingPrograms` only checks the programs are present (`src/server/audio/marking-tool.ts`). A failed download is not counted (`notPreparedResponse` in `src/server/services/listening-media.ts`).
+
+Before sending, the campaign screen warns the artist when people can download a file that cannot be marked (`campaignDownloadIsUnmarkable`). The listening page says a download is marked only when it will be (`downloadWillBeMarked`).
+
+## Finding flow
+
+What happens when the artist drops a leaked file on `/leaks`.
+
+```mermaid
+flowchart TD
+    A["Artist drops a file on /leaks"] --> B["PUT /api/leaks: same origin, signed-in member"]
+    B --> C{"Marks on, under 300 MB, no other check in this workspace, under 10 per hour, disk room?"}
+    C -- "no" --> R["Refused with a reason"]
+    C -- "yes" --> D["Save to a work file; first bytes must be WAV, MP3, FLAC or OGG"]
+    D -- "not audio" --> R
+    D --> E["Answer 202 at once; the page asks again every 2 s"]
+    D --> F["Wait for the one leak-check slot"]
+    F --> G{"Workspace has a marking key?"}
+    G -- "no" --> N["No match"]
+    G -- "yes" --> S1["1: whole-track mark, normal speed"]
+    S1 -- "no match" --> S2["2: short marks, at each place a stored mark plan fits"]
+    S2 -- "no match" --> S3["3: whole-track mark with speed detection"]
+    S3 -- "no match" --> N
+    S1 -- "match" --> M["Compare with stored marks of this workspace"]
+    S2 -- "match" --> M
+    S3 -- "match" --> M
+    M --> H["Result held in memory for 1 hour"]
+    N --> H
+    H --> Z["Uploaded file deleted, whatever happened"]
+```
+
+### Step by step
+
+1. **Upload.** `src/app/(app)/leaks/leak-finder.tsx` sends the file with `PUT /api/leaks`. The route (`src/app/api/leaks/route.ts`) accepts only requests whose `Origin` is the app's own, from a signed-in member.
+2. **Start.** `startLeakCheck` in `src/server/services/leak-checks.ts` refuses when marks are off, the file is over 300 MB, a check is already running for the workspace, the workspace has used its 10 checks this hour, or the disk has no room. The file must start like WAV, MP3, FLAC or OGG (`sniffLeakFormat`).
+3. **Background.** The search runs as a promise inside the web process, not as a pg-boss job. The route answers `202` straight away and the page polls `GET /api/leaks` every 2 seconds.
+4. **Three searches**, quickest first, stopping at the first that names someone (`search`):
+   1. The whole-track mark at normal speed. Finds copies from before short marks in seconds.
+   2. Short marks. `findShortMarks` lines up the leaked file's loudness outline with every stored mark plan of the workspace (`src/server/domain/leaks/alignment.ts`), tries the best 4 places, cuts the windows at each, and reads them. A changed speed is undone by reading at the original rate.
+   3. The whole-track mark with `--detect-speed`, about three times slower than the first.
+5. **Match.** audiowmark prints random patterns even for a clean file, so a pattern counts only when it equals a stored mark. Scores are ignored on purpose (`marksFrom` in `src/server/domain/leaks/marking.ts`). Short marks count only on the track whose plan found them (`findShortMarkMatches`).
+6. **Result.** Track, version, the contact's name (or the name saved when the campaign was sent), whether it came from a catalog, and when it was first downloaded. Kept in memory for one hour after the check ends.
+7. **Clean-up.** The uploaded file is deleted when the check ends, whether it found something, found nothing or failed.
+
+```mermaid
+sequenceDiagram
+    participant Page as Leaks page
+    participant API as /api/leaks
+    participant Check as leak-checks.ts
+    participant Tool as audiowmark
+    participant DB as Postgres
+    Page->>API: PUT the file
+    API->>Check: startLeakCheck
+    API-->>Page: 202, checking
+    par search
+        Check->>DB: read the marking key
+        Check->>Tool: whole mark, short marks, then speed search
+        Tool-->>Check: patterns
+        Check->>DB: find stored marks in this workspace
+        Check->>Check: keep the result in memory, delete the file
+    and poll
+        loop every 2 s
+            Page->>API: GET
+            API-->>Page: checking or done
+        end
+    end
+```
+
+## LinkTrack's layer around audiowmark
+
+audiowmark only hides and reads a pattern in a sound file. Everything that makes the mark small, reliable and traceable is LinkTrack's own code.
+
+### Short marks in a few windows
+
+`src/server/audio/short-marks.ts`. A 128-bit mark needs most of a minute of sound, so it runs through the whole track. A 20-bit short mark (`audiowmark --short 20`) fits in seconds. LinkTrack cuts a few windows out of the master, joins them into one clip, marks the clip, and writes each marked window back in place with a 10 ms fade at both ends, so there is no click (`fadedInto` in `src/server/audio/wav.ts`). Every other sample is copied unchanged. A window is about 2 s: exactly 86 audiowmark frames of 1024 samples at 44.1 kHz, so no frame reaches from one window into the next (`WINDOW_SECONDS` in `src/server/domain/leaks/windows.ts`).
+
+### How windows are picked by loudness
+
+`src/server/audio/levels.ts` listens through the master once and measures, for each 50 ms slice, the overall loudness and the loudness between about 860 and 4,300 Hz, the band audiowmark hides its mark in (a steep band filter). `chooseWindows` in `src/server/domain/leaks/windows.ts` then, with no randomness, so one file always gives the same windows:
+
+- splits the track into as many equal parts as there are windows, and takes the **quietest** usable window in each part, since the mark stays the same distance below the music and quiet passages change least;
+- skips windows where more than 5% of the time the midrange is below -60 dB (silence or a bare sub-bass cannot carry the mark);
+- keeps 1 s clear of each end (encoders add or cut sound there) and 1 s between windows.
+
+It makes sets of 4, 6, 8 and 12 windows. Dense, loud masters need more windows to be read back.
+
+### Mark plans, stored and reused
+
+The windows, the track length and a loudness outline (one byte per 50 ms, up to 10 minutes) are a **mark plan**, stored in `mark_plan` per workspace, track and audio file (`getMarkPlan` and `keepMarkPlan` in `src/server/repositories/download-marks.ts`). The audio file is the upload's storage key, or the SHA-256 of a Dropbox file. The first plan stored for a file wins, so every copy of that file has its marks in the same places. The leak finder needs this: it reads every plan of the workspace (`listMarkPlans`, newest first) to know where to cut.
+
+### Read-back check and fallback
+
+Before a copy goes out, `addShortMark` checks the marked windows: it encodes them, with the fades, as a 96 kbit/s MP3 and reads the mark back. A 112 kbit/s check once passed a copy that was lost in an MP3 128 of the whole track, so 96 leaves a margin (`CHECK_KBITS`). It tries the sets from smallest to largest and uses the first one that reads back. If none does (silence, or a track too short for 4 windows, about 13 seconds), or audiowmark exits with an error on the short mark, `markInto` in `src/server/services/marked-downloads.ts` writes the 128-bit mark through the whole track. A file that can be marked is never sent without a mark.
+
+### Mark strength 6, not 10
+
+audiowmark's default strength is 10. LinkTrack uses 6 (`MARK_STRENGTH` in `src/server/audio/marking-tool.ts`). Measured on 2026-12-19: at 6 a null test of a -10 dB master leaves -51 dB, and the mark is still found after MP3 128 and 96, AAC 128, and in 30 s clips of MP3 128 and AAC 128 turned down 3 dB. At 5 it was lost in an MP3 128 of a 30 s clip. The cost is that clips under 15 s are found less often than at 10. LinkTrack also turns off audiowmark's limiter (`--test-no-limiter`), which would lower a master that peaks at 0 dB by about 0.3 dB all the way through, louder than the mark itself.
+
+### Search order
+
+The three searches in `src/server/services/leak-checks.ts` run quickest first and stop at the first match: the whole-track mark (seconds), then short marks at each place where a stored plan fits the leaked file (seconds to about a minute), then the whole-track mark with speed detection (about three times the first). For short marks, `findShortMarks` lines up the leaked file's loudness outline with each plan's outline (`src/server/domain/leaks/alignment.ts`), so a copy that was trimmed, re-encoded or slightly sped up is cut at the right places. Details are in [Finding flow](#finding-flow).
+
+## Moving parts
+
+### Workspace marking key
+
+Each workspace has one random 128-bit key in `watermark_key`, made the first time a copy is marked (`ensureWatermarkKey`). It is encrypted at rest with `ENCRYPTION_KEY` (AES-256-GCM, like other secrets) and re-encrypted by `pnpm keys:rotate` (`src/server/services/key-rotation.ts`). A workspace without a key has never marked a file, so the leak finder answers "no match" without searching.
+
+The key reaches audiowmark in a private file (mode `0600`, in a temporary folder that only the app's user can open), never as a command argument, because arguments are visible to every user of the machine.
+
+### Tables
+
+Defined in `src/server/db/schema/listening.ts`.
+
+| Table           | What it holds                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `download_mark` | One row per person and track: owner (listening link **or** catalog link, exactly one), `mark`, `shortMark`, first and last download time. Deleted with its link. |
+| `mark_plan`     | Where one master file carries its short marks: track, audio id, length, window sets and a loudness outline (one byte per 50 ms). Deleted with its track. |
+| `watermark_key` | The workspace's marking key, encrypted.                                                                          |
+
+### Programs and the Docker image
+
+- **audiowmark** writes and reads the marks. It reads WAV, FLAC, AIFF, OGG, Opus and MP3, and always writes WAV. It also serves as the decoder (at strength 0 it changes nothing).
+- **LAME** writes the MP3 copies.
+
+Both are started as separate processes, with no shell, a minimal environment (none of the app's secrets) and lower priority than the web app (`src/server/audio/programs.ts`). Mark strength is 6, below audiowmark's default of 10, measured as the quietest that still survives MP3 128 (`MARK_STRENGTH`).
+
+The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark` stage and copies it (with libzita-resampler) into the `marking` stage, which installs LAME with `apk add lame`. The **web** image is built on `marking`, so marking and leak checks run in the web process. The **worker** image ships LAME only, for streaming copies. Licences are in `THIRD_PARTY.md`.
+
+### Pacing
+
+| Work        | At once      | Wait limit | Other limits                                        |
+| ----------- | ------------ | ---------- | --------------------------------------------------- |
+| Marked copy | 1 per server | 60 s       | Dropbox fetch: 120 s, 1 GB                          |
+| Leak check  | 1 per server | 20 min     | 1 running and 10 per hour per workspace, 300 MB file |
+
+A leak check that waits too long ends as "busy". Program timeouts are 60 s for marking and 10 min for searching.
+
+### Clean-up of old copies
+
+Copies live in `<UPLOADS_DIR>/.marked`, on the same disk as uploads (`src/server/storage/marked-copies.ts`). They can always be made again; they are kept so a resumed download gets the same bytes.
+
+- A copy nobody asked for in 24 hours is deleted. Each request for it resets the clock.
+- Work files older than one hour, and key folders a crash left behind, are deleted.
+- All copies together stay under 2 GB, and 500 MB of the disk is kept free. To make room, the oldest copies not used in the last 10 minutes go first.
+
+`startMarkedCopyCleanUp` runs at start-up and then every hour, from `src/instrumentation-node.ts`.
+
+### Formats that can be marked
+
+Decided from the file name by `markedFormatFor` (`src/server/domain/leaks/marking.ts`), so the warning on the campaign screen and the download always agree.
+
+| File       | Leaves as |
+| ---------- | --------- |
+| WAV, FLAC, AIF, AIFF | WAV |
+| MP3, OGG, Opus      | MP3 |
+| Anything else, e.g. ZIP stems | Not marked, sent as it is |
+
+Uploads are always WAV or MP3. Other formats only come from Dropbox links.
+
+## Privacy and security
+
+- **No audio URLs, tokens or marks in logs.** `MarkingError` and `ProgramError` carry only a reason (`timeout`, `stopped`, `failed`), never paths, keys or marks. The logger also redacts tokens and query strings (`src/lib/logger.ts`).
+- **Leak results name people, so they are not stored.** They live in memory for one hour and are lost on restart. The uploaded file is always deleted.
+- **One workspace only.** Every lookup is scoped by `workspaceId`, and each workspace has its own key, so another workspace can neither read its marks nor match them. An integration test checks that another workspace learns nothing.
+- **Recipients are told.** The listening page says the download is marked, beside the button and in its privacy notice, only when it really is.
+
+## How to test
+
+| Command                                 | What it checks                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------ |
+| `pnpm test`                             | Pure rules: formats, short marks, windows, alignment, WAV handling, clean-up   |
+| `pnpm test:integration`                 | The flows against Postgres with a fake marking tool (`tests/support/fake-marking.ts`): `marked-downloads.int.test.ts`, `leak-checks.int.test.ts`, `listening-media.int.test.ts` |
+| `docker build --target marks-check .`   | Marks, converts, cuts and reads back real files with the real audiowmark and LAME, in the image that ships them (`tests/marks/`). CI runs it on every PR |
+| `pnpm test:marks`                       | The same on your machine; fails when the two programs are not on the `PATH`    |
+
+## Code map
+
+| File                                                   | Responsibility                                                         |
+| ------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `src/server/domain/leaks/marking.ts`                   | Which formats can be marked, file names, short-mark values, reading audiowmark's answer, leak file types |
+| `src/server/domain/leaks/windows.ts`                   | Where the short-mark windows go                                        |
+| `src/server/domain/leaks/alignment.ts`                 | Lining up a leaked file with a master by loudness                      |
+| `src/server/services/marked-downloads.ts`              | `prepareDownload`: the marked-or-not-sent decision, copy making, pacing |
+| `src/server/services/leak-checks.ts`                   | Leak check start, limits, the three searches, results in memory        |
+| `src/server/services/marked-copies-clean-up.ts`        | Hourly clean-up of copies, work files and key folders                  |
+| `src/server/storage/marked-copies.ts`                  | Copy store: names, disk cap, free-space reserve, age limits            |
+| `src/server/repositories/download-marks.ts`            | Marks, keys, mark plans and matching, all scoped to a workspace        |
+| `src/server/audio/marking-tool.ts`                     | audiowmark and LAME commands, key file, strength, timeouts             |
+| `src/server/audio/short-marks.ts`                      | Planning, adding and finding short marks                               |
+| `src/server/audio/levels.ts` | Loudness and midrange of each 50 ms slice, for picking windows |
+| `src/server/audio/wav.ts` | Reading and writing WAV sound, the 10 ms fades around marked windows |
+| `src/server/audio/programs.ts`                         | Starting the programs safely: no shell, no secrets, lower priority     |
+| `src/server/services/listening.ts`, `catalog-page.ts`  | Download start for listening and catalog pages, counting               |
+| `src/server/services/listening-media.ts`               | Serving the file behind a signed grant, the retry answer               |
+| `src/app/l/[token]/download/`, `src/app/c/[token]/download/` | Download routes and retry pages                                  |
+| `src/app/(app)/leaks/`                                 | Find the leak page and upload form                                     |
+| `src/app/api/leaks/route.ts`                           | Start a check (`PUT`) and read the latest (`GET`)                      |
+| `src/server/db/schema/listening.ts`                    | `download_mark`, `mark_plan`, `watermark_key`                          |
+| `Dockerfile` (`audiowmark`, `marking`, `marks-check`)  | Building and shipping the programs, and the real-program check         |
