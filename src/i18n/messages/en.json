@@ -30,10 +30,10 @@
   "landing": {
     "leaks": {
       "heading": "Leaked? Find out whose copy.",
-      "intro": "Every download carries a hidden mark, different for each person.",
+      "intro": "Every audio download carries a hidden mark, different for each person.",
       "steps": {
         "send": "Send it",
-        "mark": "Each download gets its own hidden mark",
+        "mark": "Each audio download gets its own hidden mark",
         "drop": "Drop the leaked file in"
       },
       "honest": "The mark names the copy, not the person who leaked it. Downloads only.",
@@ -57,7 +57,7 @@
       },
       "stats": {
         "title": "See who really listened",
-        "line": "A play counts after 5 seconds."
+        "line": "A play counts after more than 5 seconds."
       },
       "ownEmail": {
         "title": "Sent from your own email",
