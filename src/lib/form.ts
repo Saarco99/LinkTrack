@@ -1,3 +1,4 @@
+import type { FormEvent } from "react";
 import type { z } from "zod";
 
 export type FormValues = Record<string, string>;
@@ -49,4 +50,20 @@ export function fieldErrorsOf(error: z.ZodError): FieldErrors {
     if (typeof field === "string" && !(field in errors)) errors[field] = issue.message;
   }
   return errors;
+}
+
+/**
+ * Call from the onSubmit of a form that also has `action={send}`. Once the
+ * page is ready this sends the form by hand, so React neither runs the action
+ * nor resets the form, which would empty the fields after an error. A press
+ * made before then has no onSubmit to run: React keeps it for the action and
+ * runs that once the page is ready. Without the action the browser would send
+ * a plain GET instead, with what was typed in the address.
+ */
+export function sendByHand(
+  event: FormEvent<HTMLFormElement>,
+  send: (formData: FormData) => unknown,
+): void {
+  event.preventDefault();
+  void send(new FormData(event.currentTarget));
 }

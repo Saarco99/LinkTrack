@@ -5,6 +5,7 @@ import { useCallback, useRef, useState, useTransition } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { sendByHand } from "@/lib/form";
 import { MessageFields, messageIsValid } from "../../message-fields";
 import { idleTemplateState, type TemplateState } from "../../template-state";
 import { ProblemList } from "./problem-list";
@@ -75,6 +76,9 @@ export function MessageEditor({
       }),
     [action, subjectEnabled, values],
   );
+  const saveText = async () => {
+    await save();
+  };
   useMarkUnsaved(messageId, values.subject !== saved.subject || values.body !== saved.body, save);
   const failed = state.status === "error" ? state : null;
   const code = failed?.formError;
@@ -128,10 +132,9 @@ export function MessageEditor({
         <form
           className="flex flex-col gap-3 p-3"
           noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
+          // save() sends the text on screen, so the form's own fields are not read.
+          action={saveText}
+          onSubmit={(event) => sendByHand(event, saveText)}
         >
           <FormError message={formError ?? null} />
           {failed?.problem ? <ProblemList problem={failed.problem} /> : null}

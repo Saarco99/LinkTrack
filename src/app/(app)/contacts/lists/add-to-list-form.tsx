@@ -53,7 +53,10 @@ export function AddToListForm({
   return (
     <form
       ref={ref}
-      // Sent by hand: a form action resets the form, which would untick everyone on an error.
+      // Only for a press before the page is ready, which then posts the form.
+      action={formAction}
+      // Sent by hand once it is: React then skips the action and its form
+      // reset, which would untick everyone on an error.
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
