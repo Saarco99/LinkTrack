@@ -28,6 +28,12 @@ describe("contrast", () => {
     }
   });
 
+  it("checks the focus ring as it is drawn, at half strength", () => {
+    const names = contrastChecks("daylight", null).map((check) => check.name);
+    expect(names).toContain("ring/50 on background");
+    expect(names).toContain("ring/50 on card");
+  });
+
   it("asks AAA of every text in High contrast, and AA of the rest", () => {
     for (const check of contrastChecks("contrast", null)) {
       expect(check.minimum).toBe(check.kind === "text" ? 7 : 3);
@@ -57,6 +63,14 @@ describe("palettes", () => {
         const color = parseOklch(paletteOf({ theme, accent }).primary);
         expect(color && isInSrgb(color), `${theme}/${accent}`).toBe(true);
       }
+    }
+  });
+
+  it("keep High contrast accents clear colours, not near white", () => {
+    for (const accent of ["orange", "pink", "purple", "blue"] as const) {
+      const color = parseOklch(paletteOf({ theme: "contrast", accent }).primary);
+      expect(color?.lightness, accent).toBeLessThanOrEqual(0.8);
+      expect(color?.chroma, accent).toBeGreaterThanOrEqual(0.12);
     }
   });
 

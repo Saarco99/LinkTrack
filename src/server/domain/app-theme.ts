@@ -169,8 +169,8 @@ const STUDIO_APP: Partial<ThemePalette> = {
   "signal-foreground": "oklch(0.15 0.03 302)",
   "pixel-edge": "oklch(1 0.01 70 / 36%)",
   input: "oklch(1 0.01 70 / 18%)",
-  ring: "oklch(0.78 0.17 302)",
-  "sidebar-ring": "oklch(0.78 0.17 302)",
+  ring: "oklch(0.82 0.108 302)",
+  "sidebar-ring": "oklch(0.82 0.108 302)",
 };
 
 const DAYLIGHT: ThemePalette = {
@@ -199,7 +199,7 @@ const DAYLIGHT: ThemePalette = {
   "signal-foreground": "oklch(0.99 0 0)",
   border: "oklch(0.2 0.02 55 / 14%)",
   input: "oklch(0.2 0.02 55 / 22%)",
-  ring: "oklch(0.5 0.22 302)",
+  ring: "oklch(0.32 0.17 302)",
   "pixel-edge": "oklch(0.2 0.02 55 / 55%)",
   "grid-dot": "oklch(0.2 0.02 55 / 7%)",
   "waveform-played": "oklch(0.51 0.165 42)",
@@ -222,7 +222,7 @@ const DAYLIGHT: ThemePalette = {
   "sidebar-accent": "oklch(0.905 0.016 80)",
   "sidebar-accent-foreground": "oklch(0.2 0.02 55)",
   "sidebar-border": "oklch(0.2 0.02 55 / 10%)",
-  "sidebar-ring": "oklch(0.5 0.22 302)",
+  "sidebar-ring": "oklch(0.32 0.17 302)",
 };
 
 const MIDNIGHT: ThemePalette = {
@@ -251,7 +251,7 @@ const MIDNIGHT: ThemePalette = {
   "signal-foreground": "oklch(0.16 0.03 345)",
   border: "oklch(0.9 0.03 240 / 10%)",
   input: "oklch(0.9 0.03 240 / 18%)",
-  ring: "oklch(0.8 0.15 345)",
+  ring: "oklch(0.82 0.13 345)",
   "pixel-edge": "oklch(0.9 0.04 240 / 42%)",
   "grid-dot": "oklch(0.9 0.04 240 / 5%)",
   "waveform-played": "oklch(0.8 0.13 205)",
@@ -274,7 +274,7 @@ const MIDNIGHT: ThemePalette = {
   "sidebar-accent": "oklch(0.22 0.04 260)",
   "sidebar-accent-foreground": "oklch(0.96 0.01 240)",
   "sidebar-border": "oklch(0.9 0.03 240 / 8%)",
-  "sidebar-ring": "oklch(0.8 0.15 345)",
+  "sidebar-ring": "oklch(0.82 0.13 345)",
 };
 
 const CONTRAST: ThemePalette = {
@@ -307,8 +307,9 @@ const CONTRAST: ThemePalette = {
   "pixel-edge": "oklch(1 0 0 / 80%)",
   "grid-dot": "oklch(1 0 0 / 0%)",
   "waveform-played": "oklch(0.92 0.19 102)",
-  "waveform-unplayed": "oklch(0.55 0 0)",
-  "waveform-hover": "oklch(0.75 0.1 100)",
+  // Dark enough that every accent's played part stands out from it, still 3:1 on a card.
+  "waveform-unplayed": "oklch(0.47 0 0)",
+  "waveform-hover": "oklch(0.72 0.1 100)",
   "heat-0": "oklch(0.25 0 0)",
   "heat-1": "oklch(0.45 0.08 95)",
   "heat-2": "oklch(0.6 0.12 98)",
@@ -333,8 +334,11 @@ interface ThemeSpec {
   palette: ThemePalette;
   /** The accent the theme comes with: choosing it is the same as keeping the theme's own. */
   ownAccent: AppAccent;
-  /** How light another accent is in this theme: light enough, or dark enough, to read as text. */
-  accentLightness: number;
+  /**
+   * How light another accent is in this theme: light enough, or dark enough,
+   * to read as text. Per accent where one value would wash some of them out.
+   */
+  accentLightness: number | Readonly<Record<AppAccent, number>>;
   /** The label on a button in another accent. */
   accentLabel: string;
   /** Hover moves away from the label's colour, so a hovered button reads better, not worse. */
@@ -371,7 +375,8 @@ const THEMES: Record<AppTheme, ThemeSpec> = {
   contrast: {
     palette: CONTRAST,
     ownAccent: "gold",
-    accentLightness: 0.88,
+    // As dark as 7:1 text allows, so each accent still reads as its own colour.
+    accentLightness: { orange: 0.77, pink: 0.78, purple: 0.77, blue: 0.76, teal: 0.8, gold: 0.88 },
     accentLabel: "oklch(0 0 0)",
     hoverStep: 0.04,
     signalClashes: ["teal", "blue"],
@@ -407,7 +412,8 @@ function lightnessOf(value: string): number {
 function accentColors(theme: AppTheme, accent: AppAccent | null): Partial<ThemePalette> {
   const spec = THEMES[theme];
   if (accent === null || accent === spec.ownAccent) return {};
-  const lightness = spec.accentLightness;
+  const lightness =
+    typeof spec.accentLightness === "number" ? spec.accentLightness : spec.accentLightness[accent];
   const primary = tone(lightness, accent);
   const label = spec.accentLabel;
   const colors: Partial<Record<ThemeVariable, string>> = {
@@ -427,10 +433,8 @@ function accentColors(theme: AppTheme, accent: AppAccent | null): Partial<ThemeP
   };
   if (spec.signalClashes.includes(accent)) {
     // The two colours swap places: the theme's own accent becomes the second one.
-    const signal = tone(lightnessOf(spec.palette.signal), spec.ownAccent);
-    colors.signal = signal;
-    colors.ring = tone(lightnessOf(spec.palette.ring), spec.ownAccent);
-    colors["sidebar-ring"] = colors.ring;
+    // The focus ring keeps its colour: it only has to stand out from the page.
+    colors.signal = tone(lightnessOf(spec.palette.signal), spec.ownAccent);
   }
   return colors;
 }
@@ -517,6 +521,8 @@ interface Pair {
   text: ThemeVariable | "neutral-950";
   on: Surface;
   kind: CheckKind;
+  /** The text or part drawn see-through, as `ring-ring/50` draws the focus ring. */
+  alpha?: number;
 }
 
 const PAIRS: readonly Pair[] = [
@@ -575,6 +581,9 @@ const PAIRS: readonly Pair[] = [
   // Parts that are not words (WCAG 1.4.11): 3:1 against what is around them.
   { text: "ring", on: "background", kind: "ui" },
   { text: "ring", on: "card", kind: "ui" },
+  // Most focus rings are drawn at half strength (`ring-ring/50`).
+  { text: "ring", alpha: 0.5, on: "background", kind: "ui" },
+  { text: "ring", alpha: 0.5, on: "card", kind: "ui" },
   { text: "pixel-edge", on: "background", kind: "ui" },
   { text: "pixel-edge", on: "card", kind: "ui" },
   { text: "waveform-played", on: "card", kind: "ui" },
@@ -615,12 +624,13 @@ export const MINIMUMS = { text: 4.5, ui: 3, aaaText: 7 } as const;
 /** Every pair of colours that must stay apart, measured as the browser shows them. */
 export function contrastChecks(theme: AppTheme, accent: AppAccent | null): ContrastCheck[] {
   const palette = paletteOf({ theme, accent });
-  return PAIRS.map(({ text, on, kind }) => {
+  return PAIRS.map(({ text, on, kind, alpha = 1 }) => {
     const base = surfaceHex(on, palette);
     const shown = text === "neutral-950" ? NEUTRAL_950 : palette[text];
-    const ratio = contrast(hexOf(shown, palette, base), base);
+    const ratio = contrast(blend(base, hexOf(shown, palette, base), alpha), base);
     const minimum =
       kind === "ui" ? MINIMUMS.ui : theme === "contrast" ? MINIMUMS.aaaText : MINIMUMS.text;
-    return { name: `${text} on ${surfaceName(on)}`, kind, ratio, minimum };
+    const drawn = alpha < 1 ? `${text}/${Math.round(alpha * 100)}` : text;
+    return { name: `${drawn} on ${surfaceName(on)}`, kind, ratio, minimum };
   });
 }
