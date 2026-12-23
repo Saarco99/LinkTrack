@@ -39,3 +39,11 @@ test("the plans page does not exist and is not linked", async ({ page }) => {
   await expect(page.getByRole("link", { name: "What it does" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Plans" })).toHaveCount(0);
 });
+
+test("without a launch video file, the home page shows none", async ({ page }) => {
+  // goto waits for the load event, so the streamed parts of the page are in.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("video")).toHaveCount(0);
+  expect((await page.request.get("/launch/video")).status()).toBe(404);
+});

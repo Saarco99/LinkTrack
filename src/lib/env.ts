@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "zod";
 
 export const logLevels = ["debug", "info", "warn", "error"] as const;
@@ -45,6 +46,17 @@ export const envSchema = z
     LOG_LEVEL: logLevelSchema.default("info"),
     // Uploaded audio. Relative paths resolve from the working directory.
     UPLOADS_DIR: z.string().default("./data/uploads"),
+    // The home page's launch video: an absolute path to an MP4 on the server,
+    // kept out of the repository (docs/DEPLOY.md). Optional: without it, or
+    // when the file is missing, the home page shows no video.
+    LAUNCH_VIDEO_PATH: oneLine
+      .pipe(
+        z
+          .string()
+          .max(1000)
+          .refine((value) => path.isAbsolute(value), "must be an absolute path"),
+      )
+      .optional(),
     // Storage each workspace may use for uploads, in MB. 0 means no limit.
     STORAGE_LIMIT_MB: z.coerce.number().int().min(0).max(10_000_000).default(1024),
     // The licence the maintainer signs for the hosted site (ADR 0005). Without

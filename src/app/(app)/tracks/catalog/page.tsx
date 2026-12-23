@@ -7,6 +7,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
 import { shownLogoOf } from "@/server/domain/listening-look";
 import { lowestPlanWith } from "@/server/domain/plans";
+import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import {
   countCatalogAudience,
@@ -16,6 +17,7 @@ import {
 import { listContactTags } from "@/server/repositories/contacts";
 import { shownLook } from "@/server/services/listening-look";
 import { isPersonalCopy } from "@/server/services/licence";
+import { shownWords } from "@/server/services/page-words";
 import { planNames } from "@/server/services/plan-names";
 import { hasBenefit } from "@/server/services/plans";
 import { saveCatalogAction } from "./actions";
@@ -45,17 +47,20 @@ export default async function CatalogPage() {
 }
 
 async function CatalogContent() {
-  const { user, membership } = await requireMember();
+  const { membership } = await requireMember();
   const { workspaceId } = membership;
-  const [stored, library, lists, included, names, profile, look] = await Promise.all([
-    getCatalog(workspaceId),
-    listCatalogCandidates(workspaceId),
-    listContactTags(workspaceId),
-    hasBenefit(workspaceId, "catalog"),
-    planNames(),
-    getArtistProfile(workspaceId),
-    shownLook(workspaceId),
-  ]);
+  const [stored, library, lists, included, names, profile, pictureId, look, pageWords] =
+    await Promise.all([
+      getCatalog(workspaceId),
+      listCatalogCandidates(workspaceId),
+      listContactTags(workspaceId),
+      hasBenefit(workspaceId, "catalog"),
+      planNames(),
+      getArtistProfile(workspaceId),
+      getArtistPictureId(workspaceId),
+      shownLook(workspaceId),
+      shownWords(workspaceId),
+    ]);
   const audienceCount = await countCatalogAudience(workspaceId, stored);
   return (
     <CatalogEditor
@@ -67,9 +72,11 @@ async function CatalogContent() {
       included={included}
       planName={names[lowestPlanWith("catalog")]}
       personalCopy={isPersonalCopy()}
-      artistName={profile?.displayName ?? user.name}
+      // The page's own name, not the account's: without a profile the page has none.
+      artist={{ name: profile?.displayName ?? null, pictureId }}
       look={look}
       logo={shownLogoOf(look)}
+      pageWords={pageWords}
     />
   );
 }

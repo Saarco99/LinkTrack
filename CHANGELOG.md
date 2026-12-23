@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The catalog editor keeps what you saved on screen.** After you pressed Save catalog, every track's download setting jumped back to "Downloads off" and "Who gets it" lost its choice, although the catalog was saved as you set it. Saving again without looking could then keep settings you thought you had changed. The editor now stays exactly as you left it, also when saving needs Pro.
+- **The catalog preview looks like the page people get.** It now uses your heading font, your background picture (or blurred artwork) and your own words on the answer buttons, shows your profile picture, a Download button for tracks with downloads on, Out now for tracks that are out and have store buttons, and leaves out the tracks the page hides (archived or without audio). A new Look part of the editor says where the colours, font and background come from, with a link to change them.
+- **Downloads on a track with nothing to download now say so.** A track heard only through a SoundCloud or streaming link has no file to give, so "Downloads on" and "After an answer" did nothing on the page, with no sign. The editor now says to upload the audio file or add a download link on the track's page.
+- **A catalog whose plan ended says it is kept.** It said "Set up your catalog... Saving it needs Pro" as if nothing was saved. It now says your catalog is kept but nobody can open it until you have Pro again.
+- **A track that is out shows its store links on an EP or album page.** Once one track of a release was out, its row on the release's listening page said "This track is not available right now." and still asked "Will you play it?". It now shows the track's store links, like the catalog page does.
+- **The It's out thank-you includes people who supported the track on an EP or album.** It only looked at the track's own campaigns, so someone who played the track, answered "Will you play it?" for it or picked it as their favourite on a release got no thank-you. A reply or a rating on a release is about the whole release, so it does not count for one track.
+- **No credit checkbox on an EP or album page.** The page asked to credit the listener "next to this track", but feedback on a release is about the whole release and is never shown in a support list. The checkbox is gone there.
+- **A clear message when a track-only field is in a release message.** Typing a field such as BPM or SoundCloud link into an EP or album message said the contact or track had no value and asked you to fill it in, which you could not. It now says the field is about one track and this campaign sends a release.
+
+## [1.3.0] - 2026-12-23
+
 ### Added
 
 - **How marked downloads work, on one page.** `docs/marked-downloads.md` explains how each download gets its own mark and how Find the leak traces a leaked file, with flow diagrams, the limits, the privacy rules, how to test it and a map of the code.
@@ -12,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **LinkTrack is one website: [linktrack.app](https://linktrack.app).** It is now the only supported way to use LinkTrack, with a free plan and paid plans. The README explains why in a few lines: links made on a personal computer only open there, free web addresses land in spam, and the website handles HTTPS, updates, security patches, backups and key safety for you. The code stays open under the same licence, and anyone may still run a copy for their own use, without support. `docs/DEPLOY.md` is now the maintainer's guide to how linktrack.app is deployed (ADR 0006).
+- **A home page you can take in at a glance.** Each feature card is a title and one short line, and the leak finder keeps its picture with a one-line intro and three step titles. The full detail stays on What it does. The home page can also show a launch video in a phone frame next to the sign-in buttons: it plays only when you press play, starts muted, and comes from the server itself, never from a video site. The video is not in the repository; set `LAUNCH_VIDEO_PATH` to an MP4 on the server to show it (docs/DEPLOY.md, "Launch video"). Without it the home page shows no video.
 - **A shorter README.** It now reads in a few minutes: one-line bullets for the pitch, the steps and every feature. The stack, architecture, project structure, all commands and testing moved to `docs/DEVELOPMENT.md`.
 - **The guide shows you the way instead of telling it.** How to use LinkTrack now opens with your first promo in six steps (add a track, add contacts, make a campaign, approve, send, see who listened), each with an icon and a link to its part. Every part has at most five short steps and a picture of the real screen, made from made-up data. The longer explanation is folded under More, which opens without JavaScript. Links to a part of the guide, from the app's help or anywhere else, still land on it. On a phone, tap a picture to see it full size.
 
@@ -21,10 +35,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **A track that is out shows its store links on an EP or album page.** Once one track of a release was out, its row on the release's listening page said "This track is not available right now." and still asked "Will you play it?". It now shows the track's store links, like the catalog page does.
-- **The It's out thank-you includes people who supported the track on an EP or album.** It only looked at the track's own campaigns, so someone who played the track, answered "Will you play it?" for it or picked it as their favourite on a release got no thank-you. A reply or a rating on a release is about the whole release, so it does not count for one track.
-- **No credit checkbox on an EP or album page.** The page asked to credit the listener "next to this track", but feedback on a release is about the whole release and is never shown in a support list. The checkbox is gone there.
-- **A clear message when a track-only field is in a release message.** Typing a field such as BPM or SoundCloud link into an EP or album message said the contact or track had no value and asked you to fill it in, which you could not. It now says the field is about one track and this campaign sends a release.
 - **Clearer words across the app.** Lines that read like a mistake now say plainly what happens. The look designer said "Saving it for the people you send to is part of Pro"; it now says "Try any look here. Your listeners see it on Pro." Words like instance, workspace and personal copy are gone from the artist's screens, and "This is part of Pro" notes now say "Available on Pro".
 
 ## [1.2.1] - 2026-12-23
@@ -286,7 +296,8 @@ First public release. LinkTrack sends unreleased tracks privately to hand-picked
 - Sent rates (opened, played, completed, feedback, replies) now count each recipient once, and a reply to either the first message or the follow-up counts. The played, not opened and replied filters show each recipient once, on their latest sent message. Sent counts for 7 and 30 days still count messages.
 - Campaign reports and their CSV export now show a recipient as replied when they answered the follow-up.
 
-[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Saarco99/LinkTrack/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Saarco99/LinkTrack/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Saarco99/LinkTrack/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Saarco99/LinkTrack/compare/v1.0.0...v1.1.0
