@@ -306,7 +306,7 @@ test("a listening page leads to the person's own catalog", async ({ page, browse
   await recipient.close();
 });
 
-test("an artist on Basic can try the catalog, and saving says it is part of Pro", async ({
+test("an artist on Basic can try the catalog, and saving says it is available on Pro", async ({
   page,
 }) => {
   const { workspaceId } = await newArtist(page);

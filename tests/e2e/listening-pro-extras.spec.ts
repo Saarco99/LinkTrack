@@ -286,7 +286,7 @@ test("an artist on Pro adds a font, a picture and their own words; recipients se
   });
 });
 
-test("on Basic the words can be tried, saving says it is part of Pro, and a replayed request saves nothing", async ({
+test("on Basic the words can be tried, saving says it is available on Pro, and a replayed request saves nothing", async ({
   page,
   browser,
 }) => {

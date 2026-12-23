@@ -72,7 +72,9 @@ test("an artist connects Gmail with one button, tests it and disconnects", async
   ).toBeVisible();
   expect(google.revoked).toContain(token);
   await expect(page.getByRole("button", { name: "Connect Gmail", exact: true })).toBeVisible();
-  await expect(page.getByText(/Emails waiting to go out stay queued/)).toBeVisible();
+  await expect(
+    page.getByText(/Emails waiting to go out wait until you connect again/),
+  ).toBeVisible();
   await shot(page, "3-disconnected-phone");
 
   // The app-password setup is still one tap away.

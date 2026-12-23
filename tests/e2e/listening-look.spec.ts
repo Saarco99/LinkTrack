@@ -334,7 +334,7 @@ test("light pages and difficult colours stay readable, also for a release", asyn
   await shot(page, "report-preview-phone");
 });
 
-test("on Basic everything can be tried, and saving says kindly that it is part of Pro", async ({
+test("on Basic everything can be tried, and saving says kindly that it is available on Pro", async ({
   page,
   browser,
 }) => {
