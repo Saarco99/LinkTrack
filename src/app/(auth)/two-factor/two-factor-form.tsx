@@ -1,13 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { sendByHand } from "@/lib/form";
 
 type Method = "totp" | "backup";
 
@@ -17,9 +18,8 @@ export function TwoFactorForm() {
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get("code")).trim();
+  async function send(form: FormData) {
+    const code = String(form.get("code")).trim();
     setPending(true);
     setErrorKey(null);
     const { error } =
@@ -40,7 +40,11 @@ export function TwoFactorForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      action={send}
+      onSubmit={(event) => sendByHand(event, send)}
+      className="flex flex-col gap-4"
+    >
       <p className="text-sm text-muted-foreground">
         {method === "totp" ? t("twoFactor.totpDescription") : t("twoFactor.backupDescription")}
       </p>

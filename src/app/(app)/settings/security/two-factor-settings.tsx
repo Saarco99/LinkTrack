@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { renderSVG } from "uqr";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { sendByHand } from "@/lib/form";
 import { EmailPasswordLink } from "./email-password-link";
 
 interface Setup {
@@ -47,9 +48,8 @@ export function TwoFactorSettings({
     return !error;
   }
 
-  async function start(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("password"));
+  async function start(form: FormData) {
+    const password = String(form.get("password"));
     await run(async () => {
       const result = await authClient.twoFactor.enable({ password, method: "totp" });
       if (result.data?.method === "totp") {
@@ -59,9 +59,8 @@ export function TwoFactorSettings({
     });
   }
 
-  async function verify(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get("code")).trim();
+  async function verify(form: FormData) {
+    const code = String(form.get("code")).trim();
     if (await run(() => authClient.twoFactor.verifyTotp({ code }))) {
       setSetup(null);
       setNotice(t("security.twoFactor.enabledMessage"));
@@ -69,14 +68,15 @@ export function TwoFactorSettings({
     }
   }
 
-  async function disable(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("password"));
+  async function disable(form: FormData) {
+    const password = String(form.get("password"));
     if (await run(() => authClient.twoFactor.disable({ password }))) {
       setNotice(t("security.twoFactor.disabledMessage"));
       router.refresh();
     }
   }
+
+  const askPassword = enabled ? disable : start;
 
   return (
     <Card className="max-w-xl">
@@ -98,7 +98,11 @@ export function TwoFactorSettings({
         <FormError message={errorKey ? t(`auth.errors.${errorKey}`) : null} />
 
         {setup ? (
-          <form onSubmit={verify} className="flex flex-col gap-4">
+          <form
+            action={verify}
+            onSubmit={(event) => sendByHand(event, verify)}
+            className="flex flex-col gap-4"
+          >
             <p className="text-sm">{t("security.twoFactor.scan")}</p>
             {/* eslint-disable-next-line @next/next/no-img-element -- inline SVG data URI, nothing to optimize */}
             <img
@@ -139,7 +143,11 @@ export function TwoFactorSettings({
             </Button>
           </form>
         ) : (
-          <form onSubmit={enabled ? disable : start} className="flex flex-col gap-4">
+          <form
+            action={askPassword}
+            onSubmit={(event) => sendByHand(event, askPassword)}
+            className="flex flex-col gap-4"
+          >
             <FormField
               id="password"
               label={t("security.twoFactor.passwordLabel")}

@@ -1,13 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { sendByHand } from "@/lib/form";
 import { CheckInbox } from "../check-inbox";
 
 export function SignInForm() {
@@ -16,9 +17,7 @@ export function SignInForm() {
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
+  async function send(form: FormData) {
     const email = String(form.get("email"));
     setPending(true);
     setErrorKey(null);
@@ -55,7 +54,11 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      action={send}
+      onSubmit={(event) => sendByHand(event, send)}
+      className="flex flex-col gap-4"
+    >
       <FormError message={errorKey ? t(`errors.${errorKey}`) : null} />
       <FormField id="email" label={t("fields.email")} type="email" autoComplete="email" required />
       <FormField
