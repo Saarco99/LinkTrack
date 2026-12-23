@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { CatalogTrackRow, type CatalogTrackFace } from "./catalog-track-row";
 import { ReleaseTracker } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
