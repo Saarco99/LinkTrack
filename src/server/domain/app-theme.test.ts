@@ -166,6 +166,7 @@ describe("looks", () => {
     expect(smooth["--radius"]).not.toBe("0rem");
     expect(smooth["--box-edges"]).toContain("var(--pixel-edge)");
     expect(smooth["--motion-ease"]).not.toContain("steps");
+    expect(smooth).toMatchObject({ "--pixel-icon": "none", "--line-icon": "block" });
     expect(appearanceCss({ theme: "midnight", accent: "pink", pixelFont: true })).toContain(
       `--radius:${smooth["--radius"]}`,
     );

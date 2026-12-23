@@ -478,13 +478,15 @@ type LookVariable =
   | "--box-hover"
   | "--box-press"
   | "--button-drop"
+  | "--pixel-icon"
+  | "--line-icon"
   | "--motion-ease"
   | "--motion-loop";
 
 /**
  * What globals.css reads for corners, box edges and motion (pixel-box,
  * pixel-box-lit, pop-hover, the animate-* utilities) and the buttons' raised
- * edge (components/ui/button.tsx). `initial` lets the
+ * edge (components/ui/button.tsx), and which icons show (components/pixel/icons.tsx). `initial` lets the
  * pixel value written there through. The smooth edge is a 1px line in the
  * pixel-edge colour, which the contrast checks hold at 3:1 like the pixel edge.
  */
@@ -497,6 +499,8 @@ const LOOK_VARIABLES: Record<AppLook, Readonly<Record<LookVariable, string>>> = 
     "--box-hover": "initial",
     "--box-press": "initial",
     "--button-drop": "initial",
+    "--pixel-icon": "initial",
+    "--line-icon": "initial",
     "--motion-ease": "initial",
     "--motion-loop": "initial",
   },
@@ -509,6 +513,8 @@ const LOOK_VARIABLES: Record<AppLook, Readonly<Record<LookVariable, string>>> = 
     "--box-hover": "0 16px 36px -14px var(--signal)",
     "--box-press": "0 4px 12px -6px var(--signal)",
     "--button-drop": "1px",
+    "--pixel-icon": "none",
+    "--line-icon": "block",
     "--motion-ease": "cubic-bezier(0.2,0,0,1)",
     "--motion-loop": "linear",
   },

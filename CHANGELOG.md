@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Choose how LinkTrack looks.** Settings → Appearance has four themes for the app and the public site: Studio (the look you know, still the default), Daylight (light and warm), Midnight (deep blue with cyan and pink) and High contrast (black and white with bright colours; every text meets WCAG AAA). Pick one of six accent colours, and turn the pixel font for titles and buttons off if the plain font reads easier. A live preview follows every choice, and it is saved for your account, so every device you sign in on looks the same. The theme is there from the first moment a page shows, also with JavaScript off. Every theme with every accent passes WCAG 2.1 AA, checked by a test (`pnpm theme:contrast` prints the ratios). Themes are on every plan. Your listening pages, catalog and shared reports never change: the people you send music to always see your own look, or LinkTrack's.
-- **Midnight is the smooth, modern theme.** It drops the pixel art: plain font everywhere, rounded corners, thin edges with a soft shadow and smooth motion (still none when your device asks for less motion). The other themes keep the pixel look, and your listening pages, catalog and reports keep theirs.
+- **Midnight is the smooth, modern theme.** It drops the pixel art: plain font everywhere, line icons, rounded corners, thin edges with a soft shadow, no dot grid and smooth motion (still none when your device asks for less motion). The other themes keep the pixel look, and your listening pages, catalog and reports keep theirs.
 
 ### Fixed
 

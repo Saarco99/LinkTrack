@@ -244,6 +244,13 @@ html:has([data-step-bar]) {
     var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
     var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
+/* PixelIcon draws both; the look picks one (domain/app-theme.ts). */
+@utility pixel-icon {
+  display: var(--pixel-icon, block);
+}
+@utility line-icon {
+  display: var(--line-icon, none);
+}
 /* A faint dot grid, like graph paper on an old screen. */
 @utility dot-grid {
   background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
@@ -461,6 +468,8 @@ html:has([data-step-bar]) {
   --box-hover: initial;
   --box-press: initial;
   --button-drop: initial;
+  --pixel-icon: initial;
+  --line-icon: initial;
   --motion-ease: initial;
   --motion-loop: initial;
 }

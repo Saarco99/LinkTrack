@@ -177,6 +177,8 @@ test("Midnight is the smooth look: plain font and round corners, in the app only
   expect(await shownTheme(page)).toEqual({ theme: "midnight", background: background("midnight") });
   await expect(page.locator("h1").first()).not.toHaveCSS("font-family", /GeistPixel/);
   await expect(page.locator(".pixel-box").first()).toHaveCSS("border-top-left-radius", "12px");
+  // Line icons instead of pixel ones: one icon per link is shown.
+  expect(await navIcon(page)).toEqual({ shown: 1, lucide: true });
 
   await page.goto("/settings/appearance");
   await expect(page.getByText("Midnight is the smooth, modern look")).toBeVisible();
@@ -188,6 +190,12 @@ test("Midnight is the smooth look: plain font and round corners, in the app only
   await expect(
     page.getByRole("checkbox", { name: "Pixel font for titles and buttons" }),
   ).toBeChecked();
+
+  // Studio keeps the pixel icons.
+  await setTheme(userId, "studio");
+  await page.goto("/dashboard");
+  expect(await navIcon(page)).toEqual({ shown: 1, lucide: false });
+  await setTheme(userId, "midnight");
 
   // Recipients see the pixel look, square corners and all.
   const { token } = await seedListenLink();
@@ -205,6 +213,24 @@ test("Midnight is the smooth look: plain font and round corners, in the app only
     await recipient.close();
   }
 });
+
+/** The Home link's icons: how many are shown, and whether it is the line (lucide) one. */
+async function navIcon(page: Page) {
+  const shown = page.getByRole("link", { name: "Home" }).first().locator("svg:visible");
+  return {
+    shown: await shown.count(),
+    lucide: (await shown.first().getAttribute("class"))?.includes("lucide") ?? false,
+  };
+}
+
+async function setTheme(userId: string, theme: string) {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(`update "user" set app_theme = $2 where id = $1`, [userId, theme]);
+  } finally {
+    await pool.end();
+  }
+}
 
 /** What a recipient page shows: theme, colours and the heading font. */
 async function lookAt(page: Page, path: string) {
