@@ -67,6 +67,7 @@ import {
   resetMessageTextAction,
   saveFollowUpScheduleAction,
   saveMessageTextAction,
+  sendMessageToSelfAction,
   setDeliverInMorningAction,
 } from "../../actions";
 import { estimateDeliveryTimes } from "@/server/services/delivery-times";
@@ -680,7 +681,10 @@ async function MessageBody({
       recipient.channel === "email" &&
       recipient.body !== null &&
       recipient.state !== "cancelled" ? (
-        <SendToMyself messageId={recipient.messageId} ownAddress={ownAddress} />
+        <SendToMyself
+          action={sendMessageToSelfAction.bind(null, recipient.messageId)}
+          ownAddress={ownAddress}
+        />
       ) : null}
 
       {!readOnly &&

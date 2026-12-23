@@ -12,6 +12,7 @@ import { getCampaign, getCampaignProgress } from "@/server/repositories/campaign
 import { stepsDone } from "@/server/domain/campaign-steps";
 import { campaignDownloadIsUnmarkable } from "@/server/services/marked-downloads";
 import { CopyCampaign } from "../copy-campaign";
+import { copyCampaignAction } from "../actions";
 import { trackLabel } from "../labels";
 import { StepGuardProvider } from "../step-guard";
 import { StepNav } from "../step-nav";
@@ -64,7 +65,11 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
           <SampleBadge />
         ) : (
           <div className="ms-auto">
-            <CopyCampaign campaignId={campaign.id} campaignName={campaign.name} />
+            <CopyCampaign
+              action={copyCampaignAction.bind(null, campaign.id)}
+              campaignId={campaign.id}
+              campaignName={campaign.name}
+            />
           </div>
         )}
       </div>

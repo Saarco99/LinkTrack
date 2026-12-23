@@ -9,17 +9,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useErrorText } from "@/components/use-error-text";
 import { templateLimits } from "@/server/domain/message-templates";
-import { deleteTemplateAction, renameTemplateAction, setDefaultTemplateAction } from "./actions";
+import { renameTemplateAction, setDefaultTemplateAction } from "./actions";
 import { idleRenameTemplateState, type RenameTemplateState } from "./state";
 
 /** One template: its name and subject, with rename, delete and the default switch. */
 export function TemplateRow({
   id,
+  deleteAction,
   name,
   subject,
   isDefault,
 }: {
   id: string;
+  /** deleteTemplateAction bound to the template, on the server (see FormAction). */
+  deleteAction: () => Promise<void>;
   name: string;
   subject: string;
   isDefault: boolean;
@@ -109,7 +112,7 @@ export function TemplateRow({
             >
               {t("rename")}
             </Button>
-            <DeleteTemplate id={id} name={name} isDefault={isDefault} />
+            <DeleteTemplate action={deleteAction} name={name} isDefault={isDefault} />
           </div>
         </div>
       )}
@@ -167,7 +170,15 @@ function DefaultSwitch({ id, name, isDefault }: { id: string; name: string; isDe
   );
 }
 
-function DeleteTemplate({ id, name, isDefault }: { id: string; name: string; isDefault: boolean }) {
+function DeleteTemplate({
+  action,
+  name,
+  isDefault,
+}: {
+  action: () => Promise<void>;
+  name: string;
+  isDefault: boolean;
+}) {
   const t = useTranslations("campaigns.templates");
   return (
     <AlertDialog.Root>
@@ -186,7 +197,7 @@ function DeleteTemplate({ id, name, isDefault }: { id: string; name: string; isD
           <AlertDialog.Description className="text-sm text-muted-foreground">
             {t(isDefault ? "deleteTextDefault" : "deleteText")}
           </AlertDialog.Description>
-          <form action={deleteTemplateAction.bind(null, id)} className="flex justify-end gap-2">
+          <form action={action} className="flex justify-end gap-2">
             <AlertDialog.Close render={<Button variant="outline" />}>
               {t("cancel")}
             </AlertDialog.Close>

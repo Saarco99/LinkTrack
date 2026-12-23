@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Forms sent before a page is ready now get an answer.** A form sent before the page had finished loading, or with JavaScript off, could wait forever with no answer: the legal pages editor, the admin forms that suspend an account, give a plan or answer a ticket, and the artist's Copy campaign and Send this message to myself. They now save and show the page again, or show what went wrong. Save draft and Publish in the legal pages editor are no longer greyed out while it loads.
 - **The "It's out" thank-you waits while the track is not out.** After Not out yet, the thank-you note could still be approved and sent, telling people the track was out while their links showed the private player again. It now can't be approved until you press Release day again, and your changes to it are kept. Messages you had already approved but that had not gone out go back to draft, so you approve them again once the track is out. The same happens when you move the release date ahead.
 
 ## [1.2.0] - 2026-12-23

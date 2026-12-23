@@ -12,6 +12,15 @@ export type FormState =
 export const idleFormState: FormState = { status: "idle" };
 
 /**
+ * A Server Action for useActionState, with any ids already bound. Bind them in
+ * the Server Component that renders the form, never in the Client Component:
+ * React binds again on every render there, and after a form sent before the
+ * page is ready (or without JavaScript) its server render waits for that new
+ * binding forever, so the request never gets an answer.
+ */
+export type FormAction<State = FormState> = (state: State, formData: FormData) => Promise<State>;
+
+/**
  * Reads the named text fields. Values are trimmed and blank ones dropped, so
  * Zod treats them as missing. `values` keeps what was typed, so a form that
  * failed validation can show it again (React resets forms after an action).
