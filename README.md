@@ -63,8 +63,8 @@ You finish a track months before release and want DJs, producers and labels to h
 ### What makes it different
 
 - **Personal, not a newsletter:** from your own address, one at a time, nothing sent until you approve.
-- **Honest numbers:** a play counts only after more than 5 seconds; clicks and skips are never plays.
-- **Private and traceable:** one revocable link per person, downloads off by default, and every download marked so a leak points to one recipient.
+- **Honest numbers:** a play counts only after more than 5 seconds; clicks, skips and store presses are never plays.
+- **Private and traceable:** one revocable link per person, downloads off by default, and every WAV and MP3 download carries a hidden mark that shows whose copy leaked.
 - **Every channel, no bots:** email is sent for you; SoundCloud, Trackstack and Instagram are prepared for you to send by hand.
 - **No trackers, your contacts stay yours:** first-party stats only, an opt-out on every page, no shared DJ pool.
 
@@ -112,11 +112,12 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 - **A page per recipient:** waveform player, feedback and a "Will you play it?" question.
 - **Link controls:** expiry, revoking, play limits, and optional feedback before download.
-- **Downloads:** off by default, tagged for DJ software, and marked to trace a leaked copy.
+- **Downloads:** off by default and tagged for DJ software. WAV and MP3 downloads carry each person's own hidden mark.
+- **Find the leak:** drop a leaked file in to see whose copy it was (it names the copy, not the person).
 - **Lighter streaming:** WAV uploads stream as a 320 kbit/s MP3; downloads stay the original.
 - **EP and album promos:** one link, results for every track.
-- **Artist catalog:** one private page per person with more of your music.
-- **Your own look:** your colours and logo, with a live preview.
+- **Artist catalog (Pro and Max):** one private page per person with more of your music.
+- **Your own look (Pro and Max):** your colours and logo, with a live preview. Everyone can try it.
 
 ### Tracking
 
@@ -137,7 +138,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 ### Plans on linktrack.app
 
-Everything above is on every plan. Paid plans add audio storage and more ways to make your pages your own.
+Everything above is on every plan, except the parts marked Pro and Max. Paid plans also add audio storage.
 
 | | Basic | Pro | Max |
 |---|:---:|:---:|:---:|
@@ -182,7 +183,7 @@ pnpm dev                                        # http://localhost:3000
 pnpm worker:dev                                 # background worker, second terminal
 ```
 
-More docs: [documentation index](docs/README.md), [project context](docs/PROJECT_CONTEXT.md), [ADRs](docs/adr/README.md), [third-party licences](THIRD_PARTY.md).
+More docs: [documentation index](docs/README.md), [project context](docs/PROJECT_CONTEXT.md), [ADRs](docs/adr/README.md), [how linktrack.app is deployed](docs/DEPLOY.md), [third-party licences](THIRD_PARTY.md).
 
 ## Contributing
 
