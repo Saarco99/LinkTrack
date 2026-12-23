@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { getSessionCookie } from "better-auth/cookies";
 import { connection, type NextRequest } from "next/server";
+import { etagMatches } from "@/lib/etag";
 import { logger } from "@/lib/logger";
 import { getAuth } from "@/server/auth/auth";
 import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
     ETag: etag,
     Vary: "Cookie",
   };
-  if (request.headers.get("if-none-match") === etag)
+  if (etagMatches(request.headers.get("if-none-match"), etag))
     return new Response(null, { status: 304, headers });
   return new Response(css, { headers });
 }
