@@ -984,6 +984,7 @@
     "look": "Look",
     "email": "Email",
     "security": "Security",
+    "appearance": "Appearance",
     "plan": "Plan",
     "signOut": "Sign out",
     "settings": "Account",
@@ -1917,6 +1918,68 @@
         "tooLong": "This is too long.",
         "invalidCharacters": "Use plain words on one line, without < or >."
       }
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Choose how LinkTrack looks to you, on every device you sign in on. Your listening pages, catalog and shared reports keep your own look: the people you send music to never see this.",
+    "theme": {
+      "heading": "Theme"
+    },
+    "themes": {
+      "studio": {
+        "name": "Studio",
+        "description": "Warm black with orange and neon purple. The original."
+      },
+      "daylight": {
+        "name": "Daylight",
+        "description": "Light and warm, for bright rooms and daytime."
+      },
+      "midnight": {
+        "name": "Midnight",
+        "description": "Deep blue with cyan and pink."
+      },
+      "contrast": {
+        "name": "High contrast",
+        "description": "Black and white with bright colours, for the clearest text."
+      }
+    },
+    "accent": {
+      "heading": "Accent colour",
+      "hint": "For buttons, links and the played part of a track. Every colour is easy to read in every theme."
+    },
+    "accents": {
+      "theme": "Theme’s own",
+      "orange": "Orange",
+      "pink": "Pink",
+      "purple": "Purple",
+      "blue": "Blue",
+      "teal": "Teal",
+      "gold": "Gold"
+    },
+    "font": {
+      "heading": "Font",
+      "pixel": "Pixel font for titles and buttons",
+      "hint": "Turn it off to use the plain font everywhere. Some people find it easier to read."
+    },
+    "preview": {
+      "heading": "Preview",
+      "label": "Preview of LinkTrack with your choices. It changes as you choose.",
+      "track": "Night Drive",
+      "tagline": "promo in progress..",
+      "stats": "3 plays · 2 listeners",
+      "badge": "New",
+      "replied": "Replied",
+      "link": "Open the report",
+      "send": "Send",
+      "edit": "Edit",
+      "problem": "One email bounced."
+    },
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved. LinkTrack looks like this on every device you sign in on.",
+    "errors": {
+      "invalid": "That choice could not be saved. Pick again, then save."
     }
   },
   "contacts": {
@@ -3773,6 +3836,7 @@
     "look": "dress up the record..",
     "email": "your outbox..",
     "security": "keep the vault locked..",
+    "appearance": "set the mood..",
     "plan": "room and looks..",
     "signIn": "back to the booth..",
     "signUp": "press start..",

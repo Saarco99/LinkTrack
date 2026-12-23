@@ -7,6 +7,7 @@ import {
   type LookColors,
   type LookPalette,
   type LookVariable,
+  type SavedLook,
 } from "./listening-look";
 
 /*
@@ -80,6 +81,23 @@ export const backdropLimits = {
 /** The id changes with every upload, so browsers may keep the file for a year. */
 export function artistBackdropPath(pictureId: string): string {
   return `/artist-background/${pictureId}`;
+}
+
+/**
+ * The picture behind a page, when the look has one and there is a picture to
+ * show: the artist's own, or else the first artwork on the page, blurred.
+ * Every page and preview picks it here, so they all show the same one.
+ */
+export function backdropOf(
+  look: SavedLook | null,
+  artworkSrc: string | null,
+): { src: string; blur: boolean } | null {
+  const backdrop = look?.style.backdrop;
+  if (backdrop?.kind === "picture") {
+    return { src: artistBackdropPath(backdrop.picture.id), blur: false };
+  }
+  if (backdrop?.kind !== "artwork" || artworkSrc === null) return null;
+  return { src: artworkSrc, blur: true };
 }
 
 export function isBackdropSize({ width, height }: { width: number; height: number }): boolean {

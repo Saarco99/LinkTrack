@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Choose how LinkTrack looks.** Settings → Appearance has four themes for the app and the public site: Studio (the look you know, still the default), Daylight (light and warm), Midnight (deep blue with cyan and pink) and High contrast (black and white with bright colours; every text meets WCAG AAA). Pick one of six accent colours, and turn the pixel font for titles and buttons off if the plain font reads easier. A live preview follows every choice, and it is saved for your account, so every device you sign in on looks the same. The theme is there from the first moment a page shows, also with JavaScript off. Every theme with every accent passes WCAG 2.1 AA, checked by a test (`pnpm theme:contrast` prints the ratios). Themes are on every plan. Your listening pages, catalog and shared reports never change: the people you send music to always see your own look, or LinkTrack's.
+
 ### Fixed
 
 - **The catalog editor keeps what you saved on screen.** After you pressed Save catalog, every track's download setting jumped back to "Downloads off" and "Who gets it" lost its choice, although the catalog was saved as you set it. Saving again without looking could then keep settings you thought you had changed. The editor now stays exactly as you left it, also when saving needs Pro.
@@ -15,7 +19,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The It's out thank-you includes people who supported the track on an EP or album.** It only looked at the track's own campaigns, so someone who played the track, answered "Will you play it?" for it or picked it as their favourite on a release got no thank-you. A reply or a rating on a release is about the whole release, so it does not count for one track.
 - **No credit checkbox on an EP or album page.** The page asked to credit the listener "next to this track", but feedback on a release is about the whole release and is never shown in a support list. The checkbox is gone there.
 - **A clear message when a track-only field is in a release message.** Typing a field such as BPM or SoundCloud link into an EP or album message said the contact or track had no value and asked you to fill it in, which you could not. It now says the field is about one track and this campaign sends a release. A track's preset with such a field, used on a release, keeps its words and opens the message step to show what to take out, instead of a blank message.
+- **Each track in the catalog preview looks like it does on the page.** The preview now shows the track's artwork, its BPM, key and genre, its length, the track's own artist name where it differs, and "New" on tracks you add to a catalog people may have seen already. The preview and the page now draw each track with the same parts, so they stay alike.
 - **Forms pressed before the page is ready no longer lose the press.** Sign in, sign up, forgot password, new password, the two-step code, two-step settings, Add to list, Fill from SoundCloud and a message's own text sent a plain request to the page when pressed before it had loaded: nothing happened, and what was typed (a password too) ended up in the address. They now wait for the page and send it then; Add to list posts it to the server. A unit test checks that every form with its own submit handler also has an action.
+- **Studio is easier to see.** In the app, the pixel edges around fields and boxes, the focus ring and the purple labels now stand out enough from the page (WCAG 1.4.11 and 1.4.3). Listening pages keep the same look as before. The in-app previews of a listening page, catalog or report now show exactly what recipients see.
 
 ## [1.3.0] - 2026-12-23
 

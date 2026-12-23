@@ -1,6 +1,7 @@
 import type { Viewport } from "next";
 import { connection } from "next/server";
 import { LookStyle } from "@/components/listen/look-style";
+import { OwnLookPage } from "@/components/listen/own-look-page";
 import { pageColorOf } from "@/server/domain/listening-look";
 import { lookOfCatalogToken } from "@/server/services/listening-look";
 
@@ -20,6 +21,7 @@ export default async function CatalogLayout({ children, params }: LayoutProps<"/
   const { token } = await params;
   return (
     <>
+      <OwnLookPage />
       <LookStyle look={await lookOfCatalogToken(token)} withBackdrop />
       {children}
     </>

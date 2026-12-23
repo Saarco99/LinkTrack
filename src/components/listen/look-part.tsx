@@ -7,6 +7,9 @@ import {
   type HeadingFont,
 } from "@/server/domain/listening-style";
 
+/** Studio underneath, whatever the app's own theme: what recipients see without a look. */
+const SCOPE = "studio-scope look-scope bg-background text-foreground dot-grid";
+
 /**
  * Shows a part of the app in the artist's look, as recipients see it. For app
  * pages only: it uses a style attribute, which recipient pages do not allow
@@ -24,7 +27,7 @@ export function LookPart({
   className?: string;
   children: ReactNode;
 }) {
-  if (!look) return <div className={className}>{children}</div>;
+  if (!look) return <div className={cn(SCOPE, className)}>{children}</div>;
   const { palette, tint } = style?.backdrop
     ? backdropLookOf(look)
     : { palette: lookOf(look).palette, tint: null };
@@ -32,10 +35,7 @@ export function LookPart({
   if (style && style.font !== "pixel") variables["--heading-font"] = headingFontValue(style.font);
   if (tint !== null) variables["--backdrop-tint"] = String(tint);
   return (
-    <div
-      className={cn("look-scope bg-background text-foreground dot-grid", className)}
-      style={variables as CSSProperties}
-    >
+    <div className={cn(SCOPE, className)} style={variables as CSSProperties}>
       {children}
     </div>
   );

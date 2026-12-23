@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   blend,
   contrast,
+  fitChroma,
   isHexColor,
+  isInSrgb,
   lightness,
   luminance,
   nearestShade,
+  oklchToHex,
+  parseOklch,
   withLightness,
   type HexColor,
 } from "./color";
@@ -83,5 +87,60 @@ describe("nearestShade", () => {
 
   it("says so when no shade will do", () => {
     expect(nearestShade("#123456", () => false)).toBeNull();
+  });
+});
+
+describe("parseOklch", () => {
+  it("reads the forms globals.css writes", () => {
+    expect(parseOklch("oklch(0.72 0.19 45)")).toEqual({
+      lightness: 0.72,
+      chroma: 0.19,
+      hue: 45,
+      alpha: 1,
+    });
+    expect(parseOklch("oklch(1 0.01 70 / 16%)")?.alpha).toBeCloseTo(0.16, 5);
+    expect(parseOklch("oklch(1 0 0 / 4.5%)")?.alpha).toBeCloseTo(0.045, 5);
+  });
+
+  it("takes nothing else", () => {
+    for (const value of [
+      "oklch(0.72 0.19)",
+      "oklch(1.2 0 0)",
+      "oklch(0.5 0.1 40 / 120%)",
+      "oklch(0.5 0.1 40);color:red",
+      "rgb(0 0 0)",
+      "var(--primary)",
+      "",
+    ]) {
+      expect(parseOklch(value)).toBeNull();
+    }
+  });
+});
+
+describe("oklchToHex", () => {
+  it("matches sRGB at the ends and for a primary", () => {
+    const solid = (value: string) => {
+      const color = parseOklch(value);
+      if (!color) throw new Error(value);
+      return oklchToHex(color);
+    };
+    expect(solid("oklch(1 0 0)")).toBe("#ffffff");
+    expect(solid("oklch(0 0 0)")).toBe("#000000");
+    expect(solid("oklch(0.628 0.2577 29.23)")).toBe("#ff0000");
+  });
+
+  it("clips what sRGB cannot show, as browsers do", () => {
+    const neon = { lightness: 0.66, chroma: 0.29, hue: 302, alpha: 1 };
+    expect(isInSrgb(neon)).toBe(false);
+    expect(isHexColor(oklchToHex(neon))).toBe(true);
+  });
+});
+
+describe("fitChroma", () => {
+  it("keeps a chroma that fits and lowers one that does not", () => {
+    expect(fitChroma(0.6, 0.05, 45)).toBe(0.05);
+    const fitted = fitChroma(0.5, 0.3, 90);
+    expect(fitted).toBeLessThan(0.3);
+    expect(isInSrgb({ lightness: 0.5, chroma: fitted, hue: 90, alpha: 1 })).toBe(true);
   });
 });

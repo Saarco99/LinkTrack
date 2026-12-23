@@ -14,12 +14,13 @@ import {
 } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
+import { CatalogTrackRow } from "@/components/listen/catalog-track-row";
+import { ListenBackdrop } from "@/components/listen/listen-backdrop";
 import { ReleaseHeading } from "@/components/listen/listen-heading";
 import { ListenSection, ListenShell } from "@/components/listen/listen-layout";
 import { ListenVisit } from "@/components/listen/listen-visit";
 import { LookPart } from "@/components/listen/look-part";
 import { PageWordsProvider } from "@/components/listen/page-words";
-import { WillPlay } from "@/components/listen/will-play";
 import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
 import { TrackArtwork } from "@/components/track-artwork";
 import { Badge } from "@/components/ui/badge";
@@ -39,9 +40,10 @@ import {
   type CatalogWords,
 } from "@/server/domain/catalog";
 import type { SavedLook, ShownLogo } from "@/server/domain/listening-look";
-import { artistBackdropPath } from "@/server/domain/listening-style";
+import { backdropOf } from "@/server/domain/listening-style";
 import type { PageWords } from "@/server/domain/page-words";
 import { moveItem } from "@/server/domain/release-order";
+import { trackLengthSeconds } from "@/server/domain/tracks";
 import type { CatalogCandidate, StoredCatalog } from "@/server/repositories/catalog";
 import { trackLabel } from "../../campaigns/labels";
 import { BUTTON_SIZE, MoveButton, type Direction } from "../releases/release-editor";
@@ -97,6 +99,14 @@ export function CatalogEditor({
   const [chosenLists, setChosenLists] = useState(initial.lists);
   const [tiers, setTiers] = useState(initial.tiers);
   const [words, setWords] = useState<CatalogWords>(initial.words);
+  // "New" on the page means added since the person's last visit, so anyone
+  // who came by before sees a track added now as New. Nobody came by before
+  // the page had a track. Kept as the editor opened, like the page's badges.
+  const [savedIds] = useState(() =>
+    initial.tracks.some((track) => track.onPage)
+      ? new Set(initial.tracks.map((track) => track.trackId))
+      : null,
+  );
   const planNote = useRef<HTMLDivElement>(null);
   const planNeeded = state.status === "error" && state.error === "plan_needed";
   useEffect(() => {
@@ -315,6 +325,7 @@ export function CatalogEditor({
       </form>
       <CatalogPreview
         tracks={tracks}
+        savedIds={savedIds}
         words={words}
         artist={artist}
         look={look}
@@ -574,9 +585,6 @@ function TrackList({
   );
 }
 
-/** On the person's page: archived tracks and tracks with no audio stay out of sight. */
-const onPage = (track: Row) => !track.isArchived && track.hasAudio;
-
 /**
  * The page at phone size, in the look recipients get now: its colours, logo,
  * heading font, background and answer words. Made of the page's own parts
@@ -585,6 +593,7 @@ const onPage = (track: Row) => !track.isArchived && track.hasAudio;
  */
 function CatalogPreview({
   tracks,
+  savedIds,
   words,
   artist,
   look,
@@ -592,6 +601,8 @@ function CatalogPreview({
   pageWords,
 }: {
   tracks: Row[];
+  /** The tracks saved when the editor opened; null when nobody can have visited yet. */
+  savedIds: ReadonlySet<string> | null;
   words: CatalogWords;
   artist: { name: string | null; pictureId: string | null };
   look: SavedLook | null;
@@ -600,8 +611,12 @@ function CatalogPreview({
 }) {
   const t = useTranslations("catalog.editor");
   const tPage = useTranslations("catalog.page");
-  const shown = tracks.filter(onPage);
-  const backdrop = look ? backdropOf(look, shown) : null;
+  const tOutNow = useTranslations("listen.outNow");
+  const shown = tracks.filter((track) => track.onPage);
+  const backdrop = backdropOf(
+    look,
+    shown.find((track) => track.artworkUrl !== null)?.artworkUrl ?? null,
+  );
   const downloads = shown.map((track) =>
     track.out
       ? "off"
@@ -623,17 +638,7 @@ function CatalogPreview({
         }
         className="relative isolate flex min-h-full flex-col"
       >
-        {backdrop ? (
-          <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a same-origin file or the artist's own artwork */}
-            <img
-              src={backdrop.src}
-              alt=""
-              className={cn("size-full object-cover", backdrop.blur && "scale-125 blur-2xl")}
-            />
-            <div className="absolute inset-0 bg-background opacity-(--backdrop-tint)" />
-          </div>
-        ) : null}
+        {backdrop ? <ListenBackdrop {...backdrop} position="absolute" /> : null}
         <div inert className="flex flex-1 flex-col">
           <ListenShell as="div">
             <ListenVisit sessionId="preview">
@@ -666,11 +671,35 @@ function CatalogPreview({
                     className="flex flex-col divide-y divide-border border-t"
                   >
                     {shown.map((track, index) => (
-                      <PreviewTrack
+                      <CatalogTrackRow
                         key={track.trackId}
-                        track={track}
+                        track={{
+                          id: track.trackId,
+                          name: trackLabel(track.title, track.version),
+                          artistDisplay: track.artistDisplay,
+                          status: track.status,
+                          bpm: track.bpm,
+                          musicalKey: track.musicalKey,
+                          genre: track.genre,
+                          lengthSeconds: trackLengthSeconds(
+                            track.durationSeconds,
+                            track.fileDurationMs,
+                          ),
+                          artworkSrc: track.artworkUrl,
+                          isNew: savedIds !== null && !savedIds.has(track.trackId),
+                          willPlay: null,
+                          download: downloads[index] ?? "off",
+                        }}
                         position={index + 1}
-                        download={downloads[index] ?? "off"}
+                        artistName={artist.name}
+                        // As CatalogPlayers: an out track without store buttons keeps its answer.
+                        outNow={
+                          track.out && track.hasStoreLinks ? (
+                            <p className="font-pixel text-sm text-primary">{tOutNow("banner")}</p>
+                          ) : null
+                        }
+                        willPlayAction={keep}
+                        disabled={false}
                       />
                     ))}
                   </ol>
@@ -681,66 +710,5 @@ function CatalogPreview({
         </div>
       </LookPart>
     </div>
-  );
-}
-
-/** The picture behind the page, as /c/[token] picks it. */
-function backdropOf(look: SavedLook, shown: Row[]): { src: string; blur: boolean } | null {
-  const { backdrop } = look.style;
-  if (backdrop.kind === "picture") {
-    return { src: artistBackdropPath(backdrop.picture.id), blur: false };
-  }
-  if (backdrop.kind !== "artwork") return null;
-  const artwork = shown.find((track) => track.artworkUrl !== null)?.artworkUrl;
-  return artwork ? { src: artwork, blur: true } : null;
-}
-
-/** One track as the page shows it (CatalogPlayers), without its player. */
-function PreviewTrack({
-  track,
-  position,
-  download,
-}: {
-  track: Row;
-  position: number;
-  download: ReturnType<typeof catalogDownloadState>;
-}) {
-  const tPage = useTranslations("catalog.page");
-  const tRelease = useTranslations("listen.release");
-  const tOutNow = useTranslations("listen.outNow");
-  const name = trackLabel(track.title, track.version);
-  return (
-    <li className="flex flex-col gap-3 py-4">
-      <div className="flex min-w-0 flex-col">
-        <p className="font-medium break-words">
-          <span className="text-muted-foreground">{position}. </span>
-          {name}
-        </p>
-        <p className="text-sm text-muted-foreground">{tPage(`status.${track.status}`)}</p>
-      </div>
-      {/* As CatalogPlayers: an out track without store buttons keeps its answer. */}
-      {track.out && track.hasStoreLinks ? (
-        <p className="font-pixel text-sm text-primary">{tOutNow("banner")}</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <WillPlay
-              action={keep}
-              initial={null}
-              disabled={false}
-              track={{ id: track.trackId, name }}
-            />
-            {download === "ready" ? (
-              <span className={buttonVariants({ variant: "outline" })}>
-                {tRelease("downloadShort")}
-              </span>
-            ) : null}
-          </div>
-          {download === "needs_answer" ? (
-            <p className="text-sm text-muted-foreground">{tPage("answerFirst")}</p>
-          ) : null}
-        </>
-      )}
-    </li>
   );
 }

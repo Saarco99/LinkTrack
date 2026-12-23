@@ -719,6 +719,51 @@ test("a track with no file to download says so, and neither the preview nor the 
   await recipient.close();
 });
 
+const ARTWORK = "https://artwork.example.com/harbour-lights.png";
+// One teal pixel, so the artwork loads without reaching the internet.
+const PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgKM8GAAFdAOP+AFCZAAAAAElFTkSuQmCC",
+  "base64",
+);
+
+test("the preview shows each track as the page does: artwork, details, length, and New for a track added since the last save", async ({
+  page,
+}) => {
+  const { workspaceId, harbourLights } = await newArtist(page);
+  await givePro(workspaceId);
+  await query(
+    `update track set artwork_url = $2, bpm = 124, musical_key = '8A', genre = 'House'
+     where id = $1`,
+    [harbourLights, ARTWORK],
+  );
+  await page.route(ARTWORK, (route) =>
+    route.fulfill({ contentType: "image/png", body: PIXEL_PNG }),
+  );
+  await page.goto("/tracks/catalog");
+  await page.getByLabel("Add a track").selectOption({ label: "Night Drive" });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Save catalog" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+
+  // Anyone who came by before sees a track added now as New.
+  await page.reload();
+  await page.getByLabel("Add a track").selectOption({ label: "Harbour Lights" });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const rows = editorPreview(page)
+    .getByRole("list", { name: "Tracks for you" })
+    .getByRole("listitem");
+  const harbour = rows.filter({ hasText: "Harbour Lights" });
+  await expect(harbour.locator(`img[src="${ARTWORK}"]`)).toBeVisible();
+  await expect(harbour.getByText("New", { exact: true })).toBeVisible();
+  await expect(harbour.getByText("Unreleased · 124 BPM · 8A · House")).toBeVisible();
+  await expect(harbour.getByText("5:00", { exact: true })).toBeVisible();
+  const night = rows.filter({ hasText: "Night Drive" });
+  await expect(night.getByText("Unreleased", { exact: true })).toBeVisible();
+  await expect(night.getByText("New", { exact: true })).toHaveCount(0);
+  await harbour.scrollIntoViewIfNeeded();
+  await shot(page, "catalog-preview-rows");
+});
+
 test("a site admin's own catalog follows their plan like anyone's", async ({ page }) => {
   const { workspaceId, userId } = await newArtist(page);
   await setPlatformAccess(userId, { admin: true, twoFactor: true, ...second });

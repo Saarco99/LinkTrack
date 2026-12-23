@@ -50,7 +50,8 @@ async function Preview({ params }: Pick<PageProps<"/tracks/[trackId]/report">, "
         <p className="font-pixel text-xl text-success">{t("title")}</p>
         <p className="text-sm text-muted-foreground">{t("description")}</p>
       </div>
-      <LookPart look={look} className={look ? "max-w-2xl p-6" : "max-w-2xl"}>
+      {/* As recipients see it: in the artist's look, or Studio, whatever the app's theme. */}
+      <LookPart look={look} className="max-w-2xl p-6">
         <TrackReportView report={report} asOf={new Date()} logo={shownLogoOf(look)} />
       </LookPart>
     </>
