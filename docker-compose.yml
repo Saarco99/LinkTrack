@@ -1,6 +1,7 @@
-# Self-hosted LinkTrack: Postgres, a one-off migration run, the web app and the
-# background worker. Configure it with a .env file next to this one (see
-# .env.example), then run: docker compose up -d
+# The LinkTrack stack (docs/DEPLOY.md): Postgres, a one-off migration run,
+# the web app and the background worker. Configure it with a .env file next
+# to this one (see .env.example), then run: docker compose up -d
+# linktrack.app adds deploy/docker-compose.server.yml for HTTPS (Caddy).
 name: linktrack
 
 x-app-env: &app-env
