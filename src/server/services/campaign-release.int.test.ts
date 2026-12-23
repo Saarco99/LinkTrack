@@ -290,7 +290,7 @@ describe("a campaign on a release", () => {
     if (!preset.ok) throw new Error(preset.error);
     const drafted = await draftCampaignFromPreset(workspaceId, preset.id, { releaseId }, userId);
     if (!drafted.ok) throw new Error(drafted.error);
-    expect(drafted.added).toBe(1);
+    expect(drafted).toMatchObject({ added: 1, messageRefused: false });
     expect(await getCampaign(workspaceId, drafted.campaignId)).toMatchObject({
       name: "Harbour Lights EP: Techno DJs",
       releaseId,
@@ -303,6 +303,42 @@ describe("a campaign on a release", () => {
     expect(
       await draftCampaignFromPreset(workspaceId, preset.id, { releaseId: foreignRelease }, userId),
     ).toEqual({ ok: false, error: "not_found" });
+  });
+
+  it("keeps a track preset's words on a release, for the message step to show what to change", async () => {
+    const { workspaceId, userId, accountId, releaseId } = await setup();
+    const words = {
+      subject: "{{first_name}}, {{track}} at {{bpm}} BPM",
+      body: "Hi {{first_name}},\n\n{{track}} in {{key}}\n{{listen_link}}",
+    };
+    const preset = await savePreset(workspaceId, null, {
+      name: "Techno DJs",
+      listName: "techno djs",
+      channelAccountId: accountId,
+      ...words,
+      linkExpiryDays: 14,
+      allowDownload: false,
+      autoDraftOnNewTrack: false,
+    });
+    if (!preset.ok) throw new Error(preset.error);
+    const drafted = await draftCampaignFromPreset(workspaceId, preset.id, { releaseId }, userId);
+    if (!drafted.ok) throw new Error(drafted.error);
+    expect(drafted).toMatchObject({ added: 1, messageRefused: true });
+    expect(await getCampaign(workspaceId, drafted.campaignId)).toMatchObject({
+      subjectTemplate: words.subject,
+      bodyTemplate: words.body,
+    });
+    // No draft is made from words that do not pass, so nothing can be approved.
+    const [recipient] = await listCampaignRecipients(workspaceId, drafted.campaignId);
+    expect(recipient).toMatchObject({ subject: null, body: null });
+    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toMatchObject({
+      error: "invalid_template",
+      subjectIssues: [{ code: "track_field_in_release", field: "bpm" }],
+      bodyIssues: [{ code: "track_field_in_release", field: "key" }],
+    });
+    expect(await approveMessages(workspaceId, drafted.campaignId, null, userId)).toEqual({
+      approved: 0,
+    });
   });
 
   it("shows in Sent under its title, with its own filter next to the tracks", async () => {
