@@ -204,6 +204,32 @@ export async function clearReleaseDay(
 }
 
 /**
+ * When the track came out (null: not out), read with a share lock held to
+ * the end of the transaction. "locked" when `skipLocked` is set and the
+ * track is being changed right now.
+ *
+ * Lock order for a release thank-you: the track row first, then its
+ * messages. Not out yet (clearReleaseDay, then holdThanksForRelease), an
+ * approval (mayApproveNow in campaigns.ts) and the copy step all take them
+ * in this order, so they take turns and can't deadlock. The send job
+ * already holds the message when it gets here, so it never waits for the
+ * track: it skips and tries again later.
+ */
+export async function lockTrackRelease(
+  tx: Executor,
+  workspaceId: string,
+  trackId: string,
+  options: { skipLocked?: boolean } = {},
+): Promise<{ releasedAt: Date | null } | "locked"> {
+  const [row] = await tx
+    .select({ releasedAt: track.releasedAt })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
+    .for("share", options.skipLocked ? { skipLocked: true } : {});
+  return row ?? (options.skipLocked ? "locked" : { releasedAt: null });
+}
+
+/**
  * Moves the track's thank-you messages that have not gone out back to draft,
  * their text kept, because the track is no longer out: each needs a new
  * approval once it is. An assisted message the artist already copied stays,

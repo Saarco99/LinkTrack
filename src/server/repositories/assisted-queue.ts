@@ -31,6 +31,7 @@ import {
 import { followUpStillWanted } from "./follow-ups";
 import { storeListenToken } from "./listen-links";
 import { applyMessageTransition, type Executor } from "./messages";
+import { lockTrackRelease } from "./release-day";
 import { ensureListenLink, markContacted } from "./sending";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
@@ -263,6 +264,23 @@ async function suppressIfNotContactable(
   return contactability.reason === "not_found" ? "not_found" : contactability.reason;
 }
 
+/** The track of a release thank-you message; null for any other message. */
+async function thanksTrackOf(executor: Executor, workspaceId: string, messageId: string) {
+  const [row] = await executor
+    .select({ trackId: campaign.trackId })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .innerJoin(campaign, campaignOfRecipient)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.id, messageId),
+        eq(campaign.releaseThanks, true),
+      ),
+    );
+  return row?.trackId ?? null;
+}
+
 /** The artist copied the message: a listening token was issued for it. */
 async function wasCopied(executor: Executor, workspaceId: string, messageId: string) {
   const [token] = await executor
@@ -287,6 +305,9 @@ export async function issueAssistedCopy(
   now: Date = new Date(),
 ): Promise<AssistedCopyGrant> {
   return db().transaction(async (tx) => {
+    // A thank-you's track is locked before the message (lock order in release-day.ts).
+    const thanksTrackId = await thanksTrackOf(tx, workspaceId, messageId);
+    if (thanksTrackId !== null) await lockTrackRelease(tx, workspaceId, thanksTrackId);
     const locked = await lockWaiting(tx, workspaceId, messageId);
     if (!locked.ok) return locked;
     const { row } = locked;

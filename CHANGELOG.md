@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Not out yet and a copy or send at the same moment now take turns.** If you pressed Not out yet at almost the same moment as you copied a thank-you, a message you had just copied could go back to draft, so it could no longer be marked as sent. And a thank-you email the worker picked up at that moment could still go out after the track was private again. Copying and sending a thank-you now wait for Not out yet to finish, then follow it.
+
 - **The "It's out" thank-you waits while the track is not out.** After Not out yet, the thank-you note could still be approved and sent, telling people the track was out while their links showed the private player again. It now can't be approved until you press Release day again, and your changes to it are kept. Messages you had already approved but that had not gone out go back to draft, so you approve them again once the track is out. The same happens when you move the release date ahead.
 
 ## [1.2.0] - 2026-12-23

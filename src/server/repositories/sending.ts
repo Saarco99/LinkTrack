@@ -24,7 +24,6 @@ import {
   contact,
   listenLink,
   message,
-  track,
   workspace,
 } from "@/server/db/schema";
 import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain/pacing";
@@ -33,10 +32,10 @@ import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sendin
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { findNotContactable } from "@/server/services/suppression";
 import { addressBounced, recordBounce } from "./bounces";
-import { trackOfCampaign } from "./campaign-subject";
 import { followUpStillWanted } from "./follow-ups";
 import { isWorkspaceSuspended, workspaceSuspendedCondition } from "./platform-access";
 import { storeListenToken } from "./listen-links";
+import { lockTrackRelease } from "./release-day";
 import { applyMessageTransition, type Executor } from "./messages";
 
 export interface AccountWithWork {
@@ -162,7 +161,7 @@ export async function claimNextEmail(
         emailButtons: workspace.emailButtons,
         addressBounced: addressBounced(),
         releaseThanks: campaign.releaseThanks,
-        trackReleasedAt: track.releasedAt,
+        trackId: campaign.trackId,
       })
       .from(message)
       .innerJoin(
@@ -180,7 +179,6 @@ export async function claimNextEmail(
         ),
       )
       .innerJoin(workspace, eq(workspace.id, message.workspaceId))
-      .leftJoin(track, trackOfCampaign)
       .leftJoin(
         contact,
         and(
@@ -203,6 +201,15 @@ export async function claimNextEmail(
       .limit(1)
       .for("update", { of: message, skipLocked: true });
     if (!next) return { kind: "idle" };
+    // A thank-you reads its track under a share lock (lock order in
+    // release-day.ts). This step already holds the message, so it never
+    // waits on the track: while Not out yet is changing it, try again later.
+    let trackReleasedAt: Date | null = null;
+    if (next.releaseThanks && next.trackId !== null) {
+      const subject = await lockTrackRelease(tx, workspaceId, next.trackId, { skipLocked: true });
+      if (subject === "locked") return { kind: "busy" };
+      trackReleasedAt = subject.releasedAt;
+    }
 
     const settings = {
       dailyCap: account.dailyCap,
@@ -248,7 +255,7 @@ export async function claimNextEmail(
     }
     // "It's out" approved in a race with Not out yet: the track is private
     // again, so the message goes back to draft for a new approval.
-    if (!thanksMayGo(next)) {
+    if (!thanksMayGo({ releaseThanks: next.releaseThanks, trackReleasedAt })) {
       await applyMessageTransition(tx, {
         workspaceId,
         messageId: next.id,
