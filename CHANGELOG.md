@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **How marked downloads work, on one page.** `docs/marked-downloads.md` explains how each download gets its own mark and how Find the leak traces a leaked file, with flow diagrams, the limits, the privacy rules, how to test it and a map of the code.
+
 ## [1.2.1] - 2026-12-23
 
 ### Fixed
