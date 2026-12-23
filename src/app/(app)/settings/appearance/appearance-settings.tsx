@@ -176,7 +176,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
 }
 
 /** A choice that gets focus scrolls clear of the preview held at the bottom of the screen. */
-const CLEAR_OF_PREVIEW = "max-lg:scroll-mb-[26rem]";
+const CLEAR_OF_PREVIEW = "max-lg:scroll-mb-[calc(26rem+var(--dock-space))]";
 
 const styleOf = (appearance: Appearance) => appearanceVariables(appearance) as CSSProperties;
 
