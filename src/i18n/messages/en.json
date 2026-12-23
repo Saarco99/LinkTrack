@@ -4648,6 +4648,7 @@
       "title": "Catalog",
       "description": "One private page per person with more of your music. They can listen, say if they'd play each track, and download the ones you allow.",
       "tryItOut": "Set up your catalog and see the preview here. Saving it needs {plan}.",
+      "keptWithoutPlan": "Your catalog is kept, but nobody can open it until you have {plan} again. Saving changes needs {plan} too.",
       "tracks": {
         "heading": "Tracks ({count}/{max})",
         "none": "No tracks yet. Add the tracks you want people to hear.",
@@ -4656,6 +4657,7 @@
         "add": "Add",
         "noAudio": "{title} (no audio yet)",
         "noAudioHint": "A track needs audio before it can go in. Add a file or a link on the track's page.",
+        "noDownloadFile": "There's no file to download yet. Upload the audio file or add a download link on the track's page.",
         "noneLeft": "All your tracks are in the catalog.",
         "full": "The catalog is full.",
         "archived": "Archived",
@@ -4693,10 +4695,15 @@
       },
       "words": {
         "heading": "Page words",
-        "hint": "Leave a field empty to keep the default. The answer buttons use your words from Look.",
+        "hint": "Leave a field empty to keep the default.",
         "pageHeading": "Page heading",
         "section": "Section heading",
         "emailLine": "Line before the link in messages"
+      },
+      "look": {
+        "heading": "Look",
+        "hint": "The colours, logo, heading font, background and the words on the answer buttons come from Look, the same as on your listening pages.",
+        "link": "Change the look"
       },
       "preview": {
         "label": "Preview of your catalog page",
