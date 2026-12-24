@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addressesByLink,
+  addressesForCatalog,
   contactSuppressionIdentifiers,
   deliveredIdentifier,
   deliveredIdentifiers,
@@ -151,5 +152,26 @@ describe("addressesByLink", () => {
 
   it("gives nothing when nothing was delivered", () => {
     expect(addressesByLink([], [email])).toEqual([]);
+  });
+});
+
+describe("addressesForCatalog", () => {
+  const current = { channel: "email", value: "dj@example.com" } as const;
+  const former = { channel: "email", value: "former@example.com" } as const;
+  const delivered = [
+    { listenLinkId: "a", identifier: former },
+    { listenLinkId: "b", identifier: current },
+    { listenLinkId: "c", identifier: current },
+  ];
+
+  it("gives the one catalog link every delivered address once", () => {
+    expect(addressesForCatalog(delivered, "hash")).toEqual([
+      { catalogTokenHash: "hash", identifier: former },
+      { catalogTokenHash: "hash", identifier: current },
+    ]);
+  });
+
+  it("gives nothing when nobody has a catalog address", () => {
+    expect(addressesForCatalog(delivered, null)).toEqual([]);
   });
 });

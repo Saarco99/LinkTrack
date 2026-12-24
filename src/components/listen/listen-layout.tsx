@@ -23,15 +23,24 @@ export function ListenShell({
 
 /**
  * The one answer for malformed, unknown, expired and revoked links, so they
- * cannot be told apart (CLAUDE.md §10).
+ * cannot be told apart (CLAUDE.md §10). With `optOutHref` it offers the
+ * opt-out, to all of them alike.
  */
-export function LinkUnavailable() {
+export function LinkUnavailable({ optOutHref }: { optOutHref?: string }) {
   const t = useTranslations("listen.unavailable");
+  const tNotice = useTranslations("listen.notice");
   return (
     <ListenShell>
       <div className="flex flex-col gap-3">
         <h1 className="font-pixel text-4xl">{t("title")}</h1>
         <p className="text-muted-foreground">{t("description")}</p>
+        {optOutHref ? (
+          <p className="text-xs text-muted-foreground">
+            <a href={optOutHref} className="underline underline-offset-4 hover:text-foreground">
+              {tNotice("optOut")}
+            </a>
+          </p>
+        ) : null}
       </div>
     </ListenShell>
   );

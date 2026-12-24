@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { stableIndex } from "@/server/crypto/blind-index";
 import { decrypt, encrypt } from "@/server/crypto/encryption";
 import type { Keyring } from "@/server/crypto/keyring";
@@ -16,6 +16,8 @@ import type { SuppressionSource } from "./suppression";
  * their address is gone. For them alone a one-way code of the address waits
  * with the link. Nothing reads it until the link is used to opt out; then it
  * moves to the opt-out list, where it blocks the address like any other entry.
+ * The same goes for their catalog page, whose link is deleted with the contact:
+ * the hash of its token waits with the code, and opens nothing but the opt-out.
  *
  * The code cannot be computed again under a new ENCRYPTION_KEY, because the
  * address is unknown. So it is keyed with a random key of the workspace, and
@@ -52,11 +54,16 @@ export async function erasedAddressCoder(
   return key && ((identifier) => codeOf(key, workspaceId, identifier));
 }
 
+/** An address, and the link in a message to it that its opt-out can come from. */
+export type KeptAddress = { identifier: SuppressionIdentifier } & (
+  { listenLinkId: string } | { catalogTokenHash: string }
+);
+
 /** Stores the codes with their links, inside the erasure's own transaction. */
 export async function keepErasedAddresses(
   tx: Writer,
   workspaceId: string,
-  kept: readonly { listenLinkId: string; identifier: SuppressionIdentifier }[],
+  kept: readonly KeptAddress[],
   ring: Keyring,
 ): Promise<void> {
   if (kept.length === 0) return;
@@ -72,9 +79,9 @@ export async function keepErasedAddresses(
   await tx
     .insert(erasedAddress)
     .values(
-      kept.map(({ listenLinkId, identifier }) => ({
+      kept.map(({ identifier, ...link }) => ({
         workspaceId,
-        listenLinkId,
+        ...link,
         channel: identifier.channel,
         valueHmac: codeOf(key, workspaceId, identifier),
       })),
@@ -137,15 +144,34 @@ export async function dropErasedAddresses(
 }
 
 /**
- * The opt-out itself: moves the codes kept for this recipient's link to the
- * opt-out list, and drops the same codes kept for other links, which have
- * nothing left to do. Returns the channels now blocked; none when nothing was
- * kept, or it was moved before.
+ * What is left of a deleted catalog link, while it has codes. Any workspace:
+ * the token is the only key a visitor has.
+ */
+export async function findErasedCatalogLink(
+  reader: Reader,
+  tokenHash: string,
+): Promise<{ workspaceId: string; tokenHash: string | null } | null> {
+  const [row] = await reader
+    .select({
+      workspaceId: erasedAddress.workspaceId,
+      tokenHash: erasedAddress.catalogTokenHash,
+    })
+    .from(erasedAddress)
+    .where(eq(erasedAddress.catalogTokenHash, tokenHash))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * The opt-out itself: moves the codes kept for this recipient's link, or for
+ * this catalog link, to the opt-out list, and drops the same codes kept for
+ * other links, which have nothing left to do. Returns the channels now
+ * blocked; none when nothing was kept, or it was moved before.
  */
 export async function suppressErasedAddresses(
   tx: Writer,
   workspaceId: string,
-  campaignRecipientId: string,
+  link: { campaignRecipientId: string } | { catalogTokenHash: string },
   source: SuppressionSource,
 ): Promise<SuppressionChannel[]> {
   // Also takes turns with an opt-out from another link of the same person.
@@ -153,17 +179,23 @@ export async function suppressErasedAddresses(
   const kept = await tx
     .select({ channel: erasedAddress.channel, valueHmac: erasedAddress.valueHmac })
     .from(erasedAddress)
-    .innerJoin(
-      listenLink,
-      and(
-        eq(listenLink.workspaceId, erasedAddress.workspaceId),
-        eq(listenLink.id, erasedAddress.listenLinkId),
-      ),
-    )
     .where(
       and(
         eq(erasedAddress.workspaceId, workspaceId),
-        eq(listenLink.campaignRecipientId, campaignRecipientId),
+        "catalogTokenHash" in link
+          ? eq(erasedAddress.catalogTokenHash, link.catalogTokenHash)
+          : inArray(
+              erasedAddress.listenLinkId,
+              tx
+                .select({ id: listenLink.id })
+                .from(listenLink)
+                .where(
+                  and(
+                    eq(listenLink.workspaceId, workspaceId),
+                    eq(listenLink.campaignRecipientId, link.campaignRecipientId),
+                  ),
+                ),
+            ),
       ),
     );
   if (kept.length === 0) return [];

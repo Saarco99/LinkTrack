@@ -23,7 +23,6 @@ import {
   isUniqueToContact,
   suppressionIndexInput,
   uniqueIdentifiers,
-  type DeliveredAddress,
   type SuppressionIdentifier,
 } from "@/server/domain/suppression";
 import {
@@ -31,6 +30,7 @@ import {
   erasedAddressCoder,
   keepErasedAddresses,
   suppressErasedAddresses,
+  type KeptAddress,
 } from "./erased-addresses";
 
 /*
@@ -488,7 +488,8 @@ async function suppressFor(
 async function auditOptOut(
   writer: Writer,
   workspaceId: string,
-  subject: OptOutSubject,
+  // A deleted catalog link has no id left to name.
+  subject: OptOutSubject | { entity: "catalog_link"; id: null },
   input: { source: SuppressionSource; actor: OptOutActor },
   added: readonly SuppressionChannel[],
 ): Promise<void> {
@@ -505,13 +506,14 @@ async function auditOptOut(
 
 /**
  * Keeps what someone needs to opt out after their contact is erased: one-way
- * codes of the addresses their messages went to (`addressesByLink`), without
- * those that are on the list already. Called by the erasure, in its transaction.
+ * codes of the addresses their messages went to (`addressesByLink`,
+ * `addressesForCatalog`), without those that are on the list already. Called
+ * by the erasure, in its transaction.
  */
 export async function keepOptOutAfterErasure(
   tx: SuppressionWriter,
   workspaceId: string,
-  addresses: readonly DeliveredAddress[],
+  addresses: readonly KeptAddress[],
   { ring = keyring() }: SuppressionOptions = {},
 ): Promise<void> {
   const index = await identifierIndexer(tx, workspaceId, ring);
@@ -630,7 +632,12 @@ export async function recordRecipientOptOut(
       : { entity: "campaign_recipient", id: campaignRecipientId };
     // Erasure clears the delivered addresses too, and leaves only their codes.
     if (target.contact === null && delivered.length === 0) {
-      const channels = await suppressErasedAddresses(tx, workspaceId, campaignRecipientId, source);
+      const channels = await suppressErasedAddresses(
+        tx,
+        workspaceId,
+        { campaignRecipientId },
+        source,
+      );
       if (channels.length === 0) return { ok: false, error: "contact_erased" };
       await auditOptOut(tx, workspaceId, subject, input, channels);
       return { ok: true, added: channels.length };
@@ -646,6 +653,27 @@ export async function recordRecipientOptOut(
       input,
       ring,
     );
+  });
+}
+
+/**
+ * An opt-out from the catalog page of a contact who was erased, by the hash of
+ * its token. Does nothing when no code was kept for it, or it was used before.
+ */
+export async function recordErasedCatalogOptOut(
+  workspaceId: string,
+  catalogTokenHash: string,
+): Promise<void> {
+  await db().transaction(async (tx) => {
+    const input = { source: "listening_page", actor: { kind: "recipient" } } as const;
+    const channels = await suppressErasedAddresses(
+      tx,
+      workspaceId,
+      { catalogTokenHash },
+      input.source,
+    );
+    if (channels.length === 0) return;
+    await auditOptOut(tx, workspaceId, { entity: "catalog_link", id: null }, input, channels);
   });
 }
 

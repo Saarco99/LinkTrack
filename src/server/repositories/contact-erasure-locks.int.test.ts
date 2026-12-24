@@ -8,20 +8,25 @@ import {
   createUser,
   newIdentifiers,
 } from "@tests/integration/opt-out-fixtures";
+import { encrypt } from "@/server/crypto/encryption";
+import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
   campaign,
   campaignRecipient,
+  catalogLink,
   channelAccount,
   contact,
   erasedAddress,
   listenLink,
   listenLinkToken,
   message,
+  suppression,
   type DeliveryChannel,
 } from "@/server/db/schema";
 import type { MessageState } from "@/server/domain/message-state";
 import { mergeContacts } from "@/server/services/contact-merge";
+import { optOutByCatalogToken } from "@/server/services/opt-out";
 import { markAssistedSent } from "./assisted-queue";
 import {
   removeRecipient,
@@ -233,6 +238,23 @@ describe("erasing a contact at the same moment as", () => {
     await expectErased(at);
     // The code refers to the link that the open had locked.
     expect(await db().$count(erasedAddress, eq(erasedAddress.listenLinkId, link.id))).toBe(1);
+  });
+
+  it("their opt-out on the catalog page", async () => {
+    const at = await setup("sent");
+    const { token, hash } = generateListenToken();
+    await db()
+      .insert(catalogLink)
+      .values({
+        workspaceId: at.workspaceId,
+        contactId: at.contactId,
+        tokenHash: hash,
+        tokenEncrypted: encrypt("catalog-token", token),
+      });
+    // The opt-out has found the link and waits for the contact, which goes away.
+    await overlap(holdContact(at), erase(at), () => optOutByCatalogToken(token));
+    await expectErased(at);
+    expect(await db().$count(suppression, eq(suppression.workspaceId, at.workspaceId))).toBe(1);
   });
 
   it("a merge that brings them a message being delivered", async () => {

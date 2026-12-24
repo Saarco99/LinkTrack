@@ -400,6 +400,13 @@
       "when": 1798106019532,
       "tag": "0056_erased_address",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798117503147,
+      "tag": "0057_erased_catalog_opt_out",
+      "breakpoints": true
     }
   ]
 }
