@@ -1843,8 +1843,11 @@
   "look": {
     "title": "Your look",
     "description": "Choose the colours, logo, heading font, background and words for your listening pages. The preview shows what people see when they open your link.",
-    "tryItOut": "Try any look here. Your listeners see it on {plan}.",
-    "keptForLater": "Your look and words are saved, but your listening pages use the LinkTrack look and words now. They come back when you are on {plan} again.",
+    "needsPlan": {
+      "title": "Changing your look needs {pro} or {max}",
+      "tryIt": "You can try everything here for free. To save it and show it to your listeners, you need {pro} or {max}.",
+      "kept": "What you saved is kept, but your listening pages use the LinkTrack look and words now. Yours come back when you are on {pro} or {max} again."
+    },
     "preview": {
       "heading": "Preview",
       "label": "Preview of your listening page. It changes as you choose.",
@@ -1911,8 +1914,8 @@
       "done": "Your listening pages use the LinkTrack look again."
     },
     "plan": {
-      "title": "Available on {plan}",
-      "body": "Your own look, font, background and words come with {plan}. Nothing was saved, and your listening pages stay as they are.",
+      "title": "Available on {pro} and {max}",
+      "body": "Your own look, font, background and words come with {pro} and {max}. Nothing was saved, and your listening pages stay as they are.",
       "link": "See the plans"
     },
     "errors": {
