@@ -76,6 +76,9 @@ export function plainHeaderFormat(header: Buffer): PcmFormat | null {
     : null;
 }
 
+/** How many bytes of sound that header announces. */
+export const plainHeaderSoundBytes = (header: Buffer): number => header.readUInt32LE(40);
+
 /** The header in front of `bytes` of sound. */
 export function plainHeader(bytes: number, format: PcmFormat): Buffer {
   const header = Buffer.alloc(PLAIN_HEADER_BYTES);

@@ -1,41 +1,16 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { Pool } from "pg";
 import { audioLimits } from "@/server/domain/audio";
-import { E2E_DATABASE_URL, E2E_UPLOADS_DIR } from "./config";
 import { pulseWav } from "./support/audio";
+import { query } from "./support/campaign-message";
 import { seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
   "needs the suite's own server: the spec stores a stream copy where that server reads files",
 );
-
-async function query<T extends object>(text: string, values: unknown[]): Promise<T[]> {
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
-  try {
-    return (await pool.query<T>(text, values)).rows;
-  } finally {
-    await pool.end();
-  }
-}
-
-/**
- * What the worker does once LAME has made the copy (the suite runs no worker):
- * the file next to the upload, and its key on the row.
- */
-async function storeStreamCopy(workspaceId: string, trackId: string, copy: Buffer) {
-  const key = `${workspaceId}/${randomUUID()}.mp3`;
-  await mkdir(path.join(E2E_UPLOADS_DIR, workspaceId), { recursive: true });
-  await writeFile(path.join(E2E_UPLOADS_DIR, key), copy);
-  await query(
-    "update track_audio set stream_key = $1, stream_size_bytes = $2 where track_id = $3",
-    [key, copy.length, trackId],
-  );
-}
 
 /** The address the player asks for once someone presses play. */
 async function playedAddress(page: Page): Promise<string> {

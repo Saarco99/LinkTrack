@@ -3,6 +3,8 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { createTrack, createWorkspace } from "../../../tests/integration/fixtures";
 import { audioLimits } from "@/server/domain/audio";
+import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
+import { noiseWav } from "@tests/marks/generated-sound";
 import { getTrackAudio, listTrackAudio, saveWaveform } from "@/server/repositories/track-audio";
 import { audioResponse, removeTrackAudio, storageUsage, uploadTrackAudio } from "./track-audio";
 
@@ -104,6 +106,53 @@ describe("uploadTrackAudio", () => {
     // Nothing was kept, not even a partial file.
     expect(await filesOf(workspaceId)).toEqual([]);
     expect(await getTrackAudio(workspaceId, trackId)).toBeNull();
+  });
+
+  it("knows a file by what is in it, not by its name", async () => {
+    const workspaceId = await createWorkspace();
+    const trackId = await createTrack(workspaceId);
+    const master = noiseWav(1);
+    for (const [bytes, contentType] of [
+      [flacFrom(master), "audio/flac"],
+      [aiffFrom(master), "audio/aiff"],
+      [aiffFrom(master, { compression: "sowt" }), "audio/aiff"],
+    ] as const) {
+      const result = await uploadTrackAudio(workspaceId, trackId, {
+        fileName: "night.wav",
+        body: bodyOf(bytes),
+      });
+      expect(result.ok).toBe(true);
+      const stored = await getTrackAudio(workspaceId, trackId);
+      expect(stored).toMatchObject({ contentType, sizeBytes: bytes.length });
+      const whole = await audioResponse(stored!, null);
+      expect(whole.headers.get("content-type")).toBe(contentType);
+      expect(Buffer.from(await whole.arrayBuffer()).equals(bytes)).toBe(true);
+      // The one before it is gone.
+      expect(await filesOf(workspaceId)).toHaveLength(1);
+      expect(await storageUsage(workspaceId)).toMatchObject({ usedBytes: bytes.length });
+    }
+  });
+
+  it("refuses damaged files and kinds nobody can hear, and keeps the file there was", async () => {
+    const workspaceId = await createWorkspace();
+    const trackId = await createTrack(workspaceId);
+    const master = noiseWav(1);
+    await uploadTrackAudio(workspaceId, trackId, { fileName: "a.wav", body: bodyOf(wavBytes()) });
+    const kept = await getTrackAudio(workspaceId, trackId);
+    for (const [bytes, error] of [
+      [flacFrom(master).subarray(0, 60_000), "damaged"],
+      [aiffFrom(master).subarray(0, 60_000), "damaged"],
+      [Buffer.from("fLaC and nothing more"), "damaged"],
+      [aiffFrom(master, { compression: "ima4" }), "unsupported"],
+      [aiffFrom(master, { channels: 6 }), "unsupported"],
+      [flacFrom(master, { frames: 44_100 * 60 * 60 * 3 }), "too_long"],
+    ] as const) {
+      expect(
+        await uploadTrackAudio(workspaceId, trackId, { fileName: "b.flac", body: bodyOf(bytes) }),
+      ).toEqual({ ok: false, error });
+      expect(await filesOf(workspaceId)).toHaveLength(1);
+    }
+    expect(await getTrackAudio(workspaceId, trackId)).toEqual(kept);
   });
 
   it("keeps each workspace within its storage limit", async () => {

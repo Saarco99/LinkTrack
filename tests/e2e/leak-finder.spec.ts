@@ -208,7 +208,7 @@ test("a file that is not audio is refused with a way forward", async ({ page }) 
   await signInAsNewMember(page, { ownWorkspace: true });
   await openLeaks(page);
   await dropFile(page, "notes.wav", Buffer.from("These are my notes, not a song."));
-  await expect(page.getByText(/This file is not a WAV, MP3, FLAC or OGG\./)).toBeVisible();
+  await expect(page.getByText(/This file is not a WAV, MP3, FLAC, AIFF or OGG\./)).toBeVisible();
 });
 
 test("when a copy cannot be made, the recipient is asked to try again and gets no file", async ({

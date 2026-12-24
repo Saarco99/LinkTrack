@@ -2,12 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { PreparingRefresh } from "@/components/audio/preparing-refresh";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { Button } from "@/components/ui/button";
 import { bestMomentInside } from "@/lib/best-moment";
 import { SOUNDCLOUD_WIDGET_API_URL } from "@/lib/soundcloud-widget";
 import { ListenTracker, type BeaconBatch, type BeaconSource } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
+import { useOpenedPlayer } from "./use-opened-player";
 
 /** While something is new (listening time, a milestone), it goes out this often. */
 const FLUSH_INTERVAL_MS = 10_000;
@@ -21,6 +23,8 @@ export type Player =
       durationMs: number | null;
       preload?: "metadata";
     }
+  /** Nothing browsers can play yet: the worker is making a copy. */
+  | { kind: "preparing"; durationMs: number | null }
   | { kind: "none" }
   | { kind: "used_up" };
 
@@ -157,19 +161,24 @@ export function ListeningPlayer({
 }) {
   const visit = useListenVisit();
   const tracker = useBeacons(basePath, () => new ListenTracker(visit));
-  // The audio address can name the visit too; a new one would stop the music.
-  const [player] = useState(latestPlayer);
+  const player = useOpenedPlayer(latestPlayer);
   return (
-    <TrackPlayer
-      player={player}
-      tracker={tracker}
-      trackName={trackName}
-      artist={artist}
-      artworkUrl={artworkUrl}
-      highlight={highlight}
-    />
+    <>
+      <PreparingRefresh active={player.kind === "preparing"} />
+      <TrackPlayer
+        player={player}
+        tracker={tracker}
+        trackName={trackName}
+        artist={artist}
+        artworkUrl={artworkUrl}
+        highlight={highlight}
+      />
+    </>
   );
 }
+
+/** What stands in place of a player that has nothing to play. */
+const SILENT_TEXT = { preparing: "preparing", none: "noAudio", used_up: "usedUp" } as const;
 
 /** The player of one track, whichever service hosts its sound. */
 export function TrackPlayer({
@@ -248,11 +257,7 @@ export function TrackPlayer({
       />
     );
   }
-  return (
-    <p className="text-sm text-muted-foreground">
-      {player.kind === "used_up" ? t("usedUp") : t("noAudio")}
-    </p>
-  );
+  return <p className="text-sm text-muted-foreground">{t(SILENT_TEXT[player.kind])}</p>;
 }
 
 interface SoundCloudPlayerProps {

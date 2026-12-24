@@ -108,7 +108,10 @@ export async function runPipe(
       return from && child.stdin ? pipeline(from, child.stdin).catch(() => undefined) : undefined;
     });
     const codes = await exits;
-    await Promise.all([feeding, ...pipes]);
+    await Promise.all(pipes);
+    // Only after a good end: once a program is gone, the input may still wait
+    // for a next piece that its own reader stops only when this returns.
+    if (codes.every((code) => code === 0)) await feeding;
     if (timedOut) throw new ProgramError("timeout");
     if (signal?.aborted) throw new ProgramError("stopped");
     if (inputError !== undefined) throw inputError;
@@ -123,8 +126,13 @@ export async function runPipe(
 /**
  * What a program writes to its output, piece by piece. Throws after the last
  * piece when the program failed; stops the program when nobody reads on.
+ * `signal` stops it even while its next piece is still awaited.
  */
-export async function* readProgram(step: Step, timeoutMs: number): AsyncGenerator<Buffer> {
+export async function* readProgram(
+  step: Step,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): AsyncGenerator<Buffer> {
   const child = start(step, "ignore", "pipe");
   const exit = ended(child);
   let timedOut = false;
@@ -132,6 +140,9 @@ export async function* readProgram(step: Step, timeoutMs: number): AsyncGenerato
     timedOut = true;
     child.kill("SIGKILL");
   }, timeoutMs);
+  const stop = () => child.kill("SIGKILL");
+  if (signal?.aborted) stop();
+  signal?.addEventListener("abort", stop, { once: true });
   try {
     if (child.stdout) for await (const chunk of child.stdout) yield chunk as Buffer;
     const code = await exit;
@@ -139,7 +150,8 @@ export async function* readProgram(step: Step, timeoutMs: number): AsyncGenerato
     if (code !== 0) throw new ProgramError("failed");
   } finally {
     clearTimeout(timer);
-    child.kill("SIGKILL");
+    signal?.removeEventListener("abort", stop);
+    stop();
   }
 }
 

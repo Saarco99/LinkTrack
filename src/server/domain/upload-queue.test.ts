@@ -28,11 +28,17 @@ describe("uploadProblem", () => {
   const roomy = { usedBytes: 0, limitBytes: null, replacingBytes: 0 };
   const file = { name: "night.wav", type: "audio/wav", size: 1000 };
 
-  it("accepts WAV and MP3 by name or by type", () => {
+  it("accepts every kind of audio file by name or by type", () => {
     expect(uploadProblem(file, roomy)).toBeNull();
     expect(uploadProblem({ ...file, name: "NIGHT.MP3", type: "" }, roomy)).toBeNull();
     expect(uploadProblem({ ...file, name: "night", type: "audio/mpeg" }, roomy)).toBeNull();
-    expect(uploadProblem({ ...file, name: "night.flac", type: "audio/flac" }, roomy)).toBe(
+    for (const name of ["night.flac", "night.aif", "night.AIFF", "night.aifc"]) {
+      expect(uploadProblem({ ...file, name, type: "" }, roomy)).toBeNull();
+    }
+    for (const type of ["audio/flac", "audio/x-flac", "audio/aiff", "audio/x-aiff"]) {
+      expect(uploadProblem({ ...file, name: "night", type }, roomy)).toBeNull();
+    }
+    expect(uploadProblem({ ...file, name: "night.m4a", type: "audio/mp4" }, roomy)).toBe(
       "not_audio",
     );
   });

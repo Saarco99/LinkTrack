@@ -3,9 +3,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { PreparingRefresh } from "@/components/audio/preparing-refresh";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import type { PlayerQueueTrack } from "@/server/domain/audio-queue";
-import { trackAudioSrc } from "@/server/domain/stream-copy";
+import { playbackOf, trackAudioSrc } from "@/server/domain/stream-copy";
 import { EmptyState } from "@/components/pixel/empty-state";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { TrackArtwork } from "@/components/track-artwork";
@@ -72,7 +73,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
   );
   const queue = tracks.flatMap<PlayerQueueTrack>((track) => {
     const audio = audioByTrack.get(track.id);
-    if (!audio) return [];
+    if (!audio || playbackOf(audio) !== "ready") return [];
     return [
       {
         id: track.id,
@@ -96,12 +97,16 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
           {t("archivedHeading")}
         </h2>
       ) : null}
+      <PreparingRefresh
+        active={[...audioByTrack.values()].some((audio) => playbackOf(audio) === "preparing")}
+      />
       {tracks.length === 0 ? (
         <EmptyState>{showArchived ? t("emptyArchived") : t("empty")}</EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
           {tracks.map((track) => {
             const audio = audioByTrack.get(track.id);
+            const playback = audio ? playbackOf(audio) : null;
             return (
               <li key={track.id} className="flex gap-4 pixel-box border bg-card p-3 sm:p-4">
                 <TrackArtwork url={track.artworkUrl} />
@@ -134,7 +139,16 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                         : t("releaseUnknown")}
                     </span>
                   </div>
-                  {audio ? (
+                  {audio && playback === "preparing" ? (
+                    <p className="text-sm text-muted-foreground">{t("audio.preparingShort")}</p>
+                  ) : audio && playback === "failed" ? (
+                    <Link
+                      href={`/tracks/${track.id}#audio-heading`}
+                      className="self-start text-sm text-destructive underline-offset-4 hover:underline"
+                    >
+                      {t("audio.copyFailedShort")}
+                    </Link>
+                  ) : audio ? (
                     <WaveformPlayer
                       trackId={track.id}
                       artworkUrl={track.artworkUrl}

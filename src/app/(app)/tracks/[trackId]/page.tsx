@@ -30,6 +30,7 @@ import {
 import { draftFromPresetAction } from "../../campaigns/presets/actions";
 import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
+import { marksAreOn } from "@/server/services/marked-downloads";
 import { AudioUpload } from "./audio-upload";
 import { ReleaseDaySection } from "./release-day-section";
 import { ReportLinksSection, SupportSection } from "./support-section";
@@ -72,16 +73,18 @@ async function TrackDetail({
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets, presets, audio, storage, heatMap, heatT, releaseDay] = await Promise.all([
-    getTrack(membership.workspaceId, trackId),
-    listTrackAssets(membership.workspaceId, trackId),
-    listPresets(membership.workspaceId),
-    getTrackAudio(membership.workspaceId, trackId),
-    storageUsage(membership.workspaceId),
-    loadListeningHeatMap(membership.workspaceId, trackId),
-    getTranslations("heatMap"),
-    getReleaseDay(membership.workspaceId, trackId),
-  ]);
+  const [track, assets, presets, audio, storage, heatMap, heatT, releaseDay, marksOn] =
+    await Promise.all([
+      getTrack(membership.workspaceId, trackId),
+      listTrackAssets(membership.workspaceId, trackId),
+      listPresets(membership.workspaceId),
+      getTrackAudio(membership.workspaceId, trackId),
+      storageUsage(membership.workspaceId),
+      loadListeningHeatMap(membership.workspaceId, trackId),
+      getTranslations("heatMap"),
+      getReleaseDay(membership.workspaceId, trackId),
+      marksAreOn(),
+    ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
   if (track.isSample) return <SampleTrack track={track} />;
@@ -153,6 +156,7 @@ async function TrackDetail({
               durationMs: audio.durationMs,
               peaks: audio.peaks,
               streamSizeBytes: audio.streamSizeBytes,
+              streamFailed: audio.streamFailed,
             }
           }
           highlight={
@@ -161,6 +165,13 @@ async function TrackDetail({
               : { seconds: track.highlightSeconds, label: formatDuration(track.highlightSeconds) }
           }
           storage={storage}
+          downloads={
+            assets.some((asset) => asset.purpose === "download")
+              ? null
+              : marksOn
+                ? "wav"
+                : "original"
+          }
         />
       </section>
 

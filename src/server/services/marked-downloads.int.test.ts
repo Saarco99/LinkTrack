@@ -12,6 +12,7 @@ import {
   type ListenFixture,
   type ReleaseFixture,
 } from "@tests/integration/listening-fixtures";
+import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
 import { signDownload, signListenSession } from "@/server/crypto/listening";
@@ -235,6 +236,70 @@ describe("downloads of a whole track", () => {
     const copy = await bytesOf(await file(fixture));
     expect(tool.added).toEqual([{ format: "wav", mark: (await markOf(fixture))!.mark }]);
     expect(copy.includes((await markOf(fixture))!.mark)).toBe(true);
+  });
+});
+
+describe.each([
+  ["flac", "audio/flac", flacFrom],
+  ["aiff", "audio/aiff", aiffFrom],
+] as const)("downloads of an uploaded %s", (format, contentType, packed) => {
+  const master = noiseWav(60, { sampleRate: 8000 });
+  const page = async (fixture: ListenFixture, using: FakeMarkingTool | null) => {
+    const loaded = await loadListeningPage(fixture.token, browserHeaders(), new Date(), {
+      tool: using,
+    });
+    return loaded?.tracks[0];
+  };
+
+  it("are a marked WAV of the same sound, and the page says so", async () => {
+    tool.heard = master;
+    const fixture = await uploaded(`night.${format}`, packed(master));
+    expect(await page(fixture, tool)).toMatchObject({
+      download: "ready",
+      downloadIsMarked: true,
+      downloadFormat: "wav",
+    });
+    const response = await file(fixture);
+    expect(response.headers.get("content-type")).toBe("audio/wav");
+    expect(response.headers.get("content-disposition")).toContain(".wav");
+    const copy = await bytesOf(response);
+    expect(copy.subarray(0, 4).toString()).toBe("RIFF");
+    expect(copy.includes((await markOf(fixture))!.shortMark!)).toBe(true);
+    let changed = 0;
+    for (let at = 44; at < master.length; at += 4) {
+      if (master.readInt32LE(at) !== copy.readInt32LE(at)) changed += 1;
+    }
+    expect(changed / (master.length / 4)).toBeLessThan(0.14);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("go out as they were uploaded where nothing is marked", async () => {
+    const bytes = packed(master);
+    const fixture = await uploaded(`night.${format}`, bytes);
+    expect(await page(fixture, null)).toMatchObject({
+      downloadIsMarked: false,
+      downloadFormat: format,
+    });
+    const grant = signDownload({ linkId: fixture.linkId });
+    const response = await streamDownloadFile(
+      {
+        token: fixture.token,
+        expires: String(grant.expires),
+        signature: grant.signature,
+        range: null,
+      },
+      { tool: null, fetchImpl: noFetch },
+    );
+    expect(response.headers.get("content-type")).toBe(contentType);
+    expect(response.headers.get("content-disposition")).toContain(`.${format}`);
+    expect((await bytesOf(response)).equals(bytes)).toBe(true);
+  });
+
+  it("are not sent at all when marking fails", async () => {
+    const fixture = await uploaded(`night.${format}`, packed(master));
+    tool.broken = true;
+    expect((await file(fixture)).status).toBe(503);
+    expect(await leftovers()).toEqual([]);
   });
 });
 

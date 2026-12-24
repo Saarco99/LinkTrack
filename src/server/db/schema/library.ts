@@ -287,7 +287,7 @@ export const trackAsset = pgTable(
 );
 
 /**
- * An uploaded WAV or MP3, one per track. Kept apart from track_asset, which
+ * An uploaded WAV, MP3, FLAC or AIFF, one per track. Kept apart from track_asset, which
  * holds encrypted links: this is a file on the server's own storage. The
  * storage key is random, so the path reveals nothing about the track.
  */
@@ -301,16 +301,16 @@ export const trackAudio = pgTable(
     originalName: text().notNull(),
     contentType: text().notNull(),
     sizeBytes: integer().notNull(),
-    /** Null until the browser has decoded the file and sent its waveform. */
+    /** Null until the browser, or the worker where it cannot, has read the file. */
     durationMs: integer(),
     peaks: jsonb().$type<number[]>(),
     /**
-     * The lighter MP3 that is streamed instead of a WAV, made by the worker.
+     * The lighter MP3 that is streamed instead of the upload, made by the worker.
      * It is not counted against the storage limit, and never downloaded.
      */
     streamKey: text(),
     streamSizeBytes: integer(),
-    /** When making the copy last failed; the original is streamed meanwhile. */
+    /** When making the copy last failed; what browsers can play is streamed meanwhile. */
     streamFailedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
@@ -324,7 +324,7 @@ export const trackAudio = pgTable(
     unique("track_audio_storage_key_key").on(table.storageKey),
     check(
       "track_audio_content_type_check",
-      sql`${table.contentType} in ('audio/wav', 'audio/mpeg')`,
+      sql`${table.contentType} in ('audio/wav', 'audio/mpeg', 'audio/flac', 'audio/aiff')`,
     ),
     check("track_audio_size_check", sql`${table.sizeBytes} > 0`),
     unique("track_audio_stream_key_key").on(table.streamKey),

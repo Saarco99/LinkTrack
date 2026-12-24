@@ -39,7 +39,8 @@ import {
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
 import { releaseButtonName, releaseClickSchema } from "@/server/domain/release-day";
-import { withStreamCopy } from "@/server/domain/stream-copy";
+import type { AudioFormat } from "@/server/domain/audio";
+import { playbackOf, withStreamCopy } from "@/server/domain/stream-copy";
 import { recordMarkedDownload } from "@/server/repositories/download-marks";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
 import {
@@ -62,7 +63,11 @@ import {
 } from "@/server/repositories/listen-links";
 import { listReleaseLinks, recordStoreClick } from "@/server/repositories/release-day";
 import { getSoundCloudLinkAsset } from "@/server/repositories/track-assets";
-import { getTrackAudio, listTrackAudio } from "@/server/repositories/track-audio";
+import {
+  getTrackAudio,
+  listTrackAudio,
+  type TrackAudioView,
+} from "@/server/repositories/track-audio";
 import {
   loadDownloadSource,
   marksAreOn,
@@ -202,14 +207,32 @@ async function downloadStateOf(
   });
 }
 
-export async function downloadWillBeMarked(
+export interface OfferedDownload {
+  /** The file will carry a mark unique to this recipient: the page says so. */
+  downloadIsMarked: boolean;
+  /** What the person gets; null when only the link's own host knows. */
+  downloadFormat: AudioFormat | null;
+}
+
+export const NO_DOWNLOAD: OfferedDownload = { downloadIsMarked: false, downloadFormat: null };
+
+/** What the page says about a track's download before anyone presses it. */
+export async function describeDownload(
   workspaceId: string,
   trackId: string,
   deps: MarkingDeps,
-): Promise<boolean> {
-  if (!(await marksAreOn(deps))) return false;
-  const source = await loadDownloadSource(workspaceId, trackId);
-  return source !== null && source.markedFormat !== null;
+): Promise<OfferedDownload> {
+  const [marksOn, source] = await Promise.all([
+    marksAreOn(deps),
+    loadDownloadSource(workspaceId, trackId),
+  ]);
+  if (marksOn && source && source.markedFormat !== null) {
+    return { downloadIsMarked: true, downloadFormat: source.markedFormat };
+  }
+  return {
+    downloadIsMarked: false,
+    downloadFormat: source?.kind === "upload" ? source.file.format : null,
+  };
 }
 
 /**
@@ -237,16 +260,16 @@ export type ListenPlayer =
        */
       preload?: "metadata";
     }
+  /** An upload that browsers cannot play before the worker made its copy. */
+  | { kind: "preparing"; durationMs: number | null }
   | { kind: "none" }
   /** Every play the link allows has been used. */
   | { kind: "used_up" };
 
 /** One track on the page: the campaign's, or one of its release's. */
-export interface ListeningTrack extends ListenPageTrack {
+export interface ListeningTrack extends ListenPageTrack, OfferedDownload {
   player: ListenPlayer;
   download: DownloadState;
-  /** The file will carry a mark unique to this recipient: the page says so. */
-  downloadIsMarked: boolean;
   /** "Will you play it?" for this track. */
   willPlay: WillPlay | null;
   /**
@@ -269,6 +292,25 @@ export interface ListeningPage {
   artistPreview: boolean;
   /** The single track has a SoundCloud link: the page offers "Open in SoundCloud". */
   soundcloudLink: boolean;
+}
+
+/** The player of an uploaded file, at the page's own address for its sound. */
+export function uploadPlayer(upload: TrackAudioView, audioSrc: string): ListenPlayer {
+  const { peaks, durationMs } = upload;
+  switch (playbackOf(upload)) {
+    case "preparing":
+      return { kind: "preparing", durationMs };
+    case "failed":
+      return { kind: "none" };
+    case "ready":
+      return {
+        kind: "audio",
+        src: withStreamCopy(audioSrc, upload.streamSizeBytes !== null),
+        peaks,
+        durationMs,
+        preload: "metadata",
+      };
+  }
 }
 
 export function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPlayer {
@@ -334,13 +376,7 @@ export async function loadListeningPage(
     const upload = uploads.get(trackId);
     // An uploaded file comes first: it plays in LinkTrack's own player, with no third party.
     return upload
-      ? {
-          kind: "audio",
-          src: withStreamCopy(audioSrc(trackId), upload.streamSizeBytes !== null),
-          peaks: upload.peaks,
-          durationMs: upload.durationMs,
-          preload: "metadata",
-        }
+      ? uploadPlayer(upload, audioSrc(trackId))
       : playerFor(audioSrc(trackId), streamAssets.get(trackId) ?? null);
   };
   const [first, ...others] = await Promise.all(
@@ -351,8 +387,9 @@ export async function loadListeningPage(
         ...track,
         player: released ? { kind: "none" } : playerOf(track.trackId),
         download,
-        downloadIsMarked:
-          download !== "off" && (await downloadWillBeMarked(link.workspaceId, track.trackId, deps)),
+        ...(download === "off"
+          ? NO_DOWNLOAD
+          : await describeDownload(link.workspaceId, track.trackId, deps)),
         willPlay: content.release
           ? (answers.get(track.trackId) ?? null)
           : (feedback?.willPlay ?? null),

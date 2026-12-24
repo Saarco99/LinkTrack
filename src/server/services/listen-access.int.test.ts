@@ -9,6 +9,8 @@ import {
   memberHeaders,
   type ListenFixture,
 } from "@tests/integration/listening-fixtures";
+import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
+import { noiseWav } from "@tests/marks/generated-sound";
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { contact, feedback, listenLink, user } from "@/server/db/schema";
@@ -21,7 +23,11 @@ import {
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import { getFeedback } from "@/server/repositories/listen-links";
-import { getTrackAudio, saveStreamCopy } from "@/server/repositories/track-audio";
+import {
+  getTrackAudio,
+  markStreamCopyFailed,
+  saveStreamCopy,
+} from "@/server/repositories/track-audio";
 import { newStorageKey, uploadPath } from "@/server/storage/uploads";
 import {
   acceptBeacon,
@@ -31,6 +37,8 @@ import {
   submitWillPlay,
 } from "./listening";
 import { streamAudio, streamDownloadFile, type Fetch } from "./listening-media";
+import { loadCatalogPage, streamCatalogAudio } from "./catalog-page";
+import { catalogLinkForDelivery, saveCatalogSettings } from "./catalog";
 import { uploadTrackAudio } from "./track-audio";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
@@ -428,6 +436,93 @@ describe("downloads of uploaded files", () => {
         headers: browserHeaders(),
       }),
     ).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("an uploaded AIFF, which many browsers cannot play", () => {
+  async function aiffPage() {
+    const fixture = await createListenFixture({ allowDownload: true, downloadUrl: null });
+    const result = await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+      fileName: "master.aiff",
+      body: bodyOf(aiffFrom(noiseWav(1))),
+    });
+    if (!result.ok) throw new Error(result.error);
+    await saveCatalogSettings(fixture.workspaceId, {
+      inEmails: true,
+      audience: "everyone",
+      lists: [],
+      tiers: [],
+      words: { heading: "More" },
+      tracks: [{ trackId: fixture.trackId, download: "off" }],
+    });
+    const catalog = await catalogLinkForDelivery(fixture.workspaceId, fixture.contactId);
+    const catalogToken = catalog?.url.split("/c/")[1] ?? "";
+    const upload = await getTrackAudio(fixture.workspaceId, fixture.trackId);
+    if (!upload) throw new Error("expected an upload");
+    return {
+      fixture,
+      upload,
+      players: async () => [
+        (await loadListeningPage(fixture.token, browserHeaders()))?.tracks[0].player,
+        (await loadCatalogPage(catalogToken, browserHeaders(), { deps: { tool: null } }))?.tracks[0]
+          ?.player,
+      ],
+      // Asked for with and without the copy, from both kinds of page.
+      streams: () =>
+        Promise.all(
+          [false, true].flatMap((copyWanted) => [
+            streamAudio({ token: fixture.token, range: null, copyWanted }),
+            streamCatalogAudio({
+              token: catalogToken,
+              track: fixture.trackId,
+              range: null,
+              copyWanted,
+            }),
+          ]),
+        ),
+    };
+  }
+
+  it("is being prepared until its copy is there, and never streams itself", async () => {
+    const { fixture, upload, players, streams } = await aiffPage();
+    for (const player of await players()) expect(player).toMatchObject({ kind: "preparing" });
+    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+
+    const copy = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(97, 1)]);
+    const streamKey = newStorageKey(fixture.workspaceId, "mp3");
+    await writeFile(uploadPath(streamKey), copy);
+    await saveStreamCopy(fixture.workspaceId, upload.id, {
+      streamKey,
+      streamSizeBytes: copy.length,
+    });
+    for (const player of await players()) {
+      expect(player).toMatchObject({ kind: "audio", src: expect.stringContaining("copy=1") });
+    }
+    for (const response of await streams()) {
+      expect(response.headers.get("content-type")).toBe("audio/mpeg");
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(copy);
+    }
+  });
+
+  it("says nothing can be played when no copy could be made", async () => {
+    const { fixture, upload, players, streams } = await aiffPage();
+    await markStreamCopyFailed(fixture.workspaceId, upload.id, new Date());
+    for (const player of await players()) expect(player).toEqual({ kind: "none" });
+    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+  });
+
+  it("does not hold for a FLAC, which plays as a WAV does", async () => {
+    const fixture = await createListenFixture({ downloadUrl: null });
+    const bytes = flacFrom(noiseWav(1));
+    await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+      fileName: "master.flac",
+      body: bodyOf(bytes),
+    });
+    const page = await loadListeningPage(fixture.token, browserHeaders());
+    expect(page?.tracks[0].player.kind).toBe("audio");
+    const response = await streamAudio({ token: fixture.token, range: null, copyWanted: false });
+    expect(response.headers.get("content-type")).toBe("audio/flac");
+    expect(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(true);
   });
 });
 

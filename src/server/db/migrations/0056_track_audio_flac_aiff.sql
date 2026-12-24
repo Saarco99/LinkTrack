@@ -1,0 +1,2 @@
+ALTER TABLE "track_audio" DROP CONSTRAINT "track_audio_content_type_check";--> statement-breakpoint
+ALTER TABLE "track_audio" ADD CONSTRAINT "track_audio_content_type_check" CHECK ("track_audio"."content_type" in ('audio/wav', 'audio/mpeg', 'audio/flac', 'audio/aiff'));

@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type DragEvent, type ReactNode } from "reac
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { PixelIcon } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
-import { audioLimits } from "@/server/domain/audio";
+import { AUDIO_ACCEPT, audioLimits } from "@/server/domain/audio";
 import type { LeakCheck, LeakMatch, LeakStartError } from "@/server/domain/leaks/checks";
 
 type Check = LeakCheck;
@@ -20,7 +20,7 @@ type Status =
   | { kind: "check"; check: Check }
   | { kind: "refused"; error: Problem };
 
-const ACCEPT = ".wav,.mp3,.flac,.ogg,audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg";
+const ACCEPT = `${AUDIO_ACCEPT},.ogg,audio/ogg`;
 const POLL_MS = 2000;
 /** Answers in a row the page could not use before it stops asking: a few seconds. */
 const MAX_MISSES = 3;
