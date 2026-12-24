@@ -30,7 +30,7 @@ import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain
 import { thanksMayGo } from "@/server/domain/release-day";
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
-import { findNotContactable } from "@/server/services/suppression";
+import { checkRecipientContactable } from "@/server/services/suppression";
 import { addressBounced, recordBounce } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { isWorkspaceSuspended, workspaceSuspendedCondition } from "./platform-access";
@@ -225,12 +225,13 @@ export async function claimNextEmail(
     });
     if (decision.action === "wait") return { kind: "wait", until: decision.until };
 
-    // The last opt-out check before delivery (ADR-0003 §6).
+    // The last opt-out check before delivery (ADR-0003 §6). It covers the
+    // address written on the message too: the contact may have a new one since.
     const blocked =
       // Sample data is never approved, so this is the last line of defence.
       next.isSample ||
       next.contactId === null ||
-      (await findNotContactable(workspaceId, [next.contactId], { tx })).size > 0;
+      !(await checkRecipientContactable(workspaceId, next.campaignRecipientId, { tx })).contactable;
     if (blocked || next.contactId === null) {
       await applyMessageTransition(tx, {
         workspaceId,

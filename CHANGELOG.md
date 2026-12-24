@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Listening pages are much lighter.** Every page carried all of LinkTrack's texts twice, the admin area's and the help guide's included, so the page a DJ opens on a phone was mostly text nobody sees there. Each page now carries only the texts it uses. The same goes for catalogs, shared reports, the public pages, sign-in and the app.
 
+### Fixed
+
+- **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added
