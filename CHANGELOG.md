@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **`pnpm db:seed` for contributors.** It fills an empty development database with a fictional artist, tracks, contacts and one campaign part way through (drafts, an approved message and sent ones, with a few listening visits and one feedback answer), and prints the sign-in. It goes through the app's own rules, sends nothing and contacts no other site, and is only for a database on this computer: it refuses in production, when the app's address is not on localhost, and on a database that already has an account.
 
+### Fixed
+
+- **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added
