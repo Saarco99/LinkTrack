@@ -3,7 +3,7 @@ import { cache } from "react";
 import { shownWordsOf, type PageWords } from "@/server/domain/page-words";
 import { getListeningWords } from "@/server/repositories/listening-words";
 import { openCatalogLinkForRender } from "./catalog";
-import { openListenLink } from "./listening";
+import { openListenLinkForRender } from "./listening";
 import { hasBenefit } from "./plans";
 
 /**
@@ -29,7 +29,7 @@ export async function shownWords(
  * every artist (CLAUDE.md §10).
  */
 export const wordsOfListenToken = cache(async (token: string): Promise<PageWords> => {
-  const link = await openListenLink(token);
+  const link = await openListenLinkForRender(token);
   return link ? shownWords(link.workspaceId) : {};
 });
 

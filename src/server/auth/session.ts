@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { getAuth } from "@/server/auth/auth";
 import { getActiveMembership, type Membership } from "@/server/services/workspaces";
 
@@ -13,7 +14,13 @@ export interface CurrentMember {
   signedInAt: Date;
 }
 
-async function loadMember(): Promise<CurrentMember | "signed_out" | "no_workspace"> {
+/*
+ * Once per page render: the layout, its banner and the page all ask. React
+ * keeps the result for one render only. Server Actions and route handlers run
+ * outside a render, where `cache` keeps nothing, so each call there checks the
+ * session again, and the render after an action starts with a fresh cache.
+ */
+const loadMember = cache(async (): Promise<CurrentMember | "signed_out" | "no_workspace"> => {
   // Read request headers before touching auth: during prerendering this is what
   // defers the rest to request time, so the build never needs runtime env.
   const requestHeaders = await headers();
@@ -34,7 +41,7 @@ async function loadMember(): Promise<CurrentMember | "signed_out" | "no_workspac
     sessionId: session.session.id,
     signedInAt: session.session.createdAt,
   };
-}
+});
 
 /**
  * The security boundary for authenticated pages and actions: checks the session

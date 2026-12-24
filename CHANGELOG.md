@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Home opens faster when you have a lot of listening activity.** The latest activity list sorted every event you ever got to show the newest five. It now reads only the newest ones.
+- **Pages ask the database less.** A signed-in page checked your session and workspace up to four times, and a listening page looked its link up five times. Each now happens once per page. Every action you take is still checked on its own, and a link you turn off still closes at once.
 
 ### Fixed
 
