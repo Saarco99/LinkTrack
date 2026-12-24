@@ -26,6 +26,8 @@ const USE_SERVER = new RegExp(`${LEADING_COMMENTS}["']use server["']`);
 const IMPORT =
   /^\s*(?:import|export)\s+(?!type\b)(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']/gm;
 
+const PLAIN_IMPORT = /^\s*import\s*(?:type\s*)?\{[^}]*\}\s*from\s*["']next-intl["']/gm;
+
 const read = (file: string) => readFileSync(file, "utf8");
 
 function resolveImport(from: string, specifier: string): string | null {
@@ -70,10 +72,24 @@ function clientModules(routeFiles: readonly string[]): Set<string> {
  * of `a.b`. Without a namespace, every message key written in the module
  * counts; a key with a `${part}` needs everything the part can name.
  */
-function messagePaths(file: string): string[] {
-  const source = read(file);
+function messagePaths(file: string, source = read(file)): string[] {
   if (/\buseMessages\(|\bcreateTranslator\(/.test(source)) {
     throw new Error(`${file} reads messages in a way this test cannot follow`);
+  }
+  // Whatever is left after the plain import and the plain calls is an alias,
+  // a type argument or a re-export, and would hide the namespace.
+  const unfollowed = source
+    // Comments may name the hook. Only those that start a line, so a string
+    // such as "audio/*" never hides the code after it.
+    .replace(/^\s*(?:\/\/.*|\/\*[\s\S]*?\*\/)/gm, "")
+    .replace(PLAIN_IMPORT, (statement) => statement.replace(/\buseTranslations\b(?!\s+as\b)/, ""))
+    .replace(/\buseTranslations\(/g, "")
+    // Only names the translator's type; it reads nothing.
+    .replace(/\btypeof useTranslations\b/g, "");
+  if (/\buseTranslations\b/.test(unfollowed)) {
+    throw new Error(
+      `${file}: import useTranslations under its own name and call it as useTranslations("namespace")`,
+    );
   }
   return [...source.matchAll(/\buseTranslations\(([^)]*)\)/g)].flatMap(([, argument = ""]) => {
     if (argument.trim() === "") return fullKeys(file, source);
@@ -159,6 +175,48 @@ describe("client messages", () => {
     );
     expect(names("app")).toContain("components/app-nav.tsx");
     expect(names("listen")).not.toContain("components/app-nav.tsx");
+  });
+});
+
+describe("messagePaths", () => {
+  const IMPORT_LINE = 'import { useFormatter, useTranslations } from "next-intl";\n';
+  const pathsIn = (source: string) => messagePaths("example.tsx", source);
+
+  it("reads plain calls, and every key when there is no namespace", () => {
+    expect(pathsIn(`${IMPORT_LINE}const t = useTranslations("nav");`)).toEqual(["nav"]);
+    expect(
+      pathsIn(
+        `${IMPORT_LINE}const t = useTranslations(); t("forms.saved"); t(\`auth.errors.\${key}\`);`,
+      ),
+    ).toEqual(["forms.saved", "auth.errors"]);
+  });
+
+  it("allows comments that name the hook", () => {
+    const comments =
+      "/*\n * No hooks but useTranslations.\n */\n// useTranslations as in the page\n";
+    expect(pathsIn(`${comments}${IMPORT_LINE}useTranslations("nav");`)).toEqual(["nav"]);
+  });
+
+  it("allows naming the translator's type", () => {
+    const type = 'type T = ReturnType<typeof useTranslations<"nav">>;';
+    expect(pathsIn(`${IMPORT_LINE}${type}\nuseTranslations("nav.menu");`)).toEqual(["nav.menu"]);
+    expect(pathsIn(`import type { useTranslations } from "next-intl";\n${type}`)).toEqual([]);
+  });
+
+  it.each([
+    ["a type argument", `${IMPORT_LINE}const t = useTranslations<"nav">("nav");`],
+    [
+      "an aliased import",
+      'import { useTranslations as useT } from "next-intl";\nconst t = useT("nav");',
+    ],
+    ["another name for the hook", `${IMPORT_LINE}const useT = useTranslations;\nuseT("nav");`],
+    ["a re-export", 'export { useTranslations } from "next-intl";'],
+  ])("refuses %s, which would hide the namespace", (_, source) => {
+    expect(() => pathsIn(source)).toThrow("import useTranslations under its own name");
+  });
+
+  it("refuses a namespace that is not a plain string", () => {
+    expect(() => pathsIn(`${IMPORT_LINE}useTranslations(name);`)).toThrow("is not a plain string");
   });
 });
 
