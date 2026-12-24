@@ -318,11 +318,16 @@ describe("checkRecipientContactable", () => {
 });
 
 describe("when a contact's identifiers change", () => {
-  function edited(fields: { email?: string | null; soundcloudUrl?: string | null }) {
+  function edited(fields: {
+    email?: string | null;
+    soundcloudUrl?: string | null;
+    trackstackInboxUrl?: string | null;
+  }) {
     const parsed = parseContactInput({
       name: "Avery Example",
       email: fields.email ?? "",
       soundcloudUrl: fields.soundcloudUrl ?? "",
+      trackstackInboxUrl: fields.trackstackInboxUrl ?? "",
     });
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
     return parsed.contact;
@@ -366,6 +371,105 @@ describe("when a contact's identifiers change", () => {
       entityId: contactId,
       meta: { source: "manual", channels: ["email"], added: 2 },
     });
+  });
+
+  describe("and a label's Trackstack inbox is shared with someone who opted out", () => {
+    /** Olive opted out; Mara, with the same inbox and her own email, never did. */
+    async function sharedInbox() {
+      const workspaceId = await createWorkspace();
+      const userId = await createUser();
+      const olive = newIdentifiers();
+      const { email, soundcloud } = newIdentifiers();
+      const trackstack = olive.trackstack;
+      const oliveId = await createContactWith(workspaceId, { email: olive.email, trackstack });
+      await recordOptOut(workspaceId, oliveId, byRecipient);
+      const maraId = await createContactWith(workspaceId, { email, soundcloud, trackstack });
+      return { workspaceId, userId, maraId, email, soundcloud, trackstack };
+    }
+
+    it("lists nothing more when the other person is edited, and frees them without the inbox", async () => {
+      const { workspaceId, userId, maraId, email, soundcloud, trackstack } = await sharedInbox();
+      const listed = await keptOptOuts(workspaceId);
+      const own = { email, soundcloudUrl: soundcloud };
+
+      await updateContact(
+        workspaceId,
+        maraId,
+        edited({ ...own, trackstackInboxUrl: trackstack }),
+        userId,
+      );
+      expect(await keptOptOuts(workspaceId)).toEqual(listed);
+      // Blocked for as long as the listed inbox is one of her addresses.
+      expect((await findNotContactable(workspaceId, [maraId])).get(maraId)).toBe("opted_out");
+
+      await updateContact(workspaceId, maraId, edited(own), userId);
+      expect(await keptOptOuts(workspaceId)).toEqual(listed);
+      expect(await findNotContactable(workspaceId, [maraId])).toEqual(new Map());
+    });
+
+    it("lists nothing more when the other person is erased", async () => {
+      const { workspaceId, userId, maraId, email, soundcloud } = await sharedInbox();
+      const listed = await keptOptOuts(workspaceId);
+
+      await eraseContact(workspaceId, maraId, userId);
+      expect(await keptOptOuts(workspaceId)).toEqual(listed);
+      const again = await createContactWith(workspaceId, { email, soundcloud });
+      expect(await findNotContactable(workspaceId, [again])).toEqual(new Map());
+    });
+
+    it("keeps the other person's own opt-out, though it added nothing to the list", async () => {
+      const { workspaceId, userId, trackstack } = await sharedInbox();
+      const { email } = newIdentifiers();
+      const maraId = await createContactWith(workspaceId, { trackstack });
+      expect(await recordOptOut(workspaceId, maraId, byRecipient)).toEqual({ ok: true, added: 0 });
+
+      await updateContact(workspaceId, maraId, edited({ email }), userId);
+      expect((await findNotContactable(workspaceId, [maraId])).get(maraId)).toBe("opted_out");
+    });
+  });
+
+  it.each(["trackstack", "instagram"] as const)(
+    "keeps an opt-out made while only the %s address was known",
+    async (channel) => {
+      const workspaceId = await createWorkspace();
+      const userId = await createUser();
+      const known = newIdentifiers()[channel];
+      const optedOutContact = async (email: string | null) => {
+        const id = await createContactWith(workspaceId, { [channel]: known });
+        await recordOptOut(workspaceId, id, byRecipient);
+        await db()
+          .update(contact)
+          .set({ email, emailNormalized: email })
+          .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, id)));
+        return id;
+      };
+
+      const { email } = newIdentifiers();
+      const editedId = await optedOutContact(email);
+      await updateContact(workspaceId, editedId, edited({ email }), userId);
+      expect((await findNotContactable(workspaceId, [editedId])).get(editedId)).toBe("opted_out");
+
+      const { email: erasedEmail } = newIdentifiers();
+      await eraseContact(workspaceId, await optedOutContact(erasedEmail), userId);
+      const again = await createContactWith(workspaceId, { email: erasedEmail });
+      expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
+    },
+  );
+
+  it("restores an opt-out that an earlier edit had already lost", async () => {
+    const workspaceId = await createWorkspace();
+    const { email, soundcloud } = newIdentifiers();
+    const contactId = await createContactWith(workspaceId, { soundcloud });
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    // What such an edit left behind: no listed identifier, only the audit entry.
+    await db()
+      .update(contact)
+      .set({ email, emailNormalized: email, soundcloudUrl: null, soundcloudUrlNormalized: null })
+      .where(eq(contact.id, contactId));
+    expect(await findNotContactable(workspaceId, [contactId])).toEqual(new Map());
+
+    await updateContact(workspaceId, contactId, edited({ email }), await createUser());
+    expect((await findNotContactable(workspaceId, [contactId])).get(contactId)).toBe("opted_out");
   });
 
   it("does not turn do not contact, which the artist can clear, into an opt-out", async () => {

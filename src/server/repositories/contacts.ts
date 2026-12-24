@@ -37,7 +37,7 @@ import {
   type SuppressionIdentifier,
 } from "@/server/domain/suppression";
 import {
-  findNotContactable,
+  hasOwnOptOut,
   suppressIdentifiers,
   type SuppressionWriter,
 } from "@/server/services/suppression";
@@ -398,22 +398,12 @@ const identifierColumns = {
 };
 
 /**
- * Whether the person opted out, as opposed to the artist's own "do not
- * contact" flag, which can be cleared and must never become an opt-out.
- */
-async function hasOptedOut(
-  tx: SuppressionWriter,
-  workspaceId: string,
-  contactId: string,
-): Promise<boolean> {
-  const reasons = await findNotContactable(workspaceId, [contactId], { tx });
-  return reasons.get(contactId) === "opted_out";
-}
-
-/**
  * Puts an opted-out contact's identifiers on the opt-out list before an edit
  * or erasure drops one. An identifier added after the opt-out is not on it
  * yet, and is blocked only for as long as the contact has a listed one too.
+ * Only for the contact's own opt-out (`hasOwnOptOut`): neither a shared
+ * address someone else opted out with nor the artist's "do not contact" flag,
+ * which can be cleared, may end up as an opt-out of this person.
  */
 async function keepOptOut(
   tx: SuppressionWriter,
@@ -433,9 +423,9 @@ async function keepOptOut(
 }
 
 /**
- * Saves the contact form. Someone who opted out stays opted out whatever the
- * edit changes: the identifiers from before and after it are all suppressed,
- * as in a merge (CLAUDE.md §2.4).
+ * Saves the contact form. Someone who opted out themselves stays opted out
+ * whatever the edit changes: the identifiers from before and after it are all
+ * suppressed (CLAUDE.md §2.4).
  */
 export async function updateContact(
   workspaceId: string,
@@ -451,7 +441,12 @@ export async function updateContact(
         .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
         .for("update");
       if (!before) return { ok: false, error: "not_found" } as const;
-      const optedOut = await hasOptedOut(tx, workspaceId, contactId);
+      const optedOut = await hasOwnOptOut(
+        tx,
+        workspaceId,
+        contactId,
+        contactSuppressionIdentifiers(before),
+      );
       const [row] = await tx
         .update(contact)
         .set({
@@ -523,8 +518,9 @@ export async function setContactArchived(
  * support log entries are deleted. Anonymous counts and message states stay, so campaign totals do
  * not change. Opt-outs in `suppression` are kept on purpose: keeping the
  * objection is what lets LinkTrack keep honouring it. For someone who opted
- * out, that includes identifiers added since. Nothing is kept about anyone
- * else, and the audit entry holds no contact data.
+ * out themselves, that includes identifiers added since. Nothing is added
+ * about anyone else, also not when they shared an inbox or account with
+ * someone who opted out. The audit entry holds no contact data.
  */
 export async function eraseContact(
   workspaceId: string,
@@ -538,14 +534,9 @@ export async function eraseContact(
       .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
       .for("update");
     if (!target) return false;
-    if (await hasOptedOut(tx, workspaceId, contactId)) {
-      await keepOptOut(
-        tx,
-        workspaceId,
-        contactId,
-        contactSuppressionIdentifiers(target),
-        actorUserId,
-      );
+    const identifiers = contactSuppressionIdentifiers(target);
+    if (await hasOwnOptOut(tx, workspaceId, contactId, identifiers)) {
+      await keepOptOut(tx, workspaceId, contactId, identifiers, actorUserId);
     }
 
     const recipientIds = (
