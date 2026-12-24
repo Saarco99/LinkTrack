@@ -2749,6 +2749,11 @@
         "opted_out": "Opted out: this message cannot be approved.",
         "do_not_contact": "Marked do not contact: this message cannot be approved."
       },
+      "addressBlock": {
+        "address_opted_out": "The address on this message belongs to someone who opted out, so it cannot be approved.",
+        "address_do_not_contact": "The address on this message belongs to a contact marked do not contact, so it cannot be approved.",
+        "help": "If {name} has a new address, remove them from this campaign and add them again."
+      },
       "optedOutBadge": "Opted out",
       "markSent": "It’s in my Sent folder",
       "markSentNamed": "The message to {name} is in my Sent folder",
@@ -2780,6 +2785,8 @@
         "follow_up_not_needed": "Not sent: they opened your track, replied or lost access before this follow-up went out.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
         "generic": "It was not sent: {reason}",
+        "address_opted_out": "Not sent: the address on this message belongs to someone who opted out.",
+        "address_do_not_contact": "Not sent: the address on this message belongs to a contact marked do not contact.",
         "address_bounced": "Not sent: an earlier email to this address came back because it does not exist. Change the address on the contact page.",
         "gmail_disconnected": "Gmail is disconnected."
       },

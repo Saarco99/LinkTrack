@@ -259,6 +259,7 @@ async function suppressIfNotContactable(
     messageId,
     event: "suppress",
     actor: "system",
+    set: { errorCode: contactability.addressBlock ?? null },
     now,
   });
   return contactability.reason === "not_found" ? "not_found" : contactability.reason;

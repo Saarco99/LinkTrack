@@ -35,9 +35,11 @@ import { grantPlan } from "@/server/repositories/billing";
 import {
   addRecipients,
   approveMessages,
+  cancelMessage,
   createCampaign,
   listCampaignRecipients,
   markMessageSent,
+  reopenMessage,
   saveCampaignTemplate,
 } from "@/server/repositories/campaigns";
 import { createContact, updateContact } from "@/server/repositories/contacts";
@@ -46,7 +48,7 @@ import { listAccountsWithWork } from "@/server/repositories/sending";
 import { suspendUser, unsuspendUser } from "./admin-users";
 import { openListenLink } from "./listening";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
-import { findNotContactable, recordOptOut } from "./suppression";
+import { findNotContactable, markContactOptedOut, recordOptOut } from "./suppression";
 import { saveCatalogSettings } from "./catalog";
 import { emailAdapterFor } from "./email-adapters";
 import { sendNextEmail, type SendingDeps } from "./sending";
@@ -505,7 +507,11 @@ describe("sending approved email", () => {
       const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
       expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
       expect(sent).toHaveLength(0);
-      expect(await messageRow(messageId)).toMatchObject({ state: "cancelled", attempts: 0 });
+      expect(await messageRow(messageId)).toMatchObject({
+        state: "cancelled",
+        attempts: 0,
+        errorCode: "address_opted_out",
+      });
     });
 
     it("cancels the email when the address it goes to is marked do not contact", async () => {
@@ -516,7 +522,111 @@ describe("sending approved email", () => {
       const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
       expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
       expect(sent).toHaveLength(0);
-      expect(await messageRow(messageId)).toMatchObject({ state: "cancelled", attempts: 0 });
+      expect(await messageRow(messageId)).toMatchObject({
+        state: "cancelled",
+        attempts: 0,
+        errorCode: "address_do_not_contact",
+      });
+    });
+
+    it("cancels the email when the address was added to someone who had opted out before", async () => {
+      const { workspaceId, accountId, userId, oldAddress, messageId } = await movedAfterApproval();
+      // Olive opts out while only her SoundCloud profile is known, so the
+      // address itself never reaches the opt-out list.
+      const soundcloudUrl = `https://soundcloud.com/olive-example-${randomUUID().slice(0, 8)}`;
+      const onSoundCloud = parseContactInput({ name: "Olive Example", soundcloudUrl });
+      if (!onSoundCloud.ok) throw new Error(JSON.stringify(onSoundCloud.errors));
+      const olive = await createContact(workspaceId, onSoundCloud.contact);
+      if (!olive.ok) throw new Error(olive.error);
+      await markContactOptedOut(workspaceId, olive.id, userId);
+      const withEmail = parseContactInput({
+        name: "Olive Example",
+        soundcloudUrl,
+        email: oldAddress,
+      });
+      if (!withEmail.ok) throw new Error(JSON.stringify(withEmail.errors));
+      expect(await updateContact(workspaceId, olive.id, withEmail.contact)).toMatchObject({
+        ok: true,
+      });
+
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+      expect(sent).toHaveLength(0);
+      expect(await messageRow(messageId)).toMatchObject({
+        state: "cancelled",
+        attempts: 0,
+        errorCode: "address_opted_out",
+      });
+    });
+
+    it("says why at approval, and refuses it, until the address is allowed again", async () => {
+      const { workspaceId, accountId, campaignId, userId, oldAddress, messageId } =
+        await movedAfterApproval();
+      const olive = await contactIn(workspaceId, "Olive Example", oldAddress);
+      const flag = (doNotContact: boolean) =>
+        db().update(contact).set({ doNotContact }).where(eq(contact.id, olive));
+      const view = async () => (await listCampaignRecipients(workspaceId, campaignId))[0];
+      await flag(true);
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      await sendNextEmail(workspaceId, accountId, deps);
+      expect(await view()).toMatchObject({
+        state: "cancelled",
+        errorCode: "address_do_not_contact",
+        notContactable: null,
+        addressBlock: "address_do_not_contact",
+      });
+
+      expect(await reopenMessage(workspaceId, messageId, userId)).toBe(true);
+      expect(await view()).toMatchObject({
+        state: "draft",
+        errorCode: null,
+        addressBlock: "address_do_not_contact",
+      });
+      expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
+      expect(await approveMessages(workspaceId, campaignId, [messageId], userId)).toEqual({
+        approved: 0,
+      });
+      expect(await messageRow(messageId)).toMatchObject({ state: "draft" });
+
+      await flag(false);
+      expect((await view())?.addressBlock).toBeNull();
+      expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 1 });
+      expect(sent).toHaveLength(0);
+    });
+
+    it("ignores an opt-out from the same address in another workspace", async () => {
+      const { workspaceId, accountId, oldAddress } = await movedAfterApproval();
+      const elsewhere = await createWorkspace();
+      const other = await contactIn(elsewhere, "Olive Example", oldAddress);
+      await recordOptOut(elsewhere, other, {
+        source: "unsubscribe_link",
+        actor: { kind: "recipient" },
+      });
+
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+      expect(sent.map((outgoing) => outgoing.to.address)).toEqual([oldAddress]);
+    });
+
+    it("does not blame an earlier attempt when the contact opted out or the artist cancels", async () => {
+      const { workspaceId, accountId, campaignId, userId, contactIds } = await setup({ people: 2 });
+      await approveMessages(workspaceId, campaignId, null, userId);
+      await db()
+        .update(message)
+        .set({ errorCode: "timeout" })
+        .where(eq(message.workspaceId, workspaceId));
+      const [ines, mara] = await listCampaignRecipients(workspaceId, campaignId);
+      expect(await cancelMessage(workspaceId, ines?.messageId ?? "", userId)).toBe(true);
+      await markContactOptedOut(workspaceId, contactIds[0] ?? "", userId);
+
+      const { deps } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+      for (const recipient of [ines, mara]) {
+        expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
+          state: "cancelled",
+          errorCode: null,
+        });
+      }
     });
 
     it("still sends to the approved address when nobody objected", async () => {

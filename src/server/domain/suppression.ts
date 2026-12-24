@@ -80,13 +80,18 @@ export function deliveredIdentifier(
   }
 }
 
+/** One string per channel and value, for looking identifiers up in a map or a set. */
+export function identifierKey({ channel, value }: SuppressionIdentifier): string {
+  return `${channel}\u001f${value}`;
+}
+
 /** Drops repeats, keeping the first of each channel and value. */
 export function uniqueIdentifiers(
   identifiers: readonly SuppressionIdentifier[],
 ): SuppressionIdentifier[] {
   const seen = new Set<string>();
   return identifiers.filter((identifier) => {
-    const key = `${identifier.channel}\u001f${identifier.value}`;
+    const key = identifierKey(identifier);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
