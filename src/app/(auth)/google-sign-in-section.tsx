@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { googleSignInEnabled } from "@/server/auth/google";
 import { GoogleSignIn } from "./google-sign-in";
 
@@ -7,9 +6,5 @@ import { GoogleSignIn } from "./google-sign-in";
 export async function GoogleSignInSection() {
   await connection();
   if (!googleSignInEnabled()) return null;
-  return (
-    <Suspense fallback={null}>
-      <GoogleSignIn />
-    </Suspense>
-  );
+  return <GoogleSignIn />;
 }
