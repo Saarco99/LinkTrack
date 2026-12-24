@@ -227,7 +227,7 @@ describe("campaigns from before releases, after the migration", () => {
       // campaigns are not thank-you drafts.
       track: ["release_day_set_at", "released_at"],
       campaign: ["release_id", "release_thanks"],
-      // From 0055: older merges kept no trace of the contact.
+      // From 0055: whose entry it still is after a merge. None here.
       campaign_recipient: ["merged_contact_id"],
       // From 0056: only messages sent by hand go to an opened profile.
       message: ["opened_addresses"],
