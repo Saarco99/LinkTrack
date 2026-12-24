@@ -1558,6 +1558,7 @@
       "preparingShort": "Being prepared for listening…",
       "copyFailedShort": "This file can’t be played. See what to do",
       "linkMeanwhile": "Until this file can be played, listeners hear the SoundCloud or Dropbox link you added to this track.",
+      "linkInstead": "Listeners hear the SoundCloud or Dropbox link you added to this track instead.",
       "uploading": "Upload progress",
       "progress": "Uploading… {percent}%",
       "processing": "Almost done…",

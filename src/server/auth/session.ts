@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -21,8 +22,12 @@ export interface CurrentMember {
  * session again, and the render after an action starts with a fresh cache.
  */
 const loadMember = cache(async (): Promise<CurrentMember | "signed_out" | "no_workspace"> => {
-  // Read request headers before touching auth: during prerendering this is what
-  // defers the rest to request time, so the build never needs runtime env.
+  // Next.js also renders these pages when nobody is looking: at build time, for
+  // links in view, and a second time after each page to fill the browser's
+  // prefetch cache. Those renders never wait for the database, so what they ask
+  // it is thrown away. They stop here, before the headers: a page that reads
+  // them is rendered for each prefetch, and the build never needs runtime env.
+  await io();
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return "signed_out";

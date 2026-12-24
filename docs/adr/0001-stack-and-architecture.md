@@ -25,7 +25,7 @@ The contributors we expect know TypeScript and React. Fewer moving parts matter 
 
 ### Web app
 - **Next.js (App Router)**, with Server Components by default and Server Actions for mutations.
-- **Cache Components on** (`cacheComponents` and `partialPrefetching`). Next.js says both become the default in its next major release, so we start there. Pages that read the session do so inside a `<Suspense>` boundary.
+- **Cache Components on** (`cacheComponents` and `partialPrefetching`). Next.js says both become the default in its next major release, so we start there. Pages that read the session do so inside a `<Suspense>` boundary. Next.js also renders a signed-in page when nobody is looking: once more after each page, and ahead of time for every link in view, to fill the browser's prefetch cache. Those renders never wait for the database, so the session check calls `io()` first and they stop there (2026-12-24). Without it, opening one page ran 99 to 149 queries instead of 12 to 40.
 - **`output: "standalone"`** for a small production image.
 - **Tailwind CSS + shadcn/ui**, dark theme first, logical CSS properties so right-to-left languages work.
 - **next-intl** without locale prefixes in URLs. The locale comes from a cookie, then the instance default. English only for now (see PROJECT_CONTEXT §10.1).
