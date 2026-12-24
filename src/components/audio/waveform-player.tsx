@@ -121,6 +121,16 @@ function StandaloneWaveformPlayer({
   const durationMs = knownDurationMs ?? loadedDurationMs ?? 0;
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
 
+  // The file's start can load before React listens for it: its length was then
+  // announced to nobody, and is read here instead.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio && audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      const seconds = audio.duration;
+      if (Number.isFinite(seconds)) setLoadedDurationMs(seconds * 1000);
+    }
+  }, [src]);
+
   // Smooth progress while playing; timeupdate alone ticks only about 4 times a second.
   useEffect(() => {
     if (!isPlaying) return;
