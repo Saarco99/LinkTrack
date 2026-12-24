@@ -7,6 +7,9 @@ import { SoundCloudHandoff } from "@/components/listen/soundcloud-handoff";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { loadSoundCloudHandoff } from "@/server/services/listening";
 
+/** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen");
   // The same title as the listening page, open or not, so it reveals nothing.
