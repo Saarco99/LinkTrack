@@ -281,6 +281,14 @@ export const listenEvent = pgTable(
       table.listenSessionId,
       table.createdAt,
     ),
+    // Home's latest activity: the newest events of a workspace. Nulls first
+    // is what `order by ... desc` means; Drizzle's default of nulls last
+    // would leave Postgres sorting every event.
+    index("listen_event_workspace_id_created_at_id_idx").on(
+      table.workspaceId,
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
     check("listen_event_position_ms_check", sql`${table.positionMs} >= 0`),
   ],
 );
