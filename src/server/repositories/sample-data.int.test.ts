@@ -48,7 +48,7 @@ import { getContactTimeline } from "./contact-timeline";
 import { getContact, updateContact } from "./contacts";
 import { getDailyDigestActivity } from "./daily-digest";
 import { listWorkspacesWithDueFollowUps } from "./follow-ups";
-import { getHomeSummary, listLatestActivity } from "./home";
+import { countActivity, getHomeSummary, listLatestActivity } from "./home";
 import {
   addSampleData,
   getSampleDataStatus,
@@ -131,7 +131,6 @@ describe("adding sample data", () => {
       isSample: true,
       tracks: 1,
       contacts: 8,
-      listeners: 5,
       // The getting-started guide still asks for the artist's own work.
       realTracks: 0,
       realContacts: 0,
@@ -139,6 +138,9 @@ describe("adding sample data", () => {
       hasSentMessage: false,
       latestCampaignId: null,
     });
+    const allTime = { from: null, before: null };
+    expect(await countActivity(workspaceId, "played", allTime, true)).toBe(5);
+    expect(await countActivity(workspaceId, "played", allTime, false)).toBe(0);
     const activity = await listLatestActivity(workspaceId);
     expect(activity).toHaveLength(5);
     expect(activity.every((item) => item.isSample)).toBe(true);

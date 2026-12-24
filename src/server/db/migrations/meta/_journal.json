@@ -379,6 +379,13 @@
       "when": 1798069446798,
       "tag": "0053_listen_event_activity_index",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798093311383,
+      "tag": "0054_home_squares",
+      "breakpoints": true
     }
   ]
 }

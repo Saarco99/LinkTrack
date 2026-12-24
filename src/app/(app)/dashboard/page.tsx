@@ -10,18 +10,22 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
+import { isNowSquare, type HomeSquareKey } from "@/server/domain/home-squares";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import {
   getHomeSummary,
   listLatestActivity,
   listReleaseDayReminders,
+  type HomeSummary,
   type ReleaseDayReminder,
 } from "@/server/repositories/home";
 import { getSampleDataStatus } from "@/server/repositories/sample-data";
+import { getHomeSquares } from "@/server/services/home-squares";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { SampleDataCard } from "../sample-data/sample-data-card";
+import { SquareControls } from "./square-controls";
 
 export default async function HomePage() {
   const t = await getTranslations("common");
@@ -36,6 +40,7 @@ async function Home() {
   const { user, membership } = await requireMember();
   // Release day reminders depend on today's date in the artist's zone.
   await io();
+  const now = new Date();
   const [summary, profile, pictureId, activity, sampleData, marks, t, format, releaseDay] =
     await Promise.all([
       getHomeSummary(membership.workspaceId),
@@ -46,7 +51,7 @@ async function Home() {
       marksAreOn(),
       getTranslations("dashboard"),
       getFormatter(),
-      listReleaseDayReminders(membership.workspaceId, new Date()),
+      listReleaseDayReminders(membership.workspaceId, now),
     ]);
   // The artist name from the profile is the one the artist chose to be called.
   const name = profile?.displayName ?? user.name;
@@ -70,31 +75,6 @@ async function Home() {
     },
   ] as const;
   const doneCount = steps.filter((step) => step.done).length;
-
-  const stats: {
-    key: string;
-    value: number;
-    href: string;
-    icon: PixelIconName;
-    tone: "primary" | "signal" | "success";
-  }[] = [
-    { key: "tracks", value: summary.tracks, href: "/tracks", icon: "disc", tone: "primary" },
-    { key: "contacts", value: summary.contacts, href: "/contacts", icon: "users", tone: "signal" },
-    {
-      key: "awaiting",
-      value: summary.awaitingApproval,
-      href: "/campaigns",
-      icon: "inbox",
-      tone: "primary",
-    },
-    {
-      key: "listeners",
-      value: summary.listeners,
-      href: "/campaigns",
-      icon: "headphones",
-      tone: "success",
-    },
-  ];
 
   return (
     <>
@@ -204,32 +184,7 @@ async function Home() {
 
       <AddToHomeCard />
 
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ key, value, href, icon, tone }) => (
-          <li key={key}>
-            <Link
-              href={href}
-              className="pop-hover flex h-full flex-col gap-3 pixel-box border bg-card p-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              <span className="flex items-center justify-between gap-2">
-                <PixelIcon
-                  name={icon}
-                  className={cn("size-5", {
-                    "text-primary": tone === "primary",
-                    "text-signal": tone === "signal",
-                    "text-success": tone === "success",
-                  })}
-                />
-                {summary.isSample ? <SampleBadge /> : null}
-              </span>
-              <span className="font-pixel text-4xl">{value}</span>
-              <span className="text-sm text-muted-foreground">
-                {t(`stats.${key as "tracks"}`, { count: value })}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <Squares workspaceId={membership.workspaceId} userId={user.id} summary={summary} now={now} />
 
       {/* Phones only: the sidebar has this entry, and the tab bar has no room. */}
       {marks ? (
@@ -300,6 +255,95 @@ async function Home() {
 
       {sampleData.canAdd && summary.hasSentMessage ? <SampleDataCard /> : null}
     </>
+  );
+}
+
+const SQUARE_LOOK: Record<
+  HomeSquareKey,
+  { href: string; icon: PixelIconName; tone: "text-primary" | "text-signal" | "text-success" }
+> = {
+  sent: { href: "/sent?state=sent", icon: "send", tone: "text-primary" },
+  opened: { href: "/sent", icon: "mail", tone: "text-signal" },
+  played: { href: "/sent?result=played", icon: "headphones", tone: "text-success" },
+  feedback: { href: "/sent", icon: "check", tone: "text-signal" },
+  replied: { href: "/sent?result=replied", icon: "user", tone: "text-signal" },
+  downloaded: { href: "/sent", icon: "down", tone: "text-success" },
+  tracks: { href: "/tracks", icon: "disc", tone: "text-primary" },
+  contacts: { href: "/contacts", icon: "users", tone: "text-signal" },
+  awaiting: { href: "/campaigns", icon: "inbox", tone: "text-primary" },
+};
+
+/** The four squares this member chose, each saying which dates it covers. */
+async function Squares({
+  workspaceId,
+  userId,
+  summary,
+  now,
+}: {
+  workspaceId: string;
+  userId: string;
+  summary: HomeSummary;
+  now: Date;
+}) {
+  const [{ choice, values, timeZone }, t, format] = await Promise.all([
+    getHomeSquares(workspaceId, userId, summary, now),
+    getTranslations("dashboard"),
+    getFormatter(),
+  ]);
+  const { period } = choice;
+  // A chosen day is a calendar date: it is shown as written, in any zone.
+  const day = (date: string) =>
+    format.dateTime(new Date(`${date}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
+  const since = choice.since
+    ? format.dateTime(choice.since, { dateStyle: "medium", timeStyle: "short", timeZone })
+    : null;
+  const covers =
+    period.kind === "since"
+      ? t("squares.covers.since", { date: since ?? "" })
+      : period.kind === "custom"
+        ? period.to === null
+          ? t("squares.covers.since", { date: day(period.from) })
+          : t("squares.covers.between", { from: day(period.from), to: day(period.to) })
+        : t(`squares.periods.${period.kind}`);
+
+  return (
+    <section aria-labelledby="squares-heading" className="flex flex-col gap-3">
+      <h2 id="squares-heading" className="sr-only">
+        {t("squares.heading")}
+      </h2>
+      <SquareControls
+        squares={choice.squares}
+        period={period.kind}
+        sinceLabel={since}
+        from={choice.from}
+        to={choice.to}
+      />
+      <ul aria-labelledby="squares-heading" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {values.map(({ key, value }) => {
+          const { href, icon, tone } = SQUARE_LOOK[key];
+          return (
+            <li key={key}>
+              <Link
+                href={href}
+                className="pop-hover flex h-full flex-col gap-3 pixel-box border bg-card p-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <PixelIcon name={icon} className={cn("size-5", tone)} />
+                  {summary.isSample ? <SampleBadge /> : null}
+                </span>
+                <span className="font-pixel text-4xl">{format.number(value)}</span>
+                <span className="text-sm text-muted-foreground">
+                  {t(`stats.${key}`, { count: value })}
+                </span>
+                <span className="mt-auto text-xs text-muted-foreground">
+                  {isNowSquare(key) ? t("squares.covers.now") : covers}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

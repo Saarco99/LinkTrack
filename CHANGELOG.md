@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Choose what Home counts.** The squares on Home can now cover the last 7 or 30 days, this year, all time or your own dates. Start from today counts from zero again without deleting anything: All time brings every number back. Edit squares lets you pick what each of the four shows: Sent, Opened, Listened, Feedback, Replies, Downloads, Tracks, Contacts or Waiting for approval. Every square says which dates it covers, and the ones about what you have right now say Now. Your choice is saved for your account, on every plan. If you already have an account you keep the squares you know until you change them; new accounts start with Sent, Listened, Replies and Waiting for approval (migration `0054_home_squares`).
 - **`pnpm db:seed` for contributors.** It fills an empty development database with a fictional artist, tracks, contacts and one campaign part way through (drafts, an approved message and sent ones, with a few listening visits and one feedback answer), and prints the sign-in. It goes through the app's own rules, sends nothing and contacts no other site, and is only for a database on this computer: it refuses in production, when the app's address is not on localhost, and on a database that already has an account.
 
 ### Changed

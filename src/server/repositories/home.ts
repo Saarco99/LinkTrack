@@ -1,6 +1,22 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  type SQL,
+} from "drizzle-orm";
+import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -17,6 +33,8 @@ import {
   track,
   workspace,
 } from "@/server/db/schema";
+import type { HomeRange, HomeSquareKey } from "@/server/domain/home-squares";
+import { OPEN_EVENTS } from "@/server/domain/listening/beacon";
 import { localDateIn } from "@/server/domain/release-day";
 import { isFirstPlayOfVisit } from "./first-play";
 import { findThanksCampaign } from "./release-day";
@@ -35,8 +53,6 @@ export interface HomeSummary {
   campaigns: number;
   /** Written messages the artist has not approved yet. */
   awaitingApproval: number;
-  /** Recipients with at least one play (more than 5 seconds heard, play.ts). */
-  listeners: number;
   /** Approved SoundCloud, Trackstack and Instagram messages the artist still has to send by hand. */
   awaitingManual: number;
   /**
@@ -64,15 +80,12 @@ export interface HomeActivity {
   isSample: boolean;
 }
 
-type HomeSquares = Pick<
-  HomeSummary,
-  "tracks" | "contacts" | "campaigns" | "awaitingApproval" | "listeners"
->;
+type CurrentCounts = Pick<HomeSummary, "tracks" | "contacts" | "campaigns" | "awaitingApproval">;
 
-/** The squares counted over the sample data only, or over real rows only. */
-async function countSquares(workspaceId: string, isSample: boolean): Promise<HomeSquares> {
+/** What there is right now, counted over the sample data only, or over real rows only. */
+async function countCurrent(workspaceId: string, isSample: boolean): Promise<CurrentCounts> {
   const database = db();
-  const [tracks, contacts, campaigns, awaitingApproval, listeners] = await Promise.all([
+  const [tracks, contacts, campaigns, awaitingApproval] = await Promise.all([
     database.$count(
       track,
       and(
@@ -105,16 +118,113 @@ async function countSquares(workspaceId: string, isSample: boolean): Promise<Hom
         messageInSample(message.campaignRecipientId, isSample),
       ),
     ),
-    database.$count(
-      listenLink,
-      and(
-        eq(listenLink.workspaceId, workspaceId),
-        gt(listenLink.plays, 0),
-        messageInSample(listenLink.campaignRecipientId, isSample),
-      ),
-    ),
   ]);
-  return { tracks, contacts, campaigns, awaitingApproval, listeners };
+  return { tracks, contacts, campaigns, awaitingApproval };
+}
+
+export type ActivitySquareKey = Exclude<HomeSquareKey, "tracks" | "contacts" | "awaiting">;
+
+/**
+ * One activity square over the sample data only, or over real rows only.
+ * Sent counts messages; the others count recipients once, as on the Sent page.
+ *
+ * All time reads the totals on each link, which outlive single events; dates
+ * read the events themselves, because the totals only say when it was first.
+ */
+export async function countActivity(
+  workspaceId: string,
+  key: ActivitySquareKey,
+  { from, before }: HomeRange,
+  isSample: boolean,
+): Promise<number> {
+  const database = db();
+  const within = (moment: AnyPgColumn) =>
+    and(from ? gte(moment, from) : undefined, before ? lt(moment, before) : undefined);
+  const ofLink = messageInSample(listenLink.campaignRecipientId, isSample);
+  const allTime = from === null && before === null;
+
+  const linksWhere = (total: SQL | undefined) =>
+    database.$count(listenLink, and(eq(listenLink.workspaceId, workspaceId), total, ofLink));
+  const linksWithEvent = async (types: (typeof listenEvent.$inferSelect)["type"][]) => {
+    const [row] = await database
+      .select({ count: countDistinct(listenSession.listenLinkId) })
+      .from(listenEvent)
+      .innerJoin(
+        listenSession,
+        and(
+          eq(listenSession.workspaceId, listenEvent.workspaceId),
+          eq(listenSession.id, listenEvent.listenSessionId),
+        ),
+      )
+      .innerJoin(
+        listenLink,
+        and(
+          eq(listenLink.workspaceId, listenSession.workspaceId),
+          eq(listenLink.id, listenSession.listenLinkId),
+        ),
+      )
+      .where(
+        and(
+          eq(listenEvent.workspaceId, workspaceId),
+          inArray(listenEvent.type, types),
+          within(listenEvent.createdAt),
+          ofLink,
+        ),
+      );
+    return row?.count ?? 0;
+  };
+
+  switch (key) {
+    case "sent":
+      return database.$count(
+        message,
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.state, "sent"),
+          within(message.sentAt),
+          messageInSample(message.campaignRecipientId, isSample),
+        ),
+      );
+    case "opened":
+      return allTime
+        ? linksWhere(isNotNull(listenLink.firstViewedAt))
+        : linksWithEvent([...OPEN_EVENTS]);
+    case "played":
+      return allTime ? linksWhere(gt(listenLink.plays, 0)) : linksWithEvent(["play_start"]);
+    case "downloaded":
+      return allTime ? linksWhere(gt(listenLink.downloads, 0)) : linksWithEvent(["download"]);
+    case "feedback": {
+      const [row] = await database
+        .select({ count: count() })
+        .from(feedback)
+        .innerJoin(
+          listenLink,
+          and(
+            eq(listenLink.workspaceId, feedback.workspaceId),
+            eq(listenLink.id, feedback.listenLinkId),
+          ),
+        )
+        .where(and(eq(feedback.workspaceId, workspaceId), within(feedback.createdAt), ofLink));
+      return row?.count ?? 0;
+    }
+    case "replied": {
+      const [row] = await database
+        .select({ count: countDistinct(message.campaignRecipientId) })
+        .from(reply)
+        .innerJoin(
+          message,
+          and(eq(message.workspaceId, reply.workspaceId), eq(message.id, reply.messageId)),
+        )
+        .where(
+          and(
+            eq(reply.workspaceId, workspaceId),
+            within(reply.receivedAt),
+            messageInSample(message.campaignRecipientId, isSample),
+          ),
+        );
+      return row?.count ?? 0;
+    }
+  }
 }
 
 /** The counts on the home page, each scoped to the workspace. */
@@ -122,8 +232,8 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
   const database = db();
   const [real, sample, awaitingManual, accounts, writtenMessages, sentMessages, latestCampaign] =
     await Promise.all([
-      countSquares(workspaceId, false),
-      countSquares(workspaceId, true),
+      countCurrent(workspaceId, false),
+      countCurrent(workspaceId, true),
       // Only assisted channels ever reach this state (ADR-0003 §4).
       database.$count(
         message,

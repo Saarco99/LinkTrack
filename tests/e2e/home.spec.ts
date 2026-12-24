@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "./config";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentDashboard } from "./support/sent";
 
@@ -42,4 +44,151 @@ test("the first-track guide links to each step and hides after the first sent me
   await seedSentDashboard(workspaceId);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Send your first track" })).toHaveCount(0);
+});
+
+const square = (page: Page, label: string) =>
+  page.getByRole("list", { name: "Your numbers" }).getByRole("listitem").filter({ hasText: label });
+
+/** Everything the fixture did happened today; this moves it back in time. */
+async function moveActivityBack(workspaceId: string, days: number): Promise<void> {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    for (const [table, column] of [
+      ["message", "sent_at"],
+      ["listen_event", "created_at"],
+      ["reply", "received_at"],
+    ]) {
+      await pool.query(
+        `update ${table} set ${column} = ${column} - make_interval(days => $2) where workspace_id = $1`,
+        [workspaceId, days],
+      );
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
+test("the artist picks the dates and the squares, and both are remembered", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  await moveActivityBack(workspaceId, 20);
+  await page.reload();
+  const listened = square(page, "listened");
+  const showing = page.getByLabel("Showing");
+  await expect(listened).toContainText("1");
+  await expect(listened).toContainText("All time");
+  await expect(square(page, "waiting for approval")).toContainText("Now");
+
+  await showing.selectOption("Last 7 days");
+  await expect(listened).toContainText("0");
+  await expect(listened).toContainText("Last 7 days");
+  // What there is now has no dates.
+  await expect(square(page, "waiting for approval")).toContainText("Now");
+  await showing.selectOption("Last 30 days");
+  await expect(listened).toContainText("1");
+  await page.reload();
+  await expect(showing).toHaveValue("30d");
+  await expect(listened).toContainText("Last 30 days");
+
+  // Start from zero, then everything is still there.
+  await page.getByRole("button", { name: "Start from today" }).click();
+  await expect(listened).toContainText("0");
+  await expect(listened).toContainText("Since");
+  await expect(page.getByText("Nothing was deleted")).toBeVisible();
+  await showing.selectOption("All time");
+  await expect(listened).toContainText("1");
+
+  // Your own dates, and what happens when they are the wrong way round.
+  const day = (ago: number) =>
+    new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await showing.selectOption("Your own dates");
+  await page.getByLabel("From", { exact: true }).fill(day(5));
+  await page.getByLabel(/^To/).fill(day(25));
+  await page.getByRole("button", { name: "Show these dates" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("not before it");
+  await expect(listened).toContainText("All time");
+  await page.getByLabel("From", { exact: true }).fill(day(25));
+  await page.getByLabel(/^To/).fill(day(15));
+  await page.getByRole("button", { name: "Show these dates" }).click();
+  await expect(listened).toContainText(" to ");
+  await expect(listened).toContainText("1");
+
+  // Another square; one that already shows changes places instead.
+  await page.getByRole("button", { name: "Edit squares" }).click();
+  await page.getByLabel("Square 1").selectOption("Downloads");
+  await page.getByRole("button", { name: "Save squares" }).click();
+  await expect(square(page, "downloaded")).toContainText("1");
+  await page.getByLabel("Square 2").focus();
+  await page.getByLabel("Square 1").selectOption("Listened");
+  await expect(page.getByLabel("Square 2")).toHaveValue("downloaded");
+  await page.getByRole("button", { name: "Save squares" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  const squares = page.getByRole("list", { name: "Your numbers" }).getByRole("listitem");
+  await expect(squares).toHaveCount(4);
+  await expect(squares.nth(0)).toContainText("listened");
+  await expect(squares.nth(1)).toContainText("downloaded");
+  await page.getByRole("button", { name: "Edit squares" }).click();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Back to default" }).click();
+  await expect(squares.nth(0)).toContainText("sent");
+});
+
+test("a save that fails says so, and the controls always match the squares", async ({ page }) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  const showing = page.getByLabel("Showing");
+  const sent = square(page, "sent");
+
+  // No connection: the page stays, with the period that is really saved.
+  const isSave = (url: URL) => url.pathname === "/dashboard";
+  await page.route(isSave, (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  await showing.selectOption("Last 7 days");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be saved");
+  await expect(showing).toHaveValue("all");
+  await expect(sent).toContainText("All time");
+  await page.unroute(isSave);
+
+  // Two quick picks, and only the first is lost: slowly, so the second is picked before that.
+  let first = true;
+  await page.route(isSave, async (route) => {
+    if (route.request().method() !== "POST" || !first) return route.fallback();
+    first = false;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    return route.abort();
+  });
+  await showing.selectOption("Last 7 days");
+  await showing.selectOption("Last 30 days");
+  await expect(sent).toContainText("Last 30 days");
+  await expect(showing).toHaveValue("30d");
+  await page.unroute(isSave);
+
+  // Arrow keys can pass other options on the way: only the last one counts.
+  await page.getByRole("button", { name: "Edit squares" }).click();
+  const firstSquare = page.getByLabel("Square 1");
+  await firstSquare.focus();
+  for (const option of ["Opened", "Listened", "Feedback"]) await firstSquare.selectOption(option);
+  await expect(page.getByLabel("Square 2")).toHaveValue("played");
+  await page.getByRole("button", { name: "Save squares" }).click();
+  await expect(square(page, "feedback")).toBeVisible();
+
+  // Another tab changes a square; opening the editor here shows the new one after a refresh.
+  await page.getByRole("button", { name: "Close" }).click();
+  const other = await page.context().newPage();
+  await other.goto("/dashboard");
+  await other.getByRole("button", { name: "Edit squares" }).click();
+  await other.getByLabel("Square 4").selectOption("Tracks");
+  await other.getByRole("button", { name: "Save squares" }).click();
+  await expect(square(other, "tracks")).toBeVisible();
+  await other.close();
+  await showing.selectOption("This year");
+  await expect(square(page, "tracks")).toBeVisible();
+  await page.getByRole("button", { name: "Edit squares" }).click();
+  await expect(page.getByLabel("Square 4")).toHaveValue("tracks");
 });

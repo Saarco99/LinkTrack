@@ -469,6 +469,7 @@
         "intro": "Every person’s private link records what they did, so you know who really listened. LinkTrack only counts what it can see: when someone presses a SoundCloud link, it shows Went to SoundCloud, but never counts it as a play.",
         "steps": [
           "Home shows your numbers at a glance and the latest activity: who opened their link, played the track, left feedback or replied.",
+          "Next to Showing on Home, pick which dates the numbers cover. Press Start from today to count from zero again: nothing is deleted, and All time brings every number back. Press Edit squares to choose what the four squares show.",
           "Sent lists every message with its result: link opened, plays, how much of the track they heard, downloads, feedback and replies. Filter by campaign, track, state or result.",
           "The squares at the top of Sent count things like People reached, Played, Listened to the end, Will play it and Replied. Press Choose squares to pick the ones you care about and put them in order.",
           "Played means they listened for more than 5 seconds. Pressing play and stopping sooner only counts as opening the link.",
@@ -1024,10 +1025,59 @@
     "newTrack": "New track",
     "sendTrack": "Send a track",
     "stats": {
+      "sent": "{count, plural, one {message sent} other {messages sent}}",
+      "opened": "{count, plural, one {person opened their link} other {people opened their link}}",
+      "played": "{count, plural, one {person listened} other {people listened}}",
+      "feedback": "{count, plural, one {person gave feedback} other {people gave feedback}}",
+      "replied": "{count, plural, one {person replied} other {people replied}}",
+      "downloaded": "{count, plural, one {person downloaded} other {people downloaded}}",
       "tracks": "{count, plural, one {track} other {tracks}}",
       "contacts": "{count, plural, one {contact} other {contacts}}",
-      "awaiting": "{count, plural, one {message waiting for approval} other {messages waiting for approval}}",
-      "listeners": "{count, plural, one {person listened} other {people listened}}"
+      "awaiting": "{count, plural, one {message waiting for approval} other {messages waiting for approval}}"
+    },
+    "squares": {
+      "heading": "Your numbers",
+      "showing": "Showing",
+      "periods": {
+        "7d": "Last 7 days",
+        "30d": "Last 30 days",
+        "year": "This year",
+        "all": "All time",
+        "since": "Since {date}",
+        "custom": "Your own dates"
+      },
+      "covers": {
+        "now": "Now",
+        "since": "Since {date}",
+        "between": "{from} to {to}"
+      },
+      "restart": "Start from today",
+      "from": "From",
+      "to": "To (empty means until now)",
+      "showDates": "Show these dates",
+      "edit": "Edit squares",
+      "close": "Close",
+      "save": "Save squares",
+      "editIntro": "Pick what each square shows. Tracks, Contacts and Waiting for approval always show the number right now. Only your view changes.",
+      "square": "Square {number, number}",
+      "names": {
+        "sent": "Sent",
+        "opened": "Opened",
+        "played": "Listened",
+        "feedback": "Feedback",
+        "replied": "Replies",
+        "downloaded": "Downloads",
+        "tracks": "Tracks",
+        "contacts": "Contacts",
+        "awaiting": "Waiting for approval"
+      },
+      "reset": "Back to default",
+      "notices": {
+        "saved": "Saved.",
+        "restarted": "Counting from now. Nothing was deleted: pick All time to see every number again.",
+        "failed": "That could not be saved. Reload the page and try again.",
+        "dates": "Pick a From date, and a To date that is not before it."
+      }
     },
     "leaks": {
       "title": "Find the leak",
