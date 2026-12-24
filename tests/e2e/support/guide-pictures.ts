@@ -6,6 +6,12 @@ const PAD = 16;
 /** WebP quality: the pictures stay readable well under 80 KB each. */
 const QUALITY = 0.8;
 
+/**
+ * For `test.use`: a screen that changed fails the capture in seconds. Without
+ * a limit of its own, each step may wait as long as the whole test.
+ */
+export const GUIDE_LIMITS = { actionTimeout: 15_000, navigationTimeout: 30_000 };
+
 export interface Shot {
   /** Where the picture starts, when not at the target. */
   from?: Locator;
@@ -115,6 +121,9 @@ export async function shotOf(
     ({ x, width } = await column(page));
   }
 
+  // Measuring scrolled the page, and the phone's top bar would stay where it
+  // was scrolled to: across the picture.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const png = await page.screenshot({
     fullPage: true,
     clip: { x, y: top, width, height: bottom - top },

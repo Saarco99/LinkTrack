@@ -6,15 +6,15 @@ import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY } from "./config";
 import { seedHeatMap, seedWaveform } from "./support/heat-map";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
-import { shotOf, type Shot } from "./support/guide-pictures";
+import { GUIDE_LIMITS, shotOf, type Shot } from "./support/guide-pictures";
 
 /*
  * Makes the pictures in the guide (src/components/guide/pictures) from the real
  * screens. Fictional people, example.com addresses and no audio: nothing here
  * may be real (CLAUDE.md §9). Run it after a screen in the guide changes:
  *   CAPTURE_GUIDE_PICTURES=1 pnpm test:e2e guide-pictures
- * The pictures of plans and Connect SoundCloud come from the second instance,
- * in guide-pictures-second.spec.ts.
+ * The pictures of plans, Connect SoundCloud and creating an account come from
+ * the second instance, in guide-pictures-second.spec.ts.
  */
 
 test.skip(
@@ -29,7 +29,7 @@ test.skip(
 const DESKTOP = { width: 1120, height: 900 };
 // Times in the pictures read the same wherever they are made.
 const TIME_ZONE = "Europe/London";
-test.use({ timezoneId: TIME_ZONE });
+test.use({ timezoneId: TIME_ZONE, ...GUIDE_LIMITS });
 
 /** The page's own title; a preview on the page can have one too. */
 function heading(page: Page): Locator {
@@ -134,10 +134,6 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const shot = (name: string, target: Locator, options?: Shot) =>
     shotOf(page, name, target, options);
-
-  // Signed out.
-  await visit(page, "/sign-up");
-  await shot("account", page.locator("form").first(), { from: heading(page), tight: true });
 
   // A new account, before and with the sample data.
   await signInAsNewMember(page, { ownWorkspace: true });
