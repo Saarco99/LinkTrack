@@ -69,6 +69,6 @@ test("an artist reports a problem, an admin answers, the artist reads the answer
 test("artists cannot open the admin's problem reports", async ({ page }) => {
   await signInAsNewMember(page);
   await page.goto("/admin/tickets");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Problem reports" })).toHaveCount(0);
 });

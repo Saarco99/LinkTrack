@@ -10,7 +10,7 @@ test.afterEach(clearLegalPages);
 /** Next.js streams its shell first, so the not-found page has a 200 status and a noindex tag. */
 async function expectNotFound(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1);
 }
 
@@ -41,7 +41,7 @@ test("artists cannot open the legal pages editor", async ({ page }) => {
   await signInAsNewMember(page);
   for (const path of ["/admin/legal", "/admin/legal/terms"]) {
     await page.goto(path);
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(page.getByLabel("Page text")).toHaveCount(0);
   }
 });

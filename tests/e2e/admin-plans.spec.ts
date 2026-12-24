@@ -29,7 +29,7 @@ const shot = (page: Page, name: string) =>
 test("artists cannot open the plans editor", async ({ page }) => {
   await signInAsNewMember(page, { ownWorkspace: true, secondInstance: true });
   await page.goto("/admin/plans");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByLabel("Upload storage (GB)")).toHaveCount(0);
 });
 

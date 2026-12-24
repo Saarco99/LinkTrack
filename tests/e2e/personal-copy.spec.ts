@@ -34,7 +34,7 @@ test("a second visitor is told this copy has room for one account", async ({ pag
 test("the plans page does not exist and is not linked", async ({ page }) => {
   // Streamed pages answer 200 and then show the not-found page, as elsewhere.
   await page.goto("/plans");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await page.goto("/features");
   await expect(page.getByRole("link", { name: "What it does" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Plans" })).toHaveCount(0);

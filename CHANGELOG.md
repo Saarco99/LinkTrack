@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+- **"Page not found" looks like LinkTrack.** A mistyped or old address showed a bare white page in English with no way back. It now has LinkTrack's look and your theme, says what happened and takes you to the home page or your dashboard. Inside the app the menu stays as it is: the old page turned part of it invisible.
 
 ## [1.4.0] - 2026-12-23
 
