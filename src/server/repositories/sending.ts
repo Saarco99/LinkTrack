@@ -26,6 +26,7 @@ import {
   message,
   workspace,
 } from "@/server/db/schema";
+import { notContactableCode } from "@/server/domain/campaign-review";
 import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain/pacing";
 import { thanksMayGo } from "@/server/domain/release-day";
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
@@ -237,10 +238,8 @@ export async function claimNextEmail(
         messageId: next.id,
         event: "suppress",
         actor: "worker",
-        // Also clears the code of an earlier attempt, which is not the reason.
-        set: {
-          errorCode: contactability.contactable ? null : (contactability.addressBlock ?? null),
-        },
+        // Also replaces the code of an earlier attempt, which is not the reason.
+        set: { errorCode: contactability.contactable ? null : notContactableCode(contactability) },
         now,
       });
       return { kind: "skipped" };

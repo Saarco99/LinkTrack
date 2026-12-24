@@ -345,7 +345,7 @@ describe("sending approved email", () => {
     expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
     expect(sent).toHaveLength(0);
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
-    expect(recipient?.state).toBe("cancelled");
+    expect(recipient).toMatchObject({ state: "cancelled", errorCode: "opted_out" });
   });
 
   it("retries a send that never reached the server, with a new token", async () => {
@@ -671,12 +671,14 @@ describe("sending approved email", () => {
 
       const { deps } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
       expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
-      for (const recipient of [ines, mara]) {
-        expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
-          state: "cancelled",
-          errorCode: null,
-        });
-      }
+      expect(await messageRow(ines?.messageId ?? "")).toMatchObject({
+        state: "cancelled",
+        errorCode: null,
+      });
+      expect(await messageRow(mara?.messageId ?? "")).toMatchObject({
+        state: "cancelled",
+        errorCode: "opted_out",
+      });
     });
 
     it("still sends to the approved address when nobody objected", async () => {

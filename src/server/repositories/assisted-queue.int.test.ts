@@ -484,7 +484,10 @@ describe("assisted queue", () => {
     expect(
       await copyAssistedMessage(workspaceId, soundcloud.messageId, { appUrl: APP_URL }),
     ).toEqual({ ok: false, error: "opted_out" });
-    expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "cancelled" });
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({
+      state: "cancelled",
+      errorCode: "opted_out",
+    });
     expect(
       await db()
         .select({ id: listenLinkToken.id })
@@ -502,7 +505,10 @@ describe("assisted queue", () => {
     expect(
       await markAssistedSent(again.workspaceId, again.soundcloud.messageId, again.userId),
     ).toEqual({ ok: false, error: "do_not_contact" });
-    expect(await stateOf(again.soundcloud.messageId)).toMatchObject({ state: "cancelled" });
+    expect(await stateOf(again.soundcloud.messageId)).toMatchObject({
+      state: "cancelled",
+      errorCode: "do_not_contact",
+    });
   });
 
   it("drops a follow-up on copy once the person listened", async () => {

@@ -1,6 +1,22 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { MessageState } from "./message-state";
 
+/**
+ * Why LinkTrack cancelled a message, saved as its `error_code`. Any other
+ * code on a cancelled message is left from an attempt before the artist
+ * cancelled it, so it is not the reason.
+ */
+const CANCEL_REASONS = [
+  "opted_out",
+  "do_not_contact",
+  "contact_erased",
+  "address_opted_out",
+  "address_do_not_contact",
+  "address_bounced",
+  "follow_up_not_needed",
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
 /** What the review step needs to know about one message. */
 export interface ReviewMessage {
   kind: "initial" | "follow_up";
@@ -16,8 +32,8 @@ export interface ReviewMessage {
   addressBounced: boolean;
   /** An email that came back. */
   bounced: boolean;
-  /** LinkTrack saved why the message did not go out. */
-  stopReason: boolean;
+  /** The saved `error_code`: why the message, or an earlier attempt, did not go out. */
+  stopCode: string | null;
   alreadyReceived: boolean;
   /** Longer than the channel takes in one message (Instagram): a warning, never a block. */
   tooLong: boolean;
@@ -43,14 +59,34 @@ export function inApproveAll(message: ReviewMessage): boolean {
   return message.kind === "initial" && canApprove(message);
 }
 
+/** What to save on a message the last opt-out check stopped. */
+export function notContactableCode(check: {
+  reason: "opted_out" | "do_not_contact" | "contact_erased" | "not_found";
+  addressBlock?: "address_opted_out" | "address_do_not_contact";
+}): CancelReason | null {
+  if (check.addressBlock) return check.addressBlock;
+  return check.reason === "not_found" ? null : check.reason;
+}
+
+/** Why LinkTrack cancelled the message; null when the artist did, or nothing was saved. */
+export function cancelReason(
+  message: Pick<ReviewMessage, "state" | "stopCode">,
+): CancelReason | null {
+  if (message.state !== "cancelled") return null;
+  return CANCEL_REASONS.find((reason) => reason === message.stopCode) ?? null;
+}
+
 /** The closed row shows a warning: something is wrong, or worth a look before approving. */
 export function needsAttention(message: ReviewMessage): boolean {
   if (message.state === "draft") {
     return !canApprove(message) || message.alreadyReceived || message.tooLong;
   }
   if (message.state === "approved") return message.notContactable;
-  // Cancelled by LinkTrack, not by the artist: say why.
-  if (message.state === "cancelled") return message.stopReason;
+  if (message.state === "cancelled") {
+    // A follow-up nobody needs any more is often good news: they listened or replied.
+    const reason = cancelReason(message);
+    return reason !== null && reason !== "follow_up_not_needed";
+  }
   return message.state === "failed" || message.bounced;
 }
 
