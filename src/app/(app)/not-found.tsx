@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { FreshMenu } from "@/components/fresh-menu";
 import { PageTitle } from "@/components/page-title";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -15,6 +16,7 @@ export default async function AppNotFound() {
   const t = await getTranslations("notFound");
   return (
     <>
+      <FreshMenu />
       <PageTitle tagline="notFound">{t("title")}</PageTitle>
       <p className="max-w-prose text-muted-foreground">{t("body")}</p>
       <Link href="/dashboard" className={buttonVariants({ className: "self-start" })}>

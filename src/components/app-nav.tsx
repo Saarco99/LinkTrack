@@ -9,6 +9,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import "@/components/add-to-home/home-screen-store";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { useOptionalAppPlayer } from "@/components/audio/player-context";
+import { useOneAccount } from "@/components/auth/use-one-account";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { UploadWidget } from "@/components/uploads/upload-widget";
@@ -185,6 +186,7 @@ export function AppNav({
   const isActive = useIsActive();
   const inSettings = isActive("/settings") || isActive("/admin");
   const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
+  useOneAccount(userId);
   const { signOut, pending, asking, setAsking, leave } = useSignOut();
   const helpHref = useHelpHref();
   const player = useOptionalAppPlayer();
