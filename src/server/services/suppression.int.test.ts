@@ -263,6 +263,30 @@ describe("opting out after the contact was erased", () => {
     expect(await keptCodes(workspaceId)).toEqual([]);
   });
 
+  it("goes when the person, added again, opts out with a newer link", async () => {
+    const { workspaceId, email, recipientId } = await erasedAfterDelivery();
+    const again = await createContactWith(workspaceId, { email });
+    const newer = await createDeliveredRecipient(workspaceId, again, { toAddress: email });
+
+    await recordRecipientOptOut(workspaceId, newer.recipientId, "unsubscribe_link");
+
+    expect(await keptCodes(workspaceId)).toEqual([]);
+    expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
+    // The old link has nothing left to do; the address is blocked already.
+    expect(await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link")).toEqual({
+      ok: false,
+      error: "contact_erased",
+    });
+    expect(await suppressionRows(workspaceId)).toHaveLength(1);
+  });
+
+  it("stays when only someone else opts out", async () => {
+    const { workspaceId } = await erasedAfterDelivery();
+    const other = await createContactWith(workspaceId, newIdentifiers());
+    await recordOptOut(workspaceId, other, byRecipient);
+    expect(await keptCodes(workspaceId)).toHaveLength(1);
+  });
+
   it("goes with the link", async () => {
     const { workspaceId, recipientId } = await erasedAfterDelivery();
     await db().delete(listenLink).where(eq(listenLink.campaignRecipientId, recipientId));

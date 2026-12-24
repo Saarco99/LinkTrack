@@ -1,5 +1,5 @@
 {
-  "id": "fa2b5406-8801-4169-a939-df88c4af0593",
+  "id": "c1b14243-814a-4109-8ba0-473e1b365482",
   "prevId": "b6c7a9da-302a-4f00-bd12-4d68dee7aec9",
   "version": "7",
   "dialect": "postgresql",
@@ -2545,13 +2545,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {},
@@ -3613,6 +3606,12 @@
         "to_address": {
           "name": "to_address",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_addresses": {
+          "name": "opened_addresses",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },
@@ -4705,13 +4704,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {

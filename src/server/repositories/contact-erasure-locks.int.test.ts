@@ -14,6 +14,8 @@ import {
   campaignRecipient,
   channelAccount,
   contact,
+  erasedAddress,
+  listenLink,
   listenLinkToken,
   message,
   type DeliveryChannel,
@@ -28,6 +30,7 @@ import {
   saveMessageText,
 } from "./campaigns";
 import { eraseContact } from "./contacts";
+import { recordBeacon } from "./listen-activity";
 import type { Executor } from "./messages";
 import { claimNextEmail, recordAttempt } from "./sending";
 
@@ -42,8 +45,12 @@ async function setup(state: MessageState, channel: DeliveryChannel = "email") {
   const workspaceId = await createWorkspace();
   const userId = await createUser();
   const accountId = await createChannelAccount(workspaceId, "fixture");
-  const contactId = await createContactWith(workspaceId, newIdentifiers());
-  const { recipientId } = await createDeliveredRecipient(workspaceId, contactId, { channel });
+  const identifiers = newIdentifiers();
+  const contactId = await createContactWith(workspaceId, identifiers);
+  const { recipientId } = await createDeliveredRecipient(workspaceId, contactId, {
+    channel,
+    toAddress: identifiers[channel],
+  });
   const [row] = await db()
     .update(message)
     .set({ state, sentAt: null, channelAccountId: channel === "email" ? accountId : null })
@@ -197,6 +204,35 @@ describe("erasing a contact at the same moment as", () => {
       .innerJoin(message, eq(message.campaignRecipientId, campaignRecipient.id))
       .where(eq(campaignRecipient.id, other.recipientId));
     expect(moved).toEqual({ contactId: null, body: null });
+  });
+
+  it("the first open of their link, which drops the follow-up draft", async () => {
+    const at = await setup("sent");
+    await db().insert(message).values({
+      workspaceId: at.workspaceId,
+      campaignRecipientId: at.recipientId,
+      kind: "follow_up",
+      body: "Hi again Avery",
+    });
+    const [link] = await db()
+      .select({ id: listenLink.id })
+      .from(listenLink)
+      .where(eq(listenLink.campaignRecipientId, at.recipientId));
+    if (!link) throw new Error("no link");
+    const now = new Date();
+    const [, opened] = await overlap(holdContact(at), erase(at), () =>
+      recordBeacon(at.workspaceId, link.id, {
+        claim: { sessionId: randomUUID(), issuedAt: now },
+        beacon: { visible: true, events: ["page_view"], listenedMs: 0 },
+        uaClass: "desktop",
+        ipHash: null,
+        now,
+      }),
+    );
+    expect(opened).toMatchObject({ accepted: true });
+    await expectErased(at);
+    // The code refers to the link that the open had locked.
+    expect(await db().$count(erasedAddress, eq(erasedAddress.listenLinkId, link.id))).toBe(1);
   });
 
   it("a merge that brings them a message being delivered", async () => {

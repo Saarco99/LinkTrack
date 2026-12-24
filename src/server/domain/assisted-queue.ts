@@ -85,14 +85,28 @@ function openableAddress(channel: AssistedChannel, value: string): Normalized<st
  */
 export function assistedProfileUrl(
   channel: AssistedChannel,
-  addresses: { current: string | null; written: string | null },
+  addresses: AssistedAddresses,
 ): string | null {
-  for (const candidate of [addresses.current, addresses.written]) {
-    if (!candidate) continue;
-    const normalized = openableAddress(channel, candidate);
-    if (normalized.ok) return normalized.value;
-  }
-  return null;
+  const opened = openedAddress(channel, addresses);
+  const normalized = opened === null ? null : openableAddress(channel, opened);
+  return normalized?.ok ? normalized.value : null;
+}
+
+interface AssistedAddresses {
+  current: string | null;
+  written: string | null;
+}
+
+/** The stored address behind `assistedProfileUrl`: where the message really goes. */
+export function openedAddress(
+  channel: AssistedChannel,
+  { current, written }: AssistedAddresses,
+): string | null {
+  return (
+    [current, written].find(
+      (candidate) => candidate !== null && openableAddress(channel, candidate).ok,
+    ) ?? null
+  );
 }
 
 /**

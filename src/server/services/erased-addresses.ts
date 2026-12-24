@@ -82,6 +82,60 @@ export async function keepErasedAddresses(
     .onConflictDoNothing();
 }
 
+/** Changes to the codes of one workspace take turns. */
+async function lockCodes(tx: Reader, workspaceId: string): Promise<void> {
+  await tx
+    .select({ workspaceId: erasedAddressKey.workspaceId })
+    .from(erasedAddressKey)
+    .where(eq(erasedAddressKey.workspaceId, workspaceId))
+    .for("update");
+}
+
+async function deleteCodes(
+  tx: Writer,
+  workspaceId: string,
+  codes: readonly { channel: SuppressionChannel; valueHmac: string }[],
+): Promise<void> {
+  await tx
+    .delete(erasedAddress)
+    .where(
+      and(
+        eq(erasedAddress.workspaceId, workspaceId),
+        or(
+          ...codes.map((code) =>
+            and(
+              eq(erasedAddress.channel, code.channel),
+              eq(erasedAddress.valueHmac, code.valueHmac),
+            ),
+          ),
+        ),
+      ),
+    );
+}
+
+/**
+ * Drops the codes of addresses that just joined the opt-out list on their own,
+ * such as when the person was added again and opted out with a newer link.
+ */
+export async function dropErasedAddresses(
+  tx: Writer,
+  workspaceId: string,
+  identifiers: readonly SuppressionIdentifier[],
+  ring: Keyring,
+): Promise<void> {
+  const erasedCode = await erasedAddressCoder(tx, workspaceId, ring);
+  if (!erasedCode || identifiers.length === 0) return;
+  await lockCodes(tx, workspaceId);
+  await deleteCodes(
+    tx,
+    workspaceId,
+    identifiers.map((identifier) => ({
+      channel: identifier.channel,
+      valueHmac: erasedCode(identifier),
+    })),
+  );
+}
+
 /**
  * The opt-out itself: moves the codes kept for this recipient's link to the
  * opt-out list, and drops the same codes kept for other links, which have
@@ -94,12 +148,8 @@ export async function suppressErasedAddresses(
   campaignRecipientId: string,
   source: SuppressionSource,
 ): Promise<SuppressionChannel[]> {
-  // Opt-outs from two links of one person take turns.
-  await tx
-    .select({ workspaceId: erasedAddressKey.workspaceId })
-    .from(erasedAddressKey)
-    .where(eq(erasedAddressKey.workspaceId, workspaceId))
-    .for("update");
+  // Also takes turns with an opt-out from another link of the same person.
+  await lockCodes(tx, workspaceId);
   const kept = await tx
     .select({ channel: erasedAddress.channel, valueHmac: erasedAddress.valueHmac })
     .from(erasedAddress)
@@ -121,17 +171,6 @@ export async function suppressErasedAddresses(
     .insert(suppression)
     .values(kept.map((row) => ({ workspaceId, ...row, valueEncrypted: null, source })))
     .onConflictDoNothing();
-  await tx
-    .delete(erasedAddress)
-    .where(
-      and(
-        eq(erasedAddress.workspaceId, workspaceId),
-        or(
-          ...kept.map((row) =>
-            and(eq(erasedAddress.channel, row.channel), eq(erasedAddress.valueHmac, row.valueHmac)),
-          ),
-        ),
-      ),
-    );
+  await deleteCodes(tx, workspaceId, kept);
   return kept.map((row) => row.channel);
 }

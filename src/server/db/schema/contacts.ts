@@ -198,5 +198,4 @@ export const erasedAddressKey = pgTable("erased_address_key", {
     .primaryKey()
     .references(() => workspace.id, { onDelete: "cascade" }),
   keyEncrypted: text().notNull(),
-  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });

@@ -29,6 +29,7 @@ import {
   reply,
   soundcloudSignal,
 } from "@/server/db/schema";
+import { contactAddressOn, isAssistedChannel, openedAddress } from "@/server/domain/assisted-queue";
 import type { ContactInput, ContactRole } from "@/server/domain/contacts/contact-input";
 import type { ExportedContact } from "@/server/domain/contacts/csv-export";
 import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
@@ -36,7 +37,7 @@ import { mayHaveArrived } from "@/server/domain/message-state";
 import {
   addressesByLink,
   contactSuppressionIdentifiers,
-  deliveredIdentifier,
+  deliveredIdentifiers,
   uniqueIdentifiers,
   type DeliveredAddress,
   type SuppressionIdentifier,
@@ -559,7 +560,7 @@ async function lockForErasure(tx: Executor, workspaceId: string, contactId: stri
     (await theirMessages().for("update", { of: message })).map((row) => row.id),
   );
   const [target] = await tx
-    .select(identifierColumns)
+    .select({ ...identifierColumns, soundcloudUrl: contact.soundcloudUrl })
     .from(contact)
     .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
     .for("update");
@@ -572,11 +573,13 @@ async function arrivedAddresses(
   tx: Executor,
   workspaceId: string,
   recipientIds: readonly string[],
+  profiles: Parameters<typeof contactAddressOn>[1],
 ): Promise<DeliveredAddress[]> {
   const rows = await tx
     .select({
       listenLinkId: listenLink.id,
       toAddress: message.toAddress,
+      openedAddresses: message.openedAddresses,
       ...deliveryFacts(tx),
     })
     .from(message)
@@ -609,10 +612,21 @@ async function arrivedAddresses(
         eq(campaign.isSample, false),
       ),
     );
-  return rows.flatMap(({ listenLinkId, toAddress, ...facts }) => {
-    if (toAddress === null || !mayHaveArrived(facts)) return [];
-    const identifier = deliveredIdentifier(facts.channel, toAddress);
-    return identifier ? [{ listenLinkId, identifier }] : [];
+  return rows.flatMap(({ listenLinkId, toAddress, openedAddresses, ...facts }) => {
+    if (!mayHaveArrived(facts)) return [];
+    // Copied and never marked as sent: "Open profile" went on to follow the
+    // contact, and the artist may have used it after the last copy.
+    const latest =
+      isAssistedChannel(facts.channel) && facts.state !== "sent"
+        ? openedAddress(facts.channel, {
+            current: contactAddressOn(facts.channel, profiles),
+            written: toAddress,
+          })
+        : null;
+    return deliveredIdentifiers(facts.channel, {
+      toAddress,
+      openedAddresses: latest === null ? openedAddresses : [...(openedAddresses ?? []), latest],
+    }).map((identifier) => ({ listenLinkId, identifier }));
   });
 }
 
@@ -667,7 +681,7 @@ async function tryEraseContact(
       await keepOptOutAfterErasure(
         tx,
         workspaceId,
-        addressesByLink(await arrivedAddresses(tx, workspaceId, recipientIds), identifiers),
+        addressesByLink(await arrivedAddresses(tx, workspaceId, recipientIds, target), identifiers),
       );
       await tx
         .update(campaignRecipient)
@@ -687,7 +701,13 @@ async function tryEraseContact(
       const messageIds = (
         await tx
           .update(message)
-          .set({ toAddress: null, subject: null, body: null, updatedAt: new Date() })
+          .set({
+            toAddress: null,
+            openedAddresses: null,
+            subject: null,
+            body: null,
+            updatedAt: new Date(),
+          })
           .where(
             and(
               eq(message.workspaceId, workspaceId),

@@ -118,7 +118,8 @@ export const listenLinkToken = pgTable(
 /**
  * One-way codes of the addresses an erased contact got messages at, so that
  * they can still opt out with this link. Read for nothing else, and gone once
- * they opt out or the link is deleted (`services/erased-addresses.ts`).
+ * that address opts out or the link is deleted (`services/erased-addresses.ts`).
+ * No date on purpose: it would match the erasure's audit entry.
  */
 export const erasedAddress = pgTable(
   "erased_address",
@@ -128,7 +129,6 @@ export const erasedAddress = pgTable(
     listenLinkId: uuid().notNull(),
     channel: suppressionChannel().notNull(),
     valueHmac: text().notNull(),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     unique("erased_address_listen_link_id_channel_value_hmac_key").on(

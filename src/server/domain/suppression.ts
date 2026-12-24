@@ -5,6 +5,7 @@ import {
   normalizeSoundCloudUrl,
   normalizeTrackstackInboxUrl,
 } from "./contacts/normalize";
+import { deliveryModeOf } from "./message-state";
 
 /**
  * What the suppression blind index is computed over. The workspace and channel
@@ -78,6 +79,23 @@ export function deliveredIdentifier(
       return result.ok ? { channel, value: result.value } : null;
     }
   }
+}
+
+/**
+ * Where a message went, as far as the message itself knows. An email goes to
+ * the address written on it. An assisted message goes to the profile the
+ * artist opened, whatever is written on it, and nowhere before that.
+ */
+export function deliveredIdentifiers(
+  channel: DeliveryChannel,
+  written: { toAddress: string | null; openedAddresses: readonly string[] | null },
+): SuppressionIdentifier[] {
+  const addresses =
+    deliveryModeOf(channel) === "assisted" ? (written.openedAddresses ?? []) : [written.toAddress];
+  return addresses.flatMap((address) => {
+    const identifier = address === null ? null : deliveredIdentifier(channel, address);
+    return identifier ? [identifier] : [];
+  });
 }
 
 /**

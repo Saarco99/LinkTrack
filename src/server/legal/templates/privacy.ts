@@ -43,7 +43,7 @@ LinkTrack does not sell your data, shows no ads, and uses no third-party analyti
 
 ## Keeping and deleting
 
-Data stays until you delete it or ask for your account to be deleted. When someone opts out, their address is kept in protected form so that they are not contacted again, also after an artist deletes the contact. When an artist deletes a contact who already got a message, LinkTrack keeps a protected code of the address it went to, so that the person can still opt out with the link in that message. The code cannot be read back as the address, blocks nobody and is used for nothing else unless they opt out. It is kept for as long as the link in the message can be used to opt out. Backups are kept for [[number]] days and then removed. Payment records are kept as long as tax law asks for.
+Data stays until you delete it or ask for your account to be deleted. When someone opts out, their address is kept in protected form so that they are not contacted again, also after an artist deletes the contact. When an artist deletes a contact who already got messages, LinkTrack keeps protected codes of the addresses those went to, so that the person can still opt out with the link in them. A code cannot be read back as the address, blocks nobody and is used for nothing else unless they opt out. The codes are kept for as long as the links in the messages can be used to opt out. Backups are kept for [[number]] days and then removed. Payment records are kept as long as tax law asks for.
 
 ## Your rights
 

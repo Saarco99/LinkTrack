@@ -3,6 +3,7 @@ import {
   addressesByLink,
   contactSuppressionIdentifiers,
   deliveredIdentifier,
+  deliveredIdentifiers,
   suppressionIndexInput,
   uniqueIdentifiers,
 } from "./suppression";
@@ -53,6 +54,29 @@ describe("contactSuppressionIdentifiers", () => {
         instagramHandle: "",
       }),
     ).toEqual([{ channel: "soundcloud", value: "https://soundcloud.com/dj-nova" }]);
+  });
+});
+
+describe("deliveredIdentifiers", () => {
+  const written = "https://soundcloud.com/old-name";
+
+  it("takes the address written on an email", () => {
+    expect(
+      deliveredIdentifiers("email", { toAddress: "avery@example.com", openedAddresses: null }),
+    ).toEqual([{ channel: "email", value: "avery@example.com" }]);
+    expect(deliveredIdentifiers("email", { toAddress: null, openedAddresses: null })).toEqual([]);
+  });
+
+  it("takes only the opened profiles of an assisted message", () => {
+    expect(
+      deliveredIdentifiers("soundcloud", {
+        toAddress: written,
+        openedAddresses: ["https://soundcloud.com/Avery/tracks"],
+      }),
+    ).toEqual([{ channel: "soundcloud", value: "https://soundcloud.com/avery" }]);
+    expect(
+      deliveredIdentifiers("soundcloud", { toAddress: written, openedAddresses: null }),
+    ).toEqual([]);
   });
 });
 
