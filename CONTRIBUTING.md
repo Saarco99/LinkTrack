@@ -64,7 +64,7 @@ The full guide is [`CLAUDE.md`](CLAUDE.md) §3–§6. The short version:
 - TypeScript `strict`. No `any` without a comment that explains why.
 - Business rules go in `src/server/domain/` as pure functions with tests. Routes, actions and components stay thin.
 - Validate every external input with Zod. Every server entry point checks auth and workspace scope first.
-- Every user-facing string goes through next-intl (`src/i18n/messages/`). Use logical CSS properties (`ms-`, `pe-`, `start-`) so right-to-left languages work.
+- Every user-facing string goes through next-intl (`src/i18n/messages/`). Use logical CSS properties (`ms-`, `pe-`, `start-`) so right-to-left languages work. When a client component reads a new part of the messages, list it in `src/i18n/client-messages.ts`; `pnpm test` says what is missing.
 - Log through `src/lib/logger.ts`, never `console.log`.
 - Fixtures and seeds use fictional people and `example.com` addresses only. Never commit real personal data, secrets or audio.
 - Next.js 16 differs from older versions. When in doubt, read the docs bundled in `node_modules/next/dist/docs/`.
