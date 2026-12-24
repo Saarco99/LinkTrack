@@ -174,7 +174,9 @@ export function AudioUpload({
             </p>
           )}
           {playback !== "ready" && hasStreamLink ? (
-            <p className="text-sm text-muted-foreground">{t("linkMeanwhile")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(playback === "failed" ? "linkInstead" : "linkMeanwhile")}
+            </p>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span className="min-w-0 truncate" dir="auto">
