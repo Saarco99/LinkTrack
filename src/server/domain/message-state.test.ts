@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { messageState, transitionActor } from "@/server/db/schema/campaigns";
 import { type DeliveryChannel, deliveryChannel } from "@/server/db/schema/contacts";
 import {
+  type DeliveryFacts,
   MESSAGE_EVENTS,
   MESSAGE_STATES,
   type MessageEvent,
   type MessageState,
   TRANSITION_ACTORS,
   type TransitionActor,
+  canRemoveRecipient,
   creationRecord,
   deliveryModeOf,
   transition,
@@ -366,5 +368,46 @@ describe("transition records", () => {
       actorKind: "user",
       reason: null,
     });
+  });
+});
+
+describe("canRemoveRecipient", () => {
+  const facts = (state: MessageState, more: Partial<DeliveryFacts> = {}): DeliveryFacts => ({
+    state,
+    deliveryWasUnknown: false,
+    channel: "email",
+    linkWasIssued: false,
+    ...more,
+  });
+
+  it("allows it only while every message is a draft or cancelled", () => {
+    const allowed = MESSAGE_STATES.filter((state) => canRemoveRecipient([facts(state)]));
+    expect(allowed).toEqual(["draft", "cancelled"]);
+    expect(canRemoveRecipient([facts("cancelled"), facts("draft")])).toBe(true);
+  });
+
+  it("looks at every message, not only one of them", () => {
+    expect(canRemoveRecipient([facts("sent"), facts("draft")])).toBe(false);
+    expect(canRemoveRecipient([facts("cancelled"), facts("sent")])).toBe(false);
+  });
+
+  it("remembers a delivery that may have arrived", () => {
+    expect(canRemoveRecipient([facts("draft", { deliveryWasUnknown: true })])).toBe(false);
+    expect(canRemoveRecipient([facts("cancelled", { deliveryWasUnknown: true })])).toBe(false);
+  });
+
+  it("counts a copied message as one they may have, on assisted channels only", () => {
+    for (const channel of deliveryChannel.enumValues) {
+      for (const state of ["draft", "cancelled"] as const) {
+        expect(canRemoveRecipient([facts(state, { channel })])).toBe(true);
+        expect(canRemoveRecipient([facts(state, { channel, linkWasIssued: true })])).toBe(
+          channel === "email",
+        );
+      }
+    }
+  });
+
+  it("refuses a recipient without messages", () => {
+    expect(canRemoveRecipient([])).toBe(false);
   });
 });

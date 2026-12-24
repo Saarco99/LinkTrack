@@ -65,7 +65,12 @@ import {
 } from "@/server/domain/merge-fields";
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
 import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
-import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
+import {
+  canRemoveRecipient,
+  creationRecord,
+  deliveryModeOf,
+  type MessageState,
+} from "@/server/domain/message-state";
 import { thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import {
@@ -74,6 +79,7 @@ import {
   type AddressBlock,
   type NotContactableReason,
 } from "@/server/services/suppression";
+import { copiedBefore } from "./assisted-queue";
 import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -178,6 +184,8 @@ export interface CampaignRecipientView {
   followUpAt: Date | null;
   firstViewedAt: Date | null;
   followUpExists: boolean;
+  /** None of their messages may have gone out, so they can leave the campaign. */
+  removable: boolean;
   /** The latest reply, detected in the inbox or logged by hand. */
   reply: { receivedAt: Date; snippet: string | null; source: "imap" | "manual" } | null;
   /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
@@ -969,6 +977,27 @@ export async function addRecipientChannels(
   return options.tx ? run(options.tx) : db().transaction(run);
 }
 
+/** What `canRemoveRecipient` needs, for queries on `message` and its `campaignRecipient`. */
+function deliveryFacts(executor: Executor) {
+  const unknownDelivery = executor
+    .select({ id: messageTransition.id })
+    .from(messageTransition)
+    .where(
+      and(
+        eq(messageTransition.workspaceId, message.workspaceId),
+        eq(messageTransition.messageId, message.id),
+        eq(messageTransition.toState, "failed"),
+        eq(messageTransition.reason, "delivery_unknown"),
+      ),
+    );
+  return {
+    state: message.state,
+    deliveryWasUnknown: sql<boolean>`${exists(unknownDelivery)}`,
+    channel: campaignRecipient.channel,
+    linkWasIssued: sql<boolean>`${copiedBefore(executor)}`,
+  };
+}
+
 export async function listCampaignRecipients(
   workspaceId: string,
   campaignId: string,
@@ -978,10 +1007,9 @@ export async function listCampaignRecipients(
       recipientId: campaignRecipient.id,
       contactId: campaignRecipient.contactId,
       name: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
-      channel: campaignRecipient.channel,
       toAddress: message.toAddress,
       messageId: message.id,
-      state: message.state,
+      ...deliveryFacts(db()),
       kind: message.kind,
       subject: message.subject,
       body: message.body,
@@ -1034,6 +1062,7 @@ export async function listCampaignRecipients(
   const followUpRecipients = new Set(
     rows.filter((row) => row.kind === "follow_up").map((row) => row.recipientId),
   );
+  const messagesOf = Map.groupBy(rows, (row) => row.recipientId);
   const notContactableContacts = await findNotContactable(
     workspaceId,
     rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
@@ -1052,6 +1081,7 @@ export async function listCampaignRecipients(
         ...row,
         bounce: bouncedAt && bounceReason ? { at: bouncedAt, reason: bounceReason } : null,
         followUpExists: followUpRecipients.has(row.recipientId),
+        removable: canRemoveRecipient(messagesOf.get(row.recipientId) ?? []),
         reply: replies.get(row.messageId) ?? null,
         notContactable,
         addressBlock: notContactable ? null : (blockedAddresses.get(row.messageId) ?? null),
@@ -1133,29 +1163,47 @@ export async function updateRecipientAccess(
   return rows.length > 0;
 }
 
-/** Removes a recipient whose message has not been approved, or was cancelled. */
+/**
+ * Removes a recipient, with their messages, link and plays, while none of the
+ * messages may have gone out (`canRemoveRecipient`).
+ *
+ * The messages are locked first, in the order the send job takes its locks
+ * (message, then recipient): an approval, a send or a copy in progress finishes
+ * before the check, and none can start until the recipient is gone. The facts
+ * are read after the lock, so they include what that other step wrote.
+ */
 export async function removeRecipient(workspaceId: string, recipientId: string): Promise<boolean> {
-  const removable = db()
-    .select({ id: message.campaignRecipientId })
-    .from(message)
-    .where(
-      and(
-        eq(message.workspaceId, workspaceId),
-        eq(message.campaignRecipientId, recipientId),
-        inArray(message.state, ["draft", "cancelled"]),
-      ),
-    );
-  const rows = await db()
-    .delete(campaignRecipient)
-    .where(
-      and(
-        eq(campaignRecipient.workspaceId, workspaceId),
-        eq(campaignRecipient.id, recipientId),
-        inArray(campaignRecipient.id, removable),
-      ),
-    )
-    .returning({ id: campaignRecipient.id });
-  return rows.length > 0;
+  const theirMessages = and(
+    eq(message.workspaceId, workspaceId),
+    eq(message.campaignRecipientId, recipientId),
+  );
+  return db().transaction(async (tx) => {
+    await tx
+      .select({ id: message.id })
+      .from(message)
+      .where(theirMessages)
+      .orderBy(asc(message.id))
+      .for("update");
+    const messages = await tx
+      .select(deliveryFacts(tx))
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .where(theirMessages);
+    if (!canRemoveRecipient(messages)) return false;
+    const rows = await tx
+      .delete(campaignRecipient)
+      .where(
+        and(eq(campaignRecipient.workspaceId, workspaceId), eq(campaignRecipient.id, recipientId)),
+      )
+      .returning({ id: campaignRecipient.id });
+    return rows.length > 0;
+  });
 }
 
 /** Why a draft has no text yet; null when it renders. */

@@ -200,7 +200,7 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
             <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
               {t(`states.${recipient.state}`)}
             </Badge>
-            {recipient.state === "draft" || recipient.state === "cancelled" ? (
+            {recipient.removable ? (
               <form
                 action={removeRecipientAction.bind(null, recipient.recipientId)}
                 className="ms-auto"
