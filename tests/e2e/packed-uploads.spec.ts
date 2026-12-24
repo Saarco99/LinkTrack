@@ -198,10 +198,18 @@ test("when no copy can be made, the artist reads what to do and nobody gets a de
     .getByLabel("Link", { exact: true })
     .fill("https://www.dropbox.com/scl/fi/abc123/salt-road.mp3?rlkey=example-rlkey&dl=0");
   await page.getByRole("button", { name: "Add link" }).click();
-  await expect(page.getByText(/listeners hear the SoundCloud or Dropbox link/)).toBeVisible();
+  const instead = "Listeners hear the SoundCloud or Dropbox link you added to this track instead.";
+  await expect(page.getByText(instead)).toBeVisible();
   await expect(page.getByText(/could not prepare this file for listening/)).toBeVisible();
+  await expect(page.getByText(/Until this file can be played/)).toHaveCount(0);
   await shot(page, "aiff-failed-with-link");
   await listener.reload();
   await expect(listener.getByRole("button", { name: "Play Salt Road" })).toBeVisible();
   await recipient.close();
+
+  // While a copy is still being made, the link is there only until then.
+  await query("update track_audio set stream_failed_at = null where track_id = $1", [trackId]);
+  await page.reload();
+  await expect(page.getByText(/Until this file can be played, listeners hear/)).toBeVisible();
+  await expect(page.getByText(instead)).toHaveCount(0);
 });
