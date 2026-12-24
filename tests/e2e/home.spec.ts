@@ -155,11 +155,12 @@ test("a save that fails says so, and the controls always match the squares", asy
   await expect(sent).toContainText("All time");
   await page.unroute(isSave);
 
-  // Two quick picks, and only the first is lost.
+  // Two quick picks, and only the first is lost: slowly, so the second is picked before that.
   let first = true;
-  await page.route(isSave, (route) => {
+  await page.route(isSave, async (route) => {
     if (route.request().method() !== "POST" || !first) return route.fallback();
     first = false;
+    await new Promise((resolve) => setTimeout(resolve, 700));
     return route.abort();
   });
   await showing.selectOption("Last 7 days");
