@@ -10,11 +10,13 @@ import {
   MARK_INK,
   MARK_VIEWBOX,
 } from "@/lib/brand-mark";
-import { loadingSince, nextRoundStart, onLoadingStart } from "@/lib/loading-clock";
+import {
+  followBarsOnPage,
+  loadingSince,
+  nextRoundStart,
+  onLoadingStart,
+} from "@/lib/loading-clock";
 import { STRING_PULL_MS, stringPullFrame } from "@/lib/string-pull";
-
-/** The bars show after this long too (animate-late in globals.css). */
-const SHOW_AFTER_MS = 150;
 
 const wantsLessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -44,6 +46,7 @@ function run(
 export function LogoMark({ className }: { className?: string }) {
   const lineRef = useRef<SVGPathElement>(null);
   const frameRef = useRef<number | null>(null);
+  const followRef = useRef<() => void>(undefined);
   useEffect(() => {
     const follow = () => {
       const since = loadingSince();
@@ -52,14 +55,18 @@ export function LogoMark({ className }: { className?: string }) {
       if (wantsLessMotion()) return;
       const start = nextRoundStart(since, performance.now(), STRING_PULL_MS);
       const wait = (now: number) => {
-        if (loadingSince() === null) frameRef.current = null;
-        // A page that is there at once moves nothing.
-        else if (now < start + SHOW_AFTER_MS) frameRef.current = requestAnimationFrame(wait);
+        if (loadingSince() !== since) {
+          // There at once, so nothing moves, or another part's bars go on.
+          frameRef.current = null;
+          follow();
+        } else if (now < start) frameRef.current = requestAnimationFrame(wait);
         else run(line, frameRef, start, follow);
       };
       frameRef.current = requestAnimationFrame(wait);
     };
     const stopListening = onLoadingStart(follow);
+    followRef.current = follow;
+    followBarsOnPage();
     follow();
     return () => {
       stopListening();
@@ -71,7 +78,8 @@ export function LogoMark({ className }: { className?: string }) {
   function pull() {
     const line = lineRef.current;
     if (!line || frameRef.current !== null || wantsLessMotion()) return;
-    run(line, frameRef, performance.now());
+    // The press may open a page that loads longer than this one round.
+    run(line, frameRef, performance.now(), () => followRef.current?.());
   }
 
   // Each copy needs its own gradient id: url(#id) resolves to the first match
