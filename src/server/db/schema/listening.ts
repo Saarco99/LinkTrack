@@ -117,8 +117,11 @@ export const listenLinkToken = pgTable(
 
 /**
  * One-way codes of the addresses an erased contact got messages at, so that
- * they can still opt out with this link. Read for nothing else, and gone once
- * that address opts out or the link is deleted (`services/erased-addresses.ts`).
+ * they can still opt out with the link the row belongs to: a listening link,
+ * or their catalog link. The catalog link itself goes with the contact, so
+ * only the hash of its token is left, here. Read for nothing else, and gone
+ * once that address opts out or the listening link is deleted
+ * (`services/erased-addresses.ts`).
  * No date on purpose: it would match the erasure's audit entry.
  */
 export const erasedAddress = pgTable(
@@ -126,7 +129,9 @@ export const erasedAddress = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
-    listenLinkId: uuid().notNull(),
+    /** Exactly one of the two is set. */
+    listenLinkId: uuid(),
+    catalogTokenHash: text(),
     channel: suppressionChannel().notNull(),
     valueHmac: text().notNull(),
   },
@@ -135,6 +140,15 @@ export const erasedAddress = pgTable(
       table.listenLinkId,
       table.channel,
       table.valueHmac,
+    ),
+    unique("erased_address_catalog_token_hash_channel_value_hmac_key").on(
+      table.catalogTokenHash,
+      table.channel,
+      table.valueHmac,
+    ),
+    check(
+      "erased_address_link_check",
+      sql`(${table.listenLinkId} is null) <> (${table.catalogTokenHash} is null)`,
     ),
     foreignKey({
       name: "erased_address_listen_link_fk",
@@ -460,6 +474,33 @@ export const catalogLink = pgTable(
     check(
       "catalog_link_counters_check",
       sql`${table.sessions} >= 0 and ${table.plays} >= 0 and ${table.downloads} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Catalog links that were sent once and open nothing any more: replaced with
+ * "Make a new link", or of a contact merged into this one. Someone may still
+ * have one in an old message, so the opt-out on the closed page keeps working
+ * for the person the link was made for. Only the opt-out reads this table.
+ */
+export const catalogFormerToken = pgTable(
+  "catalog_former_token",
+  {
+    /** SHA-256 of the token; it cannot be turned back into the link. */
+    tokenHash: text().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    contactId: uuid().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "catalog_former_token_contact_fk",
+      columns: [table.workspaceId, table.contactId],
+      foreignColumns: [contact.workspaceId, contact.id],
+    }).onDelete("cascade"),
+    index("catalog_former_token_workspace_id_contact_id_idx").on(
+      table.workspaceId,
+      table.contactId,
     ),
   ],
 );

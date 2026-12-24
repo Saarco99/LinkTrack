@@ -47,7 +47,7 @@ async function Retry({ params }: Pick<PageProps<"/c/[token]/download/retry">, "p
   // Whether the link is still open depends on the clock.
   await io();
   const link = await openCatalogLink(token);
-  if (!link) return <LinkUnavailable />;
+  if (!link) return <LinkUnavailable optOutHref={`/c/${token}/opt-out`} />;
   const t = await getTranslations("listen.download");
   return (
     <ListenShell>

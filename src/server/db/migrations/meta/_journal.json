@@ -407,6 +407,13 @@
       "when": 1798117277041,
       "tag": "0057_track_audio_flac_aiff",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798131882107,
+      "tag": "0058_erased_catalog_opt_out",
+      "breakpoints": true
     }
   ]
 }

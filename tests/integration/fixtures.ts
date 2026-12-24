@@ -14,6 +14,7 @@ import {
   campaignRecipient,
   catalog,
   catalogEvent,
+  catalogFormerToken,
   catalogLink,
   catalogLinkTrack,
   catalogSession,
@@ -379,6 +380,15 @@ export async function createFullTree(workspaceId: string) {
       })
       .returning({ id: catalogLink.id }),
   ).id;
+  await database
+    .insert(catalogFormerToken)
+    .values({ workspaceId, contactId, tokenHash: generateListenToken().hash });
+  await database.insert(erasedAddress).values({
+    workspaceId,
+    catalogTokenHash: generateListenToken().hash,
+    channel: "email",
+    valueHmac: `stable.${randomBytes(16).toString("base64url")}`,
+  });
   await database.insert(downloadMark).values({
     workspaceId,
     catalogLinkId,

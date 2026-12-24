@@ -626,24 +626,60 @@ test("on Basic, every part can be tried and stays on screen, and nothing is save
   expect(await savedCatalog(workspaceId)).toEqual({ settings: [], tracks: [] });
 });
 
-test("the catalog's privacy notice says its link goes with the contact", async ({
+test("someone can still opt out on their catalog page after the artist deleted their contact", async ({
   page,
   browser,
 }) => {
-  const { workspaceId } = await newArtist(page);
+  const { workspaceId, nightDrive } = await newArtist(page);
   await givePro(workspaceId);
   const contactId = await addContact(workspaceId);
   await buildCatalog(page);
   await page.getByRole("button", { name: "Save catalog" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  // An email reached them.
+  await seedCampaign(workspaceId, nightDrive, [contactId]);
+  await query(
+    `with sent as (update message set state = 'sent', sent_at = now()
+       where workspace_id = $1 returning campaign_recipient_id)
+     insert into listen_link (workspace_id, campaign_recipient_id, token_issued_at)
+     select $1, campaign_recipient_id, now() from sent`,
+    [workspaceId],
+  );
+  const path = `/c/${await catalogTokenFor(workspaceId, contactId)}`;
   const recipient = await openAsRecipient(browser);
-  await recipient.page.goto(`/c/${await catalogTokenFor(workspaceId, contactId)}/privacy`);
+  await recipient.page.goto(`${path}/privacy`);
+  await expect(recipient.page.getByText("you can still opt out here")).toBeVisible();
+
+  await page.goto(`/contacts/${contactId}`);
+  await page.getByLabel("Yes, permanently delete Avery Example").check();
+  await page.getByRole("button", { name: "Delete contact" }).click();
+  await expect(page).toHaveURL(/\/contacts\?erased=1$/);
+
+  // Their page, and one that never existed, are the same.
+  const main = recipient.page.getByRole("main");
+  await recipient.page.goto(`/c/${generateListenToken().token}`);
+  await expect(main).toContainText("This link is not available");
+  const unknown = await main.innerText();
+  await recipient.page.goto(path);
+  await expect(main).toContainText("This link is not available");
+  expect(await main.innerText()).toBe(unknown);
+
+  await recipient.page.getByRole("link", { name: "Do not contact me again" }).click();
+  await expect(recipient.page.getByRole("heading", { level: 1 })).toHaveText(
+    "Stop receiving messages from this sender?",
+  );
+  await recipient.page.getByRole("button", { name: "Stop messages" }).click();
   await expect(
-    recipient.page.getByText("this page and its opt-out link stop working"),
+    recipient.page.getByRole("heading", { name: "You will not receive more messages" }),
   ).toBeVisible();
-  // The codes kept for a listening link do nothing for this one.
-  await expect(recipient.page.getByText("protected codes")).toHaveCount(0);
+  expect(recipient.refused).toEqual([]);
   await recipient.close();
+
+  // The artist adds them again: they are still opted out.
+  await page.goto(`/contacts/${await addContact(workspaceId)}`);
+  await expect(
+    page.getByText("Their catalog page is closed: they can't be contacted."),
+  ).toBeVisible();
 });
 
 test("when the plan ends, the person's page closes and the saved catalog is kept until the plan is back", async ({

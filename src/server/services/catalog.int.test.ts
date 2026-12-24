@@ -8,15 +8,36 @@ import {
   createWorkspace,
 } from "@tests/integration/fixtures";
 import { createListenFixture } from "@tests/integration/listening-fixtures";
+import {
+  createContactWith,
+  createDeliveredRecipient,
+  createUser,
+  newIdentifiers,
+  optOutAudit,
+  suppressionRows,
+} from "@tests/integration/opt-out-fixtures";
 import { encrypt } from "@/server/crypto/encryption";
+import { hashListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
-import { contact, track, trackAsset, trackAudio, trackReleaseLink } from "@/server/db/schema";
+import {
+  catalogFormerToken,
+  catalogLink,
+  contact,
+  erasedAddress,
+  message,
+  track,
+  trackAsset,
+  trackAudio,
+  trackReleaseLink,
+} from "@/server/db/schema";
 import type { CatalogSettingsInput } from "@/server/domain/catalog";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog";
 import { getCatalogPageContent } from "@/server/repositories/catalog-activity";
-import { optOutByCatalogToken } from "./opt-out";
-import { recordOptOut } from "./suppression";
+import { eraseContact } from "@/server/repositories/contacts";
+import { mergeContacts } from "./contact-merge";
+import { catalogOptOutSenderName, optOutByCatalogToken } from "./opt-out";
+import { findNotContactable, recordOptOut } from "./suppression";
 import {
   catalogLinkForDelivery,
   catalogLinesFor,
@@ -266,6 +287,221 @@ describe("opting out from the catalog page", () => {
 
   it("ignores a token that was never issued", async () => {
     await expect(optOutByCatalogToken("AbCdEfGhIjKlMnOpQrStUv")).resolves.toBeUndefined();
+  });
+});
+
+describe("opting out from a catalog link that no longer opens", () => {
+  const reason = async (workspaceId: string, contactId: string) =>
+    (await findNotContactable(workspaceId, [contactId])).get(contactId);
+
+  it("blocks the person when the artist made a new link, twice", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    await newCatalogLink(workspaceId, contactId);
+    await catalogLinkForDelivery(workspaceId, contactId, plans);
+    await newCatalogLink(workspaceId, contactId);
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    expect(await catalogOptOutSenderName(token)).toBeNull();
+    expect(await reason(workspaceId, contactId)).toBeUndefined();
+
+    await optOutByCatalogToken(token);
+
+    expect(await reason(workspaceId, contactId)).toBe("opted_out");
+  });
+
+  it("keeps nothing when there was no link to replace", async () => {
+    const { workspaceId } = await proWorkspace();
+    const contactId = await createContact(workspaceId);
+    await newCatalogLink(workspaceId, contactId);
+    expect(
+      await db().$count(catalogFormerToken, eq(catalogFormerToken.workspaceId, workspaceId)),
+    ).toBe(0);
+  });
+
+  it.each(["current", "replaced"] as const)(
+    "blocks the kept contact after a merge, from the other one's %s link",
+    async (which) => {
+      const { workspaceId, contactId: otherId, token } = await readyCatalog();
+      if (which === "replaced") await newCatalogLink(workspaceId, otherId);
+      const keepId = await createContact(workspaceId);
+      const own = await catalogLinkForDelivery(workspaceId, keepId, plans);
+      await mergeContacts(workspaceId, keepId, otherId, await createUser());
+      expect(await openCatalogLink(token, plans)).toBeNull();
+      expect(await openCatalogLink(own?.url.split("/c/")[1] ?? "", plans)).not.toBeNull();
+
+      await optOutByCatalogToken(token);
+
+      expect(await reason(workspaceId, keepId)).toBe("opted_out");
+    },
+  );
+
+  it("covers the addresses their messages went to, like after a deletion", async () => {
+    const { workspaceId, contactId: otherId, token } = await readyCatalog();
+    const [former, merged, unsent] = [newIdentifiers(), newIdentifiers(), newIdentifiers()];
+    // They got a message, changed their address, got one more and were merged.
+    await createDeliveredRecipient(workspaceId, otherId, { toAddress: former.email });
+    await createDeliveredRecipient(workspaceId, otherId, { toAddress: merged.email });
+    const draft = await createDeliveredRecipient(workspaceId, otherId, { toAddress: unsent.email });
+    await db()
+      .update(message)
+      .set({ state: "draft", sentAt: null })
+      .where(eq(message.campaignRecipientId, draft.recipientId));
+    const keepId = await createContact(workspaceId);
+    await mergeContacts(workspaceId, keepId, otherId, await createUser());
+
+    await optOutByCatalogToken(token);
+
+    expect(await reason(workspaceId, keepId)).toBe("opted_out");
+    for (const { email } of [former, merged]) {
+      const again = await createContactWith(workspaceId, { email });
+      expect(await reason(workspaceId, again)).toBe("opted_out");
+    }
+    // Nothing reached that one: a typing mistake must not block a stranger.
+    const stranger = await createContactWith(workspaceId, { email: unsent.email });
+    expect(await reason(workspaceId, stranger)).toBeUndefined();
+  });
+
+  it("stays in its own workspace", async () => {
+    const one = await readyCatalog();
+    const two = await readyCatalog();
+    await newCatalogLink(one.workspaceId, one.contactId);
+    await optOutByCatalogToken(one.token);
+    expect(await reason(one.workspaceId, one.contactId)).toBe("opted_out");
+    expect(await reason(two.workspaceId, two.contactId)).toBeUndefined();
+  });
+});
+
+describe("opting out from the catalog page after the contact was erased", () => {
+  const keptFor = (token: string) =>
+    db()
+      .select()
+      .from(erasedAddress)
+      .where(eq(erasedAddress.catalogTokenHash, hashListenToken(token)));
+
+  /** Someone with a catalog link who got an email at each address; the contact has the last one. */
+  async function personWithCatalog(addresses: string[]) {
+    const { workspaceId, tracks } = await proWorkspace();
+    await saveCatalogSettings(workspaceId, settings(tracks), plans);
+    const email = addresses.at(-1) ?? newIdentifiers().email;
+    const contactId = await createContactWith(workspaceId, { email });
+    for (const toAddress of addresses) {
+      await createDeliveredRecipient(workspaceId, contactId, { toAddress });
+    }
+    const delivered = await catalogLinkForDelivery(workspaceId, contactId, plans);
+    const token = delivered?.url.split("/c/")[1] ?? "";
+    expect(await openCatalogLink(token, plans)).not.toBeNull();
+    const erase = async () =>
+      expect(await eraseContact(workspaceId, contactId, await createUser())).toBe(true);
+    return { workspaceId, contactId, token, erase };
+  }
+
+  const newEmail = () => newIdentifiers().email!;
+
+  it("blocks the address, also for whoever is added with it later", async () => {
+    const email = newEmail();
+    const { workspaceId, token, erase } = await personWithCatalog([email]);
+    await erase();
+    const already = await createContactWith(workspaceId, { email });
+
+    await optOutByCatalogToken(token);
+
+    expect((await findNotContactable(workspaceId, [already])).get(already)).toBe("opted_out");
+    expect(await suppressionRows(workspaceId)).toEqual([
+      {
+        channel: "email",
+        source: "listening_page",
+        valueEncrypted: null,
+        valueHmac: expect.stringMatching(/^stable\./),
+      },
+    ]);
+    expect(await optOutAudit(workspaceId)).toMatchObject([
+      {
+        actorKind: "recipient",
+        entity: "catalog_link",
+        entityId: null,
+        meta: { source: "listening_page", channels: ["email"], added: 1 },
+      },
+    ]);
+    // Nothing is left of the link, nor of the same address with the email's own link.
+    expect(await db().$count(erasedAddress, eq(erasedAddress.workspaceId, workspaceId))).toBe(0);
+    await optOutByCatalogToken(token);
+    expect(await optOutAudit(workspaceId)).toHaveLength(1);
+  });
+
+  it("closes the catalog at once and keeps only codes, which block nobody", async () => {
+    const email = newEmail();
+    const { workspaceId, token, erase } = await personWithCatalog([email]);
+    await erase();
+
+    expect(await openCatalogLink(token, plans)).toBeNull();
+    expect(await catalogOptOutSenderName(token)).toBeNull();
+    expect(await db().$count(catalogLink, eq(catalogLink.workspaceId, workspaceId))).toBe(0);
+    const kept = await keptFor(token);
+    expect(kept).toEqual([
+      {
+        id: expect.any(String),
+        workspaceId,
+        listenLinkId: null,
+        catalogTokenHash: hashListenToken(token),
+        channel: "email",
+        valueHmac: expect.stringMatching(/^stable\./),
+      },
+    ]);
+    expect(JSON.stringify(kept)).not.toContain(token);
+    const again = await createContactWith(workspaceId, { email });
+    expect(await findNotContactable(workspaceId, [again])).toEqual(new Map());
+  });
+
+  it("covers every address their messages went to: all of them led to this one page", async () => {
+    const [former, current] = [newEmail(), newEmail()];
+    const { workspaceId, token, erase } = await personWithCatalog([former, current]);
+    await erase();
+
+    await optOutByCatalogToken(token);
+
+    const ids = [
+      await createContactWith(workspaceId, { email: former }),
+      await createContactWith(workspaceId, { email: current }),
+    ];
+    expect([...(await findNotContactable(workspaceId, ids)).keys()].sort()).toEqual(ids.sort());
+  });
+
+  it("works from a replaced link too", async () => {
+    const email = newEmail();
+    const { workspaceId, contactId, token, erase } = await personWithCatalog([email]);
+    await newCatalogLink(workspaceId, contactId);
+    const current = await catalogLinkForDelivery(workspaceId, contactId, plans);
+    await erase();
+    expect(await keptFor(token)).toHaveLength(1);
+    expect(await keptFor(current?.url.split("/c/")[1] ?? "")).toHaveLength(1);
+
+    await optOutByCatalogToken(token);
+
+    const again = await createContactWith(workspaceId, { email });
+    expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
+    expect(await db().$count(erasedAddress, eq(erasedAddress.workspaceId, workspaceId))).toBe(0);
+  });
+
+  it("keeps nothing for a link that was only copied, or a listed opt-out", async () => {
+    const copied = await personWithCatalog([]);
+    await copied.erase();
+    expect(await keptFor(copied.token)).toEqual([]);
+
+    const optedOut = await personWithCatalog([newEmail()]);
+    await optOutByCatalogToken(optedOut.token);
+    await optedOut.erase();
+    expect(await keptFor(optedOut.token)).toEqual([]);
+  });
+
+  it("goes when the person, added again, opts out with a newer link", async () => {
+    const email = newEmail();
+    const { workspaceId, token, erase } = await personWithCatalog([email]);
+    await erase();
+    const again = await createContactWith(workspaceId, { email });
+    await recordOptOut(workspaceId, again, {
+      source: "listening_page",
+      actor: { kind: "recipient" },
+    });
+    expect(await keptFor(token)).toEqual([]);
   });
 });
 

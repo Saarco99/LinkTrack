@@ -138,6 +138,21 @@ export function addressesByLink(
   );
 }
 
+/**
+ * The same for the person's catalog page. Any of their messages may have
+ * carried any of its links, so an opt-out from each covers every address the
+ * messages went to, also one that is no longer the contact's.
+ */
+export function addressesForCatalog(
+  delivered: readonly DeliveredAddress[],
+  catalogTokenHashes: readonly string[],
+): { catalogTokenHash: string; identifier: SuppressionIdentifier }[] {
+  const identifiers = uniqueIdentifiers(delivered.map(({ identifier }) => identifier));
+  return catalogTokenHashes.flatMap((catalogTokenHash) =>
+    identifiers.map((identifier) => ({ catalogTokenHash, identifier })),
+  );
+}
+
 /** One string per channel and value, for looking identifiers up in a map or a set. */
 export function identifierKey({ channel, value }: SuppressionIdentifier): string {
   return `${channel}\u001f${value}`;

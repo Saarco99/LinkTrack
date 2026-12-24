@@ -32,6 +32,7 @@ import {
   getCatalogContactFacts,
   getContactOfListenLink,
   listCatalogLinksOf,
+  retireCatalogToken,
   saveCatalog,
   storeCatalogToken,
   updateCatalogLink,
@@ -311,13 +312,12 @@ export async function setCatalogEnd(
   await updateCatalogLink(workspaceId, contactId, { endsAt });
 }
 
-/** The old address closes for good; the next message or copy makes a new one. */
+/**
+ * The old address closes for good and can only opt the person out; the next
+ * message or copy makes a new one.
+ */
 export async function newCatalogLink(workspaceId: string, contactId: string): Promise<void> {
-  await updateCatalogLink(workspaceId, contactId, {
-    tokenHash: null,
-    tokenEncrypted: null,
-    tokenIssuedAt: null,
-  });
+  await retireCatalogToken(workspaceId, contactId);
 }
 
 export type CatalogStatus = {

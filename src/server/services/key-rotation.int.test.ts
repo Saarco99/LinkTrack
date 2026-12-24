@@ -10,6 +10,7 @@ import { createDeliveredRecipient } from "@tests/integration/opt-out-fixtures";
 import { blindIndex } from "@/server/crypto/blind-index";
 import { decrypt, encrypt, usesCurrentKey } from "@/server/crypto/encryption";
 import { createKeyring, type Keyring } from "@/server/crypto/keyring";
+import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
   auditLog,
@@ -27,6 +28,7 @@ import { NO_PRODUCTS } from "@/server/domain/billing";
 import { suppressionIndexInput } from "@/server/domain/suppression";
 import { keepErasedAddresses } from "./erased-addresses";
 import { rotateEncryptionKey } from "./key-rotation";
+import { optOutByCatalogToken } from "./opt-out";
 import { findNotContactable, recordRecipientOptOut } from "./suppression";
 
 const oldKey = Buffer.alloc(32, 21).toString("base64");
@@ -215,6 +217,26 @@ describe("rotateEncryptionKey", () => {
     const nextRing = createKeyring(strayKey, [newKey]);
     await rotateEncryptionKey({ ring: nextRing });
     expect(await blocked(createKeyring(strayKey))).toBe("opted_out");
+  });
+
+  it("does the same for an opt-out from the erased contact's catalog page", async () => {
+    const workspaceId = await createWorkspace();
+    const email = "erased-listener@example.com";
+    const { token, hash } = generateListenToken();
+    await keepErasedAddresses(
+      db(),
+      workspaceId,
+      [{ catalogTokenHash: hash, identifier: { channel: "email", value: email } }],
+      oldRing,
+    );
+    await rotateEncryptionKey({ ring: rotatingRing });
+
+    await optOutByCatalogToken(token, { ring: newRing });
+
+    const again = await createContact(workspaceId, email);
+    expect((await findNotContactable(workspaceId, [again], { ring: newRing })).get(again)).toBe(
+      "opted_out",
+    );
   });
 
   it("re-encrypts the kept catalog token", async () => {

@@ -8,20 +8,27 @@ import {
   createUser,
   newIdentifiers,
 } from "@tests/integration/opt-out-fixtures";
+import { encrypt } from "@/server/crypto/encryption";
+import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
   campaign,
   campaignRecipient,
+  catalogLink,
   channelAccount,
   contact,
   erasedAddress,
   listenLink,
   listenLinkToken,
   message,
+  suppression,
   type DeliveryChannel,
 } from "@/server/db/schema";
 import type { MessageState } from "@/server/domain/message-state";
+import { newCatalogLink } from "@/server/services/catalog";
 import { mergeContacts } from "@/server/services/contact-merge";
+import { optOutByCatalogToken } from "@/server/services/opt-out";
+import { findNotContactable } from "@/server/services/suppression";
 import { markAssistedSent } from "./assisted-queue";
 import {
   removeRecipient,
@@ -107,6 +114,19 @@ async function overlap<A, B>(
 const holdContact = (at: Setup) => (tx: Executor) =>
   tx.select({ id: contact.id }).from(contact).where(eq(contact.id, at.contactId)).for("update");
 
+async function giveCatalogLink(at: Setup): Promise<string> {
+  const { token, hash } = generateListenToken();
+  await db()
+    .insert(catalogLink)
+    .values({
+      workspaceId: at.workspaceId,
+      contactId: at.contactId,
+      tokenHash: hash,
+      tokenEncrypted: encrypt("catalog-token", token),
+    });
+  return token;
+}
+
 const erase = (at: Setup) => () => eraseContact(at.workspaceId, at.contactId, at.userId);
 
 const deliver = (at: Setup) => () =>
@@ -125,6 +145,18 @@ async function expectErased(at: Setup) {
 const stateOf = async (messageId: string) =>
   (await db().select({ state: message.state }).from(message).where(eq(message.id, messageId)))[0]
     ?.state;
+
+it("an opt-out on the catalog page follows a contact who is being merged", async () => {
+  const at = await setup("sent");
+  const token = await giveCatalogLink(at);
+  const keepId = await createContactWith(at.workspaceId, newIdentifiers());
+  await overlap(
+    holdContact(at),
+    () => mergeContacts(at.workspaceId, keepId, at.contactId, at.userId),
+    () => optOutByCatalogToken(token),
+  );
+  expect((await findNotContactable(at.workspaceId, [keepId])).get(keepId)).toBe("opted_out");
+});
 
 describe("erasing a contact at the same moment as", () => {
   it("recording a delivery that began first", async () => {
@@ -234,6 +266,29 @@ describe("erasing a contact at the same moment as", () => {
     // The code refers to the link that the open had locked.
     expect(await db().$count(erasedAddress, eq(erasedAddress.listenLinkId, link.id))).toBe(1);
   });
+
+  it("their opt-out on the catalog page", async () => {
+    const at = await setup("sent");
+    const token = await giveCatalogLink(at);
+    // The opt-out has found the link and waits for the contact, which goes away.
+    await overlap(holdContact(at), erase(at), () => optOutByCatalogToken(token));
+    await expectErased(at);
+    expect(await db().$count(suppression, eq(suppression.workspaceId, at.workspaceId))).toBe(1);
+  });
+
+  it.each(["erasing", "replacing"] as const)(
+    "replacing their catalog link, with %s first",
+    async (order) => {
+      const at = await setup("sent");
+      const token = await giveCatalogLink(at);
+      const replace = () => newCatalogLink(at.workspaceId, at.contactId);
+      const [a, b] = order === "erasing" ? [erase(at), replace] : [replace, erase(at)];
+      await overlap<unknown, unknown>(holdContact(at), a, b);
+      await expectErased(at);
+      await optOutByCatalogToken(token);
+      expect(await db().$count(suppression, eq(suppression.workspaceId, at.workspaceId))).toBe(1);
+    },
+  );
 
   it("a merge that brings them a message being delivered", async () => {
     const at = await setup("sent");

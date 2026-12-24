@@ -62,7 +62,9 @@ async function Catalog({ params }: Pick<PageProps<"/c/[token]">, "params">) {
     lookOfCatalogToken(token),
     wordsOfCatalogToken(token),
   ]);
-  if (!page) return <LinkUnavailable />;
+  // The same for every closed link: also after their contact was deleted, the
+  // opt-out still works, and this page is where they look for it.
+  if (!page) return <LinkUnavailable optOutHref={`/c/${token}/opt-out`} />;
   const t = await getTranslations("catalog.page");
   const tListen = await getTranslations("listen");
   const basePath = `/c/${token}`;

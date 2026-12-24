@@ -5,6 +5,7 @@ import { db } from "@/server/db/client";
 import { auditLog, campaignRecipient, contact, supportEntry } from "@/server/db/schema";
 import { mergeContactRecords } from "@/server/domain/contacts/merge";
 import { contactSuppressionIdentifiers, uniqueIdentifiers } from "@/server/domain/suppression";
+import { keepFormerTokens } from "@/server/repositories/catalog";
 import { hasOwnOptOut, suppressIdentifiers, type SuppressionOptions } from "./suppression";
 
 export type MergeContactsResult =
@@ -168,6 +169,9 @@ export async function mergeContacts(
       .update(supportEntry)
       .set({ contactId: keepId, updatedAt: new Date() })
       .where(and(eq(supportEntry.workspaceId, workspaceId), eq(supportEntry.contactId, otherId)));
+
+    // Their catalog page closes, but the opt-out on it now reaches the kept contact.
+    await keepFormerTokens(tx, workspaceId, otherId, keepId);
 
     // The other contact goes first, so its email or profile can move to the
     // kept one without breaking the unique keys. Dismissed pairs go with it.

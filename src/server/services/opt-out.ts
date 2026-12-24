@@ -1,10 +1,18 @@
 import "server-only";
 import { hashListenToken, isListenTokenFormat, listenTokenMatches } from "@/server/crypto/tokens";
+import { db } from "@/server/db/client";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
-import { findCatalogLinkByTokenHash } from "@/server/repositories/catalog";
+import { findCatalogTokenOwner } from "@/server/repositories/catalog";
+import { addressesReached } from "@/server/repositories/contacts";
 import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
 import { openCatalogLink } from "./catalog";
-import { recordOptOut, recordRecipientOptOut, type SuppressionOptions } from "./suppression";
+import { findErasedCatalogLink } from "./erased-addresses";
+import {
+  recordErasedCatalogOptOut,
+  recordOptOut,
+  recordRecipientOptOut,
+  type SuppressionOptions,
+} from "./suppression";
 
 /*
  * Opt-outs keyed by the recipient's listening token (`/l/{token}/opt-out`,
@@ -63,22 +71,34 @@ export async function optOutSenderName(token: string, now = new Date()): Promise
 
 /**
  * The same opt-out from a catalog page (`/c/{token}/opt-out`). It works while
- * the catalog is turned off or ended too; only a replaced address stops,
- * because its token is gone. Unknown tokens are ignored without a trace.
+ * the catalog is turned off or ended too, from a link that was replaced, and
+ * after the contact was merged or erased. Unknown tokens are ignored without a
+ * trace.
  */
 export async function optOutByCatalogToken(
   token: string,
   options: SuppressionOptions = {},
 ): Promise<void> {
   if (!isListenTokenFormat(token)) return;
-  const link = await findCatalogLinkByTokenHash(hashListenToken(token));
-  if (!link?.tokenHash || !listenTokenMatches(token, link.tokenHash)) return;
-  await recordOptOut(
-    link.workspaceId,
-    link.contactId,
-    { source: "listening_page", actor: { kind: "recipient" } },
-    options,
-  );
+  const tokenHash = hashListenToken(token);
+  for (;;) {
+    const owner = await findCatalogTokenOwner(tokenHash);
+    if (!owner?.tokenHash || !listenTokenMatches(token, owner.tokenHash)) break;
+    const recorded = await recordOptOut(
+      owner.workspaceId,
+      owner.contactId,
+      { source: "listening_page", actor: { kind: "recipient" } },
+      options,
+      // Any message of theirs may have led to this page, also at an earlier address.
+      (tx) => addressesReached(tx, owner.workspaceId, owner.contactId),
+    );
+    if (recorded.ok || recorded.error !== "not_found") return;
+    // Merged or erased while this waited for them: the token now says where
+    // they went, so look again.
+  }
+  const erased = await findErasedCatalogLink(db(), tokenHash);
+  if (!erased?.tokenHash || !listenTokenMatches(token, erased.tokenHash)) return;
+  await recordErasedCatalogOptOut(erased.workspaceId, erased.tokenHash);
 }
 
 /** The artist's name for the catalog's confirmation page, only while the catalog is open. */

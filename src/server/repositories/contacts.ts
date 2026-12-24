@@ -36,6 +36,7 @@ import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
 import { mayHaveArrived } from "@/server/domain/message-state";
 import {
   addressesByLink,
+  addressesForCatalog,
   contactSuppressionIdentifiers,
   deliveredIdentifiers,
   uniqueIdentifiers,
@@ -49,6 +50,7 @@ import {
   type SuppressionWriter,
 } from "@/server/services/suppression";
 import { deliveryFacts } from "./campaigns";
+import { lockCatalogTokens } from "./catalog";
 import type { Executor } from "./messages";
 
 export interface ContactSummary {
@@ -519,6 +521,33 @@ export async function setContactArchived(
   return rows.length > 0;
 }
 
+/**
+ * Every address this contact's messages arrived at, or may have, also one they
+ * no longer have. What an erasure keeps codes of; for an opt-out from the
+ * catalog page, which any of those messages may have led to.
+ */
+export async function addressesReached(
+  tx: Executor,
+  workspaceId: string,
+  contactId: string,
+): Promise<SuppressionIdentifier[]> {
+  const [profiles] = await tx
+    .select({
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
+    })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+  const recipients = await tx
+    .select({ id: campaignRecipient.id })
+    .from(campaignRecipient)
+    .where(recipientsOf(workspaceId, contactId));
+  if (!profiles || recipients.length === 0) return [];
+  const ids = recipients.map((row) => row.id);
+  return (await arrivedAddresses(tx, workspaceId, ids, profiles)).map((row) => row.identifier);
+}
+
 /** The contact's campaign entries, with those a merge left behind for them. */
 function recipientsOf(workspaceId: string, contactId: string) {
   return and(
@@ -634,15 +663,17 @@ async function arrivedAddresses(
  * Erases a contact and their personal data (ADR-0003 §7), in one transaction:
  * campaign recipients are unlinked and lose their name snapshot, messages lose
  * their address, subject and body, replies lose their snippet, feedback loses
- * its comment and credit, and listening sessions (with their events) and
- * support log entries are deleted. Anonymous counts and message states stay, so campaign totals do
- * not change. Opt-outs in `suppression` are kept on purpose: keeping the
+ * its comment and credit, and listening sessions (with their events), the
+ * catalog link (with all it recorded) and support log entries are deleted.
+ * Anonymous counts and message states stay, so campaign totals do not change.
+ * Opt-outs in `suppression` are kept on purpose: keeping the
  * objection is what lets LinkTrack keep honouring it. For someone who opted
  * out themselves, that includes identifiers added since. Nothing is added
  * about anyone else, also not when they shared an inbox or account with
  * someone who opted out. Someone who did not opt out but has a message can
- * still do so: only one-way codes of the addresses it went to are kept for
- * that (`services/erased-addresses.ts`). The audit entry holds no contact data.
+ * still do so: only one-way codes of the addresses it went to, and of their
+ * catalog links' tokens, are kept for that (`services/erased-addresses.ts`).
+ * The audit entry holds no contact data.
  */
 export async function eraseContact(
   workspaceId: string,
@@ -677,12 +708,13 @@ async function tryEraseContact(
     ).map((row) => row.id);
 
     if (recipientIds.length > 0) {
-      // Before the addresses are cleared below.
-      await keepOptOutAfterErasure(
-        tx,
-        workspaceId,
-        addressesByLink(await arrivedAddresses(tx, workspaceId, recipientIds, target), identifiers),
-      );
+      // Before the addresses are cleared and the catalog link is deleted below.
+      const arrived = await arrivedAddresses(tx, workspaceId, recipientIds, target);
+      const catalogTokenHashes = await lockCatalogTokens(tx, workspaceId, contactId);
+      await keepOptOutAfterErasure(tx, workspaceId, [
+        ...addressesByLink(arrived, identifiers),
+        ...addressesForCatalog(arrived, catalogTokenHashes),
+      ]);
       await tx
         .update(campaignRecipient)
         .set({

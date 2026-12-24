@@ -40,7 +40,7 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/c/[token]/privacy">, "
   // Whether the link is still open depends on the clock.
   await io();
   const privacy = await loadCatalogPrivacyNotice(token);
-  if (!privacy) return <LinkUnavailable />;
+  if (!privacy) return <LinkUnavailable optOutHref={`/c/${token}/opt-out`} />;
   const { notice, tellsAboutMarks } = privacy;
   const t = await getTranslations("listen.privacy");
   return (
@@ -65,6 +65,8 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/c/[token]/privacy">, "
         )}
         {/* Also under the artist's own text, which may not know about marks. */}
         {tellsAboutMarks ? <p>{t("marks")}</p> : null}
+        {/* The same goes for what is kept once their contact is deleted. */}
+        <p>{t("catalogErasedCode")}</p>
       </article>
     </ListenShell>
   );
