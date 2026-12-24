@@ -297,6 +297,8 @@ export async function holdThanksForRelease(
         ),
       ),
     )
+    // The same order as an erasure, which can wait for these too.
+    .orderBy(asc(message.kind), asc(message.id))
     .for("update", { of: message });
   let held = 0;
   for (const { id } of waiting) {

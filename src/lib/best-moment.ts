@@ -7,3 +7,11 @@
 export function bestMomentInside(seconds: number, durationMs: number | null): boolean {
   return !durationMs || seconds * 1000 < durationMs;
 }
+
+/**
+ * Whether a jump asked for before the length was known would land past the
+ * end, now that the file has loaded. Then the music plays on from where it is.
+ */
+export function jumpsPastEnd(targetMs: number, loadedSeconds: number): boolean {
+  return Number.isFinite(loadedSeconds) && targetMs >= loadedSeconds * 1000;
+}
