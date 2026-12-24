@@ -77,6 +77,27 @@ describe("readWavSound", () => {
     expect(await read(plainWav(sound, CD).subarray(0, 60))).toBeNull();
     expect(await read(Buffer.alloc(0))).toBeNull();
   });
+
+  it.each([
+    { sampleRate: 8000, channels: 1 },
+    { sampleRate: 384_000, channels: 2 },
+    { sampleRate: 48_000, channels: 32 },
+  ])("reads $channels channels at $sampleRate Hz", async (named) => {
+    const format = { ...CD, ...named };
+    expect(await read(plainWav(Buffer.alloc(frameBytes(format)), format))).toMatchObject(named);
+  });
+
+  it.each([
+    { sampleRate: 1, channels: 1 },
+    { sampleRate: 7999, channels: 2 },
+    { sampleRate: 384_001, channels: 2 },
+    { sampleRate: 48_000, channels: 33 },
+  ])("gives null for $channels channels at $sampleRate Hz", async (named) => {
+    const format = { ...CD, ...named };
+    const wav = plainWav(Buffer.alloc(frameBytes(format)), format);
+    expect(await read(wav)).toBeNull();
+    expect(plainHeaderFormat(wav.subarray(0, PLAIN_HEADER_BYTES))).toBeNull();
+  });
 });
 
 describe("plainHeaderFormat", () => {

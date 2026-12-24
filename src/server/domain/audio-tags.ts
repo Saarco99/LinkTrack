@@ -157,7 +157,7 @@ export interface RiffChunk {
   size: number;
 }
 
-function riffChunkTotal(size: number): number {
+export function riffChunkTotal(size: number): number {
   return 8 + size + (size % 2);
 }
 
