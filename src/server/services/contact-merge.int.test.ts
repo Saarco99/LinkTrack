@@ -6,6 +6,7 @@ import {
   createDeliveredRecipient,
   createUser,
   newIdentifiers,
+  optOutAudit,
   suppressionRows,
 } from "@tests/integration/opt-out-fixtures";
 import { db } from "@/server/db/client";
@@ -14,9 +15,12 @@ import {
   campaignRecipient,
   contact,
   contactDuplicateDismissal,
+  message,
 } from "@/server/db/schema";
+import { eraseContact } from "@/server/repositories/contacts";
 import { mergeContacts } from "./contact-merge";
-import { findNotContactable, markContactOptedOut } from "./suppression";
+import { optOutByListenToken } from "./opt-out";
+import { checkRecipientContactable, findNotContactable, markContactOptedOut } from "./suppression";
 
 // Fictional data only (CLAUDE.md §9).
 
@@ -152,6 +156,145 @@ describe("mergeContacts", () => {
     expect((await contactRow(workspaceId, keepId))?.email).toBe(keepIds.email);
     expect((await findNotContactable(workspaceId, [keepId])).get(keepId)).toBe("opted_out");
     expect(await suppressionRows(workspaceId)).toHaveLength(2);
+  });
+
+  it("carries over only an opt-out of these two people, not one of a shared inbox", async () => {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    const { email, soundcloud, trackstack } = newIdentifiers();
+    // Olive opted out; Mara, on the same label inbox, never did.
+    const oliveId = await createContactWith(workspaceId, { ...newIdentifiers(), trackstack });
+    await markContactOptedOut(workspaceId, oliveId, userId);
+    const listed = await suppressionRows(workspaceId);
+    const maraId = await createContactWith(workspaceId, { email });
+    const twinId = await createContactWith(workspaceId, { soundcloud, trackstack });
+
+    expect(await mergeContacts(workspaceId, maraId, twinId, userId)).toMatchObject({
+      ok: true,
+      optOutCarried: false,
+    });
+    expect(await suppressionRows(workspaceId)).toEqual(listed);
+    // Blocked only for as long as the listed inbox is one of her addresses.
+    expect((await findNotContactable(workspaceId, [maraId])).get(maraId)).toBe("opted_out");
+    await db().update(contact).set({ trackstackInboxUrl: null }).where(eq(contact.id, maraId));
+    expect(await findNotContactable(workspaceId, [maraId])).toEqual(new Map());
+  });
+
+  it.each(["kept", "other"] as const)(
+    "carries over the %s contact's own opt-out made with a shared inbox only",
+    async (side) => {
+      const workspaceId = await createWorkspace();
+      const userId = await createUser();
+      const { trackstack, email } = newIdentifiers();
+      const optedOutId = await createContactWith(workspaceId, { trackstack });
+      await markContactOptedOut(workspaceId, optedOutId, userId);
+      const twinId = await createContactWith(workspaceId, { email });
+      const [keepId, otherId] = side === "kept" ? [optedOutId, twinId] : [twinId, optedOutId];
+
+      expect(await mergeContacts(workspaceId, keepId, otherId, userId)).toMatchObject({
+        optOutCarried: true,
+      });
+      await db().update(contact).set({ trackstackInboxUrl: null }).where(eq(contact.id, keepId));
+      expect((await findNotContactable(workspaceId, [keepId])).get(keepId)).toBe("opted_out");
+    },
+  );
+
+  describe("when both were in one campaign", () => {
+    /** Both got the promo; the other contact's entry stays behind, unlinked. */
+    async function bothInOneCampaign() {
+      const workspaceId = await createWorkspace();
+      const userId = await createUser();
+      const keep = newIdentifiers();
+      const other = newIdentifiers();
+      const keepId = await createContactWith(workspaceId, { email: keep.email });
+      const otherId = await createContactWith(workspaceId, { email: other.email });
+      const kept = await createDeliveredRecipient(workspaceId, keepId, { toAddress: keep.email });
+      const behind = await createDeliveredRecipient(workspaceId, otherId, {
+        toAddress: other.email,
+      });
+      const { campaignId } = await recipientOf(kept.recipientId);
+      await db()
+        .update(campaignRecipient)
+        .set({ campaignId })
+        .where(eq(campaignRecipient.id, behind.recipientId));
+      expect(await mergeContacts(workspaceId, keepId, otherId, userId)).toMatchObject({
+        unlinkedRecipients: 1,
+      });
+      return { workspaceId, userId, keepId, otherEmail: other.email, behind };
+    }
+
+    it("blocks the address and the person when they unsubscribe from the other's email", async () => {
+      const { workspaceId, keepId, otherEmail, behind } = await bothInOneCampaign();
+
+      await optOutByListenToken(behind.token, "unsubscribe_link");
+
+      const again = await createContactWith(workspaceId, { email: otherEmail });
+      const stranger = await createContactWith(workspaceId, newIdentifiers());
+      expect(await findNotContactable(workspaceId, [again, keepId, stranger])).toEqual(
+        new Map([
+          [again, "opted_out"],
+          [keepId, "opted_out"],
+        ]),
+      );
+    });
+
+    it("still finds the person after they were merged once more", async () => {
+      const { workspaceId, userId, keepId, behind } = await bothInOneCampaign();
+      const finalId = await createContactWith(workspaceId, { email: newIdentifiers().email });
+      expect(await mergeContacts(workspaceId, finalId, keepId, userId)).toMatchObject({ ok: true });
+
+      await optOutByListenToken(behind.token, "unsubscribe_link");
+      expect((await findNotContactable(workspaceId, [finalId])).get(finalId)).toBe("opted_out");
+    });
+
+    it("blocks only the address when an older merge kept no trace of the person", async () => {
+      const { workspaceId, keepId, otherEmail, behind } = await bothInOneCampaign();
+      await db()
+        .update(campaignRecipient)
+        .set({ mergedContactId: null })
+        .where(eq(campaignRecipient.id, behind.recipientId));
+
+      for (let press = 0; press < 2; press += 1) {
+        await optOutByListenToken(behind.token, "unsubscribe_link");
+      }
+
+      const again = await createContactWith(workspaceId, { email: otherEmail });
+      expect(await findNotContactable(workspaceId, [again, keepId])).toEqual(
+        new Map([[again, "opted_out"]]),
+      );
+      expect(await optOutAudit(workspaceId)).toEqual([
+        {
+          actorKind: "recipient",
+          actorUserId: null,
+          action: "contact.opted_out",
+          entity: "campaign_recipient",
+          entityId: behind.recipientId,
+          meta: { source: "unsubscribe_link", channels: ["email"], added: 1 },
+        },
+      ]);
+    });
+
+    it("never sends to the entry that stayed behind", async () => {
+      const { workspaceId, behind } = await bothInOneCampaign();
+      expect(await checkRecipientContactable(workspaceId, behind.recipientId)).toEqual({
+        contactable: false,
+        reason: "contact_erased",
+      });
+    });
+
+    it("erases the entry that stayed behind with the person", async () => {
+      const { workspaceId, userId, keepId, behind } = await bothInOneCampaign();
+      expect(await eraseContact(workspaceId, keepId, userId)).toBe(true);
+      expect(await recipientOf(behind.recipientId)).toMatchObject({
+        contactId: null,
+        displayNameSnapshot: null,
+      });
+      const [left] = await db()
+        .select({ toAddress: message.toAddress, body: message.body })
+        .from(message)
+        .where(eq(message.campaignRecipientId, behind.recipientId));
+      expect(left).toEqual({ toAddress: null, body: null });
+    });
   });
 
   it("refuses the same contact twice and contacts of another workspace", async () => {

@@ -132,19 +132,20 @@ Replies and opt-outs are recorded separately (`reply`, `suppression`) and never 
 - One-click unsubscribe (`List-Unsubscribe`, `List-Unsubscribe-Post`) and the opt-out link on the listening page write a `suppression` row for that contact's identifiers on every channel where they are known (email, SoundCloud URL, Trackstack inbox). This honours "opt-outs apply on every channel".
 - Suppression is checked when recipients are selected (an opted-out contact cannot be added), at approval, and again inside the send job just before delivery. That last check catches opt-outs that arrive while a campaign is queued. For SoundCloud and Trackstack, the send-by-hand list checks again when the artist copies a message and when they mark it as sent (2026-12-17).
 - Suppression rows hold the identifier encrypted plus its blind index. They are **kept when the contact is erased**, because keeping someone's objection is the minimum needed to honour it. They are only usable for matching, never shown as a list of emails.
-- An identifier added to a contact after they opted out joins the list when the contact is next edited, merged or erased, so dropping the identifier they opted out with never undoes the objection (2026-12-24). This needs the contact's own opt-out: a `contact.opted_out` audit entry for that contact, or a listed email address or SoundCloud profile, which are unique in a workspace. A listed Trackstack inbox or Instagram account can be shared, so on its own it blocks a contact only while they have it and adds nothing else to the list. Those audit entries must therefore be kept as long as the workspace. A merge is broader: it carries over any match. The artist's own `do_not_contact` flag is never turned into a suppression row.
+- An identifier added to a contact after they opted out joins the list when the contact is next edited, merged or erased, so dropping the identifier they opted out with never undoes the objection (2026-12-24). This needs the contact's own opt-out: a `contact.opted_out` audit entry for that contact, or a listed email address or SoundCloud profile, which are unique in a workspace. A listed Trackstack inbox or Instagram account can be shared, so on its own it blocks a contact only while they have it and adds nothing else to the list. Those audit entries must therefore be kept as long as the workspace. A merge uses the same rule for each of the two contacts. The artist's own `do_not_contact` flag is never turned into a suppression row.
+- When both contacts of a merge were in one campaign, the other's entry stays there without a contact, so nothing is sent through it. `campaign_recipient.merged_contact_id` keeps whose entry it is (migration `0055`, 2026-12-24): an opt-out from a message it already got covers that address and the kept contact, a later merge moves it along, and erasing the contact erases the entry too. Entries unlinked by an earlier merge have no such trace, so their opt-out covers only the address on the message.
 
 ### 7. Erasure, export and retention
 
 - **Contact erasure** deletes the contact and its personal data:
-  - `campaign_recipient.contact_id` becomes null, and `display_name_snapshot` is cleared,
+  - `campaign_recipient.contact_id` and `merged_contact_id` become null, and `display_name_snapshot` is cleared,
   - `message.to_address`, `subject` and `body` are cleared,
   - `reply.snippet` is deleted, and `feedback` comment and credit fields are deleted,
   - listening sessions are deleted.
 
   Anonymous counts on `listen_link` and the message states remain, so campaign totals stay correct. An `audit_log` row records the erasure without the contact's data.
 - **Contact export** produces JSON with the contact, every message sent to them, their listening sessions and events, their feedback and replies.
-- **Retention.** A daily worker job deletes `listen_event` and `listen_session` rows older than `raw_event_retention_days`. The aggregates on `listen_link` stay.
+- **Retention.** ~~A daily worker job deletes `listen_event` and `listen_session` rows older than `raw_event_retention_days`. The aggregates on `listen_link` stay.~~ Never built, and replaced on 2026-12-24: listening history stays until the artist deletes it (see the note at the end).
 
 ### 8. Main indexes
 
@@ -157,7 +158,7 @@ Besides primary keys and the unique constraints above:
 - `(channel_account_id, sent_at)` on `message`;
 - `smtp_message_id` on `message`, for reply matching;
 - `contact_id` on `campaign_recipient` and `track_id` on `track_asset`, for the foreign keys;
-- `(listen_link_id, started_at)` and `(workspace_id, started_at)` on `listen_session`, the second for retention;
+- `(listen_link_id, started_at)` and `(workspace_id, started_at)` on `listen_session`, the second for reading a workspace's visits by date;
 - `(listen_session_id, created_at)` on `listen_event`;
 - `(message_id, created_at)` on `message_transition` and `(message_id, received_at)` on `reply`;
 - `(workspace_id, created_at)` on `audit_log`.
@@ -183,7 +184,7 @@ Besides primary keys and the unique constraints above:
 
 1. **Dropbox audio is proxied through LinkTrack.** `/l/{token}/audio` fetches the Dropbox file server-side and passes `Range` through. The Dropbox link never reaches the browser, revoking a LinkTrack link really stops playback, and downloads use short-lived signed URLs (CLAUDE.md §10). The cost is the instance's own bandwidth; Dropbox counts the traffic either way. The real-file Dropbox spike must pass before the proxy is built.
 2. **Account recovery is a command:** `pnpm auth:reset-password <email>`, with a Docker equivalent, for self-hosters with shell access. There is no instance-wide mail sender, so reset by email waits until one exists.
-3. **Defaults:** link expiry 30 days, raw-event retention 180 days, daily cap 50, pacing 30–90 s. All are configurable.
+3. **Defaults:** link expiry 30 days, daily cap 50, pacing 30–90 s. All are configurable.
 4. **One channel per contact per campaign.** A second channel for the same person is a second campaign, so the artist sees it as a separate send. *Replaced on 2026-12-17 by the maintainer:* the artist can add the same contact on email, SoundCloud and Trackstack in one campaign. Each channel is its own campaign recipient with its own message, listening link and stats (migration `0015_recipient_per_channel`).
 
 ## Refinements made while writing the migration
@@ -214,3 +215,12 @@ Alternatives considered:
 The maintainer decided that, everywhere in LinkTrack, a listen is a play only after more than 5 seconds of real listening. The rule lives in one place, `src/server/domain/listening/play.ts`. Rather than a new column or a query-time filter on every count, `play_start` itself now means "a play": the page sends it once it has heard more than 5 seconds of the track, and `planBeacon` re-checks it against the listened time it accepted. Every count built on `play_start` or on the `plays` totals therefore follows the rule with no change of its own.
 
 A query-time rule over `listen_session.listened_ms` was considered and rejected: sessions are deleted by retention while the link totals stay, so older plays could not be recounted that way. Existing data is corrected once instead: the migration removes `play_start` events of visits with 5 seconds or less on that track, unless the visit reached a depth milestone, lowers `plays` on `listen_link` and `listen_link_track` by what it removed (never recounting, for the same retention reason), and clears those visits' heat-map parts. Listened time is left as it is.
+
+## Note of 2026-12-24: listening history is kept (#110)
+
+The maintainer decided that `listen_event` and `listen_session` rows stay until the artist deletes them. The daily deletion job of §7 was never built, so nothing changes in the app. The public privacy text already says that data stays until the artist deletes it.
+
+- **Why:** Home counts dates from single events (`docs/PROJECT_CONTEXT.md`, Home squares). Deleting old ones would make earlier periods count too few, with no sign of it.
+- **What still deletes them:** erasing a contact, deleting a track of a release, and deleting the workspace.
+- **What stays in the schema:** `workspace.raw_event_retention_days` is not read anywhere. Dropping it needs a migration for no gain, and it would be needed again if this is ever reversed. The totals on `listen_link` still never depend on single events.
+- **Privacy:** a visit holds no raw IP address, only a hash under a key that changes daily, and a coarse device class (ADR-0002).
