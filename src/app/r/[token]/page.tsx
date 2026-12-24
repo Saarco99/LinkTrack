@@ -8,6 +8,9 @@ import { shownLogoOf } from "@/server/domain/listening-look";
 import { lookOfReportToken } from "@/server/services/listening-look";
 import { openTrackReport } from "@/server/services/track-report";
 
+/** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("report");
   // The same title for every link, open or not, so it reveals nothing.

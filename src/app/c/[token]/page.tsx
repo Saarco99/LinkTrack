@@ -25,6 +25,9 @@ import { lookOfCatalogToken } from "@/server/services/listening-look";
 import { wordsOfCatalogToken } from "@/server/services/page-words";
 import { submitCatalogAnswerAction } from "./actions";
 
+/** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen");
   // The listening page's title, open or not, so it reveals nothing.

@@ -7,6 +7,9 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { openCatalogLink } from "@/server/services/catalog";
 
+/** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen");
   // The same title as the listening page, open or not, so it reveals nothing.

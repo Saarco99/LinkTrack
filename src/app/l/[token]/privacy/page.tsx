@@ -6,6 +6,9 @@ import { LinkUnavailable, ListenShell } from "@/components/listen/listen-layout"
 import { PageLoading } from "@/components/pixel/page-loading";
 import { loadPrivacyNotice } from "@/server/services/listening";
 
+/** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen.privacy");
   return { title: t("title"), robots: { index: false, follow: false }, referrer: "no-referrer" };
