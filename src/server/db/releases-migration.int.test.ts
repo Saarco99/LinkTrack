@@ -229,6 +229,8 @@ describe("campaigns from before releases, after the migration", () => {
       campaign: ["release_id", "release_thanks"],
       // From 0055: older merges kept no trace of the contact.
       campaign_recipient: ["merged_contact_id"],
+      // From 0056: only messages sent by hand go to an opened profile.
+      message: ["opened_addresses"],
       listen_event: ["track_id"],
       feedback: ["favorite_track_id"],
       // From 0036: marks made before short marks keep theirs and get none.

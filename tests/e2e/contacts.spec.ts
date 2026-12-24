@@ -233,9 +233,7 @@ test("an artist deletes a contact and their personal data", async ({ page }) => 
   await page.getByRole("button", { name: "Delete contact" }).click();
 
   await expect(page).toHaveURL(/\/contacts\?erased=1$/);
-  await expect(page.getByRole("status")).toHaveText(
-    "The contact and their personal data were deleted.",
-  );
+  await expect(page.getByRole("status")).toHaveText("The contact was deleted.");
   await expect(page.getByRole("link", { name: "Lena Example" })).toHaveCount(0);
 });
 

@@ -626,6 +626,26 @@ test("on Basic, every part can be tried and stays on screen, and nothing is save
   expect(await savedCatalog(workspaceId)).toEqual({ settings: [], tracks: [] });
 });
 
+test("the catalog's privacy notice says its link goes with the contact", async ({
+  page,
+  browser,
+}) => {
+  const { workspaceId } = await newArtist(page);
+  await givePro(workspaceId);
+  const contactId = await addContact(workspaceId);
+  await buildCatalog(page);
+  await page.getByRole("button", { name: "Save catalog" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  const recipient = await openAsRecipient(browser);
+  await recipient.page.goto(`/c/${await catalogTokenFor(workspaceId, contactId)}/privacy`);
+  await expect(
+    recipient.page.getByText("this page and its opt-out link stop working"),
+  ).toBeVisible();
+  // The codes kept for a listening link do nothing for this one.
+  await expect(recipient.page.getByText("protected codes")).toHaveCount(0);
+  await recipient.close();
+});
+
 test("when the plan ends, the person's page closes and the saved catalog is kept until the plan is back", async ({
   page,
   browser,

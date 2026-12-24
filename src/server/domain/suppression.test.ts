@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressesByLink,
   contactSuppressionIdentifiers,
   deliveredIdentifier,
+  deliveredIdentifiers,
   suppressionIndexInput,
   uniqueIdentifiers,
 } from "./suppression";
@@ -55,6 +57,29 @@ describe("contactSuppressionIdentifiers", () => {
   });
 });
 
+describe("deliveredIdentifiers", () => {
+  const written = "https://soundcloud.com/old-name";
+
+  it("takes the address written on an email", () => {
+    expect(
+      deliveredIdentifiers("email", { toAddress: "avery@example.com", openedAddresses: null }),
+    ).toEqual([{ channel: "email", value: "avery@example.com" }]);
+    expect(deliveredIdentifiers("email", { toAddress: null, openedAddresses: null })).toEqual([]);
+  });
+
+  it("takes only the opened profiles of an assisted message", () => {
+    expect(
+      deliveredIdentifiers("soundcloud", {
+        toAddress: written,
+        openedAddresses: ["https://soundcloud.com/Avery/tracks"],
+      }),
+    ).toEqual([{ channel: "soundcloud", value: "https://soundcloud.com/avery" }]);
+    expect(
+      deliveredIdentifiers("soundcloud", { toAddress: written, openedAddresses: null }),
+    ).toEqual([]);
+  });
+});
+
 describe("deliveredIdentifier", () => {
   it("normalizes the address a message went to, the way contacts are stored", () => {
     expect(deliveredIdentifier("email", "Avery Example <Avery@Example.com>")).toEqual({
@@ -94,5 +119,37 @@ describe("uniqueIdentifiers", () => {
       { channel: "email", value: "dj@example.com" },
       { channel: "instagram", value: "dj@example.com" },
     ]);
+  });
+});
+
+describe("addressesByLink", () => {
+  const email = { channel: "email", value: "dj@example.com" } as const;
+  const former = { channel: "email", value: "former@example.com" } as const;
+  const profile = { channel: "soundcloud", value: "https://soundcloud.com/dj-nova" } as const;
+  const handle = { channel: "instagram", value: "dj.nova" } as const;
+
+  it("gives each link its own addresses and the contact's delivered ones", () => {
+    expect(
+      addressesByLink(
+        [
+          { listenLinkId: "a", identifier: email },
+          { listenLinkId: "b", identifier: profile },
+          { listenLinkId: "c", identifier: former },
+        ],
+        [email, profile, handle],
+      ),
+    ).toEqual([
+      { listenLinkId: "a", identifier: email },
+      { listenLinkId: "a", identifier: profile },
+      { listenLinkId: "b", identifier: profile },
+      { listenLinkId: "b", identifier: email },
+      { listenLinkId: "c", identifier: former },
+      { listenLinkId: "c", identifier: email },
+      { listenLinkId: "c", identifier: profile },
+    ]);
+  });
+
+  it("gives nothing when nothing was delivered", () => {
+    expect(addressesByLink([], [email])).toEqual([]);
   });
 });

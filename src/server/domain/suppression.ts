@@ -5,6 +5,7 @@ import {
   normalizeSoundCloudUrl,
   normalizeTrackstackInboxUrl,
 } from "./contacts/normalize";
+import { deliveryModeOf } from "./message-state";
 
 /**
  * What the suppression blind index is computed over. The workspace and channel
@@ -81,12 +82,60 @@ export function deliveredIdentifier(
 }
 
 /**
+ * Where a message went, as far as the message itself knows. An email goes to
+ * the address written on it. An assisted message goes to the profile the
+ * artist opened, whatever is written on it, and nowhere before that.
+ */
+export function deliveredIdentifiers(
+  channel: DeliveryChannel,
+  written: { toAddress: string | null; openedAddresses: readonly string[] | null },
+): SuppressionIdentifier[] {
+  const addresses =
+    deliveryModeOf(channel) === "assisted" ? (written.openedAddresses ?? []) : [written.toAddress];
+  return addresses.flatMap((address) => {
+    const identifier = address === null ? null : deliveredIdentifier(channel, address);
+    return identifier ? [identifier] : [];
+  });
+}
+
+/**
  * Whether an identifier belongs to one contact only. The database keeps email
  * addresses and SoundCloud profiles unique in a workspace; a Trackstack inbox
  * or Instagram account can be a label's, shared by several contacts.
  */
 export function isUniqueToContact({ channel }: SuppressionIdentifier): boolean {
   return channel === "email" || channel === "soundcloud";
+}
+
+/** An address that a message with this listening link in it was delivered to. */
+export interface DeliveredAddress {
+  listenLinkId: string;
+  identifier: SuppressionIdentifier;
+}
+
+/**
+ * What an opt-out from each delivered link has to cover once the contact is
+ * erased: what it covers while they exist (the link's own delivered addresses,
+ * and the contact's identifiers), less every identifier nothing was delivered
+ * to. An address delivered with another link that is no longer the contact's
+ * is left out: it may be someone else's.
+ */
+export function addressesByLink(
+  delivered: readonly DeliveredAddress[],
+  current: readonly SuppressionIdentifier[],
+): DeliveredAddress[] {
+  const own = new Set(current.map(identifierKey));
+  const shared = delivered
+    .map(({ identifier }) => identifier)
+    .filter((identifier) => own.has(identifierKey(identifier)));
+  return [...new Set(delivered.map(({ listenLinkId }) => listenLinkId))].flatMap((listenLinkId) =>
+    uniqueIdentifiers([
+      ...delivered
+        .filter((row) => row.listenLinkId === listenLinkId)
+        .map(({ identifier }) => identifier),
+      ...shared,
+    ]).map((identifier) => ({ listenLinkId, identifier })),
+  );
 }
 
 /** One string per channel and value, for looking identifiers up in a map or a set. */
