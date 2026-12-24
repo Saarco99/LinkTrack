@@ -2,7 +2,7 @@ import "server-only";
 import { hashListenToken, isListenTokenFormat, listenTokenMatches } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
-import { findCatalogLinkByTokenHash } from "@/server/repositories/catalog";
+import { findCatalogTokenOwner } from "@/server/repositories/catalog";
 import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
 import { openCatalogLink } from "./catalog";
 import { findErasedCatalogLink } from "./erased-addresses";
@@ -70,9 +70,9 @@ export async function optOutSenderName(token: string, now = new Date()): Promise
 
 /**
  * The same opt-out from a catalog page (`/c/{token}/opt-out`). It works while
- * the catalog is turned off or ended too, and after the contact was erased;
- * only a replaced address stops, because its token is gone. Unknown tokens are
- * ignored without a trace.
+ * the catalog is turned off or ended too, from a link that was replaced, and
+ * after the contact was merged or erased. Unknown tokens are ignored without a
+ * trace.
  */
 export async function optOutByCatalogToken(
   token: string,
@@ -80,16 +80,18 @@ export async function optOutByCatalogToken(
 ): Promise<void> {
   if (!isListenTokenFormat(token)) return;
   const tokenHash = hashListenToken(token);
-  const link = await findCatalogLinkByTokenHash(tokenHash);
-  if (link?.tokenHash && listenTokenMatches(token, link.tokenHash)) {
+  for (;;) {
+    const owner = await findCatalogTokenOwner(tokenHash);
+    if (!owner?.tokenHash || !listenTokenMatches(token, owner.tokenHash)) break;
     const recorded = await recordOptOut(
-      link.workspaceId,
-      link.contactId,
+      owner.workspaceId,
+      owner.contactId,
       { source: "listening_page", actor: { kind: "recipient" } },
       options,
     );
-    // Not found: the contact was erased while this waited for them.
     if (recorded.ok || recorded.error !== "not_found") return;
+    // Merged or erased while this waited for them: the token now says where
+    // they went, so look again.
   }
   const erased = await findErasedCatalogLink(db(), tokenHash);
   if (!erased?.tokenHash || !listenTokenMatches(token, erased.tokenHash)) return;

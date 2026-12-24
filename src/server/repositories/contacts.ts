@@ -20,7 +20,6 @@ import {
   auditLog,
   campaign,
   campaignRecipient,
-  catalogLink,
   contact,
   downloadMark,
   feedback,
@@ -51,6 +50,7 @@ import {
   type SuppressionWriter,
 } from "@/server/services/suppression";
 import { deliveryFacts } from "./campaigns";
+import { lockCatalogTokens } from "./catalog";
 import type { Executor } from "./messages";
 
 export interface ContactSummary {
@@ -633,23 +633,6 @@ async function arrivedAddresses(
 }
 
 /**
- * The hash of the contact's catalog token; null when nobody has the address.
- * Locked, so that no message can go out with a token this did not see.
- */
-async function lockCatalogToken(
-  tx: Executor,
-  workspaceId: string,
-  contactId: string,
-): Promise<string | null> {
-  const [link] = await tx
-    .select({ tokenHash: catalogLink.tokenHash })
-    .from(catalogLink)
-    .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.contactId, contactId)))
-    .for("update");
-  return link?.tokenHash ?? null;
-}
-
-/**
  * Erases a contact and their personal data (ADR-0003 §7), in one transaction:
  * campaign recipients are unlinked and lose their name snapshot, messages lose
  * their address, subject and body, replies lose their snippet, feedback loses
@@ -662,7 +645,7 @@ async function lockCatalogToken(
  * about anyone else, also not when they shared an inbox or account with
  * someone who opted out. Someone who did not opt out but has a message can
  * still do so: only one-way codes of the addresses it went to, and of their
- * catalog link's token, are kept for that (`services/erased-addresses.ts`).
+ * catalog links' tokens, are kept for that (`services/erased-addresses.ts`).
  * The audit entry holds no contact data.
  */
 export async function eraseContact(
@@ -700,10 +683,10 @@ async function tryEraseContact(
     if (recipientIds.length > 0) {
       // Before the addresses are cleared and the catalog link is deleted below.
       const arrived = await arrivedAddresses(tx, workspaceId, recipientIds, target);
-      const catalogTokenHash = await lockCatalogToken(tx, workspaceId, contactId);
+      const catalogTokenHashes = await lockCatalogTokens(tx, workspaceId, contactId);
       await keepOptOutAfterErasure(tx, workspaceId, [
         ...addressesByLink(arrived, identifiers),
-        ...addressesForCatalog(arrived, catalogTokenHash),
+        ...addressesForCatalog(arrived, catalogTokenHashes),
       ]);
       await tx
         .update(campaignRecipient)

@@ -479,6 +479,33 @@ export const catalogLink = pgTable(
 );
 
 /**
+ * Catalog links that were sent once and open nothing any more: replaced with
+ * "Make a new link", or of a contact merged into this one. Someone may still
+ * have one in an old message, so the opt-out on the closed page keeps working
+ * for the person the link was made for. Only the opt-out reads this table.
+ */
+export const catalogFormerToken = pgTable(
+  "catalog_former_token",
+  {
+    /** SHA-256 of the token; it cannot be turned back into the link. */
+    tokenHash: text().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    contactId: uuid().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "catalog_former_token_contact_fk",
+      columns: [table.workspaceId, table.contactId],
+      foreignColumns: [contact.workspaceId, contact.id],
+    }).onDelete("cascade"),
+    index("catalog_former_token_workspace_id_contact_id_idx").on(
+      table.workspaceId,
+      table.contactId,
+    ),
+  ],
+);
+
+/**
  * The inaudible mark in one person's downloads of one track. It is random, so
  * a leaked file tells a stranger nothing; only this row says whose copy it
  * was, and it goes with the link.

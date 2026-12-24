@@ -40,7 +40,7 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/c/[token]/privacy">, "
   // Whether the link is still open depends on the clock.
   await io();
   const privacy = await loadCatalogPrivacyNotice(token);
-  if (!privacy) return <LinkUnavailable />;
+  if (!privacy) return <LinkUnavailable optOutHref={`/c/${token}/opt-out`} />;
   const { notice, tellsAboutMarks } = privacy;
   const t = await getTranslations("listen.privacy");
   return (

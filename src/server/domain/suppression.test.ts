@@ -164,14 +164,16 @@ describe("addressesForCatalog", () => {
     { listenLinkId: "c", identifier: current },
   ];
 
-  it("gives the one catalog link every delivered address once", () => {
-    expect(addressesForCatalog(delivered, "hash")).toEqual([
-      { catalogTokenHash: "hash", identifier: former },
-      { catalogTokenHash: "hash", identifier: current },
+  it("gives each catalog link every delivered address once", () => {
+    expect(addressesForCatalog(delivered, ["old", "new"])).toEqual([
+      { catalogTokenHash: "old", identifier: former },
+      { catalogTokenHash: "old", identifier: current },
+      { catalogTokenHash: "new", identifier: former },
+      { catalogTokenHash: "new", identifier: current },
     ]);
   });
 
   it("gives nothing when nobody has a catalog address", () => {
-    expect(addressesForCatalog(delivered, null)).toEqual([]);
+    expect(addressesForCatalog(delivered, [])).toEqual([]);
   });
 });

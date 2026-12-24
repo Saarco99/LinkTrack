@@ -1,5 +1,5 @@
 {
-  "id": "f8dc6cca-7f29-439a-88eb-72fcfc54295a",
+  "id": "003b36ab-2cc8-414f-b9c9-8e8eedcccfdf",
   "prevId": "76e6c17f-4b9b-4759-8bdb-a7f73f008186",
   "version": "7",
   "dialect": "postgresql",
@@ -4290,6 +4290,88 @@
           "value": "char_length(\"reply\".\"snippet\") <= 280"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.catalog_former_token": {
+      "name": "catalog_former_token",
+      "schema": "",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "catalog_former_token_workspace_id_contact_id_idx": {
+          "name": "catalog_former_token_workspace_id_contact_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "catalog_former_token_workspace_id_workspace_id_fk": {
+          "name": "catalog_former_token_workspace_id_workspace_id_fk",
+          "tableFrom": "catalog_former_token",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "catalog_former_token_contact_fk": {
+          "name": "catalog_former_token_contact_fk",
+          "tableFrom": "catalog_former_token",
+          "tableTo": "contact",
+          "columnsFrom": [
+            "workspace_id",
+            "contact_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.catalog_link": {

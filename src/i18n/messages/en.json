@@ -2254,7 +2254,7 @@
     },
     "erase": {
       "heading": "Delete contact",
-      "description": "This permanently deletes the contact and their personal data: their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once; only a one-way code of its link is kept, for the same reason.",
+      "description": "This permanently deletes the contact and their personal data: their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once. If they already got messages, a one-way code of its link is kept too, for the same reason.",
       "confirm": "Yes, permanently delete {name}",
       "button": "Delete contact",
       "deleting": "Deleting…"

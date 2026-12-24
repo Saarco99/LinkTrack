@@ -1,9 +1,11 @@
 import "server-only";
 import { and, arrayOverlaps, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   campaignRecipient,
   catalog,
+  catalogFormerToken,
   catalogLink,
   catalogTrack,
   contact,
@@ -21,6 +23,7 @@ import {
   type CatalogWords,
   type ContactTier,
 } from "@/server/domain/catalog";
+import type { Executor } from "./messages";
 import { trackColumn, trackHasAudio } from "./releases";
 
 export interface CatalogTrackView {
@@ -274,6 +277,99 @@ export async function findCatalogLinkByTokenHash(
   return row ?? null;
 }
 
+/**
+ * Whose link this is or was, for the opt-out: also a replaced link and one of
+ * a contact merged into this one. Any workspace, as above.
+ */
+export async function findCatalogTokenOwner(
+  tokenHash: string,
+): Promise<{ workspaceId: string; contactId: string; tokenHash: string | null } | null> {
+  const [row] = await union(
+    db()
+      .select({
+        workspaceId: catalogLink.workspaceId,
+        contactId: catalogLink.contactId,
+        tokenHash: catalogLink.tokenHash,
+      })
+      .from(catalogLink)
+      .where(eq(catalogLink.tokenHash, tokenHash)),
+    db()
+      .select({
+        workspaceId: catalogFormerToken.workspaceId,
+        contactId: catalogFormerToken.contactId,
+        tokenHash: catalogFormerToken.tokenHash,
+      })
+      .from(catalogFormerToken)
+      .where(eq(catalogFormerToken.tokenHash, tokenHash)),
+  );
+  return row ?? null;
+}
+
+/**
+ * The hashes of every catalog token this contact was ever given, the current
+ * one included. The link is locked, so that no message can go out with a token
+ * this did not see; the caller holds the contact's row.
+ */
+export async function lockCatalogTokens(
+  tx: Executor,
+  workspaceId: string,
+  contactId: string,
+): Promise<string[]> {
+  const [link] = await tx
+    .select({ tokenHash: catalogLink.tokenHash })
+    .from(catalogLink)
+    .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.contactId, contactId)))
+    .for("update");
+  const former = await tx
+    .select({ tokenHash: catalogFormerToken.tokenHash })
+    .from(catalogFormerToken)
+    .where(
+      and(
+        eq(catalogFormerToken.workspaceId, workspaceId),
+        eq(catalogFormerToken.contactId, contactId),
+      ),
+    );
+  return [link?.tokenHash ?? null, ...former.map((row) => row.tokenHash)].filter(
+    (hash) => hash !== null,
+  );
+}
+
+/** Closes the contact's link for good; from then on its token can only opt them out. */
+export async function retireCatalogToken(workspaceId: string, contactId: string): Promise<void> {
+  await db().transaction(async (tx) => {
+    // The contact first, as an erasure and a merge do, so they take turns.
+    const [person] = await tx
+      .select({ id: contact.id })
+      .from(contact)
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+      .for("key share");
+    if (!person) return;
+    await keepFormerTokens(tx, workspaceId, contactId, contactId);
+    await tx
+      .update(catalogLink)
+      .set({ tokenHash: null, tokenEncrypted: null, tokenIssuedAt: null })
+      .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.contactId, contactId)));
+  });
+}
+
+/** Lets every catalog token of one contact opt out another: the one they are merged into. */
+export async function keepFormerTokens(
+  tx: Executor,
+  workspaceId: string,
+  fromContactId: string,
+  toContactId: string,
+): Promise<void> {
+  const hashes = await lockCatalogTokens(tx, workspaceId, fromContactId);
+  if (hashes.length === 0) return;
+  await tx
+    .insert(catalogFormerToken)
+    .values(hashes.map((tokenHash) => ({ tokenHash, workspaceId, contactId: toContactId })))
+    .onConflictDoUpdate({
+      target: catalogFormerToken.tokenHash,
+      set: { contactId: toContactId },
+    });
+}
+
 export async function getCatalogLinkOfContact(
   workspaceId: string,
   contactId: string,
@@ -325,9 +421,6 @@ export async function updateCatalogLink(
   change: Partial<{
     turnedOffAt: Date | null;
     endsAt: Date | null;
-    tokenHash: null;
-    tokenEncrypted: null;
-    tokenIssuedAt: null;
   }>,
 ): Promise<void> {
   await db()
