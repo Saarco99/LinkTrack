@@ -344,23 +344,34 @@ export async function retireCatalogToken(workspaceId: string, contactId: string)
       .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
       .for("key share");
     if (!person) return;
-    await keepFormerTokens(tx, workspaceId, contactId, contactId);
+    const kept = await keepFormerTokens(tx, workspaceId, contactId, contactId);
+    if (kept.length === 0) return;
     await tx
       .update(catalogLink)
       .set({ tokenHash: null, tokenEncrypted: null, tokenIssuedAt: null })
-      .where(and(eq(catalogLink.workspaceId, workspaceId), eq(catalogLink.contactId, contactId)));
+      .where(
+        and(
+          eq(catalogLink.workspaceId, workspaceId),
+          eq(catalogLink.contactId, contactId),
+          // Not one that a message got just now, for someone who had no link yet.
+          inArray(catalogLink.tokenHash, kept),
+        ),
+      );
   });
 }
 
-/** Lets every catalog token of one contact opt out another: the one they are merged into. */
+/**
+ * Lets every catalog token of one contact opt out another: the one they are
+ * merged into. Returns the hashes of those tokens.
+ */
 export async function keepFormerTokens(
   tx: Executor,
   workspaceId: string,
   fromContactId: string,
   toContactId: string,
-): Promise<void> {
+): Promise<string[]> {
   const hashes = await lockCatalogTokens(tx, workspaceId, fromContactId);
-  if (hashes.length === 0) return;
+  if (hashes.length === 0) return hashes;
   await tx
     .insert(catalogFormerToken)
     .values(hashes.map((tokenHash) => ({ tokenHash, workspaceId, contactId: toContactId })))
@@ -368,6 +379,7 @@ export async function keepFormerTokens(
       target: catalogFormerToken.tokenHash,
       set: { contactId: toContactId },
     });
+  return hashes;
 }
 
 export async function getCatalogLinkOfContact(

@@ -25,6 +25,7 @@ import {
   uniqueIdentifiers,
   type SuppressionIdentifier,
 } from "@/server/domain/suppression";
+import type { Executor } from "@/server/repositories/messages";
 import {
   dropErasedAddresses,
   erasedAddressCoder,
@@ -533,12 +534,14 @@ export async function keepOptOutAfterErasure(
  * Records an opt-out against every identifier the contact has, so an opt-out
  * by email also stops SoundCloud, Trackstack and Instagram messages. Safe to repeat:
  * identifiers already suppressed are skipped, and `added` counts new rows.
+ * `alsoCover` finds more addresses of theirs, once the contact is locked.
  */
 export async function recordOptOut(
   workspaceId: string,
   contactId: string,
   input: { source: SuppressionSource; actor: OptOutActor },
   { ring = keyring() }: SuppressionOptions = {},
+  alsoCover?: (tx: Executor) => Promise<SuppressionIdentifier[]>,
 ): Promise<RecordOptOutResult> {
   return db().transaction(async (tx) => {
     const [row] = await tx
@@ -553,7 +556,10 @@ export async function recordOptOut(
       tx,
       workspaceId,
       contactId,
-      contactSuppressionIdentifiers(row),
+      uniqueIdentifiers([
+        ...contactSuppressionIdentifiers(row),
+        ...((await alsoCover?.(tx)) ?? []),
+      ]),
       input,
       ring,
     );

@@ -24,6 +24,7 @@ import {
   catalogLink,
   contact,
   erasedAddress,
+  message,
   track,
   trackAsset,
   trackAudio,
@@ -332,6 +333,32 @@ describe("opting out from a catalog link that no longer opens", () => {
       expect(await reason(workspaceId, keepId)).toBe("opted_out");
     },
   );
+
+  it("covers the addresses their messages went to, like after a deletion", async () => {
+    const { workspaceId, contactId: otherId, token } = await readyCatalog();
+    const [former, merged, unsent] = [newIdentifiers(), newIdentifiers(), newIdentifiers()];
+    // They got a message, changed their address, got one more and were merged.
+    await createDeliveredRecipient(workspaceId, otherId, { toAddress: former.email });
+    await createDeliveredRecipient(workspaceId, otherId, { toAddress: merged.email });
+    const draft = await createDeliveredRecipient(workspaceId, otherId, { toAddress: unsent.email });
+    await db()
+      .update(message)
+      .set({ state: "draft", sentAt: null })
+      .where(eq(message.campaignRecipientId, draft.recipientId));
+    const keepId = await createContact(workspaceId);
+    await mergeContacts(workspaceId, keepId, otherId, await createUser());
+
+    await optOutByCatalogToken(token);
+
+    expect(await reason(workspaceId, keepId)).toBe("opted_out");
+    for (const { email } of [former, merged]) {
+      const again = await createContactWith(workspaceId, { email });
+      expect(await reason(workspaceId, again)).toBe("opted_out");
+    }
+    // Nothing reached that one: a typing mistake must not block a stranger.
+    const stranger = await createContactWith(workspaceId, { email: unsent.email });
+    expect(await reason(workspaceId, stranger)).toBeUndefined();
+  });
 
   it("stays in its own workspace", async () => {
     const one = await readyCatalog();

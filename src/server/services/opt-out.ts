@@ -3,6 +3,7 @@ import { hashListenToken, isListenTokenFormat, listenTokenMatches } from "@/serv
 import { db } from "@/server/db/client";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { findCatalogTokenOwner } from "@/server/repositories/catalog";
+import { addressesReached } from "@/server/repositories/contacts";
 import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
 import { openCatalogLink } from "./catalog";
 import { findErasedCatalogLink } from "./erased-addresses";
@@ -88,6 +89,8 @@ export async function optOutByCatalogToken(
       owner.contactId,
       { source: "listening_page", actor: { kind: "recipient" } },
       options,
+      // Any message of theirs may have led to this page, also at an earlier address.
+      (tx) => addressesReached(tx, owner.workspaceId, owner.contactId),
     );
     if (recorded.ok || recorded.error !== "not_found") return;
     // Merged or erased while this waited for them: the token now says where

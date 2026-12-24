@@ -521,6 +521,33 @@ export async function setContactArchived(
   return rows.length > 0;
 }
 
+/**
+ * Every address this contact's messages arrived at, or may have, also one they
+ * no longer have. What an erasure keeps codes of; for an opt-out from the
+ * catalog page, which any of those messages may have led to.
+ */
+export async function addressesReached(
+  tx: Executor,
+  workspaceId: string,
+  contactId: string,
+): Promise<SuppressionIdentifier[]> {
+  const [profiles] = await tx
+    .select({
+      soundcloudUrl: contact.soundcloudUrl,
+      trackstackInboxUrl: contact.trackstackInboxUrl,
+      instagramHandle: contact.instagramHandle,
+    })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+  const recipients = await tx
+    .select({ id: campaignRecipient.id })
+    .from(campaignRecipient)
+    .where(recipientsOf(workspaceId, contactId));
+  if (!profiles || recipients.length === 0) return [];
+  const ids = recipients.map((row) => row.id);
+  return (await arrivedAddresses(tx, workspaceId, ids, profiles)).map((row) => row.identifier);
+}
+
 /** The contact's campaign entries, with those a merge left behind for them. */
 function recipientsOf(workspaceId: string, contactId: string) {
   return and(

@@ -2255,7 +2255,7 @@
     },
     "erase": {
       "heading": "Delete contact",
-      "description": "This permanently deletes the contact and their personal data: their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once. If they already got messages, a one-way code of its link is kept too, for the same reason.",
+      "description": "This permanently deletes the contact and their personal data: their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once. If they already got messages, one-way codes of its links are kept too, for the same reason.",
       "confirm": "Yes, permanently delete {name}",
       "button": "Delete contact",
       "deleting": "Deleting…"
@@ -3841,7 +3841,7 @@
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message.",
       "erasedCode": "If the artist deletes your contact details, LinkTrack keeps protected codes of the addresses their messages reached you at, so that the opt-out link still works. A code cannot be read back as your address, and is used only if you opt out, to keep respecting that.",
       "catalogOptOut": "You can ask not to be contacted again with the link at the bottom of the page, or by replying to the artist's message.",
-      "catalogErasedCode": "If the artist deletes your contact details, this page closes at once and what it recorded is deleted. Of this page, LinkTrack then keeps only a one-way code of its link, with protected codes of the addresses the artist's messages reached you at, so that you can still opt out here and those addresses are blocked. A code cannot be read back as your address, and is used only if you opt out, to keep respecting that. If no message reached you through LinkTrack and the artist gave you this link another way, nothing is kept: ask the artist directly."
+      "catalogErasedCode": "If the artist deletes your contact details, this page closes at once and what it recorded is deleted. Of this page, LinkTrack then keeps only one-way codes of its links, with protected codes of the addresses the artist's messages reached you at, so that you can still opt out here and those addresses are blocked. A code cannot be read back as your address, and is used only if you opt out, to keep respecting that. If no message reached you through LinkTrack and the artist gave you this link another way, nothing is kept: ask the artist directly."
     },
     "willPlay": {
       "question": "Will you play it?",
@@ -4005,7 +4005,7 @@
     },
     "keeping": {
       "heading": "Keeping and deleting",
-      "body": "Data stays until you delete it or ask for your account to be deleted. When someone opts out, their address is kept in protected form so that they are not contacted again, also after an artist deletes the contact. When an artist deletes a contact who already got messages, LinkTrack keeps protected codes of the addresses those went to, so that the person can still opt out with the links in them. A code cannot be read back as the address, blocks nobody and is used for nothing else unless they opt out. Their catalog page closes at once and what it recorded is deleted; only a one-way code of its link is kept, so that they can still opt out there. The codes are kept for as long as the links in the messages can be used to opt out. Backups are kept for a limited time and then removed."
+      "body": "Data stays until you delete it or ask for your account to be deleted. When someone opts out, their address is kept in protected form so that they are not contacted again, also after an artist deletes the contact. When an artist deletes a contact who already got messages, LinkTrack keeps protected codes of the addresses those went to, so that the person can still opt out with the links in them. A code cannot be read back as the address, blocks nobody and is used for nothing else unless they opt out. Their catalog page closes at once and what it recorded is deleted; only one-way codes of its links are kept, so that they can still opt out there. The codes are kept for as long as the links in the messages can be used to opt out. Backups are kept for a limited time and then removed."
     },
     "contact": {
       "heading": "Questions and deletion requests",
