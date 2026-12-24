@@ -157,7 +157,7 @@ Besides primary keys and the unique constraints above:
 - `(channel_account_id, sent_at)` on `message`;
 - `smtp_message_id` on `message`, for reply matching;
 - `contact_id` on `campaign_recipient` and `track_id` on `track_asset`, for the foreign keys;
-- `(listen_link_id, started_at)` and `(workspace_id, started_at)` on `listen_session`, the second for retention;
+- `(listen_link_id, started_at)` and `(workspace_id, started_at)` on `listen_session`, the second for reading a workspace's visits by date;
 - `(listen_session_id, created_at)` on `listen_event`;
 - `(message_id, created_at)` on `message_transition` and `(message_id, received_at)` on `reply`;
 - `(workspace_id, created_at)` on `audit_log`.
@@ -183,7 +183,7 @@ Besides primary keys and the unique constraints above:
 
 1. **Dropbox audio is proxied through LinkTrack.** `/l/{token}/audio` fetches the Dropbox file server-side and passes `Range` through. The Dropbox link never reaches the browser, revoking a LinkTrack link really stops playback, and downloads use short-lived signed URLs (CLAUDE.md §10). The cost is the instance's own bandwidth; Dropbox counts the traffic either way. The real-file Dropbox spike must pass before the proxy is built.
 2. **Account recovery is a command:** `pnpm auth:reset-password <email>`, with a Docker equivalent, for self-hosters with shell access. There is no instance-wide mail sender, so reset by email waits until one exists.
-3. **Defaults:** link expiry 30 days, raw-event retention 180 days, daily cap 50, pacing 30–90 s. All are configurable.
+3. **Defaults:** link expiry 30 days, daily cap 50, pacing 30–90 s. All are configurable.
 4. **One channel per contact per campaign.** A second channel for the same person is a second campaign, so the artist sees it as a separate send. *Replaced on 2026-12-17 by the maintainer:* the artist can add the same contact on email, SoundCloud and Trackstack in one campaign. Each channel is its own campaign recipient with its own message, listening link and stats (migration `0015_recipient_per_channel`).
 
 ## Refinements made while writing the migration
