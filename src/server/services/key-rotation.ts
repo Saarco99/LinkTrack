@@ -16,6 +16,7 @@ import {
   billingConnection,
   catalogLink,
   channelAccount,
+  erasedAddressKey,
   soundcloudConnection,
   suppression,
   trackAsset,
@@ -322,13 +323,15 @@ export async function rotateEncryptionKey(
         .select({
           id: suppression.id,
           workspaceId: suppression.workspaceId,
-          value: suppression.valueEncrypted,
+          value: sql<string>`${suppression.valueEncrypted}`,
           channel: suppression.channel,
         })
         .from(suppression)
         .where(
           and(
             gt(suppression.id, afterId),
+            // Without a value, the row's code is under the workspace's own key.
+            isNotNull(suppression.valueEncrypted),
             or(
               sql`not starts_with(${suppression.valueEncrypted}, ${prefix})`,
               sql`not starts_with(${suppression.valueHmac}, ${indexPrefix})`,
@@ -361,6 +364,39 @@ export async function rotateEncryptionKey(
         await database.delete(suppression).where(sameRow);
         return "merged";
       }
+    },
+  });
+
+  // The key of the codes kept for erased contacts. The codes stay as they are.
+  await rotateRows({
+    tally,
+    batchSize,
+    nextBatch: async (afterId) =>
+      (
+        await database
+          .select({ id: erasedAddressKey.workspaceId, value: erasedAddressKey.keyEncrypted })
+          .from(erasedAddressKey)
+          .where(
+            and(
+              gt(erasedAddressKey.workspaceId, afterId),
+              sql`not starts_with(${erasedAddressKey.keyEncrypted}, ${prefix})`,
+            ),
+          )
+          .orderBy(asc(erasedAddressKey.workspaceId))
+          .limit(batchSize)
+      ).map((row) => ({ ...row, workspaceId: row.id })),
+    rotate: async (row) => {
+      const updated = await database
+        .update(erasedAddressKey)
+        .set({ keyEncrypted: reEncrypt("erased-address-key", row.value) })
+        .where(
+          and(
+            eq(erasedAddressKey.workspaceId, row.id),
+            eq(erasedAddressKey.keyEncrypted, row.value),
+          ),
+        )
+        .returning({ id: erasedAddressKey.workspaceId });
+      return updated.length > 0 ? "reEncrypted" : "skipped";
     },
   });
 

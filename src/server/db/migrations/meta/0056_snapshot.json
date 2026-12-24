@@ -1,5 +1,5 @@
 {
-  "id": "107ecaff-ae8a-4aae-93da-ef6e7a9d1f3f",
+  "id": "c1b14243-814a-4109-8ba0-473e1b365482",
   "prevId": "b6c7a9da-302a-4f00-bd12-4d68dee7aec9",
   "version": "7",
   "dialect": "postgresql",
@@ -2001,7 +2001,7 @@
       "checkConstraints": {
         "track_audio_content_type_check": {
           "name": "track_audio_content_type_check",
-          "value": "\"track_audio\".\"content_type\" in ('audio/wav', 'audio/mpeg', 'audio/flac', 'audio/aiff')"
+          "value": "\"track_audio\".\"content_type\" in ('audio/wav', 'audio/mpeg')"
         },
         "track_audio_size_check": {
           "name": "track_audio_size_check",
@@ -2530,6 +2530,45 @@
       },
       "isRLSEnabled": false
     },
+    "public.erased_address_key": {
+      "name": "erased_address_key",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "key_encrypted": {
+          "name": "key_encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "erased_address_key_workspace_id_workspace_id_fk": {
+          "name": "erased_address_key_workspace_id_workspace_id_fk",
+          "tableFrom": "erased_address_key",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.suppression": {
       "name": "suppression",
       "schema": "",
@@ -2558,7 +2597,7 @@
           "name": "value_encrypted",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "value_hmac": {
           "name": "value_hmac",
@@ -3567,6 +3606,12 @@
         "to_address": {
           "name": "to_address",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_addresses": {
+          "name": "opened_addresses",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },
@@ -4622,6 +4667,112 @@
           "value": "\"download_mark\".\"short_mark\" ~ '^[0-9a-f]{5}$'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.erased_address": {
+      "name": "erased_address",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "listen_link_id": {
+          "name": "listen_link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "suppression_channel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_hmac": {
+          "name": "value_hmac",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "erased_address_workspace_id_value_hmac_idx": {
+          "name": "erased_address_workspace_id_value_hmac_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "value_hmac",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "erased_address_workspace_id_workspace_id_fk": {
+          "name": "erased_address_workspace_id_workspace_id_fk",
+          "tableFrom": "erased_address",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "erased_address_listen_link_fk": {
+          "name": "erased_address_listen_link_fk",
+          "tableFrom": "erased_address",
+          "tableTo": "listen_link",
+          "columnsFrom": [
+            "workspace_id",
+            "listen_link_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "erased_address_listen_link_id_channel_value_hmac_key": {
+          "name": "erased_address_listen_link_id_channel_value_hmac_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "listen_link_id",
+            "channel",
+            "value_hmac"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.feedback": {

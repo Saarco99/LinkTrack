@@ -977,8 +977,11 @@ export async function addRecipientChannels(
   return options.tx ? run(options.tx) : db().transaction(run);
 }
 
-/** What `canRemoveRecipient` needs, for queries on `message` and its `campaignRecipient`. */
-function deliveryFacts(executor: Executor) {
+/**
+ * What `canRemoveRecipient` and `mayHaveArrived` need, for queries on
+ * `message` and its `campaignRecipient`.
+ */
+export function deliveryFacts(executor: Executor) {
   const unknownDelivery = executor
     .select({ id: messageTransition.id })
     .from(messageTransition)
@@ -1182,7 +1185,8 @@ export async function removeRecipient(workspaceId: string, recipientId: string):
       .select({ id: message.id })
       .from(message)
       .where(theirMessages)
-      .orderBy(asc(message.id))
+      // The same order as an erasure.
+      .orderBy(asc(message.kind), asc(message.id))
       .for("update");
     const messages = await tx
       .select(deliveryFacts(tx))
@@ -1224,6 +1228,26 @@ export async function keepRefusedTemplate(
     .update(campaign)
     .set({ subjectTemplate: template.subject, bodyTemplate: template.body, updatedAt: new Date() })
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+}
+
+/**
+ * For an update of `message` with text that names the contact. The name was
+ * read in the statement that locked the message, which can have waited for an
+ * erasure and still holds the name from before it.
+ */
+function stillHasContact(executor: Executor): SQL {
+  return exists(
+    executor
+      .select({ id: campaignRecipient.id })
+      .from(campaignRecipient)
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+          isNotNull(campaignRecipient.contactId),
+        ),
+      ),
+  );
 }
 
 export type TemplateSaveResult =
@@ -1306,6 +1330,8 @@ export async function saveCampaignTemplate(
           eq(message.state, "draft"),
         ),
       )
+      // The same order as an erasure, which can wait for these too.
+      .orderBy(asc(message.id))
       .for("update", { of: message });
 
     let rendered = 0;
@@ -1320,15 +1346,23 @@ export async function saveCampaignTemplate(
         recipient: { name: draft.name, alias: draft.alias },
         ...context,
       });
-      if (!after.ok) unrendered += 1;
-      await tx
+      const saved = await tx
         .update(message)
         .set({
           subject: after.ok ? after.subject : null,
           body: after.ok ? after.body : null,
           updatedAt: new Date(),
         })
-        .where(and(eq(message.workspaceId, workspaceId), eq(message.id, draft.messageId)));
+        .where(
+          and(
+            eq(message.workspaceId, workspaceId),
+            eq(message.id, draft.messageId),
+            stillHasContact(tx),
+          ),
+        )
+        .returning({ id: message.id });
+      if (saved.length === 0) continue;
+      if (!after.ok) unrendered += 1;
       rendered += 1;
     }
     // Values missing for everyone (the track, the artist profile) are named so
@@ -1513,11 +1547,14 @@ export async function saveMessageText(
       ...context,
     });
     if (!result.ok) return { ok: false, error: "render", problem: result };
-    await tx
+    const saved = await tx
       .update(message)
       .set({ subject: result.subject, body: result.body, updatedAt: new Date() })
-      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
-    return { ok: true };
+      .where(
+        and(eq(message.workspaceId, workspaceId), eq(message.id, messageId), stillHasContact(tx)),
+      )
+      .returning({ id: message.id });
+    return saved.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
   });
 }
 
@@ -1528,15 +1565,18 @@ export async function resetMessageText(workspaceId: string, messageId: string): 
     if (!draft || draft.state !== "draft" || draft.kind !== "initial") return false;
     const context = await renderContext(tx, workspaceId, subjectOf(draft));
     const rendered = render(templateFor(draft.channel, templateOf(draft)), draft, context);
-    await tx
+    const saved = await tx
       .update(message)
       .set({
         subject: rendered?.ok ? rendered.subject : null,
         body: rendered?.ok ? rendered.body : null,
         updatedAt: new Date(),
       })
-      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
-    return true;
+      .where(
+        and(eq(message.workspaceId, workspaceId), eq(message.id, messageId), stillHasContact(tx)),
+      )
+      .returning({ id: message.id });
+    return saved.length > 0;
   });
 }
 
@@ -1641,7 +1681,9 @@ export async function approveMessages(
           eq(contact.id, campaignRecipient.contactId),
         ),
       )
-      .where(and(...conditions));
+      .where(and(...conditions))
+      // Approved, so locked, in the same order as an erasure locks them.
+      .orderBy(asc(message.id));
     // An opt-out recorded since the draft was written keeps it from approval.
     const blocked = await findNotContactable(
       workspaceId,

@@ -19,7 +19,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { campaignRecipient, message } from "./campaigns";
-import { contact } from "./contacts";
+import { contact, suppressionChannel } from "./contacts";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { track } from "./library";
 import { workspace } from "./workspace";
@@ -112,6 +112,36 @@ export const listenLinkToken = pgTable(
       foreignColumns: [message.workspaceId, message.id],
     }).onDelete("set null"),
     index("listen_link_token_listen_link_id_idx").on(table.listenLinkId),
+  ],
+);
+
+/**
+ * One-way codes of the addresses an erased contact got messages at, so that
+ * they can still opt out with this link. Read for nothing else, and gone once
+ * that address opts out or the link is deleted (`services/erased-addresses.ts`).
+ * No date on purpose: it would match the erasure's audit entry.
+ */
+export const erasedAddress = pgTable(
+  "erased_address",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    listenLinkId: uuid().notNull(),
+    channel: suppressionChannel().notNull(),
+    valueHmac: text().notNull(),
+  },
+  (table) => [
+    unique("erased_address_listen_link_id_channel_value_hmac_key").on(
+      table.listenLinkId,
+      table.channel,
+      table.valueHmac,
+    ),
+    foreignKey({
+      name: "erased_address_listen_link_fk",
+      columns: [table.workspaceId, table.listenLinkId],
+      foreignColumns: [listenLink.workspaceId, listenLink.id],
+    }).onDelete("cascade"),
+    index("erased_address_workspace_id_value_hmac_idx").on(table.workspaceId, table.valueHmac),
   ],
 );
 

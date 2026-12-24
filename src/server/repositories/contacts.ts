@@ -18,6 +18,7 @@ import { pageWindow, type PageWindow } from "@/lib/pages";
 import { pgConstraintName, pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
 import {
   auditLog,
+  campaign,
   campaignRecipient,
   contact,
   downloadMark,
@@ -28,19 +29,27 @@ import {
   reply,
   soundcloudSignal,
 } from "@/server/db/schema";
+import { contactAddressOn, isAssistedChannel, openedAddress } from "@/server/domain/assisted-queue";
 import type { ContactInput, ContactRole } from "@/server/domain/contacts/contact-input";
 import type { ExportedContact } from "@/server/domain/contacts/csv-export";
 import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
+import { mayHaveArrived } from "@/server/domain/message-state";
 import {
+  addressesByLink,
   contactSuppressionIdentifiers,
+  deliveredIdentifiers,
   uniqueIdentifiers,
+  type DeliveredAddress,
   type SuppressionIdentifier,
 } from "@/server/domain/suppression";
 import {
   hasOwnOptOut,
+  keepOptOutAfterErasure,
   suppressIdentifiers,
   type SuppressionWriter,
 } from "@/server/services/suppression";
+import { deliveryFacts } from "./campaigns";
+import type { Executor } from "./messages";
 
 export interface ContactSummary {
   id: string;
@@ -510,6 +519,117 @@ export async function setContactArchived(
   return rows.length > 0;
 }
 
+/** The contact's campaign entries, with those a merge left behind for them. */
+function recipientsOf(workspaceId: string, contactId: string) {
+  return and(
+    eq(campaignRecipient.workspaceId, workspaceId),
+    or(
+      eq(campaignRecipient.contactId, contactId),
+      eq(campaignRecipient.mergedContactId, contactId),
+    ),
+  );
+}
+
+/**
+ * Locks what an erasure changes in the order sending does: the messages, then
+ * the contact; the recipients come last. Everything else that holds a message
+ * and goes on to its recipient or contact (sendings, copies, removing a
+ * recipient, bounces, replies) then either finishes first or waits, and never
+ * deadlocks. A recipient's first message comes before its follow-up, as in
+ * replies and bounces.
+ *
+ * "changed" when messages turned up while this waited for the contact, as a
+ * merge can bring some: they are not locked, and locking them now would break
+ * the order. With the contact locked no more can.
+ */
+async function lockForErasure(tx: Executor, workspaceId: string, contactId: string) {
+  const theirMessages = () =>
+    tx
+      .select({ id: message.id })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .where(recipientsOf(workspaceId, contactId))
+      .orderBy(asc(message.kind), asc(message.id));
+  const locked = new Set(
+    (await theirMessages().for("update", { of: message })).map((row) => row.id),
+  );
+  const [target] = await tx
+    .select({ ...identifierColumns, soundcloudUrl: contact.soundcloudUrl })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+    .for("update");
+  if (!target) return "not_found";
+  return (await theirMessages()).every((row) => locked.has(row.id)) ? target : "changed";
+}
+
+/** Where these recipients' messages arrived, or may have, with a link they can opt out with. */
+async function arrivedAddresses(
+  tx: Executor,
+  workspaceId: string,
+  recipientIds: readonly string[],
+  profiles: Parameters<typeof contactAddressOn>[1],
+): Promise<DeliveredAddress[]> {
+  const rows = await tx
+    .select({
+      listenLinkId: listenLink.id,
+      toAddress: message.toAddress,
+      openedAddresses: message.openedAddresses,
+      ...deliveryFacts(tx),
+    })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .innerJoin(
+      listenLink,
+      and(
+        eq(listenLink.workspaceId, message.workspaceId),
+        eq(listenLink.campaignRecipientId, message.campaignRecipientId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        inArray(message.campaignRecipientId, [...recipientIds]),
+        isNotNull(listenLink.tokenIssuedAt),
+        eq(campaign.isSample, false),
+      ),
+    );
+  return rows.flatMap(({ listenLinkId, toAddress, openedAddresses, ...facts }) => {
+    if (!mayHaveArrived(facts)) return [];
+    // Copied and never marked as sent: "Open profile" went on to follow the
+    // contact, and the artist may have used it after the last copy.
+    const latest =
+      isAssistedChannel(facts.channel) && facts.state !== "sent"
+        ? openedAddress(facts.channel, {
+            current: contactAddressOn(facts.channel, profiles),
+            written: toAddress,
+          })
+        : null;
+    return deliveredIdentifiers(facts.channel, {
+      toAddress,
+      openedAddresses: latest === null ? openedAddresses : [...(openedAddresses ?? []), latest],
+    }).map((identifier) => ({ listenLinkId, identifier }));
+  });
+}
+
 /**
  * Erases a contact and their personal data (ADR-0003 §7), in one transaction:
  * campaign recipients are unlinked and lose their name snapshot, messages lose
@@ -520,20 +640,30 @@ export async function setContactArchived(
  * objection is what lets LinkTrack keep honouring it. For someone who opted
  * out themselves, that includes identifiers added since. Nothing is added
  * about anyone else, also not when they shared an inbox or account with
- * someone who opted out. The audit entry holds no contact data.
+ * someone who opted out. Someone who did not opt out but has a message can
+ * still do so: only one-way codes of the addresses it went to are kept for
+ * that (`services/erased-addresses.ts`). The audit entry holds no contact data.
  */
 export async function eraseContact(
   workspaceId: string,
   contactId: string,
   actorUserId: string,
 ): Promise<boolean> {
+  for (;;) {
+    const result = await tryEraseContact(workspaceId, contactId, actorUserId);
+    if (result !== "changed") return result === "erased";
+  }
+}
+
+async function tryEraseContact(
+  workspaceId: string,
+  contactId: string,
+  actorUserId: string,
+): Promise<"erased" | "not_found" | "changed"> {
   return db().transaction(async (tx) => {
-    const [target] = await tx
-      .select(identifierColumns)
-      .from(contact)
-      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
-      .for("update");
-    if (!target) return false;
+    const target = await lockForErasure(tx, workspaceId, contactId);
+    // Nothing is written yet: this only lets the locks go.
+    if (target === "not_found" || target === "changed") return target;
     const identifiers = contactSuppressionIdentifiers(target);
     if (await hasOwnOptOut(tx, workspaceId, contactId, identifiers)) {
       await keepOptOut(tx, workspaceId, contactId, identifiers, actorUserId);
@@ -543,19 +673,16 @@ export async function eraseContact(
       await tx
         .select({ id: campaignRecipient.id })
         .from(campaignRecipient)
-        .where(
-          and(
-            eq(campaignRecipient.workspaceId, workspaceId),
-            or(
-              eq(campaignRecipient.contactId, contactId),
-              // Left behind by a merge, but about the same person.
-              eq(campaignRecipient.mergedContactId, contactId),
-            ),
-          ),
-        )
+        .where(recipientsOf(workspaceId, contactId))
     ).map((row) => row.id);
 
     if (recipientIds.length > 0) {
+      // Before the addresses are cleared below.
+      await keepOptOutAfterErasure(
+        tx,
+        workspaceId,
+        addressesByLink(await arrivedAddresses(tx, workspaceId, recipientIds, target), identifiers),
+      );
       await tx
         .update(campaignRecipient)
         .set({
@@ -574,7 +701,13 @@ export async function eraseContact(
       const messageIds = (
         await tx
           .update(message)
-          .set({ toAddress: null, subject: null, body: null, updatedAt: new Date() })
+          .set({
+            toAddress: null,
+            openedAddresses: null,
+            subject: null,
+            body: null,
+            updatedAt: new Date(),
+          })
           .where(
             and(
               eq(message.workspaceId, workspaceId),
@@ -648,7 +781,7 @@ export async function eraseContact(
       entityId: contactId,
       meta: { campaignRecipients: recipientIds.length },
     });
-    return true;
+    return "erased";
   });
 }
 

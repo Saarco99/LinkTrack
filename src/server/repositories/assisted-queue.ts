@@ -19,6 +19,7 @@ import {
   contactAddressOn,
   instagramProfileUrl,
   isAssistedChannel,
+  openedAddress,
   type AssistedChannel,
 } from "@/server/domain/assisted-queue";
 import type { MessageKind } from "@/server/db/schema/campaigns";
@@ -227,6 +228,7 @@ async function lockWaiting(executor: Executor, workspaceId: string, messageId: s
       kind: message.kind,
       body: message.body,
       toAddress: message.toAddress,
+      openedAddresses: message.openedAddresses,
       campaignRecipientId: message.campaignRecipientId,
       contactId: campaignRecipient.contactId,
       channel: campaignRecipient.channel,
@@ -294,6 +296,29 @@ async function thanksTrackOf(executor: Executor, workspaceId: string, messageId:
       ),
     );
   return row?.trackId ?? null;
+}
+
+/**
+ * Keeps where "Open profile" leads now with the message. That is the person
+ * who gets it, and who can opt out with its link, also after their contact is
+ * edited or erased.
+ */
+async function rememberOpenedAddress(
+  executor: Executor,
+  workspaceId: string,
+  messageId: string,
+  row: Extract<Awaited<ReturnType<typeof lockWaiting>>, { ok: true }>["row"],
+): Promise<void> {
+  const opened = openedAddress(row.channel, {
+    current: contactAddressOn(row.channel, row),
+    written: row.toAddress,
+  });
+  const known = row.openedAddresses ?? [];
+  if (opened === null || known.includes(opened)) return;
+  await executor
+    .update(message)
+    .set({ openedAddresses: [...known, opened] })
+    .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
 }
 
 /** The artist copied the message: a listening token was issued for it. */
@@ -380,6 +405,7 @@ export async function issueAssistedCopy(
       if (stored.error === "revoked") return { ok: false, error: "link_revoked" };
       return { ok: false, error: "not_found" };
     }
+    await rememberOpenedAddress(tx, workspaceId, messageId, row);
     return {
       ok: true,
       channel: row.channel,
@@ -434,6 +460,7 @@ export async function markAssistedSent(
       now,
     });
     if (!result.ok) return { ok: false, error: "not_waiting" };
+    await rememberOpenedAddress(tx, workspaceId, messageId, locked.row);
     await markContacted(tx, workspaceId, messageId, now);
     return { ok: true };
   });

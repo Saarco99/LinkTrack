@@ -60,7 +60,7 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/c/[token]/privacy">, "
             <p>{t("defaultIntro")}</p>
             <p>{t("defaultRecorded")}</p>
             <p>{t("defaultNoThirdParties")}</p>
-            <p>{t("defaultOptOut")}</p>
+            <p>{t("catalogOptOut")}</p>
           </>
         )}
         {/* Also under the artist's own text, which may not know about marks. */}

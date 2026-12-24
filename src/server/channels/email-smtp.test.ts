@@ -106,6 +106,12 @@ afterEach(async () => {
 async function fakeSmtpServer(script: FakeServerScript = {}): Promise<number> {
   const server = createServer((socket) => {
     sockets.push(socket);
+    // A client that gives up on TLS, or on a failed step, closes with our answer
+    // unread, and the system reports that here as a reset. It is part of the
+    // test; without a listener it would be an uncaught error.
+    socket.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ECONNRESET" && error.code !== "EPIPE") throw error;
+    });
     let buffer = "";
     let inData = false;
     const answer = (key: keyof NonNullable<FakeServerScript["reply"]>, normal: string) => {

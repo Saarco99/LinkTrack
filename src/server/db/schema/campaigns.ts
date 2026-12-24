@@ -237,6 +237,12 @@ export const message = pgTable(
     // Nullable because contact erasure clears them. The body holds the
     // {{listen_link}} placeholder; the token exists only in the delivered copy.
     toAddress: text(),
+    /**
+     * Assisted channels only: the address "Open profile" offered when the
+     * artist copied the message or marked it as sent. It is the contact's
+     * current one, so `to_address` can name an older profile, even a stranger's.
+     */
+    openedAddresses: text().array(),
     subject: text(),
     body: text(),
     state: messageState().notNull().default("draft"),

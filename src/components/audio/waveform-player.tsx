@@ -13,7 +13,7 @@ import {
   type Ref,
 } from "react";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
-import { bestMomentInside } from "@/lib/best-moment";
+import { bestMomentInside, jumpsPastEnd } from "@/lib/best-moment";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import { SharedWaveformPlayer } from "./shared-waveform-player";
@@ -121,6 +121,16 @@ function StandaloneWaveformPlayer({
   const durationMs = knownDurationMs ?? loadedDurationMs ?? 0;
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
 
+  // The file's start can load before React listens for it: its length was then
+  // announced to nobody, and is read here instead.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio && audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      const seconds = audio.duration;
+      if (Number.isFinite(seconds)) setLoadedDurationMs(seconds * 1000);
+    }
+  }, [src]);
+
   // Smooth progress while playing; timeupdate alone ticks only about 4 times a second.
   useEffect(() => {
     if (!isPlaying) return;
@@ -165,7 +175,10 @@ function StandaloneWaveformPlayer({
     else audio.pause();
   };
 
-  /** Seeks once the file's length is known; it may still be loading. */
+  /**
+   * Seeks once the file's length is known; it may still be loading. A jump
+   * that turns out to be past the end is dropped, so the music is not over at once.
+   */
   const seekTo = useCallback(
     (targetMs: number, startPlaying: boolean) => {
       const audio = audioRef.current;
@@ -175,6 +188,10 @@ function StandaloneWaveformPlayer({
       const apply = () => {
         // Not into a track that came in while this one was loading.
         if (audio.getAttribute("src") !== src) return;
+        if (durationMs <= 0 && jumpsPastEnd(target, audio.duration)) {
+          setPositionMs(audio.currentTime * 1000);
+          return;
+        }
         audio.currentTime = target / 1000;
       };
       if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) apply();
