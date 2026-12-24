@@ -84,6 +84,16 @@ export function nextSendWindow(input: {
   return { ok: false, reason: "invalid_window" };
 }
 
+/**
+ * The first instant of a day (`YYYY-MM-DD`) in `timeZone`, or of the day
+ * `addDays` later. A zone this server does not know counts as UTC.
+ */
+export function startOfLocalDay(date: string, timeZone: string, addDays = 0): Date {
+  const midnight = Date.parse(`${date}T00:00:00.000Z`) + addDays * DAY_MS;
+  const offsetAt = offsetReader(timeZone);
+  return new Date(offsetAt === null ? midnight : instantOf(midnight, offsetAt));
+}
+
 /** Milliseconds the zone's clock is ahead of UTC at an instant, or null for an unknown zone. */
 function offsetReader(timeZone: string): ((instant: number) => number) | null {
   let format: Intl.DateTimeFormat;

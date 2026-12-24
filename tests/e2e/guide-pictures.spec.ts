@@ -146,9 +146,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
 
   await sampleWorkspace(page);
   await visit(page, "/dashboard", true);
-  await shot("results", page.getByRole("main").getByRole("link", { name: /\d+\s*contacts$/ }), {
-    height: 560,
-  });
+  await shot("results", page.getByLabel("Showing"), { height: 560 });
   await visit(page, "/contacts", true);
   await shot("contacts", heading(page), { height: 560 });
   await visit(page, "/leaks", true);

@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  date,
+  foreignKey,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { workspaceMember } from "./workspace";
 
@@ -14,6 +23,15 @@ export const memberPreference = pgTable(
     userId: uuid().notNull(),
     /** Sent-page squares in display order; null shows the defaults. Keys are checked in the app. */
     sentTiles: text().array(),
+    /** Home's four squares in order; null shows the defaults. Keys are checked in the app. */
+    homeSquares: text().array(),
+    /** Which dates Home's activity squares cover (domain/home-squares.ts); null is all time. */
+    homePeriod: text(),
+    /** The last "Start from today", kept while another period shows. */
+    homeSince: timestamp({ withTimezone: true }),
+    /** The member's own dates, whole days in the workspace's time zone; no end is until now. */
+    homeFrom: date(),
+    homeTo: date(),
     ...timestamps,
   },
   (table) => [
@@ -27,5 +45,10 @@ export const memberPreference = pgTable(
       "member_preference_sent_tiles_check",
       sql`coalesce(cardinality(${table.sentTiles}), 0) <= 32`,
     ),
+    check(
+      "member_preference_home_squares_check",
+      sql`coalesce(cardinality(${table.homeSquares}), 0) <= 32`,
+    ),
+    check("member_preference_home_dates_check", sql`${table.homeFrom} <= ${table.homeTo}`),
   ],
 );

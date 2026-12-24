@@ -65,6 +65,7 @@ export const CLIENT_MESSAGES = {
     "catalog",
     "common.pages",
     "contacts",
+    "dashboard.squares",
     "deliverability",
     "emailAccount",
     "forms",

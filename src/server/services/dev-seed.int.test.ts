@@ -19,7 +19,7 @@ const { getAuth } = await import("@/server/auth/auth");
 const { db } = await import("@/server/db/client");
 const schema = await import("@/server/db/schema");
 const { SEED_ARTIST } = await import("@/server/domain/dev-seed");
-const { getHomeSummary } = await import("@/server/repositories/home");
+const { countActivity, getHomeSummary } = await import("@/server/repositories/home");
 const { seedDevelopmentDatabase } = await import("./dev-seed");
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -113,7 +113,8 @@ describe("seedDevelopmentDatabase", () => {
       hasSentMessage: true,
       hasEmailAccount: true,
     });
-    expect(home.listeners).toBeGreaterThan(0);
+    const allTime = { from: null, before: null };
+    expect(await countActivity(workspaceId, "played", allTime, false)).toBeGreaterThan(0);
 
     // Timelines read in order: nothing was created after it was sent.
     const [order] = await db()

@@ -26,7 +26,9 @@ test("a new artist looks around with sample data, then removes it in one click",
   await expect(page.getByRole("heading", { name: "Latest activity" })).toBeVisible();
   await expect(page.getByText("0 of 5 steps done")).toBeVisible();
   // Every square says where its number comes from.
-  const contactsSquare = page.getByRole("main").getByRole("link", { name: /\d+\s*contacts$/ });
+  await page.getByRole("button", { name: "Edit squares" }).click();
+  await page.getByLabel("Square 4").selectOption("Contacts");
+  const contactsSquare = page.getByRole("main").getByRole("link", { name: /\d+\s*contacts/ });
   await expect(contactsSquare).toContainText("Sample");
   await expect(contactsSquare).toContainText("8");
   const numbers = page.getByRole("region", { name: "Overview" });

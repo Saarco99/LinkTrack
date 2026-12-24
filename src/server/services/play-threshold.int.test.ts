@@ -10,7 +10,7 @@ import { message } from "@/server/db/schema";
 import { summarizeCampaignReport } from "@/server/domain/campaign-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
-import { getHomeSummary, listLatestActivity } from "@/server/repositories/home";
+import { countActivity, listLatestActivity } from "@/server/repositories/home";
 import { getSentTileCounts, listSentMessages } from "@/server/repositories/sent";
 import { acceptBeacon } from "./listening";
 
@@ -68,8 +68,12 @@ describe("a play needs more than five seconds, on every screen", () => {
     if (!report) throw new Error("expected the campaign report");
     expect(summarizeCampaignReport(report.messages)).toMatchObject({ opened: 2, played: 1 });
 
-    // The dashboard: listeners and the latest activity.
-    expect((await getHomeSummary(workspaceId)).listeners).toBe(1);
+    // The dashboard: the squares, over all time and over dates, and the latest activity.
+    for (const from of [null, new Date(0)]) {
+      const range = { from, before: null };
+      expect(await countActivity(workspaceId, "played", range, false)).toBe(1);
+      expect(await countActivity(workspaceId, "opened", range, false)).toBe(2);
+    }
     const activity = await listLatestActivity(workspaceId);
     expect(activity.filter((item) => item.type === "played")).toHaveLength(1);
     expect(activity.filter((item) => item.type === "opened")).toHaveLength(2);
