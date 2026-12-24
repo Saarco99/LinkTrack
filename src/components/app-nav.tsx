@@ -9,7 +9,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import "@/components/add-to-home/home-screen-store";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { useOptionalAppPlayer } from "@/components/audio/player-context";
-import { useOneAccount } from "@/components/auth/use-one-account";
+import { tellTabsSignedOut, useOneAccount } from "@/components/auth/use-one-account";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { UploadWidget } from "@/components/uploads/upload-widget";
@@ -98,6 +98,7 @@ function useSignOut() {
     setPending(true);
     uploads.stopAll();
     await authClient.signOut();
+    tellTabsSignedOut();
     loadPage("/sign-in");
   };
   const signOut = () => {
