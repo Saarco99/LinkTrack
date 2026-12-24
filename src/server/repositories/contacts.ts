@@ -41,6 +41,7 @@ import {
   suppressIdentifiers,
   type SuppressionWriter,
 } from "@/server/services/suppression";
+import type { Executor } from "./messages";
 
 export interface ContactSummary {
   id: string;
@@ -510,6 +511,55 @@ export async function setContactArchived(
   return rows.length > 0;
 }
 
+/** The contact's campaign entries, with those a merge left behind for them. */
+function recipientsOf(workspaceId: string, contactId: string) {
+  return and(
+    eq(campaignRecipient.workspaceId, workspaceId),
+    or(
+      eq(campaignRecipient.contactId, contactId),
+      eq(campaignRecipient.mergedContactId, contactId),
+    ),
+  );
+}
+
+/**
+ * Locks what an erasure changes in the order sending does: the messages, then
+ * the contact; the recipients come last. Everything else that holds a message
+ * and goes on to its recipient or contact (sendings, copies, removing a
+ * recipient, bounces, replies) then either finishes first or waits, and never
+ * deadlocks. A recipient's first message comes before its follow-up, as in
+ * replies and bounces.
+ *
+ * "changed" when messages turned up while this waited for the contact, as a
+ * merge can bring some: they are not locked, and locking them now would break
+ * the order. With the contact locked no more can.
+ */
+async function lockForErasure(tx: Executor, workspaceId: string, contactId: string) {
+  const theirMessages = () =>
+    tx
+      .select({ id: message.id })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .where(recipientsOf(workspaceId, contactId))
+      .orderBy(asc(message.kind), asc(message.id));
+  const locked = new Set(
+    (await theirMessages().for("update", { of: message })).map((row) => row.id),
+  );
+  const [target] = await tx
+    .select(identifierColumns)
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+    .for("update");
+  if (!target) return "not_found";
+  return (await theirMessages()).every((row) => locked.has(row.id)) ? target : "changed";
+}
+
 /**
  * Erases a contact and their personal data (ADR-0003 §7), in one transaction:
  * campaign recipients are unlinked and lose their name snapshot, messages lose
@@ -527,13 +577,21 @@ export async function eraseContact(
   contactId: string,
   actorUserId: string,
 ): Promise<boolean> {
+  for (;;) {
+    const result = await tryEraseContact(workspaceId, contactId, actorUserId);
+    if (result !== "changed") return result === "erased";
+  }
+}
+
+async function tryEraseContact(
+  workspaceId: string,
+  contactId: string,
+  actorUserId: string,
+): Promise<"erased" | "not_found" | "changed"> {
   return db().transaction(async (tx) => {
-    const [target] = await tx
-      .select(identifierColumns)
-      .from(contact)
-      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
-      .for("update");
-    if (!target) return false;
+    const target = await lockForErasure(tx, workspaceId, contactId);
+    // Nothing is written yet: this only lets the locks go.
+    if (target === "not_found" || target === "changed") return target;
     const identifiers = contactSuppressionIdentifiers(target);
     if (await hasOwnOptOut(tx, workspaceId, contactId, identifiers)) {
       await keepOptOut(tx, workspaceId, contactId, identifiers, actorUserId);
@@ -543,16 +601,7 @@ export async function eraseContact(
       await tx
         .select({ id: campaignRecipient.id })
         .from(campaignRecipient)
-        .where(
-          and(
-            eq(campaignRecipient.workspaceId, workspaceId),
-            or(
-              eq(campaignRecipient.contactId, contactId),
-              // Left behind by a merge, but about the same person.
-              eq(campaignRecipient.mergedContactId, contactId),
-            ),
-          ),
-        )
+        .where(recipientsOf(workspaceId, contactId))
     ).map((row) => row.id);
 
     if (recipientIds.length > 0) {
@@ -648,7 +697,7 @@ export async function eraseContact(
       entityId: contactId,
       meta: { campaignRecipients: recipientIds.length },
     });
-    return true;
+    return "erased";
   });
 }
 
