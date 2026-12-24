@@ -78,6 +78,20 @@
     transform: scaleY(1);
   }
 }
+/* One jump per round, when the logo's string arrives (lib/string-pull.ts). */
+@keyframes eq-relay {
+  0%,
+  30% {
+    transform: scaleY(0.25);
+  }
+  42% {
+    transform: scaleY(1);
+  }
+  62%,
+  100% {
+    transform: scaleY(0.25);
+  }
+}
 @keyframes cursor-blink {
   50% {
     opacity: 0;
@@ -227,6 +241,11 @@
   animation: eq-bounce 0.9s var(--motion-ease, steps(4, end)) infinite;
   transform-origin: bottom;
 }
+/* The round lasts as long as STRING_PULL_MS in lib/string-pull.ts. */
+@utility animate-eq-relay {
+  animation: eq-relay 1400ms var(--motion-ease, steps(4, end)) infinite backwards;
+  transform-origin: bottom;
+}
 /* A focused control is never left behind the campaign steps' bar (and phones' tab bar). */
 html:has([data-step-bar]) {
   scroll-padding-bottom: 12rem;
@@ -319,6 +338,7 @@ html:has([data-step-bar]) {
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-eq,
+  .animate-eq-relay,
   .animate-cursor {
     animation: none;
   }

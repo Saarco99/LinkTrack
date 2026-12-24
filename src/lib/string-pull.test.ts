@@ -38,6 +38,19 @@ describe("stringPullFrame", () => {
     }
   });
 
+  it("swings a little past the wave when it is back, then less and less", () => {
+    const drawn = Math.max(...points(KICK_LINE).map(([, y]) => Math.abs(y - 32)));
+    const heightAt = (t: number) =>
+      Math.max(...points(stringPullFrame(KICK_LINE, t)).map(([, y]) => Math.abs(y - 32))) / drawn;
+    const heights = Array.from({ length: 41 }, (_, i) => heightAt(0.8 + i * 0.005));
+    const highest = Math.max(...heights);
+    expect(highest).toBeGreaterThan(1.08);
+    expect(highest).toBeLessThan(1.3);
+    expect(Math.min(...heights)).toBeLessThan(0.98);
+    expect(Math.max(...heights.slice(20))).toBeLessThan(highest - 0.03);
+    expect(heightAt(1)).toBeCloseTo(1, 2);
+  });
+
   it("straightens the pulled right end before the left end", () => {
     const early = points(stringPullFrame(KICK_LINE, 0.3));
     const drawn = points(KICK_LINE);
