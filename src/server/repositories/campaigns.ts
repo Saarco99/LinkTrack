@@ -1227,6 +1227,26 @@ export async function keepRefusedTemplate(
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
 }
 
+/**
+ * For an update of `message` with text that names the contact. The name was
+ * read in the statement that locked the message, which can have waited for an
+ * erasure and still holds the name from before it.
+ */
+function stillHasContact(executor: Executor): SQL {
+  return exists(
+    executor
+      .select({ id: campaignRecipient.id })
+      .from(campaignRecipient)
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+          isNotNull(campaignRecipient.contactId),
+        ),
+      ),
+  );
+}
+
 export type TemplateSaveResult =
   | { ok: true; rendered: number; personal: number; unrendered: number; missing: ValueField[] }
   | { ok: false; error: "not_found" }
@@ -1323,15 +1343,23 @@ export async function saveCampaignTemplate(
         recipient: { name: draft.name, alias: draft.alias },
         ...context,
       });
-      if (!after.ok) unrendered += 1;
-      await tx
+      const saved = await tx
         .update(message)
         .set({
           subject: after.ok ? after.subject : null,
           body: after.ok ? after.body : null,
           updatedAt: new Date(),
         })
-        .where(and(eq(message.workspaceId, workspaceId), eq(message.id, draft.messageId)));
+        .where(
+          and(
+            eq(message.workspaceId, workspaceId),
+            eq(message.id, draft.messageId),
+            stillHasContact(tx),
+          ),
+        )
+        .returning({ id: message.id });
+      if (saved.length === 0) continue;
+      if (!after.ok) unrendered += 1;
       rendered += 1;
     }
     // Values missing for everyone (the track, the artist profile) are named so
@@ -1516,11 +1544,14 @@ export async function saveMessageText(
       ...context,
     });
     if (!result.ok) return { ok: false, error: "render", problem: result };
-    await tx
+    const saved = await tx
       .update(message)
       .set({ subject: result.subject, body: result.body, updatedAt: new Date() })
-      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
-    return { ok: true };
+      .where(
+        and(eq(message.workspaceId, workspaceId), eq(message.id, messageId), stillHasContact(tx)),
+      )
+      .returning({ id: message.id });
+    return saved.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
   });
 }
 
@@ -1531,15 +1562,18 @@ export async function resetMessageText(workspaceId: string, messageId: string): 
     if (!draft || draft.state !== "draft" || draft.kind !== "initial") return false;
     const context = await renderContext(tx, workspaceId, subjectOf(draft));
     const rendered = render(templateFor(draft.channel, templateOf(draft)), draft, context);
-    await tx
+    const saved = await tx
       .update(message)
       .set({
         subject: rendered?.ok ? rendered.subject : null,
         body: rendered?.ok ? rendered.body : null,
         updatedAt: new Date(),
       })
-      .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
-    return true;
+      .where(
+        and(eq(message.workspaceId, workspaceId), eq(message.id, messageId), stillHasContact(tx)),
+      )
+      .returning({ id: message.id });
+    return saved.length > 0;
   });
 }
 
