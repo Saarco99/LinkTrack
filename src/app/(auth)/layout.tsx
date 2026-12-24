@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { ClientMessages } from "@/components/client-messages";
 import { PublishedLegalLinks } from "@/components/legal/published-legal-links";
 
 const LINK =
@@ -14,7 +15,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
       <Link href="/" className="self-center">
         <Logo />
       </Link>
-      {children}
+      <ClientMessages area="auth">{children}</ClientMessages>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
         <Link href="/privacy" className={LINK}>
           {t("title")}
