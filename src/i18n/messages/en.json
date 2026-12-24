@@ -258,8 +258,8 @@
           "The quickest way: paste the track’s SoundCloud link under Start from SoundCloud and press Fill in details. LinkTrack fills in the title, version, artist, artwork and description, and saves the link. Private (secret) links work too.",
           "On your phone: in the SoundCloud app, press Share, then Copy link, and paste what you copied. You can paste the whole text, like “Listen to … on #SoundCloud”: LinkTrack finds the link in it.",
           "Check the details, like the BPM, key, genre, length and release date, and press Create track. Under Highlight you can enter the best moment, like 2:15, so listeners can jump straight to it.",
-          "To upload the music itself, open the track and press Add audio. Choose a WAV or MP3 file of up to 300 MB. It plays with a waveform, here and on each person’s listening page. The upload goes on while you use other pages. Only keep the tab open until it is done.",
-          "Uploaded a WAV? LinkTrack makes a 320 kbps MP3 copy of it, and that is what people hear, because it uses less data. Downloads stay in the original format. The track page tells you once the copy is in use.",
+          "To upload the music itself, open the track and press Add audio. Choose a WAV, MP3, FLAC or AIFF file of up to 300 MB. It plays with a waveform, here and on each person’s listening page. The upload goes on while you use other pages. Only keep the tab open until it is done.",
+          "Uploaded a WAV, FLAC or AIFF? LinkTrack makes a 320 kbps MP3 copy of it, and that is what people hear, because it uses less data. Not every browser can play an AIFF, so it can be heard once that copy is ready, usually within a few minutes. Until then, people hear the track’s SoundCloud or Dropbox link, if it has one. The track page tells you once the copy is in use. Downloads never give the copy.",
           "To add a link instead, paste a SoundCloud track link or a Dropbox file link under Audio links. A Dropbox link can also be used for downloads.",
           "Good to know: uploaded files count toward your storage, shown under the upload box. A SoundCloud secret link can’t be taken back from one person, and Dropbox pauses a shared link for 24 hours if it is played too much in one day."
         ]
@@ -583,11 +583,11 @@
         "alt": "The Find the leak page, with the box to drop a file.",
         "intro": "Every WAV or MP3 downloaded from a listening page carries a mark you can’t hear. It is different for each person’s link. If your unreleased track turns up online, you can see whose copy it was.",
         "steps": [
-          "There is nothing to turn on. WAV downloads stay WAV and MP3 downloads stay MP3. Listeners are told about the mark beside the download button.",
-          "The mark sits in a few seconds of the quieter parts of the track, about 2 to 8 seconds in all. Everywhere else, a WAV download is your master exactly, to the last bit.",
+          "There is nothing to turn on. WAV and MP3 files are downloaded in the format you uploaded. A FLAC or AIFF is downloaded as a WAV with the same sound quality. Listeners are told about the mark beside the download button.",
+          "The mark sits in a few seconds of the quieter parts of the track, about 2 to 8 seconds in all. Everywhere else, the sound of a WAV download is your master exactly, to the last bit.",
           "Found your track online? Download that file first. A whole track works best, and half of it sometimes does too. A short clip is often too short to hold the mark.",
           "Press Find the leak in the menu on the left. On a phone, it is on Home. The Tracks page has the button too.",
-          "Drop the file there: WAV, MP3, FLAC or OGG. The check can take a few minutes, and the file is deleted afterwards.",
+          "Drop the file there: WAV, MP3, FLAC, AIFF or OGG. The check can take a few minutes, and the file is deleted afterwards.",
           "If there is a match, you see whose copy it was, which track, and when it was first downloaded.",
           "The mark names the copy, not the person who leaked it. The link may have been forwarded, so ask before you accuse.",
           "No mark found? The file may be a recording of the stream, which carries no mark. It may also be heavily edited, from before marks existed, or from outside LinkTrack.",
@@ -669,7 +669,7 @@
       "leaks": {
         "title": "Find out whose copy leaked",
         "points": [
-          "Every WAV and MP3 download carries an inaudible mark that is unique to one person’s link. WAV stays WAV and MP3 stays MP3.",
+          "Every WAV and MP3 download carries an inaudible mark that is unique to one person’s link. A FLAC or AIFF you upload is downloaded as a WAV.",
           "Found your track online? Drop the file on the Find the leak page to see whose copy it was.",
           "The mark sits in a few seconds of the quieter parts and leaves the rest of the master untouched. It usually survives being saved as another MP3 or cut down to part of the track. Heavy editing can remove it.",
           "It names the copy, not the person who leaked it: links get forwarded. It covers downloads, not recordings of the stream.",
@@ -762,7 +762,7 @@
           "Your own colours and logo on your listening pages, with a live preview. Available on the paid plans.",
           "Send an EP or album: 2 to 20 tracks behind one private link, with results for every track.",
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
-          "Upload WAV or MP3 files. Listeners of a WAV hear a 320 kbps MP3 copy, and downloads stay in the original format.",
+          "Upload WAV, MP3, FLAC or AIFF files. Listeners hear a 320 kbps MP3 copy of the large ones, and downloads keep the full quality.",
           "Import contacts from a CSV file, group them in lists and merge duplicates.",
           "Warm contacts: people who listen to the end show up first next time.",
           "Presets for one-click sends to the people you send to most.",
@@ -805,7 +805,7 @@
       "body": "For a label, a management company or a group of artists, write to us for a team deal.",
       "button": "Email us about a team deal"
     },
-    "storageHint": "For the WAV and MP3 files you upload, your profile picture and your logo. SoundCloud and Dropbox links don’t use storage.",
+    "storageHint": "For the audio files you upload, your profile picture and your logo. SoundCloud and Dropbox links don’t use storage.",
     "priceFree": "Free",
     "priceMonth": "{price} a month",
     "priceYear": "or {price} a year",
@@ -1540,15 +1540,24 @@
     },
     "audio": {
       "heading": "Audio",
-      "description": "Upload the track as a WAV or MP3. It plays here and on each recipient’s private listening page, so you can see who listened and for how long.",
+      "description": "Upload the track as a WAV, MP3, FLAC or AIFF. It plays here and on each recipient’s private listening page, so you can see who listened and for how long.",
       "drop": "Choose a file or drop it here",
-      "formats": "WAV or MP3, up to 300 MB",
+      "formats": "WAV, MP3, FLAC or AIFF, up to 300 MB",
       "replace": "Replace file",
       "remove": "Remove",
       "removeHint": "Hold the Remove button for a second to remove this audio file. Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
       "removeConfirm": "Remove this audio file? Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
       "fileInfo": "{name} · {size} MB",
       "streamCopy": "Listeners stream a lighter {size} MB copy, which saves data. Downloads stay the original file.",
+      "streamCopyOnly": "Listeners stream a lighter {size} MB copy, which saves data.",
+      "downloadsAsWav": "People who download this track get a WAV with the same sound quality, because each download carries that person’s own inaudible mark.",
+      "downloadsOriginal": "Downloads stay the original file.",
+      "preparing": "LinkTrack is preparing this file for listening. Not every browser can play an AIFF, so you and your listeners hear an MP3 copy of it. The player appears here by itself, usually within a few minutes. If it does not, reload the page later.",
+      "copyFailed": "LinkTrack could not prepare this file for listening, so it can’t be played. Export the track again, or upload it as a WAV, MP3 or FLAC.",
+      "copyFailedFlac": "LinkTrack could not make a lighter copy of this FLAC, so listeners stream the file itself. Play it to the end to check it. If it stops or does not start, export the track again.",
+      "preparingShort": "Being prepared for listening…",
+      "copyFailedShort": "This file can’t be played. See what to do",
+      "linkMeanwhile": "Until this file can be played, listeners hear the SoundCloud or Dropbox link you added to this track.",
       "uploading": "Upload progress",
       "progress": "Uploading… {percent}%",
       "processing": "Almost done…",
@@ -1557,12 +1566,15 @@
       "retry": "Try again",
       "storage": "{used} of your {limit} used. Audio files, your profile picture and your logo count toward it.",
       "errors": {
-        "not_audio": "This file is not a WAV or MP3. Export the track as WAV or MP3 and try again.",
-        "too_large": "This file is larger than 300 MB. Try an MP3, or a shorter WAV.",
+        "not_audio": "This file is not a WAV, MP3, FLAC or AIFF. Export the track as one of those and try again.",
+        "too_large": "This file is larger than 300 MB. Try a FLAC or MP3, or a shorter track.",
         "storage_full": "This file does not fit in your {limit} of storage. Remove the audio from a track you no longer send, or upload an MP3, which is about a fifth of the size.",
         "empty": "The file is empty. Choose the file again.",
         "not_found": "This track no longer exists.",
-        "failed": "The upload did not finish. Check your connection and try again."
+        "failed": "The upload did not finish. Check your connection and try again.",
+        "unsupported": "LinkTrack can’t read the kind of sound in this file. A FLAC must be 16 or 24-bit, an AIFF must be uncompressed, and both must be mono or stereo. Export the track again and try once more.",
+        "damaged": "This file is damaged or not complete. Export the track again and upload the new file.",
+        "too_long": "This file is too long: it takes more than 512 MB once unpacked, or lasts more than 3 hours. Upload a shorter one, or an MP3."
       },
       "add": "Add audio"
     },
@@ -1750,7 +1762,7 @@
     "back": "All tracks",
     "intro": "Found your unreleased track online? Drop the file here to see whose copy it was. Every WAV or MP3 downloaded from a listening page carries an inaudible mark that is unique to one person’s link.",
     "drop": "Choose the leaked file or drop it here",
-    "formats": "WAV, MP3, FLAC or OGG, up to 300 MB. At least 30 seconds works best.",
+    "formats": "WAV, MP3, FLAC, AIFF or OGG, up to 300 MB. At least 30 seconds works best.",
     "uploading": "Upload progress",
     "progress": "Uploading… {percent}%",
     "checking": "Looking for a mark…",
@@ -1781,7 +1793,7 @@
       "too_many": "You have used your 10 checks for this hour. Please try again later.",
       "empty": "The file is empty. Choose the file again.",
       "too_large": "This file is larger than 300 MB. Try an MP3, or a shorter part of it.",
-      "not_audio": "This file is not a WAV, MP3, FLAC or OGG. Save it as one of those and try again.",
+      "not_audio": "This file is not a WAV, MP3, FLAC, AIFF or OGG. Save it as one of those and try again.",
       "storage_full": "The server has no room for this file right now. Please try again later, or use a smaller file.",
       "failed": "The upload did not finish. Check your connection and try again.",
       "lost": "This page lost touch with the check, so it stopped waiting for it. Reload the page to see its answer."
@@ -1843,8 +1855,11 @@
   "look": {
     "title": "Your look",
     "description": "Choose the colours, logo, heading font, background and words for your listening pages. The preview shows what people see when they open your link.",
-    "tryItOut": "Try any look here. Your listeners see it on {plan}.",
-    "keptForLater": "Your look and words are saved, but your listening pages use the LinkTrack look and words now. They come back when you are on {plan} again.",
+    "needsPlan": {
+      "title": "Changing your look needs {pro} or {max}",
+      "tryIt": "You can try everything here for free. To save it and show it to your listeners, you need {pro} or {max}.",
+      "kept": "What you saved is kept, but your listening pages use the LinkTrack look and words now. Yours come back when you are on {pro} or {max} again."
+    },
     "preview": {
       "heading": "Preview",
       "label": "Preview of your listening page. It changes as you choose.",
@@ -1911,8 +1926,8 @@
       "done": "Your listening pages use the LinkTrack look again."
     },
     "plan": {
-      "title": "Available on {plan}",
-      "body": "Your own look, font, background and words come with {plan}. Nothing was saved, and your listening pages stay as they are.",
+      "title": "Available on {pro} and {max}",
+      "body": "Your own look, font, background and words come with {pro} and {max}. Nothing was saved, and your listening pages stay as they are.",
       "link": "See the plans"
     },
     "errors": {
@@ -2492,9 +2507,9 @@
     },
     "unmarkable": {
       "title": "This file can’t be marked",
-      "description": "People can download it, but a leaked copy can’t be traced to anyone. To get marked downloads, use a WAV or MP3 for this track’s download.",
+      "description": "People can download it, but a leaked copy can’t be traced to anyone. To get marked downloads, use a WAV, MP3, FLAC or AIFF for this track’s download.",
       "releaseTitle": "Some files can’t be marked",
-      "releaseDescription": "People can download every track, but a leaked copy of an unmarked one can’t be traced to anyone. To get marked downloads, use a WAV or MP3 for the download of every track on this release."
+      "releaseDescription": "People can download every track, but a leaked copy of an unmarked one can’t be traced to anyone. To get marked downloads, use a WAV, MP3, FLAC or AIFF for the download of every track on this release."
     },
     "header": {
       "track": "Track:",
@@ -3754,12 +3769,14 @@
       "heading": "Listen",
       "soundcloudTitle": "SoundCloud player for {track}",
       "noAudio": "The audio is not available right now. Please try again later.",
+      "preparing": "This track is being prepared for listening. The player appears here by itself, usually within a few minutes. If it does not, reload the page later.",
       "bestMoment": "Jump to the best moment ({time})",
       "usedUp": "You have used every play of this promo. Ask the artist if you would like to hear it again."
     },
     "download": {
       "button": "Download",
       "hint": "The artist allows you to download this track.",
+      "hintWithFormat": "The artist allows you to download this track. You get {format, select, mp3 {an MP3} flac {a FLAC} aiff {an AIFF} other {a WAV}} file.",
       "locked": "Rate the track and leave a comment to unlock the download.",
       "lockedLink": "Go to feedback",
       "tagComment": "Unreleased promo. Please do not share.",
@@ -3849,6 +3866,7 @@
       "bpm": "{bpm} BPM",
       "downloadShort": "Download",
       "download": "Download {track}",
+      "downloadFormat": "{format} file",
       "downloadsHint": "The artist allows you to download these tracks, one at a time.",
       "downloadsMarked": "Your downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",
       "someDownloadsMarked": "Some of these downloads carry an inaudible mark that is unique to you. Getting your copy of a track ready can take up to a minute.",

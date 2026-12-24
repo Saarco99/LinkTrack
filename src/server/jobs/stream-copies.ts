@@ -1,7 +1,8 @@
 import type { Logger } from "@/lib/logger";
 
 /*
- * The lighter MP3 copies that listening pages stream instead of uploaded WAVs.
+ * The lighter MP3 copies that listening pages stream instead of uploaded
+ * WAV, FLAC and AIFF files.
  * A sweep every minute picks up new uploads; the run at worker start also
  * makes the copies of files uploaded before this existed.
  */

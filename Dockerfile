@@ -3,7 +3,8 @@
 # and the migration runner). docker-compose.yml picks the target per service.
 # `marks-check` is a test: it marks and reads real files with the programs that
 # both images ship (the web image marks downloads, the worker checks leaked
-# files and makes stream copies with LAME).
+# files and makes stream copies: audiowmark unpacks FLAC and AIFF, LAME writes
+# the MP3).
 
 ARG NODE_VERSION=26
 
@@ -90,8 +91,8 @@ EXPOSE 3000
 CMD ["node", "server.js"]
 
 # Built on `marking` like the web image: audiowmark looks for marks in files
-# dropped on Find the leak, and LAME makes the lighter MP3 copies that
-# listening pages stream instead of uploaded WAV files (THIRD_PARTY.md).
+# dropped on Find the leak and unpacks FLAC and AIFF uploads, and LAME makes the
+# lighter MP3 copies that listening pages stream instead (THIRD_PARTY.md).
 FROM marking AS worker
 WORKDIR /app
 ENV NODE_ENV=production \

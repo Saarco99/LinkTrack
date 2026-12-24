@@ -1,8 +1,13 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { track, trackAudio, workspace } from "@/server/db/schema";
-import { AUDIO_CONTENT_TYPES, type Waveform } from "@/server/domain/audio";
+import {
+  AUDIO_CONTENT_TYPES,
+  audioFormatOf,
+  type AudioFormat,
+  type Waveform,
+} from "@/server/domain/audio";
 import { fitsStorage } from "@/server/domain/storage-limit";
 import { workspaceUploadBytes } from "./storage-usage";
 
@@ -15,6 +20,8 @@ export interface TrackAudioView {
   peaks: number[] | null;
   /** The lighter MP3 that is streamed instead, once the worker has made it. */
   streamSizeBytes: number | null;
+  /** The worker could not make that MP3. */
+  streamFailed: boolean;
 }
 
 export interface StoredTrackAudio extends TrackAudioView {
@@ -30,6 +37,7 @@ const viewColumns = {
   durationMs: trackAudio.durationMs,
   peaks: trackAudio.peaks,
   streamSizeBytes: trackAudio.streamSizeBytes,
+  streamFailed: sql<boolean>`${trackAudio.streamFailedAt} is not null`,
 };
 
 export async function getTrackAudio(
@@ -180,46 +188,80 @@ export interface StreamCopyWork {
   workspaceId: string;
   audioId: string;
   storageKey: string;
+  format: AudioFormat;
 }
 
+const needsStreamCopy = (formats: readonly AudioFormat[]) =>
+  and(
+    inArray(
+      trackAudio.contentType,
+      formats.map((format) => AUDIO_CONTENT_TYPES[format]),
+    ),
+    isNull(trackAudio.streamKey),
+    isNull(trackAudio.streamFailedAt),
+  );
+
 /**
- * The oldest WAV, in any workspace, that has no stream copy and has not
- * failed to get one. MP3 uploads are light already and stream as they are. For
- * the worker, which makes one copy at a time; every write after this is scoped
- * to the row's workspace again.
+ * The next upload of these formats, in any workspace, that has no stream copy
+ * and has not failed to get one: AIFF first, since nobody can hear it before
+ * its copy is there, then the oldest. For the worker, which makes one copy at
+ * a time; every write after this is scoped to the row's workspace again.
  */
-export async function nextStreamCopyWork(): Promise<StreamCopyWork | null> {
+export async function nextStreamCopyWork(
+  formats: readonly AudioFormat[],
+): Promise<StreamCopyWork | null> {
   const [row] = await db()
     .select({
       workspaceId: trackAudio.workspaceId,
       audioId: trackAudio.id,
       storageKey: trackAudio.storageKey,
+      contentType: trackAudio.contentType,
     })
     .from(trackAudio)
-    .where(
-      and(
-        eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.wav),
-        isNull(trackAudio.streamKey),
-        isNull(trackAudio.streamFailedAt),
-      ),
+    .where(needsStreamCopy(formats))
+    .orderBy(
+      desc(eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.aiff)),
+      asc(trackAudio.createdAt),
+      asc(trackAudio.id),
     )
-    .orderBy(asc(trackAudio.createdAt), asc(trackAudio.id))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { contentType, ...work } = row;
+  return { ...work, format: audioFormatOf(contentType) };
+}
+
+/**
+ * Marks every upload of these formats as failed, on a server without the
+ * programs to unpack them, so that the artist is told instead of waiting.
+ */
+export async function failStreamCopies(formats: readonly AudioFormat[], at: Date): Promise<number> {
+  if (formats.length === 0) return 0;
+  const rows = await db()
+    .update(trackAudio)
+    .set({ streamFailedAt: at })
+    .where(needsStreamCopy(formats))
+    .returning({ id: trackAudio.id });
+  return rows.length;
 }
 
 /**
  * Records a finished copy. False when the upload was removed or replaced while
  * the copy was made: the caller then deletes the copy, which nothing points to.
+ * A waveform is saved with it only where the artist's browser sent none.
  */
 export async function saveStreamCopy(
   workspaceId: string,
   audioId: string,
   copy: { streamKey: string; streamSizeBytes: number },
+  waveform: Waveform | null = null,
 ): Promise<boolean> {
+  const drawn = waveform && {
+    peaks: sql`coalesce(${trackAudio.peaks}, ${JSON.stringify(waveform.peaks)}::jsonb)`,
+    durationMs: sql`coalesce(${trackAudio.durationMs}, ${waveform.durationMs}::integer)`,
+  };
   const rows = await db()
     .update(trackAudio)
-    .set({ ...copy, streamFailedAt: null })
+    .set({ ...copy, ...drawn, streamFailedAt: null })
     .where(
       and(
         eq(trackAudio.workspaceId, workspaceId),
@@ -231,7 +273,7 @@ export async function saveStreamCopy(
   return rows.length > 0;
 }
 
-/** Keeps the worker from trying the same file again and again; the original streams meanwhile. */
+/** Keeps the worker from trying the same file again and again. */
 export async function markStreamCopyFailed(
   workspaceId: string,
   audioId: string,

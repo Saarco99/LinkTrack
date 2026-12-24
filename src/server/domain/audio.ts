@@ -1,18 +1,49 @@
 import { z } from "zod";
 
 /*
- * Uploaded audio: WAV and MP3, the two formats DJs send. The waveform is
- * computed in the artist's browser while uploading (Web Audio API decodes
- * both), so the server needs no audio tools; these rules check what arrives.
+ * Uploaded audio: WAV, MP3, FLAC and AIFF. The waveform is computed in the
+ * artist's browser while uploading, or by the worker where the browser cannot;
+ * these rules check what arrives.
  */
 
-export const AUDIO_FORMATS = ["wav", "mp3"] as const;
+export const AUDIO_FORMATS = ["wav", "mp3", "flac", "aiff"] as const;
 export type AudioFormat = (typeof AUDIO_FORMATS)[number];
 
 export const AUDIO_CONTENT_TYPES: Record<AudioFormat, string> = {
   wav: "audio/wav",
   mp3: "audio/mpeg",
+  flac: "audio/flac",
+  aiff: "audio/aiff",
 };
+
+/** The format of a stored upload; the database allows no other type. */
+export function audioFormatOf(contentType: string): AudioFormat {
+  return AUDIO_FORMATS.find((format) => AUDIO_CONTENT_TYPES[format] === contentType) ?? "wav";
+}
+
+const FILE_ENDINGS = ["wav", "mp3", "flac", "aif", "aiff", "aifc"];
+/** What browsers and systems call them; the file's own bytes decide on the server. */
+const BROWSER_TYPES = [
+  "audio/wav",
+  "audio/x-wav",
+  "audio/mpeg",
+  "audio/flac",
+  "audio/x-flac",
+  "audio/aiff",
+  "audio/x-aiff",
+];
+/** For a file field: what the artist can pick. */
+export const AUDIO_ACCEPT = [...FILE_ENDINGS.map((ending) => `.${ending}`), ...BROWSER_TYPES].join(
+  ",",
+);
+
+/** A first guess from the name and the browser's type, before anything is sent. */
+export function looksLikeAudio(file: { name: string; type: string }): boolean {
+  const ending = file.name.split(".").at(-1)?.toLowerCase() ?? "";
+  return (
+    (file.name.includes(".") && FILE_ENDINGS.includes(ending)) || BROWSER_TYPES.includes(file.type)
+  );
+}
 
 /*
  * Older waveforms, told apart by their length: 800 and 4,096 kept the loudest
@@ -27,6 +58,19 @@ export const audioLimits = {
   // A 10-minute 24-bit 48 kHz stereo WAV is about 173 MB.
   maxBytes: 300 * 1024 * 1024,
   maxDurationMs: 3 * 60 * 60 * 1000,
+  /**
+   * A FLAC of silence is tiny and unpacks to hours of sound, on a disk it
+   * would fill, and marking a download reads all of it within a minute. This is
+   * 50 minutes of CD sound, 31 at 24-bit 48 kHz or 15 at 24-bit 96 kHz.
+   */
+  maxUnpackedBytes: 512 * 1024 ** 2,
+  /**
+   * The most sound a FLAC may hold, as the browser unpacks it (4 bytes a
+   * sample), for its waveform to be drawn there: 12 minutes of CD sound. The
+   * browser holds all of it at once; the worker, which draws the longer ones,
+   * never does.
+   */
+  maxBrowserSoundBytes: 256 * 1024 * 1024,
   /** Loudness levels per track: finer than any player draws, small as JSON. */
   peaks: 2000,
 } as const;
@@ -43,6 +87,8 @@ export function isLegacyWaveform(peaks: readonly number[]): boolean {
 export function sniffAudioFormat(head: Uint8Array): AudioFormat | null {
   const ascii = (start: number, end: number) => String.fromCharCode(...head.subarray(start, end));
   if (head.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WAVE") return "wav";
+  if (head.length >= 4 && ascii(0, 4) === "fLaC") return "flac";
+  if (head.length >= 12 && ascii(0, 4) === "FORM" && /^AIF[FC]$/.test(ascii(8, 12))) return "aiff";
   if (head.length >= 3 && ascii(0, 3) === "ID3") return "mp3";
   // An MPEG audio frame header starts with 11 set bits; layer bits 01 = Layer III.
   const [first = 0, second = 0] = head;

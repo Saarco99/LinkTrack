@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { streamSources, trackAudioSrc, withStreamCopy } from "./stream-copy";
+import { playbackOf, streamSources, trackAudioSrc, withStreamCopy } from "./stream-copy";
 
 const WORKSPACE = "11111111-1111-4111-8111-111111111111";
 const original = {
@@ -24,6 +24,34 @@ describe("stream copy", () => {
   // appears meanwhile must not answer them.
   it("streams the original to a player whose page was made before the copy", () => {
     expect(streamSources({ ...original, streamKey: copyKey }, false)).toEqual([original]);
+  });
+
+  // Many browsers cannot play AIFF, so a page never offers it; and an address
+  // made up by hand must not hand out more than a page would.
+  it("never streams an AIFF, only its copy", () => {
+    const aiff = { ...original, contentType: "audio/aiff" };
+    const copy = { storageKey: copyKey, contentType: "audio/mpeg" };
+    for (const wanted of [true, false]) {
+      expect(streamSources({ ...aiff, streamKey: copyKey }, wanted)).toEqual([copy]);
+      expect(streamSources({ ...aiff, streamKey: null }, wanted)).toEqual([]);
+    }
+  });
+
+  it("streams a FLAC like a WAV, copy or not", () => {
+    const flac = { ...original, contentType: "audio/flac" };
+    expect(streamSources({ ...flac, streamKey: null }, true)).toEqual([flac]);
+    expect(streamSources({ ...flac, streamKey: copyKey }, true)).toHaveLength(2);
+  });
+
+  it.each<[string, string, number | null, boolean, string]>([
+    ["a WAV without a copy", "audio/wav", null, false, "ready"],
+    ["a FLAC whose copy failed", "audio/flac", null, true, "ready"],
+    ["an MP3", "audio/mpeg", null, false, "ready"],
+    ["an AIFF with its copy", "audio/aiff", 1000, false, "ready"],
+    ["an AIFF waiting for its copy", "audio/aiff", null, false, "preparing"],
+    ["an AIFF whose copy failed", "audio/aiff", null, true, "failed"],
+  ])("says whether people can play %s", (_, contentType, size, streamFailed, state) => {
+    expect(playbackOf({ contentType, streamSizeBytes: size, streamFailed })).toBe(state);
   });
 
   it("asks for the copy in the address only when there is one", () => {

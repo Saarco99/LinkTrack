@@ -21,6 +21,7 @@ import {
 import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
 import { uploadRoom } from "@/server/domain/storage-limit";
 import { streamSources } from "@/server/domain/stream-copy";
+import { checkUpload, type UploadProblem } from "@/server/domain/upload-check";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { isSampleTrack } from "@/server/repositories/sample-data";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
@@ -31,13 +32,20 @@ import {
   trackExists,
   type StoredTrackAudio,
 } from "@/server/repositories/track-audio";
-import { deleteUpload, newStorageKey, openUpload, writeUpload } from "@/server/storage/uploads";
+import {
+  deleteUpload,
+  newStorageKey,
+  openUpload,
+  uploadPath,
+  writeUpload,
+} from "@/server/storage/uploads";
 import { fileSize, readFileBytes, streamFileParts } from "@/server/storage/files";
 import { effectivePlan, planCatalog, planStorageLimit } from "./plans";
 
 const log = logger.child({ component: "track-audio" });
 
-export type UploadError = "not_found" | "empty" | "too_large" | "not_audio" | "storage_full";
+export type UploadError =
+  "not_found" | "empty" | "too_large" | "not_audio" | "storage_full" | UploadProblem;
 export type UploadResult = { ok: true; id: string } | { ok: false; error: UploadError };
 
 export interface StorageUsage {
@@ -161,17 +169,24 @@ export async function uploadTrackAudio(
     if (error === "too_large" && room.limitedByStorage) return { ok: false, error: "storage_full" };
     return { ok: false, error: error === "refused" ? "not_audio" : error };
   }
-  const contentType = AUDIO_CONTENT_TYPES[sniffed.format];
 
   let saved: Awaited<ReturnType<typeof replaceTrackAudio>>;
   try {
+    const file = uploadPath(written.key);
+    const check = await checkUpload(sniffed.format, written.sizeBytes, (offset, length) =>
+      readFileBytes(file, offset, length),
+    );
+    if (!check.ok) {
+      await removeQuietly(written.key);
+      return { ok: false, error: check.problem };
+    }
     saved = await replaceTrackAudio(
       workspaceId,
       trackId,
       {
         storageKey: written.key,
         originalName: cleanFileName(input.fileName),
-        contentType,
+        contentType: AUDIO_CONTENT_TYPES[check.format],
         sizeBytes: written.sizeBytes,
       },
       limitBytes,
@@ -230,7 +245,7 @@ export async function audioResponse(
 
 /**
  * What players stream: the lighter MP3 copy when the page asked for it and it
- * is there, else the original. Never a download: those give the original.
+ * is there, else the original where browsers can play it. Never a download.
  */
 export async function streamResponse(
   audio: Pick<StoredTrackAudio, "storageKey" | "contentType" | "streamKey">,
@@ -238,7 +253,8 @@ export async function streamResponse(
   copyWanted: boolean,
 ): Promise<Response> {
   const [first, ...rest] = streamSources(audio, copyWanted);
-  let response = await audioResponse(first ?? audio, rangeHeader);
+  if (!first) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  let response = await audioResponse(first, rangeHeader);
   // A copy missing from storage still leaves the original to play.
   for (const next of rest) {
     if (response.status !== 404) break;
@@ -247,7 +263,7 @@ export async function streamResponse(
   return response;
 }
 
-/** A finished WAV or MP3 on disk: the upload itself, or a recipient's marked copy. */
+/** A finished file on disk: the upload itself, or a recipient's marked copy. */
 export interface DownloadFile {
   path: string;
   format: AudioFormat;
@@ -259,6 +275,10 @@ async function taggedParts(
   size: number,
   tag: Uint8Array,
 ): Promise<FilePart[]> {
+  // On a server that marks nothing these go out exactly as they were uploaded.
+  if (audio.format === "flac" || audio.format === "aiff") {
+    return [{ kind: "file", start: 0, end: size }];
+  }
   const read = (offset: number, length: number) => readFileBytes(audio.path, offset, length);
   if (audio.format === "mp3") {
     return taggedMp3Parts(size, leadingId3Size(await read(0, 10)), tag);

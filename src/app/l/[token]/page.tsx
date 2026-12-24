@@ -261,7 +261,7 @@ function trackName({ title, version }: Pick<ListeningTrack, "title" | "version">
 /** The artist's own number, or else what the uploaded file says. */
 function lengthOf({ durationSeconds, player }: ListeningTrack): string | null {
   if (durationSeconds !== null) return formatDuration(durationSeconds);
-  return player.kind === "audio" && player.durationMs !== null
+  return "durationMs" in player && player.durationMs !== null
     ? formatDuration(Math.round(player.durationMs / 1000))
     : null;
 }
@@ -294,7 +294,11 @@ async function TrackListening({ page, token }: { page: ListeningPage; token: str
           >
             {t("download.button")}
           </VisitLink>
-          <p className="text-xs text-muted-foreground">{t("download.hint")}</p>
+          <p className="text-xs text-muted-foreground">
+            {track.downloadFormat
+              ? t("download.hintWithFormat", { format: track.downloadFormat })
+              : t("download.hint")}
+          </p>
           {track.downloadIsMarked ? <p className="w-full text-sm">{t("download.marked")}</p> : null}
         </div>
       ) : null}
@@ -368,6 +372,7 @@ async function ReleaseListening({ page, token }: { page: ListeningPage; token: s
           highlight: highlightOf(track),
           willPlay: track.willPlay,
           canDownload: track.download === "ready",
+          downloadFormat: track.downloadFormat?.toUpperCase() ?? null,
           storeLinks: track.storeLinks,
         }))}
         willPlayAction={submitWillPlayAction.bind(null, token)}

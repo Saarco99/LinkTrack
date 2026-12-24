@@ -135,6 +135,7 @@ async function Catalog({ params }: Pick<PageProps<"/c/[token]">, "params">) {
                 isNew: track.isNew,
                 willPlay: track.willPlay,
                 download: track.downloadState,
+                downloadFormat: track.downloadFormat?.toUpperCase() ?? null,
                 player: track.player,
                 highlight: highlightOf(track),
                 storeLinks: track.releaseLinks,
@@ -167,7 +168,7 @@ function trackName({ title, version }: CatalogPageTrack): string {
 }
 
 function lengthOf({ durationSeconds, player }: CatalogPageTrack): number | null {
-  return trackLengthSeconds(durationSeconds, player.kind === "audio" ? player.durationMs : null);
+  return trackLengthSeconds(durationSeconds, "durationMs" in player ? player.durationMs : null);
 }
 
 function highlightOf({ highlightSeconds }: CatalogPageTrack) {

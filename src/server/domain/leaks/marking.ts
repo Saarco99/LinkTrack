@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sniffAudioFormat, type AudioFormat } from "../audio";
+import { AUDIO_FORMATS, sniffAudioFormat, type AudioFormat } from "../audio";
 
 /*
  * Rules for the inaudible mark in downloads. The program that writes and reads
@@ -8,7 +8,10 @@ import { sniffAudioFormat, type AudioFormat } from "../audio";
  * program cannot read it at all.
  */
 
-const MARKED_FORMAT: Readonly<Record<string, AudioFormat>> = {
+/** What a marked copy can be. */
+export type MarkedFormat = Extract<AudioFormat, "wav" | "mp3">;
+
+const MARKED_FORMAT: Readonly<Record<string, MarkedFormat>> = {
   wav: "wav",
   flac: "wav",
   aif: "wav",
@@ -29,15 +32,19 @@ function extensionOf(fileName: string): string | null {
  * screen warns the artist long before anyone downloads the file, and the
  * warning and the download must never disagree.
  */
-export function markedFormatFor(fileName: string): AudioFormat | null {
+export function markedFormatFor(fileName: string): MarkedFormat | null {
   const extension = extensionOf(fileName);
   return extension !== null && Object.hasOwn(MARKED_FORMAT, extension)
     ? (MARKED_FORMAT[extension] ?? null)
     : null;
 }
 
+/** The same for an uploaded file, whose content says what it is. */
+export const markedFormatOf = (format: AudioFormat): MarkedFormat =>
+  format === "mp3" ? "mp3" : "wav";
+
 /** The download's name, with the ending of the format it really has. */
-export function markedFileName(fileName: string, format: AudioFormat): string {
+export function markedFileName(fileName: string, format: MarkedFormat): string {
   const extension = extensionOf(fileName);
   if (extension === null) return `${fileName}.${format}`;
   return extension === format
@@ -83,7 +90,7 @@ function patternsFrom(answer: unknown, form: RegExp): string[] | null {
   return [...new Set(marks)].filter((mark) => form.test(mark));
 }
 
-export const LEAK_FORMATS = ["wav", "mp3", "flac", "ogg"] as const;
+export const LEAK_FORMATS = [...AUDIO_FORMATS, "ogg"] as const;
 export type LeakFormat = (typeof LEAK_FORMATS)[number];
 
 /** What a file dropped on the leak page is, from its first bytes. */
@@ -91,6 +98,5 @@ export function sniffLeakFormat(head: Uint8Array): LeakFormat | null {
   const audio = sniffAudioFormat(head);
   if (audio !== null) return audio;
   const magic = String.fromCharCode(...head.subarray(0, 4));
-  if (magic === "fLaC") return "flac";
   return magic === "OggS" ? "ogg" : null;
 }

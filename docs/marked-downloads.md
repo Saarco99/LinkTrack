@@ -52,7 +52,7 @@ Each person gets one row in `download_mark` per track, made on first download, s
 
 - The short mark is unique **within a workspace** (about a million values; `00000` is never given out, because an empty window could read as it). If a random draw is taken, it draws again, up to 20 times.
 - The whole mark is random and unique on the whole server.
-- Outside the windows, a WAV download is the master to the last bit. MP3 downloads are encoded again as a whole, so they differ everywhere.
+- Outside the windows, a WAV download is the master to the last bit, also when the master is a FLAC or AIFF. MP3 downloads are encoded again as a whole, so they differ everywhere.
 
 ## Marking flow
 
@@ -96,7 +96,7 @@ flowchart TD
 5. **Mark plan.** `planFor` looks up `mark_plan` by track and audio (the upload's storage key, or the SHA-256 of a Dropbox file, since a link can point to a new file at any time). If none exists, `planMarks` in `src/server/audio/short-marks.ts` listens to the master once and picks window sets of 4, 6, 8 and 12 windows in quiet parts with enough midrange (`src/server/domain/leaks/windows.ts`). The first plan stored for a file stays, so every copy has its marks in the same places.
 6. **Short mark.** `addShortMark` cuts the windows out, joins them into one clip, marks it with `audiowmark --short 20`, fades the result back in, and checks it can still be read after a 96 kbit/s MP3. It uses the smallest set that passes.
 7. **Fallback.** When no set passes, or making the plan or the short mark fails with a marking error, `markInto` writes the 128-bit mark through the whole track. A timeout, a stopped program or a database error is not a marking error: the download fails instead, so nothing goes out unmarked.
-8. **Output.** WAV stays WAV with the same rate and depth. Everything else becomes MP3 at 320 kbit/s through LAME (`src/server/audio/marking-tool.ts`).
+8. **Output.** WAV, FLAC and AIFF leave as WAV with the same rate and depth. Everything else becomes MP3 at 320 kbit/s through LAME (`src/server/audio/marking-tool.ts`).
 9. **Count.** Only after the copy is ready, and only for a session a page beacon created, not a bot and not the artist, is the download counted and `recordMarkedDownload` sets `firstDownloadedAt` / `lastDownloadedAt`. The artist previewing a recipient's page gets that person's copy without a first download being recorded.
 10. **Hand-off.** The route redirects to `/download/file` with a signed grant. That route calls `prepareDownload` again, which finds the kept copy, so a resumed download gets the same bytes. An ID3 tag is added on the way out (`taggedDownloadResponse` in `src/server/services/track-audio.ts`).
 
@@ -112,7 +112,7 @@ A file that can be marked is **marked, or not sent**. `prepareDownload` is the o
 
 A program that is installed but broken makes downloads **fail**, never go out unmarked: `findMarkingPrograms` only checks the programs are present (`src/server/audio/marking-tool.ts`). A failed download is not counted (`notPreparedResponse` in `src/server/services/listening-media.ts`).
 
-Before sending, the campaign screen warns the artist when people can download a file that cannot be marked (`campaignDownloadIsUnmarkable`). The listening page says a download is marked only when it will be (`downloadWillBeMarked`).
+Before sending, the campaign screen warns the artist when people can download a file that cannot be marked (`campaignDownloadIsUnmarkable`). The listening page says a download is marked only when it will be, and names the format people get (`describeDownload`). The track page tells the artist that a FLAC or AIFF is downloaded as a WAV.
 
 ## Finding flow
 
@@ -127,7 +127,7 @@ flowchart TD
     Q -- "the workspace has one open" --> R
     Q --> L{"Under 10 this hour, disk room?"}
     L -- "no" --> R
-    L -- "yes" --> D["Save to UPLOADS_DIR/.marked/leaks, named after the check, holding the job; first bytes must be WAV, MP3, FLAC or OGG"]
+    L -- "yes" --> D["Save to UPLOADS_DIR/.marked/leaks, named after the check, holding the job; first bytes must be WAV, MP3, FLAC, AIFF or OGG"]
     D -- "not audio or too large: counts toward the hour" --> R
     D --> RE["Release the job to the worker"]
     RE --> E["Answer 202; the page asks about this check every 2 s"]
@@ -153,7 +153,7 @@ flowchart TD
 
 1. **Upload.** `src/app/(app)/leaks/leak-finder.tsx` sends the file with `PUT /api/leaks`. The route (`src/app/api/leaks/route.ts`) accepts only requests whose `Origin` is the app's own, from a signed-in member.
 2. **Hold the place.** `startLeakCheck` in `src/server/services/leak-checks.ts` refuses when marks are off or the request says the file is over 300 MB. Then, before any byte of the file is stored, it sends a `leaks.check` pg-boss job (`src/server/jobs/leak-checks.ts`) that starts 90 s ahead (`HOLD_SECONDS`). The queue's `exclusive` policy, keyed by workspace, keeps one check waiting or running per workspace, so of two uploads at once, in one web process or two, the second is refused as "running" straight away and never takes disk room or time. With the place held, the check is refused when the workspace has begun more than 10 in the last hour (the job is then deleted, so it does not count) or the disk has no room. The limits are read from the job queue, not from a process's memory, so they hold for every web process and survive a restart. A queue the worker has not made yet, as during a deploy, answers "not available" before the upload.
-3. **Upload and release.** The file is saved as `UPLOADS_DIR/.marked/leaks/<check id>` (`src/server/storage/leak-files.ts`), in the uploads volume that the web app and the worker share. While it arrives, the web process moves the job's start on every 30 s, so a slow upload keeps the place. The file must start like WAV, MP3, FLAC or OGG (`sniffLeakFormat`). A file refused here (not audio, too large, empty) ends its job as refused: that is no answer to show, but it counts toward the 10, as before the check moved to the worker. A whole file releases the job, once any push-back on its way has landed: it is marked `uploaded` and starts now. If the place lapsed meanwhile and the worker deleted the file, the upload ends as interrupted instead. The job holds the workspace, the file's name and that mark, nothing else. The route answers `202` and the page asks `GET /api/leaks?check=<id>` every 2 seconds. After 3 answers in a row it cannot use (offline, signed out, marks turned off, a broken server) it stops asking and says to reload the page.
+3. **Upload and release.** The file is saved as `UPLOADS_DIR/.marked/leaks/<check id>` (`src/server/storage/leak-files.ts`), in the uploads volume that the web app and the worker share. While it arrives, the web process moves the job's start on every 30 s, so a slow upload keeps the place. The file must start like WAV, MP3, FLAC, AIFF or OGG (`sniffLeakFormat`). A file refused here (not audio, too large, empty) ends its job as refused: that is no answer to show, but it counts toward the 10, as before the check moved to the worker. A whole file releases the job, once any push-back on its way has landed: it is marked `uploaded` and starts now. If the place lapsed meanwhile and the worker deleted the file, the upload ends as interrupted instead. The job holds the workspace, the file's name and that mark, nothing else. The route answers `202` and the page asks `GET /api/leaks?check=<id>` every 2 seconds. After 3 answers in a row it cannot use (offline, signed out, marks turned off, a broken server) it stops asking and says to reload the page.
 4. **Worker.** The worker takes one check at a time (`registerLeakCheckJobs` in `src/server/jobs/index.ts`), so a check's minute of CPU is never spent in the process that serves pages. A check that waited more than 20 minutes ends as "busy" without a search, since the page already said so.
 5. **Three searches**, quickest first, stopping at the first that names someone (`search`):
    1. The whole-track mark at normal speed. Finds copies from before short marks in seconds.
@@ -302,7 +302,7 @@ Leak checks have their own sweep, the `leaks.sweep` job in the worker, at its st
 
 ### Formats that can be marked
 
-Decided from the file name by `markedFormatFor` (`src/server/domain/leaks/marking.ts`), so the warning on the campaign screen and the download always agree.
+Decided by `markedFormatOf` from what an uploaded file holds, and from the file name of a Dropbox link by `markedFormatFor` (`src/server/domain/leaks/marking.ts`), so the warning on the campaign screen and the download always agree.
 
 | File       | Leaves as |
 | ---------- | --------- |
@@ -310,7 +310,9 @@ Decided from the file name by `markedFormatFor` (`src/server/domain/leaks/markin
 | MP3, OGG, Opus      | MP3 |
 | Anything else, e.g. ZIP stems | Not marked, sent as it is |
 
-Uploads are always WAV or MP3. Other formats only come from Dropbox links.
+Uploads are WAV, MP3, FLAC or AIFF. OGG, Opus and archives only come from Dropbox links.
+
+A FLAC or AIFF upload is unpacked by audiowmark when a copy is made; the master itself is never changed. Before the copy, LinkTrack makes room for the sound as it is unpacked, which a FLAC's first block gives (`copyRoom` in `src/server/services/marked-downloads.ts`). On a server without the marking programs, both are downloaded exactly as they were uploaded, without the tags a WAV or MP3 gets.
 
 ## Privacy and security
 

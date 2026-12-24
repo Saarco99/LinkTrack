@@ -24,7 +24,15 @@ describe("sniffAudioFormat", () => {
     expect(sniffAudioFormat(bytes(0xff, 0xfb, 0x90))).toBe("mp3");
   });
 
+  it("recognises FLAC and both kinds of AIFF by their first bytes", () => {
+    expect(sniffAudioFormat(bytes("fLaC", 0, 0, 0, 34))).toBe("flac");
+    expect(sniffAudioFormat(bytes("FORM", 0, 0, 0, 0, "AIFF"))).toBe("aiff");
+    expect(sniffAudioFormat(bytes("FORM", 0, 0, 0, 0, "AIFC"))).toBe("aiff");
+  });
+
   it("refuses anything else, whatever its name", () => {
+    expect(sniffAudioFormat(bytes("FORM", 0, 0, 0, 0, "ILBM"))).toBeNull();
+    expect(sniffAudioFormat(bytes("FORM", 0, 0, 0, 0, "AI"))).toBeNull();
     expect(sniffAudioFormat(bytes("RIFF", 0, 0, 0, 0, "AVI "))).toBeNull();
     expect(sniffAudioFormat(bytes("%PDF-1.7"))).toBeNull();
     expect(sniffAudioFormat(bytes(0xff, 0xf1))).toBeNull(); // AAC (ADTS), not MP3

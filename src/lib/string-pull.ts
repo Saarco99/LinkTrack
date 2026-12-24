@@ -2,8 +2,8 @@
  * The logo's answer to a press: its waveform is a string. Its right end is
  * pulled out of the tile, the wave unfolding into a straight line from that
  * end; the string then comes back in from the left and folds back into the
- * wave, leading end first. Going out and coming in mirror each other: same
- * distance, same speed.
+ * wave, leading end first. It arrives with speed left, so the wave swings a
+ * little past its shape and settles, as a real string does.
  */
 
 const MID_Y = 32;
@@ -12,6 +12,10 @@ const TILE = 64;
 const MARGIN = 6;
 /** How much of the pull one point takes to straighten; smaller is a sharper fold. */
 const FOLD = 0.6;
+/** When the string is back in the tile and only the swing is left. */
+const BACK = 0.8;
+/** How far the wave swings past its shape at first, as a part of its height. */
+const SWING = 0.3;
 
 type Shape = {
   points: [number, number][];
@@ -52,9 +56,13 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const easeIn = (t: number) => t * t * t;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
+/** The wave's height after `s` of its settling (0 to 1): ever smaller swings around 1. */
+const settling = (s: number) => 1 + SWING * Math.exp(-3 * s) * Math.sin(s * 4 * Math.PI) * (1 - s);
+
 /** The line's path `d` at time `t` of the pull, from 0 (as drawn) to 1 (as drawn again). */
 export function stringPullFrame(d: string, t: number): string {
   const { points, arc, length, x0, x1 } = shapeOf(d);
+  const height = t > BACK ? settling((t - BACK) / (1 - BACK)) : 1;
   const out = points.map(([x, y], i) => {
     const u = (x - x0) / (x1 - x0);
     let straight: number;
@@ -68,13 +76,13 @@ export function stringPullFrame(d: string, t: number): string {
       shift = (TILE - x0 + MARGIN) * p;
     } else {
       // Coming in, it hangs from its right end.
-      const q = easeOut((t - 0.5) / 0.5);
+      const q = easeOut(clamp((t - 0.5) / (BACK - 0.5)));
       straight = clamp(((1 - q) * (1 + FOLD) - u) / FOLD);
       straightX = x1 - (length - arc[i]!);
       shift = -(x1 + MARGIN) * (1 - q);
     }
     const px = x + (straightX - x) * straight + shift;
-    const py = MID_Y + (y - MID_Y) * (1 - straight);
+    const py = MID_Y + (y - MID_Y) * (1 - straight) * height;
     return `${px.toFixed(2)} ${py.toFixed(2)}`;
   });
   return `M${out.join(" L")}`;

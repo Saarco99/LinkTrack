@@ -1,5 +1,5 @@
 {
-  "id": "74631f67-3f44-467d-9c63-1d33f0462638",
+  "id": "76e6c17f-4b9b-4759-8bdb-a7f73f008186",
   "prevId": "c1b14243-814a-4109-8ba0-473e1b365482",
   "version": "7",
   "dialect": "postgresql",
@@ -2001,7 +2001,7 @@
       "checkConstraints": {
         "track_audio_content_type_check": {
           "name": "track_audio_content_type_check",
-          "value": "\"track_audio\".\"content_type\" in ('audio/wav', 'audio/mpeg')"
+          "value": "\"track_audio\".\"content_type\" in ('audio/wav', 'audio/mpeg', 'audio/flac', 'audio/aiff')"
         },
         "track_audio_size_check": {
           "name": "track_audio_size_check",
@@ -4690,13 +4690,7 @@
           "name": "listen_link_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "catalog_token_hash": {
-          "name": "catalog_token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "channel": {
           "name": "channel",
@@ -4775,24 +4769,10 @@
             "channel",
             "value_hmac"
           ]
-        },
-        "erased_address_catalog_token_hash_channel_value_hmac_key": {
-          "name": "erased_address_catalog_token_hash_channel_value_hmac_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "catalog_token_hash",
-            "channel",
-            "value_hmac"
-          ]
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "erased_address_link_check": {
-          "name": "erased_address_link_check",
-          "value": "(\"erased_address\".\"listen_link_id\" is null) <> (\"erased_address\".\"catalog_token_hash\" is null)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.feedback": {

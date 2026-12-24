@@ -5,9 +5,10 @@ import { createRunLimit, type RunLimit } from "@/lib/run-limit";
 import { MarkingError, markingTool, type MarkingTool } from "@/server/audio/marking-tool";
 import { addShortMark, planMarks } from "@/server/audio/short-marks";
 import { decrypt } from "@/server/crypto/encryption";
-import { AUDIO_CONTENT_TYPES, type AudioFormat } from "@/server/domain/audio";
+import { audioFormatOf } from "@/server/domain/audio";
+import { readFlacInfo, unpackedBytes } from "@/server/domain/flac";
 import { subjectOf } from "@/server/domain/campaign-subject";
-import { markedFormatFor } from "@/server/domain/leaks/marking";
+import { markedFormatFor, markedFormatOf, type MarkedFormat } from "@/server/domain/leaks/marking";
 import { fileNameFromUrl } from "@/server/domain/listening/http";
 import {
   ensureDownloadMark,
@@ -20,7 +21,7 @@ import {
 import { campaignHasDownloadLinks, getDownloadAsset } from "@/server/repositories/listen-links";
 import { listReleaseTracks } from "@/server/repositories/releases";
 import { getTrackAudio } from "@/server/repositories/track-audio";
-import { fileDigest, fileSize, saveStream } from "@/server/storage/files";
+import { fileDigest, fileSize, readFileBytes, saveStream } from "@/server/storage/files";
 import { markedCopies, type MarkedCopyStore } from "@/server/storage/marked-copies";
 import { uploadPath } from "@/server/storage/uploads";
 import { fetchDropbox, type Fetch } from "./dropbox";
@@ -57,14 +58,14 @@ export async function marksAreOn(deps: MarkingDeps = {}): Promise<boolean> {
 
 /** The file a recipient downloads, and the format its marked copy leaves in. */
 export type DownloadSource =
-  | { kind: "upload"; id: string; file: DownloadFile; markedFormat: AudioFormat }
+  | { kind: "upload"; id: string; file: DownloadFile; markedFormat: MarkedFormat }
   | {
       kind: "dropbox";
       id: string;
       url: string;
       fileName: string;
       /** Null when the file cannot be marked, such as an archive. */
-      markedFormat: AudioFormat | null;
+      markedFormat: MarkedFormat | null;
     };
 
 /** A download link the artist added on purpose wins over the uploaded file. */
@@ -93,12 +94,12 @@ export async function loadDownloadSource(
   }
   const upload = await getTrackAudio(workspaceId, trackId);
   if (!upload) return null;
-  const format = upload.contentType === AUDIO_CONTENT_TYPES.mp3 ? "mp3" : "wav";
+  const format = audioFormatOf(upload.contentType);
   return {
     kind: "upload",
     id: upload.storageKey,
     file: { path: uploadPath(upload.storageKey), format },
-    markedFormat: format,
+    markedFormat: markedFormatOf(format),
   };
 }
 
@@ -132,7 +133,7 @@ export async function campaignDownloadIsUnmarkable(
 }
 
 export type PreparedDownload =
-  | { kind: "marked"; markId: string; file: DownloadFile }
+  | { kind: "marked"; markId: string; file: DownloadFile & { format: MarkedFormat } }
   /** Sent as it is: no marking programs here, or a file they cannot read. */
   | { kind: "unmarked" }
   | { kind: "failed" };
@@ -167,7 +168,7 @@ interface CopyJob {
   trackId: string;
   mark: DownloadMark;
   source: DownloadSource;
-  format: AudioFormat;
+  format: MarkedFormat;
 }
 
 /** Where this file carries short marks: listened through once, then remembered. */
@@ -210,6 +211,20 @@ async function markInto(
   await tool.add({ input, output, format, key, mark: job.mark.mark });
 }
 
+/** How much room the copy may take, at most. */
+async function copyRoom({ source }: CopyJob, input: string, size: number): Promise<number> {
+  if (source.kind === "upload") {
+    const { format } = source.file;
+    if (format === "wav" || format === "aiff") return size;
+    // Quiet music packs far smaller than GROWTH allows for; the file says how far.
+    if (format === "flac") {
+      const flac = await readFlacInfo(size, (from, length) => readFileBytes(input, from, length));
+      if (flac.ok) return unpackedBytes(flac.info);
+    }
+  }
+  return size * GROWTH;
+}
+
 async function makeCopy(
   job: CopyJob,
   copyName: string,
@@ -227,8 +242,7 @@ async function makeCopy(
         ? await fetchToFile(job.source.url, input, fetchImpl)
         : await fileSize(input);
     if (size === null) throw new Error("the uploaded file is missing from storage");
-    const wavToWav = job.source.kind === "upload" && job.format === "wav";
-    if (!(await store.makeRoom(wavToWav ? size : size * GROWTH, new Date()))) {
+    if (!(await store.makeRoom(await copyRoom(job, input, size), new Date()))) {
       throw new Error("the disk is too full for a marked copy");
     }
     await markInto(job, input, output, store, tool);

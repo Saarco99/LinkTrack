@@ -62,7 +62,7 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
     mimeType: "audio/mpeg",
     buffer: Buffer.from("%PDF-1.7 this is not audio"),
   });
-  await expect(page.getByText("This file is not a WAV or MP3.")).toBeVisible();
+  await expect(page.getByText("This file is not a WAV, MP3, FLAC or AIFF.")).toBeVisible();
 
   await fileInput.setInputFiles({ name: "pulse.wav", mimeType: "audio/wav", buffer: pulseWav() });
   const inlinePlayer = page.getByRole("region", { name: "Audio", exact: true });

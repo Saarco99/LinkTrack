@@ -47,7 +47,7 @@ describe.each([
     master = path.join(dir, `master-${bits}.wav`);
     copy = path.join(dir, `copy-${bits}.mp3`);
     await writeFile(master, noiseWav(seconds, { sampleRate, bits }));
-    await encoder.encode({ input: master, output: copy });
+    await encoder.encode({ input: master, format: "wav", output: copy });
   });
 
   it("is an MP3 at 320 kbit/s, far smaller than the WAV", async () => {
@@ -72,6 +72,6 @@ it("fails for a file that is not audio", async () => {
   const input = path.join(dir, "not-audio.wav");
   await writeFile(input, "not a WAV at all");
   await expect(
-    encoder.encode({ input, output: path.join(dir, "not-audio.mp3") }),
+    encoder.encode({ input, format: "wav", output: path.join(dir, "not-audio.mp3") }),
   ).rejects.toMatchObject({ reason: "failed" });
 });

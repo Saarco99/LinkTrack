@@ -209,8 +209,9 @@ async function registerSoundCloudJob(boss: PgBoss, logger: Logger): Promise<void
 async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void> {
   const encoder = await findStreamEncoder(process.env.PATH);
   if (encoder === null) {
-    logger.info("LAME is not installed: uploaded WAV files are streamed as they are");
-    return;
+    logger.info("LAME is not installed: uploads are streamed as they are, but AIFF cannot be");
+  } else if (!encoder.formats.includes("aiff")) {
+    logger.info("audiowmark is not installed: uploaded AIFF files cannot be streamed");
   }
   const jobLogger = logger.child({ job: STREAM_COPY_QUEUE });
   await boss.createQueue(STREAM_COPY_QUEUE, STREAM_COPY_QUEUE_OPTIONS);

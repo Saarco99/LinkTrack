@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { copyFile, open, readFile, writeFile } from "node:fs/promises";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import type { AudioFormat } from "@/server/domain/audio";
+import type { MarkedFormat } from "@/server/domain/leaks/marking";
 import {
   atOriginalSpeed,
   findOffsets,
@@ -187,7 +187,7 @@ const CHECK_KBITS = 96;
 interface MarkJob {
   input: string;
   output: string;
-  format: AudioFormat;
+  format: MarkedFormat;
   key: string;
   mark: string;
   plan: MarkPlan;

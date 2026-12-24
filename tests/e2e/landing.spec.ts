@@ -215,7 +215,7 @@ test("the features page shows the newest features without promising too much", a
   await expect(card("Write once, personal for everyone")).toContainText("template");
   await expect(card("Honest listening stats")).toContainText("once three people have listened");
   await expect(card("Built for artists, not agencies")).toContainText(
-    "downloads stay in the original format",
+    "downloads keep the full quality",
   );
 });
 

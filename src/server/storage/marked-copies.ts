@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, rename, rm, stat, statfs, utimes } from "node:fs/promises";
 import path from "node:path";
 import { env } from "@/lib/env";
-import type { AudioFormat } from "@/server/domain/audio";
+import type { MarkedFormat } from "@/server/domain/leaks/marking";
 
 /*
  * Marked copies of tracks, one per recipient and file, and the work files of
@@ -27,7 +27,7 @@ const COPY_NAME = /^[0-9a-f-]{36}-[0-9a-f]{32}\.(wav|mp3)$/;
 const WORK_DIR = "work";
 
 export interface MarkedCopyStore {
-  copyName(of: { markId: string; source: string; format: AudioFormat }): string;
+  copyName(of: { markId: string; source: string; format: MarkedFormat }): string;
   /** The finished copy's path, or null. Finding it keeps it for another day. */
   find(copyName: string): Promise<string | null>;
   /** A path for a file being made, on the same disk as the copies. */

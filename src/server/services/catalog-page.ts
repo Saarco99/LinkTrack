@@ -20,7 +20,6 @@ import type { WillPlay } from "@/server/domain/listening/feedback";
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName } from "@/server/domain/merge-fields";
 import { releaseButtonName } from "@/server/domain/release-day";
-import { withStreamCopy } from "@/server/domain/stream-copy";
 import { getCatalog } from "@/server/repositories/catalog";
 import {
   getCatalogDownloadDetails,
@@ -50,11 +49,13 @@ import {
   type OpenCatalogLink,
 } from "./catalog";
 import {
-  downloadWillBeMarked,
+  describeDownload,
+  NO_DOWNLOAD,
+  type OfferedDownload,
   isArtistVisitor,
   openListenLink,
   openListenLinkForRender,
-  playerFor,
+  trackPlayer,
   TRACK_PARAM,
   type BeaconResult,
   type DownloadStart,
@@ -82,12 +83,11 @@ import {
  * records nothing: only beacons from the page count (ADR-0002 §4).
  */
 
-export interface CatalogPageTrack extends CatalogPageTrackRow {
+export interface CatalogPageTrack extends CatalogPageTrackRow, OfferedDownload {
   player: ListenPlayer;
   /** The public links of a track that is out, in button order; empty otherwise. */
   releaseLinks: OutNowLink[];
   downloadState: CatalogDownloadState;
-  downloadIsMarked: boolean;
   willPlay: WillPlay | null;
   /** Added since the person's last visit. */
   isNew: boolean;
@@ -182,7 +182,7 @@ export async function loadCatalogPage(
             url: stored.url,
           })),
           downloadState: "off",
-          downloadIsMarked: false,
+          ...NO_DOWNLOAD,
           willPlay: answers.get(track.trackId) ?? null,
           isNew: fresh.has(track.trackId),
         };
@@ -194,20 +194,12 @@ export async function loadCatalogPage(
       });
       return {
         ...track,
-        player: upload
-          ? {
-              kind: "audio",
-              src: withStreamCopy(audioSrc(track.trackId), upload.streamSizeBytes !== null),
-              peaks: upload.peaks,
-              durationMs: upload.durationMs,
-              preload: "metadata",
-            }
-          : playerFor(audioSrc(track.trackId), streamAssets.get(track.trackId) ?? null),
+        player: trackPlayer(audioSrc(track.trackId), upload, streamAssets.get(track.trackId)),
         releaseLinks: [],
         downloadState,
-        downloadIsMarked:
-          downloadState !== "off" &&
-          (await downloadWillBeMarked(link.workspaceId, track.trackId, options.deps ?? {})),
+        ...(downloadState === "off"
+          ? NO_DOWNLOAD
+          : await describeDownload(link.workspaceId, track.trackId, options.deps ?? {})),
         willPlay: answers.get(track.trackId) ?? null,
         isNew: fresh.has(track.trackId),
       };

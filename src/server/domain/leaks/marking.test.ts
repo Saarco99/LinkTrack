@@ -87,6 +87,8 @@ describe("sniffLeakFormat", () => {
     expect(sniffLeakFormat(bytes("RIFF0000WAVE"))).toBe("wav");
     expect(sniffLeakFormat(bytes("ID3"))).toBe("mp3");
     expect(sniffLeakFormat(bytes("fLaC"))).toBe("flac");
+    expect(sniffLeakFormat(bytes("FORM0000AIFF"))).toBe("aiff");
+    expect(sniffLeakFormat(bytes("FORM0000AIFC"))).toBe("aiff");
     expect(sniffLeakFormat(bytes("OggS"))).toBe("ogg");
   });
 

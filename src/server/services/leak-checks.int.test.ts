@@ -10,6 +10,7 @@ import {
   createReleaseFixture,
   type ListenFixture,
 } from "@tests/integration/listening-fixtures";
+import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
 import { createLogger } from "@/lib/logger";
@@ -193,6 +194,22 @@ describe("checking a leaked file", () => {
       matches: [{ trackTitle: "Night Drive", recipientName: "Avery Quinn" }],
     });
     expect(tool.searches).toEqual([false]);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it.each([
+    ["AIFF", aiffFrom],
+    ["FLAC", flacFrom],
+  ])("takes an %s someone made of the copy", async (_, packed) => {
+    const fixture = await trackFor(noiseWav(60, { sampleRate: 8000 }));
+    const copy = await downloadOf(fixture);
+    // The fake programs read plain bytes; the real ones are checked in tests/marks.
+    tool.heard = copy;
+    await started(fixture.workspaceId, packed(copy));
+    expect(await resultOf(fixture.workspaceId)).toMatchObject({
+      state: "done",
+      matches: [{ trackTitle: "Night Drive", recipientName: "Avery Quinn" }],
+    });
     expect(await leftovers()).toEqual([]);
   });
 
