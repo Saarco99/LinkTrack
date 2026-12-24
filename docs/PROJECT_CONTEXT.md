@@ -356,6 +356,7 @@ Store only a **hash** of the listening token, as with password-reset tokens. The
 ## 7. Privacy and compliance
 
 - **GDPR:** contacts are business contacts processed under *legitimate interest*. Provide per-contact **export and delete**, honour opt-outs on every channel, and keep data to the minimum. The listening page shows a one-line notice ("This page records listening activity so the artist can see your feedback") linking to a privacy page the instance owner can edit.
+- **Opting out after a contact is erased** (2026-12-24, maintainer decision): someone who already got a message can still opt out with its link after the artist deleted their contact. For that the erasure keeps a one-way code (a keyed HMAC) of the address the message went to, with the link; it cannot be read or decrypted, and nothing uses it unless they opt out (ADR-0003 §6). The privacy policy, the listening page's privacy notice and the text beside Delete contact say so. A published `/privacy` page must carry the same part; the template has it.
 - **CAN-SPAM / similar:** an accurate From, a working unsubscribe, and a physical address field in settings (optional, included in the footer when set).
 - **Self-hosters are the data controller.** The README must say so. LinkTrack (the project) receives no data. **No telemetry** unless it is opt-in and documented.
 - Retention setting: delete raw `ListenEvent`s after N months and keep the aggregates.

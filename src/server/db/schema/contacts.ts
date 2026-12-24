@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { timestamps, workspaceIdColumn } from "./columns";
+import { workspace } from "./workspace";
 
 /** Channels LinkTrack can deliver a campaign message on. */
 export const deliveryChannel = pgEnum("delivery_channel", [
@@ -162,7 +163,8 @@ export const suppressionSource = pgEnum("suppression_source", [
 /**
  * Kept when a contact is erased: keeping someone's objection is the minimum
  * needed to honour it (ADR-0003 §6). Values are encrypted and matched through
- * a blind index, never listed.
+ * a blind index, never listed. A contact erased before the opt-out left no
+ * value to encrypt, only its one-way code (`services/erased-addresses.ts`).
  */
 export const suppression = pgTable(
   "suppression",
@@ -170,7 +172,8 @@ export const suppression = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
     channel: suppressionChannel().notNull(),
-    valueEncrypted: text().notNull(),
+    /** Null when only the one-way code of the address is known. */
+    valueEncrypted: text(),
     valueHmac: text().notNull(),
     source: suppressionSource().notNull(),
     /** The demo opt-out of a sample contact; a real opt-out of the same value clears it. */
@@ -185,3 +188,15 @@ export const suppression = pgTable(
     ),
   ],
 );
+
+/**
+ * The random key of the workspace's `erased_address` codes, encrypted. Made
+ * with the first code; it must stay as long as an opt-out uses it.
+ */
+export const erasedAddressKey = pgTable("erased_address_key", {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => workspace.id, { onDelete: "cascade" }),
+  keyEncrypted: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

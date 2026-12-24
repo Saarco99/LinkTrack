@@ -6,20 +6,26 @@ import {
   createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
+import { createDeliveredRecipient } from "@tests/integration/opt-out-fixtures";
 import { blindIndex } from "@/server/crypto/blind-index";
 import { decrypt, encrypt, usesCurrentKey } from "@/server/crypto/encryption";
 import { createKeyring, type Keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
 import {
   auditLog,
+  campaignRecipient,
   catalogLink,
   channelAccount,
+  listenLink,
+  message,
   suppression,
   trackAsset,
   watermarkKey,
 } from "@/server/db/schema";
 import { suppressionIndexInput } from "@/server/domain/suppression";
+import { keepErasedAddresses } from "./erased-addresses";
 import { rotateEncryptionKey } from "./key-rotation";
+import { findNotContactable, recordRecipientOptOut } from "./suppression";
 
 const oldKey = Buffer.alloc(32, 21).toString("base64");
 const newKey = Buffer.alloc(32, 22).toString("base64");
@@ -102,7 +108,7 @@ describe("rotateEncryptionKey", () => {
       .select({ value: suppression.valueEncrypted, hmac: suppression.valueHmac })
       .from(suppression)
       .where(eq(suppression.workspaceId, workspaceId));
-    expect(decrypt("suppression", suppressionRow!.value, newRing)).toBe("former-fan@example.com");
+    expect(decrypt("suppression", suppressionRow!.value!, newRing)).toBe("former-fan@example.com");
     expect(suppressionRow!.hmac).toBe(
       blindIndex(
         "suppression",
@@ -162,7 +168,51 @@ describe("rotateEncryptionKey", () => {
       .from(suppression)
       .where(and(eq(suppression.workspaceId, workspaceId), eq(suppression.channel, "email")));
     expect(rows).toHaveLength(1);
-    expect(decrypt("suppression", rows[0]!.value, newRing)).toBe("twice@example.com");
+    expect(decrypt("suppression", rows[0]!.value!, newRing)).toBe("twice@example.com");
+  });
+
+  it("keeps an opt-out possible, and then honoured, after the contact was erased", async () => {
+    const workspaceId = await createWorkspace();
+    const email = "erased-fan@example.com";
+    const contactId = await createContact(workspaceId, email);
+    const { recipientId } = await createDeliveredRecipient(workspaceId, contactId, {
+      toAddress: email,
+    });
+    const [link] = await db()
+      .select({ id: listenLink.id })
+      .from(listenLink)
+      .where(eq(listenLink.campaignRecipientId, recipientId));
+    await keepErasedAddresses(
+      db(),
+      workspaceId,
+      [{ listenLinkId: link!.id, identifier: { channel: "email", value: email } }],
+      oldRing,
+    );
+    // What erasing does besides, so that only the code is left.
+    await db()
+      .update(message)
+      .set({ toAddress: null })
+      .where(eq(message.campaignRecipientId, recipientId));
+    await db()
+      .update(campaignRecipient)
+      .set({ contactId: null })
+      .where(eq(campaignRecipient.id, recipientId));
+    const blocked = async (ring: Keyring) =>
+      (await findNotContactable(workspaceId, [contactId], { ring })).get(contactId);
+
+    const report = await rotateEncryptionKey({ ring: rotatingRing });
+    expect(report.byWorkspace.get(workspaceId)).toEqual({ reEncrypted: 1, merged: 0, failed: 0 });
+    expect(await blocked(newRing)).toBeUndefined();
+
+    expect(
+      await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link", { ring: newRing }),
+    ).toEqual({ ok: true, added: 1 });
+    expect(await blocked(newRing)).toBe("opted_out");
+
+    // Rotated once more, now that the code is on the opt-out list.
+    const nextRing = createKeyring(strayKey, [newKey]);
+    await rotateEncryptionKey({ ring: nextRing });
+    expect(await blocked(createKeyring(strayKey))).toBe("opted_out");
   });
 
   it("re-encrypts the kept catalog token", async () => {

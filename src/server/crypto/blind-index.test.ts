@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blindIndex, blindIndexCandidates, indexUsesCurrentKey } from "./blind-index";
+import { blindIndex, blindIndexCandidates, indexUsesCurrentKey, stableIndex } from "./blind-index";
 import { createKeyring } from "./keyring";
 
 const keyA = Buffer.alloc(32, 1).toString("base64");
@@ -32,5 +32,17 @@ describe("blindIndex", () => {
     ]);
     expect(indexUsesCurrentKey(candidates[0]!, ringBWithA)).toBe(true);
     expect(indexUsesCurrentKey(candidates[1]!, ringBWithA)).toBe(false);
+  });
+});
+
+describe("stableIndex", () => {
+  it("depends on the key and the value only, and is never a blind index", () => {
+    const key = Buffer.alloc(32, 3);
+    const index = stableIndex(key, "dj@example.com");
+    expect(stableIndex(key, "dj@example.com")).toBe(index);
+    expect(index).toMatch(/^stable\.[A-Za-z0-9_-]{43}$/);
+    expect(stableIndex(key, "other@example.com")).not.toBe(index);
+    expect(stableIndex(Buffer.alloc(32, 4), "dj@example.com")).not.toBe(index);
+    expect(ringA.current.id).not.toBe("stable");
   });
 });

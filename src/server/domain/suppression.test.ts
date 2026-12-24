@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressesByLink,
   contactSuppressionIdentifiers,
   deliveredIdentifier,
   suppressionIndexInput,
@@ -94,5 +95,37 @@ describe("uniqueIdentifiers", () => {
       { channel: "email", value: "dj@example.com" },
       { channel: "instagram", value: "dj@example.com" },
     ]);
+  });
+});
+
+describe("addressesByLink", () => {
+  const email = { channel: "email", value: "dj@example.com" } as const;
+  const former = { channel: "email", value: "former@example.com" } as const;
+  const profile = { channel: "soundcloud", value: "https://soundcloud.com/dj-nova" } as const;
+  const handle = { channel: "instagram", value: "dj.nova" } as const;
+
+  it("gives each link its own addresses and the contact's delivered ones", () => {
+    expect(
+      addressesByLink(
+        [
+          { listenLinkId: "a", identifier: email },
+          { listenLinkId: "b", identifier: profile },
+          { listenLinkId: "c", identifier: former },
+        ],
+        [email, profile, handle],
+      ),
+    ).toEqual([
+      { listenLinkId: "a", identifier: email },
+      { listenLinkId: "a", identifier: profile },
+      { listenLinkId: "b", identifier: profile },
+      { listenLinkId: "b", identifier: email },
+      { listenLinkId: "c", identifier: former },
+      { listenLinkId: "c", identifier: email },
+      { listenLinkId: "c", identifier: profile },
+    ]);
+  });
+
+  it("gives nothing when nothing was delivered", () => {
+    expect(addressesByLink([], [email])).toEqual([]);
   });
 });

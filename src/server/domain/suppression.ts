@@ -89,6 +89,37 @@ export function isUniqueToContact({ channel }: SuppressionIdentifier): boolean {
   return channel === "email" || channel === "soundcloud";
 }
 
+/** An address that a message with this listening link in it was delivered to. */
+export interface DeliveredAddress {
+  listenLinkId: string;
+  identifier: SuppressionIdentifier;
+}
+
+/**
+ * What an opt-out from each delivered link has to cover once the contact is
+ * erased: what it covers while they exist (the link's own delivered addresses,
+ * and the contact's identifiers), less every identifier nothing was delivered
+ * to. An address delivered with another link that is no longer the contact's
+ * is left out: it may be someone else's.
+ */
+export function addressesByLink(
+  delivered: readonly DeliveredAddress[],
+  current: readonly SuppressionIdentifier[],
+): DeliveredAddress[] {
+  const own = new Set(current.map(identifierKey));
+  const shared = delivered
+    .map(({ identifier }) => identifier)
+    .filter((identifier) => own.has(identifierKey(identifier)));
+  return [...new Set(delivered.map(({ listenLinkId }) => listenLinkId))].flatMap((listenLinkId) =>
+    uniqueIdentifiers([
+      ...delivered
+        .filter((row) => row.listenLinkId === listenLinkId)
+        .map(({ identifier }) => identifier),
+      ...shared,
+    ]).map((identifier) => ({ listenLinkId, identifier })),
+  );
+}
+
 /** One string per channel and value, for looking identifiers up in a map or a set. */
 export function identifierKey({ channel, value }: SuppressionIdentifier): string {
   return `${channel}\u001f${value}`;

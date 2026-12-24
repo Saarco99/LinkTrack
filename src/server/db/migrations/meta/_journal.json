@@ -393,6 +393,13 @@
       "when": 1798099331255,
       "tag": "0055_merged_contact",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798100016915,
+      "tag": "0056_erased_address",
+      "breakpoints": true
     }
   ]
 }

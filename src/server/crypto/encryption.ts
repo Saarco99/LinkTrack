@@ -12,7 +12,8 @@ export type EncryptionPurpose =
   | "watermark-key"
   | "billing"
   | "oauth-state"
-  | "catalog-token";
+  | "catalog-token"
+  | "erased-address-key";
 
 const FORMAT_VERSION = "v1";
 const IV_BYTES = 12;

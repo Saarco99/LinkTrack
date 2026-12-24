@@ -977,8 +977,11 @@ export async function addRecipientChannels(
   return options.tx ? run(options.tx) : db().transaction(run);
 }
 
-/** What `canRemoveRecipient` needs, for queries on `message` and its `campaignRecipient`. */
-function deliveryFacts(executor: Executor) {
+/**
+ * What `canRemoveRecipient` and `mayHaveArrived` need, for queries on
+ * `message` and its `campaignRecipient`.
+ */
+export function deliveryFacts(executor: Executor) {
   const unknownDelivery = executor
     .select({ id: messageTransition.id })
     .from(messageTransition)
