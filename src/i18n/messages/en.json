@@ -259,7 +259,7 @@
           "On your phone: in the SoundCloud app, press Share, then Copy link, and paste what you copied. You can paste the whole text, like “Listen to … on #SoundCloud”: LinkTrack finds the link in it.",
           "Check the details, like the BPM, key, genre, length and release date, and press Create track. Under Highlight you can enter the best moment, like 2:15, so listeners can jump straight to it.",
           "To upload the music itself, open the track and press Add audio. Choose a WAV, MP3, FLAC or AIFF file of up to 300 MB. It plays with a waveform, here and on each person’s listening page. The upload goes on while you use other pages. Only keep the tab open until it is done.",
-          "Uploaded a WAV, FLAC or AIFF? LinkTrack makes a 320 kbps MP3 copy of it, and that is what people hear, because it uses less data. Not every browser can play an AIFF, so it can be heard once that copy is ready, usually within a few minutes. The track page tells you once the copy is in use. Downloads never give the copy.",
+          "Uploaded a WAV, FLAC or AIFF? LinkTrack makes a 320 kbps MP3 copy of it, and that is what people hear, because it uses less data. Not every browser can play an AIFF, so it can be heard once that copy is ready, usually within a few minutes. Until then, people hear the track’s SoundCloud or Dropbox link, if it has one. The track page tells you once the copy is in use. Downloads never give the copy.",
           "To add a link instead, paste a SoundCloud track link or a Dropbox file link under Audio links. A Dropbox link can also be used for downloads.",
           "Good to know: uploaded files count toward your storage, shown under the upload box. A SoundCloud secret link can’t be taken back from one person, and Dropbox pauses a shared link for 24 hours if it is played too much in one day."
         ]
@@ -1552,10 +1552,11 @@
       "downloadsAsWav": "People who download this track get a WAV with the same sound quality, because each download carries that person’s own inaudible mark.",
       "downloadsOriginal": "Downloads stay the original file.",
       "preparing": "LinkTrack is preparing this file for listening. Not every browser can play an AIFF, so you and your listeners hear an MP3 copy of it. The player appears here by itself, usually within a few minutes. If it does not, reload the page later.",
-      "copyFailed": "LinkTrack could not prepare this file for listening, so nobody can play it. Export the track again, or upload it as a WAV, MP3 or FLAC.",
+      "copyFailed": "LinkTrack could not prepare this file for listening, so it can’t be played. Export the track again, or upload it as a WAV, MP3 or FLAC.",
       "copyFailedFlac": "LinkTrack could not make a lighter copy of this FLAC, so listeners stream the file itself. Play it to the end to check it. If it stops or does not start, export the track again.",
       "preparingShort": "Being prepared for listening…",
-      "copyFailedShort": "This track can’t be played yet. See what to do",
+      "copyFailedShort": "This file can’t be played. See what to do",
+      "linkMeanwhile": "Until this file can be played, listeners hear the SoundCloud or Dropbox link you added to this track.",
       "uploading": "Upload progress",
       "progress": "Uploading… {percent}%",
       "processing": "Almost done…",

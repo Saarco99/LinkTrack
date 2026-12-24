@@ -57,6 +57,7 @@ export function AudioUpload({
   highlight,
   storage,
   downloads,
+  hasStreamLink,
 }: {
   trackId: string;
   trackTitle: string;
@@ -66,6 +67,8 @@ export function AudioUpload({
   storage: StorageUsage;
   /** How a FLAC or AIFF leaves; null when people download another file, from a link. */
   downloads: "wav" | "original" | null;
+  /** The track has a link that listeners hear while the file cannot be played. */
+  hasStreamLink: boolean;
 }) {
   const t = useTranslations("tracks.audio");
   const router = useRouter();
@@ -170,6 +173,9 @@ export function AudioUpload({
               {t(playback === "failed" ? "copyFailed" : "preparing")}
             </p>
           )}
+          {playback !== "ready" && hasStreamLink ? (
+            <p className="text-sm text-muted-foreground">{t("linkMeanwhile")}</p>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span className="min-w-0 truncate" dir="auto">
               {t("fileInfo", {

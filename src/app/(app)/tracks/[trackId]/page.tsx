@@ -172,6 +172,7 @@ async function TrackDetail({
                 ? "wav"
                 : "original"
           }
+          hasStreamLink={assets.some((asset) => asset.purpose === "stream")}
         />
       </section>
 

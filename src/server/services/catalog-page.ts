@@ -51,12 +51,11 @@ import {
 import {
   describeDownload,
   NO_DOWNLOAD,
-  uploadPlayer,
   type OfferedDownload,
   isArtistVisitor,
   openListenLink,
   openListenLinkForRender,
-  playerFor,
+  trackPlayer,
   TRACK_PARAM,
   type BeaconResult,
   type DownloadStart,
@@ -195,9 +194,7 @@ export async function loadCatalogPage(
       });
       return {
         ...track,
-        player: upload
-          ? uploadPlayer(upload, audioSrc(track.trackId))
-          : playerFor(audioSrc(track.trackId), streamAssets.get(track.trackId) ?? null),
+        player: trackPlayer(audioSrc(track.trackId), upload, streamAssets.get(track.trackId)),
         releaseLinks: [],
         downloadState,
         ...(downloadState === "off"

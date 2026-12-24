@@ -13,7 +13,7 @@ const needsCopy = (contentType: string) => contentType === AUDIO_CONTENT_TYPES.a
 
 export type Playback = "ready" | "preparing" | "failed";
 
-/** Whether an upload can be played yet. */
+/** Whether an upload itself can be played yet. */
 export function playbackOf(audio: {
   contentType: string;
   streamSizeBytes: number | null;
@@ -22,6 +22,14 @@ export function playbackOf(audio: {
   if (audio.streamSizeBytes !== null || !needsCopy(audio.contentType)) return "ready";
   return audio.streamFailed ? "failed" : "preparing";
 }
+
+/**
+ * Whether a request is for the track's stream link instead of its upload: the
+ * page was made while the upload had no copy to play. It keeps the link even
+ * once the copy is there, since another file halfway would break the sound.
+ */
+export const wantsStreamLink = (audio: { contentType: string }, copyWanted: boolean) =>
+  needsCopy(audio.contentType) && !copyWanted;
 
 export interface StreamFile {
   storageKey: string;

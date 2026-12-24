@@ -183,7 +183,7 @@ test("when no copy can be made, the artist reads what to do and nobody gets a de
   await expect(page.getByText(/could not prepare this file for listening/)).toBeVisible();
   await shot(page, "aiff-failed");
   await page.goto("/tracks");
-  await expect(page.getByText(/This track can’t be played yet\./)).toBeVisible();
+  await expect(page.getByText(/This file can’t be played\./)).toBeVisible();
 
   const { token } = await seedListenLinkForTrack(workspaceId, trackId);
   const recipient = await browser.newContext();
@@ -191,5 +191,17 @@ test("when no copy can be made, the artist reads what to do and nobody gets a de
   await listener.goto(`/l/${token}`);
   await expect(listener.getByText(/The audio is not available right now\./)).toBeVisible();
   await expect(listener.getByRole("button", { name: /^Play/ })).toHaveCount(0);
+
+  // With a Dropbox link on the track, listeners hear that; the artist still reads the state.
+  await page.goto(`/tracks/${trackId}`);
+  await page
+    .getByLabel("Link", { exact: true })
+    .fill("https://www.dropbox.com/scl/fi/abc123/salt-road.mp3?rlkey=example-rlkey&dl=0");
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(page.getByText(/listeners hear the SoundCloud or Dropbox link/)).toBeVisible();
+  await expect(page.getByText(/could not prepare this file for listening/)).toBeVisible();
+  await shot(page, "aiff-failed-with-link");
+  await listener.reload();
+  await expect(listener.getByRole("button", { name: "Play Salt Road" })).toBeVisible();
   await recipient.close();
 });

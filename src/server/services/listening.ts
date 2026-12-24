@@ -294,8 +294,25 @@ export interface ListeningPage {
   soundcloudLink: boolean;
 }
 
+/**
+ * What plays a track. An uploaded file comes first: it plays in LinkTrack's
+ * own player, with no third party. While it cannot be played, the track's
+ * stream link does, when it has one that works.
+ */
+export function trackPlayer(
+  audioSrc: string,
+  upload: TrackAudioView | undefined,
+  asset: StoredAsset | undefined,
+): ListenPlayer {
+  if (!upload) return playerFor(audioSrc, asset ?? null);
+  const player = uploadPlayer(upload, audioSrc);
+  if (player.kind === "audio") return player;
+  const linked = playerFor(audioSrc, asset ?? null);
+  return linked.kind === "none" ? player : linked;
+}
+
 /** The player of an uploaded file, at the page's own address for its sound. */
-export function uploadPlayer(upload: TrackAudioView, audioSrc: string): ListenPlayer {
+function uploadPlayer(upload: TrackAudioView, audioSrc: string): ListenPlayer {
   const { peaks, durationMs } = upload;
   switch (playbackOf(upload)) {
     case "preparing":
@@ -313,7 +330,7 @@ export function uploadPlayer(upload: TrackAudioView, audioSrc: string): ListenPl
   }
 }
 
-export function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPlayer {
+function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPlayer {
   if (!asset) return { kind: "none" };
   if (asset.kind === "dropbox") {
     return { kind: "audio", src: audioSrc, peaks: null, durationMs: null };
@@ -373,11 +390,7 @@ export async function loadListeningPage(
   };
   const playerOf = (trackId: string): ListenPlayer => {
     if (usedUp) return { kind: "used_up" };
-    const upload = uploads.get(trackId);
-    // An uploaded file comes first: it plays in LinkTrack's own player, with no third party.
-    return upload
-      ? uploadPlayer(upload, audioSrc(trackId))
-      : playerFor(audioSrc(trackId), streamAssets.get(trackId) ?? null);
+    return trackPlayer(audioSrc(trackId), uploads.get(trackId), streamAssets.get(trackId));
   };
   const [first, ...others] = await Promise.all(
     tracks.map(async ({ released, ...track }): Promise<ListeningTrack> => {
