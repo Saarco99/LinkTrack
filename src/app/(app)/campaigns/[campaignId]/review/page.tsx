@@ -769,6 +769,7 @@ const OWN_FAILURES = new Set([
   "opted_out",
   "do_not_contact",
   "contact_erased",
+  "contact_merged",
   "address_opted_out",
   "address_do_not_contact",
   "address_bounced",

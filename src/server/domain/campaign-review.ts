@@ -10,6 +10,7 @@ const CANCEL_REASONS = [
   "opted_out",
   "do_not_contact",
   "contact_erased",
+  "contact_merged",
   "address_opted_out",
   "address_do_not_contact",
   "address_bounced",
@@ -61,7 +62,7 @@ export function inApproveAll(message: ReviewMessage): boolean {
 
 /** What to save on a message the last opt-out check stopped. */
 export function notContactableCode(check: {
-  reason: "opted_out" | "do_not_contact" | "contact_erased" | "not_found";
+  reason: "opted_out" | "do_not_contact" | "contact_erased" | "contact_merged" | "not_found";
   addressBlock?: "address_opted_out" | "address_do_not_contact";
 }): CancelReason | null {
   if (check.addressBlock) return check.addressBlock;

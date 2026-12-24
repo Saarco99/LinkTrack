@@ -31,6 +31,7 @@ import {
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { copyAssistedMessage } from "@/server/services/assisted-queue";
 import { saveCatalogSettings } from "@/server/services/catalog";
+import { mergeContacts } from "@/server/services/contact-merge";
 import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
 import {
   findNotContactable,
@@ -508,6 +509,31 @@ describe("assisted queue", () => {
     expect(await stateOf(again.soundcloud.messageId)).toMatchObject({
       state: "cancelled",
       errorCode: "do_not_contact",
+    });
+  });
+
+  it("says the contact was merged when their entry stayed behind", async () => {
+    const { workspaceId, campaignId, userId, mara, soundcloud } = await setup();
+    const keepId = await contactIn(workspaceId, {
+      name: "Ines Example",
+      soundcloudUrl: "ines-example",
+    });
+    await addRecipientChannels(
+      workspaceId,
+      campaignId,
+      [{ contactId: keepId, channel: "soundcloud" }],
+      userId,
+    );
+    expect(await mergeContacts(workspaceId, keepId, mara, userId)).toMatchObject({
+      unlinkedRecipients: 1,
+    });
+
+    expect(
+      await copyAssistedMessage(workspaceId, soundcloud.messageId, { appUrl: APP_URL }),
+    ).toEqual({ ok: false, error: "contact_merged" });
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({
+      state: "cancelled",
+      errorCode: "contact_merged",
     });
   });
 

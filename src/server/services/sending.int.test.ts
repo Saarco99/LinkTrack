@@ -47,6 +47,7 @@ import { recordManualReply } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
 import { suspendUser, unsuspendUser } from "./admin-users";
 import { openListenLink } from "./listening";
+import { mergeContacts } from "./contact-merge";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
 import { findNotContactable, markContactOptedOut, recordOptOut } from "./suppression";
 import { saveCatalogSettings } from "./catalog";
@@ -346,6 +347,29 @@ describe("sending approved email", () => {
     expect(sent).toHaveLength(0);
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
     expect(recipient).toMatchObject({ state: "cancelled", errorCode: "opted_out" });
+  });
+
+  it("says a waiting email's contact was merged, not deleted, and still sends the kept one's", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup({ people: 2 });
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const [keepId = "", otherId = ""] = contactIds;
+    const before = await listCampaignRecipients(workspaceId, campaignId);
+    const messageOf = (id: string) => before.find((row) => row.contactId === id)?.messageId ?? "";
+    expect(await mergeContacts(workspaceId, keepId, otherId, userId)).toMatchObject({
+      unlinkedRecipients: 1,
+    });
+
+    const { deps, sent, advance } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+    await sendNextEmail(workspaceId, accountId, deps);
+    advance(24 * 60 * 60 * 1000);
+    await sendNextEmail(workspaceId, accountId, deps);
+    expect(sent).toHaveLength(1);
+    expect(await messageRow(messageOf(keepId))).toMatchObject({ state: "sent" });
+    expect(await messageRow(messageOf(otherId))).toMatchObject({
+      state: "cancelled",
+      attempts: 0,
+      errorCode: "contact_merged",
+    });
   });
 
   it("retries a send that never reached the server, with a new token", async () => {

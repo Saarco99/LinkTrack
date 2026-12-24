@@ -101,6 +101,7 @@ describe("cancelReason", () => {
   it.each<[string, Partial<ReviewMessage>, string | null]>([
     ["an opt-out", { state: "cancelled", stopCode: "opted_out" }, "opted_out"],
     ["do not contact", { state: "cancelled", stopCode: "do_not_contact" }, "do_not_contact"],
+    ["a merged contact", { state: "cancelled", stopCode: "contact_merged" }, "contact_merged"],
     ["an erased contact", { state: "cancelled", stopCode: "contact_erased" }, "contact_erased"],
     [
       "a blocked address",

@@ -57,7 +57,7 @@ export type RecipientContactability =
   | { contactable: true }
   | {
       contactable: false;
-      reason: NotContactableReason | "contact_erased" | "not_found";
+      reason: NotContactableReason | "contact_erased" | "contact_merged" | "not_found";
       /** Set when only the address is the problem, not the contact. */
       addressBlock?: AddressBlock;
     };
@@ -176,7 +176,8 @@ async function notContactableReasons(
 }
 
 type RecipientTarget =
-  | { contactId: null }
+  /** `merged`: the contact is now part of another one in the same campaign. */
+  | { contactId: null; merged: boolean }
   | {
       contactId: string;
       doNotContact: boolean;
@@ -199,6 +200,7 @@ async function recipientTarget(
     .select({
       channel: campaignRecipient.channel,
       contactId: contact.id,
+      mergedContactId: campaignRecipient.mergedContactId,
       doNotContact: contact.doNotContact,
       contactIsSample: contact.isSample,
       campaignIsSample: campaign.isSample,
@@ -227,7 +229,9 @@ async function recipientTarget(
     );
   if (!row) return null;
   // Erased, or left behind by a merge: nothing may be sent through it.
-  if (row.contactId === null) return { contactId: null };
+  if (row.contactId === null) {
+    return { contactId: null, merged: row.mergedContactId !== null };
+  }
   return {
     contactId: row.contactId,
     // Sample data is fictional: nothing ever goes to it, on any channel.
@@ -672,7 +676,9 @@ export async function checkRecipientContactable(
 ): Promise<RecipientContactability> {
   const target = await recipientTarget(tx, workspaceId, campaignRecipientId);
   if (!target) return { contactable: false, reason: "not_found" };
-  if (target.contactId === null) return { contactable: false, reason: "contact_erased" };
+  if (target.contactId === null) {
+    return { contactable: false, reason: target.merged ? "contact_merged" : "contact_erased" };
+  }
   const reasons = await notContactableReasons(
     tx,
     workspaceId,

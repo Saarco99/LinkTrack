@@ -196,6 +196,7 @@ export type AssistedQueueError =
   | "opted_out"
   | "do_not_contact"
   | "contact_erased"
+  | "contact_merged"
   /** Taken off the list: the person opened the link or replied since. */
   | "follow_up_not_needed"
   | "link_expired"
