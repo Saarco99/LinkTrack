@@ -117,6 +117,10 @@ export async function createDeliveredRecipient(
     workspaceId,
     campaignRecipientId: recipientId,
     toAddress: options.toAddress ?? null,
+    openedAddresses:
+      options.channel !== undefined && options.channel !== "email" && options.toAddress
+        ? [options.toAddress]
+        : null,
     body: "Hi Avery",
     state: "sent",
     sentAt: new Date(),

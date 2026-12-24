@@ -520,13 +520,32 @@ describe("Disconnect", () => {
     const who = await member();
     await connect(who);
     const token = soundcloud.refreshTokens.at(-1);
+    // A rotation visits every row in the database, and the files that ran before
+    // left theirs under the suite's key. Under a key of its own, this row is
+    // the only one with work to do, however much the suite grows.
+    const oldKey = Buffer.alloc(32, 79).toString("base64");
     const newKey = Buffer.alloc(32, 78).toString("base64");
-    const oldKey = Buffer.alloc(32, 11).toString("base64");
-    await rotateEncryptionKey({ ring: createKeyring(newKey, [oldKey]) });
+    const stored = await connectionRow(who.workspaceId);
+    await db()
+      .update(soundcloudConnection)
+      .set({
+        tokensEncrypted: encrypt(
+          "credentials",
+          decrypt("credentials", stored?.tokensEncrypted ?? ""),
+          createKeyring(oldKey),
+        ),
+      })
+      .where(eq(soundcloudConnection.workspaceId, who.workspaceId));
+
+    const report = await rotateEncryptionKey({ ring: createKeyring(newKey, [oldKey]) });
+    expect(report.byWorkspace.get(who.workspaceId)).toEqual({
+      reEncrypted: 1,
+      merged: 0,
+      failed: 0,
+    });
     const row = await connectionRow(who.workspaceId);
     expect(
       JSON.parse(decrypt("credentials", row?.tokensEncrypted ?? "", createKeyring(newKey, []))),
     ).toMatchObject({ refreshToken: token });
-    await rotateEncryptionKey({ ring: createKeyring(oldKey, [newKey]) });
   });
 });

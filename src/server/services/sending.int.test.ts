@@ -6,6 +6,7 @@ import {
   createPlayableTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
+import { createDeliveredRecipient } from "@tests/integration/opt-out-fixtures";
 import {
   deleteMessages,
   MAILPIT_SMTP_HOST,
@@ -47,8 +48,14 @@ import { recordManualReply } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
 import { suspendUser, unsuspendUser } from "./admin-users";
 import { openListenLink } from "./listening";
+import { mergeContacts } from "./contact-merge";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
-import { findNotContactable, markContactOptedOut, recordOptOut } from "./suppression";
+import {
+  findNotContactable,
+  markContactOptedOut,
+  recordOptOut,
+  recordRecipientOptOut,
+} from "./suppression";
 import { saveCatalogSettings } from "./catalog";
 import { emailAdapterFor } from "./email-adapters";
 import { sendNextEmail, type SendingDeps } from "./sending";
@@ -345,7 +352,30 @@ describe("sending approved email", () => {
     expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
     expect(sent).toHaveLength(0);
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
-    expect(recipient?.state).toBe("cancelled");
+    expect(recipient).toMatchObject({ state: "cancelled", errorCode: "opted_out" });
+  });
+
+  it("says a waiting email's contact was merged, not deleted, and still sends the kept one's", async () => {
+    const { workspaceId, accountId, campaignId, userId, contactIds } = await setup({ people: 2 });
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const [keepId = "", otherId = ""] = contactIds;
+    const before = await listCampaignRecipients(workspaceId, campaignId);
+    const messageOf = (id: string) => before.find((row) => row.contactId === id)?.messageId ?? "";
+    expect(await mergeContacts(workspaceId, keepId, otherId, userId)).toMatchObject({
+      unlinkedRecipients: 1,
+    });
+
+    const { deps, sent, advance } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+    await sendNextEmail(workspaceId, accountId, deps);
+    advance(24 * 60 * 60 * 1000);
+    await sendNextEmail(workspaceId, accountId, deps);
+    expect(sent).toHaveLength(1);
+    expect(await messageRow(messageOf(keepId))).toMatchObject({ state: "sent" });
+    expect(await messageRow(messageOf(otherId))).toMatchObject({
+      state: "cancelled",
+      attempts: 0,
+      errorCode: "contact_merged",
+    });
   });
 
   it("retries a send that never reached the server, with a new token", async () => {
@@ -502,6 +532,28 @@ describe("sending approved email", () => {
       await recordOptOut(workspaceId, other, {
         source: "unsubscribe_link",
         actor: { kind: "recipient" },
+      });
+
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+      expect(sent).toHaveLength(0);
+      expect(await messageRow(messageId)).toMatchObject({
+        state: "cancelled",
+        attempts: 0,
+        errorCode: "address_opted_out",
+      });
+    });
+
+    it("cancels the email when that address opts out after its contact was erased", async () => {
+      const { workspaceId, accountId, userId, oldAddress, messageId } = await movedAfterApproval();
+      const other = await contactIn(workspaceId, "Olive Example", oldAddress);
+      const { recipientId } = await createDeliveredRecipient(workspaceId, other, {
+        toAddress: oldAddress,
+      });
+      expect(await eraseContact(workspaceId, other, userId)).toBe(true);
+      expect(await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link")).toEqual({
+        ok: true,
+        added: 1,
       });
 
       const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
@@ -671,12 +723,14 @@ describe("sending approved email", () => {
 
       const { deps } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
       expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
-      for (const recipient of [ines, mara]) {
-        expect(await messageRow(recipient?.messageId ?? "")).toMatchObject({
-          state: "cancelled",
-          errorCode: null,
-        });
-      }
+      expect(await messageRow(ines?.messageId ?? "")).toMatchObject({
+        state: "cancelled",
+        errorCode: null,
+      });
+      expect(await messageRow(mara?.messageId ?? "")).toMatchObject({
+        state: "cancelled",
+        errorCode: "opted_out",
+      });
     });
 
     it("still sends to the approved address when nobody objected", async () => {

@@ -18,19 +18,29 @@ import {
 import {
   contactSuppressionIdentifiers,
   deliveredIdentifier,
+  deliveredIdentifiers,
   identifierKey,
   isUniqueToContact,
   suppressionIndexInput,
   uniqueIdentifiers,
+  type DeliveredAddress,
   type SuppressionIdentifier,
 } from "@/server/domain/suppression";
+import {
+  dropErasedAddresses,
+  erasedAddressCoder,
+  keepErasedAddresses,
+  suppressErasedAddresses,
+} from "./erased-addresses";
 
 /*
  * Opt-outs (ADR-0003 §6). A suppression row holds one identifier, encrypted,
- * plus its blind index, and outlives the contact. Matching is by identifier,
- * not by contact id, so a contact erased and later imported again is still
- * suppressed. A contact counts as opted out when any of its identifiers is
- * suppressed, which also covers identifiers added after the opt-out.
+ * plus its blind index, and outlives the contact. An opt-out made after the
+ * contact was erased has only a one-way code (erased-addresses.ts). Matching
+ * is by identifier, not by contact id, so a contact erased and later imported
+ * again is still suppressed. A contact counts as opted out when any of its
+ * identifiers is suppressed, which also covers identifiers added after the
+ * opt-out.
  */
 
 export type SuppressionSource = (typeof suppressionSource.enumValues)[number];
@@ -57,14 +67,14 @@ export type RecipientContactability =
   | { contactable: true }
   | {
       contactable: false;
-      reason: NotContactableReason | "contact_erased" | "not_found";
+      reason: NotContactableReason | "contact_erased" | "contact_merged" | "not_found";
       /** Set when only the address is the problem, not the contact. */
       addressBlock?: AddressBlock;
     };
 
 /** `db()` or a Drizzle transaction, so a caller can check inside its own transaction. */
 export type SuppressionReader = Pick<Database, "select">;
-export type SuppressionWriter = Pick<Database, "select" | "insert" | "update">;
+export type SuppressionWriter = Pick<Database, "select" | "insert" | "update" | "delete">;
 type Writer = SuppressionWriter;
 
 export interface SuppressionOptions {
@@ -87,21 +97,32 @@ const identifierColumns = {
   instagramHandle: contact.instagramHandle,
 };
 
-/** The blind index of an identifier under every key, so rows not yet rotated still match. */
-function indexCandidates(
-  workspaceId: string,
-  identifier: SuppressionIdentifier,
-  ring: Keyring,
-): string[] {
-  return blindIndexCandidates(
-    "suppression",
-    suppressionIndexInput({ workspaceId, ...identifier }),
-    ring,
-  );
-}
-
 interface IndexedIdentifier extends SuppressionIdentifier {
   candidates: string[];
+}
+
+/**
+ * Every form an identifier can have on the list: its blind index under every
+ * key, so rows not yet rotated still match, and its code from an opt-out made
+ * after the contact was erased.
+ */
+async function identifierIndexer(
+  reader: SuppressionReader,
+  workspaceId: string,
+  ring: Keyring,
+): Promise<(identifier: SuppressionIdentifier) => IndexedIdentifier> {
+  const erasedCode = await erasedAddressCoder(reader, workspaceId, ring);
+  return (identifier) => ({
+    ...identifier,
+    candidates: [
+      ...blindIndexCandidates(
+        "suppression",
+        suppressionIndexInput({ workspaceId, ...identifier }),
+        ring,
+      ),
+      ...(erasedCode ? [erasedCode(identifier)] : []),
+    ],
+  });
 }
 
 /**
@@ -150,12 +171,10 @@ async function notContactableReasons(
   subjects: readonly Subject[],
   ring: Keyring,
 ): Promise<Map<string, NotContactableReason>> {
+  const index = await identifierIndexer(reader, workspaceId, ring);
   const indexed = subjects.map((subject) => ({
     subject,
-    identifiers: subject.identifiers.map((identifier) => ({
-      ...identifier,
-      candidates: indexCandidates(workspaceId, identifier, ring),
-    })),
+    identifiers: subject.identifiers.map(index),
   }));
   const matched = await matchingIndexes(
     reader,
@@ -176,14 +195,15 @@ async function notContactableReasons(
 }
 
 type RecipientTarget =
-  | { contactId: null }
+  /** `merged`: the contact is now part of another one in the same campaign. */
+  | { contactId: null; merged: boolean }
   | {
       contactId: string;
       doNotContact: boolean;
       /** The contact's own, as they are now. */
       identifiers: SuppressionIdentifier[];
       /** The addresses written on the recipient's messages. */
-      delivered: SuppressionIdentifier[];
+      written: SuppressionIdentifier[];
     };
 
 /**
@@ -199,6 +219,7 @@ async function recipientTarget(
     .select({
       channel: campaignRecipient.channel,
       contactId: contact.id,
+      mergedContactId: campaignRecipient.mergedContactId,
       doNotContact: contact.doNotContact,
       contactIsSample: contact.isSample,
       campaignIsSample: campaign.isSample,
@@ -227,25 +248,36 @@ async function recipientTarget(
     );
   if (!row) return null;
   // Erased, or left behind by a merge: nothing may be sent through it.
-  if (row.contactId === null) return { contactId: null };
+  if (row.contactId === null) {
+    return { contactId: null, merged: row.mergedContactId !== null };
+  }
   return {
     contactId: row.contactId,
     // Sample data is fictional: nothing ever goes to it, on any channel.
     doNotContact:
       (row.doNotContact ?? false) || (row.contactIsSample ?? false) || row.campaignIsSample,
     identifiers: contactSuppressionIdentifiers(row),
-    delivered: await deliveredAddresses(reader, workspaceId, campaignRecipientId),
+    written: (await messageAddresses(reader, workspaceId, campaignRecipientId)).flatMap(
+      ({ channel, toAddress }) => {
+        const identifier = toAddress === null ? null : deliveredIdentifier(channel, toAddress);
+        return identifier ? [identifier] : [];
+      },
+    ),
   };
 }
 
-/** Every address the recipient's messages were or will be delivered to. */
-async function deliveredAddresses(
+/** The addresses of the recipient's messages; none are left after an erasure. */
+async function messageAddresses(
   reader: SuppressionReader,
   workspaceId: string,
   campaignRecipientId: string,
-): Promise<SuppressionIdentifier[]> {
-  const rows = await reader
-    .select({ channel: campaignRecipient.channel, toAddress: message.toAddress })
+) {
+  return reader
+    .select({
+      channel: campaignRecipient.channel,
+      toAddress: message.toAddress,
+      openedAddresses: message.openedAddresses,
+    })
     .from(message)
     .innerJoin(
       campaignRecipient,
@@ -258,13 +290,9 @@ async function deliveredAddresses(
       and(
         eq(message.workspaceId, workspaceId),
         eq(message.campaignRecipientId, campaignRecipientId),
-        isNotNull(message.toAddress),
+        or(isNotNull(message.toAddress), isNotNull(message.openedAddresses)),
       ),
     );
-  return rows.flatMap(({ channel, toAddress }) => {
-    const identifier = toAddress === null ? null : deliveredIdentifier(channel, toAddress);
-    return identifier ? [identifier] : [];
-  });
 }
 
 /**
@@ -352,10 +380,7 @@ export async function hasOwnOptOut(
   const matched = await matchingIndexes(
     reader,
     workspaceId,
-    identifiers.filter(isUniqueToContact).map((identifier) => ({
-      ...identifier,
-      candidates: indexCandidates(workspaceId, identifier, ring),
-    })),
+    identifiers.filter(isUniqueToContact).map(await identifierIndexer(reader, workspaceId, ring)),
   );
   return (
     matched.size > 0 || hasRecordedOptOut(reader, workspaceId, { entity: "contact", id: contactId })
@@ -396,10 +421,7 @@ async function suppressFor(
   ring: Keyring,
 ): Promise<RecordOptOutResult> {
   if (identifiers.length === 0) return { ok: false, error: "no_identifiers" };
-  const indexed = identifiers.map((identifier) => ({
-    ...identifier,
-    candidates: indexCandidates(workspaceId, identifier, ring),
-  }));
+  const indexed = identifiers.map(await identifierIndexer(writer, workspaceId, ring));
   const existing = await matchingIndexes(writer, workspaceId, indexed);
   const [owner] =
     subject.entity === "contact"
@@ -448,23 +470,61 @@ async function suppressFor(
           )
           .onConflictDoNothing()
           .returning({ channel: suppression.channel });
+  // Sample rows go with the sample data, so a code may still be needed then.
+  if (!isSample) await dropErasedAddresses(writer, workspaceId, identifiers, ring);
   if (added.length > 0 || !(await hasRecordedOptOut(writer, workspaceId, subject))) {
-    // Channel names and a count only: the audit log never holds contact data.
-    await writer.insert(auditLog).values({
+    await auditOptOut(
+      writer,
       workspaceId,
-      actorKind: input.actor.kind,
-      actorUserId: input.actor.kind === "user" ? input.actor.userId : null,
-      action: "contact.opted_out",
-      entity: subject.entity,
-      entityId: subject.id,
-      meta: {
-        source: input.source,
-        channels: [...new Set(added.map((row) => row.channel))],
-        added: added.length,
-      },
-    });
+      subject,
+      input,
+      added.map((row) => row.channel),
+    );
   }
   return { ok: true, added: added.length };
+}
+
+/** Channel names and a count only: the audit log never holds contact data. */
+async function auditOptOut(
+  writer: Writer,
+  workspaceId: string,
+  subject: OptOutSubject,
+  input: { source: SuppressionSource; actor: OptOutActor },
+  added: readonly SuppressionChannel[],
+): Promise<void> {
+  await writer.insert(auditLog).values({
+    workspaceId,
+    actorKind: input.actor.kind,
+    actorUserId: input.actor.kind === "user" ? input.actor.userId : null,
+    action: "contact.opted_out",
+    entity: subject.entity,
+    entityId: subject.id,
+    meta: { source: input.source, channels: [...new Set(added)], added: added.length },
+  });
+}
+
+/**
+ * Keeps what someone needs to opt out after their contact is erased: one-way
+ * codes of the addresses their messages went to (`addressesByLink`), without
+ * those that are on the list already. Called by the erasure, in its transaction.
+ */
+export async function keepOptOutAfterErasure(
+  tx: SuppressionWriter,
+  workspaceId: string,
+  addresses: readonly DeliveredAddress[],
+  { ring = keyring() }: SuppressionOptions = {},
+): Promise<void> {
+  const index = await identifierIndexer(tx, workspaceId, ring);
+  const indexed = addresses.map((address) => ({ address, ...index(address.identifier) }));
+  const listed = await matchingIndexes(tx, workspaceId, indexed);
+  await keepErasedAddresses(
+    tx,
+    workspaceId,
+    indexed.flatMap(({ address, candidates }) =>
+      candidates.some((candidate) => listed.has(candidate)) ? [] : [address],
+    ),
+    ring,
+  );
 }
 
 /**
@@ -561,22 +621,29 @@ export async function recordRecipientOptOut(
   return db().transaction(async (tx) => {
     const target = await lockContactOf(tx, workspaceId, campaignRecipientId);
     if (!target.found) return { ok: false, error: "not_found" };
-    const delivered = await deliveredAddresses(tx, workspaceId, campaignRecipientId);
-    // Erasure clears the delivered addresses too (ADR-0003 §7).
+    const delivered = (await messageAddresses(tx, workspaceId, campaignRecipientId)).flatMap(
+      ({ channel, ...written }) => deliveredIdentifiers(channel, written),
+    );
+    const input = { source, actor: { kind: "recipient" } } as const;
+    const subject: OptOutSubject = target.contact
+      ? { entity: "contact", id: target.contact.id }
+      : { entity: "campaign_recipient", id: campaignRecipientId };
+    // Erasure clears the delivered addresses too, and leaves only their codes.
     if (target.contact === null && delivered.length === 0) {
-      return { ok: false, error: "contact_erased" };
+      const channels = await suppressErasedAddresses(tx, workspaceId, campaignRecipientId, source);
+      if (channels.length === 0) return { ok: false, error: "contact_erased" };
+      await auditOptOut(tx, workspaceId, subject, input, channels);
+      return { ok: true, added: channels.length };
     }
     return suppressFor(
       tx,
       workspaceId,
-      target.contact
-        ? { entity: "contact", id: target.contact.id }
-        : { entity: "campaign_recipient", id: campaignRecipientId },
+      subject,
       uniqueIdentifiers([
         ...(target.contact ? contactSuppressionIdentifiers(target.contact) : []),
         ...delivered,
       ]),
-      { source, actor: { kind: "recipient" } },
+      input,
       ring,
     );
   });
@@ -672,7 +739,9 @@ export async function checkRecipientContactable(
 ): Promise<RecipientContactability> {
   const target = await recipientTarget(tx, workspaceId, campaignRecipientId);
   if (!target) return { contactable: false, reason: "not_found" };
-  if (target.contactId === null) return { contactable: false, reason: "contact_erased" };
+  if (target.contactId === null) {
+    return { contactable: false, reason: target.merged ? "contact_merged" : "contact_erased" };
+  }
   const reasons = await notContactableReasons(
     tx,
     workspaceId,
@@ -686,7 +755,7 @@ export async function checkRecipientContactable(
   const blocked = await blockedAddresses(
     tx,
     workspaceId,
-    target.delivered.filter((address) => !own.has(identifierKey(address))),
+    target.written.filter((address) => !own.has(identifierKey(address))),
     ring,
   );
   const [addressReason] = blocked.values();
