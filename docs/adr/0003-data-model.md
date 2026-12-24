@@ -144,7 +144,7 @@ Replies and opt-outs are recorded separately (`reply`, `suppression`) and never 
 
   Anonymous counts on `listen_link` and the message states remain, so campaign totals stay correct. An `audit_log` row records the erasure without the contact's data.
 - **Contact export** produces JSON with the contact, every message sent to them, their listening sessions and events, their feedback and replies.
-- **Retention.** A daily worker job deletes `listen_event` and `listen_session` rows older than `raw_event_retention_days`. The aggregates on `listen_link` stay.
+- **Retention.** ~~A daily worker job deletes `listen_event` and `listen_session` rows older than `raw_event_retention_days`. The aggregates on `listen_link` stay.~~ Never built, and replaced on 2026-12-24: listening history stays until the artist deletes it (see the note at the end).
 
 ### 8. Main indexes
 
@@ -214,3 +214,12 @@ Alternatives considered:
 The maintainer decided that, everywhere in LinkTrack, a listen is a play only after more than 5 seconds of real listening. The rule lives in one place, `src/server/domain/listening/play.ts`. Rather than a new column or a query-time filter on every count, `play_start` itself now means "a play": the page sends it once it has heard more than 5 seconds of the track, and `planBeacon` re-checks it against the listened time it accepted. Every count built on `play_start` or on the `plays` totals therefore follows the rule with no change of its own.
 
 A query-time rule over `listen_session.listened_ms` was considered and rejected: sessions are deleted by retention while the link totals stay, so older plays could not be recounted that way. Existing data is corrected once instead: the migration removes `play_start` events of visits with 5 seconds or less on that track, unless the visit reached a depth milestone, lowers `plays` on `listen_link` and `listen_link_track` by what it removed (never recounting, for the same retention reason), and clears those visits' heat-map parts. Listened time is left as it is.
+
+## Note of 2026-12-24: listening history is kept (#110)
+
+The maintainer decided that `listen_event` and `listen_session` rows stay until the artist deletes them. The daily deletion job of §7 was never built, so nothing changes in the app. The public privacy text already says that data stays until the artist deletes it.
+
+- **Why:** Home counts dates from single events (`docs/PROJECT_CONTEXT.md`, Home squares). Deleting old ones would make earlier periods count too few, with no sign of it.
+- **What still deletes them:** erasing a contact, deleting a track of a release, and deleting the workspace.
+- **What stays in the schema:** `workspace.raw_event_retention_days` is not read anywhere. Dropping it needs a migration for no gain, and it would be needed again if this is ever reversed. The totals on `listen_link` still never depend on single events.
+- **Privacy:** a visit holds no raw IP address, only a hash under a key that changes daily, and a coarse device class (ADR-0002).

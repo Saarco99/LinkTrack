@@ -24,6 +24,7 @@ export const workspace = pgTable(
     /** IANA zone of the artist, used to display dates. Validated in the app. */
     timezone: text().notNull().default("UTC"),
     defaultLinkExpiryDays: integer().notNull().default(30),
+    /** Not used: listening history is kept until the artist deletes it (ADR-0003, 2026-12-24). */
     rawEventRetentionDays: integer().notNull().default(180),
     privacyNotice: text(),
     /** Optional postal address added to the email footer when set. */
