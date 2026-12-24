@@ -26,6 +26,8 @@ export interface CatalogTrackFace {
   isNew: boolean;
   willPlay: "yes" | "maybe" | "no" | null;
   download: CatalogDownloadState;
+  /** What the person gets, such as "WAV"; the preview does not say. */
+  downloadFormat?: string | null;
 }
 
 /**
@@ -104,13 +106,20 @@ export function CatalogTrackRow({
               track={{ id: track.id, name: track.name }}
             />
             {track.download !== "ready" ? null : downloadHref ? (
-              <a
-                href={downloadHref}
-                aria-label={tRelease("download", { track: track.name })}
-                className={download}
-              >
-                {tRelease("downloadShort")}
-              </a>
+              <div className="flex items-center gap-3">
+                {track.downloadFormat ? (
+                  <span className="text-xs text-muted-foreground">
+                    {tRelease("downloadFormat", { format: track.downloadFormat })}
+                  </span>
+                ) : null}
+                <a
+                  href={downloadHref}
+                  aria-label={tRelease("download", { track: track.name })}
+                  className={download}
+                >
+                  {tRelease("downloadShort")}
+                </a>
+              </div>
             ) : (
               <span className={download}>{tRelease("downloadShort")}</span>
             )}

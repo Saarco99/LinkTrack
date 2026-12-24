@@ -3,7 +3,13 @@ import { env } from "@/lib/env";
 import { findMember } from "@/server/auth/session";
 import { getTrackStreamFile } from "@/server/repositories/track-audio";
 import { wantsStreamCopy } from "@/server/domain/stream-copy";
-import { streamResponse, uploadTrackAudio, type UploadResult } from "@/server/services/track-audio";
+import {
+  audioResponse,
+  streamResponse,
+  uploadTrackAudio,
+  type UploadError,
+  type UploadResult,
+} from "@/server/services/track-audio";
 
 const trackIdSchema = z.uuid();
 
@@ -27,8 +33,19 @@ function wasCutOff(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ECONNRESET";
 }
 
+const UPLOAD_STATUS: Record<UploadError, number> = {
+  not_found: 404,
+  empty: 400,
+  too_large: 413,
+  storage_full: 413,
+  too_long: 413,
+  not_audio: 415,
+  unsupported: 415,
+  damaged: 415,
+};
+
 /**
- * Uploads a WAV or MP3 for one of the artist's tracks, streamed straight to
+ * Uploads a WAV, MP3, FLAC or AIFF for one of the artist's tracks, streamed straight to
  * storage. Only this app's own pages may call it: browsers always send Origin
  * with PUT, and another site's page never gets past it (CSRF).
  */
@@ -52,10 +69,7 @@ export async function PUT(request: Request, context: RouteContext<"/api/tracks/[
     throw error;
   }
   if (result.ok) return answer(201, { id: result.id });
-  const status = { not_found: 404, empty: 400, too_large: 413, storage_full: 413, not_audio: 415 }[
-    result.error
-  ];
-  return answer(status, { error: result.error });
+  return answer(UPLOAD_STATUS[result.error], { error: result.error });
 }
 
 /**
@@ -70,9 +84,8 @@ export async function GET(request: Request, context: RouteContext<"/api/tracks/[
   if (!trackId.success) return answer(404);
   const audio = await getTrackStreamFile(member.membership.workspaceId, trackId.data);
   if (!audio) return answer(404);
-  return streamResponse(
-    audio,
-    request.headers.get("range"),
-    wantsStreamCopy(new URL(request.url).searchParams),
-  );
+  const range = request.headers.get("range");
+  return wantsStreamCopy(new URL(request.url).searchParams)
+    ? streamResponse(audio, range, true)
+    : audioResponse(audio, range);
 }

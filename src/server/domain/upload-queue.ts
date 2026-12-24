@@ -1,4 +1,5 @@
-import { audioLimits } from "./audio";
+import { audioLimits, looksLikeAudio } from "./audio";
+import type { UploadProblem } from "./upload-check";
 
 /*
  * Uploads in the artist's browser, as a list that outlives the page they were
@@ -7,7 +8,7 @@ import { audioLimits } from "./audio";
  */
 
 export type UploadFailure =
-  "not_audio" | "too_large" | "storage_full" | "empty" | "not_found" | "failed";
+  "not_audio" | "too_large" | "storage_full" | "empty" | "not_found" | "failed" | UploadProblem;
 
 /**
  * `finishing`: the server has every byte and is storing it, or the waveform
@@ -38,10 +39,7 @@ export function uploadProblem(
   file: { name: string; type: string; size: number },
   storage: { usedBytes: number; limitBytes: number | null; replacingBytes: number },
 ): UploadFailure | null {
-  const looksLikeAudio =
-    /\.(wav|mp3)$/i.test(file.name) ||
-    ["audio/wav", "audio/x-wav", "audio/mpeg"].includes(file.type);
-  if (!looksLikeAudio) return "not_audio";
+  if (!looksLikeAudio(file)) return "not_audio";
   if (file.size > audioLimits.maxBytes) return "too_large";
   const full =
     storage.limitBytes !== null &&

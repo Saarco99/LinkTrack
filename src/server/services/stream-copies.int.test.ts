@@ -1,6 +1,8 @@
 import { mkdir, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
+import { noiseWav } from "@tests/marks/generated-sound";
 import { createTrack, createWorkspace } from "../../../tests/integration/fixtures";
 import { ProgramError } from "@/server/audio/programs";
 import type { StreamEncoder } from "@/server/audio/stream-encoder";
@@ -10,7 +12,10 @@ import {
   clearStreamCopyFailures,
   getTrackAudio,
   listTrackAudio,
+  saveWaveform,
 } from "@/server/repositories/track-audio";
+import { audioLimits, type Waveform } from "@/server/domain/audio";
+import { playbackOf } from "@/server/domain/stream-copy";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import { makeStreamCopies, removeLeftoverEncodings } from "./stream-copies";
 import { removeTrackAudio, streamResponse, uploadTrackAudio } from "./track-audio";
@@ -37,9 +42,12 @@ function wavBytes(dataBytes = 400): Uint8Array {
 
 const mp3Bytes = () => Buffer.concat([Buffer.from("ID3"), Buffer.alloc(200, 7)]);
 
+const ALL = ["wav", "flac", "aiff"] as const;
+
 /** Stands in for LAME: a "copy" a quarter of the size, made of the input's bytes. */
 function fakeEncoder(seen: string[] = []): StreamEncoder {
   return {
+    formats: ALL,
     encode: async ({ input, output }) => {
       seen.push(input);
       const sound = await readFile(input);
@@ -47,11 +55,13 @@ function fakeEncoder(seen: string[] = []): StreamEncoder {
         output,
         Buffer.concat([Buffer.from("ID3"), sound.subarray(0, sound.length / 4)]),
       );
+      return null;
     },
   };
 }
 
 const failingEncoder: StreamEncoder = {
+  formats: ALL,
   encode: () => Promise.reject(new ProgramError("failed")),
 };
 
@@ -59,10 +69,10 @@ async function filesOf(workspaceId: string): Promise<string[]> {
   return (await readdir(path.join(uploadsDir, workspaceId)).catch(() => [])).sort();
 }
 
-async function upload(workspaceId: string, bytes: Uint8Array = wavBytes()) {
+async function upload(workspaceId: string, bytes: Uint8Array = wavBytes(), fileName = "a.wav") {
   const trackId = await createTrack(workspaceId);
   const result = await uploadTrackAudio(workspaceId, trackId, {
-    fileName: "a.wav",
+    fileName,
     body: bodyOf(bytes),
   });
   if (!result.ok) throw new Error(result.error);
@@ -164,9 +174,11 @@ describe("makeStreamCopies", () => {
     const workspaceId = await createWorkspace();
     const trackId = await upload(workspaceId);
     const encoder: StreamEncoder = {
+      formats: ALL,
       encode: async (job) => {
         await fakeEncoder().encode(job);
         await removeTrackAudio(workspaceId, trackId);
+        return null;
       },
     };
     expect(await makeStreamCopies({ encoder })).toEqual({ made: 0, failed: 0 });
@@ -199,9 +211,10 @@ describe("makeStreamCopies", () => {
     await upload(workspaceId);
     let clock = 0;
     const slowEncoder: StreamEncoder = {
+      formats: ALL,
       encode: async (job) => {
         clock += 1000;
-        await fakeEncoder().encode(job);
+        return fakeEncoder().encode(job);
       },
     };
     const now = () => new Date(clock);
@@ -223,6 +236,7 @@ describe("makeStreamCopies", () => {
     const trackId = await upload(workspaceId);
     const controller = new AbortController();
     const stopped: StreamEncoder = {
+      formats: ALL,
       encode: async ({ output }) => {
         await writeFile(output, "half");
         controller.abort();
@@ -255,5 +269,120 @@ describe("removeLeftoverEncodings", () => {
     expect((await readdir(workspaceDir)).sort()).toEqual(
       [path.basename(fresh), path.basename(upload)].sort(),
     );
+  });
+
+  const levels: Waveform = {
+    peaks: Array.from({ length: audioLimits.peaks }, () => 0.5),
+    durationMs: 1000,
+  };
+  /** Stands in for audiowmark and LAME: gives the waveform it drew as well. */
+  const drawingEncoder = (drawn: Waveform, seen: string[] = []): StreamEncoder => ({
+    formats: ALL,
+    encode: async (job) => {
+      await fakeEncoder(seen).encode(job);
+      return drawn;
+    },
+  });
+  const master = noiseWav(1);
+
+  it.each([
+    ["flac", flacFrom(master), "audio/flac"],
+    ["aiff", aiffFrom(master), "audio/aiff"],
+  ])(
+    "makes a copy of a %s, with the waveform its browser did not send",
+    async (kind, bytes, type) => {
+      const workspaceId = await createWorkspace();
+      const trackId = await upload(workspaceId, bytes, `night.${kind}`);
+      const before = (await getTrackAudio(workspaceId, trackId))!;
+      expect(before.contentType).toBe(type);
+      expect(before.storageKey.endsWith(`.${kind}`)).toBe(true);
+      expect(before.peaks).toBeNull();
+
+      expect(await makeStreamCopies({ encoder: drawingEncoder(levels) })).toEqual({
+        made: 1,
+        failed: 0,
+      });
+      const after = (await getTrackAudio(workspaceId, trackId))!;
+      expect(after.streamKey).not.toBeNull();
+      expect(after).toMatchObject(levels);
+      // Only the upload counts, never the copy.
+      expect(await workspaceUploadBytes(workspaceId)).toBe(bytes.length);
+      expect(await removeTrackAudio(workspaceId, trackId)).toBe(true);
+      expect(await filesOf(workspaceId)).toEqual([]);
+    },
+  );
+
+  it("keeps the waveform the browser sent, and never saves a broken one", async () => {
+    const workspaceId = await createWorkspace();
+    const [drawn, undrawn] = [
+      await upload(workspaceId, flacFrom(master), "a.flac"),
+      await upload(workspaceId, flacFrom(master), "b.flac"),
+    ];
+    const sent = { peaks: levels.peaks.map(() => 0.25), durationMs: 990 };
+    const { id } = (await getTrackAudio(workspaceId, drawn))!;
+    await saveWaveform(workspaceId, drawn, id, sent);
+    await makeStreamCopies({
+      encoder: drawingEncoder({ ...levels, peaks: levels.peaks.map(() => Number.NaN) }),
+    });
+    expect(await getTrackAudio(workspaceId, drawn)).toMatchObject(sent);
+    const other = await getTrackAudio(workspaceId, undrawn);
+    expect(other).toMatchObject({ peaks: null, durationMs: null });
+    expect(other?.streamKey).not.toBeNull();
+  });
+
+  it("makes the copy of an AIFF first: nobody can hear it before", async () => {
+    const workspaceId = await createWorkspace();
+    await upload(workspaceId);
+    const aiff = await upload(workspaceId, aiffFrom(master), "night.aiff");
+    const seen: string[] = [];
+    await makeStreamCopies({ encoder: fakeEncoder(seen) });
+    const stored = await getTrackAudio(workspaceId, aiff);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]?.endsWith(stored?.storageKey ?? "?")).toBe(true);
+  });
+
+  it("never streams an AIFF itself, before its copy, after a failure, or without the copy", async () => {
+    const workspaceId = await createWorkspace();
+    const trackId = await upload(workspaceId, aiffFrom(master), "night.aiff");
+    const stored = async () => (await getTrackAudio(workspaceId, trackId))!;
+    for (const wanted of [true, false]) {
+      expect((await streamResponse(await stored(), null, wanted)).status).toBe(404);
+    }
+    expect(await makeStreamCopies({ encoder: failingEncoder })).toEqual({ made: 0, failed: 1 });
+    expect(playbackOf(await stored())).toBe("failed");
+    expect((await streamResponse(await stored(), null, true)).status).toBe(404);
+    expect(await filesOf(workspaceId)).toHaveLength(1);
+
+    await clearStreamCopyFailures();
+    await makeStreamCopies({ encoder: fakeEncoder() });
+    const copied = await stored();
+    for (const wanted of [true, false]) {
+      const response = await streamResponse(copied, null, wanted);
+      expect(response.headers.get("content-type")).toBe("audio/mpeg");
+      await response.body?.cancel();
+    }
+    await rm(path.join(uploadsDir, copied.streamKey!));
+    expect((await streamResponse(copied, null, true)).status).toBe(404);
+  });
+
+  it("tells the artist where the server has no programs to unpack a file", async () => {
+    const workspaceId = await createWorkspace();
+    const wav = await upload(workspaceId);
+    const aiff = await upload(workspaceId, aiffFrom(master), "night.aiff");
+    const flac = await upload(workspaceId, flacFrom(master), "night.flac");
+    expect(await makeStreamCopies({ encoder: null })).toEqual({ made: 0, failed: 2 });
+    const stateOf = async (trackId: string) => {
+      const audio = (await getTrackAudio(workspaceId, trackId))!;
+      return [audio.streamFailed, playbackOf(audio)];
+    };
+    expect(await stateOf(wav)).toEqual([false, "ready"]);
+    expect(await stateOf(aiff)).toEqual([true, "failed"]);
+    // The FLAC itself is streamed meanwhile.
+    expect(await stateOf(flac)).toEqual([true, "ready"]);
+    // LAME alone still serves the WAV.
+    expect(await makeStreamCopies({ encoder: { ...fakeEncoder(), formats: ["wav"] } })).toEqual({
+      made: 1,
+      failed: 0,
+    });
   });
 });

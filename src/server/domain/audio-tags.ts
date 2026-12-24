@@ -1,3 +1,4 @@
+import type { AudioFormat } from "./audio";
 import type { ByteRange } from "./listening/http";
 
 /*
@@ -266,7 +267,7 @@ export function sliceParts(parts: readonly FilePart[], range: ByteRange): FilePa
 /** A safe download name: "Artist - Title (Version).ext". */
 export function downloadFileName(
   track: { artist: string | null; title: string; version: string | null },
-  extension: "wav" | "mp3",
+  extension: AudioFormat,
 ): string {
   const title = track.version ? `${track.title} (${track.version})` : track.title;
   const name = track.artist ? `${track.artist} - ${title}` : title;

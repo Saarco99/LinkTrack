@@ -6,6 +6,7 @@ import { verifyDownload, verifyListenSession } from "@/server/crypto/listening";
 import { markedFileName } from "@/server/domain/leaks/marking";
 import { attachmentDisposition, singleByteRange } from "@/server/domain/listening/http";
 import { mayStream } from "@/server/domain/listening/access";
+import { wantsStreamLink } from "@/server/domain/stream-copy";
 import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
   getDownloadTrackDetails,
@@ -182,6 +183,7 @@ export async function streamAudio(
 /**
  * One track's sound, once the caller checked that the visitor may hear it:
  * the uploaded file, or the Dropbox file relayed so its link never leaves.
+ * While an upload cannot be played, the Dropbox file stands in for it.
  */
 export async function streamTrackAudio(
   workspaceId: string,
@@ -190,16 +192,17 @@ export async function streamTrackAudio(
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
   const upload = await getTrackStreamFile(workspaceId, trackId);
-  if (upload) {
+  const linked =
+    !upload || wantsStreamLink(upload, input.copyWanted ?? false)
+      ? await getStreamAsset(workspaceId, trackId)
+      : null;
+  if (upload && linked?.kind !== "dropbox") {
     return counted(
       workspaceId,
       await streamResponse(upload, input.range, input.copyWanted ?? false),
     );
   }
-  return counted(
-    workspaceId,
-    await relayAsset(await getStreamAsset(workspaceId, trackId), input, () => "inline", fetchImpl),
-  );
+  return counted(workspaceId, await relayAsset(linked, input, () => "inline", fetchImpl));
 }
 
 /**

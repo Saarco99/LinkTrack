@@ -5,6 +5,7 @@ import { mkdir, open, rename, rm, stat, type FileHandle } from "node:fs/promises
 import path from "node:path";
 import { Readable } from "node:stream";
 import { env } from "@/lib/env";
+import type { AudioFormat } from "@/server/domain/audio";
 import type { ByteRange } from "@/server/domain/listening/http";
 
 /*
@@ -16,11 +17,11 @@ import type { ByteRange } from "@/server/domain/listening/http";
  */
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const STORAGE_KEY = new RegExp(`^${UUID}/${UUID}\\.(wav|mp3|webp|jpg|png)$`);
+const STORAGE_KEY = new RegExp(`^${UUID}/${UUID}\\.(wav|mp3|flac|aiff|webp|jpg|png)$`);
 /** Enough for every format check in domain/audio and domain/artist-picture. */
 const HEAD_BYTES = 12;
 
-export type UploadExtension = "wav" | "mp3" | "webp" | "jpg" | "png";
+export type UploadExtension = AudioFormat | "webp" | "jpg" | "png";
 
 export function newStorageKey(workspaceId: string, extension: UploadExtension): string {
   return `${workspaceId}/${randomUUID()}.${extension}`;

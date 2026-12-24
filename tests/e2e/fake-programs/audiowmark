@@ -43,7 +43,9 @@ if (args[0] === "add" && option("--strength") === "0") {
   process.stdout.write(silence());
 } else if (args[0] === "add") {
   const [input, output, mark] = args.slice(-3);
-  const sound = soundOf(input);
+  const file = soundOf(input);
+  // Like the real program, it writes a WAV whatever it was given.
+  const sound = file.subarray(0, 4).toString() === "RIFF" ? file : Buffer.concat([silence(), file]);
   sound.write(`{{${keyStart()}:${mark}}}`, OFFSET);
   if (output === "-") process.stdout.write(sound);
   else writeFileSync(output, sound);

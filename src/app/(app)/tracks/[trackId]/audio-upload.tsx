@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useTransition, type DragEvent } from "react";
+import { PreparingRefresh } from "@/components/audio/preparing-refresh";
 import { waveformOf } from "@/components/audio/waveform-of";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { HoldButton } from "@/components/hold-button";
@@ -11,8 +12,8 @@ import { Button } from "@/components/ui/button";
 import { UploadBar } from "@/components/uploads/upload-widget";
 import { uploads, useUploads } from "@/components/uploads/uploads";
 import { cn } from "@/lib/utils";
-import { isLegacyWaveform } from "@/server/domain/audio";
-import { trackAudioSrc } from "@/server/domain/stream-copy";
+import { AUDIO_ACCEPT, audioFormatOf, audioLimits, isLegacyWaveform } from "@/server/domain/audio";
+import { playbackOf, trackAudioSrc } from "@/server/domain/stream-copy";
 import {
   canRetry,
   isRunning,
@@ -22,8 +23,6 @@ import {
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import type { StorageUsage } from "@/server/services/track-audio";
 import { removeTrackAudioAction, saveWaveformAction } from "../actions";
-
-const ACCEPT = ".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg";
 
 const MB = 1024 * 1024;
 
@@ -35,6 +34,21 @@ function sizeLabel(bytes: number): { amount: string; unit: "MB" | "GB" } {
   return { amount: String(Math.ceil(bytes / MB)), unit: "MB" };
 }
 
+/** The worker still has to unpack this file: for a copy to play, or for its waveform. */
+function waitsForWorker(audio: TrackAudioView): boolean {
+  const format = audioFormatOf(audio.contentType);
+  return (
+    (format === "flac" || format === "aiff") &&
+    audio.streamSizeBytes === null &&
+    !audio.streamFailed &&
+    (audio.peaks === null || format === "aiff")
+  );
+}
+
+/** A FLAC only grows when it is unpacked, so this one is past what `waveformOf` takes. */
+const tooLargeToDraw = (audio: TrackAudioView) =>
+  audioFormatOf(audio.contentType) === "flac" && audio.sizeBytes > audioLimits.maxBrowserSoundBytes;
+
 export function AudioUpload({
   trackId,
   trackTitle,
@@ -42,6 +56,8 @@ export function AudioUpload({
   audio,
   highlight,
   storage,
+  downloads,
+  hasStreamLink,
 }: {
   trackId: string;
   trackTitle: string;
@@ -49,6 +65,10 @@ export function AudioUpload({
   audio: TrackAudioView | null;
   highlight: { seconds: number; label: string } | null;
   storage: StorageUsage;
+  /** How a FLAC or AIFF leaves; null when people download another file, from a link. */
+  downloads: "wav" | "original" | null;
+  /** The track has a link that listeners hear while the file cannot be played. */
+  hasStreamLink: boolean;
 }) {
   const t = useTranslations("tracks.audio");
   const router = useRouter();
@@ -92,6 +112,9 @@ export function AudioUpload({
     // A running upload is about to save its own waveform.
     if (!audio || uploading || redrawn.current === audio.id) return;
     if (audio.peaks !== null && !isLegacyWaveform(audio.peaks)) return;
+    // What the browser could not draw as it was uploaded, the worker does; and
+    // a file too large to unpack here need not come all the way back for that.
+    if (waitsForWorker(audio) || tooLargeToDraw(audio)) return;
     redrawn.current = audio.id;
     const controller = new AbortController();
     let finished = false;
@@ -120,23 +143,39 @@ export function AudioUpload({
   }, [audio, trackId, router, uploading]);
 
   const busy = uploading || removing;
+  const playback = audio ? playbackOf(audio) : null;
+  const format = audio ? audioFormatOf(audio.contentType) : null;
+  const packed = format === "flac" || format === "aiff";
 
   return (
     <div className="flex flex-col gap-4">
       {audio ? (
         <div className="flex flex-col gap-3 pixel-box border p-4">
-          <WaveformPlayer
-            // A new file is a new player, with its own position and length.
-            key={audio.id}
-            trackId={trackId}
-            artworkUrl={artworkUrl}
-            src={trackAudioSrc(trackId, audio)}
-            title={trackTitle}
-            peaks={audio.peaks}
-            durationMs={audio.durationMs}
-            highlightSeconds={highlight?.seconds ?? null}
-            highlightLabel={highlight?.label}
-          />
+          <PreparingRefresh active={waitsForWorker(audio)} />
+          {playback === "ready" ? (
+            <WaveformPlayer
+              // A new file is a new player, with its own position and length.
+              key={audio.id}
+              trackId={trackId}
+              artworkUrl={artworkUrl}
+              src={trackAudioSrc(trackId, audio)}
+              title={trackTitle}
+              peaks={audio.peaks}
+              durationMs={audio.durationMs}
+              highlightSeconds={highlight?.seconds ?? null}
+              highlightLabel={highlight?.label}
+            />
+          ) : (
+            <p
+              role={playback === "failed" ? "alert" : "status"}
+              className={playback === "failed" ? "text-sm text-destructive" : "text-sm"}
+            >
+              {t(playback === "failed" ? "copyFailed" : "preparing")}
+            </p>
+          )}
+          {playback !== "ready" && hasStreamLink ? (
+            <p className="text-sm text-muted-foreground">{t("linkMeanwhile")}</p>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span className="min-w-0 truncate" dir="auto">
               {t("fileInfo", {
@@ -176,9 +215,19 @@ export function AudioUpload({
           </p>
           {audio.streamSizeBytes === null ? null : (
             <p className="text-sm text-muted-foreground">
-              {t("streamCopy", { size: (audio.streamSizeBytes / MB).toFixed(1) })}
+              {t(packed ? "streamCopyOnly" : "streamCopy", {
+                size: (audio.streamSizeBytes / MB).toFixed(1),
+              })}
             </p>
           )}
+          {format === "flac" && audio.streamFailed ? (
+            <p className="text-sm text-muted-foreground">{t("copyFailedFlac")}</p>
+          ) : null}
+          {packed && downloads ? (
+            <p className="text-sm text-muted-foreground">
+              {t(downloads === "wav" ? "downloadsAsWav" : "downloadsOriginal")}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -203,7 +252,7 @@ export function AudioUpload({
           ref={input}
           id={inputId}
           type="file"
-          accept={ACCEPT}
+          accept={AUDIO_ACCEPT}
           disabled={busy}
           className="sr-only"
           onChange={(event) => {

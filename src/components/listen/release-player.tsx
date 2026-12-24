@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { PreparingRefresh } from "@/components/audio/preparing-refresh";
 import { PixelIcon } from "@/components/pixel/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -10,6 +11,7 @@ import { ReleaseTracker } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
 import { TrackPlayer, useBeacons, type Player, type PlayerControls } from "./listening-player";
 import { OutNowLinks, type OutNowButton } from "./out-now";
+import { keptPlayer } from "./use-opened-player";
 import { WillPlay, type WillPlayState } from "./will-play";
 
 export interface ReleasePlayerTrack {
@@ -28,6 +30,8 @@ export interface ReleasePlayerTrack {
   willPlay: "yes" | "maybe" | "no" | null;
   /** Downloads are on, unlocked, and this track has a file. */
   canDownload: boolean;
+  /** What the person gets, such as "WAV"; null when it is not known. */
+  downloadFormat: string | null;
   /**
    * The public links of a track that is out (release day), shown instead of
    * its player, answer and download; empty for a track that is not out.
@@ -63,12 +67,27 @@ export function ReleasePlayer({
   const visit = useListenVisit();
   const tracker = useBeacons(basePath, () => new ReleaseTracker(visit));
   // Sending feedback renders the page again with a new visit in the audio
-  // addresses. The players keep theirs, so the music does not start over.
-  const [players] = useState(() => new Map(tracks.map((track) => [track.id, track.player])));
-  const playerOf = (track: ReleasePlayerTrack) => players.get(track.id) ?? track.player;
+  // addresses. The players keep theirs, so the music does not start over; only
+  // a track that had nothing to play yet takes the player that came since.
+  const [players, setPlayers] = useState(
+    () => new Map(tracks.map((track) => [track.id, track.player])),
+  );
   const [currentId, setCurrentId] = useState(
     () => (tracks.find((track) => isPlayable(track.player)) ?? tracks[0])?.id,
   );
+  const settled = tracks.filter(
+    (track) => players.get(track.id)?.kind === "preparing" && track.player.kind !== "preparing",
+  );
+  if (settled.length > 0) {
+    const next = new Map(players);
+    for (const track of settled) next.set(track.id, track.player);
+    setPlayers(next);
+    const firstPlayable = settled.find((track) => isPlayable(track.player));
+    const current = currentId === undefined ? undefined : next.get(currentId);
+    if (firstPlayable && !(current && isPlayable(current))) setCurrentId(firstPlayable.id);
+  }
+  const playerOf = (track: ReleasePlayerTrack) =>
+    keptPlayer(players.get(track.id) ?? track.player, track.player);
   const [isPlaying, setIsPlaying] = useState(false);
   // Goes up each time a track is started from the list or by the one before it.
   const [starts, setStarts] = useState(0);
@@ -111,6 +130,7 @@ export function ReleasePlayer({
 
   return (
     <div className="flex flex-col gap-5">
+      <PreparingRefresh active={tracks.some((track) => playerOf(track).kind === "preparing")} />
       {anyPlayable ? (
         <div className="flex flex-col gap-3">
           <p className="font-pixel text-lg" aria-live="polite">
@@ -173,6 +193,9 @@ export function ReleasePlayer({
                   {playerOf(track).kind === "none" && track.storeLinks.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t("noAudio")}</p>
                   ) : null}
+                  {playerOf(track).kind === "preparing" ? (
+                    <p className="text-sm text-muted-foreground">{playerT("preparing")}</p>
+                  ) : null}
                 </div>
                 {track.length ? (
                   <span className="shrink-0 font-pixel text-sm text-muted-foreground tabular-nums">
@@ -191,13 +214,20 @@ export function ReleasePlayer({
                     track={{ id: track.id, name: track.name }}
                   />
                   {track.canDownload ? (
-                    <a
-                      href={`${basePath}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
-                      aria-label={t("download", { track: track.name })}
-                      className={buttonVariants({ variant: "outline" })}
-                    >
-                      {t("downloadShort")}
-                    </a>
+                    <div className="flex items-center gap-3">
+                      {track.downloadFormat ? (
+                        <span className="text-xs text-muted-foreground">
+                          {t("downloadFormat", { format: track.downloadFormat })}
+                        </span>
+                      ) : null}
+                      <a
+                        href={`${basePath}/download?${new URLSearchParams({ track: track.id, s: visit })}`}
+                        aria-label={t("download", { track: track.name })}
+                        className={buttonVariants({ variant: "outline" })}
+                      >
+                        {t("downloadShort")}
+                      </a>
+                    </div>
                   ) : null}
                 </div>
               )}

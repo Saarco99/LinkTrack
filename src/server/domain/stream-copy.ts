@@ -2,8 +2,36 @@ import { AUDIO_CONTENT_TYPES } from "./audio";
 
 /*
  * Listening pages and the artist's players stream a lighter MP3 copy of an
- * uploaded WAV, made in the background. Downloads always give the original.
+ * uploaded WAV, FLAC or AIFF, made in the background. Downloads never do.
  */
+
+/**
+ * Only some browsers play AIFF, so nobody is ever sent one: it is heard once
+ * its copy is there. The others play everywhere, copy or not.
+ */
+const needsCopy = (contentType: string) => contentType === AUDIO_CONTENT_TYPES.aiff;
+
+export type Playback = "ready" | "preparing" | "failed";
+
+/** Whether an upload itself can be played yet. */
+export function playbackOf(audio: {
+  contentType: string;
+  streamSizeBytes: number | null;
+  streamFailed: boolean;
+}): Playback {
+  if (audio.streamSizeBytes !== null || !needsCopy(audio.contentType)) return "ready";
+  return audio.streamFailed ? "failed" : "preparing";
+}
+
+/**
+ * Whether a request is for the track's stream link instead of its upload:
+ * there is no copy to play, or the page was made before there was one. Such a
+ * page keeps the link, since another file halfway would break the sound.
+ */
+export const wantsStreamLink = (
+  audio: { contentType: string; streamKey: string | null },
+  copyWanted: boolean,
+) => needsCopy(audio.contentType) && (audio.streamKey === null || !copyWanted);
 
 export interface StreamFile {
   storageKey: string;
@@ -13,16 +41,20 @@ export interface StreamFile {
 /**
  * The files to stream, best first. The page asks for the copy only when it
  * had one as it was made: a player that started on the original keeps asking
- * for ranges of the original, even once a copy exists.
+ * for ranges of the original, even once a copy exists. Nothing at all for a
+ * file that people cannot play before its copy is there.
  */
 export function streamSources(
   audio: StreamFile & { streamKey: string | null },
   copyWanted: boolean,
 ): StreamFile[] {
   const original = { storageKey: audio.storageKey, contentType: audio.contentType };
-  return audio.streamKey === null || !copyWanted
-    ? [original]
-    : [{ storageKey: audio.streamKey, contentType: AUDIO_CONTENT_TYPES.mp3 }, original];
+  const copy =
+    audio.streamKey === null
+      ? []
+      : [{ storageKey: audio.streamKey, contentType: AUDIO_CONTENT_TYPES.mp3 }];
+  if (needsCopy(audio.contentType)) return copy;
+  return copyWanted ? [...copy, original] : [original];
 }
 
 export const STREAM_COPY_PARAM = "copy";

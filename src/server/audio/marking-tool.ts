@@ -1,8 +1,12 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AudioFormat } from "@/server/domain/audio";
-import { marksFrom, SHORT_MARK_BITS, shortMarksFrom } from "@/server/domain/leaks/marking";
+import {
+  marksFrom,
+  SHORT_MARK_BITS,
+  shortMarksFrom,
+  type MarkedFormat,
+} from "@/server/domain/leaks/marking";
 import {
   findProgram,
   ProgramError,
@@ -34,7 +38,7 @@ export interface MarkingTool {
   add(job: {
     input: string;
     output: string;
-    format: AudioFormat;
+    format: MarkedFormat;
     key: string;
     mark: string;
   }): Promise<void>;
@@ -80,6 +84,15 @@ export const MARK_STRENGTH = 6;
 const SHORT = ["--short", String(SHORT_MARK_BITS)];
 /** The least audiowmark accepts. It reads long files in parts this long, which bounds its memory. */
 const CHUNK_MINUTES = "10";
+
+/**
+ * At strength 0 nothing is added, which makes audiowmark a decoder for all it
+ * reads: every sample of WAV, FLAC and AIFF files came out equal.
+ */
+export const decodeStep = (audiowmark: string, input: string): Step => ({
+  command: audiowmark,
+  args: ["add", "--quiet", "--strength", "0", "--test-no-limiter", input, "-", "0"],
+});
 
 const markingError = (error: unknown) =>
   error instanceof ProgramError ? new MarkingError(error.reason) : error;
@@ -201,16 +214,8 @@ export function createMarkingTool(
 
     findShort: ({ input, key }) => get({ input, key, args: SHORT }, shortMarksFrom),
 
-    // At strength 0 nothing is added, which makes audiowmark a decoder for all
-    // it reads: every sample of a 16 and a 24-bit file came out equal.
     decode: (input) =>
-      readMarking(
-        {
-          command: options.audiowmark,
-          args: ["add", "--quiet", "--strength", "0", "--test-no-limiter", input, "-", "0"],
-        },
-        options.timeoutMs ?? FIND_TIMEOUT_MS,
-      ),
+      readMarking(decodeStep(options.audiowmark, input), options.timeoutMs ?? FIND_TIMEOUT_MS),
 
     encodeMp3: ({ input, output, kbits }) =>
       typeof input === "string"

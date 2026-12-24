@@ -46,7 +46,7 @@
   </tr>
   <tr>
     <td align="right"><sub><strong>AUDIO FROM</strong></sub></td>
-    <td><img src="https://img.shields.io/badge/WAV%20and%20MP3%20uploads-140b04?style=for-the-badge" alt="WAV and MP3 uploads"> <img src="https://img.shields.io/badge/Dropbox-140b04?style=for-the-badge&logo=dropbox&logoColor=f47a22" alt="Dropbox"> <img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"></td>
+    <td><img src="https://img.shields.io/badge/WAV%2C%20MP3%2C%20FLAC%20and%20AIFF%20uploads-140b04?style=for-the-badge" alt="WAV, MP3, FLAC and AIFF uploads"> <img src="https://img.shields.io/badge/Dropbox-140b04?style=for-the-badge&logo=dropbox&logoColor=f47a22" alt="Dropbox"> <img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"></td>
   </tr>
   <tr>
     <td align="right"><sub><strong>SIGN IN WITH</strong></sub></td>
@@ -84,7 +84,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 ## How it works
 
-1. **Add your track:** upload a WAV or MP3, or paste a private SoundCloud or Dropbox link (EPs and albums of 2 to 20 tracks too).
+1. **Add your track:** upload a WAV, MP3, FLAC or AIFF, or paste a private SoundCloud or Dropbox link (EPs and albums of 2 to 20 tracks too).
 2. **Pick your people:** import a CSV, group contacts in lists, choose a channel per person.
 3. **Write once:** names filled in for you, or a personal message each, with a live preview.
 4. **Approve and send:** email goes out paced and within a daily limit; the rest waits in a send-by-hand list.
@@ -120,9 +120,9 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 - **A page per recipient:** waveform player, feedback and a "Will you play it?" question.
 - **Link controls:** expiry, revoking, play limits, and optional feedback before download.
-- **Downloads:** off by default and tagged for DJ software. WAV and MP3 downloads carry each person's own hidden mark.
+- **Downloads:** off by default and tagged for DJ software. WAV and MP3 downloads carry each person's own hidden mark; FLAC and AIFF uploads are downloaded as WAV.
 - **Find the leak:** drop a leaked file in to see whose copy it was (it names the copy, not the person).
-- **Lighter streaming:** WAV uploads stream as a 320 kbit/s MP3; downloads stay the original.
+- **Lighter streaming:** WAV, FLAC and AIFF uploads stream as a 320 kbit/s MP3; downloads keep the full quality.
 - **EP and album promos:** one link, results for every track.
 - **Artist catalog (Pro and Max):** one private page per person with more of your music.
 - **Your own look (Pro and Max):** your colours and logo, with a live preview. Everyone can try it.

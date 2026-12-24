@@ -520,7 +520,7 @@ home page shows no video. Backups include it, like every upload.
 
 ### Marked downloads and finding a leak
 
-Each WAV or MP3 that someone downloads from a listening page carries an
+Each track that someone downloads from a listening page carries an
 inaudible mark of its own, and **Tracks → Find the leak** shows whose copy a
 leaked file was. There is nothing to set up: the programs it needs are built
 into the web image, which marks downloads, and the worker image, which looks

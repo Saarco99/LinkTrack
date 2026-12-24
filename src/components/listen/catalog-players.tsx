@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
+import { PreparingRefresh } from "@/components/audio/preparing-refresh";
 import { CatalogTrackRow, type CatalogTrackFace } from "./catalog-track-row";
 import { ReleaseTracker } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
@@ -9,6 +10,7 @@ import { TrackPlayer, useBeacons, type PlayerControls } from "./listening-player
 import { OnePlaying } from "./one-playing";
 import { OutNowLinks } from "./out-now";
 import type { ReleasePlayerTrack } from "./release-player";
+import { useOpenedPlayer } from "./use-opened-player";
 import type { WillPlayState } from "./will-play";
 
 /** A catalog track: its row, plus the release player's sound and store links. */
@@ -48,6 +50,7 @@ export function CatalogPlayers({
 
   return (
     <ol aria-label={t("trackList")} className="flex flex-col divide-y divide-border border-t">
+      <PreparingRefresh active={tracks.some((track) => track.player.kind === "preparing")} />
       {tracks.map((track, index) => (
         <CatalogTrack
           key={track.id}
@@ -86,6 +89,7 @@ function CatalogTrack({
 }) {
   const visit = useListenVisit();
   const { id } = track;
+  const player = useOpenedPlayer(track.player);
   const controls = useCallback(
     (handle: PlayerControls | null) => players.set(id, handle),
     [players, id],
@@ -98,7 +102,7 @@ function CatalogTrack({
       artistName={artistName}
       player={
         <TrackPlayer
-          player={track.player}
+          player={player}
           tracker={tracker.track(id)}
           trackName={track.name}
           highlight={track.highlight}
