@@ -24,12 +24,14 @@ export function playbackOf(audio: {
 }
 
 /**
- * Whether a request is for the track's stream link instead of its upload: the
- * page was made while the upload had no copy to play. It keeps the link even
- * once the copy is there, since another file halfway would break the sound.
+ * Whether a request is for the track's stream link instead of its upload:
+ * there is no copy to play, or the page was made before there was one. Such a
+ * page keeps the link, since another file halfway would break the sound.
  */
-export const wantsStreamLink = (audio: { contentType: string }, copyWanted: boolean) =>
-  needsCopy(audio.contentType) && !copyWanted;
+export const wantsStreamLink = (
+  audio: { contentType: string; streamKey: string | null },
+  copyWanted: boolean,
+) => needsCopy(audio.contentType) && (audio.streamKey === null || !copyWanted);
 
 export interface StreamFile {
   storageKey: string;
