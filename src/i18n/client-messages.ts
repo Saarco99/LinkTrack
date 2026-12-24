@@ -1,0 +1,130 @@
+import type { AbstractIntlMessages } from "next-intl";
+
+/**
+ * The messages each area sends to the browser: only what its client
+ * components read. Server Components read the full catalog on the server and
+ * need no entry here. A path covers everything below it.
+ *
+ * client-messages.test.ts follows the imports of every page, and fails when a
+ * client component needs a path that is missing, or a path is not needed.
+ */
+export const CLIENT_MESSAGES = {
+  /** Recipients' listening pages, `/l/[token]`. */
+  listen: [
+    "forms.errors",
+    "listen.feedback",
+    "listen.outNow",
+    "listen.player",
+    "listen.release",
+    "listen.soundcloud",
+    "listen.willPlay",
+    "optOut",
+    "player",
+  ],
+  /** Recipients' catalogs, `/c/[token]`. */
+  catalog: [
+    "catalog.page",
+    "listen.outNow",
+    "listen.player",
+    "listen.release",
+    "listen.willPlay",
+    "optOut",
+    "player",
+  ],
+  /** Signing in and up. */
+  auth: ["auth"],
+  /** Everything behind the sign-in. */
+  app: [
+    "addToHome",
+    "admin.health.alerts",
+    "admin.legal",
+    "admin.payments",
+    "admin.plan",
+    "admin.plans",
+    "admin.tabs",
+    "admin.tickets",
+    "admin.user",
+    "appearance",
+    "auth.errors",
+    "auth.fields",
+    "auth.resetPassword",
+    "campaigns.fields",
+    "campaigns.leave",
+    "campaigns.message",
+    "campaigns.notice",
+    "campaigns.presets.form",
+    "campaigns.problems",
+    "campaigns.received",
+    "campaigns.recipients",
+    "campaigns.review",
+    "campaigns.runAgain",
+    "campaigns.settings",
+    "campaigns.steps",
+    "campaigns.tags",
+    "campaigns.templates",
+    "catalog",
+    "common.pages",
+    "contacts",
+    "deliverability",
+    "emailAccount",
+    "forms",
+    "heatMap",
+    "leaks",
+    "listen",
+    "look",
+    "nav",
+    "personalCopy",
+    "planSettings",
+    "plans",
+    "player",
+    "profile",
+    "queue",
+    "releases.form",
+    "sampleData",
+    "security",
+    "sent.channels",
+    "sent.tiles",
+    "soundcloud",
+    "tickets",
+    "tracks.assets",
+    "tracks.audio",
+    "tracks.form",
+    "tracks.import",
+    "tracks.releaseDay.form",
+    "tracks.reports",
+    "tracks.status",
+    "tracks.support",
+    "uploads",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+export type ClientMessageArea = keyof typeof CLIENT_MESSAGES;
+
+interface MessageTree {
+  [key: string]: unknown;
+}
+
+const isTree = (value: unknown): value is MessageTree =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The parts of a catalog at these paths, in the same shape. */
+export function pickMessages(messages: object, paths: readonly string[]): AbstractIntlMessages {
+  const picked: MessageTree = {};
+  for (const path of paths) {
+    const keys = path.split(".");
+    const last = keys.pop() ?? "";
+    let from: unknown = messages;
+    let into = picked;
+    for (const key of keys) {
+      from = isTree(from) ? from[key] : undefined;
+      const existing = into[key];
+      const next = isTree(existing) ? existing : {};
+      into[key] = next;
+      into = next;
+    }
+    const found = isTree(from) ? from[last] : undefined;
+    if (found === undefined) throw new Error(`no messages at "${path}"`);
+    into[last] = found;
+  }
+  return picked as AbstractIntlMessages;
+}

@@ -1,0 +1,185 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { CLIENT_MESSAGES, pickMessages, type ClientMessageArea } from "@/i18n/client-messages";
+import en from "@/i18n/messages/en.json";
+
+const SRC = fileURLToPath(new URL("..", import.meta.url));
+const APP = path.join(SRC, "app");
+
+/** The folder whose layout provides each area's messages. */
+const AREA_FOLDERS: Record<ClientMessageArea, string> = {
+  listen: "l/[token]",
+  catalog: "c/[token]",
+  auth: "(auth)",
+  app: "(app)",
+};
+const AREAS = Object.keys(AREA_FOLDERS) as ClientMessageArea[];
+
+const ROUTE_FILE =
+  /^(?:page|layout|template|default|loading|error|global-error|not-found|forbidden|unauthorized)\.tsx$/;
+const LEADING_COMMENTS = String.raw`^(?:\s|//.*|/\*[\s\S]*?\*/)*`;
+const USE_CLIENT = new RegExp(`${LEADING_COMMENTS}["']use client["']`);
+const USE_SERVER = new RegExp(`${LEADING_COMMENTS}["']use server["']`);
+// Static imports and re-exports, except type-only ones, and import().
+const IMPORT =
+  /^\s*(?:import|export)\s+(?!type\b)(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']/gm;
+
+const read = (file: string) => readFileSync(file, "utf8");
+
+function resolveImport(from: string, specifier: string): string | null {
+  const base = specifier.startsWith("@/")
+    ? path.join(SRC, specifier.slice(2))
+    : specifier.startsWith(".")
+      ? path.resolve(path.dirname(from), specifier)
+      : null;
+  if (base === null) return null;
+  const found = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].find(
+    (file) => existsSync(file) && statSync(file).isFile(),
+  );
+  // A specifier this cannot follow would hide the components behind it.
+  if (!found) throw new Error(`${from} imports ${specifier}, which was not found`);
+  return /\.tsx?$/.test(found) ? found : null;
+}
+
+/** Every module the browser runs for these route files: a client module and all it imports. */
+function clientModules(routeFiles: readonly string[]): Set<string> {
+  const client = new Set<string>();
+  const seen = new Set<string>();
+  const visit = (file: string, importedByClient: boolean) => {
+    const source = read(file);
+    // The browser only gets a reference to a Server Action.
+    if (USE_SERVER.test(source)) return;
+    const isClient = importedByClient || USE_CLIENT.test(source);
+    const key = `${isClient}:${file}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (isClient) client.add(file);
+    for (const match of source.matchAll(IMPORT)) {
+      const target = resolveImport(file, match[1] ?? match[2] ?? "");
+      if (target) visit(target, isClient);
+    }
+  };
+  for (const file of routeFiles) visit(file, false);
+  return client;
+}
+
+/**
+ * The message paths a client module reads. `useTranslations("a.b")` needs all
+ * of `a.b`. Without a namespace, every message key written in the module
+ * counts; a key with a `${part}` needs everything the part can name.
+ */
+function messagePaths(file: string): string[] {
+  const source = read(file);
+  if (/\buseMessages\(|\bcreateTranslator\(/.test(source)) {
+    throw new Error(`${file} reads messages in a way this test cannot follow`);
+  }
+  return [...source.matchAll(/\buseTranslations\(([^)]*)\)/g)].flatMap(([, argument = ""]) => {
+    if (argument.trim() === "") return fullKeys(file, source);
+    const namespace = /^\s*["']([\w.]+)["']\s*,?\s*$/.exec(argument)?.[1];
+    if (!namespace) throw new Error(`${file}: useTranslations(${argument}) is not a plain string`);
+    return [namespace];
+  });
+}
+
+function fullKeys(file: string, source: string): string[] {
+  const topLevel = Object.keys(en).join("|");
+  const keys = [...source.matchAll(new RegExp(`["'\`]((?:${topLevel})(?:\\.\\w+)+)`, "g"))];
+  if (keys.length === 0) throw new Error(`${file}: useTranslations() without a message key`);
+  return keys.map((match) => match[1] ?? "");
+}
+
+function routeFilesByArea(): Record<ClientMessageArea | "none", string[]> {
+  const files: Record<ClientMessageArea | "none", string[]> = {
+    listen: [],
+    catalog: [],
+    auth: [],
+    app: [],
+    none: [],
+  };
+  for (const entry of readdirSync(APP, { recursive: true, encoding: "utf8" })) {
+    if (!ROUTE_FILE.test(path.basename(entry))) continue;
+    const area = AREAS.find((name) => entry.startsWith(`${AREA_FOLDERS[name]}/`)) ?? "none";
+    files[area].push(path.join(APP, entry));
+  }
+  return files;
+}
+
+const covers = (listed: string, needed: string) =>
+  needed === listed || needed.startsWith(`${listed}.`);
+
+const routeFiles = routeFilesByArea();
+
+/** Each needed path with one module that needs it, for a readable failure. */
+function neededIn(area: ClientMessageArea | "none"): Map<string, string> {
+  const needed = new Map<string, string>();
+  for (const file of clientModules(routeFiles[area])) {
+    for (const name of messagePaths(file)) needed.set(name, path.relative(SRC, file));
+  }
+  return needed;
+}
+
+describe("client messages", () => {
+  it.each(AREAS)("gives the %s area every message its client components read", (area) => {
+    const missing = [...neededIn(area)].filter(
+      ([name]) => !CLIENT_MESSAGES[area].some((listed) => covers(listed, name)),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it.each(AREAS)("sends the %s area nothing its client components do not read", (area) => {
+    const needed = [...neededIn(area).keys()];
+    const listed: readonly string[] = CLIENT_MESSAGES[area];
+    expect(listed.filter((name) => !needed.some((need) => covers(name, need)))).toEqual([]);
+    // Nor the same path twice, on its own and inside a wider one.
+    expect(listed.filter((name) => listed.some((o) => o !== name && covers(o, name)))).toEqual([]);
+  });
+
+  it("needs no messages in the browser outside those areas", () => {
+    // These pages get none: the root layout's provider is empty.
+    expect([...neededIn("none")]).toEqual([]);
+  });
+
+  it.each(AREAS)("wraps the %s area's layout in its messages", (area) => {
+    const layout = read(path.join(APP, AREA_FOLDERS[area], "layout.tsx"));
+    expect(layout).toContain(`<ClientMessages area="${area}">`);
+  });
+
+  it("follows imports to the components it is about", () => {
+    const names = (area: ClientMessageArea) =>
+      [...clientModules(routeFiles[area])].map((file) => path.relative(SRC, file));
+    expect(names("listen")).toEqual(
+      expect.arrayContaining([
+        "components/listen/listening-player.tsx",
+        "components/listen/feedback-form.tsx",
+        // No "use client" of its own: a hook a client component imports.
+        "components/use-error-text.ts",
+      ]),
+    );
+    expect(names("app")).toContain("components/app-nav.tsx");
+    expect(names("listen")).not.toContain("components/app-nav.tsx");
+  });
+});
+
+describe("pickMessages", () => {
+  const messages = { a: { b: { c: "1", d: "2" }, e: "3" }, f: { g: "4" } };
+
+  it("keeps the shape and only the asked paths, siblings included", () => {
+    expect(pickMessages(messages, ["a.b.c", "a.e", "f"])).toEqual({
+      a: { b: { c: "1" }, e: "3" },
+      f: { g: "4" },
+    });
+  });
+
+  it("leaves the catalog itself unchanged", () => {
+    const copy = structuredClone(messages);
+    pickMessages(messages, ["f", "a.b", "a.e"]);
+    expect(messages).toEqual(copy);
+  });
+
+  it("refuses a path that is not in the catalog", () => {
+    expect(() => pickMessages(messages, ["a.x"])).toThrow('no messages at "a.x"');
+    expect(() => pickMessages(messages, ["x.y"])).toThrow();
+  });
+});

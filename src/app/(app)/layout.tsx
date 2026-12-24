@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
 import { PlayerProvider } from "@/components/audio/player-provider";
+import { ClientMessages } from "@/components/client-messages";
 import { showsAdminLink } from "@/server/auth/admin";
 import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
@@ -31,23 +32,25 @@ async function NavForMember() {
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <PlayerProvider>
-      <div className="flex flex-1 flex-col md:flex-row">
-        {/* The placeholder reads no URL: the static shell is prerendered without one. */}
-        <Suspense
-          fallback={
-            <div className="hidden w-60 shrink-0 border-e border-sidebar-border bg-sidebar md:block" />
-          }
-        >
-          <NavForMember />
-        </Suspense>
-        <main className="page-enter mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-[calc(7rem+var(--dock-space))] md:px-10 md:pt-10 md:pb-[calc(2.5rem+var(--dock-space))]">
-          <Suspense fallback={null}>
-            <SampleDataBanner />
+    <ClientMessages area="app">
+      <PlayerProvider>
+        <div className="flex flex-1 flex-col md:flex-row">
+          {/* The placeholder reads no URL: the static shell is prerendered without one. */}
+          <Suspense
+            fallback={
+              <div className="hidden w-60 shrink-0 border-e border-sidebar-border bg-sidebar md:block" />
+            }
+          >
+            <NavForMember />
           </Suspense>
-          {children}
-        </main>
-      </div>
-    </PlayerProvider>
+          <main className="page-enter mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-[calc(7rem+var(--dock-space))] md:px-10 md:pt-10 md:pb-[calc(2.5rem+var(--dock-space))]">
+            <Suspense fallback={null}>
+              <SampleDataBanner />
+            </Suspense>
+            {children}
+          </main>
+        </div>
+      </PlayerProvider>
+    </ClientMessages>
   );
 }
