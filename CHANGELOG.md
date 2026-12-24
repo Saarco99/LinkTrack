@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Pages ask the database less.** A signed-in page checked your session and workspace up to four times, and a listening page looked its link up five times. Each now happens once per page. Every action you take is still checked on its own, and a link you turn off still closes at once.
 
+### Fixed
+
+- **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added
