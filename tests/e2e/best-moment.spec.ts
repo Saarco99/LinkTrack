@@ -149,6 +149,22 @@ test("an upload without a saved length never jumps to its end", async ({ page, b
     // Not pressed: the button goes away once the file says how long it is.
     await visitor.reload();
     await expect(bestMoment(visitor)).toHaveCount(0);
+
+    // The same when the file is faster than the page's own code.
+    let runCode = () => {};
+    const lengthKnown = new Promise<void>((resolve) => (runCode = resolve));
+    await visitor.route(/\/_next\/static\/.*\.js/, async (route) => {
+      await lengthKnown;
+      await route.continue();
+    });
+    await visitor.reload({ waitUntil: "commit" });
+    await expect
+      .poll(() =>
+        visitor.evaluate(() => document.querySelector<HTMLAudioElement>("audio")?.readyState ?? 0),
+      )
+      .toBeGreaterThan(0);
+    runCode();
+    await expect(bestMoment(visitor)).toHaveCount(0);
   } finally {
     await listener.close();
   }
