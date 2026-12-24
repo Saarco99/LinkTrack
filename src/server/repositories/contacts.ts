@@ -546,7 +546,11 @@ export async function eraseContact(
         .where(
           and(
             eq(campaignRecipient.workspaceId, workspaceId),
-            eq(campaignRecipient.contactId, contactId),
+            or(
+              eq(campaignRecipient.contactId, contactId),
+              // Left behind by a merge, but about the same person.
+              eq(campaignRecipient.mergedContactId, contactId),
+            ),
           ),
         )
     ).map((row) => row.id);
@@ -554,7 +558,12 @@ export async function eraseContact(
     if (recipientIds.length > 0) {
       await tx
         .update(campaignRecipient)
-        .set({ contactId: null, displayNameSnapshot: null, updatedAt: new Date() })
+        .set({
+          contactId: null,
+          mergedContactId: null,
+          displayNameSnapshot: null,
+          updatedAt: new Date(),
+        })
         .where(
           and(
             eq(campaignRecipient.workspaceId, workspaceId),

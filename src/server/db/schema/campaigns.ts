@@ -162,6 +162,12 @@ export const campaignRecipient = pgTable(
     campaignId: uuid().notNull(),
     /** Set to null by contact erasure, in the same transaction (ADR-0003 §7). */
     contactId: uuid(),
+    /**
+     * Whose entry this still is after a merge unlinked it, because the kept
+     * contact was in the same campaign. Nothing is ever sent through it; it is
+     * how an opt-out from this entry's messages, or an erasure, finds the person.
+     */
+    mergedContactId: uuid(),
     channel: deliveryChannel().notNull(),
     /** Keeps the dashboard readable after erasure; cleared with it. */
     displayNameSnapshot: text(),
@@ -190,6 +196,11 @@ export const campaignRecipient = pgTable(
       columns: [table.workspaceId, table.contactId],
       foreignColumns: [contact.workspaceId, contact.id],
     }),
+    foreignKey({
+      name: "campaign_recipient_merged_contact_fk",
+      columns: [table.workspaceId, table.mergedContactId],
+      foreignColumns: [contact.workspaceId, contact.id],
+    }),
     index("campaign_recipient_workspace_id_campaign_id_idx").on(
       table.workspaceId,
       table.campaignId,
@@ -199,6 +210,9 @@ export const campaignRecipient = pgTable(
       table.followUpAt,
     ),
     index("campaign_recipient_contact_id_idx").on(table.contactId),
+    index("campaign_recipient_merged_contact_id_idx")
+      .on(table.mergedContactId)
+      .where(sql`${table.mergedContactId} is not null`),
   ],
 );
 
