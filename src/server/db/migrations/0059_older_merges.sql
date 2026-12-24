@@ -5,7 +5,7 @@
 -- exactly as many entries as are found for it, and the person it kept is in that
 -- campaign. Merges can overlap, and an entry then counts for the later one. So
 -- the count must be right for every merge in a row before it too, up to a pause
--- longer than a merge takes: then none was counted for the wrong one. Later
+-- far longer than a merge takes: then none was counted for the wrong one. Later
 -- merges of the person are followed. All others stay as they are.
 WITH RECURSIVE "merge" AS (
 	SELECT
@@ -42,7 +42,7 @@ WITH RECURSIVE "merge" AS (
 			SELECT count(*) FROM "entry" WHERE "entry"."merge_id" = "merge"."id"
 		)::text AS "is_off",
 		"began" - lag("began") OVER (PARTITION BY "workspace_id" ORDER BY "began")
-			> interval '30 seconds' AS "after_pause"
+			> interval '10 minutes' AS "after_pause"
 	FROM "merge"
 ), "in_a_row" AS (
 	SELECT *, count(*) FILTER (WHERE "after_pause")
@@ -58,7 +58,8 @@ WITH RECURSIVE "merge" AS (
 	FROM "entry"
 	JOIN "checked" ON "checked"."id" = "entry"."merge_id"
 	WHERE "off_so_far" = 0
-	UNION ALL
+	-- Not UNION ALL, which would follow a merge into oneself for ever.
+	UNION
 	SELECT "person"."id", "person"."workspace_id", "merge"."kept", "merge"."began"
 	FROM "person"
 	JOIN "merge" ON "merge"."workspace_id" = "person"."workspace_id"

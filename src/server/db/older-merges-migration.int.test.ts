@@ -157,8 +157,76 @@ describe("entries that merges left behind before 0055", () => {
   });
 });
 
+const sql = (text: string, values: unknown[]) => getPool().query(text, values);
+
+/** Moves a merge, with what it left behind, to this many minutes after noon. */
+async function moveTo(merge: { keepId: string; behind: string[] }, minutes: number) {
+  const at = `timestamptz '2026-12-01 12:00Z' + $2 * interval '1 minute'`;
+  await sql(
+    `update audit_log set created_at = ${at}
+     where action = 'contact.merged' and entity_id = $1`,
+    [merge.keepId, minutes],
+  );
+  await sql(
+    `update campaign_recipient set updated_at = ${at} + interval '1 second' where id = any($1)`,
+    [merge.behind, minutes],
+  );
+}
+
 describe("entries that nothing certain is known about stay as they are", () => {
-  const sql = (text: string, values: unknown[]) => getPool().query(text, values);
+  it.each([
+    { minutes: 9, trusted: false },
+    { minutes: 11, trusted: true },
+  ])("$minutes minutes after a merge whose count is off", async ({ minutes, trusted }) => {
+    const [off, next] = [await mergedInCampaigns(), await mergedInCampaigns()];
+    await moveTo(off, 0);
+    await moveTo(next, minutes);
+    await sql("delete from campaign_recipient where id = $1", off.behind);
+    await migrate();
+    expect(await ownerOf(next.behind[0])).toBe(trusted ? next.keepId : null);
+  });
+
+  it("when two merges began at the same moment and one entry is gone", async () => {
+    const [one, two] = [await mergedInCampaigns(), await mergedInCampaigns()];
+    await moveTo(one, 0);
+    await moveTo(two, 0);
+    await sql("delete from campaign_recipient where id = $1", two.behind);
+    await migrate();
+    expect(await ownerOf(one.behind[0])).toBeNull();
+  });
+
+  it("when a newer merge has said whose the entry is", async () => {
+    const { behind } = await mergedInCampaigns();
+    const ownerId = await person();
+    await sql("update campaign_recipient set merged_contact_id = $2 where id = $1", [
+      behind[0],
+      ownerId,
+    ]);
+    await migrate();
+    expect(await ownerOf(behind[0])).toBe(ownerId);
+  });
+
+  it("when the log says someone was merged into themselves", async () => {
+    const { keepId, behind } = await mergedInCampaigns();
+    await sql(
+      `update audit_log set meta = jsonb_set(meta, '{mergedContactId}', to_jsonb($1::text))
+       where action = 'contact.merged' and entity_id = $1`,
+      [keepId],
+    );
+    // Would follow that merge for ever if it were followed twice.
+    const client = await getPool().connect();
+    try {
+      await client.query("begin; set local statement_timeout = '3s'");
+      await client.query(migration);
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+    expect(await ownerOf(behind[0])).toBe(keepId);
+  });
 
   it("when the entry was changed after the merge", async () => {
     const { behind } = await mergedInCampaigns();
