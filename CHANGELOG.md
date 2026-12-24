@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+- **No "best moment" button past the end of the music.** When the file you uploaded was shorter than the best moment you typed, such as a radio edit, pressing the button ended the track at once. The button is now hidden there, on listening pages, releases, catalogs and in the app.
 
 ## [1.4.0] - 2026-12-23
 
