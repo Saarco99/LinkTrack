@@ -28,6 +28,7 @@ test("a new artist looks around with sample data, then removes it in one click",
   // Every square says where its number comes from.
   await page.getByRole("button", { name: "Edit squares" }).click();
   await page.getByLabel("Square 4").selectOption("Contacts");
+  await page.getByRole("button", { name: "Save squares" }).click();
   const contactsSquare = page.getByRole("main").getByRole("link", { name: /\d+\s*contacts/ });
   await expect(contactsSquare).toContainText("Sample");
   await expect(contactsSquare).toContainText("8");

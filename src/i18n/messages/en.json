@@ -1056,7 +1056,8 @@
       "to": "To (empty means until now)",
       "showDates": "Show these dates",
       "edit": "Edit squares",
-      "done": "Done",
+      "close": "Close",
+      "save": "Save squares",
       "editIntro": "Pick what each square shows. Tracks, Contacts and Waiting for approval always show the number right now. Only your view changes.",
       "square": "Square {number, number}",
       "names": {

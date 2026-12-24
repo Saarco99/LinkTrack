@@ -11,7 +11,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import { isNowSquare, type HomeSquareKey } from "@/server/domain/home-squares";
-import { localDateIn } from "@/server/domain/release-day";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import {
@@ -296,7 +295,7 @@ async function Squares({
   const day = (date: string) =>
     format.dateTime(new Date(`${date}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
   const since = choice.since
-    ? format.dateTime(choice.since, { dateStyle: "medium", timeZone })
+    ? format.dateTime(choice.since, { dateStyle: "medium", timeStyle: "short", timeZone })
     : null;
   const covers =
     period.kind === "since"
@@ -318,7 +317,6 @@ async function Squares({
         sinceLabel={since}
         from={choice.from}
         to={choice.to}
-        today={day(localDateIn(now, timeZone))}
       />
       <ul aria-labelledby="squares-heading" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {values.map(({ key, value }) => {

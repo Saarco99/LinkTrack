@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useId, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,8 +22,9 @@ import { saveHomePeriodAction, saveHomeSquaresAction, type HomeSquaresResult } f
 type Notice = "saved" | "restarted" | "failed" | "dates";
 
 /**
- * The dates and the choice of squares. Everything saves as it is picked:
- * there is nothing to lose, because only what Home shows changes.
+ * The dates and the choice of squares. The dates save as they are picked and
+ * follow what the server has; the squares are a draft until Save, because on
+ * some systems the arrow keys pick every option on the way to the wanted one.
  */
 export function SquareControls({
   squares: savedSquares,
@@ -30,51 +32,56 @@ export function SquareControls({
   sinceLabel,
   from: savedFrom,
   to: savedTo,
-  today,
 }: {
   squares: readonly HomeSquareKey[];
   period: HomePeriodKind;
-  /** The day of the last "Start from today"; null when it was never pressed. */
+  /** When "Start from today" was last pressed; null when it never was. */
   sinceLabel: string | null;
   from: string | null;
   to: string | null;
-  /** The artist's local date. */
-  today: string;
 }) {
   const t = useTranslations("dashboard.squares");
   const id = useId();
-  const [period, setPeriod] = useState(savedPeriod);
+  // Falls back to the saved period by itself when a save fails.
+  const [shownPeriod, showPeriod] = useOptimistic(savedPeriod);
+  /** "Your own dates" is picked, and counts once the dates are filled in. */
+  const [choosingDates, setChoosingDates] = useState(false);
   const [from, setFrom] = useState(savedFrom ?? "");
   const [to, setTo] = useState(savedTo ?? "");
-  const [squares, setSquares] = useState(savedSquares);
   const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(savedSquares);
+  /** The squares when a select got focus: swaps start from these, not from options passed by. */
+  const [beforePick, setBeforePick] = useState(savedSquares);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, startSaving] = useTransition();
+  const period = choosingDates ? "custom" : shownPeriod;
 
-  function save(action: () => Promise<HomeSquaresResult>, done: Notice, undo: () => void) {
-    setNotice(null);
-    startSaving(async () => {
-      const result = await action();
-      if (!result.ok) undo();
-      setNotice(result.ok ? done : "failed");
-    });
+  async function save(action: Promise<HomeSquaresResult>, done: Notice): Promise<boolean> {
+    let ok = false;
+    try {
+      ({ ok } = await action);
+    } catch (error) {
+      // A redirect to sign-in is not a failure; a lost connection is.
+      unstable_rethrow(error);
+    }
+    setNotice(ok ? done : "failed");
+    return ok;
   }
 
   function savePeriod(input: HomePeriodInput, done: Notice = "saved") {
-    const before = period;
-    setPeriod(input.kind === "restart" ? "since" : input.kind);
-    save(
-      () => saveHomePeriodAction(input),
-      done,
-      () => setPeriod(before),
-    );
+    setNotice(null);
+    if (input.kind !== "custom") setChoosingDates(false);
+    startSaving(async () => {
+      showPeriod(input.kind === "restart" ? "since" : input.kind);
+      const ok = await save(saveHomePeriodAction(input), done);
+      if (ok && input.kind === "custom") setChoosingDates(false);
+    });
   }
 
   function pickPeriod(kind: HomePeriodKind) {
     if (kind !== "custom") return savePeriod({ kind });
-    // Your own dates count once they are filled in.
     setNotice(null);
-    setPeriod(kind);
+    setChoosingDates(true);
   }
 
   function showDates() {
@@ -83,20 +90,25 @@ export function SquareControls({
     savePeriod(input.data);
   }
 
-  function saveSquares(next: readonly HomeSquareKey[], input: readonly HomeSquareKey[] | null) {
-    const before = squares;
-    setSquares(next);
-    save(
-      () => saveHomeSquaresAction(input),
-      "saved",
-      () => setSquares(before),
-    );
+  function toggleEditor() {
+    // Another tab or device may have changed them since the page opened.
+    if (!editing) setDraft(savedSquares);
+    setEditing(!editing);
+  }
+
+  function saveSquares(input: readonly HomeSquareKey[] | null) {
+    setNotice(null);
+    startSaving(async () => {
+      await save(saveHomeSquaresAction(input), "saved");
+    });
   }
 
   const kinds = HOME_PERIOD_KINDS.filter(
     (kind) => kind !== "since" || sinceLabel !== null || period === "since",
   );
   const failed = notice === "failed" || notice === "dates";
+  const wrongOrder = notice === "dates" && from !== "" && to !== "";
+  const fromIsWrong = wrongOrder || (notice === "dates" && from === "");
 
   return (
     <div className="flex flex-col gap-3">
@@ -110,7 +122,9 @@ export function SquareControls({
           {kinds.map((kind) => (
             <NativeSelectOption key={kind} value={kind}>
               {kind === "since"
-                ? t("periods.since", { date: sinceLabel ?? today })
+                ? sinceLabel === null
+                  ? t("restart")
+                  : t("periods.since", { date: sinceLabel })
                 : t(`periods.${kind}`)}
             </NativeSelectOption>
           ))}
@@ -128,9 +142,9 @@ export function SquareControls({
           className="sm:ms-auto"
           aria-expanded={editing}
           aria-controls={`${id}-editor`}
-          onClick={() => setEditing(!editing)}
+          onClick={toggleEditor}
         >
-          {editing ? t("done") : t("edit")}
+          {editing ? t("close") : t("edit")}
         </Button>
       </div>
 
@@ -143,8 +157,8 @@ export function SquareControls({
               type="date"
               value={from}
               max={to || undefined}
-              aria-invalid={notice === "dates"}
-              aria-describedby={notice === "dates" ? `${id}-notice` : undefined}
+              aria-invalid={fromIsWrong}
+              aria-describedby={fromIsWrong ? `${id}-notice` : undefined}
               onChange={(event) => setFrom(event.target.value)}
             />
           </div>
@@ -155,8 +169,8 @@ export function SquareControls({
               type="date"
               value={to}
               min={from || undefined}
-              aria-invalid={notice === "dates"}
-              aria-describedby={notice === "dates" ? `${id}-notice` : undefined}
+              aria-invalid={wrongOrder}
+              aria-describedby={wrongOrder ? `${id}-notice` : undefined}
               onChange={(event) => setTo(event.target.value)}
             />
           </div>
@@ -182,17 +196,17 @@ export function SquareControls({
       >
         <p className="text-sm text-muted-foreground">{t("editIntro")}</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {squares.map((square, index) => (
+          {draft.map((square, index) => (
             <div key={index} className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor={`${id}-square-${index}`}>{t("square", { number: index + 1 })}</Label>
               <NativeSelect
                 id={`${id}-square-${index}`}
                 className="w-full"
                 value={square}
-                onChange={(event) => {
-                  const next = withHomeSquare(squares, index, event.target.value as HomeSquareKey);
-                  saveSquares(next, next);
-                }}
+                onFocus={() => setBeforePick(draft)}
+                onChange={(event) =>
+                  setDraft(withHomeSquare(beforePick, index, event.target.value as HomeSquareKey))
+                }
               >
                 {HOME_SQUARE_KEYS.map((key) => (
                   <NativeSelectOption key={key} value={key}>
@@ -203,14 +217,21 @@ export function SquareControls({
             </div>
           ))}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          onClick={() => saveSquares(DEFAULT_HOME_SQUARES, null)}
-        >
-          {t("reset")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" pending={saving} onClick={() => saveSquares(draft)}>
+            {t("save")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setDraft(DEFAULT_HOME_SQUARES);
+              saveSquares(null);
+            }}
+          >
+            {t("reset")}
+          </Button>
+        </div>
       </div>
     </div>
   );
