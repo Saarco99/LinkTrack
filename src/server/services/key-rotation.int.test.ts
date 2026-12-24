@@ -13,6 +13,7 @@ import { createKeyring, type Keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
 import {
   auditLog,
+  billingConnection,
   campaignRecipient,
   catalogLink,
   channelAccount,
@@ -22,6 +23,7 @@ import {
   trackAsset,
   watermarkKey,
 } from "@/server/db/schema";
+import { NO_PRODUCTS } from "@/server/domain/billing";
 import { suppressionIndexInput } from "@/server/domain/suppression";
 import { keepErasedAddresses } from "./erased-addresses";
 import { rotateEncryptionKey } from "./key-rotation";
@@ -235,5 +237,29 @@ describe("rotateEncryptionKey", () => {
       .from(catalogLink)
       .where(eq(catalogLink.contactId, contactId));
     expect(decrypt("catalog-token", row!.value!, newRing)).toBe(token);
+  });
+
+  it("re-encrypts the payment company's webhook secret", async () => {
+    // One row for the whole site, so other test files may have left one.
+    await db().delete(billingConnection);
+    const secret = "webhook-secret-fixture";
+    await db()
+      .insert(billingConnection)
+      .values({
+        provider: "fake",
+        products: NO_PRODUCTS,
+        webhookSecretEncrypted: encrypt("billing", secret, oldRing),
+      });
+    try {
+      await rotateEncryptionKey({ ring: rotatingRing });
+      const [row] = await db()
+        .select({ value: billingConnection.webhookSecretEncrypted })
+        .from(billingConnection);
+      expect(usesCurrentKey(row!.value!, newRing)).toBe(true);
+      expect(decrypt("billing", row!.value!, newRing)).toBe(secret);
+    } finally {
+      // Under a key of this test's own, no other file could read it.
+      await db().delete(billingConnection);
+    }
   });
 });
