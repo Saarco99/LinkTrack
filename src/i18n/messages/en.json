@@ -195,7 +195,7 @@
           "Add your links, like SoundCloud, Instagram and Spotify.",
           "Press Add a photo."
         ],
-        "alt": "The profile page, with the artist name, bio and links.",
+        "alt": "The profile page, with the profile picture, artist name and bio.",
         "intro": "Your profile is what people see on their listening page, so take a minute to make it yours.",
         "steps": [
           "Open Account, then Profile.",
@@ -505,7 +505,7 @@
           "Under Share a report, press Make a link.",
           "Press Copy link right away: it is shown only once."
         ],
-        "alt": "A track’s Where it was played list and Share a report.",
+        "alt": "A track’s Where it was played list, with the form to log a play.",
         "intro": "Keep a list of where your track was played, and show a label or the press how it is doing.",
         "steps": [
           "Open the track and go to Where it was played. Fill in who played it, where and when, and press Add to the list.",
@@ -545,7 +545,7 @@
           "With an app password, LinkTrack marks them as Replied.",
           "If not, press Mark as replied on the campaign’s review step."
         ],
-        "alt": "A contact’s timeline, from sent to replied.",
+        "alt": "A contact’s timeline, with their reply, feedback and how far they listened.",
         "intro": "Replies come straight to your own inbox, like any other email.",
         "steps": [
           "If you connected Gmail, iCloud Mail or Yahoo Mail with an app password, LinkTrack notices replies to your promos and marks them as Replied.",
