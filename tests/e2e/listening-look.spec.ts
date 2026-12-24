@@ -243,7 +243,7 @@ test("an artist on Pro gives their pages a look, recipients see it, and it goes 
   expect(await backgroundOf(recipient.page)).toMatch(LINKTRACK_BACKGROUND);
   await expect(recipient.page.getByRole("img", { name: "Nova Lights logo" })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText(/They come back when you are on Pro or Max again/)).toBeVisible();
+  await expect(page.getByText(/Yours come back when you are on Pro or Max again/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Ice" })).toHaveAttribute("aria-pressed", "true");
 
   await query(`update workspace_plan_grant set ends_at = null where workspace_id = $1`, [
@@ -349,7 +349,7 @@ test("on Basic everything can be tried, and saving says kindly that it is availa
   // Their own logo, in their own browser: nothing was sent.
   await expect(preview.locator("img")).toHaveAttribute("src", /^blob:/);
   await page.getByRole("button", { name: "Save my look" }).click();
-  const note = page.getByRole("group", { name: "Available on Pro" });
+  const note = page.getByRole("group", { name: "Available on Pro and Max" });
   await expect(note).toBeFocused();
   await expect(note).toContainText("Nothing was saved");
   await expect(page.getByRole("button", { name: "Sunset" })).toHaveAttribute(
@@ -439,3 +439,15 @@ for (const [device, viewport] of [
     await expect(note).toHaveCount(0);
   });
 }
+
+test("words that are saved without a look are kept too, and the note says so", async ({ page }) => {
+  const { workspaceId } = await newArtist(page);
+  await query(`insert into listening_words (workspace_id, words) values ($1, $2)`, [
+    workspaceId,
+    JSON.stringify({ yes: "Spinning it" }),
+  ]);
+  await page.goto("/settings/look");
+  await expect(
+    page.getByRole("region", { name: "Changing your look needs Pro or Max" }),
+  ).toContainText("What you saved is kept");
+});

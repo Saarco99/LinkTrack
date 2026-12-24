@@ -29,6 +29,7 @@ import {
   type HeadingFont,
 } from "@/server/domain/listening-style";
 import {
+  isEmptyPageWords,
   PAGE_WORD_KEYS,
   pageWordsSchema,
   wordErrorsOf,
@@ -220,7 +221,7 @@ export function LookEditor({
                 {t("needsPlan.title", { pro: plans.pro, max: plans.max })}
               </h2>
               <p className="max-w-prose text-sm">
-                {t(saved ? "needsPlan.kept" : "needsPlan.tryIt", {
+                {t(saved || !isEmptyPageWords(savedWords) ? "needsPlan.kept" : "needsPlan.tryIt", {
                   pro: plans.pro,
                   max: plans.max,
                 })}
@@ -478,9 +479,9 @@ export function LookEditor({
                 ) : (
                   <>
                     <h2 id="look-plan-title" className="font-pixel text-xl">
-                      {t("plan.title", { plan: plans.pro })}
+                      {t("plan.title", { pro: plans.pro, max: plans.max })}
                     </h2>
-                    <p className="text-sm">{t("plan.body", { plan: plans.pro })}</p>
+                    <p className="text-sm">{t("plan.body", { pro: plans.pro, max: plans.max })}</p>
                     <Link
                       href="/settings/plan"
                       className={buttonVariants({ variant: "outline", className: "self-start" })}
