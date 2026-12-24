@@ -79,6 +79,7 @@ import {
   type AddressBlock,
   type NotContactableReason,
 } from "@/server/services/suppression";
+import { copiedBefore } from "./assisted-queue";
 import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -976,7 +977,7 @@ export async function addRecipientChannels(
   return options.tx ? run(options.tx) : db().transaction(run);
 }
 
-/** The two facts `canRemoveRecipient` needs, for queries on `message`. */
+/** What `canRemoveRecipient` needs, for queries on `message` and its `campaignRecipient`. */
 function deliveryFacts(executor: Executor) {
   const unknownDelivery = executor
     .select({ id: messageTransition.id })
@@ -992,6 +993,8 @@ function deliveryFacts(executor: Executor) {
   return {
     state: message.state,
     deliveryWasUnknown: sql<boolean>`${exists(unknownDelivery)}`,
+    channel: campaignRecipient.channel,
+    linkWasIssued: sql<boolean>`${copiedBefore(executor)}`,
   };
 }
 
@@ -1004,7 +1007,6 @@ export async function listCampaignRecipients(
       recipientId: campaignRecipient.id,
       contactId: campaignRecipient.contactId,
       name: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
-      channel: campaignRecipient.channel,
       toAddress: message.toAddress,
       messageId: message.id,
       ...deliveryFacts(db()),
@@ -1166,7 +1168,7 @@ export async function updateRecipientAccess(
  * messages may have gone out (`canRemoveRecipient`).
  *
  * The messages are locked first, in the order the send job takes its locks
- * (message, then recipient): an approval or a send in progress finishes
+ * (message, then recipient): an approval, a send or a copy in progress finishes
  * before the check, and none can start until the recipient is gone. The facts
  * are read after the lock, so they include what that other step wrote.
  */
@@ -1182,7 +1184,17 @@ export async function removeRecipient(workspaceId: string, recipientId: string):
       .where(theirMessages)
       .orderBy(asc(message.id))
       .for("update");
-    const messages = await tx.select(deliveryFacts(tx)).from(message).where(theirMessages);
+    const messages = await tx
+      .select(deliveryFacts(tx))
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .where(theirMessages);
     if (!canRemoveRecipient(messages)) return false;
     const rows = await tx
       .delete(campaignRecipient)

@@ -6,6 +6,7 @@ import {
   campaign,
   campaignRecipient,
   contact,
+  listenLink,
   listenLinkToken,
   message,
   release,
@@ -85,14 +86,27 @@ function waitingIn(workspaceId: string, campaignId?: string) {
   );
 }
 
-const copiedBefore = (executor: Executor) =>
+/**
+ * A listening token was issued for the `message` row of the query: on these
+ * channels, the artist copied it. Looked up through the recipient's link,
+ * which is indexed; the token's message is not.
+ */
+export const copiedBefore = (executor: Executor) =>
   exists(
     executor
       .select({ one: sql`1` })
-      .from(listenLinkToken)
+      .from(listenLink)
+      .innerJoin(
+        listenLinkToken,
+        and(
+          eq(listenLinkToken.workspaceId, listenLink.workspaceId),
+          eq(listenLinkToken.listenLinkId, listenLink.id),
+        ),
+      )
       .where(
         and(
-          eq(listenLinkToken.workspaceId, message.workspaceId),
+          eq(listenLink.workspaceId, message.workspaceId),
+          eq(listenLink.campaignRecipientId, message.campaignRecipientId),
           eq(listenLinkToken.messageId, message.id),
         ),
       ),

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   createChannelAccount,
@@ -14,7 +14,7 @@ import {
 } from "@tests/support/mailpit";
 import { emailAdapterFor } from "@/server/services/email-adapters";
 import { encrypt } from "@/server/crypto/encryption";
-import { hashListenToken } from "@/server/crypto/tokens";
+import { generateListenToken, hashListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
   channelAccount,
@@ -48,13 +48,18 @@ import {
   addRecipientChannels,
   approveMessages,
   createCampaign,
+  cancelMessage,
   listCampaignRecipients,
+  removeRecipient,
+  reopenMessage,
   saveCampaignTemplate,
 } from "./campaigns";
 import { createContact } from "./contacts";
 import { createDueFollowUpDrafts } from "./follow-ups";
 import { getHomeSummary } from "./home";
-import { findListenLinkByTokenHash } from "./listen-links";
+import { findListenLinkByTokenHash, storeListenToken } from "./listen-links";
+import { applyMessageTransition } from "./messages";
+import { claimNextEmail, ensureListenLink } from "./sending";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
 
@@ -165,6 +170,127 @@ function tokenIn(text: string): string {
   if (!match?.[1]) throw new Error("no listening link in the copied text");
   return match[1];
 }
+
+describe("removing someone from the campaign", () => {
+  /** The copied link was played, so there is something to lose. */
+  async function played(recipientId: string) {
+    const [link] = await db()
+      .update(listenLink)
+      .set({ plays: 2 })
+      .where(eq(listenLink.campaignRecipientId, recipientId))
+      .returning({ id: listenLink.id });
+    if (!link) throw new Error("no link");
+    return async () => {
+      const [row] = await db()
+        .select({ plays: listenLink.plays })
+        .from(listenLink)
+        .where(eq(listenLink.id, link.id));
+      return row?.plays;
+    };
+  }
+
+  async function removable(workspaceId: string, campaignId: string, recipientId: string) {
+    const rows = await listCampaignRecipients(workspaceId, campaignId);
+    return rows.find((row) => row.recipientId === recipientId)?.removable;
+  }
+
+  it("is refused after a copy, when the person opts out before Mark as sent", async () => {
+    const { workspaceId, userId, campaignId, mara, soundcloud } = await setup();
+    const { recipientId, messageId } = soundcloud;
+    expect(await copyAssistedMessage(workspaceId, messageId, { appUrl: APP_URL })).toMatchObject({
+      ok: true,
+    });
+    const plays = await played(recipientId);
+    await recordOptOut(workspaceId, mara, { source: "manual", actor: { kind: "user", userId } });
+    expect(await markAssistedSent(workspaceId, messageId, userId)).toEqual({
+      ok: false,
+      error: "opted_out",
+    });
+    expect((await stateOf(messageId))?.state).toBe("cancelled");
+
+    expect(await removable(workspaceId, campaignId, recipientId)).toBe(false);
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+    expect(await plays()).toBe(2);
+  });
+
+  it("is refused after a copy and Remove from list, also once it is a draft again", async () => {
+    const { workspaceId, userId, campaignId, soundcloud } = await setup();
+    const { recipientId, messageId } = soundcloud;
+    await copyAssistedMessage(workspaceId, messageId, { appUrl: APP_URL });
+    const plays = await played(recipientId);
+    expect(await removeFromAssistedQueue(workspaceId, messageId, userId)).toEqual({ ok: true });
+
+    expect(await removable(workspaceId, campaignId, recipientId)).toBe(false);
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+    expect(await reopenMessage(workspaceId, messageId, userId)).toBe(true);
+    expect(await removable(workspaceId, campaignId, recipientId)).toBe(false);
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+    expect(await plays()).toBe(2);
+  });
+
+  it("works for a message that was never copied", async () => {
+    const { workspaceId, userId, campaignId, soundcloud } = await setup();
+    const { recipientId, messageId } = soundcloud;
+    expect(await removeFromAssistedQueue(workspaceId, messageId, userId)).toEqual({ ok: true });
+    expect(await removable(workspaceId, campaignId, recipientId)).toBe(true);
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(true);
+  });
+
+  it("works for an email whose link was issued for a try that never left", async () => {
+    const { workspaceId, userId, accountId, campaignId, email } = await setup();
+    const { recipientId, messageId } = email;
+    expect(await claimNextEmail(workspaceId, accountId)).toMatchObject({ kind: "claimed" });
+    expect(
+      await applyMessageTransition(db(), {
+        workspaceId,
+        messageId,
+        event: "requeue",
+        actor: "worker",
+      }),
+    ).toMatchObject({ ok: true });
+    expect(await cancelMessage(workspaceId, messageId, userId)).toBe(true);
+    expect(await removable(workspaceId, campaignId, recipientId)).toBe(true);
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(true);
+  });
+
+  it("waits for a copy in progress, then is refused", async () => {
+    const { workspaceId, userId, soundcloud } = await setup();
+    const { recipientId, messageId } = soundcloud;
+    let removal: Promise<boolean> | undefined;
+    await db().transaction(async (tx) => {
+      // What a copy and Remove from list do, not committed yet.
+      await tx.select().from(message).where(eq(message.id, messageId)).for("update");
+      const linkId = await ensureListenLink(tx, workspaceId, recipientId, { allowDownload: false });
+      expect(
+        await storeListenToken(
+          workspaceId,
+          linkId,
+          { hash: generateListenToken().hash, issuedAt: new Date(), messageId },
+          tx,
+        ),
+      ).toMatchObject({ ok: true });
+      expect(
+        await applyMessageTransition(tx, {
+          workspaceId,
+          messageId,
+          event: "cancel",
+          actor: "user",
+          actorUserId: userId,
+        }),
+      ).toMatchObject({ ok: true });
+      removal = removeRecipient(workspaceId, recipientId);
+      await expect
+        .poll(async () => {
+          const { rows } = await db().execute(
+            sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+          );
+          return rows.length;
+        })
+        .toBeGreaterThan(0);
+    });
+    expect(await removal).toBe(false);
+  });
+});
 
 describe("assisted queue", () => {
   it("lists only the workspace's SoundCloud, Trackstack and Instagram messages waiting for the artist", async () => {

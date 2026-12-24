@@ -240,7 +240,20 @@ export type DeliveryFacts = {
    * forgets it once the artist reopens the message.
    */
   deliveryWasUnknown: boolean;
+  channel: DeliveryChannel;
+  /** A listening token was issued for this message. */
+  linkWasIssued: boolean;
 };
+
+/**
+ * On an assisted channel the token is issued when the artist copies the
+ * message, and from then on it may be in the person's inbox, whatever its
+ * state says later. Email issues one for tries that certainly never left too,
+ * so there it proves nothing; `deliveryWasUnknown` covers the uncertain ones.
+ */
+function wasCopied({ channel, linkWasIssued }: DeliveryFacts): boolean {
+  return linkWasIssued && deliveryModeOf(channel) === "assisted";
+}
 
 /**
  * Whether a recipient may be removed from a campaign, given all of their
@@ -251,7 +264,7 @@ export function canRemoveRecipient(messages: readonly DeliveryFacts[]): boolean 
   return (
     messages.length > 0 &&
     messages.every(
-      ({ state, deliveryWasUnknown }) => !MAY_HAVE_GONE_OUT[state] && !deliveryWasUnknown,
+      (facts) => !MAY_HAVE_GONE_OUT[facts.state] && !facts.deliveryWasUnknown && !wasCopied(facts),
     )
   );
 }
