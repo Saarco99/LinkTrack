@@ -391,7 +391,10 @@ export async function recordOptOut(
     const [row] = await tx
       .select(identifierColumns)
       .from(contact)
-      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+      // Takes turns with an edit, a merge or an erasure, which lock the row
+      // too: either they see this opt-out, or it covers what they saved.
+      .for("no key update");
     if (!row) return { ok: false, error: "not_found" };
     return suppressIdentifiers(
       tx,
@@ -431,6 +434,25 @@ export async function recordRecipientOptOut(
   { ring = keyring() }: SuppressionOptions = {},
 ): Promise<RecordRecipientOptOutResult> {
   return db().transaction(async (tx) => {
+    // Locked first, for the same reason as in recordOptOut, so that the
+    // identifiers read next are current.
+    await tx
+      .select({ id: contact.id })
+      .from(campaignRecipient)
+      .innerJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.id, campaignRecipientId),
+        ),
+      )
+      .for("no key update", { of: contact });
     const target = await recipientTarget(tx, workspaceId, campaignRecipientId);
     if (!target) return { ok: false, error: "not_found" };
     if (target.contactId === null) return { ok: false, error: "contact_erased" };

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { createWorkspace } from "@tests/integration/fixtures";
+import { createUser } from "@tests/integration/opt-out-fixtures";
 import { db } from "@/server/db/client";
 import { contact } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
@@ -54,7 +55,7 @@ describe("fillContactPictures", () => {
   it("looks again when the contact is saved again, such as with a new link", async () => {
     const { workspaceId, id } = await importedContact("old-link-example");
     await run(async () => ({ ok: false, error: "soundcloud_not_found" }));
-    await updateContact(workspaceId, id, input("new-link-example"));
+    await updateContact(workspaceId, id, input("new-link-example"), await createUser());
     expect(await run(async () => found(PICTURE))).toEqual({ checked: 1, filled: 1 });
   });
 
@@ -72,7 +73,7 @@ describe("fillContactPictures", () => {
   it("never puts a picture on a contact whose link changed during the lookup", async () => {
     const { workspaceId, id } = await importedContact("before-example");
     await run(async () => {
-      await updateContact(workspaceId, id, input("after-example"));
+      await updateContact(workspaceId, id, input("after-example"), await createUser());
       return found(PICTURE);
     });
     expect((await getContact(workspaceId, id))?.soundcloudAvatarUrl).toBeNull();

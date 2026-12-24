@@ -303,17 +303,17 @@ describe("copy a campaign", () => {
   });
 
   it("skips do-not-contact and unreachable contacts with their reasons", async () => {
-    const { workspaceId, campaignId, trackId, mara, ines } = await sentCampaign();
+    const { workspaceId, userId, campaignId, trackId, mara, ines } = await sentCampaign();
     const updated = parseContactInput({
       name: "Ines Example",
       email: "ines@example.com",
       doNotContact: true,
     });
     if (!updated.ok) throw new Error("invalid contact");
-    await updateContact(workspaceId, ines, updated.contact);
+    await updateContact(workspaceId, ines, updated.contact, userId);
     const maraUpdate = parseContactInput({ name: "Mara Example", email: "mara@example.com" });
     if (!maraUpdate.ok) throw new Error("invalid contact");
-    await updateContact(workspaceId, mara, maraUpdate.contact);
+    await updateContact(workspaceId, mara, maraUpdate.contact, userId);
 
     expect(await previewCampaignRerun(workspaceId, campaignId)).toEqual({
       carried: 2,

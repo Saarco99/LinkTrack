@@ -543,11 +543,16 @@ describe("sample rows are read-only", () => {
     const details = await getContact(workspaceId, mara);
     if (!details) throw new Error("no sample contact");
     expect(
-      await updateContact(workspaceId, mara, {
-        ...details,
-        emailNormalized: details.email,
-        soundcloudUrlNormalized: null,
-      }),
+      await updateContact(
+        workspaceId,
+        mara,
+        {
+          ...details,
+          emailNormalized: details.email,
+          soundcloudUrlNormalized: null,
+        },
+        userId,
+      ),
     ).toEqual({ ok: false, error: "not_found" });
     expect(
       await updateTrack(workspaceId, trackId, { title: "My real track", status: "unreleased" }),

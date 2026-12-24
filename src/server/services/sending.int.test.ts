@@ -42,7 +42,7 @@ import {
   reopenMessage,
   saveCampaignTemplate,
 } from "@/server/repositories/campaigns";
-import { createContact, updateContact } from "@/server/repositories/contacts";
+import { createContact, eraseContact, updateContact } from "@/server/repositories/contacts";
 import { recordManualReply } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
 import { suspendUser, unsuspendUser } from "./admin-users";
@@ -484,7 +484,7 @@ describe("sending approved email", () => {
         email: `mara-new-${randomUUID()}@example.com`,
       });
       if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
-      expect(await updateContact(workspaceId, contactId, parsed.contact)).toMatchObject({
+      expect(await updateContact(workspaceId, contactId, parsed.contact, userId)).toMatchObject({
         ok: true,
       });
       const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
@@ -529,33 +529,83 @@ describe("sending approved email", () => {
       });
     });
 
-    it("cancels the email when the address was added to someone who had opted out before", async () => {
-      const { workspaceId, accountId, userId, oldAddress, messageId } = await movedAfterApproval();
-      // Olive opts out while only her SoundCloud profile is known, so the
-      // address itself never reaches the opt-out list.
-      const soundcloudUrl = `https://soundcloud.com/olive-example-${randomUUID().slice(0, 8)}`;
-      const onSoundCloud = parseContactInput({ name: "Olive Example", soundcloudUrl });
-      if (!onSoundCloud.ok) throw new Error(JSON.stringify(onSoundCloud.errors));
-      const olive = await createContact(workspaceId, onSoundCloud.contact);
-      if (!olive.ok) throw new Error(olive.error);
-      await markContactOptedOut(workspaceId, olive.id, userId);
-      const withEmail = parseContactInput({
-        name: "Olive Example",
-        soundcloudUrl,
-        email: oldAddress,
-      });
-      if (!withEmail.ok) throw new Error(JSON.stringify(withEmail.errors));
-      expect(await updateContact(workspaceId, olive.id, withEmail.contact)).toMatchObject({
-        ok: true,
+    describe("and now belongs to someone who opted out before it was added to them", () => {
+      /**
+       * Olive opts out while only her SoundCloud profile is known, and the
+       * artist adds the address later. With `optedOut: false` she never objects.
+       */
+      async function addressAddedLater({ optedOut = true } = {}) {
+        const context = await movedAfterApproval();
+        const { workspaceId, userId, oldAddress } = context;
+        const soundcloudUrl = `https://soundcloud.com/olive-example-${randomUUID().slice(0, 8)}`;
+        const olive = await createContact(workspaceId, oliveWith({ soundcloudUrl }));
+        if (!olive.ok) throw new Error(olive.error);
+        if (optedOut) await markContactOptedOut(workspaceId, olive.id, userId);
+        expect(
+          await updateContact(
+            workspaceId,
+            olive.id,
+            oliveWith({ soundcloudUrl, email: oldAddress }),
+            userId,
+          ),
+        ).toMatchObject({ ok: true });
+        return { ...context, oliveId: olive.id };
+      }
+
+      function oliveWith(fields: { soundcloudUrl?: string; email?: string }) {
+        const parsed = parseContactInput({ name: "Olive Example", ...fields });
+        if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+        return parsed.contact;
+      }
+
+      type Context = Awaited<ReturnType<typeof addressAddedLater>>;
+
+      async function expectCancelled({ workspaceId, accountId, messageId }: Context) {
+        const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+        expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+        expect(sent).toHaveLength(0);
+        expect(await messageRow(messageId)).toMatchObject({
+          state: "cancelled",
+          attempts: 0,
+          errorCode: "address_opted_out",
+        });
+      }
+
+      async function expectSent({ workspaceId, accountId, oldAddress }: Context) {
+        const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+        await sendNextEmail(workspaceId, accountId, deps);
+        expect(sent.map((email) => email.to.address)).toEqual([oldAddress]);
+      }
+
+      it("cancels the email", async () => {
+        await expectCancelled(await addressAddedLater());
       });
 
-      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
-      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
-      expect(sent).toHaveLength(0);
-      expect(await messageRow(messageId)).toMatchObject({
-        state: "cancelled",
-        attempts: 0,
-        errorCode: "address_opted_out",
+      it("cancels the email after that contact is erased", async () => {
+        const context = await addressAddedLater();
+        expect(await eraseContact(context.workspaceId, context.oliveId, context.userId)).toBe(true);
+        await expectCancelled(context);
+      });
+
+      it("cancels the email after the profile they opted out with is removed", async () => {
+        const context = await addressAddedLater();
+        const { workspaceId, userId, oldAddress, oliveId } = context;
+        await updateContact(workspaceId, oliveId, oliveWith({ email: oldAddress }), userId);
+        expect((await findNotContactable(workspaceId, [oliveId])).get(oliveId)).toBe("opted_out");
+        await expectCancelled(context);
+      });
+
+      it("still sends when that contact never opted out and is edited", async () => {
+        const context = await addressAddedLater({ optedOut: false });
+        const { workspaceId, userId, oldAddress, oliveId } = context;
+        await updateContact(workspaceId, oliveId, oliveWith({ email: oldAddress }), userId);
+        await expectSent(context);
+      });
+
+      it("still sends when that contact never opted out and is erased", async () => {
+        const context = await addressAddedLater({ optedOut: false });
+        await eraseContact(context.workspaceId, context.oliveId, context.userId);
+        await expectSent(context);
       });
     });
 

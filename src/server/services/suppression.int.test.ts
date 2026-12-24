@@ -1,3 +1,4 @@
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createWorkspace } from "@tests/integration/fixtures";
 import {
@@ -11,7 +12,9 @@ import {
 import { decrypt } from "@/server/crypto/encryption";
 import { createKeyring, keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
-import { eraseContact } from "@/server/repositories/contacts";
+import { contact, suppression } from "@/server/db/schema";
+import { parseContactInput } from "@/server/domain/contacts/contact-input";
+import { eraseContact, updateContact } from "@/server/repositories/contacts";
 import { rotateEncryptionKey } from "./key-rotation";
 import {
   checkRecipientContactable,
@@ -311,5 +314,168 @@ describe("checkRecipientContactable", () => {
       checkRecipientContactable(workspaceId, recipientId, { tx, ring: keyring() }),
     );
     expect(inTransaction).toEqual({ contactable: true });
+  });
+});
+
+describe("when a contact's identifiers change", () => {
+  function edited(fields: { email?: string | null; soundcloudUrl?: string | null }) {
+    const parsed = parseContactInput({
+      name: "Avery Example",
+      email: fields.email ?? "",
+      soundcloudUrl: fields.soundcloudUrl ?? "",
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    return parsed.contact;
+  }
+
+  /** The channel and value of every opt-out kept, in a fixed order. */
+  async function keptOptOuts(workspaceId: string) {
+    return (await suppressionRows(workspaceId))
+      .map((row) => `${row.channel} ${decrypt("suppression", row.valueEncrypted)}`)
+      .sort();
+  }
+
+  it("keeps an opted-out contact opted out when every identifier is replaced", async () => {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    const first = newIdentifiers();
+    const second = newIdentifiers();
+    const contactId = await createContactWith(workspaceId, { soundcloud: first.soundcloud });
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    // As left by an edit from before LinkTrack saved added identifiers.
+    await db()
+      .update(contact)
+      .set({ email: first.email, emailNormalized: first.email })
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+
+    await updateContact(workspaceId, contactId, edited({ email: second.email }), userId);
+
+    expect(await findNotContactable(workspaceId, [contactId])).toEqual(
+      new Map([[contactId, "opted_out"]]),
+    );
+    expect(await keptOptOuts(workspaceId)).toEqual(
+      [`email ${first.email}`, `email ${second.email}`, `soundcloud ${first.soundcloud}`].sort(),
+    );
+    const audit = await optOutAudit(workspaceId);
+    expect(audit).toHaveLength(2);
+    expect(audit).toContainEqual({
+      actorKind: "user",
+      actorUserId: userId,
+      action: "contact.opted_out",
+      entity: "contact",
+      entityId: contactId,
+      meta: { source: "manual", channels: ["email"], added: 2 },
+    });
+  });
+
+  it("does not turn do not contact, which the artist can clear, into an opt-out", async () => {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    const { email, soundcloud } = newIdentifiers();
+    const contactId = await createContactWith(
+      workspaceId,
+      { email, soundcloud },
+      { doNotContact: true },
+    );
+
+    await updateContact(workspaceId, contactId, edited({ email }), userId);
+    expect(await findNotContactable(workspaceId, [contactId])).toEqual(new Map());
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, contactId));
+    await eraseContact(workspaceId, contactId, userId);
+    expect(await suppressionRows(workspaceId)).toEqual([]);
+  });
+
+  it("does not look at opt-outs of another workspace", async () => {
+    const workspaceId = await createWorkspace();
+    const otherWorkspaceId = await createWorkspace();
+    const userId = await createUser();
+    const { email, soundcloud } = newIdentifiers();
+    await recordOptOut(
+      otherWorkspaceId,
+      await createContactWith(otherWorkspaceId, { soundcloud }),
+      byRecipient,
+    );
+    const contactId = await createContactWith(workspaceId, { email, soundcloud });
+
+    await updateContact(
+      workspaceId,
+      contactId,
+      edited({ email, soundcloudUrl: soundcloud }),
+      userId,
+    );
+    await eraseContact(workspaceId, contactId, userId);
+    expect(await suppressionRows(workspaceId)).toEqual([]);
+    expect(await suppressionRows(otherWorkspaceId)).toHaveLength(1);
+  });
+
+  it("keeps the opt-out of an erased sample contact as sample data", async () => {
+    const workspaceId = await createWorkspace();
+    const { email, soundcloud } = newIdentifiers();
+    const contactId = await createContactWith(workspaceId, { soundcloud });
+    await db().update(contact).set({ isSample: true }).where(eq(contact.id, contactId));
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    await db()
+      .update(contact)
+      .set({ email, emailNormalized: email })
+      .where(eq(contact.id, contactId));
+
+    await eraseContact(workspaceId, contactId, await createUser());
+    expect(
+      await db().$count(
+        suppression,
+        and(eq(suppression.workspaceId, workspaceId), eq(suppression.isSample, false)),
+      ),
+    ).toBe(0);
+  });
+
+  it.each([
+    {
+      from: "the contact page",
+      optOut: (workspaceId: string, contactId: string) =>
+        recordOptOut(workspaceId, contactId, byRecipient),
+    },
+    {
+      from: "a listening page",
+      optOut: (workspaceId: string, _contactId: string, recipientId: string) =>
+        recordRecipientOptOut(workspaceId, recipientId, "listening_page"),
+    },
+  ])("covers the new address when an opt-out from $from meets an edit", async ({ optOut }) => {
+    const workspaceId = await createWorkspace();
+    const { email, soundcloud } = newIdentifiers();
+    const contactId = await createContactWith(workspaceId, { soundcloud });
+    const { recipientId } = await createDeliveredRecipient(workspaceId, contactId);
+
+    let pending: Promise<unknown> | undefined;
+    await db().transaction(async (tx) => {
+      // An edit that has swapped the profile for an address but not committed.
+      await tx
+        .update(contact)
+        .set({
+          email,
+          emailNormalized: email,
+          soundcloudUrl: null,
+          soundcloudUrlNormalized: null,
+        })
+        .where(eq(contact.id, contactId));
+      let settled = false;
+      pending = optOut(workspaceId, contactId, recipientId).finally(() => {
+        settled = true;
+      });
+      // Until the opt-out waits for the edit, or has wrongly gone ahead of it.
+      await expect
+        .poll(async () => {
+          const blocked = await db().execute(
+            sql`select 1 from pg_stat_activity
+                where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+          );
+          return settled || blocked.rows.length > 0;
+        })
+        .toBe(true);
+    });
+    await pending;
+
+    expect(await findNotContactable(workspaceId, [contactId])).toEqual(
+      new Map([[contactId, "opted_out"]]),
+    );
   });
 });

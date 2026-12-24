@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createFullTree, createWorkspace } from "@tests/integration/fixtures";
+import { createUser } from "@tests/integration/opt-out-fixtures";
 import { db } from "@/server/db/client";
 import {
   auditLog,
@@ -84,6 +85,7 @@ describe("contacts repository", () => {
         workspaceId,
         soundcloudId,
         input({ name: "Theo Example", email: "mara@example.com" }),
+        await createUser(),
       ),
     ).toEqual({ ok: false, error: "duplicate", field: "email" });
     expect(
@@ -110,7 +112,14 @@ describe("contacts repository", () => {
     });
 
     const other = await createWorkspace();
-    expect(await updateContact(other, id, input({ name: "X", email: "x@example.com" }))).toEqual({
+    expect(
+      await updateContact(
+        other,
+        id,
+        input({ name: "X", email: "x@example.com" }),
+        await createUser(),
+      ),
+    ).toEqual({
       ok: false,
       error: "not_found",
     });
@@ -120,6 +129,7 @@ describe("contacts repository", () => {
         workspaceId,
         id,
         input({ name: "Mara E.", soundcloudUrl: "@mara-example" }),
+        await createUser(),
       ),
     ).toEqual({ ok: true, id });
     expect(await getContact(workspaceId, id)).toMatchObject({
@@ -240,14 +250,20 @@ describe("contacts repository", () => {
       workspaceId,
       id,
       input({ name: "Mara E.", soundcloudUrl: "soundcloud.com/mara-example" }),
+      await createUser(),
     );
     expect((await getContact(workspaceId, id))?.soundcloudAvatarUrl).toBe(avatar);
 
     // Removing the profile removes its picture, whatever the caller passed.
-    await updateContact(workspaceId, id, {
-      ...input({ name: "Mara E.", email: "mara@example.com" }),
-      soundcloudAvatarUrl: avatar,
-    });
+    await updateContact(
+      workspaceId,
+      id,
+      {
+        ...input({ name: "Mara E.", email: "mara@example.com" }),
+        soundcloudAvatarUrl: avatar,
+      },
+      await createUser(),
+    );
     expect((await getContact(workspaceId, id))?.soundcloudAvatarUrl).toBeNull();
   });
 });

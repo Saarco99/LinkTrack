@@ -383,16 +383,21 @@ describe("a check", () => {
       doNotContact: false,
     } as const;
     const facts = () => contactSoundCloudFacts(who.workspaceId, who.sessionId, theo);
-    await updateContact(who.workspaceId, theo, { ...same, genres: [], tags: [] });
+    await updateContact(who.workspaceId, theo, { ...same, genres: [], tags: [] }, who.userId);
     expect((await facts())?.facts).toHaveLength(1);
     const moved = "https://soundcloud.com/theo_new";
-    await updateContact(who.workspaceId, theo, {
-      ...same,
-      genres: [],
-      tags: [],
-      soundcloudUrl: moved,
-      soundcloudUrlNormalized: moved,
-    });
+    await updateContact(
+      who.workspaceId,
+      theo,
+      {
+        ...same,
+        genres: [],
+        tags: [],
+        soundcloudUrl: moved,
+        soundcloudUrlNormalized: moved,
+      },
+      who.userId,
+    );
     expect((await facts())?.facts).toEqual([]);
   });
 
