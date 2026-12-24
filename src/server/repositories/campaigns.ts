@@ -68,7 +68,12 @@ import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morni
 import { creationRecord, deliveryModeOf, type MessageState } from "@/server/domain/message-state";
 import { thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
-import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
+import {
+  findBlockedAddresses,
+  findNotContactable,
+  type AddressBlock,
+  type NotContactableReason,
+} from "@/server/services/suppression";
 import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
@@ -177,6 +182,8 @@ export interface CampaignRecipientView {
   reply: { receivedAt: Date; snippet: string | null; source: "imap" | "manual" } | null;
   /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
   notContactable: NotContactableReason | null;
+  /** The contact is fine, but the address on this message belongs to someone who is not. */
+  addressBlock: AddressBlock | null;
   /** The email came back undelivered (ADR-0003 §4: tracked apart from the state). */
   bounce: { at: Date; reason: BounceReason } | null;
   /**
@@ -1027,26 +1034,33 @@ export async function listCampaignRecipients(
   const followUpRecipients = new Set(
     rows.filter((row) => row.kind === "follow_up").map((row) => row.recipientId),
   );
-  const notContactable = await findNotContactable(
+  const notContactableContacts = await findNotContactable(
     workspaceId,
     rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
   );
+  const blockedAddresses = await findBlockedAddresses(workspaceId, rows);
   const replies = await latestReplies(
     workspaceId,
     rows.map((row) => row.messageId),
   );
   return rows.map(
-    ({ linkAllowDownload, linkPlayLimit, linkPlays, bouncedAt, bounceReason, ...row }) => ({
-      ...row,
-      bounce: bouncedAt && bounceReason ? { at: bouncedAt, reason: bounceReason } : null,
-      followUpExists: followUpRecipients.has(row.recipientId),
-      reply: replies.get(row.messageId) ?? null,
-      notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
-      access:
-        linkAllowDownload === null || linkPlays === null
-          ? null
-          : { allowDownload: linkAllowDownload, playLimit: linkPlayLimit, plays: linkPlays },
-    }),
+    ({ linkAllowDownload, linkPlayLimit, linkPlays, bouncedAt, bounceReason, ...row }) => {
+      const notContactable = row.contactId
+        ? (notContactableContacts.get(row.contactId) ?? null)
+        : null;
+      return {
+        ...row,
+        bounce: bouncedAt && bounceReason ? { at: bouncedAt, reason: bounceReason } : null,
+        followUpExists: followUpRecipients.has(row.recipientId),
+        reply: replies.get(row.messageId) ?? null,
+        notContactable,
+        addressBlock: notContactable ? null : (blockedAddresses.get(row.messageId) ?? null),
+        access:
+          linkAllowDownload === null || linkPlays === null
+            ? null
+            : { allowDownload: linkAllowDownload, playLimit: linkPlayLimit, plays: linkPlays },
+      };
+    },
   );
 }
 
@@ -1546,7 +1560,7 @@ export async function approveMessages(
     if (messageIds?.length !== 1) conditions.push(eq(message.kind, "initial"));
     const drafts = await tx
       .select({
-        id: message.id,
+        messageId: message.id,
         kind: message.kind,
         campaignRecipientId: message.campaignRecipientId,
         contactId: campaignRecipient.contactId,
@@ -1586,17 +1600,27 @@ export async function approveMessages(
       drafts.flatMap((draft) => (draft.contactId ? [draft.contactId] : [])),
       { tx },
     );
+    // So does one by whoever has the address on the draft, as before delivery.
+    const blockedAddresses = await findBlockedAddresses(workspaceId, drafts, { tx });
     const ready = drafts.filter(
       (draft) =>
         draft.contactId &&
         !blocked.has(draft.contactId) &&
+        !blockedAddresses.has(draft.messageId) &&
         (draft.channel !== "email" ||
           (draft.subject !== null && draft.toAddress !== null && !draft.addressBounced)),
     );
 
     const now = options.now ?? new Date();
     let approved = 0;
-    for (const { id, kind, campaignRecipientId, channel, timeZone, deliverInMorning } of ready) {
+    for (const {
+      messageId: id,
+      kind,
+      campaignRecipientId,
+      channel,
+      timeZone,
+      deliverInMorning,
+    } of ready) {
       if (
         kind === "follow_up" &&
         !(await followUpStillWanted(tx, workspaceId, campaignRecipientId))
@@ -1722,6 +1746,8 @@ export async function cancelMessage(
     event: "cancel",
     actor: "user",
     actorUserId,
+    // The code of an earlier attempt is not why it was cancelled.
+    set: { errorCode: null },
   });
   return result.ok;
 }

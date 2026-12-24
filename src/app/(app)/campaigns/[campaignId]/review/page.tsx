@@ -57,6 +57,7 @@ import {
   type CampaignRecipientView,
   type RenderProblem,
 } from "@/server/repositories/campaigns";
+import type { AddressBlock } from "@/server/services/suppression";
 import {
   approveAllAction,
   approveMessagesAction,
@@ -118,8 +119,10 @@ function reviewFacts({ recipient, preview, received }: ReviewItem): ReviewMessag
     toAddress: recipient.toAddress,
     hasText: preview !== null,
     notContactable: recipient.notContactable !== null,
+    addressBlocked: recipient.addressBlock !== null,
     addressBounced: recipient.addressBounced,
     bounced: recipient.bounce !== null,
+    stopReason: recipient.errorCode !== null,
     alreadyReceived: received !== null,
     tooLong: preview !== null && tooLongForChannel(recipient.channel, preview),
   };
@@ -422,12 +425,21 @@ async function RowWarnings({ item }: { item: ReviewItem }) {
       {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
         <Warning serious>{t(`notContactable.${recipient.notContactable}`)}</Warning>
       ) : null}
+      {recipient.addressBlock && isDraft ? (
+        <Warning serious>
+          <span>{t(`addressBlock.${recipient.addressBlock}`)}</span>
+          <AddressBlockHelp recipient={recipient} />
+        </Warning>
+      ) : null}
       {recipient.addressBounced && isDraft ? (
         <Warning serious>{t("addressBounced")}</Warning>
       ) : null}
       {recipient.errorCode && recipient.state !== "sent" && !recipient.bounce ? (
         <Warning serious>
-          <FailureText code={recipient.errorCode} />
+          <span>
+            <FailureText code={recipient.errorCode} />
+          </span>
+          {recipient.addressBlock ? <AddressBlockHelp recipient={recipient} /> : null}
         </Warning>
       ) : null}
       {recipient.bounce ? (
@@ -443,6 +455,14 @@ async function RowWarnings({ item }: { item: ReviewItem }) {
       ) : null}
     </>
   );
+}
+
+/** The way out: a message keeps the address it was written for, so it is added again. */
+async function AddressBlockHelp({ recipient }: { recipient: CampaignRecipientView }) {
+  // Removing the recipient of a follow-up would remove the message already sent.
+  if (recipient.kind === "follow_up" || recipient.contactId === null) return null;
+  const t = await getTranslations("campaigns.review.addressBlock");
+  return <span>{t("help", { name: recipient.name })}</span>;
 }
 
 function Warning({ serious = false, children }: { serious?: boolean; children: ReactNode }) {
@@ -741,6 +761,8 @@ const DELIVERY_FAILURES = new Set<string>([
   "unexpected",
 ] satisfies DeliveryFailureCode[]);
 const OWN_FAILURES = new Set([
+  "address_opted_out",
+  "address_do_not_contact",
   "address_bounced",
   "delivery_unknown",
   "link_revoked",
@@ -758,6 +780,7 @@ async function FailureText({ code }: { code: string }) {
   if (OWN_FAILURES.has(code)) {
     return t(
       code as
+        | AddressBlock
         | "address_bounced"
         | "delivery_unknown"
         | "link_revoked"

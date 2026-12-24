@@ -286,6 +286,7 @@ describe("checkRecipientContactable", () => {
     expect(await checkRecipientContactable(workspaceId, recipientId)).toEqual({
       contactable: false,
       reason: "opted_out",
+      addressBlock: "address_opted_out",
     });
   });
 
