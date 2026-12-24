@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+- **LinkTrack now says why it cancelled a message.** When the address on a message belonged to someone who opted out or is marked do not contact, the message just said Cancelled. The review step now gives the reason and how to write to a new address, and it refuses to approve such a message, so you find out before you press Approve. The other reasons LinkTrack cancels a message for, such as a follow-up nobody needs any more, now show there too.
+- **An opt-out also covers an email address you add later.** When someone opted out while you only had their SoundCloud link and you added their email afterwards, a message already waiting for that address could still go out. It is now cancelled.
 
 ## [1.4.0] - 2026-12-23
 

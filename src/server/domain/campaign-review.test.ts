@@ -15,8 +15,10 @@ const message = (changes: Partial<ReviewMessage> = {}): ReviewMessage => ({
   toAddress: "mara@example.com",
   hasText: true,
   notContactable: false,
+  addressBlocked: false,
   addressBounced: false,
   bounced: false,
+  stopReason: false,
   alreadyReceived: false,
   tooLong: false,
   ...changes,
@@ -30,6 +32,7 @@ describe("canApprove", () => {
   it.each<[string, Partial<ReviewMessage>]>([
     ["a missing value", { hasText: false }],
     ["an opt-out", { notContactable: true }],
+    ["an address of someone who opted out", { addressBlocked: true }],
     ["an address that does not exist", { addressBounced: true }],
     ["no subject", { subject: null }],
     ["no address", { toAddress: null }],
@@ -77,6 +80,7 @@ describe("needsAttention", () => {
     ["an email that came back", { state: "sent", bounced: true }, true],
     ["a failed message", { state: "failed" }, true],
     ["a cancelled message", { state: "cancelled", hasText: false }, false],
+    ["a message LinkTrack cancelled", { state: "cancelled", stopReason: true }, true],
   ])("%s: %j", (_name, changes, expected) => {
     expect(needsAttention(message(changes))).toBe(expected);
   });

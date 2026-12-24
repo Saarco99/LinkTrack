@@ -4,6 +4,7 @@ import { blindIndex, blindIndexCandidates } from "@/server/crypto/blind-index";
 import { encrypt } from "@/server/crypto/encryption";
 import { keyring, type Keyring } from "@/server/crypto/keyring";
 import { db, type Database } from "@/server/db/client";
+import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import {
   auditLog,
   campaign,
@@ -17,6 +18,7 @@ import {
 import {
   contactSuppressionIdentifiers,
   deliveredIdentifier,
+  identifierKey,
   suppressionIndexInput,
   uniqueIdentifiers,
   type SuppressionIdentifier,
@@ -35,6 +37,13 @@ export type SuppressionSource = (typeof suppressionSource.enumValues)[number];
 /** Why a contact must not be messaged. The UI names the reason. */
 export type NotContactableReason = "opted_out" | "do_not_contact";
 
+/**
+ * The contact may be messaged, but the address written on the message may
+ * not: it belongs to someone who opted out or is marked do not contact. Also
+ * saved as the message's `error_code`, so the artist can see why it stopped.
+ */
+export type AddressBlock = `address_${NotContactableReason}`;
+
 export type OptOutActor = { kind: "user"; userId: string } | { kind: "recipient" };
 
 export type RecordOptOutResult =
@@ -45,7 +54,12 @@ export type RecordRecipientOptOutResult =
 
 export type RecipientContactability =
   | { contactable: true }
-  | { contactable: false; reason: NotContactableReason | "contact_erased" | "not_found" };
+  | {
+      contactable: false;
+      reason: NotContactableReason | "contact_erased" | "not_found";
+      /** Set when only the address is the problem, not the contact. */
+      addressBlock?: AddressBlock;
+    };
 
 /** `db()` or a Drizzle transaction, so a caller can check inside its own transaction. */
 export type SuppressionReader = Pick<Database, "select">;
@@ -162,7 +176,14 @@ async function notContactableReasons(
 
 type RecipientTarget =
   | { contactId: null }
-  | { contactId: string; doNotContact: boolean; identifiers: SuppressionIdentifier[] };
+  | {
+      contactId: string;
+      doNotContact: boolean;
+      /** The contact's own, as they are now. */
+      identifiers: SuppressionIdentifier[];
+      /** The addresses written on the recipient's messages. */
+      delivered: SuppressionIdentifier[];
+    };
 
 /**
  * A campaign recipient's identifiers: the contact's, plus every address its
@@ -226,41 +247,52 @@ async function recipientTarget(
     contactId: row.contactId,
     // Sample data is fictional: nothing ever goes to it, on any channel.
     doNotContact:
-      (row.doNotContact ?? false) ||
-      (row.contactIsSample ?? false) ||
-      row.campaignIsSample ||
-      (await emailMarkedDoNotContact(reader, workspaceId, deliveredIdentifiers)),
-    identifiers: uniqueIdentifiers([
-      ...contactSuppressionIdentifiers(row),
-      ...deliveredIdentifiers,
-    ]),
+      (row.doNotContact ?? false) || (row.contactIsSample ?? false) || row.campaignIsSample,
+    identifiers: contactSuppressionIdentifiers(row),
+    delivered: deliveredIdentifiers,
   };
 }
 
 /**
- * Whether one of these emails belongs to a contact marked do not contact. An
- * email goes to the address written on the message, which can be another
- * contact's by now. Assisted channels open the contact's current profile.
+ * Reasons for the addresses that must not be written to, by `identifierKey`.
+ * A message goes to the address written on it, which can be another contact's
+ * by now. That contact's own opt-out counts too, also one from before the
+ * artist added this address to them: the address itself is then on no list.
+ * Email only: assisted channels open the contact's current profile.
  */
-async function emailMarkedDoNotContact(
+async function blockedAddresses(
   reader: SuppressionReader,
   workspaceId: string,
-  identifiers: readonly SuppressionIdentifier[],
-): Promise<boolean> {
-  const emails = identifiers.flatMap(({ channel, value }) => (channel === "email" ? [value] : []));
-  if (emails.length === 0) return false;
-  const rows = await reader
-    .select({ id: contact.id })
-    .from(contact)
-    .where(
-      and(
-        eq(contact.workspaceId, workspaceId),
-        eq(contact.doNotContact, true),
-        inArray(contact.emailNormalized, emails),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
+  addresses: readonly SuppressionIdentifier[],
+  ring: Keyring,
+): Promise<Map<string, NotContactableReason>> {
+  const unique = uniqueIdentifiers(addresses);
+  if (unique.length === 0) return new Map();
+  const emails = unique.flatMap(({ channel, value }) => (channel === "email" ? [value] : []));
+  const owners =
+    emails.length === 0
+      ? []
+      : await reader
+          .select({ doNotContact: contact.doNotContact, ...identifierColumns })
+          .from(contact)
+          .where(
+            and(eq(contact.workspaceId, workspaceId), inArray(contact.emailNormalized, emails)),
+          );
+  // One contact per address: `email_normalized` is unique in a workspace.
+  const ownerOf = new Map(owners.map((owner) => [owner.emailNormalized, owner]));
+  return notContactableReasons(
+    reader,
+    workspaceId,
+    unique.map((address) => {
+      const owner = address.channel === "email" ? ownerOf.get(address.value) : undefined;
+      return {
+        key: identifierKey(address),
+        doNotContact: owner?.doNotContact ?? false,
+        identifiers: [address, ...(owner ? contactSuppressionIdentifiers(owner) : [])],
+      };
+    }),
+    ring,
+  );
 }
 
 /**
@@ -406,7 +438,7 @@ export async function recordRecipientOptOut(
       tx,
       workspaceId,
       target.contactId,
-      target.identifiers,
+      uniqueIdentifiers([...target.identifiers, ...target.delivered]),
       { source, actor: { kind: "recipient" } },
       ring,
     );
@@ -457,11 +489,43 @@ export async function findNotContactable(
 }
 
 /**
+ * Which of these messages are written to an address that must not be written
+ * to, by message id. It looks at the address only: check the contacts with
+ * `findNotContactable` as well.
+ */
+export async function findBlockedAddresses(
+  workspaceId: string,
+  messages: readonly { messageId: string; channel: DeliveryChannel; toAddress: string | null }[],
+  { tx = db(), ring = keyring() }: LookupOptions = {},
+): Promise<Map<string, AddressBlock>> {
+  const written = messages.flatMap(({ messageId, channel, toAddress }) => {
+    const address = toAddress === null ? null : deliveredIdentifier(channel, toAddress);
+    return address ? [{ messageId, address }] : [];
+  });
+  const blocks = new Map<string, AddressBlock>();
+  for (let start = 0; start < written.length; start += LOOKUP_BATCH_SIZE) {
+    const batch = written.slice(start, start + LOOKUP_BATCH_SIZE);
+    const reasons = await blockedAddresses(
+      tx,
+      workspaceId,
+      batch.map(({ address }) => address),
+      ring,
+    );
+    for (const { messageId, address } of batch) {
+      const reason = reasons.get(identifierKey(address));
+      if (reason) blocks.set(messageId, `address_${reason}`);
+    }
+  }
+  return blocks;
+}
+
+/**
  * Whether a campaign recipient may be messaged now: in the send job just
  * before delivery, when the artist copies an assisted message or marks it as
  * sent, and for follow-ups. Also checks the addresses written on the
- * recipient's messages, which can differ from the contact's current ones;
- * approval checks the contact only (`findNotContactable`).
+ * recipient's messages, which can differ from the contact's current ones.
+ * Approval and the review step check both for a whole campaign, with
+ * `findNotContactable` and `findBlockedAddresses`.
  * Anything but `contactable: true` means do not send.
  */
 export async function checkRecipientContactable(
@@ -479,5 +543,17 @@ export async function checkRecipientContactable(
     ring,
   );
   const reason = reasons.get(target.contactId);
-  return reason ? { contactable: false, reason } : { contactable: true };
+  if (reason) return { contactable: false, reason };
+
+  const own = new Set(target.identifiers.map(identifierKey));
+  const blocked = await blockedAddresses(
+    tx,
+    workspaceId,
+    target.delivered.filter((address) => !own.has(identifierKey(address))),
+    ring,
+  );
+  const [addressReason] = blocked.values();
+  return addressReason
+    ? { contactable: false, reason: addressReason, addressBlock: `address_${addressReason}` }
+    : { contactable: true };
 }

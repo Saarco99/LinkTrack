@@ -227,17 +227,20 @@ export async function claimNextEmail(
 
     // The last opt-out check before delivery (ADR-0003 §6). It covers the
     // address written on the message too: the contact may have a new one since.
-    const blocked =
-      // Sample data is never approved, so this is the last line of defence.
-      next.isSample ||
-      next.contactId === null ||
-      !(await checkRecipientContactable(workspaceId, next.campaignRecipientId, { tx })).contactable;
-    if (blocked || next.contactId === null) {
+    const contactability = await checkRecipientContactable(workspaceId, next.campaignRecipientId, {
+      tx,
+    });
+    // Sample data is never approved, so this is the last line of defence.
+    if (next.isSample || next.contactId === null || !contactability.contactable) {
       await applyMessageTransition(tx, {
         workspaceId,
         messageId: next.id,
         event: "suppress",
         actor: "worker",
+        // Also clears the code of an earlier attempt, which is not the reason.
+        set: {
+          errorCode: contactability.contactable ? null : (contactability.addressBlock ?? null),
+        },
         now,
       });
       return { kind: "skipped" };
