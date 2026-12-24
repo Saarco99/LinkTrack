@@ -76,7 +76,10 @@ async function lockLink(tx: Transaction, workspaceId: string, listenLinkId: stri
     )
     .leftJoin(track, trackOfCampaign)
     .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)))
-    .for("update", { of: listenLink });
+    // Beacons take turns, and wait for a new token. Not a full "update" lock:
+    // an erasure keeps rows that refer to the link while it holds the messages
+    // a first open deletes, and must not wait for this one.
+    .for("no key update", { of: listenLink });
   return row;
 }
 

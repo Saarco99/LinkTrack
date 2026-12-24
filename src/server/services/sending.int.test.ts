@@ -6,6 +6,7 @@ import {
   createPlayableTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
+import { createDeliveredRecipient } from "@tests/integration/opt-out-fixtures";
 import {
   deleteMessages,
   MAILPIT_SMTP_HOST,
@@ -49,7 +50,12 @@ import { suspendUser, unsuspendUser } from "./admin-users";
 import { openListenLink } from "./listening";
 import { mergeContacts } from "./contact-merge";
 import { optOutByListenToken, optOutSenderName } from "./opt-out";
-import { findNotContactable, markContactOptedOut, recordOptOut } from "./suppression";
+import {
+  findNotContactable,
+  markContactOptedOut,
+  recordOptOut,
+  recordRecipientOptOut,
+} from "./suppression";
 import { saveCatalogSettings } from "./catalog";
 import { emailAdapterFor } from "./email-adapters";
 import { sendNextEmail, type SendingDeps } from "./sending";
@@ -526,6 +532,28 @@ describe("sending approved email", () => {
       await recordOptOut(workspaceId, other, {
         source: "unsubscribe_link",
         actor: { kind: "recipient" },
+      });
+
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+      expect(sent).toHaveLength(0);
+      expect(await messageRow(messageId)).toMatchObject({
+        state: "cancelled",
+        attempts: 0,
+        errorCode: "address_opted_out",
+      });
+    });
+
+    it("cancels the email when that address opts out after its contact was erased", async () => {
+      const { workspaceId, accountId, userId, oldAddress, messageId } = await movedAfterApproval();
+      const other = await contactIn(workspaceId, "Olive Example", oldAddress);
+      const { recipientId } = await createDeliveredRecipient(workspaceId, other, {
+        toAddress: oldAddress,
+      });
+      expect(await eraseContact(workspaceId, other, userId)).toBe(true);
+      expect(await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link")).toEqual({
+        ok: true,
+        added: 1,
       });
 
       const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));

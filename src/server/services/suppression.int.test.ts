@@ -12,7 +12,7 @@ import {
 import { decrypt } from "@/server/crypto/encryption";
 import { createKeyring, keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
-import { contact, suppression } from "@/server/db/schema";
+import { contact, erasedAddress, listenLink, message, suppression } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { eraseContact, updateContact } from "@/server/repositories/contacts";
 import { rotateEncryptionKey } from "./key-rotation";
@@ -42,7 +42,7 @@ describe("recordOptOut", () => {
         .map((row) => ({
           channel: row.channel,
           source: row.source,
-          value: decrypt("suppression", row.valueEncrypted),
+          value: decrypt("suppression", row.valueEncrypted ?? ""),
         }))
         .sort((a, b) => a.channel.localeCompare(b.channel)),
     ).toEqual([
@@ -140,6 +140,157 @@ describe("recordRecipientOptOut", () => {
       error: "contact_erased",
     });
     expect(await suppressionRows(workspaceId)).toEqual([]);
+  });
+});
+
+describe("opting out after the contact was erased", () => {
+  const keptCodes = (workspaceId: string) =>
+    db().select().from(erasedAddress).where(eq(erasedAddress.workspaceId, workspaceId));
+
+  /** Got an email, never objected, and was then erased. */
+  async function erasedAfterDelivery() {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    const { email } = newIdentifiers();
+    const contactId = await createContactWith(workspaceId, { email });
+    const delivered = await createDeliveredRecipient(workspaceId, contactId, { toAddress: email });
+    expect(await eraseContact(workspaceId, contactId, userId)).toBe(true);
+    return { workspaceId, userId, email: email!, ...delivered };
+  }
+
+  it("keeps only a code with the link, which blocks nobody", async () => {
+    const { workspaceId, email } = await erasedAfterDelivery();
+
+    const [kept, ...more] = await keptCodes(workspaceId);
+    expect(more).toEqual([]);
+    expect(kept).toMatchObject({ channel: "email", valueHmac: expect.stringMatching(/^stable\./) });
+    expect(JSON.stringify(kept)).not.toContain(email.split("@")[0]);
+    expect(await suppressionRows(workspaceId)).toEqual([]);
+    const again = await createContactWith(workspaceId, { email });
+    expect(await findNotContactable(workspaceId, [again])).toEqual(new Map());
+  });
+
+  it("blocks the address for whoever has it, before or after the opt-out", async () => {
+    const { workspaceId, email, recipientId } = await erasedAfterDelivery();
+    const already = await createContactWith(workspaceId, { ...newIdentifiers(), email });
+
+    expect(await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link")).toEqual({
+      ok: true,
+      added: 1,
+    });
+
+    expect((await findNotContactable(workspaceId, [already])).get(already)).toBe("opted_out");
+    expect(await suppressionRows(workspaceId)).toEqual([
+      {
+        channel: "email",
+        source: "unsubscribe_link",
+        valueEncrypted: null,
+        valueHmac: expect.stringMatching(/^stable\./),
+      },
+    ]);
+    expect(await keptCodes(workspaceId)).toEqual([]);
+    expect(await optOutAudit(workspaceId)).toMatchObject([
+      {
+        actorKind: "recipient",
+        entity: "campaign_recipient",
+        entityId: recipientId,
+        meta: { source: "unsubscribe_link", channels: ["email"], added: 1 },
+      },
+    ]);
+    // Pressed again, or in another workspace: nothing more happens.
+    expect(await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link")).toEqual({
+      ok: false,
+      error: "contact_erased",
+    });
+    const elsewhere = await createWorkspace();
+    const stranger = await createContactWith(elsewhere, { email });
+    expect(await findNotContactable(elsewhere, [stranger])).toEqual(new Map());
+  });
+
+  it("covers the person's other delivered addresses, but not one they no longer had", async () => {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    const former = newIdentifiers().email;
+    const { email, soundcloud, instagram } = newIdentifiers();
+    const contactId = await createContactWith(workspaceId, { email, soundcloud, instagram });
+    await createDeliveredRecipient(workspaceId, contactId, { toAddress: former });
+    await createDeliveredRecipient(workspaceId, contactId, {
+      channel: "soundcloud",
+      toAddress: soundcloud,
+    });
+    const { recipientId } = await createDeliveredRecipient(workspaceId, contactId, {
+      toAddress: email,
+    });
+    await eraseContact(workspaceId, contactId, userId);
+    await recordRecipientOptOut(workspaceId, recipientId, "listening_page");
+
+    const ids = {
+      email: await createContactWith(workspaceId, { email }),
+      soundcloud: await createContactWith(workspaceId, { soundcloud }),
+      former: await createContactWith(workspaceId, { email: former }),
+      // Known, but nothing was ever sent to it, so no code of it was kept.
+      instagram: await createContactWith(workspaceId, { instagram }),
+    };
+    expect(await findNotContactable(workspaceId, Object.values(ids))).toEqual(
+      new Map([
+        [ids.email, "opted_out"],
+        [ids.soundcloud, "opted_out"],
+      ]),
+    );
+  });
+
+  it("keeps nothing for someone who got nothing, or whose opt-out is listed", async () => {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    for (const state of ["draft", "queued", "cancelled", "failed"] as const) {
+      const { email } = newIdentifiers();
+      const contactId = await createContactWith(workspaceId, { email });
+      const { recipientId } = await createDeliveredRecipient(workspaceId, contactId, {
+        toAddress: email,
+      });
+      await db()
+        .update(message)
+        .set({ state, sentAt: null })
+        .where(eq(message.campaignRecipientId, recipientId));
+      await eraseContact(workspaceId, contactId, userId);
+    }
+    const { email } = newIdentifiers();
+    const optedOutId = await createContactWith(workspaceId, { email });
+    await createDeliveredRecipient(workspaceId, optedOutId, { toAddress: email });
+    await recordOptOut(workspaceId, optedOutId, byRecipient);
+
+    await eraseContact(workspaceId, optedOutId, userId);
+    expect(await keptCodes(workspaceId)).toEqual([]);
+  });
+
+  it("goes when the person, added again, opts out with a newer link", async () => {
+    const { workspaceId, email, recipientId } = await erasedAfterDelivery();
+    const again = await createContactWith(workspaceId, { email });
+    const newer = await createDeliveredRecipient(workspaceId, again, { toAddress: email });
+
+    await recordRecipientOptOut(workspaceId, newer.recipientId, "unsubscribe_link");
+
+    expect(await keptCodes(workspaceId)).toEqual([]);
+    expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
+    // The old link has nothing left to do; the address is blocked already.
+    expect(await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link")).toEqual({
+      ok: false,
+      error: "contact_erased",
+    });
+    expect(await suppressionRows(workspaceId)).toHaveLength(1);
+  });
+
+  it("stays when only someone else opts out", async () => {
+    const { workspaceId } = await erasedAfterDelivery();
+    const other = await createContactWith(workspaceId, newIdentifiers());
+    await recordOptOut(workspaceId, other, byRecipient);
+    expect(await keptCodes(workspaceId)).toHaveLength(1);
+  });
+
+  it("goes with the link", async () => {
+    const { workspaceId, recipientId } = await erasedAfterDelivery();
+    await db().delete(listenLink).where(eq(listenLink.campaignRecipientId, recipientId));
+    expect(await keptCodes(workspaceId)).toEqual([]);
   });
 });
 
@@ -336,7 +487,7 @@ describe("when a contact's identifiers change", () => {
   /** The channel and value of every opt-out kept, in a fixed order. */
   async function keptOptOuts(workspaceId: string) {
     return (await suppressionRows(workspaceId))
-      .map((row) => `${row.channel} ${decrypt("suppression", row.valueEncrypted)}`)
+      .map((row) => `${row.channel} ${decrypt("suppression", row.valueEncrypted ?? "")}`)
       .sort();
   }
 

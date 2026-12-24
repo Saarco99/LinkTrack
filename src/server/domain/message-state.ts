@@ -256,6 +256,19 @@ function wasCopied({ channel, linkWasIssued }: DeliveryFacts): boolean {
 }
 
 /**
+ * Whether this message is, or may be, in the person's inbox, so that they can
+ * still use the links in it.
+ */
+export function mayHaveArrived(facts: DeliveryFacts): boolean {
+  return (
+    facts.state === "sent" ||
+    facts.state === "sending" ||
+    facts.deliveryWasUnknown ||
+    wasCopied(facts)
+  );
+}
+
+/**
  * Whether a recipient may be removed from a campaign, given all of their
  * messages. Removing deletes those messages, the listening link and its
  * plays, so not one of them may have reached the person.

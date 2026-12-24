@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import {
@@ -55,7 +57,7 @@ import {
   reopenMessage,
   saveCampaignTemplate,
 } from "./campaigns";
-import { createContact } from "./contacts";
+import { createContact, eraseContact, updateContact } from "./contacts";
 import { createDueFollowUpDrafts } from "./follow-ups";
 import { getHomeSummary } from "./home";
 import { findListenLinkByTokenHash, storeListenToken } from "./listen-links";
@@ -641,6 +643,106 @@ describe("assisted queue", () => {
     });
     expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "cancelled" });
     expect(await countAssistedQueue(workspaceId)).toBe(0);
+  });
+});
+
+describe("an opt-out after the profile was corrected", () => {
+  const OLD = "https://soundcloud.com/mara-example";
+  const REAL = "https://soundcloud.com/mara-real";
+
+  async function correctProfile(workspaceId: string, contactId: string) {
+    const parsed = parseContactInput({ name: "Mara Example", soundcloudUrl: REAL });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    expect(await updateContact(workspaceId, contactId, parsed.contact, randomUUID())).toMatchObject(
+      { ok: true },
+    );
+  }
+
+  async function copy(workspaceId: string, messageId: string) {
+    const copied = await copyAssistedMessage(workspaceId, messageId, { appUrl: APP_URL });
+    if (!copied.ok) throw new Error(copied.error);
+    return copied.profileUrl;
+  }
+
+  /** Which of the two profiles is blocked, for whoever has it. */
+  async function blocked(workspaceId: string) {
+    const ids: Record<string, string> = {};
+    for (const url of [OLD, REAL]) {
+      const [known] = await db()
+        .select({ id: contact.id })
+        .from(contact)
+        .where(and(eq(contact.workspaceId, workspaceId), eq(contact.soundcloudUrlNormalized, url)));
+      ids[url] =
+        known?.id ?? (await contactIn(workspaceId, { name: "Someone", soundcloudUrl: url }));
+    }
+    const reasons = await findNotContactable(workspaceId, Object.values(ids));
+    return [OLD, REAL].filter((url) => reasons.has(ids[url] ?? ""));
+  }
+
+  it.each(["erased", "kept"] as const)(
+    "blocks the profile it was sent to, not the one it was written for, with the contact %s",
+    async (contactIs) => {
+      const { workspaceId, userId, mara, soundcloud } = await setup();
+      await correctProfile(workspaceId, mara);
+      expect(await copy(workspaceId, soundcloud.messageId)).toBe(REAL);
+      expect(await markAssistedSent(workspaceId, soundcloud.messageId, userId)).toEqual({
+        ok: true,
+      });
+      if (contactIs === "erased") await eraseContact(workspaceId, mara, userId);
+
+      await recordRecipientOptOut(workspaceId, soundcloud.recipientId, "listening_page");
+      expect(await blocked(workspaceId)).toEqual([REAL]);
+    },
+  );
+
+  it.each(["marked as sent", "left waiting"] as const)(
+    "blocks both when it was copied before and then %s: either may have it",
+    async (then) => {
+      const { workspaceId, userId, mara, soundcloud } = await setup();
+      expect(await copy(workspaceId, soundcloud.messageId)).toBe(OLD);
+      await correctProfile(workspaceId, mara);
+      if (then === "marked as sent") {
+        await markAssistedSent(workspaceId, soundcloud.messageId, userId);
+      }
+      await eraseContact(workspaceId, mara, userId);
+      expect(
+        await db().$count(
+          message,
+          and(eq(message.workspaceId, workspaceId), sql`${message.openedAddresses} is not null`),
+        ),
+      ).toBe(0);
+
+      await recordRecipientOptOut(workspaceId, soundcloud.recipientId, "listening_page");
+      expect(await blocked(workspaceId)).toEqual([OLD, REAL]);
+    },
+  );
+
+  it("counts both for a message copied before opened profiles were kept", async () => {
+    const { workspaceId, mara, soundcloud, email } = await setup();
+    await copy(workspaceId, soundcloud.messageId);
+    await correctProfile(workspaceId, mara);
+    const migration = await readFile(
+      path.resolve("src/server/db/migrations/0056_erased_address.sql"),
+      "utf8",
+    );
+    const backfill = migration.split("--> statement-breakpoint").at(-1) ?? "";
+    expect(backfill).toContain('UPDATE "message"');
+    const rollback = new Error("rolled back");
+    let opened: Record<string, unknown> = {};
+    await expect(
+      db().transaction(async (tx) => {
+        // It runs over the whole shared database, so it is not kept.
+        await tx.update(message).set({ openedAddresses: null });
+        await tx.execute(sql.raw(backfill));
+        const rows = await tx
+          .select({ id: message.id, opened: message.openedAddresses })
+          .from(message)
+          .where(eq(message.workspaceId, workspaceId));
+        opened = Object.fromEntries(rows.map((row) => [row.id, row.opened]));
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(opened).toEqual({ [soundcloud.messageId]: [OLD, REAL], [email.messageId]: null });
   });
 });
 
