@@ -214,3 +214,44 @@ export function transition(request: TransitionRequest): TransitionResult {
 export function creationRecord(actor: TransitionActor): TransitionRecord {
   return { fromState: null, toState: "draft", actorKind: actor, reason: null };
 }
+
+/**
+ * Whether a message in this state has left, may have left, or will leave
+ * without another decision by the artist. `failed` counts as a whole: its
+ * delivery can be unknown. A Record, so a new state fails the typecheck until
+ * it is classified here.
+ */
+const MAY_HAVE_GONE_OUT: Record<MessageState, boolean> = {
+  draft: false,
+  approved: true,
+  queued: true,
+  sending: true,
+  sent: true,
+  failed: true,
+  cancelled: false,
+  awaiting_manual: true,
+};
+
+/** What decides whether a message may still be deleted. */
+export type DeliveryFacts = {
+  state: MessageState;
+  /**
+   * An earlier attempt failed with `delivery_unknown`. The state alone
+   * forgets it once the artist reopens the message.
+   */
+  deliveryWasUnknown: boolean;
+};
+
+/**
+ * Whether a recipient may be removed from a campaign, given all of their
+ * messages. Removing deletes those messages, the listening link and its
+ * plays, so not one of them may have reached the person.
+ */
+export function canRemoveRecipient(messages: readonly DeliveryFacts[]): boolean {
+  return (
+    messages.length > 0 &&
+    messages.every(
+      ({ state, deliveryWasUnknown }) => !MAY_HAVE_GONE_OUT[state] && !deliveryWasUnknown,
+    )
+  );
+}

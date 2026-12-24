@@ -346,3 +346,53 @@ test("with email buttons on, the review shows an email's links as buttons", asyn
   await expect(plain).toContainText("Hi there,");
   await expect(plain.getByText("Listen", { exact: true })).toHaveCount(0);
 });
+
+test("only someone who cannot have the message yet can be removed", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [
+    { name: "Mara Example" },
+    { name: "Ines Example" },
+  ]);
+  // Both drafts carry the address of someone who must not be contacted.
+  await query(
+    `insert into contact (workspace_id, name, email, email_normalized, do_not_contact)
+     values ($1, 'Theo Example', 'theo@example.com', 'theo@example.com', true)`,
+    [workspaceId],
+  );
+  await query(
+    `update message set to_address = 'theo@example.com', subject = 'Night Drive',
+       body = E'Listen here:\n{{listen_link}}' where workspace_id = $1`,
+    [workspaceId],
+  );
+  await query(
+    `update campaign set subject_template = 'Night Drive',
+       body_template = E'Listen here:\n{{listen_link}}' where id = $1`,
+    [campaignId],
+  );
+  // The email to Ines may have arrived before it went back to draft.
+  await query(
+    `insert into message_transition (workspace_id, message_id, from_state, to_state, actor_kind,
+       reason)
+     select m.workspace_id, m.id, 'sending', 'failed', 'worker', 'delivery_unknown'
+     from message m join campaign_recipient r on r.id = m.campaign_recipient_id
+     where m.workspace_id = $1 and r.display_name_snapshot = 'Ines Example'`,
+    [workspaceId],
+  );
+
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const blocked = "The address on this message belongs to a contact marked do not contact";
+  const help = "remove them from this campaign and add them again";
+  const mara = page.getByRole("article", { name: "Mara Example" });
+  await expect(mara).toContainText(blocked);
+  await expect(mara).toContainText(help);
+  const ines = page.getByRole("article", { name: "Ines Example" });
+  await expect(ines).toContainText(blocked);
+  await expect(ines).not.toContainText(help);
+
+  await page.goto(`/campaigns/${campaignId}/recipients`);
+  await expect(page.getByRole("heading", { name: "In this campaign (2)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Ines Example (Email)" })).toHaveCount(0);
+  await shot(page, "08-remove");
+  await page.getByRole("button", { name: "Remove Mara Example (Email)" }).click();
+  await expect(page.getByRole("heading", { name: "In this campaign (1)" })).toBeVisible();
+});

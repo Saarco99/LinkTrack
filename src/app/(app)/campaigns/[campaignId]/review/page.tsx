@@ -459,8 +459,8 @@ async function RowWarnings({ item }: { item: ReviewItem }) {
 
 /** The way out: a message keeps the address it was written for, so it is added again. */
 async function AddressBlockHelp({ recipient }: { recipient: CampaignRecipientView }) {
-  // Removing the recipient of a follow-up would remove the message already sent.
-  if (recipient.kind === "follow_up" || recipient.contactId === null) return null;
+  // Only while the Recipients step offers Remove: never once a message may have gone out.
+  if (!recipient.removable || recipient.contactId === null) return null;
   const t = await getTranslations("campaigns.review.addressBlock");
   return <span>{t("help", { name: recipient.name })}</span>;
 }

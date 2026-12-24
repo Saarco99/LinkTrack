@@ -8,6 +8,7 @@ import {
   type MessageState,
   TRANSITION_ACTORS,
   type TransitionActor,
+  canRemoveRecipient,
   creationRecord,
   deliveryModeOf,
   transition,
@@ -366,5 +367,32 @@ describe("transition records", () => {
       actorKind: "user",
       reason: null,
     });
+  });
+});
+
+describe("canRemoveRecipient", () => {
+  const facts = (state: MessageState, deliveryWasUnknown = false) => ({
+    state,
+    deliveryWasUnknown,
+  });
+
+  it("allows it only while every message is a draft or cancelled", () => {
+    const allowed = MESSAGE_STATES.filter((state) => canRemoveRecipient([facts(state)]));
+    expect(allowed).toEqual(["draft", "cancelled"]);
+    expect(canRemoveRecipient([facts("cancelled"), facts("draft")])).toBe(true);
+  });
+
+  it("looks at every message, not only one of them", () => {
+    expect(canRemoveRecipient([facts("sent"), facts("draft")])).toBe(false);
+    expect(canRemoveRecipient([facts("cancelled"), facts("sent")])).toBe(false);
+  });
+
+  it("remembers a delivery that may have arrived", () => {
+    expect(canRemoveRecipient([facts("draft", true)])).toBe(false);
+    expect(canRemoveRecipient([facts("cancelled", true)])).toBe(false);
+  });
+
+  it("refuses a recipient without messages", () => {
+    expect(canRemoveRecipient([])).toBe(false);
   });
 });

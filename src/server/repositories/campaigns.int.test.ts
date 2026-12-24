@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   createChannelAccount,
@@ -9,7 +9,9 @@ import {
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
+  campaignRecipient,
   listenLink,
+  listenSession,
   message,
   messageTransition,
   track,
@@ -542,6 +544,168 @@ describe("campaigns", () => {
         actor: "user",
       }),
     ).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("removing a recipient", () => {
+  async function recipientIn(campaign: Awaited<ReturnType<typeof setup>>) {
+    const { workspaceId, userId, campaignId } = campaign;
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara], userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    const [row] = await listCampaignRecipients(workspaceId, campaignId);
+    if (!row) throw new Error("no recipient");
+    return { recipientId: row.recipientId, messageId: row.messageId };
+  }
+
+  async function work(
+    workspaceId: string,
+    messageId: string,
+    events: readonly ("claim" | "deliver" | "fail" | "recover_stuck")[],
+    reason?: string,
+  ) {
+    for (const event of events) {
+      expect(
+        await applyMessageTransition(db(), {
+          workspaceId,
+          messageId,
+          event,
+          actor: "worker",
+          reason: event === "fail" ? reason : undefined,
+        }),
+      ).toMatchObject({ ok: true });
+    }
+  }
+
+  async function removableIn(workspaceId: string, campaignId: string) {
+    return (await listCampaignRecipients(workspaceId, campaignId)).map((row) => row.removable);
+  }
+
+  it.each(["draft", "cancelled"] as const)(
+    "keeps a sent message, its link and its plays when the follow-up is %s",
+    async (followUpState) => {
+      const campaign = await setup();
+      const { workspaceId, userId, campaignId } = campaign;
+      const { recipientId, messageId } = await recipientIn(campaign);
+      await approveMessages(workspaceId, campaignId, [messageId], userId);
+      await work(workspaceId, messageId, ["claim", "deliver"]);
+      const [link] = await db()
+        .update(listenLink)
+        .set({ plays: 2 })
+        .where(eq(listenLink.campaignRecipientId, recipientId))
+        .returning({ id: listenLink.id });
+      if (!link) throw new Error("no link");
+      await db()
+        .insert(listenSession)
+        .values({ id: randomUUID(), workspaceId, listenLinkId: link.id, listenedMs: 60_000 });
+      const [followUp] = await db()
+        .insert(message)
+        .values({ workspaceId, campaignRecipientId: recipientId, kind: "follow_up" })
+        .returning({ id: message.id });
+      if (followUpState === "cancelled") {
+        expect(await cancelMessage(workspaceId, followUp?.id ?? "", userId)).toBe(true);
+      }
+
+      expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+
+      const rows = await listCampaignRecipients(workspaceId, campaignId);
+      expect(rows.map(({ kind, state }) => [kind, state])).toEqual([
+        ["initial", "sent"],
+        ["follow_up", followUpState],
+      ]);
+      expect(rows.map((row) => row.removable)).toEqual([false, false]);
+      expect(
+        await db()
+          .select({ plays: listenLink.plays, listenedMs: listenSession.listenedMs })
+          .from(listenLink)
+          .innerJoin(listenSession, eq(listenSession.listenLinkId, listenLink.id))
+          .where(eq(listenLink.campaignRecipientId, recipientId)),
+      ).toEqual([{ plays: 2, listenedMs: 60_000 }]);
+    },
+  );
+
+  it("removes someone whose message was cancelled before it went out", async () => {
+    const campaign = await setup();
+    const { workspaceId, userId, campaignId } = campaign;
+    const { recipientId, messageId } = await recipientIn(campaign);
+    expect(await removableIn(workspaceId, campaignId)).toEqual([true]);
+    await approveMessages(workspaceId, campaignId, [messageId], userId);
+    expect(await removableIn(workspaceId, campaignId)).toEqual([false]);
+    await cancelMessage(workspaceId, messageId, userId);
+
+    expect(await removableIn(workspaceId, campaignId)).toEqual([true]);
+    expect(await removeRecipient(await createWorkspace(), recipientId)).toBe(false);
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(true);
+    expect(await listCampaignRecipients(workspaceId, campaignId)).toEqual([]);
+  });
+
+  it("keeps someone whose email may have arrived, also once it is a draft again", async () => {
+    for (const events of [
+      ["claim", "fail"],
+      ["claim", "recover_stuck"],
+    ] as const) {
+      const campaign = await setup();
+      const { workspaceId, userId, campaignId } = campaign;
+      const { recipientId, messageId } = await recipientIn(campaign);
+      await approveMessages(workspaceId, campaignId, [messageId], userId);
+      await work(workspaceId, messageId, events, "delivery_unknown");
+      expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+
+      await reopenMessage(workspaceId, messageId, userId);
+      expect(await removableIn(workspaceId, campaignId)).toEqual([false]);
+      expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+      await cancelMessage(workspaceId, messageId, userId);
+      expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+    }
+  });
+
+  it("removes someone whose email was refused, once it is a draft again", async () => {
+    const campaign = await setup();
+    const { workspaceId, userId, campaignId } = campaign;
+    const { recipientId, messageId } = await recipientIn(campaign);
+    await approveMessages(workspaceId, campaignId, [messageId], userId);
+    await work(workspaceId, messageId, ["claim", "fail"], "recipient_rejected");
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
+    await reopenMessage(workspaceId, messageId, userId);
+    expect(await removableIn(workspaceId, campaignId)).toEqual([true]);
+    expect(await removeRecipient(workspaceId, recipientId)).toBe(true);
+  });
+
+  it("waits for a change to the message in progress, then follows its new state", async () => {
+    const campaign = await setup();
+    const { workspaceId, userId } = campaign;
+    const { recipientId, messageId } = await recipientIn(campaign);
+    let removal: Promise<boolean> | undefined;
+    await db().transaction(async (tx) => {
+      for (const event of ["approve", "queue", "claim"] as const) {
+        expect(
+          await applyMessageTransition(tx, {
+            workspaceId,
+            messageId,
+            event,
+            actor: event === "approve" ? "user" : "worker",
+            actorUserId: event === "approve" ? userId : null,
+          }),
+        ).toMatchObject({ ok: true });
+      }
+      removal = removeRecipient(workspaceId, recipientId);
+      await expect
+        .poll(async () => {
+          const { rows } = await db().execute(
+            sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+          );
+          return rows.length;
+        })
+        .toBeGreaterThan(0);
+    });
+    expect(await removal).toBe(false);
+    expect(
+      await db()
+        .select({ state: message.state })
+        .from(campaignRecipient)
+        .innerJoin(message, eq(message.campaignRecipientId, campaignRecipient.id))
+        .where(eq(campaignRecipient.id, recipientId)),
+    ).toEqual([{ state: "sending" }]);
   });
 });
 
