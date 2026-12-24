@@ -23,6 +23,7 @@ import {
   type AssistedChannel,
 } from "@/server/domain/assisted-queue";
 import type { MessageKind } from "@/server/db/schema/campaigns";
+import { notContactableCode } from "@/server/domain/campaign-review";
 import { thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import {
@@ -196,6 +197,7 @@ export type AssistedQueueError =
   | "opted_out"
   | "do_not_contact"
   | "contact_erased"
+  | "contact_merged"
   /** Taken off the list: the person opened the link or replied since. */
   | "follow_up_not_needed"
   | "link_expired"
@@ -275,7 +277,7 @@ async function suppressIfNotContactable(
     messageId,
     event: "suppress",
     actor: "system",
-    set: { errorCode: contactability.addressBlock ?? null },
+    set: { errorCode: notContactableCode(contactability) },
     now,
   });
   return contactability.reason === "not_found" ? "not_found" : contactability.reason;

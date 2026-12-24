@@ -28,9 +28,11 @@ import {
 } from "@/server/domain/campaign-rerun";
 import {
   approvalSummary,
+  cancelReason,
   canApprove,
   inApproveAll,
   needsAttention,
+  type CancelReason,
   type ReviewMessage,
 } from "@/server/domain/campaign-review";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
@@ -57,7 +59,6 @@ import {
   type CampaignRecipientView,
   type RenderProblem,
 } from "@/server/repositories/campaigns";
-import type { AddressBlock } from "@/server/services/suppression";
 import {
   approveAllAction,
   approveMessagesAction,
@@ -122,7 +123,7 @@ function reviewFacts({ recipient, preview, received }: ReviewItem): ReviewMessag
     addressBlocked: recipient.addressBlock !== null,
     addressBounced: recipient.addressBounced,
     bounced: recipient.bounce !== null,
-    stopReason: recipient.errorCode !== null,
+    stopCode: recipient.errorCode,
     alreadyReceived: received !== null,
     tooLong: preview !== null && tooLongForChannel(recipient.channel, preview),
   };
@@ -313,7 +314,11 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           ) : null}
         </>
       ),
-      warnings: needsAttention(message) ? <RowWarnings item={item} /> : null,
+      warnings: needsAttention(message) ? (
+        <RowWarnings item={item} />
+      ) : cancelReason(message) === "follow_up_not_needed" ? (
+        <p className="text-sm text-muted-foreground">{t("failure.follow_up_not_needed")}</p>
+      ) : null,
       body: (
         <MessageBody
           item={item}
@@ -761,6 +766,10 @@ const DELIVERY_FAILURES = new Set<string>([
   "unexpected",
 ] satisfies DeliveryFailureCode[]);
 const OWN_FAILURES = new Set([
+  "opted_out",
+  "do_not_contact",
+  "contact_erased",
+  "contact_merged",
   "address_opted_out",
   "address_do_not_contact",
   "address_bounced",
@@ -780,12 +789,10 @@ async function FailureText({ code }: { code: string }) {
   if (OWN_FAILURES.has(code)) {
     return t(
       code as
-        | AddressBlock
-        | "address_bounced"
+        | CancelReason
         | "delivery_unknown"
         | "link_revoked"
         | "link_expired"
-        | "follow_up_not_needed"
         | "credentials_unreadable",
     );
   }

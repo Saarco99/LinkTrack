@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   approvalSummary,
   canApprove,
+  cancelReason,
   inApproveAll,
   needsAttention,
   type ReviewMessage,
@@ -18,7 +19,7 @@ const message = (changes: Partial<ReviewMessage> = {}): ReviewMessage => ({
   addressBlocked: false,
   addressBounced: false,
   bounced: false,
-  stopReason: false,
+  stopCode: null,
   alreadyReceived: false,
   tooLong: false,
   ...changes,
@@ -80,9 +81,43 @@ describe("needsAttention", () => {
     ["an email that came back", { state: "sent", bounced: true }, true],
     ["a failed message", { state: "failed" }, true],
     ["a cancelled message", { state: "cancelled", hasText: false }, false],
-    ["a message LinkTrack cancelled", { state: "cancelled", stopReason: true }, true],
+    ["a message LinkTrack cancelled", { state: "cancelled", stopCode: "opted_out" }, true],
+    [
+      "a follow-up that was not needed any more",
+      { kind: "follow_up", state: "cancelled", stopCode: "follow_up_not_needed" },
+      false,
+    ],
+    [
+      "a message the artist cancelled after a failed attempt",
+      { state: "cancelled", stopCode: "timeout" },
+      false,
+    ],
   ])("%s: %j", (_name, changes, expected) => {
     expect(needsAttention(message(changes))).toBe(expected);
+  });
+});
+
+describe("cancelReason", () => {
+  it.each<[string, Partial<ReviewMessage>, string | null]>([
+    ["an opt-out", { state: "cancelled", stopCode: "opted_out" }, "opted_out"],
+    ["do not contact", { state: "cancelled", stopCode: "do_not_contact" }, "do_not_contact"],
+    ["a merged contact", { state: "cancelled", stopCode: "contact_merged" }, "contact_merged"],
+    ["an erased contact", { state: "cancelled", stopCode: "contact_erased" }, "contact_erased"],
+    [
+      "a blocked address",
+      { state: "cancelled", stopCode: "address_opted_out" },
+      "address_opted_out",
+    ],
+    [
+      "a follow-up not needed",
+      { state: "cancelled", stopCode: "follow_up_not_needed" },
+      "follow_up_not_needed",
+    ],
+    ["the artist's own cancel", { state: "cancelled" }, null],
+    ["an earlier failed attempt", { state: "cancelled", stopCode: "timeout" }, null],
+    ["a message that is not cancelled", { state: "failed", stopCode: "address_bounced" }, null],
+  ])("%s", (_name, changes, expected) => {
+    expect(cancelReason(message(changes))).toBe(expected);
   });
 });
 
