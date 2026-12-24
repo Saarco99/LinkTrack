@@ -63,8 +63,14 @@ describe("checkUpload", () => {
       [threeHours, { ok: true, format: "aiff" }],
       [threeHours + 1, { ok: false, problem: "too_long" }],
     ] as const) {
-      const aiff = aiffFrom(wavOf(Buffer.alloc(2 * samples), fields));
-      expect(await check("aiff", aiff)).toEqual(expected);
+      // Only the start of the file is ever read, so the sound itself need not be there.
+      const start = aiffFrom(wavOf(Buffer.alloc(200), fields), { frames: samples });
+      const soundSize = start.indexOf("SSND") + 4;
+      start.writeUInt32BE(8 + 2 * samples, soundSize);
+      const result = await checkUpload("aiff", soundSize + 12 + 2 * samples, (offset, length) =>
+        Promise.resolve(start.subarray(offset, offset + length)),
+      );
+      expect(result).toEqual(expected);
     }
   });
 
