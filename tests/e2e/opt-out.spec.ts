@@ -93,6 +93,27 @@ async function suppressionRows(workspaceId: string) {
   }
 }
 
+test("the privacy notice says what a deleted contact leaves behind, also under the artist's own text", async ({
+  page,
+}) => {
+  const { workspaceId, token } = await seedRecipient({ expired: false });
+  const kept = page.getByText("LinkTrack keeps protected codes of the addresses");
+  await page.goto(`/l/${token}/privacy`);
+  await expect(kept).toBeVisible();
+
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query("update workspace set privacy_notice = 'Written by Nova.' where id = $1", [
+      workspaceId,
+    ]);
+  } finally {
+    await pool.end();
+  }
+  await page.reload();
+  await expect(page.getByText("Written by Nova.")).toBeVisible();
+  await expect(kept).toBeVisible();
+});
+
 test("a recipient opts out from the confirmation page linked in the email", async ({ page }) => {
   const { workspaceId, token, email } = await seedRecipient({ expired: false });
 

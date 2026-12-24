@@ -608,7 +608,7 @@
           "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Account, then Email.",
           "Every listening page has a Do not contact me again link, even when the line in the email is off.",
           "Once someone opts out, LinkTrack won’t send them anything again: not by email, not on SoundCloud, not on Trackstack and not on Instagram.",
-          "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it erases their personal data for good."
+          "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it erases their details, message text and plays for good, and keeps only what an opt-out needs."
         ]
       },
       "emailSettings": {
@@ -2106,7 +2106,7 @@
     "showArchived": "Show archived contacts",
     "showActive": "Show active contacts",
     "archivedHeading": "Archived contacts",
-    "erased": "The contact and their personal data were deleted.",
+    "erased": "The contact was deleted.",
     "export": {
       "button": "Download as a spreadsheet",
       "hint": "{count, plural, one {Downloads your # contact} other {Downloads all # contacts}}, ready to open in Excel, Numbers or Google Sheets, or to import again.",
@@ -2238,7 +2238,7 @@
     },
     "erase": {
       "heading": "Delete contact",
-      "description": "This permanently deletes the contact and their personal data: their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again.",
+      "description": "This permanently deletes the contact and their personal data: their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the link in them. A code cannot be read back as the address, and blocks nobody unless they opt out.",
       "confirm": "Yes, permanently delete {name}",
       "button": "Delete contact",
       "deleting": "Deleting…"
@@ -3080,7 +3080,7 @@
     "question": "Stop receiving messages from {artist}?",
     "questionUnknownSender": "Stop receiving messages from this sender?",
     "explanation": "You will not get any more messages from them, by email, on SoundCloud, on Trackstack or on Instagram.",
-    "privacy": "They keep an encrypted note of your contact details only to respect this choice.",
+    "privacy": "They keep a protected note of your contact details only to respect this choice.",
     "confirm": "Stop messages",
     "pending": "Saving…",
     "doneTitle": "You will not receive more messages",
@@ -3815,7 +3815,9 @@
       "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads, the feedback you send and, once the music is out, which store button you pressed. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
-      "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message."
+      "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message.",
+      "erasedCode": "If the artist deletes your contact details, LinkTrack keeps protected codes of the addresses their messages reached you at, so that the opt-out link still works. A code cannot be read back as your address, and is used only if you opt out, to keep respecting that.",
+      "catalogOptOut": "You can ask not to be contacted again with the link at the bottom of the page, or by replying to the artist's message. If the artist deletes your contact details, this page and its opt-out link stop working, and what the page recorded is deleted."
     },
     "willPlay": {
       "question": "Will you play it?",
@@ -3978,7 +3980,7 @@
     },
     "keeping": {
       "heading": "Keeping and deleting",
-      "body": "Data stays until you delete it or ask for your account to be deleted. Backups are kept for a limited time and then removed."
+      "body": "Data stays until you delete it or ask for your account to be deleted. When someone opts out, their address is kept in protected form so that they are not contacted again, also after an artist deletes the contact. When an artist deletes a contact who already got messages, LinkTrack keeps protected codes of the addresses those went to, so that the person can still opt out with the link in them. A code cannot be read back as the address, blocks nobody and is used for nothing else unless they opt out. The codes are kept for as long as the links in the messages can be used to opt out. Backups are kept for a limited time and then removed."
     },
     "contact": {
       "heading": "Questions and deletion requests",
