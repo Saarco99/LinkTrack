@@ -176,7 +176,6 @@ export const listenSession = pgTable(
       foreignColumns: [listenLink.workspaceId, listenLink.id],
     }).onDelete("cascade"),
     index("listen_session_listen_link_id_started_at_idx").on(table.listenLinkId, table.startedAt),
-    // Retention deletes old sessions per workspace; events go with them.
     index("listen_session_workspace_id_started_at_idx").on(table.workspaceId, table.startedAt),
     check("listen_session_listened_ms_check", sql`${table.listenedMs} >= 0`),
   ],
@@ -352,7 +351,7 @@ export const releaseClick = pgTable(
       columns: [table.workspaceId, table.listenLinkId],
       foreignColumns: [listenLink.workspaceId, listenLink.id],
     }).onDelete("cascade"),
-    // Raw like listen_event: retention removes it with the visit.
+    // Raw like listen_event: it goes with the visit.
     foreignKey({
       name: "release_click_listen_session_fk",
       columns: [table.workspaceId, table.listenSessionId],
