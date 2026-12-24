@@ -11,7 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **Home opens faster when you have a lot of listening activity.** The latest activity list sorted every event you ever got to show the newest five. It now reads only the newest ones, so it no longer gets slower as you send more.
+- **Home opens faster when you have a lot of listening activity.** The latest activity list sorted every event you ever got to show the newest five. It now reads only the newest ones.
+
+### Fixed
+
+- **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
 
 ## [1.4.0] - 2026-12-23
 

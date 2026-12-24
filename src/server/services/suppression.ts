@@ -166,7 +166,7 @@ type RecipientTarget =
 
 /**
  * A campaign recipient's identifiers: the contact's, plus every address its
- * messages were delivered to on the recipient's channel.
+ * messages were or will be delivered to on the recipient's channel.
  */
 async function recipientTarget(
   reader: SuppressionReader,
@@ -218,19 +218,49 @@ async function recipientTarget(
         isNotNull(message.toAddress),
       ),
     );
+  const deliveredIdentifiers = delivered.flatMap(({ toAddress }) => {
+    const identifier = toAddress === null ? null : deliveredIdentifier(row.channel, toAddress);
+    return identifier ? [identifier] : [];
+  });
   return {
     contactId: row.contactId,
     // Sample data is fictional: nothing ever goes to it, on any channel.
     doNotContact:
-      (row.doNotContact ?? false) || (row.contactIsSample ?? false) || row.campaignIsSample,
+      (row.doNotContact ?? false) ||
+      (row.contactIsSample ?? false) ||
+      row.campaignIsSample ||
+      (await emailMarkedDoNotContact(reader, workspaceId, deliveredIdentifiers)),
     identifiers: uniqueIdentifiers([
       ...contactSuppressionIdentifiers(row),
-      ...delivered.flatMap(({ toAddress }) => {
-        const identifier = toAddress === null ? null : deliveredIdentifier(row.channel, toAddress);
-        return identifier ? [identifier] : [];
-      }),
+      ...deliveredIdentifiers,
     ]),
   };
+}
+
+/**
+ * Whether one of these emails belongs to a contact marked do not contact. An
+ * email goes to the address written on the message, which can be another
+ * contact's by now. Assisted channels open the contact's current profile.
+ */
+async function emailMarkedDoNotContact(
+  reader: SuppressionReader,
+  workspaceId: string,
+  identifiers: readonly SuppressionIdentifier[],
+): Promise<boolean> {
+  const emails = identifiers.flatMap(({ channel, value }) => (channel === "email" ? [value] : []));
+  if (emails.length === 0) return false;
+  const rows = await reader
+    .select({ id: contact.id })
+    .from(contact)
+    .where(
+      and(
+        eq(contact.workspaceId, workspaceId),
+        eq(contact.doNotContact, true),
+        inArray(contact.emailNormalized, emails),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 /**
@@ -427,8 +457,11 @@ export async function findNotContactable(
 }
 
 /**
- * Whether a campaign recipient may be messaged now: at approval, in the send
- * job just before delivery, and when the artist copies an assisted message.
+ * Whether a campaign recipient may be messaged now: in the send job just
+ * before delivery, when the artist copies an assisted message or marks it as
+ * sent, and for follow-ups. Also checks the addresses written on the
+ * recipient's messages, which can differ from the contact's current ones;
+ * approval checks the contact only (`findNotContactable`).
  * Anything but `contactable: true` means do not send.
  */
 export async function checkRecipientContactable(
