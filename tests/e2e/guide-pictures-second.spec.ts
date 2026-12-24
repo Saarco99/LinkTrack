@@ -34,7 +34,7 @@ test("capture the guide's pictures of sign-up, plans and Connect SoundCloud", as
   await page.goto("/settings/plan");
   await expect(page.getByRole("heading", { name: "You are on Basic" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await shotOf(page, "plan", page.getByRole("heading", { level: 1 }).first(), { height: 560 });
+  await shotOf(page, "plan", page.getByRole("heading", { level: 1 }).first(), { height: 800 });
 
   await page.goto("/settings/profile");
   const box = page.getByRole("region", { name: "SoundCloud" });
