@@ -7,7 +7,7 @@ test.skip(!canReachDatabase, "needs the e2e database");
 // The app's shell streams before the access check, so a refusal is the
 // not-found page with a 200 status. The code is public: hiding that /admin
 // exists is not the goal; showing nothing of it is.
-const NOT_FOUND = "This page could not be found.";
+const NOT_FOUND = "Page not found";
 
 test("the admin area is invisible to artists", async ({ page }) => {
   await signInAsNewMember(page);

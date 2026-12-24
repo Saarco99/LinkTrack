@@ -2,7 +2,6 @@ import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
 import {
   Card,
   CardContent,
@@ -14,6 +13,9 @@ import {
 import { currentSignUpDecision } from "@/server/services/workspaces";
 import { GoogleSignInSection } from "../google-sign-in-section";
 import { SignUpForm } from "./sign-up-form";
+
+// Sent in one piece, so nothing moves while it loads: see ../layout.tsx.
+export const instant = false;
 
 export default async function SignUpPage() {
   const t = await getTranslations("auth.signUp");
@@ -28,9 +30,7 @@ export default async function SignUpPage() {
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <Suspense fallback={null}>
-          <SignUpOrClosed />
-        </Suspense>
+        <SignUpOrClosed />
       </CardContent>
       <CardFooter className="gap-1 text-sm text-muted-foreground">
         {t("haveAccount")}

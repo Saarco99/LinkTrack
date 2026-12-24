@@ -17,10 +17,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **No "best moment" button past the end of the music.** When the file you uploaded was shorter than the best moment you typed, such as a radio edit, pressing the button ended the track at once. The button is now hidden there, on listening pages, releases, catalogs and in the app.
 - **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+- **Sign in and Create account no longer jump while they load.** The Google button, "Forgot password?" and the links at the bottom came in a moment after the rest and pushed the fields down, just when you went to tap one. The page now arrives in one piece.
 - **LinkTrack now says why it cancelled a message.** When the address on a message belonged to someone who opted out or is marked do not contact, the message just said Cancelled. The review step now gives the reason and how to write to a new address, and it refuses to approve such a message, so you find out before you press Approve. The other reasons LinkTrack cancels a message for, such as a follow-up nobody needs any more, now show there too.
 - **An opt-out also covers an email address you add later.** When someone opted out while you only had their SoundCloud link and you added their email afterwards, a message already waiting for that address could still go out. It is now cancelled.
 - **An opt-out stays when you edit or delete the contact.** If you added an email address to someone who had already opted out, then removed the profile they opted out with or deleted the contact, LinkTrack forgot that the opt-out covered that address, and a message to it could still go out. The opt-out now keeps every address and profile the contact had, before and after your edit. Your own "do not contact" setting can still be turned off, and people who did not opt out are not affected.
+- **"Page not found" looks like LinkTrack.** A mistyped or old address showed a bare white page in English with no way back. It now has LinkTrack's look and your theme, says what happened and takes you to the home page or your dashboard. Inside the app the menu stays as it is: the old page turned part of it invisible.
 
 ## [1.4.0] - 2026-12-23
 

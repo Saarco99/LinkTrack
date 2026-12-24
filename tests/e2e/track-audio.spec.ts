@@ -49,6 +49,8 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await page.goto("/tracks/new");
   await page.getByLabel("Title", { exact: true }).fill("Pulse Test");
+  // Later than the end of the file uploaded below.
+  await page.getByLabel("Highlight").fill("2:10");
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
   const trackId = page.url().split("/").at(-1) ?? "";
@@ -108,6 +110,7 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   await listener.goto(`/l/${token}`);
   await expect(listener.getByRole("slider", { name: "Position in Pulse Test" })).toBeVisible();
   await expect(listener.locator("iframe")).toHaveCount(0);
+  await expect(listener.getByRole("button", { name: /best moment/ })).toHaveCount(0);
   await listener.getByRole("button", { name: "Play Pulse Test" }).click();
   await expect(listener.getByRole("button", { name: "Pause Pulse Test" })).toBeVisible();
   // A play needs more than 5 seconds of listening.

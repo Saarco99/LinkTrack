@@ -45,6 +45,18 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+test("sign-in and sign-up arrive in one piece, so nothing moves under a tap", async ({ page }) => {
+  for (const path of ["/sign-in", "/sign-up"]) {
+    // A part that comes in later leaves a placeholder with this id in the page.
+    const html = await (await page.request.get(path)).text();
+    expect(html).toContain("Continue with Google");
+    expect(html).not.toContain('<template id="B:');
+  }
+  await page.goto("/sign-in");
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+});
+
 test("a throwaway address is refused at once, and can be corrected", async ({ page }) => {
   await signUp(page, { ...artist, email: "echo@mailinator.com" });
   await expect(page.getByRole("alert").filter({ hasText: "throwaway email" })).toBeVisible();

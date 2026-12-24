@@ -7,6 +7,9 @@ import { catalogOptOutSenderName } from "@/server/services/opt-out";
 import { confirmCatalogOptOutAction } from "./actions";
 import { OptOutForm } from "@/app/l/[token]/opt-out/opt-out-form";
 
+/** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("optOut");
   // The URL holds the recipient's token: keep it out of search engines and

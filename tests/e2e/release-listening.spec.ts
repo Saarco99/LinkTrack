@@ -22,6 +22,9 @@ async function uploadTrack(page: Page, title: string, seconds: number): Promise<
   return page.url().split("/").at(-1) ?? "";
 }
 
+const setBestMoment = (trackId: string, seconds: number) =>
+  query("update track set highlight_seconds = $2 where id = $1", [trackId, seconds]);
+
 /** Each track's plays and answer on the link, in the release's order. */
 const perTrack = (linkId: string, releaseId: string) =>
   query<{ title: string; plays: number; depth: number; will_play: string | null }>(
@@ -43,6 +46,9 @@ test("a recipient hears a release track by track behind one link", async ({ page
     await uploadTrack(page, "Slow Tide", 20),
     await uploadTrack(page, "Glass Harbour", 20),
   ];
+  // The first file ends before its best moment, the second one does not.
+  await setBestMoment(trackIds[0] ?? "", 130);
+  await setBestMoment(trackIds[1] ?? "", 10);
   const releaseId = await releaseOf(workspaceId, "Harbour Lights EP", trackIds);
   const { token, linkId } = await seedListenLinkForRelease(workspaceId, releaseId);
 
@@ -61,6 +67,10 @@ test("a recipient hears a release track by track behind one link", async ({ page
     await expect(listener.getByRole("link", { name: /^Download/ })).toHaveCount(0);
     await shot(listener, "08-listening-page");
 
+    await expect(listener.getByRole("slider", { name: "Position in Night Drive" })).toBeVisible();
+    const bestMoment = listener.getByRole("button", { name: /best moment/ });
+    await expect(bestMoment).toHaveCount(0);
+
     // The first track plays to its end, and the second starts by itself.
     await list.getByRole("button", { name: "Start Night Drive" }).click();
     await expect(list.getByRole("button", { name: "Stop Night Drive" })).toBeVisible();
@@ -68,6 +78,7 @@ test("a recipient hears a release track by track behind one link", async ({ page
       timeout: 15_000,
     });
     await expect(listener.getByRole("slider", { name: "Position in Slow Tide" })).toBeVisible();
+    await expect(bestMoment).toHaveText("Jump to the best moment (0:10)");
     await expect
       .poll(async () =>
         Number(

@@ -3,6 +3,12 @@
     "title": "LinkTrack",
     "description": "Send unreleased tracks privately and follow every response."
   },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The address may be mistyped, or what was here is gone.",
+    "home": "Go to the home page",
+    "dashboard": "Open your dashboard"
+  },
   "home": {
     "title": "LinkTrack",
     "tagline": "Send unreleased tracks privately to DJs, producers and labels. See who really listened.",
@@ -3868,7 +3874,8 @@
     "release": "one link, every track..",
     "releaseNew": "press the record..",
     "report": "tell us what broke..",
-    "catalog": "more from the vault.."
+    "catalog": "more from the vault..",
+    "notFound": "lost the signal.."
   },
   "accountEmails": {
     "verify": {

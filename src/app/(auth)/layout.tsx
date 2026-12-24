@@ -1,12 +1,20 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ClientMessages } from "@/components/client-messages";
 import { PublishedLegalLinks } from "@/components/legal/published-legal-links";
 
 const LINK =
   "text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+
+/**
+ * These pages arrive in one piece. What they show depends on the instance's
+ * settings (Google sign-in, email, open sign-up, published legal pages), and
+ * a part that comes in later moves the field somebody is about to tap. So no
+ * `<Suspense>` around such a part here or in the sign-in and sign-up pages:
+ * a placeholder would only fit the instances that have it.
+ */
+export const instant = false;
 
 export default async function AuthLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations("privacyPolicy");
@@ -20,9 +28,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
         <Link href="/privacy" className={LINK}>
           {t("title")}
         </Link>
-        <Suspense fallback={null}>
-          <PublishedLegalLinks className={LINK} />
-        </Suspense>
+        <PublishedLegalLinks className={LINK} />
       </div>
     </main>
   );
