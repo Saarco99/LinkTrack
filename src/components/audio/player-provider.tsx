@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { jumpsPastEnd } from "@/lib/best-moment";
 import { nextQueueIndex, previousQueueIndex } from "@/server/domain/audio-queue";
 import { PlayerContext, type AppPlayer, type PlayerQueueTrack } from "./player-context";
 import { MiniPlayer } from "./mini-player";
@@ -99,7 +100,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       });
 
       const applySeek = () => {
-        if (target > 0) audio.currentTime = target / 1000;
+        // Asked for before the length was known: past the end, it plays on instead.
+        if (duration <= 0 && jumpsPastEnd(target, audio.duration)) {
+          update({ positionMs: audio.currentTime * 1000 });
+        } else if (target > 0) audio.currentTime = target / 1000;
         if (playAfterSeek) playCurrent();
       };
       if (target > 0 && audio.readyState < HTMLMediaElement.HAVE_METADATA) {
