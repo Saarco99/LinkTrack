@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
+- **Sign in and Create account no longer jump while they load.** The Google button, "Forgot password?" and the links at the bottom came in a moment after the rest and pushed the fields down, just when you went to tap one. The page now arrives in one piece.
 
 ## [1.4.0] - 2026-12-23
 

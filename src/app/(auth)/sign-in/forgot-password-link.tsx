@@ -4,8 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { systemMailEnabled } from "@/server/services/system-mail";
 
 /**
- * Only when the instance can send email. Read at request time, so the page
- * around it stays static and the build needs no runtime settings.
+ * Only when the instance can send email. Read at request time, so the build
+ * needs no runtime settings.
  */
 export async function ForgotPasswordLink() {
   await connection();

@@ -9,10 +9,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Suspense } from "react";
 import { GoogleSignInSection } from "../google-sign-in-section";
 import { ForgotPasswordLink } from "./forgot-password-link";
 import { SignInForm } from "./sign-in-form";
+
+// Sent in one piece, so nothing moves while it loads: see ../layout.tsx.
+export const instant = false;
 
 export default async function SignInPage() {
   const t = await getTranslations("auth.signIn");
@@ -27,13 +29,9 @@ export default async function SignInPage() {
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <Suspense fallback={null}>
-          <GoogleSignInSection />
-        </Suspense>
+        <GoogleSignInSection />
         <SignInForm />
-        <Suspense fallback={null}>
-          <ForgotPasswordLink />
-        </Suspense>
+        <ForgotPasswordLink />
       </CardContent>
       <CardFooter className="gap-1 text-sm text-muted-foreground">
         {t("noAccount")}
