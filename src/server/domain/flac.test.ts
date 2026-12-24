@@ -12,6 +12,16 @@ async function whole(file: Uint8Array): Promise<boolean> {
   return flacIsWhole(file.length, reader(file), found.info);
 }
 
+/** The checksum of a block's start. */
+function crc8(bytes: Uint8Array): number {
+  let check = 0;
+  for (const byte of bytes) {
+    check ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) check = ((check << 1) ^ (check & 0x80 ? 0x07 : 0)) & 0xff;
+  }
+  return check;
+}
+
 const wav = noiseWav(1);
 const flac = flacFrom(wav);
 
@@ -99,5 +109,59 @@ describe("flacIsWhole", () => {
     const tag = Buffer.alloc(128);
     tag.write("TAG");
     expect(await whole(Buffer.concat([flac, tag]))).toBe(true);
+  });
+
+  describe("in a file full of block starts", () => {
+    // One block of 4096 samples, behind fields that allow the largest blocks,
+    // so that the check reads as much of the end as it ever does.
+    const one = flacFrom(
+      wavOf(Buffer.alloc(4 * 4096), { channels: 2, sampleRate: 44_100, bits: 16 }),
+    );
+    one.writeUInt16BE(0xffff, 10);
+    const [fields, block] = [one.subarray(0, 42), one.subarray(42)];
+    // A start whose own checksum is right and that claims the last sample.
+    const start = Buffer.from([0xff, 0xf8, 0xc9, 0x18, 0x00, 0x00]);
+    start[5] = crc8(start.subarray(0, 5));
+    const starts = Buffer.concat(Array.from({ length: 80_000 }, () => start));
+
+    /** Every time the check looks at a byte counts, and too many end the test. */
+    async function wholeWithin(file: Buffer, looksPerByte: number): Promise<boolean> {
+      const found = await info(file);
+      if (!found.ok) throw new Error(found.problem);
+      let looks = 0;
+      return flacIsWhole(
+        file.length,
+        (offset, length) => {
+          const part = new Uint8Array(file.subarray(offset, offset + length));
+          const most = part.length * looksPerByte;
+          return Promise.resolve(
+            new Proxy(part, {
+              get(target, key) {
+                if (typeof key === "string" && /^\d+$/.test(key) && (looks += 1) > most) {
+                  throw new Error("the check looks at the same bytes again and again");
+                }
+                return Reflect.get(target, key, target) as unknown;
+              },
+            }),
+          );
+        },
+        found.info,
+      );
+    }
+
+    // With this many starts one checksum fits by chance, so only the work counts here.
+    it.each([
+      ["alone", Buffer.alloc(0)],
+      ["with tags behind them", Buffer.from("TAG".repeat(20_000))],
+    ])("does work that grows with its size only, %s", async (_, behind) => {
+      const file = Buffer.concat([fields, starts, behind]);
+      await expect(wholeWithin(file, 20)).resolves.toBeDefined();
+    });
+
+    it("still finds the one real block at the end", async () => {
+      expect(await wholeWithin(Buffer.concat([fields, starts, block]), 20)).toBe(true);
+      const tagged = Buffer.concat([fields, starts, block, Buffer.from("APETAGEX and more")]);
+      expect(await wholeWithin(tagged, 20)).toBe(true);
+    });
   });
 });

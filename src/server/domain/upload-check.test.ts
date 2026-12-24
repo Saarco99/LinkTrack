@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
+import { aiffChunk, aiffForm, aiffFrom, flacFrom } from "@tests/marks/generated-formats";
 import { noiseWav, wavOf } from "@tests/marks/generated-sound";
 import { checkUpload } from "./upload-check";
 import type { AudioFormat } from "./audio";
@@ -52,5 +52,55 @@ describe("checkUpload", () => {
       { frames: 44_100 * 60 * 60 * 2 },
     );
     expect(await check("flac", silence)).toEqual({ ok: false, problem: "too_long" });
+  });
+
+  it("refuses an AIFF or FLAC of more than three hours, however small its samples", async () => {
+    const fields = { channels: 1, sampleRate: 8000, bits: 16 };
+    const threeHours = 3 * 60 * 60 * 8000;
+    const flac = flacFrom(wavOf(Buffer.alloc(2 * 8000), fields), { frames: threeHours + 1 });
+    expect(await check("flac", flac)).toEqual({ ok: false, problem: "too_long" });
+    for (const [samples, expected] of [
+      [threeHours, { ok: true, format: "aiff" }],
+      [threeHours + 1, { ok: false, problem: "too_long" }],
+    ] as const) {
+      const aiff = aiffFrom(wavOf(Buffer.alloc(2 * samples), fields));
+      expect(await check("aiff", aiff)).toEqual(expected);
+    }
+  });
+
+  // The web process does this for everyone who uploads, so a crafted file must stay cheap.
+  it.each([
+    [
+      "an AIFF of nothing but empty chunks",
+      "aiff",
+      aiffForm(
+        "AIFF",
+        Array.from({ length: 50_000 }, () => aiffChunk("JUNK", Buffer.alloc(0))),
+      ),
+    ],
+    [
+      "a FLAC of nothing but empty fields, behind an MP3's tag",
+      "mp3",
+      Buffer.concat([
+        Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]),
+        flacFrom(wav).subarray(0, 4),
+        Buffer.from([0]),
+        flacFrom(wav).subarray(5, 42),
+        Buffer.alloc(400_000),
+      ]),
+    ],
+    [
+      "an MP3 of nothing but tags",
+      "mp3",
+      Buffer.from("ID3\x04\0\0\0\0\0\0".repeat(50_000), "latin1"),
+    ],
+  ] as const)("looks at a few small parts of %s", async (_, format, file) => {
+    const parts: number[] = [];
+    await checkUpload(format, file.length, (offset, length) => {
+      parts.push(length);
+      return Promise.resolve(file.subarray(offset, offset + length));
+    });
+    expect(parts.length).toBeLessThan(300);
+    expect(Math.max(...parts)).toBeLessThan(100);
   });
 });

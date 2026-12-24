@@ -155,18 +155,38 @@ function readBlockHeader(bytes: Uint8Array, at: number): BlockHeader | null {
 }
 
 /** What other programs add behind the sound. */
-const TRAILING_TAGS = ["TAG", "APETAGEX", "ID3"];
+const TRAILING_TAGS = ["TAG", "APETAGEX", "ID3"].map((tag) => new TextEncoder().encode(tag));
 /** Room for such tags behind the last block. */
 const TRAILING_BYTES = 64 * 1024;
 
 const startsTag = (bytes: Uint8Array, at: number) =>
-  TRAILING_TAGS.some((tag) =>
-    [...tag].every((letter, i) => bytes[at + i] === letter.charCodeAt(0)),
-  );
+  TRAILING_TAGS.some((tag) => tag.every((letter, index) => bytes[at + index] === letter));
+
+/** The checksum after one more byte that is zero. */
+const shifted = (check: number) => ((check << 8) & 0xffff) ^ (CRC16[check >> 8] ?? 0);
+
+/** What a byte adds to the checksum when `weight` is what its lowest bit adds. */
+function weighed(byte: number, weight: number): number {
+  let sum = 0;
+  let part = weight;
+  for (let rest = byte; rest > 0; rest >>= 1) {
+    if (rest & 1) sum ^= part;
+    part = (part << 1) ^ (part & 0x8000 ? 0x18005 : 0);
+  }
+  return sum;
+}
 
 /**
  * Whether the last block the file promises is there, whole. That tells a file
  * whose upload or export stopped halfway without unpacking it.
+ *
+ * Any bytes can look like the start of the last block, and in a real file a
+ * few do. All of them are tried, in one pass from the end of the file, so the
+ * work is bounded by the bytes read (half a megabyte at most) and no real file
+ * is refused for having too many. A checksum adds up its bytes, each weighed
+ * by its distance from the end. So the checksum of a block that ends early,
+ * where a tag starts, is zero exactly when the sums from both places to the
+ * end of the file are the same.
  */
 export async function flacIsWhole(
   fileSize: number,
@@ -177,17 +197,20 @@ export async function flacIsWhole(
   const largest = info.mostBlock * info.channels * ((info.bits + 1) / 8) + 256;
   const from = Math.max(info.soundStart, fileSize - Math.ceil(largest) - TRAILING_BYTES);
   const tail = await read(from, fileSize - from);
-  for (let at = tail.length - 2; at >= 0; at -= 1) {
+  /** The sums from every place where the sound may end to the end of the file. */
+  const ends = new Set([0]);
+  let sum = 0;
+  let weight = shifted(1 << 8);
+  for (let at = tail.length - 1; at >= 0; at -= 1) {
+    sum ^= weighed(tail[at] ?? 0, weight);
+    weight = shifted(weight);
+    if (startsTag(tail, at)) ends.add(sum);
+    // The checksum of a whole block, its own two bytes included, is zero.
+    if (!ends.has(sum)) continue;
     const header = readBlockHeader(tail, at);
     if (!header) continue;
     const firstSample = header.countsSamples ? header.number : header.number * info.leastBlock;
-    if (firstSample + header.samples !== info.frames) continue;
-    // The checksum of a whole block, its own two bytes included, is zero.
-    let check = 0;
-    for (let index = at; index < tail.length; index += 1) {
-      check = ((check << 8) & 0xffff) ^ (CRC16[(check >> 8) ^ (tail[index] ?? 0)] ?? 0);
-      if (check === 0 && (index === tail.length - 1 || startsTag(tail, index + 1))) return true;
-    }
+    if (firstSample + header.samples === info.frames) return true;
   }
   return false;
 }

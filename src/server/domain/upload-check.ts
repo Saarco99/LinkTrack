@@ -12,14 +12,15 @@ import type { ReadPart } from "./pcm-levels";
 export type UploadProblem = SoundProblem | "too_long";
 export type UploadCheck = { ok: true; format: AudioFormat } | { ok: false; problem: UploadProblem };
 
+/** Sound that would fill the disk, or keep the worker busy for hours. */
+const isTooLong = (sound: { frames: number; sampleRate: number; bytes: number }) =>
+  sound.bytes > audioLimits.maxUnpackedBytes ||
+  (sound.frames / sound.sampleRate) * 1000 > audioLimits.maxDurationMs;
+
 async function checkFlac(fileSize: number, read: ReadPart, start: number): Promise<UploadCheck> {
   const flac = await readFlacInfo(fileSize, read, start);
   if (!flac.ok) return flac;
-  const { frames, sampleRate } = flac.info;
-  if (
-    unpackedBytes(flac.info) > audioLimits.maxUnpackedBytes ||
-    (frames / sampleRate) * 1000 > audioLimits.maxDurationMs
-  ) {
+  if (isTooLong({ ...flac.info, bytes: unpackedBytes(flac.info) })) {
     return { ok: false, problem: "too_long" };
   }
   return (await flacIsWhole(fileSize, read, flac.info))
@@ -39,7 +40,12 @@ export async function checkUpload(
   if (format === "flac") return checkFlac(fileSize, read, 0);
   if (format === "aiff") {
     const sound = await readAiffSound(fileSize, read);
-    return sound.ok ? { ok: true, format } : sound;
+    if (!sound.ok) return sound;
+    const { frames, layout } = sound;
+    // Its samples are as large in the file as unpacked.
+    return isTooLong({ frames, sampleRate: layout.sampleRate, bytes: fileSize })
+      ? { ok: false, problem: "too_long" }
+      : { ok: true, format };
   }
   if (format === "mp3") {
     // Some programs put an MP3's tag in front of a FLAC.
