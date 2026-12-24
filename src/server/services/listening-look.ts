@@ -29,7 +29,7 @@ import {
 } from "@/server/repositories/listening-look";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
 import { openCatalogLinkForRender } from "./catalog";
-import { openListenLink } from "./listening";
+import { openListenLinkForRender } from "./listening";
 import { hasBenefit } from "./plans";
 import { publicImageResponse, removeImageFile } from "./public-image";
 import { openReportLink } from "./track-report";
@@ -61,7 +61,7 @@ export async function shownLook(
  * makes that one lookup.
  */
 export const lookOfListenToken = cache(async (token: string): Promise<SavedLook | null> => {
-  const link = await openListenLink(token);
+  const link = await openListenLinkForRender(token);
   return link && shownLook(link.workspaceId);
 });
 

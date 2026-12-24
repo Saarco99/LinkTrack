@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { LinkUnavailable, ListenFooter, ListenShell } from "@/components/listen/listen-layout";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
-import { openListenLink } from "@/server/services/listening";
+import { openListenLinkForRender } from "@/server/services/listening";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listen");
@@ -43,7 +43,7 @@ async function Retry({ params }: Pick<PageProps<"/l/[token]/download/retry">, "p
   const { token } = await params;
   // Whether the link is still open depends on the clock.
   await io();
-  const link = await openListenLink(token);
+  const link = await openListenLinkForRender(token);
   if (!link?.allowDownload) return <LinkUnavailable />;
   const t = await getTranslations("listen.download");
   return (

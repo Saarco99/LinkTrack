@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **`pnpm db:seed` for contributors.** It fills an empty development database with a fictional artist, tracks, contacts and one campaign part way through (drafts, an approved message and sent ones, with a few listening visits and one feedback answer), and prints the sign-in. It goes through the app's own rules, sends nothing and contacts no other site, and is only for a database on this computer: it refuses in production, when the app's address is not on localhost, and on a database that already has an account.
 
+### Changed
+
+- **Pages ask the database less.** A signed-in page checked your session and workspace up to four times, and a listening page looked its link up five times. Each now happens once per page. Every action you take is still checked on its own, and a link you turn off still closes at once.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added
