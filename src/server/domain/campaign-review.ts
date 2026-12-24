@@ -11,9 +11,13 @@ export interface ReviewMessage {
   /** False when a value is missing, so there is nothing to deliver yet. */
   hasText: boolean;
   notContactable: boolean;
+  /** The address on the message belongs to someone who must not be written to. */
+  addressBlocked: boolean;
   addressBounced: boolean;
   /** An email that came back. */
   bounced: boolean;
+  /** LinkTrack saved why the message did not go out. */
+  stopReason: boolean;
   alreadyReceived: boolean;
   /** Longer than the channel takes in one message (Instagram): a warning, never a block. */
   tooLong: boolean;
@@ -25,6 +29,7 @@ export function canApprove(message: ReviewMessage): boolean {
     message.state === "draft" &&
     message.hasText &&
     !message.notContactable &&
+    !message.addressBlocked &&
     !message.addressBounced &&
     (message.channel !== "email" || (message.subject !== null && message.toAddress !== null))
   );
@@ -44,6 +49,8 @@ export function needsAttention(message: ReviewMessage): boolean {
     return !canApprove(message) || message.alreadyReceived || message.tooLong;
   }
   if (message.state === "approved") return message.notContactable;
+  // Cancelled by LinkTrack, not by the artist: say why.
+  if (message.state === "cancelled") return message.stopReason;
   return message.state === "failed" || message.bounced;
 }
 
