@@ -1182,7 +1182,8 @@ export async function removeRecipient(workspaceId: string, recipientId: string):
       .select({ id: message.id })
       .from(message)
       .where(theirMessages)
-      .orderBy(asc(message.id))
+      // The same order as an erasure.
+      .orderBy(asc(message.kind), asc(message.id))
       .for("update");
     const messages = await tx
       .select(deliveryFacts(tx))
@@ -1306,6 +1307,8 @@ export async function saveCampaignTemplate(
           eq(message.state, "draft"),
         ),
       )
+      // The same order as an erasure, which can wait for these too.
+      .orderBy(asc(message.id))
       .for("update", { of: message });
 
     let rendered = 0;
@@ -1641,7 +1644,9 @@ export async function approveMessages(
           eq(contact.id, campaignRecipient.contactId),
         ),
       )
-      .where(and(...conditions));
+      .where(and(...conditions))
+      // Approved, so locked, in the same order as an erasure locks them.
+      .orderBy(asc(message.id));
     // An opt-out recorded since the draft was written keeps it from approval.
     const blocked = await findNotContactable(
       workspaceId,
