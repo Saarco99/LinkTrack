@@ -10,6 +10,7 @@ import {
 } from "@tests/integration/opt-out-fixtures";
 import { db } from "@/server/db/client";
 import {
+  campaign,
   campaignRecipient,
   channelAccount,
   contact,
@@ -20,10 +21,15 @@ import {
 import type { MessageState } from "@/server/domain/message-state";
 import { mergeContacts } from "@/server/services/contact-merge";
 import { markAssistedSent } from "./assisted-queue";
-import { removeRecipient } from "./campaigns";
+import {
+  removeRecipient,
+  resetMessageText,
+  saveCampaignTemplate,
+  saveMessageText,
+} from "./campaigns";
 import { eraseContact } from "./contacts";
 import type { Executor } from "./messages";
-import { recordAttempt } from "./sending";
+import { claimNextEmail, recordAttempt } from "./sending";
 
 /*
  * Erasing a contact while something else works on one of their messages. Both
@@ -191,5 +197,129 @@ describe("erasing a contact at the same moment as", () => {
       .innerJoin(message, eq(message.campaignRecipientId, campaignRecipient.id))
       .where(eq(campaignRecipient.id, other.recipientId));
     expect(moved).toEqual({ contactId: null, body: null });
+  });
+
+  it("a merge that brings them a message being delivered", async () => {
+    const at = await setup("sent");
+    const otherId = await createContactWith(at.workspaceId, newIdentifiers());
+    const { recipientId } = await createDeliveredRecipient(at.workspaceId, otherId);
+    const [moving] = await db()
+      .update(message)
+      .set({ state: "sending", sentAt: null, channelAccountId: at.accountId })
+      .where(eq(message.campaignRecipientId, recipientId))
+      .returning({ id: message.id });
+    if (!moving) throw new Error("no message");
+
+    const all: Promise<unknown>[] = [];
+    const start = (step: Promise<unknown>) => {
+      // Reported through `all` below, never as unhandled.
+      step.catch(() => undefined);
+      all.push(step);
+      return step;
+    };
+    await db().transaction(async (accountHeld) => {
+      await accountHeld
+        .select({ id: channelAccount.id })
+        .from(channelAccount)
+        .where(eq(channelAccount.id, at.accountId))
+        .for("update");
+      let merged: Promise<unknown> | undefined;
+      await db().transaction(async (contactHeld) => {
+        await holdContact(at)(contactHeld);
+        merged = start(mergeContacts(at.workspaceId, at.contactId, otherId, at.userId));
+        await untilWaiting(1);
+        // Has locked the messages it knows of, and waits for the contact.
+        start(erase(at)());
+        await untilWaiting(2);
+        // Has the other contact's message, and still needs the account.
+        start(deliver({ ...at, messageId: moving.id })());
+        await untilWaiting(3);
+      });
+      expect(await merged).toMatchObject({ ok: true, movedRecipients: 1 });
+      // The erasure found that message and waits for it, with the contact let go.
+      await untilWaiting(2);
+    });
+    await Promise.all(all);
+    await expectErased(at);
+    await expectErased({ ...at, messageId: moving.id });
+    expect(await stateOf(moving.id)).toBe("sent");
+  });
+
+  it("giving up on two sends that never finished", async () => {
+    const at = await setup("sending");
+    const { recipientId } = await createDeliveredRecipient(at.workspaceId, at.contactId);
+    // Written in the opposite order of their ids, as a plain read returns them.
+    const [low, high] = [randomUUID(), randomUUID()].sort() as [string, string];
+    const longAgo = new Date(Date.now() - 24 * 60 * 60_000);
+    for (const [id, recipient] of [
+      [high, at.recipientId],
+      [low, recipientId],
+    ] as const) {
+      await db().delete(message).where(eq(message.campaignRecipientId, recipient));
+      await db().insert(message).values({
+        id,
+        workspaceId: at.workspaceId,
+        campaignRecipientId: recipient,
+        channelAccountId: at.accountId,
+        state: "sending",
+        body: "Hi Avery",
+        updatedAt: longAgo,
+      });
+    }
+    await overlap(
+      (tx) => tx.select({ id: message.id }).from(message).where(eq(message.id, low)).for("update"),
+      erase(at),
+      () => claimNextEmail(at.workspaceId, at.accountId),
+    );
+    await expectErased({ ...at, messageId: low });
+    expect([await stateOf(low), await stateOf(high)]).toEqual(["failed", "failed"]);
+  });
+
+  describe("writing a draft", () => {
+    const text = { subject: "New track", body: "Hello {{first_name}}\n{{listen_link}}" };
+    const steps = {
+      "the campaign's text": (at: Setup, campaignId: string) =>
+        saveCampaignTemplate(at.workspaceId, campaignId, text),
+      "their own text": (at: Setup) => saveMessageText(at.workspaceId, at.messageId, text),
+      "the campaign's text again": (at: Setup) => resetMessageText(at.workspaceId, at.messageId),
+    };
+
+    it.each(Object.keys(steps) as (keyof typeof steps)[])(
+      "with %s never puts their name back",
+      async (step) => {
+        const at = await setup("draft");
+        await db()
+          .update(message)
+          .set({ subject: null, body: null })
+          .where(eq(message.id, at.messageId));
+        const [row] = await db()
+          .select({ campaignId: campaignRecipient.campaignId })
+          .from(campaignRecipient)
+          .where(eq(campaignRecipient.id, at.recipientId));
+        const campaignId = row?.campaignId ?? "";
+        await db()
+          .update(campaign)
+          .set({ subjectTemplate: text.subject, bodyTemplate: text.body })
+          .where(eq(campaign.id, campaignId));
+
+        const [, saved] = await overlap(holdContact(at), erase(at), (): Promise<unknown> =>
+          steps[step](at, campaignId),
+        );
+        await expectErased(at);
+        expect(saved).toEqual(
+          {
+            "the campaign's text": {
+              ok: true,
+              rendered: 0,
+              personal: 0,
+              unrendered: 0,
+              missing: [],
+            },
+            "their own text": { ok: false, error: "not_found" },
+            "the campaign's text again": false,
+          }[step],
+        );
+      },
+    );
   });
 });

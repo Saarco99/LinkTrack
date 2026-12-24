@@ -506,7 +506,9 @@ async function failStuckAttempts(
         eq(message.state, "sending"),
         lt(message.updatedAt, new Date(now.getTime() - STUCK_SENDING_MS)),
       ),
-    );
+    )
+    // Each one is locked as it fails: in the same order as an erasure.
+    .orderBy(asc(message.kind), asc(message.id));
   for (const { id } of stuck) {
     await applyMessageTransition(tx, {
       workspaceId,
