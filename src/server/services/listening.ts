@@ -1,5 +1,6 @@
 import "server-only";
 import { getSessionCookie } from "better-auth/cookies";
+import { cache } from "react";
 import { createTranslator } from "use-intl/core";
 import { z } from "zod";
 import { defaultLocale } from "@/i18n/config";
@@ -157,6 +158,16 @@ export async function openListenLink(
 }
 
 /**
+ * openListenLink once per page render, for the layout and the parts of a
+ * listening page that all need the open link. For rendering only: anything
+ * that records or hands out something calls openListenLink, which always
+ * reads the link's state now.
+ */
+export const openListenLinkForRender = cache((token: string): Promise<OpenListenLink | null> =>
+  openListenLink(token),
+);
+
+/**
  * The link's one track when it is out (release day), else null. Its page is
  * then the "Out now" page, and every private part of the link (audio,
  * downloads, the SoundCloud hand-off, feedback) answers like a closed link.
@@ -282,15 +293,17 @@ export function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPl
 
 /**
  * Everything the listening page renders, or null for a closed link. Rendering
- * records nothing: link scanners fetch pages too (ADR-0002 §4).
+ * records nothing: link scanners fetch pages too (ADR-0002 §4). Tests pass
+ * the time as `at`; the page leaves it out and shares the render's lookup.
  */
 export async function loadListeningPage(
   token: string,
   headers: Headers,
-  now: Date = new Date(),
+  at?: Date,
   deps: MarkingDeps = {},
 ): Promise<ListeningPage | null> {
-  const link = await openListenLink(token, now);
+  const link = await (at ? openListenLink(token, at) : openListenLinkForRender(token));
+  const now = at ?? new Date();
   if (!link || (await outTrackOf(link))) return null;
   const [content, feedback, answers, artistPreview] = await Promise.all([
     getListenPageContent(link.workspaceId, link.id),
@@ -397,9 +410,10 @@ export interface OutNowPage {
 export async function loadOutNowPage(
   token: string,
   headers: Headers,
-  now: Date = new Date(),
+  at?: Date,
 ): Promise<OutNowPage | null> {
-  const link = await openListenLink(token, now);
+  const link = await (at ? openListenLink(token, at) : openListenLinkForRender(token));
+  const now = at ?? new Date();
   if (!link) return null;
   const out = await outTrackOf(link);
   if (!out) return null;

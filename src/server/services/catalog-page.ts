@@ -53,6 +53,7 @@ import {
   downloadWillBeMarked,
   isArtistVisitor,
   openListenLink,
+  openListenLinkForRender,
   playerFor,
   TRACK_PARAM,
   type BeaconResult,
@@ -457,7 +458,7 @@ export async function loadCatalogPrivacyNotice(
 
 /** Whether an open listening page shows "Hear more of my music". */
 export async function catalogOfListenToken(token: string): Promise<boolean> {
-  const link = await openListenLink(token);
+  const link = await openListenLinkForRender(token);
   return link !== null && (await catalogOnListenPage(link));
 }
 
