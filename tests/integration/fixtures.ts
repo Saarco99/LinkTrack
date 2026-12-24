@@ -24,6 +24,8 @@ import {
   contactDuplicateDismissal,
   digestDelivery,
   downloadMark,
+  erasedAddress,
+  erasedAddressKey,
   feedback,
   listenEvent,
   listeningLook,
@@ -308,6 +310,15 @@ export async function createFullTree(workspaceId: string) {
     tokenHash: generateListenToken().hash,
     messageId,
     issuedAt: new Date(),
+  });
+  await database
+    .insert(erasedAddressKey)
+    .values({ workspaceId, keyEncrypted: encrypt("erased-address-key", "fixture") });
+  await database.insert(erasedAddress).values({
+    workspaceId,
+    listenLinkId: linkId,
+    channel: "email",
+    valueHmac: `stable.${randomBytes(16).toString("base64url")}`,
   });
   await database.insert(downloadMark).values({
     workspaceId,

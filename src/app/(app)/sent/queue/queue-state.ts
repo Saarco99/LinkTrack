@@ -10,6 +10,7 @@ export type QueueItemError =
   | "opted_out"
   | "do_not_contact"
   | "contact_erased"
+  | "contact_merged"
   | "follow_up_not_needed"
   | "link_expired"
   | "link_revoked"
@@ -62,6 +63,7 @@ const GONE: ReadonlySet<QueueItemError> = new Set([
   "opted_out",
   "do_not_contact",
   "contact_erased",
+  "contact_merged",
   "follow_up_not_needed",
 ]);
 

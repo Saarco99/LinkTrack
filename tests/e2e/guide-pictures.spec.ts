@@ -6,15 +6,15 @@ import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY } from "./config";
 import { seedHeatMap, seedWaveform } from "./support/heat-map";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
-import { shotOf, type Shot } from "./support/guide-pictures";
+import { GUIDE_LIMITS, shotOf, type Shot } from "./support/guide-pictures";
 
 /*
  * Makes the pictures in the guide (src/components/guide/pictures) from the real
  * screens. Fictional people, example.com addresses and no audio: nothing here
  * may be real (CLAUDE.md §9). Run it after a screen in the guide changes:
  *   CAPTURE_GUIDE_PICTURES=1 pnpm test:e2e guide-pictures
- * The pictures of plans and Connect SoundCloud come from the second instance,
- * in guide-pictures-second.spec.ts.
+ * The pictures of plans, Connect SoundCloud and creating an account come from
+ * the second instance, in guide-pictures-second.spec.ts.
  */
 
 test.skip(
@@ -29,7 +29,7 @@ test.skip(
 const DESKTOP = { width: 1120, height: 900 };
 // Times in the pictures read the same wherever they are made.
 const TIME_ZONE = "Europe/London";
-test.use({ timezoneId: TIME_ZONE });
+test.use({ timezoneId: TIME_ZONE, ...GUIDE_LIMITS });
 
 /** The page's own title; a preview on the page can have one too. */
 function heading(page: Page): Locator {
@@ -135,10 +135,6 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   const shot = (name: string, target: Locator, options?: Shot) =>
     shotOf(page, name, target, options);
 
-  // Signed out.
-  await visit(page, "/sign-up");
-  await shot("account", page.locator("form").first(), { from: heading(page), tight: true });
-
   // A new account, before and with the sample data.
   await signInAsNewMember(page, { ownWorkspace: true });
   await visit(page, "/dashboard");
@@ -154,7 +150,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await visit(page, "/settings/profile", true);
   await shot("profile", heading(page), { height: 560 });
   await visit(page, "/settings/look", true);
-  await shot("look", heading(page), { height: 600 });
+  await shot("look", heading(page), { height: 755 });
   await visit(page, "/settings/email", true);
   await page.getByRole("textbox", { name: "Your name" }).fill("Nova Lights");
   await page.getByRole("textbox", { name: "Your email address" }).fill("nova@example.com");
@@ -184,7 +180,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
     .getByLabel("Track", { exact: true })
     .selectOption({ label: "Harbour Lights (Extended Mix)" });
   await page.getByLabel("Send from").selectOption({ label: "Nova Studio <nova@example.com>" });
-  await shot("campaign", heading(page), { from: backLink(page), height: 620 });
+  await shot("campaign", heading(page), { from: backLink(page), height: 660 });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/recipients$/);
   await page.getByLabel("Mara Example", { exact: true }).check();
@@ -201,7 +197,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
     );
   await page.waitForLoadState("networkidle");
   await shot("message", page.getByRole("heading", { name: "Write your message" }), {
-    height: 600,
+    height: 860,
   });
   await page.getByRole("button", { name: "Save as template" }).click();
   const saveDialog = page.getByRole("dialog", { name: "Save as template" });
@@ -215,7 +211,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await shot("review", mara, { tight: true, height: 700 });
   await page.getByLabel("Deliver in each person’s morning").check();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-  await shot("morning", page.getByLabel("Deliver in each person’s morning"), { height: 340 });
+  await shot("morning", page.getByLabel("Deliver in each person’s morning"), { height: 310 });
   await page.getByLabel("Deliver in each person’s morning").uncheck();
   await approveAll(page, 3);
   await page.evaluate(() => window.scrollTo(0, 0));

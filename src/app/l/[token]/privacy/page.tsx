@@ -63,6 +63,8 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/l/[token]/privacy">, "
         )}
         {/* Also under the artist's own text, which may not know about marks. */}
         {tellsAboutMarks ? <p>{t("marks")}</p> : null}
+        {/* The same goes for what is kept once their contact is deleted. */}
+        <p>{t("erasedCode")}</p>
       </article>
     </ListenShell>
   );

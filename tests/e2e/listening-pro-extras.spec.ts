@@ -260,7 +260,7 @@ test("an artist on Pro adds a font, a picture and their own words; recipients se
   await expect(recipient.page.getByRole("heading", { name: "Your feedback" })).toBeVisible();
   await expect(recipient.page.getByText("Gonna spin it?")).toHaveCount(0);
   await page.goto("/settings/look");
-  await expect(page.getByText(/They come back when you are on Pro again/)).toBeVisible();
+  await expect(page.getByText(/Yours come back when you are on Pro or Max again/)).toBeVisible();
   await expect(page.getByLabel("The “yes” button")).toHaveValue("Spinning it");
 
   await restartPlan(workspaceId);
@@ -297,7 +297,7 @@ test("on Basic the words can be tried, saving says it is available on Pro, and a
   const preview = page.getByRole("group", { name: /Preview of your listening page/ });
   await expect(preview.getByRole("button", { name: "Pass" })).toBeVisible();
   await page.getByRole("button", { name: "Save my look" }).click();
-  const note = page.getByRole("group", { name: "Available on Pro" });
+  const note = page.getByRole("group", { name: "Available on Pro and Max" });
   await expect(note).toBeFocused();
   await expect(note).toContainText("Nothing was saved");
   await expectNoSidewaysScroll(page);

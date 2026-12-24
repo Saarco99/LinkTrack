@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
-import { lowestPlanWith } from "@/server/domain/plans";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getListeningLook } from "@/server/repositories/listening-look";
@@ -50,7 +49,7 @@ async function LookContent() {
       saved={saved}
       savedWords={savedWords}
       included={included}
-      planName={names[lowestPlanWith("ownLook")]}
+      plans={names}
       personalCopy={isPersonalCopy()}
       artist={{ name: profile?.displayName ?? user.name, pictureId }}
     />

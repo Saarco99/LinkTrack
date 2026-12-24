@@ -278,7 +278,7 @@ describe("mergeContacts", () => {
       const { workspaceId, behind } = await bothInOneCampaign();
       expect(await checkRecipientContactable(workspaceId, behind.recipientId)).toEqual({
         contactable: false,
-        reason: "contact_erased",
+        reason: "contact_merged",
       });
     });
 

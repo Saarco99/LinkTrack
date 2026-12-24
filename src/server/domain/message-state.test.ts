@@ -12,6 +12,7 @@ import {
   canRemoveRecipient,
   creationRecord,
   deliveryModeOf,
+  mayHaveArrived,
   transition,
 } from "./message-state";
 
@@ -368,6 +369,29 @@ describe("transition records", () => {
       actorKind: "user",
       reason: null,
     });
+  });
+});
+
+describe("mayHaveArrived", () => {
+  const facts = (more: Partial<DeliveryFacts>): DeliveryFacts => ({
+    state: "draft",
+    deliveryWasUnknown: false,
+    channel: "email",
+    linkWasIssued: false,
+    ...more,
+  });
+
+  it("counts a message sent or being sent, not one that never left", () => {
+    expect(MESSAGE_STATES.filter((state) => mayHaveArrived(facts({ state }))).sort()).toEqual([
+      "sending",
+      "sent",
+    ]);
+  });
+
+  it("counts an unknown delivery and a copied message, not a refused email", () => {
+    expect(mayHaveArrived(facts({ state: "failed", deliveryWasUnknown: true }))).toBe(true);
+    expect(mayHaveArrived(facts({ channel: "soundcloud", linkWasIssued: true }))).toBe(true);
+    expect(mayHaveArrived(facts({ state: "failed", linkWasIssued: true }))).toBe(false);
   });
 });
 
