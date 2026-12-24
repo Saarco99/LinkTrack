@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
+import { bestMomentInside } from "@/lib/best-moment";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import type { AppPlayer, PlayerQueueTrack } from "./player-context";
@@ -157,7 +158,9 @@ export function SharedWaveformPlayer({
           {t("error")}
         </p>
       ) : null}
-      {highlightSeconds !== null && highlightLabel ? (
+      {highlightSeconds !== null &&
+      highlightLabel &&
+      bestMomentInside(highlightSeconds, durationMs) ? (
         <div>
           <button
             type="button"

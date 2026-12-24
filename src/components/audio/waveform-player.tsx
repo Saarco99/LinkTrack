@@ -13,6 +13,7 @@ import {
   type Ref,
 } from "react";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
+import { bestMomentInside } from "@/lib/best-moment";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import { SharedWaveformPlayer } from "./shared-waveform-player";
@@ -335,7 +336,9 @@ function StandaloneWaveformPlayer({
           {t("error")}
         </p>
       ) : null}
-      {highlightSeconds !== null && highlightLabel ? (
+      {highlightSeconds !== null &&
+      highlightLabel &&
+      bestMomentInside(highlightSeconds, durationMs) ? (
         <div>
           <button
             type="button"

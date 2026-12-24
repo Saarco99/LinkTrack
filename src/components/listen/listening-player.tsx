@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { Button } from "@/components/ui/button";
+import { bestMomentInside } from "@/lib/best-moment";
 import { SOUNDCLOUD_WIDGET_API_URL } from "@/lib/soundcloud-widget";
 import { ListenTracker, type BeaconBatch, type BeaconSource } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
@@ -277,6 +278,8 @@ function SoundCloudPlayer({
   const frame = useRef<HTMLIFrameElement>(null);
   const [widget, setWidget] = useState<SoundCloudWidget | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Known once SoundCloud's player is ready. */
+  const [lengthMs, setLengthMs] = useState<number | null>(null);
   /** Asked to play before SoundCloud's player was there. */
   const playWhenReady = useRef(false);
   const playingChanged = useEffectEvent((playing: boolean) => onPlayingChange?.(playing));
@@ -308,7 +311,10 @@ function SoundCloudPlayer({
         const { Events } = api.Widget;
         let durationMs = 0;
         instance.bind(Events.READY, () => {
-          instance.getDuration((ms) => (durationMs = ms));
+          instance.getDuration((ms) => {
+            durationMs = ms;
+            setLengthMs(ms);
+          });
           setWidget(instance);
           if (playWhenReady.current) instance.play();
         });
@@ -348,7 +354,7 @@ function SoundCloudPlayer({
         allow="autoplay"
         className="h-[166px] w-full rounded-lg border-0"
       />
-      {highlight ? (
+      {highlight && bestMomentInside(highlight.seconds, lengthMs) ? (
         <div>
           <Button
             type="button"

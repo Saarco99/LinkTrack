@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **No "best moment" button past the end of the music.** When the file you uploaded was shorter than the best moment you typed, such as a radio edit, pressing the button ended the track at once. The button is now hidden there, on listening pages, releases, catalogs and in the app.
 - **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
 - **Sign in and Create account no longer jump while they load.** The Google button, "Forgot password?" and the links at the bottom came in a moment after the rest and pushed the fields down, just when you went to tap one. The page now arrives in one piece.
 - **LinkTrack now says why it cancelled a message.** When the address on a message belonged to someone who opted out or is marked do not contact, the message just said Cancelled. The review step now gives the reason and how to write to a new address, and it refuses to approve such a message, so you find out before you press Approve. The other reasons LinkTrack cancels a message for, such as a follow-up nobody needs any more, now show there too.
