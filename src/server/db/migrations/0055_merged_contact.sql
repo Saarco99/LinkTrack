@@ -1,0 +1,3 @@
+ALTER TABLE "campaign_recipient" ADD COLUMN "merged_contact_id" uuid;--> statement-breakpoint
+ALTER TABLE "campaign_recipient" ADD CONSTRAINT "campaign_recipient_merged_contact_fk" FOREIGN KEY ("workspace_id","merged_contact_id") REFERENCES "public"."contact"("workspace_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "campaign_recipient_merged_contact_id_idx" ON "campaign_recipient" USING btree ("merged_contact_id") WHERE "campaign_recipient"."merged_contact_id" is not null;

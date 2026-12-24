@@ -5,7 +5,7 @@ import { db } from "@/server/db/client";
 import { auditLog, campaignRecipient, contact, supportEntry } from "@/server/db/schema";
 import { mergeContactRecords } from "@/server/domain/contacts/merge";
 import { contactSuppressionIdentifiers, uniqueIdentifiers } from "@/server/domain/suppression";
-import { findNotContactable, suppressIdentifiers, type SuppressionOptions } from "./suppression";
+import { hasOwnOptOut, suppressIdentifiers, type SuppressionOptions } from "./suppression";
 
 export type MergeContactsResult =
   | { ok: true; movedRecipients: number; unlinkedRecipients: number; optOutCarried: boolean }
@@ -45,10 +45,12 @@ const mergeColumns = {
  * - Campaign history moves to the kept contact. Where both were recipients
  *   of the same campaign, the other's entry stays in the campaign under its
  *   name but is unlinked, which also stops it from being sent: one person
- *   never gets the same promo twice.
- * - The stricter opt-out wins: if either was opted out, every identifier of
- *   both is suppressed, so dropping an address in the merge can never undo
- *   someone's objection (CLAUDE.md §2.4).
+ *   never gets the same promo twice. It remembers the kept contact, so an
+ *   opt-out from a message it already got still reaches them.
+ * - The stricter opt-out wins: if either opted out themselves (`hasOwnOptOut`),
+ *   every identifier of both is suppressed, so dropping an address in the
+ *   merge can never undo someone's objection (CLAUDE.md §2.4). Sharing an
+ *   inbox with someone who opted out is not such an opt-out.
  */
 export async function mergeContacts(
   workspaceId: string,
@@ -77,8 +79,10 @@ export async function mergeContacts(
     const other = rows.find((row) => row.id === otherId);
     if (!keep || !other) return { ok: false, error: "not_found" };
 
-    const reasons = await findNotContactable(workspaceId, [keepId, otherId], { tx, ring });
-    const optedOut = [...reasons.values()].includes("opted_out");
+    // Before the other contact is deleted: its own opt-out is looked up by id.
+    const ownOptOut = (row: typeof keep) =>
+      hasOwnOptOut(tx, workspaceId, row.id, contactSuppressionIdentifiers(row), { ring });
+    const optedOut = (await ownOptOut(keep)) || (await ownOptOut(other));
     // The rows carry their id too; mergeContactRecords builds its result
     // field by field, so the id never reaches the update.
     const merged = mergeContactRecords(keep, other);
@@ -119,6 +123,7 @@ export async function mergeContacts(
         .update(campaignRecipient)
         .set({
           contactId: null,
+          mergedContactId: keepId,
           displayNameSnapshot: sql`coalesce(${campaignRecipient.displayNameSnapshot}, ${other.name})`,
           updatedAt: new Date(),
         })
@@ -146,6 +151,17 @@ export async function mergeContacts(
           ),
         );
     }
+
+    // Entries that an earlier merge left behind for the other contact.
+    await tx
+      .update(campaignRecipient)
+      .set({ mergedContactId: keepId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.mergedContactId, otherId),
+        ),
+      );
 
     // Support entries go with their contact on delete, so they move first.
     await tx
