@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Home opens faster when you have a lot of listening activity.** The latest activity list sorted every event you ever got to show the newest five. It now reads only the newest ones.
 - **Listening pages are much lighter.** Every page carried all of LinkTrack's texts twice, the admin area's and the help guide's included, so the page a DJ opens on a phone was mostly text nobody sees there. Each page now carries only the texts it uses. The same goes for catalogs, shared reports, the public pages, sign-in and the app.
 
 ### Fixed
