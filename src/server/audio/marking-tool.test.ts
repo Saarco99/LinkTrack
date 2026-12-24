@@ -1,13 +1,16 @@
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMarkingTool,
   findMarkingPrograms,
   MARK_STRENGTH,
   MarkingError,
 } from "./marking-tool";
+
+// Every test starts real programs, which is slow while the whole suite runs.
+vi.setConfig({ testTimeout: 40_000 });
 
 const KEY = "0b0fa6bff50d4a1ea784bc557aeb8efb";
 const MARK = "0123456789abcdef0011223344556677";

@@ -7,6 +7,9 @@ import { wavLevels } from "@/server/domain/wav-levels";
 import { ProgramError } from "./programs";
 import { createStreamEncoder, findStreamEncoder, STREAM_KBITS } from "./stream-encoder";
 
+// Every test starts real programs, which is slow while the whole suite runs.
+vi.setConfig({ testTimeout: 40_000 });
+
 // A small script stands in for LAME; the real one is tested in tests/marks.
 let dir: string;
 let bin: string;
@@ -203,8 +206,7 @@ setInterval(() => {}, 1000);`,
     controller.abort();
     await expect(encoding).rejects.toMatchObject({ reason: "stopped" });
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), 15_000);
-    // Starting two programs can take a while on a busy machine.
-  }, 40_000);
+  });
 
   it("does not wait for the unpacking program once LAME has failed", async () => {
     const pidFile = path.join(dir, "pid");
@@ -225,7 +227,7 @@ setInterval(() => {}, 1000);`,
     ).rejects.toMatchObject({ reason: "failed" });
     const pid = Number(await readFile(pidFile, "utf8").catch(() => "0"));
     if (pid) await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), 15_000);
-  }, 40_000);
+  });
 
   it("makes copies of FLAC and AIFF only where audiowmark can unpack them", async () => {
     await recordingLame();
