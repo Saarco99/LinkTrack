@@ -1842,8 +1842,11 @@
   "look": {
     "title": "Your look",
     "description": "Choose the colours, logo, heading font, background and words for your listening pages. The preview shows what people see when they open your link.",
-    "tryItOut": "Try any look here. Your listeners see it on {plan}.",
-    "keptForLater": "Your look and words are saved, but your listening pages use the LinkTrack look and words now. They come back when you are on {plan} again.",
+    "needsPlan": {
+      "title": "Changing your look needs {pro} or {max}",
+      "tryIt": "You can try everything here for free. To save it and show it to your listeners, you need {pro} or {max}.",
+      "kept": "Your look and words are saved, but your listening pages use the LinkTrack look and words now. They come back when you are on {pro} or {max} again."
+    },
     "preview": {
       "heading": "Preview",
       "label": "Preview of your listening page. It changes as you choose.",
