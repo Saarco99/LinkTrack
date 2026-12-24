@@ -80,6 +80,15 @@ export function deliveredIdentifier(
   }
 }
 
+/**
+ * Whether an identifier belongs to one contact only. The database keeps email
+ * addresses and SoundCloud profiles unique in a workspace; a Trackstack inbox
+ * or Instagram account can be a label's, shared by several contacts.
+ */
+export function isUniqueToContact({ channel }: SuppressionIdentifier): boolean {
+  return channel === "email" || channel === "soundcloud";
+}
+
 /** One string per channel and value, for looking identifiers up in a map or a set. */
 export function identifierKey({ channel, value }: SuppressionIdentifier): string {
   return `${channel}\u001f${value}`;

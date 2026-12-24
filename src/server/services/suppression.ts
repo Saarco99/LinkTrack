@@ -19,6 +19,7 @@ import {
   contactSuppressionIdentifiers,
   deliveredIdentifier,
   identifierKey,
+  isUniqueToContact,
   suppressionIndexInput,
   uniqueIdentifiers,
   type SuppressionIdentifier,
@@ -295,9 +296,56 @@ async function blockedAddresses(
   );
 }
 
+/** Whether an opt-out was ever recorded for this very contact, by `suppressIdentifiers`. */
+async function hasRecordedOptOut(
+  reader: SuppressionReader,
+  workspaceId: string,
+  contactId: string,
+): Promise<boolean> {
+  const rows = await reader
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.workspaceId, workspaceId),
+        eq(auditLog.action, "contact.opted_out"),
+        eq(auditLog.entity, "contact"),
+        eq(auditLog.entityId, contactId),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Whether the opt-out is this contact's own, so that it covers all of their
+ * identifiers: it was recorded for them, or a listed identifier can only be
+ * theirs. A listed Trackstack inbox or Instagram account alone blocks the
+ * contact while they have it, but may be someone else's objection.
+ */
+export async function hasOwnOptOut(
+  reader: SuppressionReader,
+  workspaceId: string,
+  contactId: string,
+  identifiers: readonly SuppressionIdentifier[],
+  { ring = keyring() }: SuppressionOptions = {},
+): Promise<boolean> {
+  const matched = await matchingIndexes(
+    reader,
+    workspaceId,
+    identifiers.filter(isUniqueToContact).map((identifier) => ({
+      ...identifier,
+      candidates: indexCandidates(workspaceId, identifier, ring),
+    })),
+  );
+  return matched.size > 0 || hasRecordedOptOut(reader, workspaceId, contactId);
+}
+
 /**
  * Adds a row for each identifier not suppressed yet, under any key, and
- * audits the change. The unique key settles two opt-outs racing each other.
+ * audits the change. The contact's first opt-out is audited even when it adds
+ * no row, because `hasOwnOptOut` reads that entry.
+ * The unique key settles two opt-outs racing each other.
  * Exported for callers that already hold a transaction, such as a merge.
  */
 export async function suppressIdentifiers(
@@ -337,27 +385,28 @@ export async function suppressIdentifiers(
   const missing = indexed.filter(
     (identifier) => !identifier.candidates.some((candidate) => existing.has(candidate)),
   );
-  if (missing.length === 0) return { ok: true, added: 0 };
-
-  const added = await writer
-    .insert(suppression)
-    .values(
-      missing.map((identifier) => ({
-        workspaceId,
-        channel: identifier.channel,
-        source: input.source,
-        isSample,
-        valueEncrypted: encrypt("suppression", identifier.value, ring),
-        valueHmac: blindIndex(
-          "suppression",
-          suppressionIndexInput({ workspaceId, ...identifier }),
-          ring,
-        ),
-      })),
-    )
-    .onConflictDoNothing()
-    .returning({ channel: suppression.channel });
-  if (added.length > 0) {
+  const added =
+    missing.length === 0
+      ? []
+      : await writer
+          .insert(suppression)
+          .values(
+            missing.map((identifier) => ({
+              workspaceId,
+              channel: identifier.channel,
+              source: input.source,
+              isSample,
+              valueEncrypted: encrypt("suppression", identifier.value, ring),
+              valueHmac: blindIndex(
+                "suppression",
+                suppressionIndexInput({ workspaceId, ...identifier }),
+                ring,
+              ),
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ channel: suppression.channel });
+  if (added.length > 0 || !(await hasRecordedOptOut(writer, workspaceId, contactId))) {
     // Channel names and a count only: the audit log never holds contact data.
     await writer.insert(auditLog).values({
       workspaceId,
@@ -391,7 +440,10 @@ export async function recordOptOut(
     const [row] = await tx
       .select(identifierColumns)
       .from(contact)
-      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
+      // Takes turns with an edit, a merge or an erasure, which lock the row
+      // too: either they see this opt-out, or it covers what they saved.
+      .for("no key update");
     if (!row) return { ok: false, error: "not_found" };
     return suppressIdentifiers(
       tx,
@@ -431,6 +483,25 @@ export async function recordRecipientOptOut(
   { ring = keyring() }: SuppressionOptions = {},
 ): Promise<RecordRecipientOptOutResult> {
   return db().transaction(async (tx) => {
+    // Locked first, for the same reason as in recordOptOut, so that the
+    // identifiers read next are current.
+    await tx
+      .select({ id: contact.id })
+      .from(campaignRecipient)
+      .innerJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.id, campaignRecipientId),
+        ),
+      )
+      .for("no key update", { of: contact });
     const target = await recipientTarget(tx, workspaceId, campaignRecipientId);
     if (!target) return { ok: false, error: "not_found" };
     if (target.contactId === null) return { ok: false, error: "contact_erased" };

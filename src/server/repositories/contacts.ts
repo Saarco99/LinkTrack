@@ -12,6 +12,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
 import { pageWindow, type PageWindow } from "@/lib/pages";
 import { pgConstraintName, pgErrorCode, PG_UNIQUE_VIOLATION } from "@/server/db/errors";
@@ -30,6 +31,16 @@ import {
 import type { ContactInput, ContactRole } from "@/server/domain/contacts/contact-input";
 import type { ExportedContact } from "@/server/domain/contacts/csv-export";
 import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
+import {
+  contactSuppressionIdentifiers,
+  uniqueIdentifiers,
+  type SuppressionIdentifier,
+} from "@/server/domain/suppression";
+import {
+  hasOwnOptOut,
+  suppressIdentifiers,
+  type SuppressionWriter,
+} from "@/server/services/suppression";
 
 export interface ContactSummary {
   id: string;
@@ -379,18 +390,63 @@ export async function createContact(
   }
 }
 
+const identifierColumns = {
+  emailNormalized: contact.emailNormalized,
+  soundcloudUrlNormalized: contact.soundcloudUrlNormalized,
+  trackstackInboxUrl: contact.trackstackInboxUrl,
+  instagramHandle: contact.instagramHandle,
+};
+
+/**
+ * Puts an opted-out contact's identifiers on the opt-out list before an edit
+ * or erasure drops one. An identifier added after the opt-out is not on it
+ * yet, and is blocked only for as long as the contact has a listed one too.
+ * Only for the contact's own opt-out (`hasOwnOptOut`): neither a shared
+ * address someone else opted out with nor the artist's "do not contact" flag,
+ * which can be cleared, may end up as an opt-out of this person.
+ */
+async function keepOptOut(
+  tx: SuppressionWriter,
+  workspaceId: string,
+  contactId: string,
+  identifiers: readonly SuppressionIdentifier[],
+  actorUserId: string,
+): Promise<void> {
+  await suppressIdentifiers(
+    tx,
+    workspaceId,
+    contactId,
+    identifiers,
+    { source: "manual", actor: { kind: "user", userId: actorUserId } },
+    keyring(),
+  );
+}
+
+/**
+ * Saves the contact form. Someone who opted out themselves stays opted out
+ * whatever the edit changes: the identifiers from before and after it are all
+ * suppressed (CLAUDE.md §2.4).
+ */
 export async function updateContact(
   workspaceId: string,
   contactId: string,
   input: ContactRecord,
+  actorUserId: string,
 ): Promise<ContactSaveResult> {
   try {
     return await db().transaction(async (tx) => {
       const [before] = await tx
-        .select({ profile: contact.soundcloudUrlNormalized })
+        .select(identifierColumns)
         .from(contact)
         .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
         .for("update");
+      if (!before) return { ok: false, error: "not_found" } as const;
+      const optedOut = await hasOwnOptOut(
+        tx,
+        workspaceId,
+        contactId,
+        contactSuppressionIdentifiers(before),
+      );
       const [row] = await tx
         .update(contact)
         .set({
@@ -409,8 +465,20 @@ export async function updateContact(
         )
         .returning({ id: contact.id });
       if (!row) return { ok: false, error: "not_found" } as const;
+      if (optedOut) {
+        await keepOptOut(
+          tx,
+          workspaceId,
+          row.id,
+          uniqueIdentifiers([
+            ...contactSuppressionIdentifiers(before),
+            ...contactSuppressionIdentifiers(input),
+          ]),
+          actorUserId,
+        );
+      }
       // What SoundCloud said about the old profile is not about this person any more.
-      if (before?.profile !== input.soundcloudUrlNormalized) {
+      if (before.soundcloudUrlNormalized !== input.soundcloudUrlNormalized) {
         await tx
           .delete(soundcloudSignal)
           .where(
@@ -449,8 +517,10 @@ export async function setContactArchived(
  * its comment and credit, and listening sessions (with their events) and
  * support log entries are deleted. Anonymous counts and message states stay, so campaign totals do
  * not change. Opt-outs in `suppression` are kept on purpose: keeping the
- * objection is what lets LinkTrack keep honouring it. The audit entry holds
- * no contact data.
+ * objection is what lets LinkTrack keep honouring it. For someone who opted
+ * out themselves, that includes identifiers added since. Nothing is added
+ * about anyone else, also not when they shared an inbox or account with
+ * someone who opted out. The audit entry holds no contact data.
  */
 export async function eraseContact(
   workspaceId: string,
@@ -459,11 +529,15 @@ export async function eraseContact(
 ): Promise<boolean> {
   return db().transaction(async (tx) => {
     const [target] = await tx
-      .select({ id: contact.id })
+      .select(identifierColumns)
       .from(contact)
       .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)))
       .for("update");
     if (!target) return false;
+    const identifiers = contactSuppressionIdentifiers(target);
+    if (await hasOwnOptOut(tx, workspaceId, contactId, identifiers)) {
+      await keepOptOut(tx, workspaceId, contactId, identifiers, actorUserId);
+    }
 
     const recipientIds = (
       await tx

@@ -98,17 +98,19 @@ export async function updateContactAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const { membership } = await requireMember();
+  const { user, membership } = await requireMember();
   const { values, input } = readForm(formData, contactFields);
   if (!idSchema.safeParse(contactId).success) {
     return { status: "error", values, fieldErrors: {}, formError: "not_found" };
   }
   const parsed = parseContactInput(await withExpandedSoundCloud(input));
   if (!parsed.ok) return invalid(values, parsed.errors);
-  const saved = await updateContact(membership.workspaceId, contactId, {
-    ...parsed.contact,
-    soundcloudAvatarUrl: avatarFrom(formData),
-  });
+  const saved = await updateContact(
+    membership.workspaceId,
+    contactId,
+    { ...parsed.contact, soundcloudAvatarUrl: avatarFrom(formData) },
+    user.id,
+  );
   if (!saved.ok) return saveFailed(values, saved);
   refresh();
   return { status: "saved" };

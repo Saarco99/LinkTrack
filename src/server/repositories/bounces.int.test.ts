@@ -162,7 +162,7 @@ describe("bounces", () => {
       soundcloudUrl: "https://soundcloud.com/kai-example",
     });
     if (!changed.ok) throw new Error("fixture");
-    expect(await updateContact(workspaceId, contactId, changed.contact)).toMatchObject({
+    expect(await updateContact(workspaceId, contactId, changed.contact, userId)).toMatchObject({
       ok: true,
     });
     expect((await getContact(workspaceId, contactId))?.emailBouncedAt).toBeNull();
