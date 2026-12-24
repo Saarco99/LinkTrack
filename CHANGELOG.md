@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The Admin link no longer stays in the menu of an account that is not an admin.** A tab that was already open kept its menu when someone else signed in from another tab, so a regular account could still see Admin there; pressing it only showed "Page not found". Open tabs now load again when the account changes or signs out, and the menu is checked again when a page is not found.
 - **No "best moment" button past the end of the music.** When the file you uploaded was shorter than the best moment you typed, such as a radio edit, pressing the button ended the track at once. The button is now hidden there, on listening pages, releases, catalogs and in the app.
 - **"Best moment" no longer skips to the end of a shorter track.** With a Dropbox link, or an upload whose length was not saved, the page learns how long the music is only once it loads. When the best moment turns out to be past the end, the track now plays from the start instead of ending at once.
 - **An approved email no longer goes to an address that opted out.** If you changed a contact's email after approving a message, the message still went to the old address, and the last check before sending looked only at the new one. The check now also covers the address the email really goes to: when that address opted out, or belongs to a contact marked do not contact, the email is cancelled.
