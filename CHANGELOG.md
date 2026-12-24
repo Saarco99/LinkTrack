@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **The logo moves while a page loads.** Its waveform leaves the tile like a string, the purple bars jump one after another as it arrives, and it comes back into the logo with a small wobble, all on one clock. Pressing the logo shows the same movement. Fast pages move nothing, and nothing moves if your device asks for less motion.
 - **The Look page says first that it needs a paid plan.** A clear box at the top now says that changing your look needs Pro or Max, that trying it is free, and where to see the plans. Before, this was one small grey line, below the preview on a phone.
 - **Home opens faster when you have a lot of listening activity.** The latest activity list sorted every event you ever got to show the newest five. It now reads only the newest ones.
 - **Pages ask the database less.** A signed-in page checked your session and workspace up to four times, and a listening page looked its link up five times. The parts of a page now share one check instead of each doing their own. Every action you take is still checked on its own, and a link you turn off still closes at once.
