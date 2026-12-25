@@ -182,6 +182,7 @@ describe("normalizeWhatsAppNumber", () => {
     }
     // No area code. Canada's plan would take it, and refuse it when read again.
     expect(read("555-0123", "CA")).toBe("invalid_phone");
+    expect(read("00973586", "AU")).toBe("invalid_phone");
   });
 
   it("gives a form that the stored check accepts, and stays the same when read again", () => {

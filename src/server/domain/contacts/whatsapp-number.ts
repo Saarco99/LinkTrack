@@ -80,7 +80,8 @@ export function normalizeWhatsAppNumber(
   if (values.size > 1) return { ok: false, error: "phone_needs_country" };
   // What is stored has to read the same again: every later save of the contact
   // checks it. Canada's plan takes a number without its area code.
-  if (!parse(only)?.isPossible()) return { ok: false, error: "invalid_phone" };
+  const again = parse(only);
+  if (again?.number !== only || !again.isPossible()) return { ok: false, error: "invalid_phone" };
   // The library takes some lengths that no full number has.
   return storedWhatsAppNumber(only);
 }
