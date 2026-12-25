@@ -8,6 +8,7 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 
 const {
   E2E_AUTH_SECRET,
+  E2E_BACKUP_STATUS_FILE,
   E2E_BASE_URL,
   E2E_FAKE_GOOGLE_URL,
   E2E_DATABASE_URL,
@@ -91,6 +92,8 @@ const serverEnv = {
   SOUNDCLOUD_FAKE_URL: "",
   // No launch video, except on the main instance, which gets a tiny stand-in.
   LAUNCH_VIDEO_PATH: "",
+  // And no word about backups, except on the main instance.
+  BACKUP_STATUS_FILE: "",
 };
 
 export default defineConfig({
@@ -202,6 +205,7 @@ export default defineConfig({
           DATABASE_URL: E2E_DATABASE_URL,
           APP_URL: E2E_BASE_URL,
           ALLOW_SIGNUP: "false",
+          BACKUP_STATUS_FILE: E2E_BACKUP_STATUS_FILE,
           LAUNCH_VIDEO_PATH: fileURLToPath(
             new URL("./tests/e2e/fixtures/launch-video.mp4", import.meta.url),
           ),

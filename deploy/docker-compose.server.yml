@@ -19,8 +19,9 @@ services:
   web:
     logging: *logging
     ports: !reset []
-    # Only the "last backup" time that scripts/server/backup.sh writes, for
-    # the admin health screen; the backups themselves stay out of reach.
+    # Only what scripts/server/backup.sh notes about the last backup (when it
+    # finished, whether a copy left the server), for the admin health screen;
+    # the backups themselves stay out of reach.
     environment:
       BACKUP_STATUS_FILE: /backup-status/last-backup
     volumes:

@@ -25,6 +25,9 @@ export const E2E_ENCRYPTION_KEY =
 // Uploaded audio from the specs, outside the repository's own data folder.
 export const E2E_UPLOADS_DIR = path.join(tmpdir(), `linktrack-e2e-uploads-${E2E_PORT}`);
 
+// Where a server's backup script would say when the last backup finished.
+export const E2E_BACKUP_STATUS_FILE = `${E2E_UPLOADS_DIR}-last-backup`;
+
 // A second instance of the same build, with the instance mailer pointed at
 // Mailpit and open sign-up, for the account email specs. It has a database of
 // its own, so its first sign-up and its rate-limit counters stay apart from
