@@ -30,7 +30,8 @@ import {
   soundcloudSignal,
 } from "@/server/db/schema";
 import { contactAddressOn, isAssistedChannel, openedAddress } from "@/server/domain/assisted-queue";
-import type { ContactInput, ContactRole } from "@/server/domain/contacts/contact-input";
+import type { ContactInput } from "@/server/domain/contacts/contact-input";
+import type { ContactRole } from "@/server/domain/contacts/contact-options";
 import type { ExportedContact } from "@/server/domain/contacts/csv-export";
 import type { ExistingContactKeys } from "@/server/domain/contacts/csv-import";
 import { mayHaveArrived } from "@/server/domain/message-state";

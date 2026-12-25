@@ -14,7 +14,7 @@ import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
 import { requireMember } from "@/server/auth/session";
-import { contactRoles } from "@/server/domain/contacts/contact-input";
+import { contactRoles } from "@/server/domain/contacts/contact-options";
 import {
   appliedContactFilters,
   contactListFilter,

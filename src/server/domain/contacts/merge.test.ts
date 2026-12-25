@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactLimits } from "./contact-input";
+import { contactLimits } from "./contact-options";
 import { mergeContactRecords, type MergeableContact } from "./merge";
 
 function contact(overrides: Partial<MergeableContact> = {}): MergeableContact {

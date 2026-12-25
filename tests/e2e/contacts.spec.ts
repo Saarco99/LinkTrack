@@ -49,7 +49,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Mara Example" })).toBeVisible();
   await expect(page.getByText("No history with this person yet.")).toBeVisible();
-  await expect(page.getByText("+44 7700 900123")).toBeVisible();
+  await expect(page.getByText("WhatsApp +44 7700 900123")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Activity" })).toHaveCount(0);
   await expect(page.getByLabel("Lists")).toBeHidden();
   await openDisclosure(page, "Edit details");
@@ -225,7 +225,7 @@ test("an artist downloads the filtered contacts and imports the file again", asy
       '"Do not contact","Opted out"',
   );
   expect(row).toBe(
-    '"Ines Example","","dj","ines@example.com","","","","","","","house","A","","","","no","no"',
+    '"Ines Example","","dj","ines@example.com","","","","","","","","house","A","","","","no","no"',
   );
   expect(rest).toEqual([""]);
 

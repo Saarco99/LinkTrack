@@ -1,4 +1,5 @@
-import { contactLimits, type ContactInput } from "./contact-input";
+import { type ContactInput } from "./contact-input";
+import { contactLimits } from "./contact-options";
 
 /** A contact as the merge reads it: the editable columns plus what LinkTrack keeps itself. */
 export interface MergeableContact extends ContactInput {

@@ -23,16 +23,6 @@ import {
 } from "./normalize";
 import { normalizeWhatsAppNumber } from "./whatsapp-number";
 
-export {
-  contactChannels,
-  contactLimits,
-  contactRoles,
-  contactTiers,
-  type ContactChannel,
-  type ContactRole,
-  type ContactTier,
-} from "./contact-options";
-
 export const contactFields = [
   "name",
   "alias",

@@ -1,3 +1,4 @@
+import "server-only";
 import {
   isSupportedCountry,
   parsePhoneNumberFromString,
@@ -9,8 +10,8 @@ import type { Normalized } from "./normalize";
 /*
  * Reading a phone number as people write it needs every country's numbering
  * plan (a leading 0 goes in Britain and stays in Italy), so that part is
- * libphonenumber's. Keep this module out of client components: the plans are
- * large. Code that only handles stored numbers uses `storedWhatsAppNumber`.
+ * libphonenumber's. The plans are large, so "server-only" keeps this module out
+ * of the browser: the build fails when a client component reaches it. Code that only handles stored numbers uses `storedWhatsAppNumber`.
  */
 
 export type WhatsAppNumberError = "phone_needs_country" | "invalid_phone";

@@ -5,14 +5,13 @@ import type {
   contactTier,
   DeliveryChannel,
 } from "@/server/db/schema/contacts";
+import { parseContactInput, type ContactInput } from "./contact-input";
 import {
   contactLimits,
-  parseContactInput,
   type ContactChannel,
-  type ContactInput,
   type ContactRole,
   type ContactTier,
-} from "./contact-input";
+} from "./contact-options";
 
 const minimal = { name: "Nova Lights", email: "nova@example.com" };
 
