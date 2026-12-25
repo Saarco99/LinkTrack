@@ -3,6 +3,7 @@ import {
   backupStatus,
   diskStatus,
   licenceStatus,
+  offsiteCopy,
   sendingStatus,
   workerStatus,
 } from "./health-status";
@@ -61,6 +62,30 @@ describe("backupStatus", () => {
 
   it("alarms when no backup was ever written", () => {
     expect(backupStatus(null, NOW)).toBe("bad");
+  });
+
+  it("warns when the backups are only on this server", () => {
+    expect(backupStatus(hoursAgo(2), NOW, false)).toBe("warn");
+    expect(backupStatus(hoursAgo(2), NOW, true)).toBe("ok");
+    expect(backupStatus(hoursAgo(2), NOW, undefined)).toBe("ok");
+  });
+
+  it("never lets a missing copy hide a missing backup", () => {
+    expect(backupStatus(hoursAgo(31), NOW, false)).toBe("bad");
+    expect(backupStatus(null, NOW, false)).toBe("bad");
+  });
+});
+
+describe("offsiteCopy", () => {
+  it("reads what backup.sh writes under the time", () => {
+    expect(offsiteCopy("2026-12-25T03:31:00Z\noff-site: google-cloud\n")).toBe(true);
+    expect(offsiteCopy("2026-12-25T03:31:00Z\noff-site: none\n")).toBe(false);
+  });
+
+  it("does not guess for a file from an earlier version or a half-written one", () => {
+    for (const text of ["", "2026-12-25T03:31:00Z\n", "2026-12-25T03:31:00Z\noff-site: no"]) {
+      expect(offsiteCopy(text)).toBeUndefined();
+    }
   });
 });
 

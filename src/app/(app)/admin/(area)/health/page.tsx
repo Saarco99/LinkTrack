@@ -79,7 +79,11 @@ async function Health({ userId }: { userId: string }) {
       case "mail_accounts":
         return t("mailDetail", { count: Number(v.failing ?? 0) });
       case "backup":
-        return t("backupDetail", { when: when(v.newestAt) });
+        return [
+          t("backupDetail", { when: when(v.newestAt) }),
+          ...(v.copy === "offsite" ? [t("backupOffsite")] : []),
+          ...(v.copy === "server_only" ? [t("backupServerOnly")] : []),
+        ].join(" ");
       case "version":
         return t("versionDetail", { version: String(v.version ?? "unknown") });
       case "licence": {

@@ -201,7 +201,8 @@ after a few days. Before going back to such a version, copy
 
 A backup on the same server does not survive losing the server. Copy
 `/var/backups/linktrack` somewhere else now and then, or, on Google Cloud, turn
-on [Off-site backups](#off-site-backups-google-cloud).
+on [Off-site backups](#off-site-backups-google-cloud). **Admin → Health** says
+under **Last backup** whether the last one also went to Google Cloud.
 
 Commands:
 

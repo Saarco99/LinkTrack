@@ -1,4 +1,6 @@
+import { rm, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { E2E_BACKUP_STATUS_FILE } from "./config";
 import { emailOf, setPlatformAccess } from "./support/admin";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
@@ -70,6 +72,28 @@ test("an admin suspends an artist, who is signed out and cannot come back", asyn
 
   await page.getByRole("link", { name: "Log", exact: true }).click();
   await expect(page.getByText("Spam reports from labels")).toBeVisible();
+});
+
+test("the health page says whether backups leave the server", async ({ page }) => {
+  test.skip(!!process.env.E2E_EXTERNAL_BASE_URL, "needs the status file of the instance it starts");
+  const { userId } = await signInAsNewMember(page);
+  await setPlatformAccess(userId, { admin: true, twoFactor: true });
+  const line = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Last backup" }) });
+  try {
+    await writeFile(E2E_BACKUP_STATUS_FILE, "2026-12-25T03:31:00Z\noff-site: none\n");
+    await page.goto("/admin/health");
+    await expect(line).toContainText("Check soon");
+    await expect(line).toContainText("LinkTrack keeps your backups only on this server");
+
+    await writeFile(E2E_BACKUP_STATUS_FILE, "2026-12-25T03:31:00Z\noff-site: google-cloud\n");
+    await page.reload();
+    await expect(line).toContainText("OK");
+    await expect(line).toContainText("An encrypted copy of it is in Google Cloud.");
+  } finally {
+    await rm(E2E_BACKUP_STATUS_FILE, { force: true });
+  }
 });
 
 test("an admin gives an artist a plan and takes it back, with no effect while plans are off", async ({
