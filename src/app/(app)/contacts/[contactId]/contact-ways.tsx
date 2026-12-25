@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { instagramProfileUrl } from "@/server/domain/assisted-queue";
+import { formatWhatsAppNumber } from "@/server/domain/contacts/whatsapp-number";
 import type { ContactDetails } from "@/server/repositories/contacts";
 
 /** How to reach this person, readable without opening the edit form. */
@@ -26,6 +27,14 @@ export async function ContactWays({ contact }: { contact: ContactDetails }) {
       channel: "instagram",
       text: `@${contact.instagramHandle}`,
       href: instagramProfileUrl(contact.instagramHandle),
+    });
+  }
+  // No link, like email: a message from here would skip the opt-out check and carry no private link.
+  if (contact.whatsappNumber) {
+    ways.push({
+      channel: "whatsapp",
+      text: formatWhatsAppNumber(contact.whatsappNumber),
+      href: null,
     });
   }
   return (

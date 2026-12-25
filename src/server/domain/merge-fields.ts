@@ -401,7 +401,7 @@ declare const deliverableBody: unique symbol;
 export type DeliverableBody = string & { readonly [deliverableBody]: true };
 
 export interface MessageTemplate {
-  /** Null on channels without a subject (SoundCloud, Trackstack, Instagram). */
+  /** Null on channels without a subject (SoundCloud, Trackstack, Instagram, WhatsApp). */
   subject: string | null;
   body: string;
 }

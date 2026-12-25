@@ -39,6 +39,7 @@ export function mergeContactRecords(
     soundcloudAvatarUrl: soundcloudFrom.soundcloudAvatarUrl,
     trackstackInboxUrl: keep.trackstackInboxUrl ?? other.trackstackInboxUrl,
     instagramHandle: keep.instagramHandle ?? other.instagramHandle,
+    whatsappNumber: keep.whatsappNumber ?? other.whatsappNumber,
     country: keep.country ?? other.country,
     timezone: keep.timezone ?? other.timezone,
     genres: combine(keep.genres, other.genres, contactLimits.genres.maxItems),

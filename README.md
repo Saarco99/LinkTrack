@@ -42,7 +42,7 @@
   </tr>
   <tr>
     <td align="right"><sub><strong>DELIVER TO</strong></sub></td>
-    <td><img src="https://img.shields.io/badge/Email-140b04?style=for-the-badge" alt="Email"> <img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"> <img src="https://img.shields.io/badge/Trackstack-140b04?style=for-the-badge" alt="Trackstack"> <img src="https://img.shields.io/badge/Instagram-140b04?style=for-the-badge&logo=instagram&logoColor=f47a22" alt="Instagram"></td>
+    <td><img src="https://img.shields.io/badge/Email-140b04?style=for-the-badge" alt="Email"> <img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"> <img src="https://img.shields.io/badge/Trackstack-140b04?style=for-the-badge" alt="Trackstack"> <img src="https://img.shields.io/badge/Instagram-140b04?style=for-the-badge&logo=instagram&logoColor=f47a22" alt="Instagram"> <img src="https://img.shields.io/badge/WhatsApp-140b04?style=for-the-badge&logo=whatsapp&logoColor=f47a22" alt="WhatsApp"></td>
   </tr>
   <tr>
     <td align="right"><sub><strong>AUDIO FROM</strong></sub></td>
@@ -73,7 +73,7 @@ You finish a track months before release and want DJs, producers and labels to h
 - **Personal, not a newsletter:** from your own address, one at a time, nothing sent until you approve.
 - **Honest numbers:** a play counts only after more than 5 seconds; clicks, skips and store presses are never plays.
 - **Private and traceable:** one revocable link per person, downloads off by default, and every WAV and MP3 download carries a hidden mark that shows whose copy leaked.
-- **Every channel, no bots:** email is sent for you; SoundCloud, Trackstack and Instagram are prepared for you to send by hand.
+- **Every channel, no bots:** email is sent for you; SoundCloud, Trackstack, Instagram and WhatsApp are prepared for you to send by hand.
 - **No trackers, your contacts stay yours:** first-party stats only, an opt-out on every page, no shared DJ pool.
 
 More background: [Why LinkTrack](docs/WHY_LINKTRACK.md).
@@ -110,7 +110,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 - **Campaigns:** presets, templates, a personal message per recipient, approval before anything goes out.
 - **Email from your own account:** Gmail, iCloud Mail or Yahoo Mail with an app password, or Gmail in one click where enabled; paced, capped, never sent twice.
-- **Send by hand:** a keyboard-friendly list for SoundCloud, Trackstack and Instagram: copy, open, send, mark as sent.
+- **Send by hand:** a keyboard-friendly list for SoundCloud, Trackstack, Instagram and WhatsApp: copy, open, send, mark as sent.
 - **One contact, several channels:** each with its own private link.
 - **Inbox check:** a live checklist of common spam signals, with personal fixes.
 - **Follow-up drafts:** after seven days of silence, always reviewed by you.
@@ -139,7 +139,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 ### Privacy and safety
 
 - **Nothing is sent without your approval.**
-- **No bots, no private APIs** for SoundCloud, Trackstack or Instagram.
+- **No bots, no private APIs** for SoundCloud, Trackstack, Instagram or WhatsApp.
 - **First-party tracking only,** disclosed on every listening page.
 - **Opt-outs respected on every channel,** with an opt-out link on every page.
 - **Secrets encrypted at rest** (AES-256-GCM), never sent back to the browser.

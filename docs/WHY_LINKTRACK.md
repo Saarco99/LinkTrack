@@ -52,7 +52,7 @@ You can also keep a list of the radio shows, sets and charts that played the tra
 
 - Every email has an opt-out line by default, every listening page has one, and an opt-out applies on every channel.
 - LinkTrack is deliberately **not** a bulk mailer: it paces sending and caps the daily volume.
-- It never automates SoundCloud, Instagram or Trackstack against their rules. SoundCloud and Trackstack go through an assisted queue: LinkTrack prepares each message, you paste and send it yourself.
+- It never automates SoundCloud, Instagram, Trackstack or WhatsApp against their rules. They go through an assisted queue: LinkTrack prepares each message, you paste and send it yourself.
 
 This protects your reputation with the people who matter most to your career.
 

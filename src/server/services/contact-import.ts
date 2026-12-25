@@ -24,6 +24,7 @@ export interface ImportSampleRow {
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
   instagramHandle: string | null;
+  whatsappNumber: string | null;
 }
 
 /** What the artist reviews before importing. Small enough to send to the browser. */
@@ -70,6 +71,7 @@ export async function previewContactImport(
           soundcloudUrl: row.contact.soundcloudUrl,
           trackstackInboxUrl: row.contact.trackstackInboxUrl,
           instagramHandle: row.contact.instagramHandle,
+          whatsappNumber: row.contact.whatsappNumber,
         });
       }
       continue;

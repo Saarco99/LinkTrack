@@ -52,6 +52,7 @@ import {
 import { deliveryFacts } from "./campaigns";
 import { lockCatalogTokens } from "./catalog";
 import type { Executor } from "./messages";
+import { numberSearch } from "./number-search";
 
 export interface ContactSummary {
   id: string;
@@ -63,6 +64,7 @@ export interface ContactSummary {
   soundcloudAvatarUrl: string | null;
   trackstackInboxUrl: string | null;
   instagramHandle: string | null;
+  whatsappNumber: string | null;
   genres: string[];
   tags: string[];
   tier: "A" | "B" | "C" | null;
@@ -93,7 +95,7 @@ export type ContactRecord = ContactInput & { soundcloudAvatarUrl?: string | null
 
 export interface ContactListFilter {
   archived: boolean;
-  /** Matched anywhere in the name, alias, email, SoundCloud, Trackstack or Instagram fields. */
+  /** Matched anywhere in the name, alias, email, SoundCloud, Trackstack, Instagram or WhatsApp fields. */
   query?: string;
   tag?: string;
   genre?: string;
@@ -153,6 +155,7 @@ function columnsFrom(input: ContactRecord) {
     soundcloudUrlNormalized: input.soundcloudUrlNormalized,
     trackstackInboxUrl: input.trackstackInboxUrl,
     instagramHandle: input.instagramHandle,
+    whatsappNumber: input.whatsappNumber,
     country: input.country,
     timezone: input.timezone,
     genres: input.genres,
@@ -186,6 +189,7 @@ function listConditions(workspaceId: string, filter: ContactListFilter): SQL[] |
       ilike(contact.soundcloudUrl, pattern),
       ilike(contact.trackstackInboxUrl, pattern),
       ilike(contact.instagramHandle, pattern),
+      numberSearch(query),
     );
     if (matches) conditions.push(matches);
   }
@@ -244,6 +248,7 @@ export async function listContacts(
       soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
       genres: contact.genres,
       tags: contact.tags,
       tier: contact.tier,
@@ -285,6 +290,7 @@ export async function listContactsForExport(
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
       country: contact.country,
       timezone: contact.timezone,
       genres: contact.genres,
@@ -363,6 +369,7 @@ export async function getContact(
       soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
       country: contact.country,
       timezone: contact.timezone,
       genres: contact.genres,
@@ -406,6 +413,7 @@ const identifierColumns = {
   soundcloudUrlNormalized: contact.soundcloudUrlNormalized,
   trackstackInboxUrl: contact.trackstackInboxUrl,
   instagramHandle: contact.instagramHandle,
+  whatsappNumber: contact.whatsappNumber,
 };
 
 /**
@@ -536,6 +544,7 @@ export async function addressesReached(
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
     })
     .from(contact)
     .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));

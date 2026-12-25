@@ -11,7 +11,7 @@ import {
   contactLimits,
   contactRoles,
   contactTiers,
-} from "@/server/domain/contacts/contact-input";
+} from "@/server/domain/contacts/contact-options";
 import { SoundCloudProfileField } from "./soundcloud-profile-field";
 import { useContactErrorText } from "./use-contact-error-text";
 
@@ -24,6 +24,7 @@ export type ContactFormValues = Record<
   | "soundcloudUrl"
   | "trackstackInboxUrl"
   | "instagramHandle"
+  | "whatsappNumber"
   | "country"
   | "timezone"
   | "preferredChannel"
@@ -44,6 +45,7 @@ export const emptyContactValues: ContactFormValues = {
   soundcloudUrl: "",
   trackstackInboxUrl: "",
   instagramHandle: "",
+  whatsappNumber: "",
   country: "",
   timezone: "",
   preferredChannel: "",
@@ -161,6 +163,14 @@ export function ContactForm({
             hint={label("instagramHandleHint")}
             autoComplete="off"
             maxLength={500}
+          />
+          <FormField
+            {...field("whatsappNumber")}
+            label={label("whatsappNumber")}
+            hint={label("whatsappNumberHint")}
+            type="tel"
+            autoComplete="off"
+            maxLength={contactLimits.whatsappNumber}
           />
           <SelectField
             {...field("preferredChannel")}

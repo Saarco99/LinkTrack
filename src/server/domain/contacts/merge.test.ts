@@ -14,6 +14,7 @@ function contact(overrides: Partial<MergeableContact> = {}): MergeableContact {
     soundcloudAvatarUrl: null,
     trackstackInboxUrl: null,
     instagramHandle: null,
+    whatsappNumber: null,
     country: null,
     timezone: null,
     genres: [],
@@ -41,10 +42,12 @@ describe("mergeContactRecords", () => {
         country: "DE",
         timezone: "Europe/Berlin",
         trackstackInboxUrl: "https://tstack.link/nova",
+        whatsappNumber: "+447700900123",
       }),
     );
     expect(merged).toMatchObject({
       name: "Nova",
+      whatsappNumber: "+447700900123",
       alias: "Novi",
       role: "dj",
       email: "Nova@example.com",

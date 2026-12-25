@@ -39,7 +39,7 @@ import { ensureListenLink, markContacted } from "./sending";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
 /*
- * The send-by-hand list: approved SoundCloud, Trackstack and Instagram messages in
+ * The send-by-hand list: approved SoundCloud, Trackstack, Instagram and WhatsApp messages in
  * `awaiting_manual` (ADR-0003 §4). Copying issues the listening token; marking
  * as sent records the artist's word that the message went out.
  */
@@ -136,6 +136,7 @@ export async function listAssistedQueue(
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
       copied: copiedBefore(database),
     })
     .from(message)
@@ -152,12 +153,21 @@ export async function listAssistedQueue(
     rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
   );
   return rows.flatMap(
-    ({ toAddress, soundcloudUrl, trackstackInboxUrl, instagramHandle, channel, ...row }) => {
+    ({
+      toAddress,
+      soundcloudUrl,
+      trackstackInboxUrl,
+      instagramHandle,
+      whatsappNumber,
+      channel,
+      ...row
+    }) => {
       if (!isAssistedChannel(channel)) return [];
       const current = contactAddressOn(channel, {
         soundcloudUrl,
         trackstackInboxUrl,
         instagramHandle,
+        whatsappNumber,
       });
       return [
         {
@@ -240,6 +250,7 @@ async function lockWaiting(executor: Executor, workspaceId: string, messageId: s
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
       releaseThanks: campaign.releaseThanks,
       trackReleasedAt: track.releasedAt,
     })

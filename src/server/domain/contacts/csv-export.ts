@@ -21,6 +21,7 @@ const importColumns = [
   ["SoundCloud", "soundcloudUrl"],
   ["Trackstack", "trackstackInboxUrl"],
   ["Instagram", "instagramHandle"],
+  ["WhatsApp", "whatsappNumber"],
   ["Country", "country"],
   ["Time zone", "timezone"],
   ["Genres", "genres"],
@@ -52,6 +53,7 @@ export function contactCsvRow(contact: ExportedContact): string[] {
     contact.soundcloudUrl ?? "",
     contact.trackstackInboxUrl ?? "",
     contact.instagramHandle ?? "",
+    contact.whatsappNumber ?? "",
     contact.country ?? "",
     contact.timezone ?? "",
     // Stored labels never contain a separator, so the import splits them back exactly.

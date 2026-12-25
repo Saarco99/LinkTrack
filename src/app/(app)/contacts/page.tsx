@@ -405,6 +405,7 @@ async function ChannelBadges({ contact }: { contact: ContactSummary }) {
           ["soundcloud", contact.soundcloudUrl],
           ["trackstack", contact.trackstackInboxUrl],
           ["instagram", contact.instagramHandle],
+          ["whatsapp", contact.whatsappNumber],
         ] as const
       ).map(([channel, address]) =>
         address ? (

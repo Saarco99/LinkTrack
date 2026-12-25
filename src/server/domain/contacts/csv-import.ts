@@ -45,6 +45,9 @@ export const csvColumnAliases: Readonly<Record<CsvColumnField, readonly string[]
     "trackstackinboxlink",
   ],
   instagramHandle: ["instagram", "instagramhandle", "instagramurl", "instagramusername", "ig"],
+  // Not "Phone": most address books keep numbers there without a country code,
+  // and refusing those would fail rows that import fine today.
+  whatsappNumber: ["whatsapp", "whatsappnumber", "whatsappphone", "wa"],
   country: ["country", "countrycode"],
   timezone: ["timezone", "tz"],
   genres: ["genre", "genres", "style", "styles"],
@@ -146,6 +149,7 @@ function mapColumns(
     "soundcloudUrl",
     "trackstackInboxUrl",
     "instagramHandle",
+    "whatsappNumber",
   ] as const;
   if (!channelColumns.some((field) => seen.has(field))) {
     return { ok: false, error: { code: "missing_channel_column" } };

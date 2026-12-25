@@ -25,6 +25,7 @@ const mergeColumns = {
   soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
   trackstackInboxUrl: contact.trackstackInboxUrl,
   instagramHandle: contact.instagramHandle,
+  whatsappNumber: contact.whatsappNumber,
   country: contact.country,
   timezone: contact.timezone,
   genres: contact.genres,

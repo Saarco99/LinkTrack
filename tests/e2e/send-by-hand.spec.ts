@@ -147,7 +147,9 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
     }),
   ).toBeVisible();
   const byHand = page.getByRole("region", { name: "Send by hand" });
-  await expect(byHand).toContainText("1 SoundCloud, Trackstack or Instagram message is approved");
+  await expect(byHand).toContainText(
+    "1 SoundCloud, Trackstack, Instagram or WhatsApp message is approved",
+  );
   expect(await stateOf(workspaceId, mara, "email")).toBe("queued");
   expect(await stateOf(workspaceId, mara, "soundcloud")).toBe("awaiting_manual");
 
@@ -317,4 +319,75 @@ test("an artist sends a track by hand on Instagram, through the chat link", asyn
   await page.keyboard.press("Enter");
   await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
   expect(await stateOf(workspaceId, kai, "instagram")).toBe("sent");
+});
+
+test("an artist sends a track by hand on WhatsApp, and the chat link never carries the message", async ({
+  page,
+  context,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle } = await seed(workspaceId);
+  const lena = `Lena Sample ${suffix}`;
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(
+      `insert into contact (workspace_id, name, whatsapp_number) values ($1, $2, '+447700900123')`,
+      [workspaceId, lena],
+    );
+  } finally {
+    await pool.end();
+  }
+
+  await page.goto("/campaigns/new");
+  await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
+  await page
+    .getByLabel("Track", { exact: true })
+    .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+  await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+  await page.getByLabel("Search").fill(lena);
+  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByLabel(lena, { exact: true }).check();
+  await expect(page.getByLabel(`WhatsApp for ${lena}`)).toBeChecked();
+  await page.getByRole("button", { name: "Add 1 and pick more" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 message added." })).toBeVisible();
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: review the message" }).click();
+  await openMessage(page, `${lena} · WhatsApp`);
+  await approveAll(page, 1);
+  expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("awaiting_manual");
+
+  // WhatsApp itself is never loaded: the chat link is answered here.
+  const chat = "https://wa.me/447700900123";
+  const asked: string[] = [];
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.route("https://wa.me/**", (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" });
+  });
+  await page.goto("/sent/queue");
+  await page.setViewportSize({ width: 360, height: 800 });
+  const item = page.getByRole("article", { name: lena });
+  await expect(item.getByRole("link", { name: /Open WhatsApp chat/ })).toHaveAttribute(
+    "href",
+    chat,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: test.info().outputPath("whatsapp-queue-phone.png") });
+
+  await item.getByRole("button", { name: /Copy & open WhatsApp/ }).click();
+  await expect(item).toContainText("Copied, and your WhatsApp chat with them opened.");
+  await expect.poll(() => asked).toEqual([chat]);
+  await context
+    .pages()
+    .find((tab) => tab !== page)
+    ?.close();
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  expect(clipboard).toMatch(/\/l\/[A-Za-z0-9_-]{22}\n/);
+  await expect(item.getByRole("button", { name: "Mark as sent" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
+  expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("sent");
 });

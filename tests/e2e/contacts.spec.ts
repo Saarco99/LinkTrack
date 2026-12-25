@@ -27,7 +27,8 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await createContact(page, { Name: "Mara Example" });
   await expect(
     page.getByRole("alert").filter({
-      hasText: "Add an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
+      hasText:
+        "Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
     }),
   ).toBeVisible();
   await page.getByLabel("Email").fill("not-an-email");
@@ -37,11 +38,18 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Mara Example");
 
   await page.getByLabel("Email").fill("mara@example.com");
+  // A number without its country code could be anyone's: the form asks for it.
+  await page.getByLabel("WhatsApp number").fill("07700 900123");
+  await page.getByRole("button", { name: "Create contact" }).click();
+  await expect(page.getByText("Add the country code, like +44 7700 900123")).toBeVisible();
+  await expect(page.getByLabel("WhatsApp number")).toHaveValue("07700 900123");
+  await page.getByLabel("Country").selectOption("GB");
   await page.getByLabel("Lists").fill("Warm, Techno");
   await page.getByRole("button", { name: "Create contact" }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Mara Example" })).toBeVisible();
   await expect(page.getByText("No history with this person yet.")).toBeVisible();
+  await expect(page.getByText("+44 7700 900123")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Activity" })).toHaveCount(0);
   await expect(page.getByLabel("Lists")).toBeHidden();
   await openDisclosure(page, "Edit details");
@@ -78,6 +86,10 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   // The form must empty too, or the next search would filter by the old list again.
   await expect(page).toHaveURL(/\/contacts$/);
   await expect(page.getByLabel("List", { exact: true })).toHaveValue("");
+  await page.getByLabel("Search by name, email or link").fill("7700 900123");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(rows.filter({ hasText: "Theo Example" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Mara Example" })).toContainText("WhatsApp");
   await page.getByLabel("Search by name, email or link").fill("theo");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(rows.filter({ hasText: "Theo Example" })).toBeVisible();
@@ -119,7 +131,7 @@ test("an artist imports contacts from a CSV file", async ({ page }) => {
   await expect(page.getByText("1 row with problems")).toBeVisible();
   await expect(
     page.getByText(
-      "Contact: Add an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
+      "Contact: Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
     ),
   ).toBeVisible();
 
@@ -208,7 +220,7 @@ test("an artist downloads the filtered contacts and imports the file again", asy
   const csv = await readFile(path, "utf8");
   const [header, row, ...rest] = csv.split("\r\n");
   expect(header).toBe(
-    '"Name","Nickname","Role","Email","SoundCloud","Trackstack","Instagram","Country",' +
+    '"Name","Nickname","Role","Email","SoundCloud","Trackstack","Instagram","WhatsApp","Country",' +
       '"Time zone","Genres","Lists","Tier","Preferred channel","Demo policy","Notes",' +
       '"Do not contact","Opted out"',
   );

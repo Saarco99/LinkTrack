@@ -20,7 +20,7 @@ export async function copyAssistedMessageAction(messageId: string): Promise<Assi
   return copyAssistedMessage(membership.workspaceId, messageId);
 }
 
-/** "Mark as sent": the artist sent it on SoundCloud, Trackstack or Instagram. */
+/** "Mark as sent": the artist sent it on SoundCloud, Trackstack, Instagram or WhatsApp. */
 export async function markAssistedSentAction(messageId: string): Promise<AssistedSentResult> {
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return { ok: false, error: "not_found" };

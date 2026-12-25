@@ -1,5 +1,14 @@
 import { z } from "zod";
 import {
+  contactChannels,
+  contactLimits,
+  contactRoles,
+  contactTiers,
+  type ContactChannel,
+  type ContactRole,
+  type ContactTier,
+} from "./contact-options";
+import {
   normalizeCountry,
   normalizeEmail,
   normalizeInstagramHandle,
@@ -12,23 +21,17 @@ import {
   splitLabelList,
   type Normalized,
 } from "./normalize";
+import { normalizeWhatsAppNumber } from "./whatsapp-number";
 
-// Mirrors the Postgres enums; contact-input.test.ts fails to compile if they drift.
-export const contactRoles = ["dj", "producer", "label", "press", "other"] as const;
-export type ContactRole = (typeof contactRoles)[number];
-export const contactTiers = ["A", "B", "C"] as const;
-export type ContactTier = (typeof contactTiers)[number];
-export const contactChannels = ["email", "soundcloud", "trackstack", "instagram"] as const;
-export type ContactChannel = (typeof contactChannels)[number];
-
-export const contactLimits = {
-  name: 200,
-  alias: 200,
-  labelDemoPolicy: 2_000,
-  notes: 5_000,
-  genres: { maxItems: 20, maxLength: 50 },
-  tags: { maxItems: 50, maxLength: 50 },
-} as const;
+export {
+  contactChannels,
+  contactLimits,
+  contactRoles,
+  contactTiers,
+  type ContactChannel,
+  type ContactRole,
+  type ContactTier,
+} from "./contact-options";
 
 export const contactFields = [
   "name",
@@ -38,6 +41,7 @@ export const contactFields = [
   "soundcloudUrl",
   "trackstackInboxUrl",
   "instagramHandle",
+  "whatsappNumber",
   "country",
   "timezone",
   "genres",
@@ -65,6 +69,8 @@ export const contactErrorCodes = [
   "not_an_inbox",
   "invalid_username",
   "invalid_handle",
+  "invalid_phone",
+  "phone_needs_country",
   "invalid_country",
   "invalid_timezone",
   "no_channel",
@@ -86,6 +92,8 @@ export type ContactInput = {
   soundcloudUrlNormalized: string | null;
   trackstackInboxUrl: string | null;
   instagramHandle: string | null;
+  /** E.164. */
+  whatsappNumber: string | null;
   country: string | null;
   timezone: string | null;
   genres: string[];
@@ -102,6 +110,7 @@ const channelField = {
   soundcloud: "soundcloudUrl",
   trackstack: "trackstackInboxUrl",
   instagram: "instagramHandle",
+  whatsapp: "whatsappNumber",
 } as const satisfies Record<ContactChannel, ContactField>;
 
 function addCode(
@@ -197,6 +206,8 @@ const contactFieldsSchema = z.object({
   soundcloudUrl: normalized(normalizeSoundCloudUrl),
   trackstackInboxUrl: normalized(normalizeTrackstackInboxUrl),
   instagramHandle: normalized(normalizeInstagramHandle),
+  // As typed: reading it can need the country, so the whole contact is checked below.
+  whatsappNumber: optionalText(contactLimits.whatsappNumber, normalizeSingleLineText),
   country: normalized(normalizeCountry),
   timezone: normalized(normalizeTimezone),
   genres: labels(contactLimits.genres),
@@ -222,6 +233,10 @@ export const contactInputSchema = contactFieldsSchema
       const filled = (field: (typeof channelField)[ContactChannel]) =>
         failed.has(field) || fields[field] !== null;
 
+      if (fields.whatsappNumber && !failed.has("whatsappNumber")) {
+        const number = normalizeWhatsAppNumber(fields.whatsappNumber, fields.country ?? null);
+        if (!number.ok) addCode(ctx, number.error, ["whatsappNumber"]);
+      }
       if (!Object.values(channelField).some(filled)) addCode(ctx, "no_channel", []);
       const preferred = fields.preferredChannel;
       if (preferred !== null && !failed.has("preferredChannel")) {
@@ -245,6 +260,7 @@ export const contactInputSchema = contactFieldsSchema
     soundcloudUrlNormalized: fields.soundcloudUrl,
     trackstackInboxUrl: fields.trackstackInboxUrl,
     instagramHandle: fields.instagramHandle,
+    whatsappNumber: checkedNumber(fields),
     country: fields.country,
     timezone: fields.timezone,
     genres: fields.genres,
@@ -255,6 +271,16 @@ export const contactInputSchema = contactFieldsSchema
     notes: fields.notes,
     doNotContact: fields.doNotContact,
   }));
+
+/** The refinement above already refused a number that cannot be read. */
+function checkedNumber(fields: {
+  whatsappNumber: string | null;
+  country: string | null;
+}): string | null {
+  if (fields.whatsappNumber === null) return null;
+  const number = normalizeWhatsAppNumber(fields.whatsappNumber, fields.country);
+  return number.ok ? number.value : null;
+}
 
 export type ContactInputResult =
   { ok: true; contact: ContactInput } | { ok: false; errors: ContactFieldError[] };

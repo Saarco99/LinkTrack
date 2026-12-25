@@ -19,6 +19,7 @@ describe("isAssistedChannel", () => {
     expect(isAssistedChannel("soundcloud")).toBe(true);
     expect(isAssistedChannel("trackstack")).toBe(true);
     expect(isAssistedChannel("instagram")).toBe(true);
+    expect(isAssistedChannel("whatsapp")).toBe(true);
     expect(isAssistedChannel("email")).toBe(false);
   });
 });
@@ -51,11 +52,33 @@ describe("assistedProfileUrl", () => {
     );
   });
 
+  it("opens the WhatsApp chat with the number, digits only and without the message", () => {
+    expect(
+      assistedProfileUrl("whatsapp", { current: "+447700900123", written: "+447700900124" }),
+    ).toBe("https://wa.me/447700900123");
+    expect(assistedProfileUrl("whatsapp", { current: null, written: "+447700900124" })).toBe(
+      "https://wa.me/447700900124",
+    );
+    // WhatsApp's help page asks for a 1 after Mexico's code.
+    expect(assistedProfileUrl("whatsapp", { current: "+525512345678", written: null })).toBe(
+      "https://wa.me/5215512345678",
+    );
+  });
+
   it("never returns another site or a script URL", () => {
     for (const value of ["javascript:alert(1)", "https://example.com/mara", "data:text/html,x"]) {
       expect(assistedProfileUrl("soundcloud", { current: value, written: null })).toBeNull();
       expect(assistedProfileUrl("trackstack", { current: value, written: null })).toBeNull();
       expect(assistedProfileUrl("instagram", { current: value, written: null })).toBeNull();
+      expect(assistedProfileUrl("whatsapp", { current: value, written: null })).toBeNull();
+    }
+    for (const value of [
+      "447700900123",
+      "+44 7700 900123",
+      "+447700900123?text=x",
+      "+0123456789",
+    ]) {
+      expect(assistedProfileUrl("whatsapp", { current: value, written: null })).toBeNull();
     }
     for (const value of ["mara/../x", "mara?x=1", "ma ra", "https://www.instagram.com/p/AbC/"]) {
       expect(assistedProfileUrl("instagram", { current: value, written: null })).toBeNull();
@@ -69,16 +92,18 @@ describe("contactAddressOn", () => {
       soundcloudUrl: "https://soundcloud.com/mara",
       trackstackInboxUrl: "https://tstack.link/mara",
       instagramHandle: "mara.example",
+      whatsappNumber: "+447700900123",
     };
     expect(contactAddressOn("soundcloud", contact)).toBe(contact.soundcloudUrl);
     expect(contactAddressOn("trackstack", contact)).toBe(contact.trackstackInboxUrl);
     expect(contactAddressOn("instagram", contact)).toBe("mara.example");
+    expect(contactAddressOn("whatsapp", contact)).toBe("+447700900123");
   });
 });
 
 describe("ASSISTED_CHANNELS", () => {
   it("lists every channel the artist sends by hand", () => {
-    expect(ASSISTED_CHANNELS).toEqual(["soundcloud", "trackstack", "instagram"]);
+    expect(ASSISTED_CHANNELS).toEqual(["soundcloud", "trackstack", "instagram", "whatsapp"]);
   });
 });
 

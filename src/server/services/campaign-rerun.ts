@@ -112,6 +112,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
       linkAllowDownload: listenLink.allowDownload,
       linkPlayLimit: listenLink.playLimit,
     })
@@ -158,6 +159,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       soundcloud: row.soundcloudUrl,
       trackstack: row.trackstackInboxUrl,
       instagram: row.instagramHandle,
+      whatsapp: row.whatsappNumber,
     };
     return {
       recipientId: row.recipientId,

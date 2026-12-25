@@ -83,6 +83,7 @@ import { copiedBefore } from "./assisted-queue";
 import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
+import { numberSearch } from "./number-search";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
@@ -211,6 +212,7 @@ export interface RecipientCandidate {
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
   instagramHandle: string | null;
+  whatsappNumber: string | null;
   tags: string[];
   /** Which channels can still be ticked for this contact. */
   channels: Record<RecipientChannel, ChannelStatus>;
@@ -751,6 +753,7 @@ async function selectCandidates(
       soundcloudUrl: contact.soundcloudUrl,
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
+      whatsappNumber: contact.whatsappNumber,
       preferredChannel: contact.preferredChannel,
       tags: contact.tags,
       doNotContact: contact.doNotContact,
@@ -816,6 +819,7 @@ export async function listRecipientCandidates(
         ilike(contact.alias, pattern),
         ilike(contact.email, pattern),
         ilike(contact.instagramHandle, pattern),
+        numberSearch(query),
       ),
     );
   }
@@ -840,6 +844,8 @@ function addressFor(candidate: RecipientCandidate, channel: RecipientChannel): s
       return candidate.trackstackInboxUrl;
     case "instagram":
       return candidate.instagramHandle;
+    case "whatsapp":
+      return candidate.whatsappNumber;
   }
 }
 
@@ -1540,7 +1546,7 @@ export async function saveMessageText(
     if (!draft) return { ok: false, error: "not_found" };
     if (draft.state !== "draft") return { ok: false, error: "not_a_draft" };
     const context = await renderContext(tx, workspaceId, subjectOf(draft));
-    // SoundCloud, Trackstack and Instagram messages have no subject line.
+    // SoundCloud, Trackstack, Instagram and WhatsApp messages have no subject line.
     const own: MessageTemplate = draft.channel === "email" ? text : { ...text, subject: null };
     const result = renderForStorage(own, {
       recipient: draft,
@@ -1727,7 +1733,7 @@ export async function approveMessages(
       });
       if (!result.ok) continue;
       // Approval is the artist's go: email joins the paced send queue, and
-      // SoundCloud, Trackstack and Instagram go to the assisted queue (ADR-0003 §4).
+      // SoundCloud, Trackstack, Instagram and WhatsApp go to the assisted queue (ADR-0003 §4).
       // The approval only decides when an email may go, never whether.
       const plan = planDelivery({
         now,
@@ -1861,7 +1867,7 @@ export async function reopenMessage(
 
 /**
  * The artist found the email in their Sent folder after a failure that may
- * have delivered it (ADR-0003 §4). SoundCloud, Trackstack and Instagram messages are
+ * have delivered it (ADR-0003 §4). SoundCloud, Trackstack, Instagram and WhatsApp messages are
  * marked as sent from the send-by-hand list only, which checks the opt-out
  * and that the message was copied with its private link.
  */

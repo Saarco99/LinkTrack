@@ -99,7 +99,7 @@ export interface AutomaticChannelAdapter {
 }
 
 /**
- * SoundCloud, Trackstack and Instagram let no app write to someone first, so
+ * SoundCloud, Trackstack, Instagram and WhatsApp let no app write to someone first, so
  * the artist delivers by hand through the assisted queue (Phase 2).
  */
 export interface AssistedChannelAdapter {

@@ -633,6 +633,50 @@ describe("assisted queue", () => {
     expect((await findNotContactable(workspaceId, [kai, again])).get(again)).toBe("opted_out");
   });
 
+  it("sends a WhatsApp message by hand, and an opt-out still counts after the contact is deleted", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const kai = await contactIn(workspaceId, {
+      name: "Kai Example",
+      whatsappNumber: "+44 7700 900123",
+    });
+    await addRecipientChannels(
+      workspaceId,
+      campaignId,
+      [{ contactId: kai, channel: "whatsapp" }],
+      userId,
+    );
+    await approveMessages(workspaceId, campaignId, null, userId);
+    const whatsapp = (await listCampaignRecipients(workspaceId, campaignId)).find(
+      (row) => row.channel === "whatsapp",
+    );
+    if (!whatsapp) throw new Error("no WhatsApp recipient");
+    expect(whatsapp).toMatchObject({
+      subject: null,
+      toAddress: "+447700900123",
+      state: "awaiting_manual",
+    });
+    expect(
+      (await listAssistedQueue(workspaceId)).find((item) => item.channel === "whatsapp"),
+    ).toMatchObject({ profileUrl: "https://wa.me/447700900123", instagramProfileUrl: null });
+
+    const copied = await copyAssistedMessage(workspaceId, whatsapp.messageId, { appUrl: APP_URL });
+    if (!copied.ok) throw new Error(copied.error);
+    // The private link is in the text only, never in the address that is opened.
+    expect(copied.text).toContain(`${APP_URL}/l/${tokenIn(copied.text)}/opt-out`);
+    expect(copied.profileUrl).toBe("https://wa.me/447700900123");
+    expect(await markAssistedSent(workspaceId, whatsapp.messageId, userId)).toEqual({ ok: true });
+
+    await eraseContact(workspaceId, kai, userId);
+    expect(
+      await recordRecipientOptOut(workspaceId, whatsapp.recipientId, "listening_page"),
+    ).toMatchObject({ ok: true });
+    const again = await contactIn(workspaceId, {
+      name: "Kai Again",
+      whatsappNumber: "https://wa.me/447700900123",
+    });
+    expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
+  });
+
   it("removes a message from the list without sending it", async () => {
     const { workspaceId, userId, soundcloud } = await setup();
     expect(
