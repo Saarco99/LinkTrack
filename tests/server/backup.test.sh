@@ -47,7 +47,9 @@ cat >"$bin/docker" <<'SH'
 echo "docker $*" >>"$FAKE_CALLS"
 case "$*" in
   "volume inspect"*) echo "$FAKE_VOLUME" ;;
-  *pg_dump*) cat "$FAKE_DATABASE" ;;
+  *pg_dump*)
+    [ -z "${FAKE_WAIT:-}" ] || read -r _ <"$FAKE_WAIT"
+    cat "$FAKE_DATABASE" ;;
   *pg_restore*) cat >"$FAKE_DATABASE" ;;
   *"run --rm"*) echo "the uploads are read and written directly" >&2; exit 1 ;;
 esac
@@ -250,8 +252,34 @@ check "a minute later it is" grep -qx "before the loss" "$FAKE_DATABASE"
 FAKE_NO_ROOM=yes run_restore 2026-12-28T1240Z
 check "a restore without room fails" failed
 check "and says that the app is stopped and to run it again" grep -q "run the same command again" "$tmp/out"
+stopped_state="$BACKUP_DIR/2026-12-28T1241Z"
+check "the state before it is saved" [ -f "$stopped_state/database.dump" ]
+for minute in 42 43 44; do
+  at "2026-12-28 12:$minute"
+  FAKE_NO_ROOM=yes run_restore 2026-12-28T1240Z
+done
+check "trying again and again removes no backup" [ -f "$stopped_state/database.dump" ]
+at "2026-12-28 12:45"
 run_restore 2026-12-28T1240Z
 check "running it again puts everything back" is_as "$live" "$tmp/good-live"
+
+# --- One at a time ------------------------------------------------------------
+at "2026-12-28 12:46"
+mkfifo "$tmp/go"
+FAKE_WAIT="$tmp/go" "$repo/scripts/server/backup.sh" >"$tmp/slow" 2>&1 &
+slow=$!
+until grep -q pg_dump "$FAKE_CALLS"; do sleep 0.1; done
+at "2026-12-28 12:47"
+"$repo/scripts/server/backup.sh" >"$tmp/out" 2>&1 &
+second_run=$!
+sleep 1
+check "a second backup waits for the first" [ ! -e "$(backup 2026-12-28T1247Z)" ]
+check "and says so" grep -q "Waiting for another backup or restore" "$tmp/out"
+echo go >"$tmp/go"
+wait $slow
+wait $second_run
+check "then both are there" [ -f "$(backup 2026-12-28T1246Z)/database.dump" ]
+check "the second too" [ -f "$(backup 2026-12-28T1247Z)/database.dump" ]
 
 # --- Owners and permissions, and another disk -----------------------------------
 at "2026-12-28 12:50"

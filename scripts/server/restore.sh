@@ -18,6 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # shellcheck source=scripts/server/offsite.sh
 source "$(dirname "${BASH_SOURCE[0]}")/offsite.sh"
 require_root
+one_at_a_time "$@"
 
 if [ "${1:-}" = "--cloud" ]; then
   offsite_enabled || fail "BACKUP_GCS_BUCKET is not set in .env (docs/DEPLOY.md, Off-site backups)"
@@ -73,8 +74,7 @@ read -r -p "Type RESTORE to continue: " answer
 [ "$answer" = "RESTORE" ] || fail "nothing changed"
 
 say "Taking a safety backup of the current state first"
-# Which removes older backups, but not the one to put back.
-BACKUP_ALSO_KEEP="$name" backup_now
+RESTORING="$name" backup_now
 
 stopped() {
   printf '\n\033[1;31m%s\033[0m\n' "The restore stopped half-way and LinkTrack is not running. The backups are unharmed. Solve the error above (for example, make room on the disk) and run the same command again." >&2

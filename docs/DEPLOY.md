@@ -213,7 +213,8 @@ sudo ./scripts/server/restore.sh 2026-12-17T0330Z  # put one back (asks you to t
 ```
 
 Restore replaces everything with the backup, after first taking a safety
-backup of the current state.
+backup of the current state. It removes no backup; the next nightly one tidies
+up. Only one backup or restore runs at a time, a second one waits.
 
 ### Change the web address
 

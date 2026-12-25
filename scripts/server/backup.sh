@@ -21,6 +21,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # shellcheck source=scripts/server/offsite.sh
 source "$(dirname "${BASH_SOURCE[0]}")/offsite.sh"
 require_root
+one_at_a_time "$@"
 
 keep_days="$(env_value BACKUP_KEEP_DAYS)"
 keep_days="${keep_days:-3}"
@@ -107,8 +108,6 @@ prune_local_backups() {
   done
   while IFS= read -r name; do
     finished_backup "$name" || continue
-    # The backup restore.sh is about to put back.
-    [ "$name" != "${BACKUP_ALSO_KEEP:-}" ] || continue
     day="${name%%T*}"
     # Newest first, so the first backup seen of a day is that day's newest.
     if [ "$position" -ge 2 ] && { [ -z "${in_window[$day]:-}" ] || [ -n "${day_seen[$day]:-}" ]; }; then
@@ -120,7 +119,7 @@ prune_local_backups() {
   # Everything else here (downloads from Google Cloud by restore.sh, folders
   # left by a backup that was stopped) goes by age, as before.
   while IFS= read -r name; do
-    finished_backup "$name" || [ "$name" = "${BACKUP_ALSO_KEEP:-}" ] || remove+=("$BACKUP_DIR/$name")
+    finished_backup "$name" || remove+=("$BACKUP_DIR/$name")
   done < <(find "$BACKUP_DIR/" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -printf '%f\n')
   [ "${#remove[@]}" -gt 0 ] || return 0
   echo "Removing ${#remove[@]} older backups"
@@ -131,7 +130,7 @@ stamp="$(date -u +%Y-%m-%dT%H%MZ)"
 target="$BACKUP_DIR/$stamp"
 # This one would take the place of the backup, or the cloud copy, that
 # restore.sh is about to put back.
-[ "$stamp" != "$(basename "${BACKUP_ALSO_KEEP:-none}" -cloud)" ] ||
+[ "$stamp" != "$(basename "${RESTORING:-none}" -cloud)" ] ||
   fail "that backup was made this very minute. Wait a minute and try again."
 # Backups hold contacts' personal data and encrypted mailbox passwords.
 umask 077
@@ -166,8 +165,12 @@ if offsite_enabled; then
   offsite_upload "$target" "$stamp" || offsite_status=$?
 fi
 
-say "Keeping the 2 newest backups and the newest of each of the last $keep_days days"
-prune_local_backups "$keep_days"
+# Not before a restore: what it is about to put back may be old, and when it
+# stops half-way, the backup made just now is worth less than those before it.
+if [ -z "${RESTORING:-}" ]; then
+  say "Keeping the 2 newest backups and the newest of each of the last $keep_days days"
+  prune_local_backups "$keep_days"
+fi
 
 # When the last backup finished, readable by the web app for the admin health
 # screen (deploy/docker-compose.server.yml mounts only this folder, never the

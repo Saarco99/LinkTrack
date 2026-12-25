@@ -85,7 +85,7 @@ chmod +x "$bin"/*
 # gsutil on this machine (GitHub's runners have both) never takes part.
 sys="$tmp/sys"
 mkdir -p "$sys"
-for tool in awk basename bash cat chmod comm cp cut date df dirname du env find gpg gpgconf grep gzip \
+for tool in awk basename bash cat chmod comm cp cut date df dirname du env find flock gpg gpgconf grep gzip \
   install mkdir mktemp mv rm sed sort stat tail tar tr wc; do
   ln -s "$(command -v "$tool")" "$sys/$tool"
 done

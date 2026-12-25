@@ -29,6 +29,17 @@ require_root() {
   [ "$(id -u)" -eq 0 ] || fail "run this with sudo, for example: sudo $0"
 }
 
+# one_at_a_time "$@": starts the script again once no other backup or restore is
+# running. Two at once could remove what the other needs. The lock goes with
+# the script, also when it is killed; -o keeps it from programs it leaves behind.
+one_at_a_time() {
+  [ -z "${LINKTRACK_BACKUP_LOCK:-}" ] || return 0
+  install -d -m 755 "$STATUS_DIR"
+  local lock="$STATUS_DIR/backup.lock"
+  flock -n -o "$lock" true || echo "Waiting for another backup or restore to finish"
+  exec env LINKTRACK_BACKUP_LOCK=held flock -o -w 10800 -E 75 "$lock" "$BASH" "$0" "$@"
+}
+
 # Every docker compose call goes through here, so the server override and
 # the .env next to docker-compose.yml are always used.
 compose() {
