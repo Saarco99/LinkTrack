@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
-import { openDisclosure } from "./support/disclosure";
+import { disclosure, openDisclosure } from "./support/disclosure";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -59,7 +59,7 @@ test("a new artist looks around with sample data, then removes it in one click",
   await expect(page.getByText("This is a made-up person")).toBeVisible();
   const activity = await openDisclosure(page, "Activity");
   await expect(activity.getByText("Listened to the end", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await expect(disclosure(page, "Edit details")).toHaveCount(0);
 
   await page.goto("/tracks");
   await page.getByRole("link", { name: /Night Signal/ }).click();

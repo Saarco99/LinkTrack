@@ -136,6 +136,7 @@ export async function ContactHistory({
     </li>
   );
   const latest = items.find(isFromThem);
+  const bounce = lastEmailBounce(campaignItems);
   const lastMessageAt = lastContactedAt ?? newestSent(campaignItems);
   const nothingYet = items.length === 0 && lastMessageAt === null && warmth.sent === 0;
   return (
@@ -151,10 +152,20 @@ export async function ContactHistory({
       ) : (
         <>
           <dl className="grid gap-4 pixel-box border bg-card p-4 sm:grid-cols-3">
-            <Fact label={t("lastMessage")}>
+            <Fact
+              label={t("lastMessage")}
+              detail={
+                bounce ? (
+                  <span className="text-destructive">
+                    {t("bounced", { reason: tBounces(bounce.reason) })}
+                  </span>
+                ) : null
+              }
+            >
               {lastMessageAt
                 ? format.dateTime(lastMessageAt, { dateStyle: "medium" })
-                : t("nothingSent")}
+                : // Opened all the same: sent by hand and never marked as sent.
+                  t(warmth.sent > 0 ? "notMarkedSent" : "nothingSent")}
             </Fact>
             <Fact
               label={t("promos")}
@@ -206,6 +217,15 @@ function newestSent(items: readonly ContactTimelineEntry[]): Date | null {
   return sent?.happenedAt ?? null;
 }
 
+/** The bounce of the last message, unless something else went out by another way. */
+function lastEmailBounce(items: readonly ContactTimelineEntry[]) {
+  const bounce = items.find((item) => item.kind === "bounced");
+  if (bounce?.kind !== "bounced") return null;
+  const sent = items.find((item) => item.kind === "message_state" && item.state === "sent");
+  if (!sent) return bounce;
+  return sent.channel === "email" && sent.happenedAt <= bounce.happenedAt ? bounce : null;
+}
+
 /** What the person did, not what LinkTrack or the artist did with a message. */
 function isFromThem({ source, entry }: ShownEntry): boolean {
   return source === "catalog" || (entry.kind !== "message_state" && entry.kind !== "bounced");
@@ -222,7 +242,7 @@ function Fact({
   children,
 }: {
   label: string;
-  detail?: string | null;
+  detail?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (

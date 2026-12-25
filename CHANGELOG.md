@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **A message that never went out no longer counts as sent to someone.** An email that failed, or a message you copied and never marked as sent, was counted among the promos a contact got, which could also hide that they are Warm. Now a promo counts once it is sent, or once they open it.
 - **Listening to the very end is saved in full.** When someone heard a track to its last moment, the last report of their visit was lost: up to 10 seconds of listening time, and everything they played again after it. On a track shorter than about a minute and a half, "listened to the end" could be missing too. This happened with uploaded files and Dropbox links.
 - **The heat map no longer mixes two versions of a track.** When people first heard another edit, through your SoundCloud or Dropbox link or a file you replaced later, their listening was drawn on the waveform of the file you have now. Visits that heard a clearly longer or shorter version are now left out, and the page says how many. Visits from before this update are left out only when they heard past the end of your file (migration `0061_heat_map_versions`).
 

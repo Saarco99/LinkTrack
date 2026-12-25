@@ -311,7 +311,13 @@ test("an artist finds warm contacts and cleans up duplicates", async ({ page }) 
   await lumen.getByRole("button", { name: "Not the same person" }).click();
   await expect(lumen).toHaveCount(0);
 
+  // Looked at before the merge: the browser keeps that page, with its form closed.
   const kite = page.getByRole("region", { name: /Kite Runner/ });
+  await kite.getByRole("link", { name: "Kite Runner", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Kite Runner" })).toBeVisible();
+  await expect(disclosure(page, "Edit details")).not.toHaveAttribute("open");
+  await page.goBack();
+
   // Error state: merging needs a choice and a confirmation.
   await kite.getByRole("button", { name: "Merge" }).click();
   await expect(kite.getByText("Pick the contact to keep.")).toBeVisible();

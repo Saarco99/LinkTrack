@@ -2522,6 +2522,7 @@
       "none": "No history with this person yet. What you send them, and what they do with it, shows up here.",
       "lastMessage": "Last message",
       "nothingSent": "Nothing sent yet",
+      "notMarkedSent": "Not marked as sent",
       "promos": "Promos",
       "promosSent": "{count} sent",
       "promosDetail": "{opened} opened · {finished} heard to the end",

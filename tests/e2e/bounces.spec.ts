@@ -28,6 +28,12 @@ test("a bounced email shows on Sent, the campaign and the contact, in plain word
 
   await bounced.getByRole("link", { name: "Change the address" }).click();
   await expect(page.getByText(/came back on .* because this address does not exist/)).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "History" })
+      .getByText("Email came back: Address does not exist")
+      .first(),
+  ).toBeVisible();
   // The form the link promises is open; the list of what happened opens on a press.
   await expect(page.getByLabel("Email", { exact: true })).toBeInViewport();
   const activity = await openDisclosure(page, "Activity");

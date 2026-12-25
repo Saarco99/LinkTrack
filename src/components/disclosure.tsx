@@ -21,9 +21,16 @@ export function Disclosure({
   children: React.ReactNode;
 }) {
   // Kept for the life of the page: a refresh after saving must not close what
-  // the artist is working in, also when `defaultOpen` has changed by then.
+  // the artist is working in, also when `defaultOpen` is false by then.
   const [open] = useState(defaultOpen);
   const ref = useRef<HTMLDetailsElement>(null);
+  // Next.js keeps a visited page and shows it again, so a later visit can ask
+  // for an open row that was closed on the first one.
+  const askedOpen = useRef(defaultOpen);
+  useEffect(() => {
+    if (defaultOpen && !askedOpen.current && ref.current) ref.current.open = true;
+    askedOpen.current = defaultOpen;
+  }, [defaultOpen]);
   // A link to a field in here, such as "Change the address", has to show it.
   // Not every browser opens a closed `<details>` for that.
   useEffect(() => {
