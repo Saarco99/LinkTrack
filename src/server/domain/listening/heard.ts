@@ -36,8 +36,13 @@ export type HeardRun = readonly [startMs: number, endMs: number, passes: number]
  */
 const LENGTH_TOLERANCE_RATIO = 0.02;
 
-/** Turns per-slot pass counts into runs, at most MAX_HEARD_RUNS of them. */
+/**
+ * Turns per-slot pass counts into runs, at most MAX_HEARD_RUNS of them. The
+ * browser's length is rarely a whole number of milliseconds and the server
+ * refuses a whole report over one that is not, so the end is rounded.
+ */
 export function encodeHeardRuns(passes: ArrayLike<number>, durationMs: number): HeardRun[] {
+  const trackEnd = Math.ceil(durationMs);
   const runs: HeardRun[] = [];
   let slot = 0;
   while (slot < passes.length) {
@@ -45,7 +50,7 @@ export function encodeHeardRuns(passes: ArrayLike<number>, durationMs: number): 
     let end = slot + 1;
     while (end < passes.length && Math.min(MAX_HEARD_PASSES, passes[end] ?? 0) === level) end += 1;
     if (level > 0) {
-      runs.push([slot * HEARD_SLOT_MS, Math.min(end * HEARD_SLOT_MS, durationMs), level]);
+      runs.push([slot * HEARD_SLOT_MS, Math.min(end * HEARD_SLOT_MS, trackEnd), level]);
     }
     slot = end;
   }
