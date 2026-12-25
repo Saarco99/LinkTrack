@@ -41,7 +41,9 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   // A number without its country code could be anyone's: the form asks for it.
   await page.getByLabel("WhatsApp number").fill("07700 900123");
   await page.getByRole("button", { name: "Create contact" }).click();
-  await expect(page.getByText("Add the country code, like +44 7700 900123")).toBeVisible();
+  await expect(
+    page.getByText("Start with + and the country code, like +44 7700 900123.", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel("WhatsApp number")).toHaveValue("07700 900123");
   await page.getByLabel("Country").selectOption("GB");
   await page.getByLabel("Lists").fill("Warm, Techno");
