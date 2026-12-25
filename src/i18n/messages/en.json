@@ -458,7 +458,7 @@
           "One by one: open Contacts, press New contact, enter their name and at least one way to reach them, and press Create contact.",
           "Paste a SoundCloud profile and press Check: LinkTrack shows their name and picture, so you can see it’s the right person.",
           "Add more if you like: their role (DJ, producer, label or press), genres, country, time zone, nickname and private notes. The nickname can be used to greet them in your message.",
-          "Many at once: press Import a spreadsheet and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. You see what will be added before anything is saved, and people already in your contacts are not added twice.",
+          "Many at once: press Import a spreadsheet and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. You see what will be added before anything is saved. Rows with an email or a SoundCloud profile you already have are not added twice.",
           "Press Lists to group people, like “Techno DJs” or “Labels”. A person can be on several lists, and you can pick a whole list when you send.",
           "If two contacts look like the same person, LinkTrack shows them under Possible duplicates so you can merge them.",
           "People who usually open your promos and listen far in get a Warm badge, so you can find them first next time."
@@ -2421,7 +2421,7 @@
       "invalid_username": "This SoundCloud profile name is not valid.",
       "invalid_handle": "This handle is not valid.",
       "invalid_phone": "This is not a full phone number. Write it like +44 7700 900123.",
-      "phone_needs_country": "Add the country code, like +44 7700 900123, or choose the person’s country below.",
+      "phone_needs_country": "Start with + and the country code, like +44 7700 900123.",
       "invalid_country": "Use a two-letter country code, like DE or GB.",
       "invalid_timezone": "Use a time zone name, like Europe/Berlin.",
       "no_channel": "Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",

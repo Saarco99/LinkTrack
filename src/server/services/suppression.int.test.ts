@@ -32,7 +32,7 @@ describe("recordOptOut", () => {
     const identifiers = newIdentifiers();
     const contactId = await createContactWith(workspaceId, identifiers);
 
-    expect(await recordOptOut(workspaceId, contactId, byRecipient)).toEqual({ ok: true, added: 4 });
+    expect(await recordOptOut(workspaceId, contactId, byRecipient)).toEqual({ ok: true, added: 5 });
     // Mail providers may POST the one-click URL more than once.
     expect(await recordOptOut(workspaceId, contactId, byRecipient)).toEqual({ ok: true, added: 0 });
 
@@ -386,7 +386,17 @@ describe("findNotContactable", () => {
     expect(await findNotContactable(workspaceId, [contactId], { ring: newRing })).toEqual(
       new Map([[contactId, "opted_out"]]),
     );
-    expect(await suppressionRows(workspaceId)).toHaveLength(4);
+    expect(await suppressionRows(workspaceId)).toHaveLength(5);
+  });
+
+  it("matches a Brazilian number with and without its newer 9", async () => {
+    const workspaceId = await createWorkspace();
+    const contactId = await createContactWith(workspaceId, { whatsapp: "+553188887777" });
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    await eraseContact(workspaceId, contactId, await createUser());
+
+    const again = await createContactWith(workspaceId, { whatsapp: "+5531988887777" });
+    expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
   });
 
   it("keeps an opt-out after the contact is erased, and matches a re-added contact", async () => {
@@ -396,7 +406,7 @@ describe("findNotContactable", () => {
     await recordOptOut(workspaceId, contactId, byRecipient);
 
     expect(await eraseContact(workspaceId, contactId, await createUser())).toBe(true);
-    expect(await suppressionRows(workspaceId)).toHaveLength(4);
+    expect(await suppressionRows(workspaceId)).toHaveLength(5);
 
     const reimported = await createContactWith(workspaceId, { email: identifiers.email });
     expect(await findNotContactable(workspaceId, [reimported])).toEqual(

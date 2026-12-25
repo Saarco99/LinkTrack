@@ -51,12 +51,13 @@ describe("POST /l/{token}/unsubscribe", () => {
       "instagram",
       "soundcloud",
       "trackstack",
+      "whatsapp",
     ]);
     expect(new Set(rows.map((row) => row.source))).toEqual(new Set(["unsubscribe_link"]));
 
     // A provider retrying the POST changes nothing.
     await expectSameAnswer(await oneClick(token));
-    expect(await suppressionRows(workspaceId)).toHaveLength(4);
+    expect(await suppressionRows(workspaceId)).toHaveLength(5);
   });
 
   it("answers unknown and malformed tokens exactly like valid ones", async () => {

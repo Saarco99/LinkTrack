@@ -50,7 +50,11 @@ describe("redactString", () => {
     expect(redactString("Failed query: insert params: Mara,+447700900123,null")).toBe(
       "Failed query: insert params: Mara,[phone],null",
     );
-    expect(redactString("open https://wa.me/447700900123")).toBe("open https://wa.me/[phone]");
+    for (const link of ["wa.me/447700900123", "wa.me/+447700900123"]) {
+      expect(redactString(`open https://${link}`)).toBe("open https://wa.me/[phone]");
+    }
+    expect(redactString("params: +44770090012345678")).toBe("params: [phone]");
+    expect(redactString("params: %7700900123%")).toBe("params: %[phone]%");
     // Times, sums and encoded text are no phone numbers.
     for (const text of ["2026-12-25T10:00:00+02:00", "took +120 ms", "aGk+1234567890abc="]) {
       expect(redactString(text)).toBe(text);

@@ -281,6 +281,16 @@ export function storedWhatsAppNumber(value: string): Normalized<string, "invalid
 }
 
 /**
+ * What two spellings of one number have in common, for opt-outs and duplicates.
+ * Brazil put a 9 before its mobile numbers, and WhatsApp still shows accounts
+ * from before that without it. The number itself stays as the artist got it,
+ * because the chat link may need that spelling.
+ */
+export function whatsAppMatchKey(stored: string): string {
+  return stored.replace(/^(\+55\d{2})([6-9]\d{7})$/, "$19$2");
+}
+
+/**
  * What a search for part of a number looks for in stored ones: digits only,
  * without the 0 people dial at home. Null when the search is no number.
  */

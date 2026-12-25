@@ -1,5 +1,7 @@
+import { getCountries, getExampleNumber } from "libphonenumber-js";
+import examples from "libphonenumber-js/mobile/examples";
 import { describe, expect, it } from "vitest";
-import { numberSearchDigits, storedWhatsAppNumber } from "./normalize";
+import { numberSearchDigits, storedWhatsAppNumber, whatsAppMatchKey } from "./normalize";
 import { formatWhatsAppNumber, normalizeWhatsAppNumber } from "./whatsapp-number";
 
 // 07700 900000 to 900999 and 555-0100 to 0199 are set aside for fiction.
@@ -17,6 +19,8 @@ describe("normalizeWhatsAppNumber", () => {
     "+4407700900123",
     "0044 7700 900123",
     "+44-7700-900.123",
+    "(+44) 7700 900123",
+    "(0044) 7700 900123",
     "\u202a+44 7700 900123\u202c",
     "'+447700900123",
     "tel:+447700900123",
@@ -52,6 +56,52 @@ describe("normalizeWhatsAppNumber", () => {
     expect(read("447700900123")).toBe("phone_needs_country");
   });
 
+  it("does not add a second country code to a number that lost its +", () => {
+    expect(read("4915123456789", "DE")).toBe("+4915123456789");
+    expect(read("6281234567890", "ID")).toBe("+6281234567890");
+    expect(read("5215512345678", "MX")).toBe("+525512345678");
+    // An Italian number that starts like Italy's own code.
+    expect(read("391 234 5678", "IT")).toBe("+393912345678");
+  });
+
+  it("asks when the digits are a full number in another country", () => {
+    // The library's own example number: a fictional one is no full number to it.
+    expect(read("447400123456", "DE")).toBe("phone_needs_country");
+    expect(read("33612345678", "IT")).toBe("phone_needs_country");
+    expect(read("31612345678", "AT")).toBe("phone_needs_country");
+    // Brackets around the area code, or a 0 before it, settle it.
+    expect(read("(51) 98765-4321", "BR")).toBe("+5551987654321");
+    expect(read("0316 12345678", "AT")).toBe("+4331612345678");
+  });
+
+  it("reads what people dial to call abroad from North America", () => {
+    expect(read("011 44 7700 900123", "US")).toBe(MARA);
+    expect(read("011 52 1 55 1234 5678", "CA")).toBe("+525512345678");
+    expect(read("(212) 555-0123", "US")).toBe("+12125550123");
+    expect(read("1 212 555 0123", "US")).toBe("+12125550123");
+  });
+
+  it("reads every country's mobile numbers, and never as another number", () => {
+    const countries = getCountries().flatMap((country) => {
+      const example = getExampleNumber(country, examples);
+      const value = example && read(example.number);
+      return example && value ? [{ country, example, value }] : [];
+    });
+    expect(countries.length).toBeGreaterThan(200);
+    for (const { country, example, value } of countries) {
+      expect(storedWhatsAppNumber(value), country).toEqual({ ok: true, value });
+      expect(read(example.number.slice(1), country), country).toBe(value);
+      expect(read(example.formatNational(), country), country).toBeOneOf([
+        value,
+        "phone_needs_country",
+      ]);
+      for (const other of ["AT", "BR", "DE", "GB", "ID", "IT", "US"]) {
+        const digits = read(example.number.slice(1), other);
+        if (digits.startsWith("+")) expect(digits, `${country} in ${other}`).toBe(value);
+      }
+    }
+  });
+
   it("keeps one spelling for the countries with two", () => {
     expect(read("+54 11 2345-6789")).toBe("+5491123456789");
     expect(read("+54 9 11 2345-6789")).toBe("+5491123456789");
@@ -63,6 +113,9 @@ describe("normalizeWhatsAppNumber", () => {
     for (const input of [
       "+44",
       "+44 7700",
+      // The library takes these for possible; the database would refuse them.
+      "+49 1234",
+      "+49 12345678901234",
       "+447700900123456789",
       "+999 1234567",
       "call me",
@@ -90,6 +143,16 @@ describe("formatWhatsAppNumber", () => {
   it("spaces the number the way people read it", () => {
     expect(formatWhatsAppNumber(MARA)).toBe("+44 7700 900123");
     expect(formatWhatsAppNumber("not a number")).toBe("not a number");
+  });
+});
+
+describe("whatsAppMatchKey", () => {
+  it("matches Brazil's mobile numbers with and without the 9", () => {
+    expect(whatsAppMatchKey("+553188887777")).toBe("+5531988887777");
+    expect(whatsAppMatchKey("+5531988887777")).toBe("+5531988887777");
+    // A landline has no such 9.
+    expect(whatsAppMatchKey("+553132345678")).toBe("+553132345678");
+    expect(whatsAppMatchKey(MARA)).toBe(MARA);
   });
 });
 

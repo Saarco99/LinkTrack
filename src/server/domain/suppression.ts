@@ -5,6 +5,7 @@ import {
   normalizeSoundCloudUrl,
   normalizeTrackstackInboxUrl,
   storedWhatsAppNumber,
+  whatsAppMatchKey,
 } from "./contacts/normalize";
 import { deliveryModeOf } from "./message-state";
 
@@ -49,7 +50,7 @@ export function contactSuppressionIdentifiers(
     ["soundcloud", contact.soundcloudUrlNormalized],
     ["trackstack", contact.trackstackInboxUrl],
     ["instagram", contact.instagramHandle],
-    ["whatsapp", contact.whatsappNumber],
+    ["whatsapp", contact.whatsappNumber && whatsAppMatchKey(contact.whatsappNumber)],
   ];
   return candidates.flatMap(([channel, value]) => (value ? [{ channel, value }] : []));
 }
@@ -83,7 +84,7 @@ export function deliveredIdentifier(
     }
     case "whatsapp": {
       const result = storedWhatsAppNumber(address);
-      return result.ok ? { channel, value: result.value } : null;
+      return result.ok ? { channel, value: whatsAppMatchKey(result.value) } : null;
     }
   }
 }

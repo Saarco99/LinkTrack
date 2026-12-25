@@ -11,6 +11,8 @@
  * providers (see normalizeEmail).
  */
 
+import { whatsAppMatchKey } from "./normalize";
+
 export interface DuplicateCandidate {
   id: string;
   name: string;
@@ -119,7 +121,7 @@ export function findDuplicatePairs(
       );
     }
     if (contact.instagramHandle) add("handle", handleMatchKey(contact.instagramHandle), contact.id);
-    add("phone", contact.whatsappNumber, contact.id);
+    if (contact.whatsappNumber) add("phone", whatsAppMatchKey(contact.whatsappNumber), contact.id);
   }
 
   const pairs = new Map<string, DuplicatePair>();

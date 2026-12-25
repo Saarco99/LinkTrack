@@ -158,6 +158,27 @@ describe("mergeContacts", () => {
     expect(await suppressionRows(workspaceId)).toHaveLength(2);
   });
 
+  it("keeps an opt-out on the WhatsApp number that a merge drops", async () => {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    const kept = newIdentifiers().whatsapp;
+    const dropped = newIdentifiers().whatsapp;
+    const keepId = await createContactWith(workspaceId, { whatsapp: kept });
+    const otherId = await createContactWith(workspaceId, { whatsapp: dropped });
+    await markContactOptedOut(workspaceId, otherId, userId);
+
+    expect(await mergeContacts(workspaceId, keepId, otherId, userId)).toMatchObject({
+      ok: true,
+      optOutCarried: true,
+    });
+    expect((await contactRow(workspaceId, keepId))?.whatsappNumber).toBe(kept);
+    await eraseContact(workspaceId, keepId, userId);
+    for (const whatsapp of [kept, dropped]) {
+      const again = await createContactWith(workspaceId, { whatsapp });
+      expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
+    }
+  });
+
   it("carries over only an opt-out of these two people, not one of a shared inbox", async () => {
     const workspaceId = await createWorkspace();
     const userId = await createUser();
