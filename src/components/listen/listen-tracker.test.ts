@@ -291,6 +291,20 @@ describe("ListenTracker", () => {
       expect(beaconSchema.safeParse(second).error).toBeUndefined();
     });
 
+    it("sends the uploaded file's own length when the browser only guesses it", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.play(0, 0);
+      let now = 0;
+      for (let position = 250; position <= 10_000; position += 250) {
+        now += 250;
+        // An MP3 without a length in it: the browser is half a minute off.
+        tracker.progress(position, DURATION + 30_000, now, DURATION);
+      }
+      const batch = tracker.takeBatch(true);
+      expect(batch?.heard).toEqual([[0, 10_000, 1]]);
+      expect(batch?.heardLengthMs).toBe(DURATION);
+    });
+
     it("does not count a pause and resume as a replay", () => {
       const tracker = new ListenTracker("sid");
       tracker.play(0, 0);
