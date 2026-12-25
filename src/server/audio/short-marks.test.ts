@@ -99,6 +99,13 @@ describe("planMarks", () => {
       [],
     );
   });
+
+  it("leaves a file with an unusual header to the marking program", async () => {
+    const wav = Buffer.from(noiseWav(5, { sampleRate: RATE }));
+    wav.writeUInt32LE(1, 24);
+    tool.heard = wav;
+    await expect(planMarks(tool, await fileOf(wav))).rejects.toMatchObject({ reason: "failed" });
+  });
 });
 
 describe("addShortMark", () => {

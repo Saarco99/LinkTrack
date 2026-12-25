@@ -1,8 +1,15 @@
+import { stat } from "node:fs/promises";
 import type { AudioFormat, Waveform } from "@/server/domain/audio";
 import { createWaveformMeter, type WaveformMeter } from "@/server/domain/pcm-levels";
 import { decodeStep } from "./marking-tool";
 import { findProgram, ProgramError, readProgram, runPipe } from "./programs";
-import { frameBytes, PLAIN_HEADER_BYTES, plainHeaderFormat, plainHeaderSoundBytes } from "./wav";
+import {
+  frameBytes,
+  isImplausibleWav,
+  PLAIN_HEADER_BYTES,
+  plainHeaderFormat,
+  plainHeaderSoundBytes,
+} from "./wav";
 
 /*
  * The lighter copy that listening pages stream instead of an upload: an MP3
@@ -18,6 +25,15 @@ export const STREAM_KBITS = 320;
  * to spare.
  */
 const ENCODE_TIMEOUT_MS = 15 * 60_000;
+
+/**
+ * How many times its upload a copy may be. An 8-bit WAV's can be a quarter
+ * larger. A quiet voice packs so well as FLAC that its copy came to 2.4 times
+ * (measured 2026-12-24); only near silence goes over four.
+ */
+const maxCopyRatio = (format: AudioFormat) => (format === "flac" ? 4 : 2);
+const COPY_HEADROOM_BYTES = 1_000_000;
+const WATCH_MS = 500;
 
 export interface StreamEncoder {
   /** What it can make a copy of. MP3 uploads are light already. */
@@ -74,6 +90,31 @@ async function* measured(
   done(meter?.finish() ?? null);
 }
 
+/** Runs `make`, which writes `output`, and fails once that is far larger than `input`. */
+async function keptSmall(
+  { input, output, ratio }: { input: string; output: string; ratio: number },
+  signal: AbortSignal | undefined,
+  make: (signal: AbortSignal) => Promise<void>,
+): Promise<void> {
+  const limit = (await stat(input)).size * ratio + COPY_HEADROOM_BYTES;
+  const tooLarge = new AbortController();
+  const check = async () => {
+    if ((await stat(output)).size > limit) tooLarge.abort();
+  };
+  // Not there yet at first.
+  const watch = setInterval(() => void check().catch(() => undefined), WATCH_MS);
+  try {
+    await make(AbortSignal.any([tooLarge.signal, ...(signal ? [signal] : [])]));
+    // A short one can be finished before the first look.
+    await check();
+  } catch (error) {
+    if (!tooLarge.signal.aborted) throw error;
+  } finally {
+    clearInterval(watch);
+  }
+  if (tooLarge.signal.aborted) throw new ProgramError("failed");
+}
+
 export function createStreamEncoder(options: {
   lame: string;
   /** Unpacks FLAC and AIFF; without it only WAV files get a copy. */
@@ -89,9 +130,13 @@ export function createStreamEncoder(options: {
   return {
     formats: audiowmark === null ? ["wav"] : ["wav", "flac", "aiff"],
     async encode({ input, format, output, signal }) {
-      const stop = signal ? { signal } : {};
+      const files = { input, output, ratio: maxCopyRatio(format) };
       if (format === "wav") {
-        await runPipe([lame(input, output)], timeoutMs, stop);
+        // Listeners get the original then, as with any file without a copy.
+        if (await isImplausibleWav(input)) throw new ProgramError("failed");
+        await keptSmall(files, signal, (stop) =>
+          runPipe([lame(input, output)], timeoutMs, { signal: stop }),
+        );
         return null;
       }
       if (audiowmark === null) throw new ProgramError("failed");
@@ -103,7 +148,9 @@ export function createStreamEncoder(options: {
         waveform = drawn;
       });
       try {
-        await runPipe([lame("-", output)], timeoutMs, { ...stop, input: sound });
+        await keptSmall(files, signal, (stop) =>
+          runPipe([lame("-", output)], timeoutMs, { signal: stop, input: sound }),
+        );
       } finally {
         // LAME may have gone first; nothing reads the other program's sound then.
         ended.abort();

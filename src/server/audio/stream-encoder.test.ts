@@ -6,6 +6,7 @@ import { noiseWav } from "@tests/marks/generated-sound";
 import { wavLevels } from "@/server/domain/wav-levels";
 import { ProgramError } from "./programs";
 import { createStreamEncoder, findStreamEncoder, STREAM_KBITS } from "./stream-encoder";
+import { plainWav } from "./wav";
 
 // Every test starts real programs, which is slow while the whole suite runs.
 vi.setConfig({ testTimeout: 40_000 });
@@ -44,7 +45,9 @@ beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "linktrack-encoder-test-"));
   bin = path.join(dir, "bin");
   await mkdir(bin);
-  await writeFile(path.join(dir, "in.wav"), "SOUND");
+  for (const format of ["wav", "flac", "aiff"]) {
+    await writeFile(path.join(dir, `in.${format}`), "SOUND");
+  }
 });
 
 afterEach(() => rm(dir, { recursive: true, force: true }));
@@ -64,6 +67,132 @@ describe("stream encoder", () => {
       path.join(dir, "in.wav"),
       output,
     ]);
+  });
+
+  it.each([
+    { sampleRate: 7999, channels: 2 },
+    { sampleRate: 384_001, channels: 2 },
+    { sampleRate: 44_100, channels: 33 },
+  ])("makes no copy of $channels channels at $sampleRate Hz", async (named) => {
+    const input = path.join(dir, "odd.wav");
+    await writeFile(input, plainWav(Buffer.alloc(400), { ...named, bits: 16, float: false }));
+    const encoder = createStreamEncoder({ lame: await recordingLame() });
+    const output = path.join(dir, "out.mp3");
+    await expect(encoder.encode({ input, format: "wav", output })).rejects.toMatchObject({
+      reason: "failed",
+    });
+    await expect(readFile(output)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("sees the format LAME would use, also where the chunks do not add up", async () => {
+    const normal = { sampleRate: 44_100, channels: 2, bits: 16, float: false } as const;
+    const good = plainWav(Buffer.alloc(400), normal);
+    const odd = plainWav(Buffer.alloc(400), { ...normal, sampleRate: 1 });
+    // A length left open by a recorder, and a second format after the first.
+    const open = Buffer.from(odd);
+    open.writeUInt32LE(0xffff_ffff, 40);
+    const twice = Buffer.concat([good.subarray(0, 36), odd.subarray(12)]);
+    const encoder = createStreamEncoder({ lame: await recordingLame() });
+    const input = path.join(dir, "odd.wav");
+    const output = path.join(dir, "out.mp3");
+    // LAME reads a length with the top bit set as negative and does not skip it.
+    const junk = Buffer.from("JUNK\xff\xff\xff\xff", "latin1");
+    const hidden = Buffer.concat([odd.subarray(0, 12), junk, odd.subarray(12)]);
+    const hiddenLater = Buffer.concat([good.subarray(0, 36), junk, odd.subarray(12)]);
+    for (const wav of [open, twice, hidden, hiddenLater]) {
+      await writeFile(input, wav);
+      await expect(encoder.encode({ input, format: "wav", output })).rejects.toMatchObject({
+        reason: "failed",
+      });
+    }
+    // The same open length on a normal recording still gets its copy.
+    good.writeUInt32LE(0xffff_ffff, 40);
+    await writeFile(input, good);
+    await encoder.encode({ input, format: "wav", output });
+    expect(await readFile(output, "utf8")).toContain("mp3:");
+  });
+
+  it("stops a copy that grows larger than the upload", async () => {
+    const encoder = createStreamEncoder({
+      lame: await program(
+        "lame",
+        `const output = args.at(-1);
+// Ends by itself, so that a failing test leaves nothing running.
+let left = 150;
+const more = () =>
+  left-- > 0 && fs.appendFile(output, Buffer.alloc(100_000), () => setTimeout(more, 20));
+more();`,
+      ),
+    });
+    const output = path.join(dir, "out.mp3");
+    await expect(
+      encoder.encode({ input: path.join(dir, "in.wav"), format: "wav", output }),
+    ).rejects.toMatchObject({ reason: "failed" });
+  });
+
+  it.each(["wav", "flac", "aiff"] as const)(
+    "keeps no copy far larger than the %s, however fast it was made",
+    async (format) => {
+      const input = path.join(dir, `in.${format}`);
+      const encoder = createStreamEncoder({
+        lame: await program(
+          "lame",
+          `if (args.at(-2) === "-") fs.readFileSync(0);
+fs.writeFileSync(args.at(-1), Buffer.alloc(3_000_000));`,
+        ),
+        audiowmark: await unpacker(noiseWav(1)),
+      });
+      const output = path.join(dir, "out.mp3");
+      await expect(encoder.encode({ input, format, output })).rejects.toMatchObject({
+        reason: "failed",
+      });
+    },
+  );
+
+  it("keeps the copy of a voice recording, which can be a quarter larger", async () => {
+    const input = path.join(dir, "voice.wav");
+    await writeFile(input, Buffer.alloc(8_000_000));
+    const encoder = createStreamEncoder({
+      lame: await program(
+        "lame",
+        `fs.writeFileSync(args.at(-1), Buffer.alloc(10_000_000));
+setTimeout(() => {}, 1_200);`,
+      ),
+    });
+    const output = path.join(dir, "out.mp3");
+    await expect(encoder.encode({ input, format: "wav", output })).resolves.toBeNull();
+  });
+
+  it("keeps the copy of a long quiet FLAC, which can be over twice as large", async () => {
+    const input = path.join(dir, "quiet.flac");
+    await writeFile(input, Buffer.alloc(2_000_000));
+    const encoder = createStreamEncoder({
+      lame: await program(
+        "lame",
+        `fs.readFileSync(0);
+fs.writeFileSync(args.at(-1), Buffer.alloc(6_000_000));`,
+      ),
+      audiowmark: await unpacker(noiseWav(1)),
+    });
+    const output = path.join(dir, "out.mp3");
+    await expect(encoder.encode({ input, format: "flac", output })).resolves.not.toBeNull();
+  });
+
+  it("leaves other kinds of WAV to LAME", async () => {
+    const wav = plainWav(Buffer.alloc(400), {
+      sampleRate: 44_100,
+      channels: 2,
+      bits: 16,
+      float: false,
+    });
+    // A-law, which is not read to the sample here.
+    wav.writeUInt16LE(6, 20);
+    const input = path.join(dir, "alaw.wav");
+    await writeFile(input, wav);
+    const encoder = createStreamEncoder({ lame: await recordingLame() });
+    const output = path.join(dir, "out.mp3");
+    await encoder.encode({ input, format: "wav", output });
+    expect(await readFile(output, "utf8")).toContain("mp3:");
   });
 
   it("starts LAME without the app's secrets in its environment", async () => {

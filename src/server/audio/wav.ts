@@ -1,5 +1,6 @@
 import { open } from "node:fs/promises";
-import { readRiffChunks } from "@/server/domain/audio-tags";
+import { SAMPLE_RATES } from "@/server/domain/aiff";
+import { readRiffChunks, riffChunkTotal } from "@/server/domain/audio-tags";
 
 /*
  * Plain WAV sound, read and written without another program, so that the
@@ -26,8 +27,17 @@ const FLOAT = 3;
 /** The real format then follows in the longer header, at this offset. */
 const EXTENSIBLE = 0xfffe;
 const SUBFORMAT_AT = 24;
+/** Far more than a recording has. */
+const MOST_CHANNELS = 32;
 
 export const frameBytes = (format: PcmFormat) => (format.channels * format.bits) / 8;
+
+/** Whether a recording can have this rate and these channels, wherever they are claimed. */
+const isPlausible = (sampleRate: number, channels: number) =>
+  channels >= 1 &&
+  channels <= MOST_CHANNELS &&
+  sampleRate >= SAMPLE_RATES.least &&
+  sampleRate <= SAMPLE_RATES.most;
 
 function formatFrom(fmt: Buffer): PcmFormat | null {
   if (fmt.length < 16) return null;
@@ -41,7 +51,8 @@ function formatFrom(fmt: Buffer): PcmFormat | null {
   const sampleRate = fmt.readUInt32LE(4);
   if (tag !== PCM && tag !== FLOAT) return null;
   if (tag === FLOAT ? bits !== 32 : bits !== 16 && bits !== 24 && bits !== 32) return null;
-  if (channels < 1 || sampleRate < 1 || fmt.readUInt16LE(12) !== (channels * bits) / 8) return null;
+  if (!isPlausible(sampleRate, channels)) return null;
+  if (fmt.readUInt16LE(12) !== (channels * bits) / 8) return null;
   return { sampleRate, channels, bits: bits as PcmFormat["bits"], float: tag === FLOAT };
 }
 
@@ -63,6 +74,38 @@ export async function readWavSound(file: string): Promise<WavSound | null> {
     if (format === null) return null;
     const bytes = data.size - (data.size % frameBytes(format));
     return bytes > 0 ? { ...format, start: data.offset + 8, bytes } : null;
+  } finally {
+    await handle.close();
+  }
+}
+
+/** More chunks than LAME looks through before the sound. */
+const CHUNKS_LOOKED_AT = 64;
+
+/**
+ * Whether a WAV of any kind names a rate or channels that no recording has.
+ * Follows the chunks up to the sound as LAME does, also when they do not add
+ * up: it takes the last format it meets.
+ */
+export async function isImplausibleWav(file: string): Promise<boolean> {
+  const handle = await open(file, "r");
+  try {
+    const head = Buffer.alloc(16);
+    let offset = 12;
+    for (let count = 0; count < CHUNKS_LOOKED_AT; count += 1) {
+      if ((await handle.read(head, 0, 8, offset)).bytesRead < 8) return false;
+      const id = head.toString("latin1", 0, 4);
+      const size = head.readUInt32LE(4);
+      if (id === "data") return false;
+      // LAME reads such a length as negative and would go on somewhere else.
+      if (size >= 2 ** 31) return true;
+      if (id === "fmt ") {
+        if ((await handle.read(head, 0, 16, offset + 8)).bytesRead < 16) return false;
+        if (!isPlausible(head.readUInt32LE(4), head.readUInt16LE(2))) return true;
+      }
+      offset += riffChunkTotal(size);
+    }
+    return false;
   } finally {
     await handle.close();
   }
