@@ -9,6 +9,16 @@ test("a server that cannot mark downloads never says it does", async ({ page }) 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: /leak|marks in downloads/i })).toHaveCount(0);
   }
+  // The page about leaks is not there, not linked and not in the sitemap.
+  await page.goto("/");
+  await expect(
+    page.getByRole("region", { name: "Questions artists ask" }).getByRole("link"),
+  ).toHaveCount(2);
+  await page.goto("/find-who-leaked-a-track");
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  const sitemap = await (await page.request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/see-who-listened</loc>");
+  expect(sitemap).not.toContain("leaked");
   await page.goto("/features");
   await expect(
     page.getByText("No hidden mark in downloads to trace leaks on this server."),

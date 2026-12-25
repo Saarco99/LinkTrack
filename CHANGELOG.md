@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **A warning when a Dropbox link is an AIFF.** Browsers like Chrome and Firefox do not play AIFF files, so many people would open your page and hear nothing. The track page now says so under the link they would hear, with what to do: upload the file to LinkTrack, or link to a WAV or MP3.
 - **A picture and a clear title when you share LinkTrack.** A link to linktrack.app in WhatsApp, Discord or a mail showed no picture and only the name. Home, features, plans and the guide now each have a title and description of their own and one share picture, and search engines get a list of the public pages. Listening pages, catalogs and shared reports stay out of search, as before.
+- **Three pages that answer what artists ask.** How to send unreleased tracks to DJs and labels, how to see who listened, and how to find out who leaked a track: plain answers with their limits, open to everyone and linked from the home page. The home page now starts with what LinkTrack does instead of only its name, and tells search engines which LinkTrack this is.
 - **Admin → Health says when backups are only on the server.** Backups that stay on the same server are lost with it, and nothing said so when no off-site copy was set up. The Last backup box now shows Check soon in that case, with where to read how to add an encrypted copy in Google Cloud, and says so when the copy is there. The backup script ends with the same note. The box knows after the first backup that follows this update.
 
 ### Changed

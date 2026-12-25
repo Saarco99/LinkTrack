@@ -1,7 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
-const PUBLIC_PAGES = ["/", "/features", "/guide", "/guide/email", "/plans"] as const;
+const PUBLIC_PAGES = [
+  "/",
+  "/features",
+  "/guide",
+  "/guide/email",
+  "/plans",
+  "/send-tracks-to-djs",
+  "/see-who-listened",
+  "/find-who-leaked-a-track",
+] as const;
 /** Every part of the guide except the one about plans. */
 const GUIDE_PARTS = 26;
 const PHONE = { width: 390, height: 844 };
@@ -73,6 +82,53 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
   const footer = page.getByRole("navigation", { name: "More about LinkTrack" });
   await footer.getByRole("link", { name: "What it does" }).click();
   await expect(page).toHaveURL(/\/features$/);
+});
+
+test("the home page says what LinkTrack does and leads to answers artists look for", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Send unreleased tracks. See who really listened.",
+    }),
+  ).toBeVisible();
+
+  const answers = page.getByRole("region", { name: "Questions artists ask" });
+  await expect(answers.getByRole("link")).toHaveCount(3);
+  await answers.getByRole("link", { name: /How to see who listened to your track/ }).click();
+  await expect(page).toHaveURL(/\/see-who-listened$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "How to see who listened to your track" }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "How LinkTrack shows it" })).toContainText(
+    "a listening page of their own",
+  );
+
+  // The others, and not itself.
+  const more = page.getByRole("region", { name: "More questions artists ask" });
+  await expect(more.getByRole("link")).toHaveCount(2);
+  await more.getByRole("link", { name: /How to find out who leaked your track/ }).click();
+  await expect(page).toHaveURL(/\/find-who-leaked-a-track$/);
+  await expect(page.getByRole("region", { name: "What it can’t prove" })).toContainText(
+    "It names the copy, not the person who leaked it.",
+  );
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Create account" }),
+  ).toHaveAttribute("href", "/sign-up");
+});
+
+test("the home page tells search engines which LinkTrack this is", async ({ page, baseURL }) => {
+  await page.goto("/");
+  const facts = page.locator('script[type="application/ld+json"]');
+  await expect(facts).toHaveCount(1);
+  expect(JSON.parse((await facts.textContent()) ?? "")).toMatchObject({
+    "@graph": [
+      { "@type": "WebSite", name: "LinkTrack", url: `${baseURL}/` },
+      { "@type": "SoftwareApplication", name: "LinkTrack" },
+    ],
+  });
 });
 
 test.describe("launch video", () => {

@@ -11,6 +11,9 @@ const PAGES = [
   { path: "/features", title: "What LinkTrack can do" },
   { path: "/guide", title: "How to use LinkTrack" },
   { path: "/guide/email", title: "Connect your email, step by step" },
+  { path: "/send-tracks-to-djs", title: "How to send unreleased tracks to DJs and labels" },
+  { path: "/see-who-listened", title: "How to see who listened to your track" },
+  { path: "/find-who-leaked-a-track", title: "How to find out who leaked your track" },
   { path: "/plans", title: "LinkTrack plans" },
   { path: "/privacy", title: "Privacy policy" },
 ] as const;
