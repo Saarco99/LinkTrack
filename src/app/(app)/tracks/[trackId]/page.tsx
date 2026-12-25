@@ -252,11 +252,7 @@ async function TrackDetail({
           </h2>
           <p className="text-sm text-muted-foreground">{t("assets.description")}</p>
         </div>
-        <AssetList
-          assets={assets}
-          // A file uploaded here is played instead of the link once it can be.
-          linkIsHeard={audio === null || playbackOf(audio) !== "ready"}
-        />
+        <AssetList assets={assets} aiffNote={aiffNoteFor(track, audio)} />
         <AddAssetForm action={addTrackAssetAction.bind(null, track.id)} />
         <ul className="flex list-disc flex-col gap-1 ps-5 text-xs text-muted-foreground">
           <li>{t("assets.soundcloudNote")}</li>
@@ -339,12 +335,28 @@ async function SampleTrack({ track }: { track: TrackDetails }) {
   );
 }
 
+type AiffNote = "upload" | "uploadFailed";
+
+/**
+ * What to say under an AIFF link that listeners hear, or null when they hear
+ * something else: the uploaded file, also in the few minutes it is being
+ * prepared, or the stores once the track is out.
+ */
+function aiffNoteFor(
+  track: TrackDetails,
+  audio: Parameters<typeof playbackOf>[0] | null,
+): AiffNote | null {
+  if (track.releasedAt !== null) return null;
+  if (audio === null) return "upload";
+  return playbackOf(audio) === "failed" ? "uploadFailed" : null;
+}
+
 async function AssetList({
   assets,
-  linkIsHeard,
+  aiffNote,
 }: {
   assets: TrackAssetView[];
-  linkIsHeard: boolean;
+  aiffNote: AiffNote | null;
 }) {
   const t = await getTranslations("tracks.assets");
   if (assets.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
@@ -380,8 +392,10 @@ async function AssetList({
               {t("remove")}
             </Button>
           </form>
-          {linkIsHeard && asset.isPrimary && isAiffLink(asset) ? (
-            <p className="basis-full text-sm text-warning">{t("aiffNote")}</p>
+          {aiffNote && asset.isPrimary && isAiffLink(asset) ? (
+            <p role="status" className="basis-full text-sm text-warning">
+              {t(`aiffNote.${aiffNote}`)}
+            </p>
           ) : null}
         </li>
       ))}

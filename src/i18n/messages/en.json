@@ -1514,7 +1514,10 @@
         "added": "Link added."
       },
       "soundcloudNote": "SoundCloud secret links cannot be withdrawn for one person. Anyone who copies the link can keep listening on SoundCloud until you reset the secret link there, which breaks it for everyone.",
-      "aiffNote": "Many people cannot hear this link. It is an AIFF file, and browsers like Chrome and Firefox do not play those. Upload the file under Audio on this page, and LinkTrack makes a copy that plays everywhere. Or replace this link with one to a WAV or MP3.",
+      "aiffNote": {
+        "upload": "Many people cannot hear this link. It is an AIFF file, and browsers like Chrome and Firefox do not play those. Upload the file under Audio on this page, and LinkTrack makes a copy that plays everywhere. Or replace this link with one to a WAV or MP3.",
+        "uploadFailed": "Many people cannot hear this link. It is an AIFF file, and browsers like Chrome and Firefox do not play those. Replace it with a link to a WAV or MP3, or upload the track above as a WAV or MP3."
+      },
       "dropboxNote": "Dropbox limits how much a shared link can be played each day (20 GB on free plans). Past that, Dropbox pauses the link for 24 hours.",
       "errors": {
         "invalid_url": "That does not look like a link.",

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { seedHeatMap, seedWaveform } from "./support/heat-map";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -75,6 +76,21 @@ test("an artist adds a track and a private Dropbox link", async ({ page }) => {
   await expect(page.getByRole("listitem").filter({ hasText: "Night Drive" })).toHaveCount(0);
   await page.getByRole("link", { name: "Show archived tracks" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Night Drive" })).toBeVisible();
+});
+
+test("an AIFF link needs no warning once an uploaded file plays instead", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { trackId } = await seedHeatMap(workspaceId, []);
+  await page.goto(`/tracks/${trackId}`);
+  await page.getByLabel("Link", { exact: true }).fill(DROPBOX_LINK.replace(".wav", ".aiff"));
+  await page.getByRole("button", { name: "Add link" }).click();
+  const aiffNote = page.getByText("Many people cannot hear this link.", { exact: false });
+  await expect(aiffNote).toBeVisible();
+
+  await seedWaveform(workspaceId, trackId);
+  await page.reload();
+  await expect(page.getByText("dropbox.com/…/night-drive.aiff")).toBeVisible();
+  await expect(aiffNote).toHaveCount(0);
 });
 
 test("an artist saves the profile used in messages", async ({ page }) => {
