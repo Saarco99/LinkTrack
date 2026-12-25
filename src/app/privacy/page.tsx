@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { LegalPage } from "@/components/legal/legal-page";
 import { env } from "@/lib/env";
+import { publicMetadata } from "@/lib/public-metadata";
 import { getPublishedLegalPage } from "@/server/repositories/legal-pages";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { soundCloudEnabled } from "@/server/services/soundcloud-connect";
@@ -15,7 +16,7 @@ export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("privacyPolicy");
-  return { title: t("title") };
+  return publicMetadata({ path: "/privacy", title: t("title") });
 }
 
 const SECTIONS = [

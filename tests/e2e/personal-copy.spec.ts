@@ -38,6 +38,9 @@ test("the plans page does not exist and is not linked", async ({ page }) => {
   await page.goto("/features");
   await expect(page.getByRole("link", { name: "What it does" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Plans" })).toHaveCount(0);
+  const sitemap = await (await page.request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/features</loc>");
+  expect(sitemap).not.toContain("/plans");
 });
 
 test("without a launch video file, the home page shows none", async ({ page }) => {

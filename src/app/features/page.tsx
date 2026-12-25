@@ -6,6 +6,7 @@ import { PageTitle } from "@/components/page-title";
 import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { messageList } from "@/lib/message-list";
+import { publicMetadata } from "@/lib/public-metadata";
 import { isPersonalCopy } from "@/server/services/licence";
 import { marksAreOn } from "@/server/services/marked-downloads";
 
@@ -14,7 +15,11 @@ export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("features");
-  return { title: t("metaTitle") };
+  return publicMetadata({
+    path: "/features",
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  });
 }
 
 /** Only features that are built: see docs/WHY_LINKTRACK.md before adding one. */
