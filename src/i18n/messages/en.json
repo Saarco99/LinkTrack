@@ -2313,7 +2313,7 @@
       "label": "Filter contacts",
       "toggle": "Filter",
       "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
-      "search": "Search by name, email or link",
+      "search": "Search by name, email, link or number",
       "tag": "List",
       "allTags": "All lists",
       "role": "Role",
@@ -2582,7 +2582,7 @@
     },
     "duplicates": {
       "title": "Possible duplicates",
-      "description": "These contacts look like the same person, maybe added twice with a different email spelling, name or handle. Merge them into one, or tell LinkTrack they are different people.",
+      "description": "These contacts look like the same person, maybe added twice with a different email spelling, name or handle, or with the same WhatsApp number. Merge them into one, or tell LinkTrack they are different people.",
       "notice": "{count, plural, one {# pair of contacts looks} other {# pairs of contacts look}} like the same person.",
       "review": "Review duplicates",
       "none": "No possible duplicates. Every contact looks like a different person.",

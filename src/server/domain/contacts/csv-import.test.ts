@@ -208,6 +208,17 @@ describe("previewContactCsv", () => {
     });
   });
 
+  it("takes n/a and dashes in the WhatsApp column as no number", () => {
+    const file = csv(
+      "Name,Email,WhatsApp,Country\nKai,kai@example.com,n/a,\nNova,nova@example.com,-,\n" +
+        "Lumen,,447700900123.0,GB\nMara,mara@example.com,07700 900123,\n",
+    );
+    const { rows } = previewOf(previewContactCsv(file, noExisting));
+    expect(rows.map((row) => row.status)).toEqual(["new", "new", "new", "invalid"]);
+    expect(rows[0]).toMatchObject({ contact: { whatsappNumber: null } });
+    expect(rows[2]).toMatchObject({ contact: { whatsappNumber: "+447700900123" } });
+  });
+
   it("takes Instagram as the only way to reach someone", () => {
     const file = csv("Name,Instagram,Preferred channel\nNova,@Nova.Lights,Instagram\n");
     expect(previewOf(previewContactCsv(file, noExisting)).rows[0]).toMatchObject({

@@ -157,12 +157,17 @@ function mapColumns(
   return { ok: true, columns };
 }
 
+/** What people write in a column of numbers for someone without one. */
+const NO_NUMBER = /^\s*(?:-+|\u2013|\u2014|0|n\/?a|none|no)\s*$/i;
+
 function rowInput(columns: CsvColumn[], cells: string[]): Record<string, string> {
   const input: Record<string, string> = {};
   const nameParts: string[] = [];
   columns.forEach((column, index) => {
     const cell = cells[index] ?? "";
     if (column.field === "firstName" || column.field === "lastName") nameParts.push(cell);
+    else if (column.field === "whatsappNumber")
+      input[column.field] = NO_NUMBER.test(cell) ? "" : cell;
     else if (column.field !== null) input[column.field] = cell;
   });
   if (input.name === undefined) {

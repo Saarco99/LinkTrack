@@ -35,6 +35,9 @@ const ARABIC_DIGITS = /[\u0660-\u0669\u06f0-\u06f9]/gu;
 // second number after a comma, is more than one number.
 const NUMBER_TEXT = /^[+\d\s()./\-\u2010-\u2015]*\d[\s)]*$/u;
 
+// "664 123456/7" is extension 7, or a second number that ends in 7.
+const EXTENSION = /^[^/]*\/\s*\d{1,2}$/;
+
 /**
  * Canonical form: E.164, `+` and digits only. Without a country code the text
  * can have several readings, also abroad: a spreadsheet drops the "+" and
@@ -53,8 +56,12 @@ export function normalizeWhatsAppNumber(
     .replace(/^tel:/i, "")
     .replace(ARABIC_DIGITS, (digit) => String(digit.charCodeAt(0) & 15))
     .replace(/[\s.]+$/, "")
+    // Programs that take a column of numbers for sums write "447700900123.0".
+    .replace(/^(\+?\d+)\.0+$/, "$1")
     .trim();
-  if (!NUMBER_TEXT.test(text)) return { ok: false, error: "invalid_phone" };
+  if (!NUMBER_TEXT.test(text) || EXTENSION.test(text)) {
+    return { ok: false, error: "invalid_phone" };
+  }
   // "(+44) 7700 …" and "(0044 7700) …": the brackets say nothing here.
   if (/^\(\s*(?:\+|00)/.test(text)) text = text.replace("(", "").replace(")", " ").trim();
 
@@ -71,6 +78,9 @@ export function normalizeWhatsAppNumber(
   const [only] = values;
   if (only === undefined) return { ok: false, error: "invalid_phone" };
   if (values.size > 1) return { ok: false, error: "phone_needs_country" };
+  // What is stored has to read the same again: every later save of the contact
+  // checks it. Canada's plan takes a number without its area code.
+  if (!parse(only)?.isPossible()) return { ok: false, error: "invalid_phone" };
   // The library takes some lengths that no full number has.
   return storedWhatsAppNumber(only);
 }

@@ -69,6 +69,13 @@ describe("normalizeWhatsAppNumber", () => {
     expect(read("391 234 5678", "IT")).toBe("+393912345678");
   });
 
+  it("leaves out the decimals that some programs add to a column of numbers", () => {
+    expect(read("447700900123.0", "GB")).toBe(MARA);
+    expect(read("+447700900123.00")).toBe(MARA);
+    expect(read("62812345678.0", "ID")).toBe("+62812345678");
+    expect(read("972541234567.0", "IL")).toBe("+972541234567");
+  });
+
   it("sees the country's own code in brackets too", () => {
     expect(read("(49) 151 23456789", "DE")).toBe("+4915123456789");
     expect(read("(52) 1 55 1234 5678", "MX")).toBe("+525512345678");
@@ -168,9 +175,13 @@ describe("normalizeWhatsAppNumber", () => {
       "https://wa.me/message/ABCDEF",
       "https://example.com/447700900123",
       "https://wa.me/",
+      "+43 664 123456/7",
+      "+44 7700 900123, +44 7700 900124",
     ]) {
       expect(read(input, "GB"), input).toBe("invalid_phone");
     }
+    // No area code. Canada's plan would take it, and refuse it when read again.
+    expect(read("555-0123", "CA")).toBe("invalid_phone");
   });
 
   it("gives a form that the stored check accepts, and stays the same when read again", () => {
@@ -203,6 +214,8 @@ describe("numberSearchDigits", () => {
   it("finds a number however it is spaced, and ignores names", () => {
     expect(numberSearchDigits("+44 7700 900")).toBe("447700900");
     expect(numberSearchDigits("07700 900123")).toBe("7700900123");
+    expect(numberSearchDigits("+44 (0)7700 900123")).toBe("447700900123");
+    expect(numberSearchDigits("+52 1 55 1234 5678")).toBe("525512345678");
     expect(numberSearchDigits("123")).toBeNull();
     expect(numberSearchDigits("Studio 54321")).toBeNull();
     expect(numberSearchDigits("%")).toBeNull();
