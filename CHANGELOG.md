@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Backups take far less space on the server.** Every backup packed all uploaded audio and artwork again, so the server kept about five copies of each file. The backups now share each file, and only new ones are copied. Every date's folder is still complete by itself, and older backups can still be restored. Putting back an old backup no longer fails because the safety backup made just before had removed or replaced it. The first backup after updating copies every upload once, so it needs that much free space.
 
+### Fixed
+
+- **Listening to the very end is saved in full.** When someone heard a track to its last moment, the last report of their visit was lost: up to 10 seconds of listening time, and everything they played again after it. On a track shorter than about a minute and a half, "listened to the end" could be missing too. This happened with uploaded files and Dropbox links.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added

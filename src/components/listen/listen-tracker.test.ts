@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LISTEN_MILESTONES } from "@/server/domain/listening/beacon";
+import { beaconSchema, LISTEN_MILESTONES } from "@/server/domain/listening/beacon";
 import { ListenTracker, ReleaseTracker, type ListenMilestone } from "./listen-tracker";
 
 const DURATION = 200_000;
@@ -251,6 +251,39 @@ describe("ListenTracker", () => {
         [0, 20_000, 2],
         [20_000, DURATION, 1],
       ]);
+    });
+
+    // Browsers give a length like 20013.333 ms, and the server takes whole ones.
+    it.each([
+      [20_013.333, 20_014],
+      [20_001.2, 20_002],
+      // The last 0.4 ms are too short to count as heard.
+      [20_000.4, 20_000],
+    ])("reports a track of %d ms heard to its end", (length, end) => {
+      const tracker = new ListenTracker("sid");
+      tracker.pageVisible();
+      let now = 0;
+      const playToTheEnd = () => {
+        tracker.play(0, now);
+        for (let position = 250; position < length; position += 250) {
+          now += 250;
+          tracker.progress(position, length, now);
+        }
+        now += 250;
+        tracker.progress(length, length, now);
+        tracker.finish();
+      };
+
+      playToTheEnd();
+      const first = tracker.takeBatch(true);
+      expect(first?.heard).toEqual([[0, end, 1]]);
+      expect(first?.events).toContain("complete");
+      expect(beaconSchema.safeParse(first).error).toBeUndefined();
+
+      playToTheEnd();
+      const second = tracker.takeBatch(true);
+      expect(second?.heard).toEqual([[0, end, 2]]);
+      expect(beaconSchema.safeParse(second).error).toBeUndefined();
     });
 
     it("does not count a pause and resume as a replay", () => {
