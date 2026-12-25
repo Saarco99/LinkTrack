@@ -19,6 +19,14 @@ uploads_dir() {
   printf '%s' "$dir"
 }
 
+# One line for each upload in a folder: size, time, owner with permissions, and
+# name. Leaves out what
+# backups do not hold (backup.sh, save_uploads).
+list_files() {
+  (cd "$1" && find . -ignore_readdir_race -name .marked -prune -o \
+    -type f ! -name '*.encoding' ! -name '*.part' -printf '%s %T@ %U.%G.%m %P\n' | LC_ALL=C sort)
+}
+
 say() { printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
 fail() {
   printf '\n\033[1;31mError: %s\033[0m\n' "$*" >&2

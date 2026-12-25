@@ -42,12 +42,6 @@ backup_names() {
   find "$BACKUP_DIR/" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r
 }
 
-# One line for each file: size, time, owner with permissions, and name.
-list_files() {
-  (cd "$1" && find . -ignore_readdir_race -name .marked -prune -o \
-    -type f ! -name '*.encoding' ! -name '*.part' -printf '%s %T@ %U.%G.%m %P\n' | LC_ALL=C sort)
-}
-
 # save_uploads <folder>: fills it with the uploads as they are now. The app
 # never changes a file once it is saved, so files the newest backup already
 # has become hard links to it: they take no space, and stay until the last
