@@ -4098,8 +4098,8 @@
       "nobody": "nobody yet",
       "mailDetail": "{count, plural, =0 {Every connection works.} one {# connection is paused or failing.} other {# connections are paused or failing.}}",
       "backupDetail": "Finished {when}.",
-      "backupOffsite": "An encrypted copy is in Google Cloud.",
-      "backupServerOnly": "Your backups are only on this server: if it is lost, they are lost too. The guide docs/DEPLOY.md shows how to keep an encrypted copy in Google Cloud, under “Off-site backups”.",
+      "backupOffsite": "An encrypted copy of it is in Google Cloud.",
+      "backupServerOnly": "LinkTrack keeps your backups only on this server: if it is lost, they are lost too. The guide docs/DEPLOY.md shows how to keep an encrypted copy in Google Cloud, under “Off-site backups”.",
       "versionDetail": "Running {version}.",
       "licence": {
         "licensed": "Licensed to {licensee}: many accounts and plans.",

@@ -83,7 +83,7 @@ describe("offsiteCopy", () => {
   });
 
   it("does not guess for a file from an earlier version or a half-written one", () => {
-    for (const text of ["", "2026-12-25T03:31:00Z\n", "2026-12-25T03:31:00Z\noff-site:"]) {
+    for (const text of ["", "2026-12-25T03:31:00Z\n", "2026-12-25T03:31:00Z\noff-site: no"]) {
       expect(offsiteCopy(text)).toBeUndefined();
     }
   });

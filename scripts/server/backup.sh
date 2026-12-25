@@ -185,8 +185,9 @@ if [ -z "${RESTORING:-}" ]; then
 fi
 
 # When the last backup finished and whether a copy left this server, readable by
-# the web app for the admin health screen (deploy/docker-compose.server.yml mounts only this folder, never the
-# backups, which hold personal data and the .env copy).
+# the web app for the admin health screen (deploy/docker-compose.server.yml
+# mounts only this folder, never the backups, which hold personal data and the
+# .env copy).
 if [ "$offsite_status" -eq 0 ]; then
   install -d -m 755 "$STATUS_DIR"
   printf '%s\noff-site: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$offsite_copy" >"$STATUS_DIR/last-backup"
@@ -201,6 +202,6 @@ if [ "$offsite_status" -ne 0 ]; then
   exit "$BACKUP_OFFSITE_FAILED"
 fi
 if [ "$offsite_copy" = none ]; then
-  echo "Backups are only on this server, so losing it loses them too. To send an encrypted copy to Google Cloud, see \"Off-site backups\" in docs/DEPLOY.md."
+  echo "LinkTrack keeps its backups only on this server, so losing it loses them too. To send an encrypted copy to Google Cloud, see \"Off-site backups\" in docs/DEPLOY.md."
 fi
 say "Backup done: $target"

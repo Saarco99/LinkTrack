@@ -55,11 +55,11 @@ export function backupStatus(newest: Date | null, now: Date, offsite?: boolean):
 /**
  * Whether the last backup was also copied off the server, from the status file
  * that scripts/server/backup.sh writes. Undefined when the file does not say,
- * as with one from an earlier version.
+ * as with one from an earlier version, or says something else.
  */
 export function offsiteCopy(statusFile: string): boolean | undefined {
-  const copy = /^off-site: (.+)$/m.exec(statusFile)?.[1];
-  return copy === undefined ? undefined : copy !== "none";
+  if (/^off-site: google-cloud$/m.test(statusFile)) return true;
+  return /^off-site: none$/m.test(statusFile) ? false : undefined;
 }
 
 /**

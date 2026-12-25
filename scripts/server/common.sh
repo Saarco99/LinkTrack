@@ -3,7 +3,8 @@
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/linktrack}"
-# Where backup.sh notes when the last backup finished, for the admin health screen.
+# Where backup.sh notes when the last backup finished and whether a copy left
+# this server, for the admin health screen.
 STATUS_DIR="${STATUS_DIR:-/var/lib/linktrack}"
 # docker-compose.yml names the project "linktrack", so its volumes are named:
 # shellcheck disable=SC2034 # used by the scripts that source this file

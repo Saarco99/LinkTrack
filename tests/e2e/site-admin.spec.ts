@@ -85,12 +85,12 @@ test("the health page says whether backups leave the server", async ({ page }) =
     await writeFile(E2E_BACKUP_STATUS_FILE, "2026-12-25T03:31:00Z\noff-site: none\n");
     await page.goto("/admin/health");
     await expect(line).toContainText("Check soon");
-    await expect(line).toContainText("Your backups are only on this server");
+    await expect(line).toContainText("LinkTrack keeps your backups only on this server");
 
     await writeFile(E2E_BACKUP_STATUS_FILE, "2026-12-25T03:31:00Z\noff-site: google-cloud\n");
     await page.reload();
     await expect(line).toContainText("OK");
-    await expect(line).toContainText("An encrypted copy is in Google Cloud.");
+    await expect(line).toContainText("An encrypted copy of it is in Google Cloud.");
   } finally {
     await rm(E2E_BACKUP_STATUS_FILE, { force: true });
   }
