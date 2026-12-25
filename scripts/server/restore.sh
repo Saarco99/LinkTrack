@@ -18,7 +18,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # shellcheck source=scripts/server/offsite.sh
 source "$(dirname "${BASH_SOURCE[0]}")/offsite.sh"
 require_root
-one_at_a_time "$@"
 
 if [ "${1:-}" = "--cloud" ]; then
   offsite_enabled || fail "BACKUP_GCS_BUCKET is not set in .env (docs/DEPLOY.md, Off-site backups)"
@@ -52,32 +51,42 @@ source_dir="$BACKUP_DIR/$name"
 [ -d "$source_dir/uploads" ] || [ -f "$source_dir/uploads.tar.gz" ] || fail "$source_dir has no uploads"
 uploads="$(uploads_dir)"
 
+backup_key=""
+[ -f "$source_dir/env.backup" ] && backup_key="$(grep -E '^ENCRYPTION_KEY=' "$source_dir/env.backup" || true)"
+
+# Answered before the wait for the lock, so that a question nobody answers
+# never holds up the nightly backup. Then this script starts again with it.
+if [ -z "${RESTORE_CONFIRMED:-}" ]; then
+  use_backup_key=no
+  if [ -n "$backup_key" ] && [ "$backup_key" != "$(grep -E '^ENCRYPTION_KEY=' "$REPO_DIR/.env" || true)" ]; then
+    echo "Warning: ENCRYPTION_KEY in .env differs from the one in this backup."
+    echo "With the current key, saved mailbox passwords will not open."
+    echo "On a new server, answer yes. The current .env is kept as .env.before-restore."
+    read -r -p "Put the backup's ENCRYPTION_KEY in .env? Type yes or no: " use_backup_key
+  fi
+
+  echo
+  echo "This REPLACES everything in LinkTrack (all tracks, contacts, campaigns and"
+  echo "stats) with the backup from $name. Anything newer is lost."
+  read -r -p "Type RESTORE to continue: " answer
+  [ "$answer" = "RESTORE" ] || fail "nothing changed"
+  export RESTORE_CONFIRMED="${use_backup_key:-no}"
+  one_at_a_time "$name"
+fi
+use_backup_key="$RESTORE_CONFIRMED"
+
 db_user="$(env_value POSTGRES_USER)"
 db_name="$(env_value POSTGRES_DB)"
 db_user="${db_user:-linktrack}"
 db_name="${db_name:-linktrack}"
 
-backup_key=""
-[ -f "$source_dir/env.backup" ] && backup_key="$(grep -E '^ENCRYPTION_KEY=' "$source_dir/env.backup" || true)"
-use_backup_key=no
-if [ -n "$backup_key" ] && [ "$backup_key" != "$(grep -E '^ENCRYPTION_KEY=' "$REPO_DIR/.env" || true)" ]; then
-  echo "Warning: ENCRYPTION_KEY in .env differs from the one in this backup."
-  echo "With the current key, saved mailbox passwords will not open."
-  echo "On a new server, answer yes. The current .env is kept as .env.before-restore."
-  read -r -p "Put the backup's ENCRYPTION_KEY in .env? Type yes or no: " use_backup_key
-fi
-
-echo
-echo "This REPLACES everything in LinkTrack (all tracks, contacts, campaigns and"
-echo "stats) with the backup from $name. Anything newer is lost."
-read -r -p "Type RESTORE to continue: " answer
-[ "$answer" = "RESTORE" ] || fail "nothing changed"
-
 say "Taking a safety backup of the current state first"
 RESTORING="$name" backup_now
 
+# Until this is done, no backup removes the one being put back.
+echo "$name" >"$BACKUP_DIR/.restoring"
 stopped() {
-  printf '\n\033[1;31m%s\033[0m\n' "The restore stopped half-way and LinkTrack is not running. The backups are unharmed. Solve the error above (for example, make room on the disk) and run the same command again." >&2
+  printf '\n\033[1;31m%s\033[0m\n' "The restore stopped half-way and LinkTrack is not running. The backups are unharmed, and the state from before is kept for a week. Solve the error above (for example, make room on the disk) and run the same command again." >&2
 }
 trap stopped EXIT
 say "Stopping the app"
@@ -108,4 +117,5 @@ say "Starting the app (newer database changes are applied on start)"
 compose up -d
 
 trap - EXIT
+rm -f "$BACKUP_DIR/.restoring"
 say "Restored $name"

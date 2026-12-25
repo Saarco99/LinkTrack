@@ -112,7 +112,7 @@ picture() {
 is_as_to_the_second() { diff <(picture "$1" | sed -E 's/\.[0-9]{10}$//') <(sed -E 's/\.[0-9]{10}$//' "$2") >&2; }
 is_as() { diff <(picture "$1") "$2" >&2; }
 lacks() { ! grep -q -- "$1" "$2"; }
-no_leftovers() { [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*')" ]; }
+no_leftovers() { [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*' ! -name .lock)" ]; }
 empty_live() { find "${live:?}" -mindepth 1 -delete; }
 
 # --- What the app keeps -------------------------------------------------------
@@ -235,80 +235,123 @@ check "an old backup under another name can be restored" exit_is 0
 check "with its files" is_as "$live" "$tmp/good-live"
 check "and is still there" [ -f "$(backup before-move)/database.dump" ]
 
-# The safety backup would take the place of a backup from the same minute.
+# No backup ever takes the place of another one from the same minute.
 at "2026-12-28 12:40"
 run_backup
 echo "damaged" >"$FAKE_DATABASE"
 run_restore 2026-12-28T1240Z
-check "a backup from this very minute is not restored yet" failed
-check "and is not replaced" grep -qx "before the loss" "$(backup 2026-12-28T1240Z)/database.dump"
-check "and the app was not stopped" lacks "stop web worker" "$FAKE_CALLS"
-check "and it says to wait" grep -q "Wait a minute" "$tmp/out"
-at "2026-12-28 12:41"
-run_restore 2026-12-28T1240Z
-check "a minute later it is" grep -qx "before the loss" "$FAKE_DATABASE"
+check "a backup from this very minute can be restored" exit_is 0
+check "with its database" grep -qx "before the loss" "$FAKE_DATABASE"
+check "the state before it gets the next minute" grep -qx damaged "$(backup 2026-12-28T1241Z)/database.dump"
 
-# A restore that stops half-way says what to do.
+# A restore that stops half-way says what to do, and can be run again at any
+# time: at once, or after the nights that follow.
+printf 'ENCRYPTION_KEY=server-key\nBACKUP_KEEP_DAYS=3\n' >"$repo/.env"
+at "2026-12-28 12:50"
+echo "worth keeping" >"$FAKE_DATABASE"
 FAKE_NO_ROOM=yes run_restore 2026-12-28T1240Z
 check "a restore without room fails" failed
 check "and says that the app is stopped and to run it again" grep -q "run the same command again" "$tmp/out"
-stopped_state="$BACKUP_DIR/2026-12-28T1241Z"
-check "the state before it is saved" [ -f "$stopped_state/database.dump" ]
-for minute in 42 43 44; do
-  at "2026-12-28 12:$minute"
-  FAKE_NO_ROOM=yes run_restore 2026-12-28T1240Z
+FAKE_NO_ROOM=yes run_restore 2026-12-28T1240Z
+at "2026-12-28 12:55"
+FAKE_NO_ROOM=yes run_restore 2026-12-28T1240Z
+kept_state="$(backup 2026-12-28T1250Z)/database.dump"
+check "the state before it is saved" grep -qx "worth keeping" "$kept_state"
+at "2026-12-28 18:00"
+run_backup
+for day in "12-29" "12-30" "12-31" "01-01" "01-02"; do
+  at "$([ "${day%-*}" = 12 ] && echo 2026 || echo 2027)-$day 03:30"
+  run_backup
 done
-check "trying again and again removes no backup" [ -f "$stopped_state/database.dump" ]
-at "2026-12-28 12:45"
+check "nights later it is still there" grep -qx "worth keeping" "$kept_state"
+check "and so is the backup to put back" [ -f "$(backup 2026-12-28T1240Z)/database.dump" ]
+check "while others went" [ ! -e "$(backup 2026-12-29T0330Z)" ]
+at "2027-01-02 12:00"
 run_restore 2026-12-28T1240Z
 check "running it again puts everything back" is_as "$live" "$tmp/good-live"
+check "and the database" grep -qx "before the loss" "$FAKE_DATABASE"
+check "and leaves nothing half-written" no_leftovers
+at "2027-01-05 03:30"
+run_backup
+check "after a week the state before it goes" [ ! -e "$(backup 2026-12-28T1250Z)" ]
+check "and the backup that was put back" [ ! -e "$(backup 2026-12-28T1240Z)" ]
+check "the one from three days ago does not" [ -f "$(backup 2027-01-02T1200Z)/database.dump" ]
 
 # --- One at a time ------------------------------------------------------------
-at "2026-12-28 12:46"
+at "2027-01-05 12:46"
 mkfifo "$tmp/go"
+: >"$FAKE_CALLS"
 FAKE_WAIT="$tmp/go" "$repo/scripts/server/backup.sh" >"$tmp/slow" 2>&1 &
 slow=$!
 until grep -q pg_dump "$FAKE_CALLS"; do sleep 0.1; done
-at "2026-12-28 12:47"
+at "2027-01-05 12:47"
+LOCK_WAIT_SECONDS=1 run_backup
+check "one that waits too long does nothing" failed
+check "and says why" grep -q "still running" "$tmp/out"
+status=0
+"$repo/scripts/server/restore.sh" >"$tmp/out" 2>&1 || status=$?
+check "the list of backups does not wait" exit_is 0
 "$repo/scripts/server/backup.sh" >"$tmp/out" 2>&1 &
 second_run=$!
 sleep 1
-check "a second backup waits for the first" [ ! -e "$(backup 2026-12-28T1247Z)" ]
+check "a second backup waits for the first" [ ! -e "$(backup 2027-01-05T1247Z)" ]
 check "and says so" grep -q "Waiting for another backup or restore" "$tmp/out"
 echo go >"$tmp/go"
 wait $slow
 wait $second_run
-check "then both are there" [ -f "$(backup 2026-12-28T1246Z)/database.dump" ]
-check "the second too" [ -f "$(backup 2026-12-28T1247Z)/database.dump" ]
+check "then both are there" [ -f "$(backup 2027-01-05T1246Z)/database.dump" ]
+check "the second too" [ -f "$(backup 2027-01-05T1247Z)/database.dump" ]
+mkfifo "$tmp/answer"
+"$repo/scripts/server/restore.sh" 2027-01-05T1246Z <"$tmp/answer" >"$tmp/slow" 2>&1 &
+slow=$!
+exec 7>"$tmp/answer"
+until grep -q "is lost" "$tmp/slow"; do sleep 0.1; done
+at "2027-01-05 12:48"
+LOCK_WAIT_SECONDS=1 run_backup
+check "a question nobody answers holds up no backup" exit_is 0
+exec 7>&-
+wait $slow || true
+check "the web app cannot reach the lock" [ -z "$(find "$STATUS_DIR" -name '*lock*')" ]
+check "only the owner can open it" [ "$(stat -c %a "$BACKUP_DIR/.lock")" = 600 ]
 
 # --- Owners and permissions, and another disk -----------------------------------
-at "2026-12-28 12:50"
+at "2027-01-06 12:50"
 run_backup
 chmod 640 "$live/$artist/one.wav"
 picture "$live" >"$tmp/mode-live"
-at "2026-12-28 12:51"
+at "2027-01-06 12:51"
 run_backup
-check "changed permissions are saved" is_as "$(backup 2026-12-28T1251Z)/uploads" "$tmp/mode-live"
-check "the backup before keeps the old ones" is_as "$(backup 2026-12-28T1250Z)/uploads" "$tmp/good-live"
+check "changed permissions are saved" is_as "$(backup 2027-01-06T1251Z)/uploads" "$tmp/mode-live"
+check "the backup before keeps the old ones" is_as "$(backup 2027-01-06T1250Z)/uploads" "$tmp/good-live"
 chmod 600 "$live/$artist/one.wav"
 ln -s "$BACKUP_DIR" "$tmp/linked"
 real_backups="$BACKUP_DIR"
-at "2026-12-28 12:52"
+at "2027-01-06 12:52"
 run_backup
 BACKUP_DIR="$tmp/linked"
-at "2026-12-28 12:53"
+at "2027-01-06 12:53"
 run_backup
 BACKUP_DIR="$real_backups"
-check "backups behind a link to another disk share files too" same_file "$(backup 2026-12-28T1252Z)/uploads/$artist/one.wav" "$(backup 2026-12-28T1253Z)/uploads/$artist/one.wav"
+check "backups behind a link to another disk share files too" same_file "$(backup 2027-01-06T1252Z)/uploads/$artist/one.wav" "$(backup 2027-01-06T1253Z)/uploads/$artist/one.wav"
+
+# --- A clock that was ahead ----------------------------------------------------
+at "2027-02-01 03:30"
+run_backup
+at "2027-02-02 03:30"
+run_backup
+at "2027-01-06 13:00"
+run_backup
+check "a backup never removes itself" [ -f "$(backup 2027-01-06T1300Z)/database.dump" ]
+rm -rf "${BACKUP_DIR:?}"/2027-02-*
 
 # --- Backups made before this ------------------------------------------------
 printf 'ENCRYPTION_KEY=server-key\nBACKUP_KEEP_DAYS=3\n' >"$repo/.env"
-old=2026-12-27T1800Z
+old=2027-01-05T1800Z
 mkdir "$(backup $old)"
 echo "old format" >"$(backup $old)/database.dump"
 tar -C "$live" -czf "$(backup $old)/uploads.tar.gz" .
 empty_live
-at "2026-12-28 13:00"
+at "2027-01-06 13:00"
 run_restore $old
 check "a backup in the old format restores" exit_is 0
 check "with its files" is_as_to_the_second "$live" "$tmp/good-live"
@@ -316,16 +359,16 @@ check "and its database" grep -qx "old format" "$FAKE_DATABASE"
 
 # --- No uploads yet -----------------------------------------------------------
 empty_live
-at "2026-12-29 03:30"
+at "2027-01-07 03:30"
 run_backup
 check "a server without uploads gets a backup" exit_is 0
-at "2026-12-29 04:30"
+at "2027-01-07 04:30"
 echo wrong >"$live/wrong.mp3"
-run_restore 2026-12-29T0330Z
+run_restore 2027-01-07T0330Z
 check "and a restore of it" exit_is 0
 check "empties the uploads" [ -z "$(find "$live" -mindepth 1)" ]
 export FAKE_VOLUME="$tmp/not-there"
-at "2026-12-29 05:30"
+at "2027-01-07 05:30"
 run_backup
 check "a missing uploads folder fails the backup" failed
 check "and says so" grep -q "cannot find the uploads" "$tmp/out"

@@ -85,9 +85,9 @@ chmod +x "$bin"/*
 # gsutil on this machine (GitHub's runners have both) never takes part.
 sys="$tmp/sys"
 mkdir -p "$sys"
-for tool in awk basename bash cat chmod comm cp cut date df dirname du env find flock gpg gpgconf grep gzip \
+for tool in true awk basename bash cat chmod comm cp cut date df dirname du env find flock gpg gpgconf grep gzip \
   install mkdir mktemp mv rm sed sort stat tail tar tr wc; do
-  ln -s "$(command -v "$tool")" "$sys/$tool"
+  ln -s "$(type -P "$tool")" "$sys/$tool"
 done
 export PATH="$bin:$sys" FAKE_CALLS="$tmp/calls" FAKE_BUCKET="$bucket_dir" FAKE_VOLUME="$tmp/volume"
 mkdir "$FAKE_VOLUME"
@@ -113,7 +113,8 @@ run_backup() {
   rm -f "$STATUS_DIR/last-backup"
   status=0
   "$repo/scripts/server/backup.sh" >"$tmp/out" 2>&1 || status=$?
-  newest="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' -printf '%f\n' | sort | tail -1)"
+  # The folder the last lines name; a backup that failed earlier made none.
+  newest="$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z' "$tmp/out" | tail -1 || true)"
 }
 
 no_temp_left() { [ -z "$(find "$BACKUP_DIR" -maxdepth 1 -name '.offsite.*')" ]; }

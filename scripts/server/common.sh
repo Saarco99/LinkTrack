@@ -29,15 +29,20 @@ require_root() {
   [ "$(id -u)" -eq 0 ] || fail "run this with sudo, for example: sudo $0"
 }
 
-# one_at_a_time "$@": starts the script again once no other backup or restore is
-# running. Two at once could remove what the other needs. The lock goes with
-# the script, also when it is killed; -o keeps it from programs it leaves behind.
+# one_at_a_time "$@": runs the script again once no other backup or restore is
+# running, and ends with it. Two at once could remove what the other needs.
+# The lock lies with the backups, which only root can open: the web app can read
+# STATUS_DIR, and could hold a lock there. -o keeps the lock from programs that
+# a stopped script leaves behind.
 one_at_a_time() {
   [ -z "${LINKTRACK_BACKUP_LOCK:-}" ] || return 0
-  install -d -m 755 "$STATUS_DIR"
-  local lock="$STATUS_DIR/backup.lock"
+  local lock="$BACKUP_DIR/.lock" status=0
+  (umask 077 && mkdir -p "$BACKUP_DIR" && : >>"$lock")
   flock -n -o "$lock" true || echo "Waiting for another backup or restore to finish"
-  exec env LINKTRACK_BACKUP_LOCK=held flock -o -w 10800 -E 75 "$lock" "$BASH" "$0" "$@"
+  LINKTRACK_BACKUP_LOCK=held flock -o -w "${LOCK_WAIT_SECONDS:-10800}" -E 75 "$lock" \
+    "$BASH" "$0" "$@" || status=$?
+  [ "$status" -ne 75 ] || fail "another backup or restore is still running. Nothing was done."
+  exit "$status"
 }
 
 # Every docker compose call goes through here, so the server override and

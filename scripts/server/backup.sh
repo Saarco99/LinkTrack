@@ -97,20 +97,33 @@ save_uploads() {
 # <days> days, and removes the rest. update.sh backs up before every update,
 # so a limit by age alone let ten updates in a day keep ten full backups:
 # what is kept depends on the days, not on the updates. The backup just made
-# is always among the 2 newest, so the last good one is never removed.
+# always stays, also when the clock was ahead for the ones before it.
+# On top of that, what a restore needs stays: the backup it puts back until it
+# is done, and for a week the state it replaced. Neither pushes another one out.
 prune_local_backups() {
-  local keep_days="$1" now day name position=0 i
-  local -A in_window=() day_seen=()
+  local keep_days="$1" just_made="$2" now day name restoring="" position=0 i
+  local -A in_window=() day_seen=() safety_window=()
   local -a remove=()
   now="$(date -u +%s)"
   for ((i = 0; i < keep_days; i++)); do
     in_window["$(date -u -d "@$((now - i * 86400))" +%Y-%m-%d)"]=1
   done
+  for ((i = 0; i < 7; i++)); do
+    safety_window["$(date -u -d "@$((now - i * 86400))" +%Y-%m-%d)"]=1
+  done
+  # Not for ever: someone may have given up on that restore.
+  if [ -n "$(find "$BACKUP_DIR/" -maxdepth 1 -name .restoring -mtime -30)" ]; then
+    restoring="$(cat "$BACKUP_DIR/.restoring")"
+  fi
   while IFS= read -r name; do
-    finished_backup "$name" || continue
+    if ! finished_backup "$name" || [ "$name" = "$restoring" ]; then continue; fi
     day="${name%%T*}"
+    if [ -e "$BACKUP_DIR/$name/before-restore" ]; then
+      [ -n "${safety_window[$day]:-}" ] || remove+=("$BACKUP_DIR/$name")
+      continue
+    fi
     # Newest first, so the first backup seen of a day is that day's newest.
-    if [ "$position" -ge 2 ] && { [ -z "${in_window[$day]:-}" ] || [ -n "${day_seen[$day]:-}" ]; }; then
+    if [ "$position" -ge 2 ] && [ "$name" != "$just_made" ] && { [ -z "${in_window[$day]:-}" ] || [ -n "${day_seen[$day]:-}" ]; }; then
       remove+=("$BACKUP_DIR/$name")
     fi
     day_seen[$day]=1
@@ -119,19 +132,23 @@ prune_local_backups() {
   # Everything else here (downloads from Google Cloud by restore.sh, folders
   # left by a backup that was stopped) goes by age, as before.
   while IFS= read -r name; do
-    finished_backup "$name" || remove+=("$BACKUP_DIR/$name")
+    finished_backup "$name" || [ "$name" = "$restoring" ] || remove+=("$BACKUP_DIR/$name")
   done < <(find "$BACKUP_DIR/" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -printf '%f\n')
   [ "${#remove[@]}" -gt 0 ] || return 0
   echo "Removing ${#remove[@]} older backups"
   rm -rf "${remove[@]}"
 }
 
-stamp="$(date -u +%Y-%m-%dT%H%MZ)"
+# A backup never takes the place of another one, nor of the cloud copy that
+# restore.sh is about to put back: when this minute has one, this one gets the
+# next free minute.
+started="$(date -u +%s)"
+stamp="$(date -u -d "@$started" +%Y-%m-%dT%H%MZ)"
+while [ -e "$BACKUP_DIR/$stamp" ] || [ "$stamp" = "$(basename "${RESTORING:-none}" -cloud)" ]; do
+  started=$((started + 60))
+  stamp="$(date -u -d "@$started" +%Y-%m-%dT%H%MZ)"
+done
 target="$BACKUP_DIR/$stamp"
-# This one would take the place of the backup, or the cloud copy, that
-# restore.sh is about to put back.
-[ "$stamp" != "$(basename "${RESTORING:-none}" -cloud)" ] ||
-  fail "that backup was made this very minute. Wait a minute and try again."
 # Backups hold contacts' personal data and encrypted mailbox passwords.
 umask 077
 mkdir -p "$BACKUP_DIR"
@@ -155,8 +172,7 @@ save_uploads "$partial/uploads"
 # database. The off-site copy holds it too, encrypted with the rest.
 cp "$REPO_DIR/.env" "$partial/env.backup"
 
-# A second backup in the same minute replaces the first.
-rm -rf "$target"
+[ -z "${RESTORING:-}" ] || echo "$RESTORING" >"$partial/before-restore"
 mv "$partial" "$target"
 
 offsite_status=0
@@ -169,7 +185,7 @@ fi
 # stops half-way, the backup made just now is worth less than those before it.
 if [ -z "${RESTORING:-}" ]; then
   say "Keeping the 2 newest backups and the newest of each of the last $keep_days days"
-  prune_local_backups "$keep_days"
+  prune_local_backups "$keep_days" "$stamp"
 fi
 
 # When the last backup finished, readable by the web app for the admin health

@@ -179,7 +179,7 @@ each file takes its space once, however many backups hold it. So all backups
 together are about the size of the uploads, plus the database for each of them,
 plus files that were deleted in the last days. With 10 GB of uploads that is
 about 10 GB. At most `BACKUP_KEEP_DAYS` + 2 backups are kept, however many
-updates you run. The last lines of a backup say how much they take, and so does
+updates you run, plus the ones that restores made in the last week. The last lines of a backup say how much they take, and so does
 `sudo du -sh /var/backups/linktrack`.
 
 Each date's folder is complete: the database, `uploads/` with every file, and
@@ -213,8 +213,10 @@ sudo ./scripts/server/restore.sh 2026-12-17T0330Z  # put one back (asks you to t
 ```
 
 Restore replaces everything with the backup, after first taking a safety
-backup of the current state. It removes no backup; the next nightly one tidies
-up. Only one backup or restore runs at a time, a second one waits.
+backup of the current state, which stays for a week. When a restore stops
+half-way, solve what it says and run the same command again: until it is done,
+no nightly backup removes the one you are putting back. Only one backup or
+restore runs at a time, a second one waits.
 
 ### Change the web address
 
