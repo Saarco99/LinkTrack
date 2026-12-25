@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-25
+
 ### Added
 
 - **Choose what Home counts.** The squares on Home can now cover the last 7 or 30 days, this year, all time or your own dates. Start from today counts from zero again without deleting anything: All time brings every number back. Edit squares lets you pick what each of the four shows: Sent, Opened, Listened, Feedback, Replies, Downloads, Tracks, Contacts or Waiting for approval. Every square says which dates it covers, and the ones about what you have right now say Now. Your choice is saved for your account, on every plan. If you already have an account you keep the squares you know until you change them; new accounts start with Sent, Listened, Replies and Waiting for approval (migration `0054_home_squares`).
@@ -343,7 +345,8 @@ First public release. LinkTrack sends unreleased tracks privately to hand-picked
 - Sent rates (opened, played, completed, feedback, replies) now count each recipient once, and a reply to either the first message or the follow-up counts. The played, not opened and replied filters show each recipient once, on their latest sent message. Sent counts for 7 and 30 days still count messages.
 - Campaign reports and their CSV export now show a recipient as replied when they answered the follow-up.
 
-[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/Saarco99/LinkTrack/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Saarco99/LinkTrack/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Saarco99/LinkTrack/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Saarco99/LinkTrack/compare/v1.2.0...v1.2.1
