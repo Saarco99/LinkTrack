@@ -46,6 +46,17 @@ describe("redactString", () => {
     );
   });
 
+  it("redacts phone numbers as contacts store them, and in a chat link", () => {
+    expect(redactString("Failed query: insert params: Mara,+447700900123,null")).toBe(
+      "Failed query: insert params: Mara,[phone],null",
+    );
+    expect(redactString("open https://wa.me/447700900123")).toBe("open https://wa.me/[phone]");
+    // Times, sums and encoded text are no phone numbers.
+    for (const text of ["2026-12-25T10:00:00+02:00", "took +120 ms", "aGk+1234567890abc="]) {
+      expect(redactString(text)).toBe(text);
+    }
+  });
+
   it("leaves ordinary text alone", () => {
     expect(redactString("job system.health completed in 12ms")).toBe(
       "job system.health completed in 12ms",
