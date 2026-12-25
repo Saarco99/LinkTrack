@@ -2313,7 +2313,7 @@
       "label": "Filter contacts",
       "toggle": "Filter",
       "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
-      "search": "Search by name, email, link or number",
+      "search": "Search name, email, link or number",
       "tag": "List",
       "allTags": "All lists",
       "role": "Role",

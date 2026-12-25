@@ -88,17 +88,17 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   // The form must empty too, or the next search would filter by the old list again.
   await expect(page).toHaveURL(/\/contacts$/);
   await expect(page.getByLabel("List", { exact: true })).toHaveValue("");
-  await page.getByLabel("Search by name, email, link or number").fill("7700 900123");
+  await page.getByLabel("Search name, email, link or number").fill("7700 900123");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(rows.filter({ hasText: "Theo Example" })).toHaveCount(0);
   await expect(rows.filter({ hasText: "Mara Example" })).toContainText("WhatsApp");
-  await page.getByLabel("Search by name, email, link or number").fill("theo");
+  await page.getByLabel("Search name, email, link or number").fill("theo");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(rows.filter({ hasText: "Theo Example" })).toBeVisible();
   await expect(rows.filter({ hasText: "Mara Example" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Clear filters" }).click();
-  await expect(page.getByLabel("Search by name, email, link or number")).toHaveValue("");
+  await expect(page.getByLabel("Search name, email, link or number")).toHaveValue("");
   await page.getByRole("link", { name: "Mara Example" }).click();
   await openDisclosure(page, "Edit details");
   await page.getByLabel("Do not contact").check();
@@ -194,7 +194,7 @@ test("an artist downloads the filtered contacts and imports the file again", asy
   }
   await filterButton.click();
   await expect(filterButton).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByLabel("Search by name, email, link or number")).toBeFocused();
+  await expect(page.getByLabel("Search name, email, link or number")).toBeFocused();
   await page.getByLabel("Role").selectOption("dj");
   if (process.env.E2E_SHOTS) {
     await page.screenshot({ path: `${process.env.E2E_SHOTS}/contacts-filters-open-phone.png` });
