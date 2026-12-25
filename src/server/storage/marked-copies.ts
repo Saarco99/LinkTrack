@@ -7,9 +7,10 @@ import type { MarkedFormat } from "@/server/domain/leaks/marking";
 
 /*
  * Marked copies of tracks, one per recipient and file, and the work files of
- * the marking programs. Everything here can be made again: a copy is kept only
- * so that a resumed download gets the bytes it started with, and the same
- * input, key and mark always give the same file.
+ * the marking programs. Uploads kept as FLAC are unpacked here too, for a
+ * download. Everything here can be made again: a copy is kept only so that a
+ * resumed download gets the bytes it started with, and the same input, key and
+ * mark always give the same file.
  */
 
 /** A copy is deleted once nobody asked for it for this long. */
@@ -23,11 +24,11 @@ const MAX_BYTES = 2 * 1024 ** 3;
 /** Left free for the database and uploads, which share the disk. */
 const RESERVE_BYTES = 500 * 1024 ** 2;
 
-const COPY_NAME = /^[0-9a-f-]{36}-[0-9a-f]{32}\.(wav|mp3)$/;
+const COPY_NAME = /^[0-9a-f-]{36}-[0-9a-f]{32}\.(wav|mp3|aiff)$/;
 const WORK_DIR = "work";
 
 export interface MarkedCopyStore {
-  copyName(of: { markId: string; source: string; format: MarkedFormat }): string;
+  copyName(of: { markId: string; source: string; format: MarkedFormat | "aiff" }): string;
   /** The finished copy's path, or null. Finding it keeps it for another day. */
   find(copyName: string): Promise<string | null>;
   /** A path for a file being made, on the same disk as the copies. */

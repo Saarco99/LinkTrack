@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **WAV and AIFF uploads take less room on the server.** A day after you upload one, LinkTrack packs it into FLAC, which holds exactly the same sound. Before the original goes, LinkTrack unpacks the FLAC and checks that it gives the same file, bit for bit; a file it cannot do this for stays as it is. Nothing changes for you or your listeners: people hear the same MP3 copy, downloads are the same as before, and your storage still counts the size of the file you uploaded. In our tests with seven tracks, FLAC took 26 to 60% less room (migration `0060_packed_uploads`).
 - **Backups take far less space on the server.** Every backup packed all uploaded audio and artwork again, so the server kept about five copies of each file. The backups now share each file, and only new ones are copied. Every date's folder is still complete by itself, and older backups can still be restored. Putting back an old backup no longer fails because the safety backup made just before had removed or replaced it. The first backup after updating copies every upload once, so it needs that much free space.
 
 ## [1.5.0] - 2026-12-25

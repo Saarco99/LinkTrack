@@ -75,7 +75,7 @@ export async function PUT(request: Request, context: RouteContext<"/api/tracks/[
 /**
  * The artist's own player. Recipients stream through their listening link
  * instead. Without `copy=1` it is the original, which the track page also
- * reads to draw the waveform.
+ * reads to draw the waveform, or the FLAC it is kept as.
  */
 export async function GET(request: Request, context: RouteContext<"/api/tracks/[trackId]/audio">) {
   const member = await findMember();
@@ -85,7 +85,8 @@ export async function GET(request: Request, context: RouteContext<"/api/tracks/[
   const audio = await getTrackStreamFile(member.membership.workspaceId, trackId.data);
   if (!audio) return answer(404);
   const range = request.headers.get("range");
-  return wantsStreamCopy(new URL(request.url).searchParams)
-    ? streamResponse(audio, range, true)
+  const copyWanted = wantsStreamCopy(new URL(request.url).searchParams);
+  return copyWanted || audio.originalRemovedAt !== null
+    ? streamResponse(audio, range, copyWanted)
     : audioResponse(audio, range);
 }

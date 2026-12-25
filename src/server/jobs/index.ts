@@ -1,6 +1,7 @@
 import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
 import type { MarkingTool } from "@/server/audio/marking-tool";
+import { flacPacker } from "@/server/audio/flac-packer";
 import { findStreamEncoder } from "@/server/audio/stream-encoder";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
@@ -13,6 +14,7 @@ import { sendDailyDigests } from "@/server/services/daily-digest";
 import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
 import { checkServerAlerts, readWebsite } from "@/server/services/server-alerts";
+import { packUploads } from "@/server/services/pack-uploads";
 import { makeStreamCopies, removeLeftoverEncodings } from "@/server/services/stream-copies";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
 import {
@@ -213,6 +215,8 @@ async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void
   } else if (!encoder.formats.includes("aiff")) {
     logger.info("audiowmark is not installed: uploaded AIFF files cannot be streamed");
   }
+  const packer = await flacPacker();
+  if (packer === null) logger.info("flac is not installed: uploads are kept as they are");
   const jobLogger = logger.child({ job: STREAM_COPY_QUEUE });
   await boss.createQueue(STREAM_COPY_QUEUE, STREAM_COPY_QUEUE_OPTIONS);
   await prepareStreamCopies({
@@ -225,6 +229,7 @@ async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void
     if (!job) return;
     await runStreamCopySweep({
       make: () => makeStreamCopies({ encoder, signal: job.signal }),
+      pack: () => packUploads({ packer, signal: job.signal }),
       logger: jobLogger.child({ jobId: job.id }),
     });
   });

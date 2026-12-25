@@ -4,7 +4,7 @@
 # `marks-check` is a test: it marks and reads real files with the programs that
 # both images ship (the web image marks downloads, the worker checks leaked
 # files and makes stream copies: audiowmark unpacks FLAC and AIFF, LAME writes
-# the MP3).
+# the MP3, and flac packs uploads that the web image unpacks for downloads).
 
 ARG NODE_VERSION=26
 
@@ -62,11 +62,11 @@ RUN wget -q -T 60 -O audiowmark.tar.zst \
     && strip --strip-unneeded /out/usr/lib/libzita-resampler.so.1
 
 FROM node:${NODE_VERSION}-alpine AS marking
-RUN apk add --no-cache fftw-single-libs lame libgcrypt libsndfile libstdc++ mpg123-libs
+RUN apk add --no-cache fftw-single-libs flac lame libgcrypt libsndfile libstdc++ mpg123-libs
 COPY --from=audiowmark /out/usr/bin/audiowmark /usr/bin/
 COPY --from=audiowmark /out/usr/lib/libzita-resampler.so.1 /usr/lib/
 # Fails the build when a library is missing, instead of the first download.
-RUN audiowmark --version && lame --version
+RUN audiowmark --version && lame --version && flac --version
 
 FROM marking AS marks-check
 WORKDIR /app
@@ -91,8 +91,9 @@ EXPOSE 3000
 CMD ["node", "server.js"]
 
 # Built on `marking` like the web image: audiowmark looks for marks in files
-# dropped on Find the leak and unpacks FLAC and AIFF uploads, and LAME makes the
-# lighter MP3 copies that listening pages stream instead (THIRD_PARTY.md).
+# dropped on Find the leak and unpacks FLAC and AIFF uploads, LAME makes the
+# lighter MP3 copies that listening pages stream instead, and flac packs the
+# WAV and AIFF uploads (THIRD_PARTY.md).
 FROM marking AS worker
 WORKDIR /app
 ENV NODE_ENV=production \
