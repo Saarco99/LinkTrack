@@ -86,7 +86,7 @@ export function ApproveBar({
   /** False when the mail account is missing or paused. */
   sendingWorks: boolean;
   queueHref: string;
-  /** Approved SoundCloud, Trackstack and Instagram messages the artist still has to send. */
+  /** Approved SoundCloud, Trackstack, Instagram and WhatsApp messages the artist still has to send. */
   waitingByHand: number;
 }) {
   const t = useTranslations("campaigns.review.approveAll");

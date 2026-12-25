@@ -273,6 +273,39 @@ function instagramHandle(name: string): Normalized<string, InstagramHandleError>
 }
 
 /**
+ * A WhatsApp number as contacts keep it: E.164. Reading what someone typed is
+ * `normalizeWhatsAppNumber` (whatsapp-number.ts); this only checks the form.
+ */
+export function storedWhatsAppNumber(value: string): Normalized<string, "invalid_phone"> {
+  return /^\+[1-9]\d{6,14}$/.test(value) ? ok(value) : fail("invalid_phone");
+}
+
+/**
+ * What two spellings of one number have in common, for opt-outs and duplicates.
+ * Brazil put a 9 before its mobile numbers, and WhatsApp still shows accounts
+ * from before that without it. The number itself stays as the artist got it,
+ * because the chat link may need that spelling.
+ */
+export function whatsAppMatchKey(stored: string): string {
+  return stored.replace(/^(\+55\d{2})([6-9]\d{7})$/, "$19$2");
+}
+
+/**
+ * What a search for part of a number looks for in stored ones: digits only,
+ * without the 0 people dial at home. Null when the search is no number.
+ */
+export function numberSearchDigits(query: string): string | null {
+  if (!/^[+\d\s()./-]+$/.test(query)) return null;
+  const digits = query
+    .replace("(0)", "")
+    .replace(/\D/g, "")
+    .replace(/^0+/, "")
+    // Mexico's old 1, which stored numbers leave out.
+    .replace(/^521(\d{10})$/, "52$1");
+  return digits.length >= 4 ? digits : null;
+}
+
+/**
  * ISO 3166-1 alpha-2, uppercase (the database checks `^[A-Z]{2}$`). "UK" is
  * accepted for GB because that is how most people write it.
  */

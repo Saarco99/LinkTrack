@@ -24,7 +24,7 @@ describe("optOutByListenToken", () => {
 
     await optOutByListenToken(token, "listening_page");
     const rows = await suppressionRows(workspaceId);
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     expect(new Set(rows.map((row) => row.source))).toEqual(new Set(["listening_page"]));
     expect(await optOutAudit(workspaceId)).toMatchObject([
       { actorKind: "recipient", entityId: contactId, meta: { source: "listening_page" } },

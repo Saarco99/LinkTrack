@@ -19,7 +19,7 @@ import { appendOptOutFooter, optOutPageUrl } from "./unsubscribe";
  * differ in anything but the masked token.
  */
 
-/** SoundCloud, Trackstack and Instagram messages have no subject line. */
+/** SoundCloud, Trackstack, Instagram and WhatsApp messages have no subject line. */
 export function templateForChannel(
   channel: RecipientChannel,
   template: { subject: string; body: string },

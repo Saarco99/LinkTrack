@@ -19,6 +19,7 @@ function contact(overrides: Partial<DuplicateCandidate> = {}): DuplicateCandidat
     emailNormalized: null,
     soundcloudUrlNormalized: null,
     instagramHandle: null,
+    whatsappNumber: null,
     ...overrides,
   };
 }
@@ -70,6 +71,13 @@ describe("findDuplicatePairs", () => {
     const a = contact({ soundcloudUrlNormalized: "https://soundcloud.com/nova-lights" });
     const b = contact({ instagramHandle: "nova.lights" });
     expect(findDuplicatePairs([a, b])).toEqual([{ a: a.id, b: b.id, reasons: ["handle"] }]);
+  });
+
+  it("finds the same WhatsApp number on two contacts", () => {
+    const a = contact({ whatsappNumber: "+447700900123" });
+    const b = contact({ whatsappNumber: "+447700900123" });
+    const c = contact({ whatsappNumber: "+447700900124" });
+    expect(findDuplicatePairs([a, b, c])).toEqual([{ a: a.id, b: b.id, reasons: ["phone"] }]);
   });
 
   it("lists every reason once and puts the strongest pairs first", () => {

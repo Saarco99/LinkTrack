@@ -372,6 +372,7 @@ describe("a check", () => {
       soundcloudUrlNormalized: "https://soundcloud.com/dj_theo",
       trackstackInboxUrl: null,
       instagramHandle: null,
+      whatsappNumber: null,
       country: null,
       timezone: null,
       genres: [],

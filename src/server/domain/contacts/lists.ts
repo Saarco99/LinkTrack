@@ -1,4 +1,4 @@
-import { contactLimits } from "./contact-input";
+import { contactLimits } from "./contact-options";
 import { normalizeLabels, splitLabelList } from "./normalize";
 
 /*

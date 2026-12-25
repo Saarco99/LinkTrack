@@ -84,7 +84,7 @@
             "points": [
               "Add your track and your contacts, and write one message. LinkTrack fills in each person’s name and private link.",
               "Emails go out from your own address, one at a time, and only after you approve them.",
-              "SoundCloud, Trackstack and Instagram don’t let apps start a conversation, so LinkTrack gets each message ready for you to paste.",
+              "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, so LinkTrack gets each message ready for you to paste.",
               "There is no DJ pool. LinkTrack helps you reach the people you know."
             ]
           }
@@ -232,7 +232,7 @@
         "line": "You approve every message first."
       },
       "byHand": {
-        "title": "SoundCloud, Trackstack and Instagram too",
+        "title": "SoundCloud, Trackstack, Instagram and WhatsApp too",
         "line": "Copy, paste, done. No bots."
       },
       "report": {
@@ -453,12 +453,12 @@
           "Many people? Press Import a spreadsheet."
         ],
         "alt": "The contacts list, with each person’s name, role and how to reach them.",
-        "intro": "Contacts are the DJs, producers and labels you send to. Each person needs at least one way to reach them: an email address, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
+        "intro": "Contacts are the DJs, producers and labels you send to. Each person needs at least one way to reach them: an email address, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
         "steps": [
           "One by one: open Contacts, press New contact, enter their name and at least one way to reach them, and press Create contact.",
           "Paste a SoundCloud profile and press Check: LinkTrack shows their name and picture, so you can see it’s the right person.",
           "Add more if you like: their role (DJ, producer, label or press), genres, country, time zone, nickname and private notes. The nickname can be used to greet them in your message.",
-          "Many at once: press Import a spreadsheet and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle. You see what will be added before anything is saved, and people already in your contacts are not added twice.",
+          "Many at once: press Import a spreadsheet and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. You see what will be added before anything is saved. Rows with an email or a SoundCloud profile you already have are not added twice.",
           "Press Lists to group people, like “Techno DJs” or “Labels”. A person can be on several lists, and you can pick a whole list when you send.",
           "If two contacts look like the same person, LinkTrack shows them under Possible duplicates so you can merge them.",
           "People who usually open your promos and listen far in get a Warm badge, so you can find them first next time."
@@ -471,14 +471,14 @@
           "Give it a name and pick the track.",
           "Choose the link settings, like downloads and plays.",
           "Press Next: pick people and tick who gets it.",
-          "For each person, choose Email, SoundCloud, Trackstack or Instagram."
+          "For each person, choose Email, SoundCloud, Trackstack, Instagram or WhatsApp."
         ],
         "alt": "The New campaign page, with the name, the track and the link settings.",
         "intro": "A campaign sends one track, or one release, to the people you pick.",
         "steps": [
           "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from.",
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
-          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud, Trackstack or Instagram. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
+          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud, Trackstack, Instagram or WhatsApp. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
           "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it."
         ]
@@ -557,7 +557,7 @@
           "You still approve every message yourself.",
           "People without a time zone get their email as soon as your sending pace allows.",
           "Your sending pace and daily limit come first. With a long list, some emails can arrive after 11.",
-          "This is for email only. You send SoundCloud, Trackstack and Instagram messages by hand, whenever you like."
+          "This is for email only. You send SoundCloud, Trackstack, Instagram and WhatsApp messages by hand, whenever you like."
         ]
       },
       "sending": {
@@ -578,7 +578,7 @@
         ]
       },
       "byHand": {
-        "title": "Send by hand on SoundCloud, Trackstack and Instagram",
+        "title": "Send by hand on SoundCloud, Trackstack, Instagram and WhatsApp",
         "do": [
           "Open Send by hand from Home, the campaign or Sent.",
           "Press Copy & open SoundCloud. It copies the message and opens their profile.",
@@ -587,12 +587,13 @@
           "No profile link? Press Copy message instead. Copy only and Open SoundCloud profile do one part each."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
-        "intro": "SoundCloud, Trackstack and Instagram don’t let apps start a conversation for you, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
+        "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
         "steps": [
-          "After you approve them, SoundCloud, Trackstack and Instagram messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
+          "After you approve them, SoundCloud, Trackstack, Instagram and WhatsApp messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
           "For each person, press Copy message. The copied text includes their own private link.",
-          "Press Open SoundCloud profile, Open Trackstack inbox or Open Instagram chat, paste the message there and send it.",
+          "Press Open SoundCloud profile, Open Trackstack inbox, Open Instagram chat or Open WhatsApp chat, paste the message there and send it.",
           "Back in LinkTrack, press Mark as sent, and the next person comes up.",
+          "On WhatsApp, write only to people who know you or gave you their number: its rules forbid bulk messages. A contact needs a WhatsApp number with its country code.",
           "On a computer it’s even faster with the keyboard: C copies, O opens the profile, S marks as sent, J goes to the next person and K goes back."
         ]
       },
@@ -766,7 +767,7 @@
         "steps": [
           "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Account, then Email.",
           "Every listening page has a Do not contact me again link, even when the line in the email is off.",
-          "Once someone opts out, LinkTrack won’t send them anything again: not by email, not on SoundCloud, not on Trackstack and not on Instagram.",
+          "Once someone opts out, LinkTrack won’t send them anything again: not by email, not on SoundCloud, not on Trackstack, not on Instagram and not on WhatsApp.",
           "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it erases their details, message text and plays for good, and keeps only what an opt-out needs."
         ]
       },
@@ -904,14 +905,14 @@
         "title": "Respect for the people you send to",
         "points": [
           "Every listening page has a do-not-contact link, and every email has an opt-out line unless you turn it off.",
-          "An opt-out applies everywhere: email, SoundCloud, Trackstack and Instagram.",
+          "An opt-out applies everywhere: email, SoundCloud, Trackstack, Instagram and WhatsApp.",
           "LinkTrack is not a bulk mailer: it paces sending and limits how many emails go out each day."
         ]
       },
       "byHand": {
-        "title": "SoundCloud, Trackstack and Instagram, the honest way",
+        "title": "SoundCloud, Trackstack, Instagram and WhatsApp, the honest way",
         "points": [
-          "SoundCloud, Trackstack and Instagram don’t let apps start a conversation, so LinkTrack never uses bots or tricks.",
+          "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, so LinkTrack never uses bots or tricks.",
           "Instead, a send-by-hand list gets each message ready with its private link: copy, open their profile, paste, mark as sent."
         ]
       },
@@ -1279,7 +1280,7 @@
     },
     "queue": {
       "heading": "Send by hand",
-      "count": "{count, plural, one {# message waits for you} other {# messages wait for you}} on SoundCloud, Trackstack or Instagram.",
+      "count": "{count, plural, one {# message waits for you} other {# messages wait for you}} on SoundCloud, Trackstack, Instagram or WhatsApp.",
       "open": "Open the list"
     },
     "releaseDay": {
@@ -1313,7 +1314,8 @@
       "email": "Email",
       "soundcloud": "SoundCloud",
       "trackstack": "Trackstack",
-      "instagram": "Instagram"
+      "instagram": "Instagram",
+      "whatsapp": "WhatsApp"
     },
     "filters": {
       "label": "Filter messages",
@@ -1434,7 +1436,7 @@
       "previous": "Previous",
       "next": "Next"
     },
-    "queueBanner": "{count, plural, one {# SoundCloud, Trackstack or Instagram message waits for you to send it.} other {# SoundCloud, Trackstack or Instagram messages wait for you to send them.}}",
+    "queueBanner": "{count, plural, one {# SoundCloud, Trackstack, Instagram or WhatsApp message waits for you to send it.} other {# SoundCloud, Trackstack, Instagram or WhatsApp messages wait for you to send them.}}",
     "queueOpen": "Open the send-by-hand list",
     "willPlayRelease": {
       "yes": "Will play at least one",
@@ -1444,7 +1446,7 @@
   },
   "queue": {
     "title": "Send by hand",
-    "intro": "SoundCloud, Trackstack and Instagram don't let apps start a conversation for you, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and mark it as sent.",
+    "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don't let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and mark it as sent.",
     "forCampaign": "Showing only {campaign}.",
     "showAll": "Show everything waiting",
     "backToCampaign": "Back to the campaign",
@@ -1464,33 +1466,38 @@
     "copyAndOpen": {
       "soundcloud": "Copy & open SoundCloud",
       "trackstack": "Copy & open Trackstack",
-      "instagram": "Copy & open Instagram"
+      "instagram": "Copy & open Instagram",
+      "whatsapp": "Copy & open WhatsApp"
     },
     "copyOnly": "Copy only",
     "copying": "Copying…",
     "copied": {
       "soundcloud": "Copied. Paste it in a SoundCloud message to them.",
       "trackstack": "Copied. Paste it in their Trackstack inbox.",
-      "instagram": "Copied. Paste it in an Instagram message to them."
+      "instagram": "Copied. Paste it in an Instagram message to them.",
+      "whatsapp": "Copied. Paste it in a WhatsApp message to them."
     },
     "copiedAndOpened": {
       "soundcloud": "Copied, and their SoundCloud profile opened in a new tab. Start a message to them there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to mark it as sent.",
       "trackstack": "Copied, and their Trackstack inbox opened in a new tab. Paste the message there (⌘V or Ctrl+V) and send it. Then come back and press Enter to mark it as sent.",
-      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, if the chat doesn’t open, use Open Instagram profile and press Message."
+      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, if the chat doesn’t open, use Open Instagram profile and press Message.",
+      "whatsapp": "Copied, and your WhatsApp chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, WhatsApp first asks whether to use the app or WhatsApp Web."
     },
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
     "copiedLabel": "The message to send, with their private link",
     "open": {
       "soundcloud": "Open SoundCloud profile",
       "trackstack": "Open Trackstack inbox",
-      "instagram": "Open Instagram chat"
+      "instagram": "Open Instagram chat",
+      "whatsapp": "Open WhatsApp chat"
     },
     "openInstagramProfile": "Open Instagram profile",
     "opensInNewTab": "(opens in a new tab)",
     "noProfile": {
       "soundcloud": "No SoundCloud profile saved for this person.",
       "trackstack": "No Trackstack inbox saved for this person.",
-      "instagram": "No Instagram handle saved for this person."
+      "instagram": "No Instagram handle saved for this person.",
+      "whatsapp": "No WhatsApp number saved for this person."
     },
     "markSent": "Mark as sent",
     "saving": "Saving…",
@@ -1522,7 +1529,8 @@
       "copiedAndOpened": {
         "soundcloud": "Message for {name} copied. Their SoundCloud profile opened in a new tab.",
         "trackstack": "Message for {name} copied. Their Trackstack inbox opened in a new tab.",
-        "instagram": "Message for {name} copied. Your Instagram chat with them opened."
+        "instagram": "Message for {name} copied. Your Instagram chat with them opened.",
+        "whatsapp": "Message for {name} copied. Your WhatsApp chat with them opened."
       }
     }
   },
@@ -2230,9 +2238,9 @@
     "import": {
       "title": "Import contacts",
       "description": "Upload a CSV file from a spreadsheet or address book. You will see what will be added before anything is saved. Existing contacts are never changed.",
-      "rules": "Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle. Files can have up to {maxRows, number} rows and 1 MB.",
+      "rules": "Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. Files can have up to {maxRows, number} rows and 1 MB.",
       "columnsHeading": "Recognised columns",
-      "columnsList": "Name (or First name and Last name), Nickname, Role, Email, SoundCloud, Trackstack, Instagram, Country, Time zone, Genres, Lists (or Tags), Tier, Preferred channel, Demo policy, Notes, Do not contact. Other columns are ignored.",
+      "columnsList": "Name (or First name and Last name), Nickname, Role, Email, SoundCloud, Trackstack, Instagram, WhatsApp, Country, Time zone, Genres, Lists (or Tags), Tier, Preferred channel, Demo policy, Notes, Do not contact. Other columns are ignored.",
       "file": "CSV file",
       "check": "Check file",
       "checking": "Checking…",
@@ -2276,7 +2284,7 @@
         "unterminated_quote": "Row {row} has a quote that is never closed.",
         "too_many_rows": "This file has more than {maxRows, number} rows.",
         "missing_name_column": "No name column found. Add a column called Name, or First name and Last name.",
-        "missing_channel_column": "No Email, SoundCloud, Trackstack or Instagram column found.",
+        "missing_channel_column": "No Email, SoundCloud, Trackstack, Instagram or WhatsApp column found.",
         "duplicate_column": "Two columns fill the same field ({field}). Remove one of them."
       }
     },
@@ -2305,7 +2313,7 @@
       "label": "Filter contacts",
       "toggle": "Filter",
       "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
-      "search": "Search by name, email or link",
+      "search": "Search name, email, link or number",
       "tag": "List",
       "allTags": "All lists",
       "role": "Role",
@@ -2332,7 +2340,8 @@
       "email": "Email",
       "soundcloud": "SoundCloud",
       "trackstack": "Trackstack",
-      "instagram": "Instagram"
+      "instagram": "Instagram",
+      "whatsapp": "WhatsApp"
     },
     "roles": {
       "dj": "DJ",
@@ -2355,7 +2364,7 @@
       "editNote": "Name, ways to reach them, lists and notes",
       "createTitle": "New contact",
       "channelsHeading": "How to reach them",
-      "channelsHint": "Add at least one: an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
+      "channelsHint": "Add at least one: an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
       "detailsHeading": "Details",
       "fields": {
         "name": "Name",
@@ -2372,6 +2381,8 @@
         "trackstackInboxUrlHint": "Their inbox link, like https://tstack.link/name.",
         "instagramHandle": "Instagram",
         "instagramHandleHint": "Their handle or profile link.",
+        "whatsappNumber": "WhatsApp number",
+        "whatsappNumberHint": "Any country: start with + and the country code, like +44 7700 900123.",
         "country": "Country",
         "countryNone": "Not set",
         "timezone": "Time zone",
@@ -2409,9 +2420,11 @@
       "not_an_inbox": "Use the link to their Trackstack inbox.",
       "invalid_username": "This SoundCloud profile name is not valid.",
       "invalid_handle": "This handle is not valid.",
+      "invalid_phone": "This is not a full phone number. Write it like +44 7700 900123.",
+      "phone_needs_country": "Start with + and the country code, like +44 7700 900123.",
       "invalid_country": "Use a two-letter country code, like DE or GB.",
       "invalid_timezone": "Use a time zone name, like Europe/Berlin.",
-      "no_channel": "Add an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
+      "no_channel": "Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
       "channel_address_missing": "Add the address for this channel first.",
       "missingUnsubscribeLink": "Keep the required unsubscribe link placeholder in this line.",
       "too_many_cells": "This row has more cells than the header.",
@@ -2569,7 +2582,7 @@
     },
     "duplicates": {
       "title": "Possible duplicates",
-      "description": "These contacts look like the same person, maybe added twice with a different email spelling, name or handle. Merge them into one, or tell LinkTrack they are different people.",
+      "description": "These contacts look like the same person, maybe added twice with a different email spelling, name or handle, or with the same WhatsApp number. Merge them into one, or tell LinkTrack they are different people.",
       "notice": "{count, plural, one {# pair of contacts looks} other {# pairs of contacts look}} like the same person.",
       "review": "Review duplicates",
       "none": "No possible duplicates. Every contact looks like a different person.",
@@ -2578,7 +2591,8 @@
       "reasons": {
         "email": "Same email",
         "name": "Same name",
-        "handle": "Same handle"
+        "handle": "Same handle",
+        "phone": "Same WhatsApp number"
       },
       "lists": "Lists: {lists}",
       "campaigns": "In {count, plural, =0 {no campaigns} one {# campaign} other {# campaigns}}",
@@ -2727,7 +2741,7 @@
       "channelFor": "{channel} for {name}",
       "channelAdded": "{channel} (added)",
       "blocks": {
-        "no_channel": "No email, SoundCloud, Trackstack or Instagram yet",
+        "no_channel": "No email, SoundCloud, Trackstack, Instagram or WhatsApp yet",
         "opted_out": "Opted out",
         "do_not_contact": "Do not contact",
         "already_added": "Already in this campaign",
@@ -2959,7 +2973,7 @@
         "emailsMorning": "{count, plural, one {# email goes out from {from}, in that person’s morning when their time zone is known.} other {# emails go out from {from}, one at a time, in each person’s morning when their time zone is known.}}",
         "canCancel": "You can cancel an email until it goes out.",
         "sendingPaused": "Sending is paused now, because your email account has a problem. Approved emails wait until you fix it in your email settings.",
-        "byHand": "{count, plural, one {# SoundCloud, Trackstack or Instagram message is not sent for you. It goes to your send-by-hand list.} other {# SoundCloud, Trackstack or Instagram messages are not sent for you. They go to your send-by-hand list.}}",
+        "byHand": "{count, plural, one {# SoundCloud, Trackstack, Instagram or WhatsApp message is not sent for you. It goes to your send-by-hand list.} other {# SoundCloud, Trackstack, Instagram or WhatsApp messages are not sent for you. They go to your send-by-hand list.}}",
         "alreadyReceived": "{count, plural, one {# of them goes to someone who already got this music.} other {# of them go to people who already got this music.}}",
         "leftOut": "{count, plural, one {# draft is not included: it can’t be sent yet, or it is a follow-up you approve by itself.} other {# drafts are not included: they can’t be sent yet, or they are follow-ups you approve one by one.}}",
         "notSaved": "A change to a message could not be saved. The message shows what to fix; nothing was approved.",
@@ -3135,7 +3149,7 @@
       },
       "assisted": {
         "heading": "Send by hand",
-        "waiting": "{count, plural, one {# SoundCloud, Trackstack or Instagram message is approved and waits for you to send it.} other {# SoundCloud, Trackstack or Instagram messages are approved and wait for you to send them.}}",
+        "waiting": "{count, plural, one {# SoundCloud, Trackstack, Instagram or WhatsApp message is approved and waits for you to send it.} other {# SoundCloud, Trackstack, Instagram or WhatsApp messages are approved and wait for you to send them.}}",
         "open": "Open the send-by-hand list"
       },
       "sendByHand": "Send by hand",
@@ -3275,12 +3289,12 @@
     "metaTitle": "Stop messages",
     "question": "Stop receiving messages from {artist}?",
     "questionUnknownSender": "Stop receiving messages from this sender?",
-    "explanation": "You will not get any more messages from them, by email, on SoundCloud, on Trackstack or on Instagram.",
+    "explanation": "You will not get any more messages from them, by email, on SoundCloud, on Trackstack, on Instagram or on WhatsApp.",
     "privacy": "They keep a protected note of your contact details only to respect this choice.",
     "confirm": "Stop messages",
     "pending": "Saving…",
     "doneTitle": "You will not receive more messages",
-    "doneDescription": "Your choice is saved for email, SoundCloud, Trackstack and Instagram. You can close this page.",
+    "doneDescription": "Your choice is saved for email, SoundCloud, Trackstack, Instagram and WhatsApp. You can close this page.",
     "error": "Your choice could not be saved. Please try again.",
     "emailFooter": "Prefer not to receive messages like this? Opt out here:",
     "defaultEmailLine": "Not for you? Let me know here:"

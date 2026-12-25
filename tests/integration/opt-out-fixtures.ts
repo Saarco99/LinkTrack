@@ -30,6 +30,15 @@ export interface ContactIdentifiers {
   soundcloud: string | null;
   trackstack: string | null;
   instagram: string | null;
+  whatsapp: string | null;
+}
+
+let numbers = 0;
+
+/** From the thousand British numbers set aside for fiction. */
+function nextNumber(): string {
+  numbers += 1;
+  return `+447700900${String(numbers % 1000).padStart(3, "0")}`;
 }
 
 /** Unique, already normalized identifiers on every channel. */
@@ -40,6 +49,7 @@ export function newIdentifiers(): ContactIdentifiers {
     soundcloud: `https://soundcloud.com/avery-${id}`,
     trackstack: `https://tstack.link/avery-${id}`,
     instagram: `avery.${id}`,
+    whatsapp: nextNumber(),
   };
 }
 
@@ -60,6 +70,7 @@ export async function createContactWith(
         soundcloudUrlNormalized: identifiers.soundcloud ?? null,
         trackstackInboxUrl: identifiers.trackstack ?? null,
         instagramHandle: identifiers.instagram ?? null,
+        whatsappNumber: identifiers.whatsapp ?? null,
         doNotContact: options.doNotContact ?? false,
       })
       .returning({ id: contact.id }),

@@ -61,6 +61,7 @@ function formValues(contact: ContactDetails): ContactFormValues {
     soundcloudUrl: contact.soundcloudUrl ?? "",
     trackstackInboxUrl: contact.trackstackInboxUrl ?? "",
     instagramHandle: contact.instagramHandle ?? "",
+    whatsappNumber: contact.whatsappNumber ?? "",
     country: contact.country ?? "",
     timezone: contact.timezone ?? "",
     preferredChannel: contact.preferredChannel ?? "",

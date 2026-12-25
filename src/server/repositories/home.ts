@@ -53,7 +53,7 @@ export interface HomeSummary {
   campaigns: number;
   /** Written messages the artist has not approved yet. */
   awaitingApproval: number;
-  /** Approved SoundCloud, Trackstack and Instagram messages the artist still has to send by hand. */
+  /** Approved SoundCloud, Trackstack, Instagram and WhatsApp messages the artist still has to send by hand. */
   awaitingManual: number;
   /**
    * The getting-started steps always leave sample data out: a sample track or

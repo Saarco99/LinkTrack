@@ -1,4 +1,4 @@
-import { contactRoles, type ContactRole } from "./contact-input";
+import { contactRoles, type ContactRole } from "./contact-options";
 import { rankByWarmth, warmContactIds, type Warmth } from "./warmth";
 
 /** The Contacts page's filters, read from its address so the export downloads the same people. */

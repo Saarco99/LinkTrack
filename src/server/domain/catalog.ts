@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { contactLimits } from "./contacts/contact-input";
+import { contactLimits } from "./contacts/contact-options";
 
 /*
  * The artist's catalog (Pro and Max): one set of tracks for everyone, and one

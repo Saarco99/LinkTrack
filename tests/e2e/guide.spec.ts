@@ -94,7 +94,9 @@ test.describe("inside the app", () => {
     await signInAsNewMember(page, { ownWorkspace: true });
     await page.goto("/help#by-hand");
     await expect(
-      page.getByRole("region", { name: /Send by hand on SoundCloud, Trackstack and Instagram/ }),
+      page.getByRole("region", {
+        name: /Send by hand on SoundCloud, Trackstack, Instagram and WhatsApp/,
+      }),
     ).toBeInViewport();
     await expect(
       page.getByRole("navigation", { name: "Your first promo in six steps" }),

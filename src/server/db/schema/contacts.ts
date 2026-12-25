@@ -21,6 +21,7 @@ export const deliveryChannel = pgEnum("delivery_channel", [
   "soundcloud",
   "trackstack",
   "instagram",
+  "whatsapp",
 ]);
 export type DeliveryChannel = (typeof deliveryChannel.enumValues)[number];
 
@@ -46,6 +47,8 @@ export const contact = pgTable(
     soundcloudAvatarCheckedAt: timestamp({ withTimezone: true }),
     trackstackInboxUrl: text(),
     instagramHandle: text(),
+    /** E.164: `+`, the country code and the number, digits only. */
+    whatsappNumber: text(),
     /** ISO 3166-1 alpha-2. */
     country: text(),
     timezone: text(),
@@ -98,6 +101,7 @@ export const contact = pgTable(
       "contact_soundcloud_url_normalized_check",
       sql`(${table.soundcloudUrl} is null) = (${table.soundcloudUrlNormalized} is null)`,
     ),
+    check("contact_whatsapp_number_check", sql`${table.whatsappNumber} ~ '^[+][1-9][0-9]{6,14}$'`),
     check("contact_country_check", sql`${table.country} ~ '^[A-Z]{2}$'`),
     // A picture only comes with a profile, and only from SoundCloud's image host.
     check(
@@ -149,6 +153,7 @@ export const suppressionChannel = pgEnum("suppression_channel", [
   "soundcloud",
   "trackstack",
   "instagram",
+  "whatsapp",
 ]);
 export type SuppressionChannel = (typeof suppressionChannel.enumValues)[number];
 

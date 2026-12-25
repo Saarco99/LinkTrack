@@ -4,6 +4,8 @@ import {
   normalizeInstagramHandle,
   normalizeSoundCloudUrl,
   normalizeTrackstackInboxUrl,
+  storedWhatsAppNumber,
+  whatsAppMatchKey,
 } from "./contacts/normalize";
 import { deliveryModeOf } from "./message-state";
 
@@ -32,12 +34,13 @@ export interface ContactIdentifierColumns {
   soundcloudUrlNormalized: string | null;
   trackstackInboxUrl: string | null;
   instagramHandle: string | null;
+  whatsappNumber: string | null;
 }
 
 /**
  * Every identifier known for a contact. An opt-out covers all of them, so a
  * recipient who unsubscribes from an email is not messaged on SoundCloud,
- * Trackstack or Instagram either (CLAUDE.md §2.4).
+ * Trackstack, Instagram or WhatsApp either (CLAUDE.md §2.4).
  */
 export function contactSuppressionIdentifiers(
   contact: ContactIdentifierColumns,
@@ -47,6 +50,7 @@ export function contactSuppressionIdentifiers(
     ["soundcloud", contact.soundcloudUrlNormalized],
     ["trackstack", contact.trackstackInboxUrl],
     ["instagram", contact.instagramHandle],
+    ["whatsapp", contact.whatsappNumber && whatsAppMatchKey(contact.whatsappNumber)],
   ];
   return candidates.flatMap(([channel, value]) => (value ? [{ channel, value }] : []));
 }
@@ -78,6 +82,10 @@ export function deliveredIdentifier(
       const result = normalizeInstagramHandle(address);
       return result.ok ? { channel, value: result.value } : null;
     }
+    case "whatsapp": {
+      const result = storedWhatsAppNumber(address);
+      return result.ok ? { channel, value: whatsAppMatchKey(result.value) } : null;
+    }
   }
 }
 
@@ -100,8 +108,8 @@ export function deliveredIdentifiers(
 
 /**
  * Whether an identifier belongs to one contact only. The database keeps email
- * addresses and SoundCloud profiles unique in a workspace; a Trackstack inbox
- * or Instagram account can be a label's, shared by several contacts.
+ * addresses and SoundCloud profiles unique in a workspace; a Trackstack inbox,
+ * Instagram account or WhatsApp number can be a label's, shared by several contacts.
  */
 export function isUniqueToContact({ channel }: SuppressionIdentifier): boolean {
   return channel === "email" || channel === "soundcloud";

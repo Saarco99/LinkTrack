@@ -3,12 +3,15 @@
  * refuses two contacts with the same normalized email or SoundCloud profile,
  * so this looks for the near misses those keys leave open: an address
  * written with Gmail dots or a +tag, the same name with different casing or
- * accents, and the same handle on SoundCloud and Instagram.
+ * accents, the same handle on SoundCloud and Instagram, and the same WhatsApp
+ * number.
  *
  * These are suggestions only. They are never used to merge on their own or
  * to match opt-outs: `dj.nova@` and `djnova@` can be two people on most
  * providers (see normalizeEmail).
  */
+
+import { whatsAppMatchKey } from "./normalize";
 
 export interface DuplicateCandidate {
   id: string;
@@ -17,9 +20,10 @@ export interface DuplicateCandidate {
   emailNormalized: string | null;
   soundcloudUrlNormalized: string | null;
   instagramHandle: string | null;
+  whatsappNumber: string | null;
 }
 
-export type DuplicateReason = "email" | "name" | "handle";
+export type DuplicateReason = "email" | "name" | "handle" | "phone";
 
 export interface DuplicatePair {
   /** The two contact ids, `a` < `b`, so a pair has one spelling. */
@@ -82,7 +86,12 @@ export function pairKey(first: string, second: string): string {
   return first < second ? `${first}:${second}` : `${second}:${first}`;
 }
 
-const REASON_ORDER: Record<DuplicateReason, number> = { email: 0, handle: 1, name: 2 };
+const REASON_ORDER: Record<DuplicateReason, number> = {
+  email: 0,
+  phone: 1,
+  handle: 2,
+  name: 3,
+};
 
 /**
  * Pairs of contacts that may be one person, strongest first. Pairs the
@@ -112,6 +121,7 @@ export function findDuplicatePairs(
       );
     }
     if (contact.instagramHandle) add("handle", handleMatchKey(contact.instagramHandle), contact.id);
+    if (contact.whatsappNumber) add("phone", whatsAppMatchKey(contact.whatsappNumber), contact.id);
   }
 
   const pairs = new Map<string, DuplicatePair>();

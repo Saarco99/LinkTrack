@@ -435,6 +435,13 @@
       "when": 1798170419102,
       "tag": "0061_heat_map_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798195998274,
+      "tag": "0062_whatsapp_channel",
+      "breakpoints": true
     }
   ]
 }

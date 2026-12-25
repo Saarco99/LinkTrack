@@ -45,6 +45,9 @@ export const csvColumnAliases: Readonly<Record<CsvColumnField, readonly string[]
     "trackstackinboxlink",
   ],
   instagramHandle: ["instagram", "instagramhandle", "instagramurl", "instagramusername", "ig"],
+  // Not "Phone": most address books keep numbers there without a country code,
+  // and refusing those would fail rows that import fine today.
+  whatsappNumber: ["whatsapp", "whatsappnumber", "whatsappphone", "wa"],
   country: ["country", "countrycode"],
   timezone: ["timezone", "tz"],
   genres: ["genre", "genres", "style", "styles"],
@@ -146,6 +149,7 @@ function mapColumns(
     "soundcloudUrl",
     "trackstackInboxUrl",
     "instagramHandle",
+    "whatsappNumber",
   ] as const;
   if (!channelColumns.some((field) => seen.has(field))) {
     return { ok: false, error: { code: "missing_channel_column" } };
@@ -153,12 +157,17 @@ function mapColumns(
   return { ok: true, columns };
 }
 
+/** What people write in a column of numbers for someone without one. */
+const NO_NUMBER = /^\s*(?:-+|\u2013|\u2014|0|n\/?a|none|no)\s*$/i;
+
 function rowInput(columns: CsvColumn[], cells: string[]): Record<string, string> {
   const input: Record<string, string> = {};
   const nameParts: string[] = [];
   columns.forEach((column, index) => {
     const cell = cells[index] ?? "";
     if (column.field === "firstName" || column.field === "lastName") nameParts.push(cell);
+    else if (column.field === "whatsappNumber")
+      input[column.field] = NO_NUMBER.test(cell) ? "" : cell;
     else if (column.field !== null) input[column.field] = cell;
   });
   if (input.name === undefined) {

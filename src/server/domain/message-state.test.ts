@@ -160,6 +160,7 @@ const COLUMN: Record<DeliveryChannel, 0 | 1> = {
   soundcloud: 1,
   trackstack: 1,
   instagram: 1,
+  whatsapp: 1,
 };
 
 const CHANNELS = deliveryChannel.enumValues;

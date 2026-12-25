@@ -37,12 +37,14 @@ describe("contactSuppressionIdentifiers", () => {
         soundcloudUrlNormalized: "https://soundcloud.com/dj-nova",
         trackstackInboxUrl: "https://tstack.link/djnova",
         instagramHandle: "dj.nova",
+        whatsappNumber: "+447700900123",
       }),
     ).toEqual([
       { channel: "email", value: "dj.nova@example.com" },
       { channel: "soundcloud", value: "https://soundcloud.com/dj-nova" },
       { channel: "trackstack", value: "https://tstack.link/djnova" },
       { channel: "instagram", value: "dj.nova" },
+      { channel: "whatsapp", value: "+447700900123" },
     ]);
   });
 
@@ -53,6 +55,7 @@ describe("contactSuppressionIdentifiers", () => {
         soundcloudUrlNormalized: "https://soundcloud.com/dj-nova",
         trackstackInboxUrl: null,
         instagramHandle: "",
+        whatsappNumber: null,
       }),
     ).toEqual([{ channel: "soundcloud", value: "https://soundcloud.com/dj-nova" }]);
   });
@@ -99,12 +102,17 @@ describe("deliveredIdentifier", () => {
       channel: "instagram",
       value: "dj.nova",
     });
+    expect(deliveredIdentifier("whatsapp", "+447700900123")).toEqual({
+      channel: "whatsapp",
+      value: "+447700900123",
+    });
   });
 
   it("returns null for an address that cannot be delivered to", () => {
     expect(deliveredIdentifier("email", "not an address")).toBeNull();
     expect(deliveredIdentifier("soundcloud", "https://example.com/dj-nova")).toBeNull();
     expect(deliveredIdentifier("instagram", "https://example.com/dj.nova")).toBeNull();
+    expect(deliveredIdentifier("whatsapp", "07700 900123")).toBeNull();
   });
 });
 

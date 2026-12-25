@@ -20,6 +20,12 @@ const STRING_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/(https?:\/\/[^\s?#"']+)\?[^\s#"']*/g, `$1?${REDACTED}`],
   [/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, `Bearer ${REDACTED}`],
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]"],
+  // Contacts' WhatsApp numbers, as stored and in a chat link: a failed query
+  // names the values it was given.
+  [/\bwa\.me\/\+?\d+/g, "wa.me/[phone]"],
+  [/(?<![A-Za-z0-9+/=])\+[1-9]\d{6,}/g, "[phone]"],
+  // A search for part of a number.
+  [/%\d{4,}%/g, "%[phone]%"],
 ];
 
 export function redactString(input: string): string {

@@ -18,6 +18,7 @@ export interface DuplicateContactView {
   soundcloudUrl: string | null;
   soundcloudAvatarUrl: string | null;
   instagramHandle: string | null;
+  whatsappNumber: string | null;
   tags: string[];
   /** Campaigns this contact is a recipient of. */
   campaigns: number;
@@ -45,6 +46,7 @@ export async function findContactDuplicates(workspaceId: string): Promise<Duplic
         soundcloudUrl: contact.soundcloudUrl,
         soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
         instagramHandle: contact.instagramHandle,
+        whatsappNumber: contact.whatsappNumber,
         tags: contact.tags,
       })
       .from(contact)
@@ -85,6 +87,7 @@ async function duplicatePairs(workspaceId: string): Promise<DuplicatePair[]> {
         emailNormalized: contact.emailNormalized,
         soundcloudUrlNormalized: contact.soundcloudUrlNormalized,
         instagramHandle: contact.instagramHandle,
+        whatsappNumber: contact.whatsappNumber,
       })
       .from(contact)
       // Sample contacts are fictional: never offered as someone's duplicate.

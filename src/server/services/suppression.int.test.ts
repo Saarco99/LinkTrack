@@ -32,7 +32,7 @@ describe("recordOptOut", () => {
     const identifiers = newIdentifiers();
     const contactId = await createContactWith(workspaceId, identifiers);
 
-    expect(await recordOptOut(workspaceId, contactId, byRecipient)).toEqual({ ok: true, added: 4 });
+    expect(await recordOptOut(workspaceId, contactId, byRecipient)).toEqual({ ok: true, added: 5 });
     // Mail providers may POST the one-click URL more than once.
     expect(await recordOptOut(workspaceId, contactId, byRecipient)).toEqual({ ok: true, added: 0 });
 
@@ -50,6 +50,7 @@ describe("recordOptOut", () => {
       { channel: "instagram", source: "unsubscribe_link", value: identifiers.instagram },
       { channel: "soundcloud", source: "unsubscribe_link", value: identifiers.soundcloud },
       { channel: "trackstack", source: "unsubscribe_link", value: identifiers.trackstack },
+      { channel: "whatsapp", source: "unsubscribe_link", value: identifiers.whatsapp },
     ]);
     // Stored encrypted only: the identifier never appears in plain text.
     for (const row of rows) {
@@ -67,8 +68,14 @@ describe("recordOptOut", () => {
         entityId: contactId,
         meta: {
           source: "unsubscribe_link",
-          channels: expect.arrayContaining(["email", "soundcloud", "trackstack", "instagram"]),
-          added: 4,
+          channels: expect.arrayContaining([
+            "email",
+            "soundcloud",
+            "trackstack",
+            "instagram",
+            "whatsapp",
+          ]),
+          added: 5,
         },
       },
     ]);
@@ -326,14 +333,16 @@ describe("findNotContactable", () => {
     });
     await recordRecipientOptOut(workspaceId, recipientId, "unsubscribe_link");
 
-    // Another contact entry for the same person, reachable only on Trackstack
-    // and Instagram, is suppressed too.
+    // Another contact entry for the same person, reachable only on Trackstack,
+    // Instagram or WhatsApp, is suppressed too.
     const sameInbox = await createContactWith(workspaceId, { trackstack: identifiers.trackstack });
     const sameHandle = await createContactWith(workspaceId, { instagram: identifiers.instagram });
-    expect(await findNotContactable(workspaceId, [sameInbox, sameHandle])).toEqual(
+    const sameNumber = await createContactWith(workspaceId, { whatsapp: identifiers.whatsapp });
+    expect(await findNotContactable(workspaceId, [sameInbox, sameHandle, sameNumber])).toEqual(
       new Map([
         [sameInbox, "opted_out"],
         [sameHandle, "opted_out"],
+        [sameNumber, "opted_out"],
       ]),
     );
   });
@@ -377,7 +386,17 @@ describe("findNotContactable", () => {
     expect(await findNotContactable(workspaceId, [contactId], { ring: newRing })).toEqual(
       new Map([[contactId, "opted_out"]]),
     );
-    expect(await suppressionRows(workspaceId)).toHaveLength(4);
+    expect(await suppressionRows(workspaceId)).toHaveLength(5);
+  });
+
+  it("matches a Brazilian number with and without its newer 9", async () => {
+    const workspaceId = await createWorkspace();
+    const contactId = await createContactWith(workspaceId, { whatsapp: "+553188887777" });
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    await eraseContact(workspaceId, contactId, await createUser());
+
+    const again = await createContactWith(workspaceId, { whatsapp: "+5531988887777" });
+    expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
   });
 
   it("keeps an opt-out after the contact is erased, and matches a re-added contact", async () => {
@@ -387,7 +406,7 @@ describe("findNotContactable", () => {
     await recordOptOut(workspaceId, contactId, byRecipient);
 
     expect(await eraseContact(workspaceId, contactId, await createUser())).toBe(true);
-    expect(await suppressionRows(workspaceId)).toHaveLength(4);
+    expect(await suppressionRows(workspaceId)).toHaveLength(5);
 
     const reimported = await createContactWith(workspaceId, { email: identifiers.email });
     expect(await findNotContactable(workspaceId, [reimported])).toEqual(
@@ -579,7 +598,7 @@ describe("when a contact's identifiers change", () => {
     });
   });
 
-  it.each(["trackstack", "instagram"] as const)(
+  it.each(["trackstack", "instagram", "whatsapp"] as const)(
     "keeps an opt-out made while only the %s address was known",
     async (channel) => {
       const workspaceId = await createWorkspace();

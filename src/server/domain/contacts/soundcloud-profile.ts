@@ -1,4 +1,4 @@
-import { contactLimits } from "./contact-input";
+import { contactLimits } from "./contact-options";
 import { normalizeSingleLineText, normalizeSoundCloudUrl } from "./normalize";
 
 /** What a SoundCloud profile link shows about its owner, to confirm the right person. */

@@ -5,14 +5,13 @@ import type {
   contactTier,
   DeliveryChannel,
 } from "@/server/db/schema/contacts";
+import { parseContactInput, type ContactInput } from "./contact-input";
 import {
   contactLimits,
-  parseContactInput,
   type ContactChannel,
-  type ContactInput,
   type ContactRole,
   type ContactTier,
-} from "./contact-input";
+} from "./contact-options";
 
 const minimal = { name: "Nova Lights", email: "nova@example.com" };
 
@@ -44,6 +43,7 @@ describe("parseContactInput", () => {
         soundcloudUrlNormalized: null,
         trackstackInboxUrl: null,
         instagramHandle: null,
+        whatsappNumber: null,
         country: null,
         timezone: null,
         genres: [],
@@ -66,6 +66,7 @@ describe("parseContactInput", () => {
       soundcloudUrl: "https://m.soundcloud.com/Kai-Rivers/?si=abc",
       trackstackInboxUrl: "https://kai-rivers.tstack.link",
       instagramHandle: "@Kai.Rivers",
+      whatsappNumber: "+31 6 1234 5678",
       country: "nl",
       timezone: "europe/amsterdam",
       genres: "Techno, Minimal;techno",
@@ -89,6 +90,7 @@ describe("parseContactInput", () => {
         soundcloudUrlNormalized: "https://soundcloud.com/kai-rivers",
         trackstackInboxUrl: "https://tstack.link/kai-rivers",
         instagramHandle: "kai.rivers",
+        whatsappNumber: "+31612345678",
         country: "NL",
         timezone: "Europe/Amsterdam",
         genres: ["techno", "minimal"],
@@ -265,5 +267,45 @@ describe("parseContactInput", () => {
     expect(
       parseContactInput({ ...minimal, id: "x", workspaceId: "y", archivedAt: "2026-01-01" }),
     ).toEqual(parseContactInput(minimal));
+  });
+});
+
+describe("a WhatsApp number", () => {
+  it("is a way to reach someone by itself, and can be the preferred one", () => {
+    expect(
+      parseContactInput({
+        name: "Nova Lights",
+        whatsappNumber: "+44 7700 900123",
+        preferredChannel: "WhatsApp",
+      }),
+    ).toMatchObject({
+      ok: true,
+      contact: { whatsappNumber: "+447700900123", preferredChannel: "whatsapp" },
+    });
+  });
+
+  it("is read with the contact's country when it has no country code", () => {
+    expect(
+      parseContactInput({ name: "Nova", whatsappNumber: "07700 900123", country: "uk" }),
+    ).toMatchObject({ ok: true, contact: { whatsappNumber: "+447700900123", country: "GB" } });
+  });
+
+  it("gives one precise error when it cannot be read", () => {
+    expect(errorsOf({ name: "Nova", whatsappNumber: "07700 900123" })).toEqual([
+      { field: "whatsappNumber", code: "phone_needs_country" },
+    ]);
+    expect(errorsOf({ ...minimal, whatsappNumber: "+44 77" })).toEqual([
+      { field: "whatsappNumber", code: "invalid_phone" },
+    ]);
+    expect(errorsOf({ ...minimal, whatsappNumber: "1".repeat(101) })).toEqual([
+      { field: "whatsappNumber", code: "too_long" },
+    ]);
+    // The country is wrong too: both are said, and nothing throws.
+    expect(errorsOf({ name: "Nova", whatsappNumber: "07700 900123", country: "Atlantis" })).toEqual(
+      [
+        { field: "country", code: "invalid_country" },
+        { field: "whatsappNumber", code: "phone_needs_country" },
+      ],
+    );
   });
 });

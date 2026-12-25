@@ -177,7 +177,7 @@ function PreviewView({
               row.email ??
               row.soundcloudUrl ??
               row.trackstackInboxUrl ??
-              (row.instagramHandle ? `@${row.instagramHandle}` : ""),
+              (row.instagramHandle ? `@${row.instagramHandle}` : (row.whatsappNumber ?? "")),
           }))}
           detailHeader={t("columns.channels")}
         />

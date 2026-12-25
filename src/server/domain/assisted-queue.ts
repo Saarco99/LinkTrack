@@ -3,6 +3,7 @@ import {
   normalizeInstagramHandle,
   normalizeSoundCloudUrl,
   normalizeTrackstackInboxUrl,
+  storedWhatsAppNumber,
   type Normalized,
 } from "./contacts/normalize";
 import {
@@ -17,8 +18,8 @@ import { appendOptOutFooter, optOutPageUrl } from "./unsubscribe";
 /*
  * The send-by-hand list (PROJECT_CONTEXT §3.1, §3.2, §3.6). SoundCloud and
  * Trackstack have no sending API, Instagram's only answers people who wrote
- * first, and automating their websites would break their terms (CLAUDE.md
- * §2.2), so the artist copies each approved message, opens the recipient's
+ * first, WhatsApp forbids automatic messages (§3.6a), and automating their
+ * websites would break their terms (CLAUDE.md §2.2), so the artist copies each approved message, opens the recipient's
  * profile, inbox or chat, sends it there and marks it as sent.
  */
 
@@ -33,6 +34,7 @@ const CHANNEL_ORDER: Record<AssistedChannel, number> = {
   soundcloud: 0,
   trackstack: 1,
   instagram: 2,
+  whatsapp: 3,
 };
 
 export const ASSISTED_CHANNELS = (Object.keys(CHANNEL_ORDER) as AssistedChannel[]).sort(
@@ -46,6 +48,7 @@ export function contactAddressOn(
     soundcloudUrl: string | null;
     trackstackInboxUrl: string | null;
     instagramHandle: string | null;
+    whatsappNumber: string | null;
   },
 ): string | null {
   switch (channel) {
@@ -55,6 +58,8 @@ export function contactAddressOn(
       return contact.trackstackInboxUrl;
     case "instagram":
       return contact.instagramHandle;
+    case "whatsapp":
+      return contact.whatsappNumber;
   }
 }
 
@@ -62,6 +67,18 @@ export function contactAddressOn(
 // (developers.facebook.com/docs/messenger-platform/instagram/features/ig-me-links,
 // read 2026-12-21). Its only input is the normalized username.
 const INSTAGRAM_CHAT_ORIGIN = "https://ig.me/m/";
+
+/**
+ * WhatsApp's click-to-chat link: the international number without "+"
+ * (faq.whatsapp.com/5913398998672934, read 2026-12-25). The link could carry
+ * the message too, but the private listening link would then stand in a web
+ * address that WhatsApp's servers and the browser's history see (CLAUDE.md
+ * §2.3), so the artist pastes it like on the other channels.
+ */
+function whatsappChatUrl(number: string): string {
+  // Mexican numbers are kept without the 1 that WhatsApp's help page asks for.
+  return `https://wa.me/${number.slice(1).replace(/^52(\d{10})$/, "521$1")}`;
+}
 
 function openableAddress(channel: AssistedChannel, value: string): Normalized<string, string> {
   switch (channel) {
@@ -73,12 +90,16 @@ function openableAddress(channel: AssistedChannel, value: string): Normalized<st
       const handle = normalizeInstagramHandle(value);
       return handle.ok ? { ok: true, value: `${INSTAGRAM_CHAT_ORIGIN}${handle.value}` } : handle;
     }
+    case "whatsapp": {
+      const number = storedWhatsAppNumber(value);
+      return number.ok ? { ok: true, value: whatsappChatUrl(number.value) } : number;
+    }
   }
 }
 
 /**
  * The page "Open profile" goes to: the contact's current SoundCloud profile,
- * Trackstack inbox or Instagram chat, else the address the message was written
+ * Trackstack inbox, Instagram or WhatsApp chat, else the address the message was written
  * for. Only a URL built from the normalized address on the platform's own
  * https host is returned, so a stored value can never open another site or a
  * `javascript:` URL.

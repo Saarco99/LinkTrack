@@ -2,7 +2,7 @@ import "server-only";
 import { and, arrayContains, asc, count, desc, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { campaign, campaignRecipient, contact } from "@/server/db/schema";
-import { contactLimits } from "@/server/domain/contacts/contact-input";
+import { contactLimits } from "@/server/domain/contacts/contact-options";
 
 /*
  * Contact lists are the contacts' tags under a friendlier name (see

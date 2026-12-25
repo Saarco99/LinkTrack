@@ -8,6 +8,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
+import { formatWhatsAppNumber } from "@/server/domain/contacts/whatsapp-number";
 import type { DuplicatePair } from "@/server/domain/contacts/duplicates";
 import {
   findContactDuplicates,
@@ -105,9 +106,12 @@ async function PairCard({
 
 async function Side({ contact }: { contact: DuplicateContactView }) {
   const t = await getTranslations("contacts.duplicates");
-  const details = [contact.email, contact.soundcloudUrl, contact.instagramHandle].filter(
-    (value): value is string => value !== null,
-  );
+  const details = [
+    contact.email,
+    contact.soundcloudUrl,
+    contact.instagramHandle,
+    contact.whatsappNumber && formatWhatsAppNumber(contact.whatsappNumber),
+  ].filter((value): value is string => value !== null);
   return (
     <div className="flex gap-3">
       <ContactAvatar url={contact.soundcloudAvatarUrl} size="md" />

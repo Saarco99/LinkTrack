@@ -7,7 +7,7 @@ import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { contactLimits } from "@/server/domain/contacts/contact-input";
+import { contactLimits } from "@/server/domain/contacts/contact-options";
 import { NEW_LIST } from "@/server/domain/contacts/lists";
 import { addContactsToListAction } from "./actions";
 import { idleAddToListState, listHref } from "./add-to-list-state";

@@ -53,7 +53,7 @@ export function MessageFields({
   soundcloudLink?: boolean;
   /** A release has a title only, so the buttons for a single track's details are left out. */
   isRelease?: boolean;
-  /** False for SoundCloud, Trackstack and Instagram messages, which have no subject line. */
+  /** False for SoundCloud, Trackstack, Instagram and WhatsApp messages, which have no subject line. */
   withSubject?: boolean;
 }) {
   const t = useTranslations("campaigns.message");

@@ -157,6 +157,7 @@ describe("channelStatuses", () => {
     soundcloudUrl: "https://soundcloud.com/mara-example",
     trackstackInboxUrl: null,
     instagramHandle: "mara.example",
+    whatsappNumber: null,
     addedChannels: [],
   };
 
@@ -166,8 +167,12 @@ describe("channelStatuses", () => {
       soundcloud: "available",
       trackstack: "no_address",
       instagram: "available",
+      whatsapp: "no_address",
     });
     expect(channelStatuses({ ...contact, instagramHandle: null }).instagram).toBe("no_address");
+    expect(channelStatuses({ ...contact, whatsappNumber: "+447700900123" }).whatsapp).toBe(
+      "available",
+    );
   });
 
   it("marks channels already in the campaign, one by one", () => {
@@ -176,6 +181,7 @@ describe("channelStatuses", () => {
       soundcloud: "available",
       trackstack: "no_address",
       instagram: "already_added",
+      whatsapp: "no_address",
     });
   });
 
@@ -186,6 +192,7 @@ describe("channelStatuses", () => {
       soundcloud: "available",
       trackstack: "no_address",
       instagram: "available",
+      whatsapp: "no_address",
     });
     expect(defaultChannel(statuses)).toBe("soundcloud");
   });
@@ -197,9 +204,10 @@ describe("defaultChannel", () => {
     soundcloud: "available",
     trackstack: "available",
     instagram: "available",
+    whatsapp: "available",
   } as const;
 
-  it("prefers email, then SoundCloud, then Trackstack, then Instagram", () => {
+  it("prefers email, then SoundCloud, Trackstack, Instagram and WhatsApp", () => {
     expect(defaultChannel(all)).toBe("email");
     expect(defaultChannel({ ...all, email: "no_address" })).toBe("soundcloud");
     expect(defaultChannel({ ...all, email: "already_added", soundcloud: "no_address" })).toBe(
@@ -213,6 +221,15 @@ describe("defaultChannel", () => {
         trackstack: "already_added",
       }),
     ).toBe("instagram");
+    expect(
+      defaultChannel({
+        email: "no_address",
+        soundcloud: "no_address",
+        trackstack: "no_address",
+        instagram: "no_address",
+        whatsapp: "available",
+      }),
+    ).toBe("whatsapp");
   });
 
   it("uses the contact's preferred channel when it is free", () => {
@@ -228,6 +245,7 @@ describe("defaultChannel", () => {
         soundcloud: "no_address",
         trackstack: "no_address",
         instagram: "already_added",
+        whatsapp: "no_address",
       }),
     ).toBeNull();
   });
@@ -242,6 +260,7 @@ describe("recipientBlock", () => {
       soundcloud: "no_address",
       trackstack: "no_address",
       instagram: "no_address",
+      whatsapp: "no_address",
     },
   } as const;
 
@@ -255,6 +274,7 @@ describe("recipientBlock", () => {
           soundcloud: "no_address",
           trackstack: "no_address",
           instagram: "available",
+          whatsapp: "no_address",
         },
       }),
     ).toBeNull();
@@ -266,6 +286,7 @@ describe("recipientBlock", () => {
       soundcloud: "no_address",
       trackstack: "no_address",
       instagram: "no_address",
+      whatsapp: "no_address",
     } as const;
     const added = { ...none, email: "already_added" } as const;
     expect(recipientBlock({ ...free, statuses: none })).toBe("no_channel");
@@ -282,6 +303,7 @@ describe("recipientBlock", () => {
       soundcloud: "no_address",
       trackstack: "no_address",
       instagram: "no_address",
+      whatsapp: "no_address",
     } as const;
     expect(recipientBlock({ ...free, statuses: bounced })).toBe("email_bounced");
     expect(

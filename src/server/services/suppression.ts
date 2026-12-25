@@ -87,7 +87,7 @@ export interface LookupOptions extends SuppressionOptions {
   tx?: SuppressionReader;
 }
 
-// Each contact gives up to four identifiers, each matched under every key in
+// Each contact gives up to five identifiers, each matched under every key in
 // the ring: 500 contacts stay far below Postgres's 65,535 parameters.
 const LOOKUP_BATCH_SIZE = 500;
 
@@ -96,6 +96,7 @@ const identifierColumns = {
   soundcloudUrlNormalized: contact.soundcloudUrlNormalized,
   trackstackInboxUrl: contact.trackstackInboxUrl,
   instagramHandle: contact.instagramHandle,
+  whatsappNumber: contact.whatsappNumber,
 };
 
 interface IndexedIdentifier extends SuppressionIdentifier {
@@ -368,7 +369,7 @@ async function hasRecordedOptOut(
 /**
  * Whether the opt-out is this contact's own, so that it covers all of their
  * identifiers: it was recorded for them, or a listed identifier can only be
- * theirs. A listed Trackstack inbox or Instagram account alone blocks the
+ * theirs. A listed Trackstack inbox, Instagram account or WhatsApp number alone blocks the
  * contact while they have it, but may be someone else's objection.
  */
 export async function hasOwnOptOut(
@@ -532,7 +533,7 @@ export async function keepOptOutAfterErasure(
 
 /**
  * Records an opt-out against every identifier the contact has, so an opt-out
- * by email also stops SoundCloud, Trackstack and Instagram messages. Safe to repeat:
+ * by email also stops SoundCloud, Trackstack, Instagram and WhatsApp messages. Safe to repeat:
  * identifiers already suppressed are skipped, and `added` counts new rows.
  * `alsoCover` finds more addresses of theirs, once the contact is locked.
  */
