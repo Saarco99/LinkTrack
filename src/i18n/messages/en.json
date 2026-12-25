@@ -1,7 +1,8 @@
 {
   "metadata": {
     "title": "LinkTrack",
-    "description": "Send unreleased tracks privately and follow every response."
+    "description": "Send unreleased tracks privately and follow every response.",
+    "shareAlt": "The LinkTrack logo above a waveform, with the words: Send unreleased tracks. See who really listened."
   },
   "notFound": {
     "title": "Page not found",
@@ -10,6 +11,8 @@
     "dashboard": "Open your dashboard"
   },
   "home": {
+    "metaTitle": "LinkTrack: private promo links for unreleased tracks",
+    "metaDescription": "Send unreleased tracks privately to DJs, producers and labels. Everyone gets a link of their own, and you see who really listened.",
     "title": "LinkTrack",
     "tagline": "Send unreleased tracks privately to DJs, producers and labels. See who really listened.",
     "signIn": "Sign in",
@@ -100,6 +103,7 @@
   },
   "guide": {
     "metaTitle": "How to use LinkTrack",
+    "metaDescription": "Short steps with pictures: add a track, choose who gets it, check every message, send it and see who listened.",
     "title": "How to use LinkTrack",
     "intro": "Six steps take you from your first track to your first listener. Each part below has short steps and a picture. Press More to read the details.",
     "overview": {
@@ -652,6 +656,7 @@
   },
   "features": {
     "metaTitle": "What LinkTrack can do",
+    "metaDescription": "Private links per person, honest listening stats, email from your own address, and no message sent before you approve it.",
     "title": "What LinkTrack can do",
     "intro": "LinkTrack helps independent artists send unreleased music personally to DJs, producers and labels, and shows who really listened. Here is everything it does today.",
     "sections": {
@@ -784,7 +789,8 @@
     "notYetMarks": "No hidden mark in downloads to trace leaks on this server."
   },
   "plans": {
-    "metaTitle": "Plans",
+    "metaTitle": "LinkTrack plans",
+    "metaDescription": "Sending and listening stats are on every plan. Paid plans add room for audio files and your own look on listening pages.",
     "title": "Plans",
     "intro": "Sending, listening stats and everything else you need for your promos are on every plan. Paid plans give you more room for audio files, and your own colours and logo on your listening pages.",
     "soon": "Paid plans open soon",

@@ -79,6 +79,7 @@ test("an admin finishes a template, publishes it, and visitors read it", async (
   await expect(visitor.getByRole("heading", { level: 1, name: "House rules" })).toBeVisible();
   await expect(visitor.getByText("<script>window.hacked = 1</script>")).toBeVisible();
   expect(await visitor.evaluate(() => "hacked" in window)).toBe(false);
+  expect(await (await visitor.request.get("/sitemap.xml")).text()).toContain("/terms</loc>");
   await visitor.goto("/sign-in");
   await expect(visitor.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
     "href",

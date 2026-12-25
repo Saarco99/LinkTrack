@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -9,6 +10,7 @@ import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { PublicShell } from "@/components/public/public-shell";
 import { HiddenOnPersonalCopy } from "@/components/public/hidden-on-personal-copy";
 import { buttonVariants } from "@/components/ui/button";
+import { publicMetadata } from "@/lib/public-metadata";
 
 const CAPABILITIES = [
   { key: "privateLinks", icon: "shield" },
@@ -24,6 +26,11 @@ const LEARN = [
   { key: "features", href: "/features", icon: "disc" },
   { key: "plans", href: "/plans", icon: "upload" },
 ] as const satisfies readonly { key: string; href: string; icon: PixelIconName }[];
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("home");
+  return publicMetadata({ path: "/", title: t("metaTitle"), description: t("metaDescription") });
+}
 
 export default async function HomePage() {
   const t = await getTranslations("home");

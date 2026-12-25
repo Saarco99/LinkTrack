@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { LegalPage } from "@/components/legal/legal-page";
+import { publicMetadata } from "@/lib/public-metadata";
 import { getPublishedLegalPage } from "@/server/repositories/legal-pages";
 
 // Nothing to show before the database answers. Next.js has sent its empty
@@ -12,7 +13,7 @@ export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("legalPages.titles");
-  return { title: t("terms") };
+  return publicMetadata({ path: "/terms", title: t("terms") });
 }
 
 /** Written and published in the admin area; not found until then. */

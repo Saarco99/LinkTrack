@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { messageList } from "@/lib/message-list";
+import { publicMetadata } from "@/lib/public-metadata";
 import { shownPlans } from "@/server/domain/plan-settings";
 import { billingStatus } from "@/server/services/billing";
 import { planNames } from "@/server/services/plan-names";
@@ -18,7 +19,11 @@ import { planCatalog } from "@/server/services/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("plans");
-  return { title: t("metaTitle") };
+  return publicMetadata({
+    path: "/plans",
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  });
 }
 
 // The plans are read when someone opens the page, so a change in the admin area counts at once.
