@@ -26,6 +26,7 @@ import {
   releaseTrack,
   trackAudio,
 } from "@/server/db/schema";
+import { audioLimits } from "@/server/domain/audio";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback";
 import {
   acceptBeacon,
@@ -525,14 +526,14 @@ describe.each([
 ])("downloads of a %s that is kept as FLAC", (_, master) => {
   /** Packs the upload as the worker does, and removes it. */
   async function packedAway(fixture: ListenFixture) {
-    await db()
-      .update(trackAudio)
-      .set({ streamKey: `${randomUUID()}.mp3`, streamSizeBytes: 1 });
+    const peaks = Array.from({ length: audioLimits.peaks }, () => 0.5);
+    const ready = { streamKey: `${randomUUID()}.mp3`, streamSizeBytes: 1, peaks };
+    await db().update(trackAudio).set(ready);
     const packer = createFakePacker();
     const hours = (count: number) => () => new Date(Date.now() + count * 60 * 60 * 1000);
     const deps = { packer, freeBytes: async () => 1024 ** 4 };
     expect(await packUploads({ ...deps, now: hours(25) })).toMatchObject({ packed: 1 });
-    expect(await packUploads({ ...deps, now: hours(27) })).toMatchObject({ removed: 1 });
+    expect(await packUploads({ ...deps, now: hours(50) })).toMatchObject({ removed: 1 });
     const folder = await readdir(path.join(uploads, fixture.workspaceId));
     expect(folder.map((name) => path.extname(name))).toEqual([".flac"]);
     return packer;

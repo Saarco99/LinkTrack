@@ -11,8 +11,9 @@ import { ProgramError } from "@/server/audio/programs";
 import type { StreamEncoder } from "@/server/audio/stream-encoder";
 import { db } from "@/server/db/client";
 import { trackAudio } from "@/server/db/schema";
+import { audioLimits } from "@/server/domain/audio";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
-import { getTrackAudio } from "@/server/repositories/track-audio";
+import { getTrackAudio, saveWaveform } from "@/server/repositories/track-audio";
 import { packedKeyOf, uploadPath } from "@/server/storage/uploads";
 import { packUploads, type PackDeps } from "./pack-uploads";
 import { makeStreamCopies } from "./stream-copies";
@@ -37,7 +38,15 @@ const pack = (deps: Partial<PackDeps> = {}) =>
 
 const NOTHING = { packed: 0, kept: 0, removed: 0 };
 
-async function upload(bytes: Buffer = quietWav(), options: { copy?: boolean } = {}) {
+const waveform = (values: number) => ({
+  peaks: Array.from({ length: values }, () => 0.5),
+  durationMs: 1000,
+});
+
+async function upload(
+  bytes: Buffer = quietWav(),
+  options: { copy?: boolean; peaks?: number } = {},
+) {
   const workspaceId = await createWorkspace();
   const trackId = await createTrack(workspaceId);
   const result = await uploadTrackAudio(workspaceId, trackId, {
@@ -45,6 +54,8 @@ async function upload(bytes: Buffer = quietWav(), options: { copy?: boolean } = 
     body: new Blob([new Uint8Array(bytes)]).stream(),
   });
   if (!result.ok) throw new Error(result.error);
+  const peaks = options.peaks ?? audioLimits.peaks;
+  if (peaks > 0) await saveWaveform(workspaceId, trackId, result.id, waveform(peaks));
   if (options.copy !== false) await makeStreamCopies({ encoder });
   const stored = async () => (await getTrackAudio(workspaceId, trackId))!;
   const files = async () =>
@@ -68,7 +79,7 @@ describe("packUploads", () => {
   it.each([
     ["WAV", quietWav(), ".wav"],
     ["AIFF", aiffFrom(quietWav()), ".aiff"],
-  ])("keeps a %s as FLAC, and removes the upload an hour later", async (_, bytes, ending) => {
+  ])("keeps a %s as FLAC, and removes the upload a day later", async (_, bytes, ending) => {
     const { workspaceId, stored, files } = await upload(bytes);
     const counted = await workspaceUploadBytes(workspaceId);
 
@@ -77,12 +88,12 @@ describe("packUploads", () => {
     expect(packed.packedAt).toEqual(later(25)());
     // Whoever is reading the upload at this moment can finish.
     expect(await files()).toEqual([ending, ".flac", ".mp3"].sort());
-    expect(await pack({ now: later(25.5) })).toEqual(NOTHING);
+    expect(await pack({ now: later(48) })).toEqual(NOTHING);
 
-    expect(await pack({ now: later(26.1) })).toEqual({ packed: 0, kept: 0, removed: 1 });
+    expect(await pack({ now: later(49.1) })).toEqual({ packed: 0, kept: 0, removed: 1 });
     expect(await files()).toEqual([".flac", ".mp3"]);
     expect((await stored()).originalRemovedAt).not.toBeNull();
-    expect(await pack({ now: later(48) })).toEqual(NOTHING);
+    expect(await pack({ now: later(72) })).toEqual(NOTHING);
     expect(await workFiles()).toEqual([]);
 
     // The artist sees, and is charged for, the file they uploaded.
@@ -96,6 +107,17 @@ describe("packUploads", () => {
     await db().delete(trackAudio);
     await upload(quietWav(), { copy: false });
     expect(await pack()).toEqual(NOTHING);
+  });
+
+  it("waits for the waveform, which may still be drawn from the upload", async () => {
+    // The tab closed before it was saved, and one from before December 2026.
+    for (const peaks of [0, 800]) {
+      const { workspaceId, trackId, stored } = await upload(quietWav(), { peaks });
+      expect(await pack()).toEqual(NOTHING);
+      await saveWaveform(workspaceId, trackId, (await stored()).id, waveform(audioLimits.peaks));
+      expect(await pack()).toMatchObject({ packed: 1 });
+      await db().delete(trackAudio);
+    }
   });
 
   it("leaves a FLAC alone, and everything without the program", async () => {
@@ -170,7 +192,7 @@ describe("packUploads", () => {
   });
 
   it("goes when the artist removes the track's file, before and after the upload went", async () => {
-    for (const hours of [25, 27]) {
+    for (const hours of [25, 50]) {
       const { workspaceId, trackId, files } = await upload();
       await pack();
       await pack({ now: later(hours) });
@@ -183,10 +205,10 @@ describe("packUploads", () => {
     const { stored, files } = await upload();
     await pack();
     await writeFile(uploadPath(packedKeyOf((await stored()).storageKey)!), "cut off");
-    expect(await pack({ now: later(27) })).toEqual(NOTHING);
+    expect(await pack({ now: later(50) })).toEqual(NOTHING);
     expect(await files()).toContain(".wav");
     expect((await stored()).packedAt).toBeNull();
-    expect(await pack({ now: later(28) })).toEqual(NOTHING);
+    expect(await pack({ now: later(51) })).toEqual(NOTHING);
   });
 
   it("streams the copy as before, and the FLAC only where nothing else is left", async () => {
@@ -197,7 +219,7 @@ describe("packUploads", () => {
     expect(early.headers.get("content-type")).toBe("audio/wav");
     await early.body?.cancel();
 
-    await pack({ now: later(27) });
+    await pack({ now: later(50) });
     const audio = await stored();
     expect(await exists(uploadPath(audio.storageKey))).toBe(false);
     const type = async (copyWanted: boolean) => {

@@ -319,7 +319,7 @@ export const trackAudio = pgTable(
      */
     packedAt: timestamp({ withTimezone: true }),
     packedSizeBytes: integer(),
-    /** When the upload itself was deleted, an hour or more after that. */
+    /** When the upload itself was deleted, a day or more after that. */
     originalRemovedAt: timestamp({ withTimezone: true }),
     /** Not every file can be kept as FLAC; this one stays as it was uploaded. */
     packFailedAt: timestamp({ withTimezone: true }),

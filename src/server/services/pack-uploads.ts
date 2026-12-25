@@ -20,16 +20,19 @@ import { packedKeyOf, uploadPath } from "@/server/storage/uploads";
 
 /*
  * The worker keeps an uploaded WAV or AIFF as FLAC (issue #147). The upload
- * goes only after the FLAC was unpacked again and gave the same bytes, and an
- * hour later, so that nothing still reading it is cut off.
+ * goes only after the FLAC was unpacked again and gave the same bytes, and a
+ * day later, so that nothing still reading it is cut off.
  */
 
 const log = logger.child({ component: "pack-uploads" });
 
 /** A page opened before the stream copy was there may still play the upload. */
 const PACK_AFTER_MS = 24 * 60 * 60 * 1000;
-/** Longer than a download or a copy for one takes to read the upload. */
-const REMOVE_AFTER_MS = 60 * 60 * 1000;
+/**
+ * Longer than anything takes to read the upload: a download, and a backup that
+ * saved the database before the FLAC was made and copies the files after it.
+ */
+const REMOVE_AFTER_MS = 24 * 60 * 60 * 1000;
 /** Short, so that the stream copy of a new upload never waits long. */
 const RUN_BUDGET_MS = 40_000;
 /** Left free for the database and uploads, which share the disk. */

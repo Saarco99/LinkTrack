@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { trackAudio } from "@/server/db/schema";
-import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
+import { AUDIO_CONTENT_TYPES, audioLimits } from "@/server/domain/audio";
 
 /** Which uploads the worker keeps as FLAC. Writes are scoped to the row's workspace. */
 
@@ -19,7 +19,9 @@ const oneUpload = (workspaceId: string, audioId: string) =>
 /**
  * The oldest WAV or AIFF, in any workspace, uploaded before `uploadedBefore`
  * and not packed yet. Only with a stream copy: until then the upload itself is
- * what people hear, or what the copy is made from.
+ * what people hear, or what the copy is made from. And only with a waveform of
+ * today's kind (domain/audio, isLegacyWaveform): the artist's browser draws a
+ * missing or older one from the upload, and may not be able to from a FLAC.
  */
 export async function nextPackWork(uploadedBefore: Date): Promise<PackWork | null> {
   const [row] = await db()
@@ -34,6 +36,7 @@ export async function nextPackWork(uploadedBefore: Date): Promise<PackWork | nul
       and(
         inArray(trackAudio.contentType, [AUDIO_CONTENT_TYPES.wav, AUDIO_CONTENT_TYPES.aiff]),
         isNotNull(trackAudio.streamKey),
+        sql`jsonb_array_length(${trackAudio.peaks}) = ${audioLimits.peaks}`,
         isNull(trackAudio.packedAt),
         isNull(trackAudio.packFailedAt),
         lt(trackAudio.createdAt, uploadedBefore),
