@@ -271,10 +271,11 @@ Defined in `src/server/db/schema/listening.ts`.
 
 - **audiowmark** writes and reads the marks. It reads WAV, FLAC, AIFF, OGG, Opus and MP3, and always writes WAV. It also serves as the decoder (at strength 0 it changes nothing).
 - **LAME** writes the MP3 copies.
+- **flac** packs WAV and AIFF uploads a day after they arrive (worker) and unpacks them for a download (web). The unpacked file is kept like a marked copy, so everyone who downloads the track shares it (`unpackedUpload` in `src/server/services/marked-downloads.ts`, `src/server/services/pack-uploads.ts`).
 
-Both are started as separate processes, with no shell, a minimal environment (none of the app's secrets) and lower priority than the web app (`src/server/audio/programs.ts`). Mark strength is 6, below audiowmark's default of 10, measured as the quietest that still survives MP3 128 (`MARK_STRENGTH`).
+They are started as separate processes, with no shell, a minimal environment (none of the app's secrets) and lower priority than the web app (`src/server/audio/programs.ts`). Mark strength is 6, below audiowmark's default of 10, measured as the quietest that still survives MP3 128 (`MARK_STRENGTH`).
 
-The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark` stage and copies it (with libzita-resampler) into the `marking` stage, which installs LAME with `apk add lame`. Both images are built on `marking`: the **web** image marks downloads, and the **worker** image looks for marks in leaked files and makes the streaming copies with LAME. Licences are in `THIRD_PARTY.md`.
+The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark` stage and copies it (with libzita-resampler) into the `marking` stage, which installs LAME and flac with `apk add`. Both images are built on `marking`: the **web** image marks downloads, and the **worker** image looks for marks in leaked files and makes the streaming copies with LAME. Licences are in `THIRD_PARTY.md`.
 
 ### Pacing
 
@@ -329,7 +330,7 @@ A FLAC or AIFF upload is unpacked by audiowmark when a copy is made; the master 
 | `pnpm test:integration`                 | The flows against Postgres with a fake marking tool (`tests/support/fake-marking.ts`): `marked-downloads.int.test.ts`, `leak-checks.int.test.ts` (with a real pg-boss queue, two web clients and a worker: limits across processes, restarts, interrupted checks, clean-up), `listening-media.int.test.ts` |
 | `pnpm test:e2e`                         | `leak-finder.spec.ts`, with stand-in programs and a worker that runs only the leak jobs (`tests/e2e/support/leak-worker.ts`, started by global setup) |
 | `docker build --target marks-check .`   | Marks, converts, cuts and reads back real files with the real audiowmark and LAME, in the image that ships them (`tests/marks/`). CI runs it on every PR |
-| `pnpm test:marks`                       | The same on your machine; fails when the two programs are not on the `PATH`    |
+| `pnpm test:marks`                       | The same on your machine; fails when the programs are not on the `PATH`        |
 
 ## Code map
 

@@ -337,7 +337,8 @@ export async function sendDownloadFile(
       ? sendFile(prepared.file, markedFileName(source.fileName, prepared.file.format))
       : sendFile(prepared.file);
   }
-  if (source.kind === "upload") return sendFile(source.file);
+  if (prepared.file !== null) return sendFile(prepared.file);
+  if (source.kind === "upload") return unavailableResponse();
   return counted(
     workspaceId,
     await relayDropbox(

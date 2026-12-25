@@ -312,6 +312,17 @@ export const trackAudio = pgTable(
     streamSizeBytes: integer(),
     /** When making the copy last failed; what browsers can play is streamed meanwhile. */
     streamFailedAt: timestamp({ withTimezone: true }),
+    /**
+     * When the worker made the FLAC that a WAV or AIFF is kept as, next to
+     * `storageKey` under the same name. `sizeBytes` stays that of the upload,
+     * which is what counts against the storage limit.
+     */
+    packedAt: timestamp({ withTimezone: true }),
+    packedSizeBytes: integer(),
+    /** When the upload itself was deleted, a day or more after that. */
+    originalRemovedAt: timestamp({ withTimezone: true }),
+    /** Not every file can be kept as FLAC; this one stays as it was uploaded. */
+    packFailedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -331,6 +342,10 @@ export const trackAudio = pgTable(
     check(
       "track_audio_stream_check",
       sql`(${table.streamKey} is null) = (${table.streamSizeBytes} is null) and (${table.streamSizeBytes} is null or ${table.streamSizeBytes} > 0)`,
+    ),
+    check(
+      "track_audio_packed_check",
+      sql`(${table.packedAt} is null) = (${table.packedSizeBytes} is null) and (${table.originalRemovedAt} is null or ${table.packedAt} is not null)`,
     ),
   ],
 );

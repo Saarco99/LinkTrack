@@ -5,10 +5,16 @@ import { prepareStreamCopies, runStreamCopySweep } from "./stream-copies";
 describe("runStreamCopySweep", () => {
   it("logs only when there was something to do", async () => {
     const info = vi.spyOn(logger, "info").mockImplementation(() => {});
-    await runStreamCopySweep({ make: async () => ({ made: 0, failed: 0 }), logger });
+    const make = async () => ({ made: 0, failed: 0 });
+    const pack = async () => ({ packed: 0, kept: 0, removed: 0 });
+    await runStreamCopySweep({ make, pack, logger });
     expect(info).not.toHaveBeenCalled();
-    await runStreamCopySweep({ make: async () => ({ made: 2, failed: 1 }), logger });
+    await runStreamCopySweep({ make: async () => ({ made: 2, failed: 1 }), pack, logger });
     expect(info).toHaveBeenCalledExactlyOnceWith("stream copies made", { made: 2, failed: 1 });
+    info.mockClear();
+    const packed = { packed: 1, kept: 0, removed: 2 };
+    await runStreamCopySweep({ make, pack: async () => packed, logger });
+    expect(info).toHaveBeenCalledExactlyOnceWith("uploads kept as FLAC", packed);
   });
 });
 
