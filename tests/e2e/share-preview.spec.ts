@@ -18,13 +18,15 @@ const PAGES = [
 /** The page's head as a preview app gets it. */
 async function headOf(request: APIRequestContext, path: string): Promise<string> {
   const html = await (await request.get(path, { headers: WHATSAPP })).text();
-  return html.slice(0, html.indexOf("</head>"));
+  const [head, ...rest] = html.split("</head>");
+  expect(rest, `${path} has a head`).not.toHaveLength(0);
+  return head ?? "";
 }
 
 const contentOf = (head: string, name: string) =>
   new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`).exec(head)?.[1];
 
-test("every public page has a share preview and a description of its own", async ({
+test("every public page has a share preview and says what it is about", async ({
   request,
   baseURL,
 }) => {
