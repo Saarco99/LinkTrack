@@ -30,12 +30,14 @@ import {
   getTrackAudio,
   replaceTrackAudio,
   trackExists,
+  type StoredStreamFile,
   type StoredTrackAudio,
 } from "@/server/repositories/track-audio";
 import {
   deleteUpload,
   newStorageKey,
   openUpload,
+  packedKeyOf,
   uploadPath,
   writeUpload,
 } from "@/server/storage/uploads";
@@ -248,11 +250,15 @@ export async function audioResponse(
  * is there, else the original where browsers can play it. Never a download.
  */
 export async function streamResponse(
-  audio: Pick<StoredTrackAudio, "storageKey" | "contentType" | "streamKey">,
+  audio: StoredStreamFile,
   rangeHeader: string | null,
   copyWanted: boolean,
 ): Promise<Response> {
-  const [first, ...rest] = streamSources(audio, copyWanted);
+  const packedKey = audio.packedAt === null ? null : packedKeyOf(audio.storageKey);
+  const [first, ...rest] = streamSources(
+    { ...audio, packedKey, originalRemoved: audio.originalRemovedAt !== null },
+    copyWanted,
+  );
   if (!first) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   let response = await audioResponse(first, rangeHeader);
   // A copy missing from storage still leaves the original to play.

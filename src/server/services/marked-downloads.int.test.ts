@@ -15,6 +15,7 @@ import {
 import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { createFakeMarkingTool, quietWav, type FakeMarkingTool } from "@tests/support/fake-marking";
+import { createFakePacker } from "@tests/support/fake-packer";
 import { signDownload, signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import {
@@ -23,7 +24,9 @@ import {
   listenLinkTrack,
   markPlan,
   releaseTrack,
+  trackAudio,
 } from "@/server/db/schema";
+import { audioLimits } from "@/server/domain/audio";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback";
 import {
   acceptBeacon,
@@ -33,7 +36,8 @@ import {
   submitFeedback,
 } from "./listening";
 import { streamDownloadFile, type Fetch } from "./listening-media";
-import { campaignDownloadIsUnmarkable } from "./marked-downloads";
+import { campaignDownloadIsUnmarkable, type MarkingDeps } from "./marked-downloads";
+import { packUploads } from "./pack-uploads";
 import { uploadTrackAudio } from "./track-audio";
 
 const uploads = process.env.UPLOADS_DIR ?? "";
@@ -513,6 +517,80 @@ describe("downloads from a Dropbox link", () => {
     expect((await file(fixture, null, deadLink)).status).toBe(503);
     expect(tool.added).toEqual([]);
     expect(await leftovers()).toEqual([]);
+  });
+});
+
+describe.each([
+  ["WAV", quietWav()],
+  ["AIFF", aiffFrom(quietWav())],
+])("downloads of a %s that is kept as FLAC", (_, master) => {
+  /** Packs the upload as the worker does, and removes it. */
+  async function packedAway(fixture: ListenFixture) {
+    const peaks = Array.from({ length: audioLimits.peaks }, () => 0.5);
+    const ready = { streamKey: `${randomUUID()}.mp3`, streamSizeBytes: 1, peaks };
+    await db().update(trackAudio).set(ready);
+    const packer = createFakePacker();
+    const hours = (count: number) => () => new Date(Date.now() + count * 60 * 60 * 1000);
+    const deps = { packer, freeBytes: async () => 1024 ** 4 };
+    expect(await packUploads({ ...deps, now: hours(25) })).toMatchObject({ packed: 1 });
+    expect(await packUploads({ ...deps, now: hours(50) })).toMatchObject({ removed: 1 });
+    const folder = await readdir(path.join(uploads, fixture.workspaceId));
+    expect(folder.map((name) => path.extname(name))).toEqual([".flac"]);
+    return packer;
+  }
+
+  const download = async (
+    fixture: ListenFixture,
+    deps: MarkingDeps,
+    range: string | null = null,
+  ) => {
+    const grant = signDownload({ linkId: fixture.linkId });
+    const { expires, signature } = grant;
+    return streamDownloadFile(
+      { token: fixture.token, expires: String(expires), signature, range },
+      deps,
+    );
+  };
+
+  beforeEach(() => db().delete(trackAudio));
+
+  it("are the same marked file as before, unpacked once for everyone", async () => {
+    const fixture = await uploaded("night.wav", master);
+    const before = await bytesOf(await download(fixture, { tool }));
+    await rm(copiesDir, { recursive: true, force: true });
+    const packer = await packedAway(fixture);
+    packer.unpacked.length = 0;
+
+    expect(await bytesOf(await download(fixture, { tool, packer }))).toEqual(before);
+    expect(await bytesOf(await download(fixture, { tool, packer }))).toEqual(before);
+    expect(packer.unpacked).toHaveLength(1);
+  });
+
+  it("are the upload itself, byte for byte and in ranges, where nothing is marked", async () => {
+    const fixture = await uploaded("night.wav", master);
+    const before = await bytesOf(await download(fixture, { tool: null }));
+    const packer = await packedAway(fixture);
+    packer.unpacked.length = 0;
+    const deps = { tool: null, packer };
+    expect(await bytesOf(await download(fixture, deps))).toEqual(before);
+    const part = await download(fixture, deps, "bytes=100-199");
+    expect(part.status).toBe(206);
+    expect(await bytesOf(part)).toEqual(before.subarray(100, 200));
+    expect(packer.unpacked).toHaveLength(1);
+  });
+
+  it("are not sent when the file cannot be unpacked, and leave nothing behind", async () => {
+    const fixture = await uploaded("night.wav", master);
+    const packer = await packedAway(fixture);
+    const broken = { ...packer, unpack: () => Promise.reject(new Error("broken")) };
+    for (const deps of [
+      { tool, packer: broken },
+      { tool: null, packer: broken },
+      { tool, packer: null },
+    ]) {
+      expect((await download(fixture, deps)).status).toBe(503);
+    }
+    expect(await readdir(path.join(copiesDir, "work"))).toEqual([]);
   });
 });
 

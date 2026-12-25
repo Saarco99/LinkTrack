@@ -45,16 +45,28 @@ export interface StreamFile {
  * file that people cannot play before its copy is there.
  */
 export function streamSources(
-  audio: StreamFile & { streamKey: string | null },
+  audio: StreamFile & {
+    streamKey: string | null;
+    /** The FLAC that a WAV or AIFF is kept as, once there is one. */
+    packedKey: string | null;
+    originalRemoved: boolean;
+  },
   copyWanted: boolean,
 ): StreamFile[] {
-  const original = { storageKey: audio.storageKey, contentType: audio.contentType };
+  // Every browser plays FLAC, so it stands in for the upload it was made of.
+  const packed =
+    audio.packedKey === null
+      ? []
+      : [{ storageKey: audio.packedKey, contentType: AUDIO_CONTENT_TYPES.flac }];
+  const original = audio.originalRemoved
+    ? packed
+    : [{ storageKey: audio.storageKey, contentType: audio.contentType }];
   const copy =
     audio.streamKey === null
       ? []
       : [{ storageKey: audio.streamKey, contentType: AUDIO_CONTENT_TYPES.mp3 }];
-  if (needsCopy(audio.contentType)) return copy;
-  return copyWanted ? [...copy, original] : [original];
+  if (needsCopy(audio.contentType)) return [...copy, ...packed];
+  return copyWanted ? [...copy, ...original] : original;
 }
 
 export const STREAM_COPY_PARAM = "copy";

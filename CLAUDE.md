@@ -116,8 +116,8 @@ pnpm test:integration                          # Vitest against Postgres; recrea
 pnpm test:e2e                                  # Playwright; recreates the linktrack_e2e and linktrack_mail_e2e databases each run
                                                # (global setup also starts a worker that runs only the leak check jobs)
                                                # (a second instance on E2E_PORT+1 has the mailer on Mailpit, for account emails)
-docker build --target marks-check .            # check marked downloads with the real audiowmark and LAME, in the image that ships them
-pnpm test:marks                                # same check on this machine; fails when the two programs are not on the PATH
+docker build --target marks-check .            # check marked downloads with the real audiowmark, LAME and flac, in the image that ships them
+pnpm test:marks                                # same check on this machine; fails when the programs are not on the PATH
 E2E_EXTERNAL_BASE_URL=http://localhost:3000 pnpm test:e2e  # same suite against a running, empty instance
                                                # (feature specs also need E2E_DATABASE_URL and E2E_AUTH_SECRET for that instance;
                                                # the account email specs run only against the instances the suite starts)

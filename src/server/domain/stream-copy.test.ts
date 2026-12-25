@@ -6,24 +6,31 @@ const original = {
   storageKey: `${WORKSPACE}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.wav`,
   contentType: "audio/wav",
 };
+/** Nothing kept as FLAC yet. */
+const asUploaded = { packedKey: null, originalRemoved: false };
+const packedKey = original.storageKey.replace(".wav", ".flac");
 const copyKey = `${WORKSPACE}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.mp3`;
 
 describe("stream copy", () => {
   it("streams the copy first and keeps the original to fall back on", () => {
-    expect(streamSources({ ...original, streamKey: copyKey }, true)).toEqual([
+    expect(streamSources({ ...original, ...asUploaded, streamKey: copyKey }, true)).toEqual([
       { storageKey: copyKey, contentType: "audio/mpeg" },
       original,
     ]);
   });
 
   it("streams the original while there is no copy", () => {
-    expect(streamSources({ ...original, streamKey: null }, true)).toEqual([original]);
+    expect(streamSources({ ...original, ...asUploaded, streamKey: null }, true)).toEqual([
+      original,
+    ]);
   });
 
   // A player that started on the WAV asks for ranges of the WAV; a copy that
   // appears meanwhile must not answer them.
   it("streams the original to a player whose page was made before the copy", () => {
-    expect(streamSources({ ...original, streamKey: copyKey }, false)).toEqual([original]);
+    expect(streamSources({ ...original, ...asUploaded, streamKey: copyKey }, false)).toEqual([
+      original,
+    ]);
   });
 
   // Many browsers cannot play AIFF, so a page never offers it; and an address
@@ -32,15 +39,27 @@ describe("stream copy", () => {
     const aiff = { ...original, contentType: "audio/aiff" };
     const copy = { storageKey: copyKey, contentType: "audio/mpeg" };
     for (const wanted of [true, false]) {
-      expect(streamSources({ ...aiff, streamKey: copyKey }, wanted)).toEqual([copy]);
-      expect(streamSources({ ...aiff, streamKey: null }, wanted)).toEqual([]);
+      expect(streamSources({ ...aiff, ...asUploaded, streamKey: copyKey }, wanted)).toEqual([copy]);
+      expect(streamSources({ ...aiff, ...asUploaded, streamKey: null }, wanted)).toEqual([]);
     }
   });
 
   it("streams a FLAC like a WAV, copy or not", () => {
     const flac = { ...original, contentType: "audio/flac" };
-    expect(streamSources({ ...flac, streamKey: null }, true)).toEqual([flac]);
-    expect(streamSources({ ...flac, streamKey: copyKey }, true)).toHaveLength(2);
+    expect(streamSources({ ...flac, ...asUploaded, streamKey: null }, true)).toEqual([flac]);
+    expect(streamSources({ ...flac, ...asUploaded, streamKey: copyKey }, true)).toHaveLength(2);
+  });
+
+  it("has the FLAC an upload is kept as stand in for it once it is gone", () => {
+    const kept = { ...original, streamKey: copyKey, packedKey };
+    const copy = { storageKey: copyKey, contentType: "audio/mpeg" };
+    const packed = { storageKey: packedKey, contentType: "audio/flac" };
+    // A player that started on the upload goes on with the upload.
+    expect(streamSources({ ...kept, originalRemoved: false }, false)).toEqual([original]);
+    expect(streamSources({ ...kept, originalRemoved: true }, false)).toEqual([packed]);
+    expect(streamSources({ ...kept, originalRemoved: true }, true)).toEqual([copy, packed]);
+    const aiff = { ...kept, contentType: "audio/aiff", originalRemoved: true };
+    expect(streamSources(aiff, true)).toEqual([copy, packed]);
   });
 
   it.each<[string, string, number | null, boolean, string]>([
