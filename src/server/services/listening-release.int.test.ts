@@ -141,6 +141,7 @@ describe("listening to a release", () => {
         events: ["play_start", "progress_25"],
         listenedMs: 90_000,
         heard: [[0, 90_000, 1]],
+        heardLengthMs: 300_020,
         track: second,
       },
       400,
@@ -166,9 +167,20 @@ describe("listening to a release", () => {
       { type: "progress_25", trackId: second },
     ]);
     const heard = await db()
-      .select({ trackId: listenSessionTrack.trackId, heard: listenSessionTrack.heard })
+      .select({
+        trackId: listenSessionTrack.trackId,
+        heard: listenSessionTrack.heard,
+        lengthMs: listenSessionTrack.heardLengthMs,
+      })
       .from(listenSessionTrack)
       .where(eq(listenSessionTrack.listenSessionId, sessionId));
+    // A page from before the length was sent has none.
+    expect(new Map(heard.map((row) => [row.trackId, row.lengthMs]))).toEqual(
+      new Map([
+        [first, null],
+        [second, 300_020],
+      ]),
+    );
     expect(new Map(heard.map((row) => [row.trackId, row.heard]))).toEqual(
       new Map([
         [first, [[0, 300_000, 1]]],

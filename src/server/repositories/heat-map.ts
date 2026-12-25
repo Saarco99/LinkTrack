@@ -41,7 +41,11 @@ export async function listHeardSessions(
   const person = { listenLinkId: listenLink.id, contactId: campaignRecipient.contactId };
   const [alone, inReleases] = await Promise.all([
     db()
-      .select({ ...person, heard: listenSession.heard })
+      .select({
+        ...person,
+        heard: listenSession.heard,
+        lengthMs: listenSession.heardLengthMs,
+      })
       .from(listenSession)
       .innerJoin(listenLink, linkOfSession)
       .innerJoin(campaignRecipient, recipientOfLink)
@@ -61,7 +65,11 @@ export async function listHeardSessions(
         ),
       ),
     db()
-      .select({ ...person, heard: listenSessionTrack.heard })
+      .select({
+        ...person,
+        heard: listenSessionTrack.heard,
+        lengthMs: listenSessionTrack.heardLengthMs,
+      })
       .from(listenSessionTrack)
       .innerJoin(
         listenSession,
@@ -84,5 +92,6 @@ export async function listHeardSessions(
   return [...alone, ...inReleases].map((row) => ({
     personKey: row.contactId ?? `link:${row.listenLinkId}`,
     runs: row.heard ?? [],
+    lengthMs: row.lengthMs,
   }));
 }

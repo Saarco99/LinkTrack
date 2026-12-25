@@ -56,6 +56,8 @@ export const beaconSchema = z.strictObject({
     )
     .max(MAX_HEARD_RUNS)
     .optional(),
+  /** How long the sound was that `heard` is about, so the heat map can tell edits apart. */
+  heardLengthMs: z.number().int().min(1).max(MAX_LISTENED_MS).optional(),
   /**
    * On a release: the track that the play, the depth, the listened time and
    * the heard parts belong to. One batch is about one track at most.

@@ -1,4 +1,4 @@
-import { HEARD_SLOT_MS, MAX_HEARD_PASSES, type HeardRun } from "./heard";
+import { HEARD_SLOT_MS, LENGTH_TOLERANCE_RATIO, MAX_HEARD_PASSES, type HeardRun } from "./heard";
 
 /**
  * Below this many listeners the map is not drawn: with one or two people it
@@ -15,6 +15,8 @@ export interface HeardSession {
   /** The same key for every session of one person (their contact, or their link). */
   personKey: string;
   runs: readonly HeardRun[];
+  /** The length of the sound it heard; missing on visits from before that was kept. */
+  lengthMs?: number | null;
 }
 
 export interface HeatMapBin {
@@ -28,12 +30,14 @@ export interface HeatMapBin {
 
 export type HeatMap =
   | { kind: "no_length" }
-  | { kind: "not_enough"; listeners: number; needed: number }
+  | { kind: "not_enough"; listeners: number; needed: number; leftOut: number }
   | {
       kind: "ready";
       durationMs: number;
       /** People who heard at least one part. */
       listeners: number;
+      /** Visits left out because they heard a version of another length. */
+      leftOut: number;
       maxListeners: number;
       bins: HeatMapBin[];
       /** The first stretch replayed by the most people, or null when nobody replayed. */
@@ -63,19 +67,45 @@ function slotPasses(runsList: readonly (readonly HeardRun[])[], slots: number, d
   return passes;
 }
 
+/** Players and copies of one file differ by less than this and the ratio together. */
+const LENGTH_SLACK_MS = 1000;
+
+/**
+ * Whether a visit heard clearly other music than the uploaded file: another
+ * edit behind the track's link, or a file that was replaced since. A visit
+ * without a length can only tell by what it heard past the file's end.
+ */
+function heardAnotherVersion({ runs, lengthMs }: HeardSession, fileLengthMs: number): boolean {
+  const slack = fileLengthMs * LENGTH_TOLERANCE_RATIO + LENGTH_SLACK_MS;
+  if (lengthMs != null) return Math.abs(lengthMs - fileLengthMs) > slack;
+  return runs.some(([, end]) => end > fileLengthMs + slack);
+}
+
 /**
  * Adds up heard maps into the listening heat map: for each part of the track,
  * how many people heard it and how many heard it again. A person hears a
  * part when audio played through at least half of it; a few stray slots are
  * not a listen. Only maps the server accepted (planHeard) come here, so seeks,
  * clicks, bots and the artist's own visits are already left out.
+ *
+ * With an uploaded file the map is drawn on that file's waveform, so visits
+ * that heard another version are left out and counted. A length the artist
+ * typed is too rough for that.
  */
 export function buildHeatMap(input: {
   durationMs: number | null;
+  /** The uploaded file's measured length; null or missing without one. */
+  fileLengthMs?: number | null;
   sessions: readonly HeardSession[];
 }): HeatMap {
   const { durationMs } = input;
   if (durationMs === null || durationMs <= 0) return { kind: "no_length" };
+  const fileLengthMs = input.fileLengthMs ?? null;
+  const sessions =
+    fileLengthMs === null
+      ? input.sessions
+      : input.sessions.filter((session) => !heardAnotherVersion(session, fileLengthMs));
+  const leftOut = input.sessions.length - sessions.length;
 
   const binMs = binLength(durationMs);
   const binCount = Math.ceil(durationMs / binMs);
@@ -89,7 +119,7 @@ export function buildHeatMap(input: {
   }));
 
   const byPerson = new Map<string, HeardRun[][]>();
-  for (const session of input.sessions) {
+  for (const session of sessions) {
     const list = byPerson.get(session.personKey) ?? [];
     list.push([...session.runs]);
     byPerson.set(session.personKey, list);
@@ -120,12 +150,13 @@ export function buildHeatMap(input: {
   }
 
   if (listeners < HEAT_MAP_MIN_LISTENERS) {
-    return { kind: "not_enough", listeners, needed: HEAT_MAP_MIN_LISTENERS };
+    return { kind: "not_enough", listeners, needed: HEAT_MAP_MIN_LISTENERS, leftOut };
   }
   return {
     kind: "ready",
     durationMs,
     listeners,
+    leftOut,
     maxListeners: Math.max(...bins.map((bin) => bin.listeners)),
     bins,
     mostReplayed: mostReplayedStretch(bins),

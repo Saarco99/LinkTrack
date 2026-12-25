@@ -39,6 +39,9 @@ export function ListeningHeatMap({
         {map.kind === "no_length"
           ? t("noLength")
           : t("notEnough", { needed: map.needed, listeners: map.listeners })}
+        {map.kind === "not_enough" && map.leftOut > 0
+          ? ` ${t("leftOut", { count: map.leftOut })}`
+          : null}
       </p>
     );
   }
@@ -195,6 +198,9 @@ function ReadyHeatMap({
               })
             : t("noReplays")}
         </p>
+        {map.leftOut > 0 ? (
+          <p className="text-muted-foreground">{t("leftOut", { count: map.leftOut })}</p>
+        ) : null}
       </figcaption>
     </figure>
   );

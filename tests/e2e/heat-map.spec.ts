@@ -71,6 +71,8 @@ test("the heat map lines up with the player's waveform", async ({ page }) => {
     ],
     [[30_000, 120_000, 1]],
     [[55_000, 80_000, 1]],
+    // Someone who heard a three-minute version before the file was uploaded.
+    [[0, 180_000, 1]],
   ]);
   await seedWaveform(workspaceId, trackId);
 
@@ -84,6 +86,8 @@ test("the heat map lines up with the player's waveform", async ({ page }) => {
     const strip = page.getByRole("slider", { name: /^Listening heat map/ });
     await expect(player).toBeVisible();
     await expect(strip).toBeVisible();
+    await expect(page.getByText("3 people heard part of this track.")).toBeVisible();
+    await expect(page.getByText(/^1 visit is not on this map, because/)).toBeVisible();
     const [above, below] = await Promise.all([player.boundingBox(), strip.boundingBox()]);
     expect(Math.abs((above?.x ?? 0) - (below?.x ?? 99))).toBeLessThanOrEqual(1);
     expect(Math.abs((above?.width ?? 0) - (below?.width ?? 99))).toBeLessThanOrEqual(1);

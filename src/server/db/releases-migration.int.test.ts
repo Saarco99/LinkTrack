@@ -231,6 +231,8 @@ describe("campaigns from before releases, after the migration", () => {
       campaign_recipient: ["merged_contact_id"],
       // From 0056: only messages sent by hand go to an opened profile.
       message: ["opened_addresses"],
+      // From 0061: nobody knows how long the sound of an older visit was.
+      listen_session: ["heard_length_ms"],
       listen_event: ["track_id"],
       feedback: ["favorite_track_id"],
       // From 0036: marks made before short marks keep theirs and get none.
@@ -264,7 +266,7 @@ describe("campaigns from before releases, after the migration", () => {
     const sent = await listSentMessages(ids.workspace, { page: 1, trackId: ids.track });
     expect(sent.rows).toMatchObject([{ trackTitle: "Night Drive", plays: 1, downloads: 1 }]);
     expect(await listHeardSessions(ids.workspace, { trackId: ids.track })).toEqual([
-      { personKey: ids.contact, runs: [[0, 160_000, 1]] },
+      { personKey: ids.contact, runs: [[0, 160_000, 1]], lengthMs: null },
     ]);
   });
 

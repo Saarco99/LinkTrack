@@ -35,6 +35,8 @@ export interface BeaconBatch {
   listenedMs: number;
   /** The parts heard so far in this visit, for the heat map. Left out until something played. */
   heard?: HeardRun[];
+  /** The length of the sound those parts are from; goes with `heard`. */
+  heardLengthMs?: number;
   /** On a release: the track that everything but the page view belongs to. */
   track?: string;
 }
@@ -64,6 +66,7 @@ export class ListenTracker {
    */
   #passLastSlot = -1;
   #durationMs = 0;
+  #fileLengthMs: number | null = null;
   #confirmedListenedMs = 0;
   #playing = false;
   #lastPositionMs: number | null = null;
@@ -91,8 +94,19 @@ export class ListenTracker {
     this.#lastTickAt = now;
   }
 
-  progress(positionMs: number, durationMs: number, now: number): void {
+  /**
+   * `durationMs` is the player's word. `fileLengthMs` is the measured length
+   * of an uploaded file, when the page has it: a browser may only guess the
+   * length of an MP3, and the heat map would take that for another version.
+   */
+  progress(
+    positionMs: number,
+    durationMs: number,
+    now: number,
+    fileLengthMs: number | null = null,
+  ): void {
     if (!this.#playing) return;
+    this.#fileLengthMs = fileLengthMs;
     if (this.#lastPositionMs !== null) {
       const advanced = positionMs - this.#lastPositionMs;
       const elapsed = now - this.#lastTickAt;
@@ -147,7 +161,9 @@ export class ListenTracker {
       visible,
       events: [...this.#pending],
       listenedMs,
-      ...(heard.length > 0 ? { heard } : {}),
+      ...(heard.length > 0
+        ? { heard, heardLengthMs: Math.ceil(this.#fileLengthMs ?? this.#durationMs) }
+        : {}),
       ...(this.#track === undefined ? {} : { track: this.#track }),
     };
   }

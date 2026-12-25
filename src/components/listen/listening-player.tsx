@@ -242,7 +242,7 @@ export function TrackPlayer({
           onPlayingChange?.(true);
         }}
         onProgress={(positionMs, durationMs) =>
-          tracker.progress(positionMs, durationMs, Date.now())
+          tracker.progress(positionMs, durationMs, Date.now(), player.durationMs)
         }
         onSeek={(positionMs) => tracker.seek(positionMs, Date.now())}
         onPause={() => {

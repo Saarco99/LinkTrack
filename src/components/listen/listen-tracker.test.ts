@@ -41,6 +41,7 @@ describe("ListenTracker", () => {
       events: ["page_view", "play_start"],
       listenedMs: 6000,
       heard: [[0, 6000, 1]],
+      heardLengthMs: DURATION,
     });
     // Not confirmed (the request failed): the next batch carries them again.
     expect(tracker.takeBatch(true)?.events).toEqual(["page_view", "play_start"]);
@@ -79,6 +80,7 @@ describe("ListenTracker", () => {
       events: ["page_view", "play_start", "progress_25", "progress_50"],
       listenedMs: 110_000,
       heard: [[0, 110_000, 1]],
+      heardLengthMs: DURATION,
     });
   });
 
@@ -109,6 +111,7 @@ describe("ListenTracker", () => {
       events: ["page_view", "play_start"],
       listenedMs: 8000,
       heard: [[192_000, 200_000, 1]],
+      heardLengthMs: DURATION,
     });
   });
 
@@ -199,7 +202,9 @@ describe("ListenTracker", () => {
       const tracker = new ListenTracker("sid");
       tracker.pageVisible();
       tracker.play(0, 0);
-      expect(tracker.takeBatch(true)).not.toHaveProperty("heard");
+      const batch = tracker.takeBatch(true);
+      expect(batch).not.toHaveProperty("heard");
+      expect(batch).not.toHaveProperty("heardLengthMs");
     });
 
     it("marks nothing for a seek without play", () => {
@@ -286,6 +291,20 @@ describe("ListenTracker", () => {
       expect(beaconSchema.safeParse(second).error).toBeUndefined();
     });
 
+    it("sends the uploaded file's own length when the browser only guesses it", () => {
+      const tracker = new ListenTracker("sid");
+      tracker.play(0, 0);
+      let now = 0;
+      for (let position = 250; position <= 10_000; position += 250) {
+        now += 250;
+        // An MP3 without a length in it: the browser is half a minute off.
+        tracker.progress(position, DURATION + 30_000, now, DURATION);
+      }
+      const batch = tracker.takeBatch(true);
+      expect(batch?.heard).toEqual([[0, 10_000, 1]]);
+      expect(batch?.heardLengthMs).toBe(DURATION);
+    });
+
     it("does not count a pause and resume as a replay", () => {
       const tracker = new ListenTracker("sid");
       tracker.play(0, 0);
@@ -345,6 +364,7 @@ describe("ReleaseTracker", () => {
         events: ["play_start", "progress_25"],
         listenedMs: 60_000,
         heard: [[0, 60_000, 1]],
+        heardLengthMs: DURATION,
         track: "a",
       },
       {
@@ -353,6 +373,7 @@ describe("ReleaseTracker", () => {
         events: ["play_start"],
         listenedMs: 10_000,
         heard: [[0, 10_000, 1]],
+        heardLengthMs: DURATION,
         track: "b",
       },
     ]);
