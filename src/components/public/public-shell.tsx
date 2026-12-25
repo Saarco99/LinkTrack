@@ -21,7 +21,8 @@ export async function PublicShell({
   current,
   children,
 }: {
-  current: PublicPage;
+  /** The page in the menu, or null for one that is not in it. */
+  current: PublicPage | null;
   children: ReactNode;
 }) {
   const t = await getTranslations("publicSite");

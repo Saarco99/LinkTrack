@@ -13,7 +13,9 @@ test("an unknown address shows LinkTrack's own page with a way back", async ({ p
 
   await page.getByRole("link", { name: "Go to the home page" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: "LinkTrack" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^Send unreleased tracks/ }),
+  ).toBeVisible();
 });
 
 test("a missing page in the app keeps the menu readable", async ({ page }) => {

@@ -7,6 +7,8 @@ import { LogoMark } from "@/components/brand/logo";
 import { LaunchVideo } from "@/components/landing/launch-video";
 import { LeakFinderSection } from "@/components/landing/leak-finder-section";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { AboutThisSite } from "@/components/public/about-this-site";
+import { AnswerLinks } from "@/components/public/answer-links";
 import { PublicShell } from "@/components/public/public-shell";
 import { HiddenOnPersonalCopy } from "@/components/public/hidden-on-personal-copy";
 import { buttonVariants } from "@/components/ui/button";
@@ -113,6 +115,11 @@ export default async function HomePage() {
           })}
         </ul>
       </section>
+
+      <AnswerLinks />
+      <Suspense fallback={null}>
+        <AboutThisSite />
+      </Suspense>
     </PublicShell>
   );
 }
