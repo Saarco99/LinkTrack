@@ -46,7 +46,7 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   // which opens and closes from the keyboard.
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByText("Latest from them")).toBeVisible();
-  const opened = history.getByText("Opened the private link");
+  const opened = history.getByRole("listitem").getByText("Opened the private link");
   await expect(opened).toBeHidden();
   const activity = disclosure(page, "Activity").locator("summary");
   await activity.focus();
