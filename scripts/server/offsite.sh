@@ -8,7 +8,7 @@
 # bucket holds:
 #   linktrack-key-<key>.gpg                says that files with <key> in their
 #                                          name open with this passphrase
-#   linktrack-file-<key>-<id>-<size>-<time>-<owner>.gpg
+#   linktrack-file-<key>-<folder>-<id>-<size>-<time>-<owner>.gpg
 #                                          one upload, sent once and shared by
 #                                          every copy that needs it. The random
 #                                          id does not say which artist it is
@@ -40,7 +40,7 @@ OFFSITE_FILE_PREFIX="linktrack-file-"
 OFFSITE_KEY_PREFIX="linktrack-key-"
 # How the app names an upload (src/server/storage/uploads.ts). Anything else in
 # the uploads folder travels inside the copy itself.
-OFFSITE_UPLOAD_RE='^[0-9a-f-]{36}/([0-9a-f-]{36})\.[a-z0-9]+$'
+OFFSITE_UPLOAD_RE='^([0-9a-f]{8})[0-9a-f-]{28}/([0-9a-f-]{36})\.[a-z0-9]+$'
 # Files go up and come down in groups, so they need little room on the disk.
 OFFSITE_GROUP_FILES="${OFFSITE_GROUP_FILES:-100}"
 OFFSITE_GROUP_BYTES=500000000
@@ -120,7 +120,7 @@ offsite_objects() {
     owner="${rest%% *}" name="${rest#* }"
     object=-
     if [[ "$name" =~ $OFFSITE_UPLOAD_RE ]]; then
-      object="$OFFSITE_FILE_PREFIX$key-${BASH_REMATCH[1]}-$size-${time/./}-$owner.gpg"
+      object="$OFFSITE_FILE_PREFIX$key-${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-$size-${time/./}-$owner.gpg"
       if [ -n "${seen[$object]:-}" ]; then object=-; else seen["$object"]=1; fi
     fi
     printf '%s\t%s\n' "$object" "$name"
@@ -129,8 +129,8 @@ offsite_objects() {
 
 # The size of the upload in an object's name; the object is always larger.
 offsite_plain_size() {
-  # After the prefix, a key of 16 and an id of 36, each with a dash.
-  local rest="${1:$((${#OFFSITE_FILE_PREFIX} + 17 + 37))}"
+  # After the prefix, a key of 16, a folder of 8 and an id of 36, each with a dash.
+  local rest="${1:$((${#OFFSITE_FILE_PREFIX} + 17 + 9 + 37))}"
   printf '%s' "${rest%%-*}"
 }
 
@@ -311,8 +311,9 @@ offsite_prune() {
   local -a old=() old_lists=() lists=() unused=()
   local -A copies=() needed=()
   # A new server before its restore, or one that lost its uploads. Copies in the
-  # old format may hold uploads: their names do not tell.
-  if [ ! -s "$work/uploads.list" ] &&
+  # old format may hold uploads: their names do not tell. Files that the app did
+  # not make do not count as uploads.
+  if [ ! -s "$work/$OFFSITE_PREFIX$2$OFFSITE_LIST_SUFFIX" ] &&
     grep -qE "^${OFFSITE_FILE_PREFIX}|^${OFFSITE_PREFIX}[0-9TZ-]+\.tar\.gpg " "$work/remote"; then
     echo "This server has no uploads, but the bucket may hold some: nothing is removed from the bucket."
     return 0

@@ -258,6 +258,10 @@ find "${bucket_dir:?}" -type f -delete
 old="linktrack-backup-$(stamp_days_ago 40).tar.gpg"
 recent="linktrack-backup-$(stamp_days_ago 29).tar.gpg"
 for f in "$old" "$recent" "linktrack-backup-not-a-date.tar.gpg" "notes.txt"; do echo x >"$bucket_dir/$f"; done
+# Only a server that has uploads of its own removes old copies.
+early="33333333-3333-4333-8333-333333333333"
+mkdir "$FAKE_VOLUME/$early"
+echo sound >"$FAKE_VOLUME/$early/dddddddd-dddd-4ddd-8ddd-dddddddddddd.mp3"
 run_backup
 check "pruning succeeds" exit_is 0
 check "a copy older than the limit is removed" [ ! -f "$bucket_dir/$old" ]
@@ -265,6 +269,8 @@ check "a copy within the limit is kept" [ -f "$bucket_dir/$recent" ]
 check "a file with another name is kept" [ -f "$bucket_dir/linktrack-backup-not-a-date.tar.gpg" ]
 check "a file outside the backups is kept" [ -f "$bucket_dir/notes.txt" ]
 check "the new copy is kept" [ -f "$bucket_dir/linktrack-backup-$newest.v2.tar.gpg" ]
+rm -rf "${FAKE_VOLUME:?}/${early:?}"
+find "${bucket_dir:?}" -name 'linktrack-*' ! -name "$recent" ! -name '*not-a-date*' -delete
 
 # --- Each upload is sent once ---------------------------------------------------
 write_env "BACKUP_GCS_BUCKET=bucket" "BACKUP_GCS_PASSPHRASE=$passphrase" "BACKUP_GCS_KEEP_DAYS=30"
@@ -378,6 +384,8 @@ check "and is sent again" exit_is 0
 # --- A server without uploads never cleans up a bucket that has them ------------
 mv "$FAKE_VOLUME" "$tmp/away"
 mkdir "$FAKE_VOLUME"
+# A stray file is no upload.
+echo x >"$FAKE_VOLUME/.keep"
 [ ! -e "$bucket_dir/linktrack-backup-$newest.files" ] || make_older 40
 ancient="$moved"
 run_backup
@@ -394,6 +402,7 @@ run_backup
 check "nor does it remove an old copy that may be the last one with uploads" [ -f "$bucket_dir/$from_1_5" ]
 rm -rf "${bucket_dir:?}"
 mv "$tmp/aside" "$bucket_dir"
+unlink "$FAKE_VOLUME/.keep"
 rmdir "$FAKE_VOLUME"
 mv "$tmp/away" "$FAKE_VOLUME"
 
@@ -426,6 +435,11 @@ cp -a "$FAKE_VOLUME/$artist" "$FAKE_VOLUME/22222222-2222-4222-8222-222222222222"
 echo spaced >"$FAKE_VOLUME/ a name with spaces "
 run_backup
 check "a copied folder and odd names do not stop the backup" exit_is 0
+mkdir "$FAKE_VOLUME/$early"
+mv "$FAKE_VOLUME/22222222-2222-4222-8222-222222222222/$second.flac" "$FAKE_VOLUME/$early/"
+run_backup
+check "nor does a song that moved to another folder" exit_is 0
+check "which is sent again for its new place" [ "$(sent)" = 1 ]
 
 # --- Everything lost: a new server, and the files from the bucket ----------------
 picture() { (cd "$1" && find . -mindepth 1 -printf '%P %y %m %U\n' | sort && find . -type f -printf '%P %T@\n' | sort && find . -type f -exec cat {} + | wc -c && find . -type f | sort | while IFS= read -r f; do sha256sum "$f"; done); }
@@ -444,7 +458,7 @@ check "the restore on a new server succeeds" exit_is 0
 check "every file is back, with its folder, permissions and time" diff "$tmp/before-loss" <(picture "$FAKE_VOLUME")
 check "a restore removes nothing from the bucket, however old" [ -z "$(comm -23 <(echo "$bucket_before") <(ls "$bucket_dir"))" ]
 # The object of a song in the copy that is put back.
-of_copy() { grep "$1" "$bucket_dir/linktrack-backup-$lost_stamp.files"; }
+of_copy() { grep -e "-${artist%%-*}-$1" "$bucket_dir/linktrack-backup-$lost_stamp.files"; }
 mv "$bucket_dir/$(of_copy "$second")" "$tmp/second-object"
 tick
 status=0
