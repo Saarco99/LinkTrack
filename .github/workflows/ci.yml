@@ -176,6 +176,8 @@ jobs:
       - uses: actions/checkout@v7
       # shellcheck and gpg come with the runner image.
       - run: shellcheck -x scripts/server/*.sh tests/server/*.sh
+      # As root, like the real scripts, so that file owners are checked too.
+      - run: sudo bash tests/server/backup.test.sh
       - run: bash tests/server/disk.test.sh
       - run: bash tests/server/offsite.test.sh
       - run: bash tests/server/public-ip.test.sh

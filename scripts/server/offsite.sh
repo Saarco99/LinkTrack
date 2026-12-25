@@ -97,7 +97,7 @@ offsite_upload() (
   url="gs://$bucket/$name"
 
   # Straight from tar into gpg: no unencrypted copy is written on the way.
-  tar -C "$1" -cf - database.dump uploads.tar.gz env.backup |
+  tar -C "$1" --format=posix -cf - database.dump uploads env.backup |
     offsite_gpg --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 \
       --compress-algo none --output "$file" ||
     fail "could not encrypt the backup"
@@ -157,9 +157,11 @@ offsite_fetch() (
   name="$OFFSITE_PREFIX$1$OFFSITE_SUFFIX"
   gcs cp "gs://$bucket/$name" "$work/$name" || fail "could not download gs://$bucket/$name"
   mkdir -m 700 "$work/unpacked"
-  offsite_gpg --decrypt "$work/$name" | tar -C "$work/unpacked" --no-same-owner -xf - ||
+  # Uploads keep their owner and permissions, or the app could not read them.
+  offsite_gpg --decrypt "$work/$name" | tar -C "$work/unpacked" --numeric-owner -xpf - ||
     fail "could not decrypt $name. Is BACKUP_GCS_PASSPHRASE the one used when it was made?"
-  if [ ! -f "$work/unpacked/database.dump" ] || [ ! -f "$work/unpacked/uploads.tar.gz" ]; then
+  if [ ! -f "$work/unpacked/database.dump" ] ||
+    { [ ! -d "$work/unpacked/uploads" ] && [ ! -f "$work/unpacked/uploads.tar.gz" ]; }; then
     fail "$name does not hold a LinkTrack backup"
   fi
   rm -rf "$2"

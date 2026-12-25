@@ -174,12 +174,30 @@ newest build's, so the next update is quick), system logs under 200 MB, and
 deletes rotated log files older than a week. `update.sh` does the same after
 each update, and each container keeps at most 30 MB of logs.
 
-**Disk use of backups.** Each backup is about the size of the uploaded audio
-and artwork plus the database. At most `BACKUP_KEEP_DAYS` + 2 backups are kept,
-however many updates you run: with the default 3 days, about 5 × (uploads +
-database). With 400 MB of uploads that is about 2.5 GB. To use less, lower
-`BACKUP_KEEP_DAYS` in `.env` (0 keeps only the 2 newest); the next backup
-removes the rest. `sudo du -sh /var/backups/linktrack` shows what they use now.
+**Disk use of backups.** The backups share the uploaded audio and artwork:
+each file takes its space once, however many backups hold it. So all backups
+together are about the size of the uploads, plus the database for each of them,
+plus files that were deleted in the last days. With 10 GB of uploads that is
+about 10 GB. At most `BACKUP_KEEP_DAYS` + 2 backups are kept, however many
+updates you run. The last lines of a backup say how much they take, and so does
+`sudo du -sh /var/backups/linktrack`.
+
+Each date's folder is complete: the database, `uploads/` with every file, and
+the `.env`. The files are hard links, so you may delete any date's folder
+without harming the others, but **never edit a file inside one**: that changes
+it in every backup. To copy backups to another disk without storing files
+twice, use `cp -a` or `rsync -aH` on the whole `/var/backups/linktrack` folder.
+
+Backups made by LinkTrack 1.5 and older hold the uploads as `uploads.tar.gz`,
+each with its own copy. They can still be restored, and make room as they are
+removed over the next days. The first backup after updating copies every
+upload once, so it needs that much free space. So does the first backup after
+restoring one of those older ones. A backup that does not fit fails and keeps
+the ones before it: make room, then run `sudo ./scripts/server/backup.sh`.
+
+The scripts of 1.5 and older cannot restore the new folders and remove them
+after a few days. Before going back to such a version, copy
+`/var/backups/linktrack` somewhere else.
 
 A backup on the same server does not survive losing the server. Copy
 `/var/backups/linktrack` somewhere else now and then, or, on Google Cloud, turn
@@ -459,15 +477,16 @@ command from the email. If that does not help:
   [Off-site backups](#off-site-backups-google-cloud) has the steps to check.
 - **The disk is almost full:** make it bigger in your provider's control panel
   (a bigger disk or a bigger plan; on Google Cloud see
-  [Grow the disk](#grow-the-disk)). Or keep fewer backups: set `BACKUP_KEEP_DAYS=2` in `.env`, and the
-  next backup removes the older ones. `sudo docker system df` shows what Docker
+  [Grow the disk](#grow-the-disk)). Keeping fewer backups frees little: they
+  share the uploads. `sudo docker system df` shows what Docker
   holds; `sudo docker builder prune -af` frees all build leftovers at once (the
   next update then builds from scratch). `sudo du -sh /var/log/* | sort -h`
   shows the biggest logs; on Google Cloud see
   [Google's monitoring agent](#googles-monitoring-agent). The alert comes at 90%,
-  so the last tenth of the disk is left for the next backup: when one backup
-  ([Disk use of backups](#backups)) is bigger than a tenth of the disk, grow
-  the disk.
+  so the last tenth of the disk is left for new uploads and the next backup.
+  With [off-site backups](#off-site-backups-google-cloud) on, each night's
+  encrypted copy also needs room for all uploads for a few minutes: when they
+  are bigger than a tenth of the disk, grow the disk.
 - **Emails are not going out**, or **the website does not answer:** look at the
   logs, see [When something is wrong](#when-something-is-wrong).
 

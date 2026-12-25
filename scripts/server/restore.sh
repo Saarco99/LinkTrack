@@ -47,7 +47,9 @@ fi
 [[ "$name" =~ ^[0-9A-Za-z:.-]+$ ]] || fail "that is not a backup name"
 source_dir="$BACKUP_DIR/$name"
 [ -f "$source_dir/database.dump" ] || fail "no backup at $source_dir"
-[ -f "$source_dir/uploads.tar.gz" ] || fail "$source_dir has no uploads.tar.gz"
+# Backups made before 1.6 hold the uploads as uploads.tar.gz.
+[ -d "$source_dir/uploads" ] || [ -f "$source_dir/uploads.tar.gz" ] || fail "$source_dir has no uploads"
+uploads="$(uploads_dir)"
 
 db_user="$(env_value POSTGRES_USER)"
 db_name="$(env_value POSTGRES_DB)"
@@ -71,8 +73,13 @@ read -r -p "Type RESTORE to continue: " answer
 [ "$answer" = "RESTORE" ] || fail "nothing changed"
 
 say "Taking a safety backup of the current state first"
-backup_now
+# Which removes older backups, but not the one to put back.
+BACKUP_ALSO_KEEP="$name" backup_now
 
+stopped() {
+  printf '\n\033[1;31m%s\033[0m\n' "The restore stopped half-way and LinkTrack is not running. The backups are unharmed. Solve the error above (for example, make room on the disk) and run the same command again." >&2
+}
+trap stopped EXIT
 say "Stopping the app"
 compose stop web worker
 
@@ -81,8 +88,13 @@ compose exec -T postgres pg_restore -U "$db_user" -d "$db_name" --clean --if-exi
   <"$source_dir/database.dump"
 
 say "Restoring uploads"
-docker run --rm -i -v "$UPLOADS_VOLUME:/data" alpine:3 \
-  sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' <"$source_dir/uploads.tar.gz"
+find "${uploads:?}" -mindepth 1 -delete
+if [ -d "$source_dir/uploads" ]; then
+  # Copies, never links: the app must not hold a backup's own files.
+  find "$source_dir/uploads" -mindepth 1 -maxdepth 1 -exec cp -a -t "$uploads" {} +
+else
+  tar -C "$uploads" --numeric-owner -xpzf "$source_dir/uploads.tar.gz"
+fi
 
 if [ "$use_backup_key" = "yes" ]; then
   say "Putting the backup's ENCRYPTION_KEY in .env"
@@ -95,4 +107,5 @@ fi
 say "Starting the app (newer database changes are applied on start)"
 compose up -d
 
+trap - EXIT
 say "Restored $name"

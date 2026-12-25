@@ -5,7 +5,9 @@
 #
 # Writes to BACKUP_DIR (default /var/backups/linktrack), then keeps the 2
 # newest backups and the newest one of each of the last BACKUP_KEEP_DAYS days
-# (default 3), and frees disk space (clean_up_disk).
+# (default 3), and frees disk space (clean_up_disk). Every backup is complete
+# by itself, but backups share the uploads they have in common (save_uploads),
+# so each file takes its space once.
 # With BACKUP_GCS_BUCKET set in .env, it also copies each backup, encrypted,
 # to that Google Cloud Storage bucket (offsite.sh), so a lost VM does not take
 # the backups with it.
@@ -31,7 +33,63 @@ db_name="${db_name:-linktrack}"
 # A backup folder is put under its date only once it is finished (below);
 # folders an older version left after a failed backup lack a file.
 finished_backup() {
-  [[ "$1" =~ $BACKUP_STAMP_RE ]] && [ -s "$BACKUP_DIR/$1/database.dump" ] && [ -s "$BACKUP_DIR/$1/uploads.tar.gz" ]
+  [[ "$1" =~ $BACKUP_STAMP_RE ]] && [ -s "$BACKUP_DIR/$1/database.dump" ] &&
+    { [ -d "$BACKUP_DIR/$1/uploads" ] || [ -s "$BACKUP_DIR/$1/uploads.tar.gz" ]; }
+}
+
+backup_names() {
+  find "$BACKUP_DIR/" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r
+}
+
+# One line for each file: size, time, owner with permissions, and name.
+list_files() {
+  (cd "$1" && find . -ignore_readdir_race -name .marked -prune -o \
+    -type f ! -name '*.encoding' ! -name '*.part' -printf '%s %T@ %U.%G.%m %P\n' | LC_ALL=C sort)
+}
+
+# save_uploads <folder>: fills it with the uploads as they are now. The app
+# never changes a file once it is saved, so files the newest backup already
+# has become hard links to it: they take no space, and stay until the last
+# backup that holds them is removed. The app's own files are only ever copied.
+# Left out are .marked (copies for downloads, made again when needed) and
+# files still being made (.encoding, .part).
+save_uploads() {
+  local to="$1" from previous name file size
+  from="$(uploads_dir)"
+  previous=""
+  while IFS= read -r name; do
+    if finished_backup "$name" && [ -d "$BACKUP_DIR/$name/uploads" ]; then
+      previous="$BACKUP_DIR/$name/uploads"
+      break
+    fi
+  done < <(backup_names)
+
+  mkdir "$to"
+  if [ -n "$previous" ] && ! cp -al "$previous/." "$to/"; then
+    echo "Backups cannot share files on this disk, so this one gets its own copy."
+    rm -rf "${to:?}"
+    mkdir "$to"
+  fi
+  list_files "$from" >"$partial/now"
+  list_files "$to" >"$partial/before"
+  LC_ALL=C comm -13 "$partial/now" "$partial/before" >"$partial/old"
+  LC_ALL=C comm -23 "$partial/now" "$partial/before" >"$partial/new"
+  # Gone or changed since: only this backup's link is removed.
+  while IFS= read -r name; do
+    rm -f "${to:?}/${name#* * * }"
+  done <"$partial/old"
+  # A file the artist deletes while this runs is not missing here.
+  while IFS= read -r name; do
+    file="${name#* * * }"
+    (cd "$from" && cp -p --parents --remove-destination -- "$file" "$to/") || [ ! -e "$from/$file" ] ||
+      fail "could not save an upload"
+  done <"$partial/new"
+  while read -r size _ _ file; do
+    [ "$(stat -c %s "$to/$file" 2>/dev/null)" = "$size" ] || [ ! -e "$from/$file" ] ||
+      fail "an upload is missing from the backup"
+  done <"$partial/new"
+  rm -f "$partial/now" "$partial/before" "$partial/old" "$partial/new"
+  find "$to" -mindepth 1 -type d -empty -delete
 }
 
 # Keeps the 2 newest finished backups and the newest of each of the last
@@ -49,6 +107,8 @@ prune_local_backups() {
   done
   while IFS= read -r name; do
     finished_backup "$name" || continue
+    # The backup restore.sh is about to put back.
+    [ "$name" != "${BACKUP_ALSO_KEEP:-}" ] || continue
     day="${name%%T*}"
     # Newest first, so the first backup seen of a day is that day's newest.
     if [ "$position" -ge 2 ] && { [ -z "${in_window[$day]:-}" ] || [ -n "${day_seen[$day]:-}" ]; }; then
@@ -56,12 +116,12 @@ prune_local_backups() {
     fi
     day_seen[$day]=1
     position=$((position + 1))
-  done < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r)
+  done < <(backup_names)
   # Everything else here (downloads from Google Cloud by restore.sh, folders
   # left by a backup that was stopped) goes by age, as before.
   while IFS= read -r name; do
-    finished_backup "$name" || remove+=("$BACKUP_DIR/$name")
-  done < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -printf '%f\n')
+    finished_backup "$name" || [ "$name" = "${BACKUP_ALSO_KEEP:-}" ] || remove+=("$BACKUP_DIR/$name")
+  done < <(find "$BACKUP_DIR/" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -printf '%f\n')
   [ "${#remove[@]}" -gt 0 ] || return 0
   echo "Removing ${#remove[@]} older backups"
   rm -rf "${remove[@]}"
@@ -69,6 +129,10 @@ prune_local_backups() {
 
 stamp="$(date -u +%Y-%m-%dT%H%MZ)"
 target="$BACKUP_DIR/$stamp"
+# This one would take the place of the backup, or the cloud copy, that
+# restore.sh is about to put back.
+[ "$stamp" != "$(basename "${BACKUP_ALSO_KEEP:-none}" -cloud)" ] ||
+  fail "that backup was made this very minute. Wait a minute and try again."
 # Backups hold contacts' personal data and encrypted mailbox passwords.
 umask 077
 mkdir -p "$BACKUP_DIR"
@@ -86,11 +150,7 @@ compose exec -T postgres pg_dump -U "$db_user" -d "$db_name" --format=custom \
 [ -s "$partial/database.dump" ] || fail "the database dump is empty"
 
 say "Saving uploaded audio and artwork"
-# .marked holds the copies made for downloads, which are made again when needed.
-# A stream copy still being made (.encoding) may be gone before tar reads it.
-docker run --rm -v "$UPLOADS_VOLUME:/data:ro" alpine:3 \
-  tar -C /data --exclude=./.marked --exclude='*.encoding' -czf - . \
-  >"$partial/uploads.tar.gz"
+save_uploads "$partial/uploads"
 
 # The encryption key in .env is needed to read the mailbox passwords in the
 # database. The off-site copy holds it too, encrypted with the rest.
@@ -118,7 +178,7 @@ if [ "$offsite_status" -eq 0 ]; then
   chmod 644 "$STATUS_DIR/last-backup"
 fi
 
-du -sh "$target"
+echo "This backup holds $(du -sh "$target" | cut -f1); all backups here take $(du -sh "$BACKUP_DIR" | cut -f1)"
 clean_up_disk
 
 if [ "$offsite_status" -ne 0 ]; then

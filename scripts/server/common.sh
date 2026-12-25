@@ -9,6 +9,16 @@ STATUS_DIR="${STATUS_DIR:-/var/lib/linktrack}"
 # shellcheck disable=SC2034 # used by the scripts that source this file
 UPLOADS_VOLUME="linktrack_uploads"
 
+# The folder on this server that holds the uploads volume.
+uploads_dir() {
+  local dir
+  dir="$(docker volume inspect --format '{{ .Mountpoint }}' "$UPLOADS_VOLUME" 2>/dev/null)" || true
+  if [ -z "$dir" ] || [ ! -d "$dir" ]; then
+    fail "cannot find the uploads (Docker volume $UPLOADS_VOLUME)"
+  fi
+  printf '%s' "$dir"
+}
+
 say() { printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
 fail() {
   printf '\n\033[1;31mError: %s\033[0m\n' "$*" >&2
