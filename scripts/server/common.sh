@@ -9,6 +9,16 @@ STATUS_DIR="${STATUS_DIR:-/var/lib/linktrack}"
 # shellcheck disable=SC2034 # used by the scripts that source this file
 UPLOADS_VOLUME="linktrack_uploads"
 
+# The folder on this server that holds the uploads volume.
+uploads_dir() {
+  local dir
+  dir="$(docker volume inspect --format '{{ .Mountpoint }}' "$UPLOADS_VOLUME" 2>/dev/null)" || true
+  if [ -z "$dir" ] || [ ! -d "$dir" ]; then
+    fail "cannot find the uploads (Docker volume $UPLOADS_VOLUME)"
+  fi
+  printf '%s' "$dir"
+}
+
 say() { printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
 fail() {
   printf '\n\033[1;31mError: %s\033[0m\n' "$*" >&2
@@ -17,6 +27,22 @@ fail() {
 
 require_root() {
   [ "$(id -u)" -eq 0 ] || fail "run this with sudo, for example: sudo $0"
+}
+
+# one_at_a_time "$@": runs the script again once no other backup or restore is
+# running, and ends with it. Two at once could remove what the other needs.
+# The lock lies with the backups, which only root can open: the web app can read
+# STATUS_DIR, and could hold a lock there. -o keeps the lock from programs that
+# a stopped script leaves behind.
+one_at_a_time() {
+  [ -z "${LINKTRACK_BACKUP_LOCK:-}" ] || return 0
+  local lock="$BACKUP_DIR/.lock" status=0
+  (umask 077 && mkdir -p "$BACKUP_DIR" && : >>"$lock")
+  flock -n -o "$lock" true || echo "Waiting for another backup or restore to finish"
+  LINKTRACK_BACKUP_LOCK=held flock -o -w "${LOCK_WAIT_SECONDS:-10800}" -E 75 "$lock" \
+    "$BASH" "$0" "$@" || status=$?
+  [ "$status" -ne 75 ] || fail "another backup or restore is still running. Nothing was done."
+  exit "$status"
 }
 
 # Every docker compose call goes through here, so the server override and

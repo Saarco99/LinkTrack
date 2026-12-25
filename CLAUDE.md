@@ -131,6 +131,7 @@ sudo ./scripts/server/install.sh                # public Ubuntu/Debian server: D
 sudo ./scripts/server/backup.sh                 # back up the server's database and uploads now (restore.sh, update.sh alongside)
                                                # (with BACKUP_GCS_BUCKET and BACKUP_GCS_PASSPHRASE in .env, also an encrypted copy to Google Cloud)
 sudo ./scripts/server/restore.sh --cloud [date] # list the off-site copies, or download, decrypt and restore one
+bash tests/server/backup.test.sh               # a backup, a loss and a restore with real files and a fake docker (Linux; as root it also checks file owners)
 bash tests/server/offsite.test.sh              # off-site backup checks with fake docker and gcloud (Linux with gpg; CI also runs shellcheck -x)
 bash tests/server/public-ip.test.sh            # how install.sh finds the server's public IP, with fake ip, hostname and curl (bash 4+)
 sudo ./scripts/server/move-domain.sh <address>  # move a running server to a new web address; links already sent keep working

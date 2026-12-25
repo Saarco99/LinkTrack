@@ -45,9 +45,9 @@ case "$*" in
   *pg_dump*)
     [ "${FAKE_FAIL:-}" = dump ] && { echo "pg_dump: error: connection refused" >&2; exit 1; }
     echo "FAKE-DUMP" ;;
-  *"tar -C /data --exclude"*)
-    [ "${FAKE_FAIL:-}" = uploads ] && { echo "tar: write error: No space left on device" >&2; exit 1; }
-    echo "FAKE-UPLOADS" ;;
+  "volume inspect"*)
+    [ "${FAKE_FAIL:-}" = uploads ] && { echo "Error: no such volume" >&2; exit 1; }
+    echo "$FAKE_VOLUME" ;;
   *"builder prune"*--max-used-space*)
     # Docker without the buildx plugin knows only --keep-storage.
     [ "${FAKE_OLD_DOCKER:-}" = yes ] && { echo "unknown flag: --max-used-space" >&2; exit 125; }
@@ -67,7 +67,9 @@ fi
 exec "$real_date" "\$@"
 SH
 chmod +x "$bin"/*
-export PATH="$bin:$PATH" FAKE_CALLS="$tmp/calls"
+export PATH="$bin:$PATH" FAKE_CALLS="$tmp/calls" FAKE_VOLUME="$tmp/volume"
+mkdir "$FAKE_VOLUME"
+echo FAKE-UPLOADS >"$FAKE_VOLUME/track.mp3"
 
 repo="$tmp/repo"
 mkdir -p "$repo/scripts/server"
@@ -90,11 +92,11 @@ run_backup() {
   "$repo/scripts/server/backup.sh" >"$tmp/out" 2>&1 || status=$?
 }
 
-backups() { find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort; }
+backups() { find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 ! -name .lock -printf '%f\n' 2>/dev/null | sort; }
 count() { backups | wc -l | tr -d ' '; }
 has() { [ -d "$BACKUP_DIR/$1" ]; }
 lacks() { [ ! -e "$BACKUP_DIR/$1" ]; }
-complete() { grep -q FAKE-DUMP "$BACKUP_DIR/$1/database.dump" && grep -q FAKE-UPLOADS "$BACKUP_DIR/$1/uploads.tar.gz"; }
+complete() { grep -q FAKE-DUMP "$BACKUP_DIR/$1/database.dump" && grep -q FAKE-UPLOADS "$BACKUP_DIR/$1/uploads/track.mp3"; }
 exit_is() { [ "$status" -eq "$1" ]; }
 called() { grep -qF -- "$1" "$FAKE_CALLS"; }
 lacks_status() { [ "$(cat "$STATUS_DIR/last-backup")" != "$1" ]; }
@@ -123,7 +125,7 @@ check "older updates of the same day are removed" lacks 2026-12-20T1005Z
 check "the nightly backup of the busy day is removed once newer ones exist" lacks 2026-12-20T0330Z
 check "a backup from 3 days before is removed" lacks 2026-12-17T0330Z
 check "a backup from 5 days before is removed" lacks 2026-12-15T0330Z
-check "no unfinished backup folder is left" [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*')" ]
+check "no unfinished backup folder is left" [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*' ! -name .lock)" ]
 
 # Another busy day does not add to it.
 for hour in 08 09 10 11 12 13; do
@@ -142,13 +144,13 @@ at "2027-01-30 03:30"
 FAKE_FAIL=dump run_backup
 check "a failed database dump fails the backup" [ "$status" -ne 0 ]
 check "a failed backup removes no backup, even weeks later" [ "$(backups)" = "$before" ]
-check "a failed backup leaves no half-written folder" [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*')" ]
+check "a failed backup leaves no half-written folder" [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*' ! -name .lock)" ]
 check "a failed backup does not count as finished" lacks_status 2027-01-30T03:30:00Z
 
 FAKE_FAIL=uploads run_backup
 check "a failed uploads copy fails the backup" [ "$status" -ne 0 ]
 check "a failed uploads copy removes no backup" [ "$(backups)" = "$before" ]
-check "a failed uploads copy leaves no half-written folder" [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*')" ]
+check "a failed uploads copy leaves no half-written folder" [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.*' ! -name .lock)" ]
 
 # Weeks later, one good backup: it and the last good one before it stay.
 run_backup
@@ -203,8 +205,8 @@ at "2027-02-12 03:30"
 run_backup
 run_backup
 check "a second backup in the same minute succeeds" exit_is 0
-check "a second backup in the same minute replaces the first, complete" complete 2027-02-12T0330Z
-check "a second backup in the same minute leaves no nested folder" [ -z "$(find "$BACKUP_DIR/2027-02-12T0330Z" -mindepth 1 -type d)" ]
+check "the first one stays, complete" complete 2027-02-12T0330Z
+check "the second gets the next minute" complete 2027-02-12T0331Z
 
 # --- The build cache is capped by size, not age -------------------------------
 run_backup
