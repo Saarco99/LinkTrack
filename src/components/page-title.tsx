@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 export type Tagline = keyof (typeof messages)["taglines"];
 
-const SIZES = { sm: "text-2xl", md: "text-4xl", lg: "text-5xl" } as const;
+const SIZES = { sm: "text-2xl", md: "text-4xl", lg: "text-4xl sm:text-5xl" } as const;
 
 /** A page's pixel title with a neon green tagline under it. */
 export function PageTitle({

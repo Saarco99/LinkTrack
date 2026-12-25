@@ -14,7 +14,7 @@
     "metaTitle": "LinkTrack: private promo links for unreleased tracks",
     "metaDescription": "Send unreleased tracks privately to DJs, producers and labels. Everyone gets a link of their own, and you see who really listened.",
     "title": "Send unreleased tracks. See who really listened.",
-    "tagline": "LinkTrack gives every DJ, producer and label you pick a private link of their own. You see who pressed play, how far they got and what they thought.",
+    "tagline": "LinkTrack gives every DJ, producer and label you pick a private link of their own. You see who listened, how far they got and what they thought.",
     "signIn": "Sign in",
     "signUp": "Create account",
     "video": {
@@ -52,7 +52,7 @@
             "points": [
               "Look at who plays tracks like yours: set lists, radio shows, charts and the labels behind them.",
               "A short list of people who fit your sound beats a long list of strangers.",
-              "Use the address they give for promos. If they ask for another way, such as a form or a Trackstack inbox, use that."
+              "Write only to people you know, or to an address they share for promos. If they ask for another way, such as a form or a Trackstack inbox, use that."
             ]
           },
           "second": {
@@ -92,16 +92,16 @@
       },
       "listened": {
         "title": "How to see who listened to your track",
-        "teaser": "Why one shared link can’t tell you, and what can.",
-        "metaDescription": "One link for everybody can’t tell you who pressed play. How private links per person show who listened and how far they got, and what no tool can see.",
-        "short": "Give every person their own private link. When a link belongs to one person, so do its plays. One link shared with everybody can show you a total at best.",
+        "teaser": "Why one shared link rarely tells you, and what does.",
+        "metaDescription": "One link for everybody rarely tells you who listened. How a private link per person shows who listened and how far they got, and what no tool can see.",
+        "short": "Give every person their own private link. Then you know whose link each play came from. One link shared with everybody usually shows you only a total.",
         "parts": {
           "first": {
-            "heading": "What one shared link can’t tell you",
+            "heading": "What one shared link usually can’t tell you",
             "points": [
               "With one link for everyone, ten plays can be ten people, or one person ten times.",
               "“Seen” on a message means they opened the message. It says nothing about the music.",
-              "Email open counts are not plays either. Some mail apps load everything by themselves, before anyone reads it."
+              "Email open counts are not plays either. Some mail apps load the pictures in an email by themselves, before anyone reads it."
             ]
           },
           "second": {
@@ -118,13 +118,13 @@
             "points": [
               "A click is not a play. LinkTrack counts a play only after more than 5 seconds of listening.",
               "Links get forwarded. A play on someone’s link is usually theirs, but it can be a friend’s.",
-              "Nobody can see what happens to a file after a download, on a USB stick or in a club."
+              "Once someone has downloaded the file, nobody can see where it goes or where it is played."
             ]
           },
           "fourth": {
             "heading": "Be open about it",
             "points": [
-              "Tell people that the page records listening. Every LinkTrack page has a short notice that says what it records.",
+              "Tell people that the page records listening. Every LinkTrack listening page has a short notice that says so.",
               "Don’t chase someone because they stopped after a minute. Use it to choose who to write to next time."
             ]
           },
@@ -134,6 +134,7 @@
               "Each person gets a listening page of their own, behind a link that is impossible to guess.",
               "You see who opened it, who listened, how much of the track they heard and who listened to the end.",
               "Feedback, downloads and replies are there too, for each person.",
+              "If someone opens your track on SoundCloud instead, LinkTrack sees that they went there, but not whether they played it.",
               "Once three people have listened, a heat map shows which parts they heard and which they played again."
             ]
           }
@@ -143,13 +144,13 @@
         "title": "How to find out who leaked your track",
         "teaser": "What a hidden mark can show, and what it can’t prove.",
         "metaDescription": "What to do first when an unreleased track leaks, how a hidden mark in each download shows whose copy got out, and what it can’t prove.",
-        "short": "You can find out whose copy leaked if every download carried its own hidden mark. Without one, two copies of the same file are identical, and you can only guess.",
+        "short": "You can usually find out whose copy leaked, but only if each person’s download had its own hidden mark. Without marks, every copy of the file is the same, and you can only guess.",
         "parts": {
           "first": {
             "heading": "If your track has leaked",
             "points": [
               "Save a copy of the leaked file, and write down where you found it.",
-              "Turn off the private links that are still open, so that no more copies go out.",
+              "Turn off the private links that are still open, so that nobody else can download from them.",
               "Ask the site to take it down. Most big sites have a copyright form for this.",
               "Don’t accuse anyone yet. Links and files get forwarded."
             ]
@@ -159,7 +160,7 @@
             "points": [
               "Before a download, the file gets a tiny change that you can’t hear, different for each person.",
               "When a copy turns up somewhere, a program reads the mark and names the copy it came from.",
-              "The mark usually survives being saved as another MP3 or cut down to part of the track. Heavy editing can remove it."
+              "The mark usually survives being saved as another MP3, and often a cut to half the track. A short clip or heavy editing can lose it."
             ]
           },
           "third": {
