@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentDashboard, seedSoundCloudPress } from "./support/sent";
+import { disclosure } from "./support/disclosure";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -41,8 +42,18 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await expect(ines.getByText("Opened the link")).toBeVisible();
   await expect(ines.getByText("Downloads")).toHaveCount(0);
   await mara.getByRole("link", { name: "Mara Example" }).click();
-  await expect(page.getByRole("heading", { name: "Contact timeline" })).toBeVisible();
-  await expect(page.getByText("Opened the private link")).toBeVisible();
+  // What happened last is readable at once; every step is behind Activity,
+  // which opens and closes from the keyboard.
+  const history = page.getByRole("region", { name: "History" });
+  await expect(history.getByText("Latest from them")).toBeVisible();
+  const opened = history.getByRole("listitem").getByText("Opened the private link");
+  await expect(opened).toBeHidden();
+  const activity = disclosure(page, "Activity").locator("summary");
+  await activity.focus();
+  await page.keyboard.press("Enter");
+  await expect(opened).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(opened).toBeHidden();
   await page.goto("/sent");
 
   await page.getByLabel("Result").selectOption("not_opened");

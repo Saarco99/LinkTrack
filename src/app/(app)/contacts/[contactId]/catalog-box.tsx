@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { Disclosure } from "@/components/disclosure";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,9 +67,8 @@ export function CatalogBox({
     });
 
   return (
-    <Section>
+    <Section note={status.open ? t("open") : status.closedText}>
       <div className="flex flex-col gap-1 text-sm">
-        <p>{status.open ? t("open") : status.closedText}</p>
         {endedOn ? <p className="text-muted-foreground">{endedOn}</p> : null}
         <p className="text-muted-foreground">
           {status.inEmails ? t("inEmails") : t("notInEmails")}
@@ -120,14 +120,11 @@ export function CatalogBox({
   );
 }
 
-function Section({ children }: { children: React.ReactNode }) {
+function Section({ note, children }: { note?: string | null; children: React.ReactNode }) {
   const t = useTranslations("contacts.catalog");
   return (
-    <section aria-labelledby="contact-catalog-heading" className="flex flex-col gap-3">
-      <h2 id="contact-catalog-heading" className="font-pixel text-xl">
-        {t("heading")}
-      </h2>
-      <div className="flex flex-col gap-4 pixel-box border bg-card p-4">{children}</div>
-    </section>
+    <Disclosure heading={<h2 className="font-pixel text-xl">{t("heading")}</h2>} note={note}>
+      <div className="flex flex-col gap-4">{children}</div>
+    </Disclosure>
   );
 }

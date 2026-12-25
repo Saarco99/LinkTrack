@@ -1,13 +1,15 @@
 import "server-only";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, or } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { campaignRecipient, feedback, listenLink } from "@/server/db/schema";
+import { campaignRecipient, feedback, listenLink, message } from "@/server/db/schema";
 import { warmthOf, type LinkActivity, type Warmth } from "@/server/domain/contacts/warmth";
 
 /**
- * How warm each contact is, from the listening links they were sent. Only
- * delivered links count (a token is issued when the message goes out), and
- * contacts who never got one are left out of the map.
+ * How warm each contact is, from the listening links they were sent, and
+ * contacts who never got one are left out of the map. The token alone does not
+ * show that a link went out: it exists from the moment an email is tried or a
+ * message is copied. So the message has to be sent, or the link opened, which
+ * covers a message the artist sent by hand and never marked as sent.
  */
 export async function contactWarmth(
   workspaceId: string,
@@ -43,6 +45,21 @@ export async function contactWarmth(
       and(
         eq(listenLink.workspaceId, workspaceId),
         isNotNull(listenLink.tokenIssuedAt),
+        or(
+          isNotNull(listenLink.firstViewedAt),
+          exists(
+            db()
+              .select({ id: message.id })
+              .from(message)
+              .where(
+                and(
+                  eq(message.workspaceId, listenLink.workspaceId),
+                  eq(message.campaignRecipientId, listenLink.campaignRecipientId),
+                  eq(message.state, "sent"),
+                ),
+              ),
+          ),
+        ),
         isNotNull(campaignRecipient.contactId),
         contactIds === undefined
           ? undefined

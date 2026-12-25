@@ -7,6 +7,7 @@ import { seedHeatMap, seedWaveform } from "./support/heat-map";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { GUIDE_LIMITS, shotOf, type Shot } from "./support/guide-pictures";
+import { openDisclosure } from "./support/disclosure";
 
 /*
  * Makes the pictures in the guide (src/components/guide/pictures) from the real
@@ -162,7 +163,8 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await page.getByRole("link", { name: "Mara Quell" }).first().click();
   await expect(page.getByText("This is a made-up person")).toBeVisible();
   await hideSampleNotice(page);
-  await shot("replies", page.getByRole("heading", { name: /timeline/i }).first(), {
+  await openDisclosure(page, "Activity");
+  await shot("replies", page.getByRole("heading", { name: "History" }).first(), {
     height: 460,
   });
   await visit(page, "/campaigns", true);

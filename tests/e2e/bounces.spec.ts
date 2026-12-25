@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedBouncedCampaign } from "./support/bounces";
+import { openDisclosure } from "./support/disclosure";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -27,7 +28,16 @@ test("a bounced email shows on Sent, the campaign and the contact, in plain word
 
   await bounced.getByRole("link", { name: "Change the address" }).click();
   await expect(page.getByText(/came back on .* because this address does not exist/)).toBeVisible();
-  await expect(page.getByText("Email came back: Address does not exist")).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "History" })
+      .getByText("Email came back: Address does not exist")
+      .first(),
+  ).toBeVisible();
+  // The form the link promises is open; the list of what happened opens on a press.
+  await expect(page.getByLabel("Email", { exact: true })).toBeInViewport();
+  const activity = await openDisclosure(page, "Activity");
+  await expect(activity.getByText("Email came back: Address does not exist")).toBeVisible();
 
   // Only the email that came back is marked.
   await page.goto("/sent");

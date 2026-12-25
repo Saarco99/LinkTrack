@@ -7,6 +7,7 @@ import { E2E_MAIL_BASE_URL, E2E_MAIL_DATABASE_URL } from "./config";
 import { setPlatformAccess } from "./support/admin";
 import { seedListenLinkForTrack } from "./support/listening";
 import { signInAsNewMember } from "./support/member";
+import { openDisclosure } from "./support/disclosure";
 
 // Runs against the second instance, where plans are on. Fictional data only.
 
@@ -192,7 +193,7 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   // The artist copies the person's own link from their contact page.
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(`/contacts/${contactId}`);
-  const box = page.getByRole("region", { name: "Catalog" });
+  const box = await openDisclosure(page, "Catalog");
   await expect(box.getByText("Their catalog page is open.")).toBeVisible();
   await box.getByRole("button", { name: "Copy link" }).click();
   await expect(box.getByText("Link copied.")).toBeVisible();
@@ -289,9 +290,11 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   // Each track by itself: one listener and one play.
   await expect(page.getByText(/^1 listener · 1 play · /)).toHaveCount(2);
   await page.goto(`/contacts/${contactId}`);
-  await expect(page.getByText("Opened your catalog")).toBeVisible();
-  await page
-    .getByRole("region", { name: "Catalog" })
+  const activity = await openDisclosure(page, "Activity");
+  await expect(activity.getByText("Opened your catalog")).toBeVisible();
+  await (
+    await openDisclosure(page, "Catalog")
+  )
     .getByRole("button", { name: "Turn off for this person" })
     .click();
   await expect(page.getByText("Their catalog page is turned off.")).toBeVisible();
@@ -651,6 +654,7 @@ test("someone can still opt out on their catalog page after the artist deleted t
   await expect(recipient.page.getByText("you can still opt out here")).toBeVisible();
 
   await page.goto(`/contacts/${contactId}`);
+  await openDisclosure(page, "Delete contact");
   await page.getByLabel("Yes, permanently delete Avery Example").check();
   await page.getByRole("button", { name: "Delete contact" }).click();
   await expect(page).toHaveURL(/\/contacts\?erased=1$/);

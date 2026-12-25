@@ -7,7 +7,7 @@ import {
   newIdentifiers,
 } from "@tests/integration/opt-out-fixtures";
 import { db } from "@/server/db/client";
-import { campaignRecipient, feedback, listenLink } from "@/server/db/schema";
+import { campaignRecipient, feedback, listenLink, message } from "@/server/db/schema";
 import { contactWarmth } from "./contact-warmth";
 
 // Fictional data only (CLAUDE.md §9).
@@ -70,6 +70,29 @@ describe("contactWarmth", () => {
       score: 100,
       warm: true,
       sent: 1,
+    });
+  });
+
+  it("counts a link only when its message went out, or the person opened it", async () => {
+    const workspaceId = await createWorkspace();
+    const contactId = await createContactWith(workspaceId, newIdentifiers());
+    // The link exists from the moment an email is tried or a message is copied.
+    const recipients: string[] = [];
+    for (const state of ["failed", "awaiting_manual"] as const) {
+      const { recipientId } = await createDeliveredRecipient(workspaceId, contactId);
+      await db()
+        .update(message)
+        .set({ state, sentAt: null })
+        .where(eq(message.campaignRecipientId, recipientId));
+      recipients.push(recipientId);
+    }
+    expect((await contactWarmth(workspaceId)).has(contactId)).toBe(false);
+
+    // Copied, sent, never marked as sent: opening it shows that it arrived.
+    await listened(recipients[1] ?? "", { opened: true });
+    expect((await contactWarmth(workspaceId)).get(contactId)).toMatchObject({
+      sent: 1,
+      opened: 1,
     });
   });
 
