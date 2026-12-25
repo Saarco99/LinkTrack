@@ -19,6 +19,7 @@ describe("normalizeWhatsAppNumber", () => {
     "+4407700900123",
     "0044 7700 900123",
     "+44-7700-900.123",
+    "+44 7700 900123.",
     "(+44) 7700 900123",
     "(0044) 7700 900123",
     "(+44 7700) 900123",
@@ -86,6 +87,14 @@ describe("normalizeWhatsAppNumber", () => {
     expect(read("0316 12345678", "AT")).toBe("+4331612345678");
   });
 
+  it("does not turn a mistyped number from home into a foreign one", () => {
+    // One digit too many or too few, and each makes a full number elsewhere.
+    expect(read("(737) 952-92465", "US")).toBe("phone_needs_country");
+    expect(read("7912 345 6789", "GB")).toBe("phone_needs_country");
+    expect(read("612 345 6789", "ES")).toBe("phone_needs_country");
+    expect(read("431 23 456", "NO")).toBe("phone_needs_country");
+  });
+
   it("takes spaces and brackets as a sign of a number written for home", () => {
     expect(read("518-461-7460", "US")).toBe("+15184617460");
     expect(read("130 5432 0367", "CN")).toBe("+8613054320367");
@@ -107,6 +116,7 @@ describe("normalizeWhatsAppNumber", () => {
     expect(read("0011 65 9123 4567", "AU")).toBe("+6591234567");
     expect(read("0011 44 7400 123456", "AU")).toBe("+447400123456");
     expect(read("001 65 9123 4567", "HK")).toBe("+6591234567");
+    expect(read("0055 51 97209-7281", "BR")).toBe("+5551972097281");
     expect(read("001 212 555 0123", "DE")).toBe("+12125550123");
     expect(read("(212) 555-0123", "US")).toBe("+12125550123");
     expect(read("1 212 555 0123", "US")).toBe("+12125550123");

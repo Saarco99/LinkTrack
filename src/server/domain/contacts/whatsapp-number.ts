@@ -52,6 +52,7 @@ export function normalizeWhatsAppNumber(
   text = (linked ?? text)
     .replace(/^tel:/i, "")
     .replace(ARABIC_DIGITS, (digit) => String(digit.charCodeAt(0) & 15))
+    .replace(/[\s.]+$/, "")
     .trim();
   if (!NUMBER_TEXT.test(text)) return { ok: false, error: "invalid_phone" };
   // "(+44) 7700 …" and "(0044 7700) …": the brackets say nothing here.
@@ -74,14 +75,16 @@ export function normalizeWhatsAppNumber(
   return storedWhatsAppNumber(only);
 }
 
-/** Every sensible reading of the text; null when only the country could give one. */
+/** Every sensible reading of the text; null when the country code has to come first. */
 function readings(text: string, home: CountryCode | undefined): PhoneNumber[] | null {
   const digits = text.replace(/\D/g, "");
   if (text.startsWith("+")) return numbers(parse(`+${digits}`));
+  const homeCode = home && getCountryCallingCode(home);
   if (/^\(?0/.test(text)) {
     // "00" is how most of the world dials "+", and the library knows the others,
     // such as Australia's 0011. "001" is both: "+1", or Hong Kong's "+".
     const abroad = /^00(?!11)/.test(digits) ? parse(`+${digits.slice(2)}`) : undefined;
+    if (abroad?.countryCallingCode === homeCode && abroad?.isValid()) return [abroad];
     const local = home && parse(text, home);
     return abroad || home ? numbers(abroad, local) : null;
   }
@@ -90,11 +93,13 @@ function readings(text: string, home: CountryCode | undefined): PhoneNumber[] | 
   const full = parse(`+${digits}`);
   if (!full?.isPossible()) return numbers(local);
   // Its own country's code in front: a full number, not a landline after one more code.
-  if (full.countryCallingCode === getCountryCallingCode(home)) {
+  if (full.countryCallingCode === homeCode) {
     return full.isValid() && !(local && isMobile(local)) ? [full] : numbers(full, local);
   }
-  if (!local || !isMobile(local)) return numbers(full, local?.isValid() ? local : undefined);
-  return isWrittenForHome(text, full, local) ? [local] : [full, local];
+  // Another country's number is never stored without its "+": one digit too many
+  // in a number from home can make one.
+  if (local && isMobile(local) && isWrittenForHome(text, full, local)) return [local];
+  return local?.isValid() && !full.isValid() ? [local] : null;
 }
 
 /** Spaces and brackets show it: "518-461-7460" starts with an area code, not with Peru's 51. */
