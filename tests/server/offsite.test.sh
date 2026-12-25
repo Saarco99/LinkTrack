@@ -43,8 +43,8 @@ cat >"$bin/docker" <<'SH'
 echo "docker $*" >>"$FAKE_CALLS"
 case "$*" in
   *pg_dump*) echo "FAKE-DUMP contact ada@example.com" ;;
-  *"tar -C /data --exclude"*) echo "FAKE-UPLOADS" ;;
-  *pg_restore* | *"run --rm -i"*) cat >/dev/null ;;
+  "volume inspect"*) echo "$FAKE_VOLUME" ;;
+  *pg_restore*) cat >/dev/null ;;
 esac
 SH
 # One fake for both: gcloud gets "storage" first, gsutil gets "-q".
@@ -85,11 +85,14 @@ chmod +x "$bin"/*
 # gsutil on this machine (GitHub's runners have both) never takes part.
 sys="$tmp/sys"
 mkdir -p "$sys"
-for tool in awk basename bash cat chmod cp date df dirname du env find gpg gpgconf grep \
-  install mkdir mktemp mv rm sed sort tail tar tr wc; do
-  ln -s "$(command -v "$tool")" "$sys/$tool"
+for tool in true awk basename bash cat chmod comm cp cut date df dirname du env find flock gpg gpgconf grep gzip \
+  install mkdir mktemp mv rm sed sort stat tail tar tr wc; do
+  ln -s "$(type -P "$tool")" "$sys/$tool"
 done
-export PATH="$bin:$sys" FAKE_CALLS="$tmp/calls" FAKE_BUCKET="$bucket_dir"
+export PATH="$bin:$sys" FAKE_CALLS="$tmp/calls" FAKE_BUCKET="$bucket_dir" FAKE_VOLUME="$tmp/volume"
+mkdir "$FAKE_VOLUME"
+echo FAKE-UPLOADS >"$FAKE_VOLUME/track.mp3"
+chmod 640 "$FAKE_VOLUME/track.mp3"
 
 # A copy of the scripts in a fake checkout, with its own .env.
 repo="$tmp/repo"
@@ -110,7 +113,8 @@ run_backup() {
   rm -f "$STATUS_DIR/last-backup"
   status=0
   "$repo/scripts/server/backup.sh" >"$tmp/out" 2>&1 || status=$?
-  newest="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' -printf '%f\n' | sort | tail -1)"
+  # The folder the last lines name; a backup that failed earlier made none.
+  newest="$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z' "$tmp/out" | tail -1 || true)"
 }
 
 no_temp_left() { [ -z "$(find "$BACKUP_DIR" -maxdepth 1 -name '.offsite.*')" ]; }
@@ -149,7 +153,7 @@ mkdir "$tmp/opened"
 GNUPGHOME="$tmp/gnupg" gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
   --decrypt "$uploaded" 3<<<"$passphrase" | tar -C "$tmp/opened" -xf -
 check "the passphrase opens the copy" grep -q FAKE-DUMP "$tmp/opened/database.dump"
-check "the copy holds the uploads" grep -q FAKE-UPLOADS "$tmp/opened/uploads.tar.gz"
+check "the copy holds the uploads" grep -q FAKE-UPLOADS "$tmp/opened/uploads/track.mp3"
 check "the copy holds the .env" grep -q ENCRYPTION_KEY=server-key "$tmp/opened/env.backup"
 
 # --- gsutil when gcloud is missing ---------------------------------------------
@@ -193,8 +197,12 @@ check "a file outside the backups is kept" [ -f "$bucket_dir/notes.txt" ]
 check "the new copy is kept" [ -f "$bucket_dir/linktrack-backup-$newest.tar.gpg" ]
 
 # --- Restore from a copy in the bucket ----------------------------------------
-cloud_stamp="$newest"
-rm -rf "${BACKUP_DIR:?}/$cloud_stamp"
+# From yesterday: a copy from this very minute has to wait.
+cloud_stamp="$(stamp_days_ago 1)"
+mv "$bucket_dir/linktrack-backup-$newest.tar.gpg" "$bucket_dir/linktrack-backup-$cloud_stamp.tar.gpg"
+time_before="$(stat -c %y "$FAKE_VOLUME/track.mp3")"
+echo "added later" >"$FAKE_VOLUME/later.mp3"
+rm -rf "${BACKUP_DIR:?}/$newest"
 status=0
 "$repo/scripts/server/restore.sh" --cloud >"$tmp/out" 2>&1 || status=$?
 check "restore lists the copies without an error" exit_is 0
@@ -216,9 +224,30 @@ printf 'yes\nRESTORE\n' | "$repo/scripts/server/restore.sh" --cloud "$cloud_stam
 check "a restore from the bucket succeeds" exit_is 0
 check "the copy is unpacked next to the local backups" grep -q FAKE-DUMP "$BACKUP_DIR/$cloud_stamp-cloud/database.dump"
 check "restore puts the database back" grep -q pg_restore "$FAKE_CALLS"
+check "restore puts the uploads back" grep -q FAKE-UPLOADS "$FAKE_VOLUME/track.mp3"
+check "restore keeps each upload's permissions" [ "$(stat -c %a "$FAKE_VOLUME/track.mp3")" = 640 ]
+check "restore keeps each upload's exact time, so the next backup shares it" [ "$(stat -c %y "$FAKE_VOLUME/track.mp3")" = "$time_before" ]
+check "restore removes what the copy did not have" [ ! -e "$FAKE_VOLUME/later.mp3" ]
 check "restore puts the backup's key in .env" grep -qx ENCRYPTION_KEY=server-key "$repo/.env"
 check "restore keeps the old .env" grep -qx ENCRYPTION_KEY=new-server-key "$repo/.env.before-restore"
 check "restore keeps the other settings" grep -qx BACKUP_GCS_BUCKET=bucket "$repo/.env"
 check "no temporary files are left after a restore" no_temp_left
+
+# A copy made before uploads were saved as files.
+write_env "BACKUP_GCS_BUCKET=bucket" "BACKUP_GCS_PASSPHRASE=$passphrase"
+older="$(stamp_days_ago 5)"
+mkdir "$tmp/older"
+echo FAKE-DUMP >"$tmp/older/database.dump"
+cp "$repo/.env" "$tmp/older/env.backup"
+tar -C "$FAKE_VOLUME" -czf "$tmp/older/uploads.tar.gz" .
+tar -C "$tmp/older" -cf - database.dump uploads.tar.gz env.backup |
+  GNUPGHOME="$tmp/gnupg" gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+    --symmetric --output "$bucket_dir/linktrack-backup-$older.tar.gpg" 3<<<"$passphrase"
+echo "added later" >"$FAKE_VOLUME/later.mp3"
+status=0
+echo RESTORE | "$repo/scripts/server/restore.sh" --cloud "$older" >"$tmp/out" 2>&1 || status=$?
+check "a copy in the old format restores" exit_is 0
+check "with its uploads" grep -q FAKE-UPLOADS "$FAKE_VOLUME/track.mp3"
+check "and nothing else" [ ! -e "$FAKE_VOLUME/later.mp3" ]
 
 echo "All $passed off-site backup checks passed."
