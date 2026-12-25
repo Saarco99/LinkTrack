@@ -487,9 +487,7 @@ command from the email. If that does not help:
   shows the biggest logs; on Google Cloud see
   [Google's monitoring agent](#googles-monitoring-agent). The alert comes at 90%,
   so the last tenth of the disk is left for new uploads and the next backup.
-  With [off-site backups](#off-site-backups-google-cloud) on, each night's
-  encrypted copy also needs room for all uploads for a few minutes: when they
-  are bigger than a tenth of the disk, grow the disk.
+  When your uploads grow by more than that between two looks, grow the disk.
 - **Emails are not going out**, or **the website does not answer:** look at the
   logs, see [When something is wrong](#when-something-is-wrong).
 
@@ -766,6 +764,11 @@ the VM does not lose your data. The copy is **encrypted on the server** with a
 passphrase only you have, so Google, or anyone who gets into the bucket, cannot
 read it. Copies are kept 30 days (`BACKUP_GCS_KEEP_DAYS`), then removed.
 
+Each uploaded file is sent once and shared by all copies, so a normal night
+sends only the database and new uploads, and the bucket grows with your music,
+not with the number of copies. A file that was deleted in LinkTrack goes from
+the bucket once no kept copy needs it.
+
 The backup scripts copy only to Google Cloud Storage, and the steps below
 assume the server is a Google Cloud VM, which comes with the `gcloud` tool and
 its permission to use the bucket. On another provider, copy
@@ -838,7 +841,9 @@ sudo grep '^BACKUP_GCS_PASSPHRASE=' .env
 
 The last line shows the passphrase: **save it in your password manager now.**
 The `sed` line removes earlier `BACKUP_GCS_` lines, so the steps can be run
-again. Never change the passphrase later: copies made before would need the old one.
+again. But they also make a new passphrase, so leave them out once it works.
+After a change of passphrase the next backup sends every file again, and the
+copies made before open only with the old one: keep both until those are gone.
 
 **6. Try it:**
 
@@ -847,9 +852,19 @@ sudo ./scripts/server/backup.sh
 ```
 
 Near the end it says `Uploaded gs://… (… bytes, encrypted)`. In the console,
-**Cloud Storage → Buckets → your bucket** now shows a file
-`linktrack-backup-<date>.tar.gpg`. From now on every nightly backup does the
-same. If you set `BACKUP_GCS_BUCKET` with an older LinkTrack, the bucket also
+**Cloud Storage → Buckets → your bucket** now shows:
+
+- `linktrack-backup-<date>.v2.tar.gpg`: the database and settings of that night,
+  and `linktrack-backup-<date>.files`, the list of files it needs;
+- `linktrack-file-….gpg`: the uploads, one object each;
+- `linktrack-key-….gpg` and `linktrack-READ-ME.txt`: small notes for the
+  scripts and for you.
+
+From now on every nightly backup does the same. **Never delete a
+`linktrack-file-` object by hand**: every copy may need it. Copies made by
+LinkTrack 1.5 or older are called `linktrack-backup-<date>.tar.gpg` and hold
+their uploads themselves. They can still be restored and go after 30 days, like
+the others. If you set `BACKUP_GCS_BUCKET` with an older LinkTrack, the bucket also
 has folders named by date: those copies are **not encrypted** and are not
 removed by themselves, so delete them there.
 
@@ -865,7 +880,12 @@ sudo ./scripts/server/restore.sh --cloud                   # list the copies
 sudo ./scripts/server/restore.sh --cloud 2026-12-17T0330Z  # download, decrypt, put back
 ```
 
-It asks you to type RESTORE, like a normal restore.
+It asks you to type RESTORE, like a normal restore. When the bucket no longer
+has a file the copy needs, or it is damaged, it names that file first and restores
+the rest. When the disk is full, it stops before it replaces anything. A restore never removes anything from the bucket, and neither does a
+backup of a server without uploads. The downloaded copy stays in
+`/var/backups/linktrack/<date>-cloud` for a few days, so a restore needs room
+for the uploads twice, or three times when the server still has them.
 
 **The VM is gone?** Make a new one ([Create the VM](#create-the-vm), then
 [section 2](#2-a-linux-server) from step 2), then steps 3 and 4 above

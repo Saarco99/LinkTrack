@@ -84,6 +84,7 @@ db_user="${db_user:-linktrack}"
 db_name="${db_name:-linktrack}"
 
 say "Taking a safety backup of the current state first"
+# Which removes nothing, here or in Google Cloud.
 RESTORING="$name" backup_now
 
 stopped() {

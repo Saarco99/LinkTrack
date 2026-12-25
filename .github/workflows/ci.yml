@@ -180,6 +180,7 @@ jobs:
       - run: sudo bash tests/server/backup.test.sh
       - run: bash tests/server/disk.test.sh
       - run: bash tests/server/offsite.test.sh
+      - run: sudo CLOCK_MOVES=yes bash tests/server/offsite.test.sh
       - run: bash tests/server/public-ip.test.sh
 
   audit:
