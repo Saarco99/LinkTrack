@@ -41,8 +41,6 @@ test("a track heard to its very end is saved in full, with its length", async ({
     await play.click();
     await expect(visitor.getByRole("button", { name: /^Pause Whole Echo/ })).toBeVisible();
     await expect(play).toBeVisible({ timeout: 15_000 });
-    // Leaving sends what is left to report.
-    await visitor.goto("about:blank");
 
     const saved = async () => {
       const { rows } = await pool.query<{
@@ -61,7 +59,11 @@ test("a track heard to its very end is saved in full, with its length", async ({
       );
       return rows[0];
     };
-    await expect.poll(async () => (await saved())?.heard).toEqual([[0, 7063, 1]]);
+    // The page reports every 10 seconds. Leaving would send it at once, but
+    // the headless browser then gives its own name, which counts as a bot.
+    await expect
+      .poll(async () => (await saved())?.heard, { timeout: 20_000 })
+      .toEqual([[0, 7063, 1]]);
     const visit = await saved();
     expect(visit?.completed).toBe(true);
     expect(visit?.lengthMs).toBe(visit?.fileMs);
