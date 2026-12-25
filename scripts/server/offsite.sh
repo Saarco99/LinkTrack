@@ -10,9 +10,11 @@
 #                                          name open with this passphrase
 #   linktrack-file-<key>-<folder>-<id>-<size>-<time>-<owner>.gpg
 #                                          one upload, sent once and shared by
-#                                          every copy that needs it. The random
-#                                          id does not say which artist it is
-#                                          from; the owner is the app's user on
+#                                          every copy that needs it. The folder
+#                                          is the start of the workspace's random
+#                                          id: files of one artist can be told
+#                                          to belong together, not whose they
+#                                          are. The owner is the app's user on
 #                                          the server, with the permissions.
 #   linktrack-READ-ME.txt                  what this is, not secret
 #   linktrack-backup-<date>.v2.tar.gpg     one copy: the database, the .env and

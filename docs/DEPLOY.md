@@ -856,7 +856,9 @@ Near the end it says `Uploaded gs://… (… bytes, encrypted)`. In the console,
 
 - `linktrack-backup-<date>.v2.tar.gpg`: the database and settings of that night,
   and `linktrack-backup-<date>.files`, the list of files it needs;
-- `linktrack-file-….gpg`: the uploads, one object each;
+- `linktrack-file-….gpg`: the uploads, one object each. The names hold random
+  ids, sizes and dates: they show which files belong to the same account, not
+  whose account it is;
 - `linktrack-key-….gpg` and `linktrack-READ-ME.txt`: small notes for the
   scripts and for you.
 
