@@ -42,7 +42,7 @@ test("a track heard to its very end is saved in full, with its length", async ({
     await expect(visitor.getByRole("button", { name: /^Pause Whole Echo/ })).toBeVisible();
     await expect(play).toBeVisible({ timeout: 15_000 });
     // Leaving sends what is left to report.
-    await visitor.close();
+    await visitor.goto("about:blank");
 
     const saved = async () => {
       const { rows } = await pool.query<{
