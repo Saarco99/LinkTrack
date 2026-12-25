@@ -167,3 +167,10 @@ export function checkAssetPurpose(
   }
   return { ok: true };
 }
+
+/** Whether a saved link opens an AIFF file, which only some browsers play. */
+export function isAiffLink(asset: { kind: TrackAssetKind; display: string }): boolean {
+  if (asset.kind !== "dropbox") return false;
+  const extension = extensionOf(asset.display);
+  return extension === "aif" || extension === "aiff";
+}

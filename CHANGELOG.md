@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **A warning when a Dropbox link is an AIFF.** Browsers like Chrome and Firefox do not play AIFF files, so many people would open your page and hear nothing. The track page now says so under the link they would hear, with what to do: upload the file to LinkTrack, or link to a WAV or MP3.
+
 ### Changed
 
 - **Backups take far less space on the server.** Every backup packed all uploaded audio and artwork again, so the server kept about five copies of each file. The backups now share each file, and only new ones are copied. Every date's folder is still complete by itself, and older backups can still be restored. Putting back an old backup no longer fails because the safety backup made just before had removed or replaced it. The first backup after updating copies every upload once, so it needs that much free space.

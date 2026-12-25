@@ -52,6 +52,17 @@ test("an artist adds a track and a private Dropbox link", async ({ page }) => {
   // The rlkey is as sensitive as the audio: it must never reach the browser.
   expect(await page.content()).not.toContain("e2e-secret-rlkey");
 
+  // An AIFF link gets a warning, but only while it is the one people hear.
+  const aiffNote = page.getByText("Many people cannot hear this link.", { exact: false });
+  await page.getByLabel("Link", { exact: true }).fill(DROPBOX_LINK.replace(".wav", ".aiff"));
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(page.getByText("dropbox.com/…/night-drive.aiff")).toBeVisible();
+  await expect(aiffNote).toHaveCount(0);
+  await page.getByRole("button", { name: "Play dropbox.com/…/night-drive.aiff" }).click();
+  await expect(aiffNote).toBeVisible();
+  await page.getByRole("button", { name: "Remove dropbox.com/…/night-drive.aiff" }).click();
+  await expect(aiffNote).toHaveCount(0);
+
   await page.getByRole("link", { name: "All tracks" }).click();
   const card = page.getByRole("listitem").filter({ hasText: "Night Drive" });
   await expect(card).toContainText("Extended Mix");

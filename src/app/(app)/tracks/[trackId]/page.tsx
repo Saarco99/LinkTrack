@@ -12,6 +12,8 @@ import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { TrackSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
+import { playbackOf } from "@/server/domain/stream-copy";
+import { isAiffLink } from "@/server/domain/track-assets";
 import { formatDuration } from "@/server/domain/tracks";
 import { listPresets } from "@/server/repositories/campaign-presets";
 import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
@@ -250,7 +252,11 @@ async function TrackDetail({
           </h2>
           <p className="text-sm text-muted-foreground">{t("assets.description")}</p>
         </div>
-        <AssetList assets={assets} />
+        <AssetList
+          assets={assets}
+          // A file uploaded here is played instead of the link once it can be.
+          linkIsHeard={audio === null || playbackOf(audio) !== "ready"}
+        />
         <AddAssetForm action={addTrackAssetAction.bind(null, track.id)} />
         <ul className="flex list-disc flex-col gap-1 ps-5 text-xs text-muted-foreground">
           <li>{t("assets.soundcloudNote")}</li>
@@ -333,7 +339,13 @@ async function SampleTrack({ track }: { track: TrackDetails }) {
   );
 }
 
-async function AssetList({ assets }: { assets: TrackAssetView[] }) {
+async function AssetList({
+  assets,
+  linkIsHeard,
+}: {
+  assets: TrackAssetView[];
+  linkIsHeard: boolean;
+}) {
   const t = await getTranslations("tracks.assets");
   if (assets.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
   return (
@@ -368,6 +380,9 @@ async function AssetList({ assets }: { assets: TrackAssetView[] }) {
               {t("remove")}
             </Button>
           </form>
+          {linkIsHeard && asset.isPrimary && isAiffLink(asset) ? (
+            <p className="basis-full text-sm text-warning">{t("aiffNote")}</p>
+          ) : null}
         </li>
       ))}
     </ul>
