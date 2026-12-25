@@ -180,6 +180,12 @@ export const listenSession = pgTable(
      * listening heat map. Null until something played.
      */
     heard: jsonb().$type<(readonly [number, number, number])[]>(),
+    /**
+     * How long the sound was that `heard` is about. A track can be heard as
+     * its upload, its SoundCloud link or an earlier file. Null on visits from
+     * before this was kept.
+     */
+    heardLengthMs: integer(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -253,6 +259,8 @@ export const listenSessionTrack = pgTable(
     listenedMs: integer().notNull().default(0),
     /** As `listen_session.heard`, for this track. */
     heard: jsonb().$type<(readonly [number, number, number])[]>(),
+    /** As `listen_session.heard_length_ms`, for this track. */
+    heardLengthMs: integer(),
   },
   (table) => [
     primaryKey({

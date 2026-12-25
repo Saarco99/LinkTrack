@@ -33,6 +33,7 @@ describe("buildHeatMap", () => {
       kind: "not_enough",
       listeners: 2,
       needed: HEAT_MAP_MIN_LISTENERS,
+      leftOut: 0,
     });
   });
 
@@ -154,5 +155,55 @@ describe("buildHeatMap", () => {
     const map = ready(buildHeatMap({ durationMs: 2 * MINUTE, sessions }));
     expect(map.bins.at(-1)).toMatchObject({ listeners: 3 });
     expect(map.bins).toHaveLength(HEAT_MAP_MAX_BINS);
+  });
+
+  describe("visits that heard another version than the uploaded file", () => {
+    const FILE = 4 * MINUTE;
+    const heardIn = (personKey: string, lengthMs: number | null, endMs = MINUTE): HeardSession => ({
+      personKey,
+      runs: [[0, endMs, 1]],
+      lengthMs,
+    });
+    const file = ["a", "b", "c"].map((personKey) => heardIn(personKey, FILE));
+    const build = (extra: HeardSession[], fileLengthMs: number | null = FILE) =>
+      buildHeatMap({ durationMs: FILE, fileLengthMs, sessions: [...file, ...extra] });
+
+    it("leaves out a longer and a shorter edit, and says how many", () => {
+      const map = ready(build([heardIn("d", 6 * MINUTE), heardIn("e", 3 * MINUTE)]));
+      expect(map).toMatchObject({ listeners: 3, leftOut: 2 });
+      expect(map.bins[10]).toMatchObject({ listeners: 3 });
+    });
+
+    it("keeps the small differences between players and copies of one file", () => {
+      const map = ready(build([heardIn("d", FILE + 1500), heardIn("e", FILE - 1500)]));
+      expect(map).toMatchObject({ listeners: 5, leftOut: 0 });
+    });
+
+    it("keeps an older visit without a length, unless it heard past the file's end", () => {
+      const map = ready(build([heardIn("d", null), heardIn("e", null, 5 * MINUTE)]));
+      expect(map).toMatchObject({ listeners: 4, leftOut: 1 });
+    });
+
+    it("leaves nobody out by a length the artist typed", () => {
+      expect(ready(build([heardIn("d", 6 * MINUTE)], null))).toMatchObject({
+        listeners: 4,
+        leftOut: 0,
+      });
+    });
+
+    it("says so while there are too few listeners as well", () => {
+      expect(
+        buildHeatMap({
+          durationMs: FILE,
+          fileLengthMs: FILE,
+          sessions: [heardIn("a", FILE), heardIn("b", 6 * MINUTE)],
+        }),
+      ).toEqual({
+        kind: "not_enough",
+        listeners: 1,
+        needed: HEAT_MAP_MIN_LISTENERS,
+        leftOut: 1,
+      });
+    });
   });
 });

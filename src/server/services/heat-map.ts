@@ -30,5 +30,8 @@ export async function loadListeningHeatMap(
   // track's details otherwise.
   const durationMs =
     audio?.durationMs ?? (track.durationSeconds === null ? null : track.durationSeconds * 1000);
-  return { map: buildHeatMap({ durationMs, sessions }), peaks: audio?.peaks ?? null };
+  return {
+    map: buildHeatMap({ durationMs, fileLengthMs: audio?.durationMs ?? null, sessions }),
+    peaks: audio?.peaks ?? null,
+  };
 }

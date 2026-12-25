@@ -9,7 +9,7 @@ import {
 } from "@tests/integration/listening-fixtures";
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { listenSession } from "@/server/db/schema";
+import { listenSession, track, trackAudio } from "@/server/db/schema";
 import type { Beacon } from "@/server/domain/listening/beacon";
 import { loadListeningHeatMap } from "./heat-map";
 import { acceptBeacon } from "./listening";
@@ -37,12 +37,18 @@ async function listen(
   fixture: ListenFixture,
   runs: NonNullable<Beacon["heard"]>,
   headers?: Headers,
+  heardLengthMs?: number,
 ) {
   const { send } = visit(fixture);
   const listenedMs = runs.reduce((sum, [start, end, passes]) => sum + (end - start) * passes, 0);
   await send({ events: ["page_view"] }, headers ? { headers } : {});
   await send(
-    { events: ["play_start"], listenedMs, heard: runs },
+    {
+      events: ["play_start"],
+      listenedMs,
+      heard: runs,
+      ...(heardLengthMs ? { heardLengthMs } : {}),
+    },
     { secondsLater: listenedMs / SECOND + 2, ...(headers ? { headers } : {}) },
   );
 }
@@ -136,7 +142,7 @@ describe("loadListeningHeatMap", () => {
     await listen(second, [[0, 60_000, 1]]);
 
     const early = await loadListeningHeatMap(workspaceId, trackId, campaignId);
-    expect(early?.map).toEqual({ kind: "not_enough", listeners: 2, needed: 3 });
+    expect(early?.map).toEqual({ kind: "not_enough", listeners: 2, needed: 3, leftOut: 0 });
 
     // The same contact in another campaign of the track is still one person
     // on the track page; a new contact there is a third.
@@ -162,6 +168,34 @@ describe("loadListeningHeatMap", () => {
 
     const firstCampaign = await loadListeningHeatMap(workspaceId, trackId, campaignId);
     expect(firstCampaign?.map).toMatchObject({ kind: "not_enough", listeners: 2 });
+  });
+
+  it("leaves out visits that heard another edit than the uploaded file", async () => {
+    // No typed length: the page's own link may be longer than the file.
+    const first = await createListenFixture({ durationSeconds: null });
+    const { workspaceId, trackId, campaignId } = first;
+    const another = () => createListenFixture({ workspaceId, reuse: { trackId, campaignId } });
+    for (const fixture of [first, await another(), await another()]) {
+      await listen(fixture, [[0, 60_000, 1]], undefined, 240_000);
+    }
+    await listen(await another(), [[0, 60_000, 1]], undefined, 360_000);
+
+    // Without an upload there is no waveform to be wrong about.
+    await db().update(track).set({ durationSeconds: 240 }).where(eq(track.id, trackId));
+    const before = await loadListeningHeatMap(workspaceId, trackId);
+    expect(before?.map).toMatchObject({ kind: "ready", listeners: 4, leftOut: 0 });
+
+    await db().insert(trackAudio).values({
+      workspaceId,
+      trackId,
+      storageKey: crypto.randomUUID(),
+      originalName: "night-drive.wav",
+      contentType: "audio/wav",
+      sizeBytes: 1000,
+      durationMs: 240_000,
+    });
+    const after = await loadListeningHeatMap(workspaceId, trackId);
+    expect(after?.map).toMatchObject({ kind: "ready", listeners: 3, leftOut: 1 });
   });
 
   it("stays inside the workspace", async () => {

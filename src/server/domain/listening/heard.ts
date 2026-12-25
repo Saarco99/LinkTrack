@@ -34,7 +34,7 @@ export type HeardRun = readonly [startMs: number, endMs: number, passes: number]
  * Slack, as a share of the track, between the player's length and the
  * stored one, as for listen depth (depth.ts).
  */
-const LENGTH_TOLERANCE_RATIO = 0.02;
+export const LENGTH_TOLERANCE_RATIO = 0.02;
 
 /**
  * Turns per-slot pass counts into runs, at most MAX_HEARD_RUNS of them. The

@@ -31,7 +31,7 @@ import type { Transaction } from "./listen-links";
 
 export interface BeaconRecord {
   claim: ListenSessionClaim;
-  beacon: Pick<Beacon, "visible" | "events" | "listenedMs" | "heard" | "track">;
+  beacon: Pick<Beacon, "visible" | "events" | "listenedMs" | "heard" | "heardLengthMs" | "track">;
   uaClass: UaClass;
   ipHash: string | null;
   now: Date;
@@ -310,6 +310,9 @@ export async function recordBeacon(
       trackDurationMs,
       storedWeightMs: heardWeightMs(before?.heard ?? []),
     });
+    const heardValues = heard
+      ? { heard, heardLengthMs: record.beacon.heardLengthMs ?? null }
+      : undefined;
 
     if (plan.createSession) {
       await tx.insert(listenSession).values({
@@ -347,13 +350,13 @@ export async function recordBeacon(
       .set({
         listenedMs: otherListenedMs + plan.listenedMs,
         lastSeenAt: now,
-        ...(heard && link.releaseId === null ? { heard } : {}),
+        ...(link.releaseId === null ? heardValues : undefined),
       })
       .where(
         and(eq(listenSession.workspaceId, workspaceId), eq(listenSession.id, claim.sessionId)),
       );
     if (releaseTrackId !== null && (plan.listenedDeltaMs > 0 || heard)) {
-      const values = { listenedMs: plan.listenedMs, ...(heard ? { heard } : {}) };
+      const values = { listenedMs: plan.listenedMs, ...heardValues };
       await tx
         .insert(listenSessionTrack)
         .values({

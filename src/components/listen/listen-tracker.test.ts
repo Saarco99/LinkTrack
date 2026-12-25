@@ -41,6 +41,7 @@ describe("ListenTracker", () => {
       events: ["page_view", "play_start"],
       listenedMs: 6000,
       heard: [[0, 6000, 1]],
+      heardLengthMs: DURATION,
     });
     // Not confirmed (the request failed): the next batch carries them again.
     expect(tracker.takeBatch(true)?.events).toEqual(["page_view", "play_start"]);
@@ -79,6 +80,7 @@ describe("ListenTracker", () => {
       events: ["page_view", "play_start", "progress_25", "progress_50"],
       listenedMs: 110_000,
       heard: [[0, 110_000, 1]],
+      heardLengthMs: DURATION,
     });
   });
 
@@ -109,6 +111,7 @@ describe("ListenTracker", () => {
       events: ["page_view", "play_start"],
       listenedMs: 8000,
       heard: [[192_000, 200_000, 1]],
+      heardLengthMs: DURATION,
     });
   });
 
@@ -199,7 +202,9 @@ describe("ListenTracker", () => {
       const tracker = new ListenTracker("sid");
       tracker.pageVisible();
       tracker.play(0, 0);
-      expect(tracker.takeBatch(true)).not.toHaveProperty("heard");
+      const batch = tracker.takeBatch(true);
+      expect(batch).not.toHaveProperty("heard");
+      expect(batch).not.toHaveProperty("heardLengthMs");
     });
 
     it("marks nothing for a seek without play", () => {
@@ -345,6 +350,7 @@ describe("ReleaseTracker", () => {
         events: ["play_start", "progress_25"],
         listenedMs: 60_000,
         heard: [[0, 60_000, 1]],
+        heardLengthMs: DURATION,
         track: "a",
       },
       {
@@ -353,6 +359,7 @@ describe("ReleaseTracker", () => {
         events: ["play_start"],
         listenedMs: 10_000,
         heard: [[0, 10_000, 1]],
+        heardLengthMs: DURATION,
         track: "b",
       },
     ]);

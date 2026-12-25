@@ -35,6 +35,8 @@ export interface BeaconBatch {
   listenedMs: number;
   /** The parts heard so far in this visit, for the heat map. Left out until something played. */
   heard?: HeardRun[];
+  /** The length of the sound those parts are from; goes with `heard`. */
+  heardLengthMs?: number;
   /** On a release: the track that everything but the page view belongs to. */
   track?: string;
 }
@@ -147,7 +149,7 @@ export class ListenTracker {
       visible,
       events: [...this.#pending],
       listenedMs,
-      ...(heard.length > 0 ? { heard } : {}),
+      ...(heard.length > 0 ? { heard, heardLengthMs: Math.ceil(this.#durationMs) } : {}),
       ...(this.#track === undefined ? {} : { track: this.#track }),
     };
   }

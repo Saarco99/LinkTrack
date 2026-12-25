@@ -4461,6 +4461,7 @@
     "legendReplayed": "Replayed",
     "mostReplayed": "Most replayed: {from} to {to}, by {count, plural, one {# person} other {# people}}.",
     "noReplays": "Nobody has replayed a part yet.",
+    "leftOut": "{count, plural, one {# visit is not on this map, because it played a version of the track with another length.} other {# visits are not on this map, because they played a version of the track with another length.}}",
     "notEnough": "The heat map appears once {needed} people have listened. So far: {listeners}.",
     "noLength": "Upload the track's file, or add its length in the track's details, to see where people listened."
   },

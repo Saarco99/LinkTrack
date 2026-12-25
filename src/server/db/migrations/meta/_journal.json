@@ -428,6 +428,13 @@
       "when": 1798166032188,
       "tag": "0060_packed_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798170419102,
+      "tag": "0061_heat_map_versions",
+      "breakpoints": true
     }
   ]
 }
