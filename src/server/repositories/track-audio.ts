@@ -9,6 +9,7 @@ import {
   type Waveform,
 } from "@/server/domain/audio";
 import { fitsStorage } from "@/server/domain/storage-limit";
+import { packedKeyOf } from "@/server/storage/uploads";
 import { workspaceUploadBytes } from "./storage-usage";
 
 export interface TrackAudioView {
@@ -27,6 +28,10 @@ export interface TrackAudioView {
 export interface StoredTrackAudio extends TrackAudioView {
   storageKey: string;
   streamKey: string | null;
+  /** When the FLAC was made that this WAV or AIFF is kept as. */
+  packedAt: Date | null;
+  /** When the upload itself was deleted, some time after that. */
+  originalRemovedAt: Date | null;
 }
 
 const viewColumns = {
@@ -45,14 +50,23 @@ export async function getTrackAudio(
   trackId: string,
 ): Promise<StoredTrackAudio | null> {
   const [row] = await db()
-    .select({ ...viewColumns, storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey })
+    .select({
+      ...viewColumns,
+      storageKey: trackAudio.storageKey,
+      streamKey: trackAudio.streamKey,
+      packedAt: trackAudio.packedAt,
+      originalRemovedAt: trackAudio.originalRemovedAt,
+    })
     .from(trackAudio)
     .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)));
   return row ?? null;
 }
 
 /** Where an upload and its stream copy are stored, without the waveform. */
-export type StoredStreamFile = Pick<StoredTrackAudio, "storageKey" | "streamKey" | "contentType">;
+export type StoredStreamFile = Pick<
+  StoredTrackAudio,
+  "storageKey" | "streamKey" | "contentType" | "packedAt" | "originalRemovedAt"
+>;
 
 /**
  * Just what a player's request needs to find the file. Players send a request
@@ -67,6 +81,8 @@ export async function getTrackStreamFile(
       storageKey: trackAudio.storageKey,
       streamKey: trackAudio.streamKey,
       contentType: trackAudio.contentType,
+      packedAt: trackAudio.packedAt,
+      originalRemovedAt: trackAudio.originalRemovedAt,
     })
     .from(trackAudio)
     .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)));
@@ -96,10 +112,14 @@ export async function trackExists(workspaceId: string, trackId: string): Promise
   return row !== undefined;
 }
 
-/** The stored files of a row: the upload and, when there is one, its stream copy. */
+/**
+ * The files a row can have: the upload, its stream copy and the FLAC it is
+ * kept as. The last one also when the row does not know of it yet: the worker
+ * may be about to save it.
+ */
 function keysOf(row: { storageKey: string; streamKey: string | null } | undefined): string[] {
   if (!row) return [];
-  return row.streamKey === null ? [row.storageKey] : [row.storageKey, row.streamKey];
+  return [row.storageKey, row.streamKey, packedKeyOf(row.storageKey)].filter((key) => key !== null);
 }
 
 /**

@@ -27,6 +27,15 @@ export function newStorageKey(workspaceId: string, extension: UploadExtension): 
   return `${workspaceId}/${randomUUID()}.${extension}`;
 }
 
+/**
+ * Where the FLAC goes that a WAV or AIFF is kept as: next to it, under the
+ * same name, so a run that broke off is written over by the next one. Null for
+ * the kinds that are packed already.
+ */
+export function packedKeyOf(key: string): string | null {
+  return /\.(wav|aiff)$/.test(key) ? key.replace(/\.\w+$/, ".flac") : null;
+}
+
 function filePath(key: string, root = env().UPLOADS_DIR): string {
   if (!STORAGE_KEY.test(key)) throw new Error("invalid storage key");
   return path.join(path.resolve(root), key);

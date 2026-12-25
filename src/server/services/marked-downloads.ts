@@ -2,6 +2,7 @@ import "server-only";
 import { logger } from "@/lib/logger";
 import { processState } from "@/lib/process-state";
 import { createRunLimit, type RunLimit } from "@/lib/run-limit";
+import { flacPacker, type FlacPacker } from "@/server/audio/flac-packer";
 import { MarkingError, markingTool, type MarkingTool } from "@/server/audio/marking-tool";
 import { addShortMark, planMarks } from "@/server/audio/short-marks";
 import { decrypt } from "@/server/crypto/encryption";
@@ -23,7 +24,7 @@ import { listReleaseTracks } from "@/server/repositories/releases";
 import { getTrackAudio } from "@/server/repositories/track-audio";
 import { fileDigest, fileSize, readFileBytes, saveStream } from "@/server/storage/files";
 import { markedCopies, type MarkedCopyStore } from "@/server/storage/marked-copies";
-import { uploadPath } from "@/server/storage/uploads";
+import { packedKeyOf, uploadPath } from "@/server/storage/uploads";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import type { DownloadFile } from "./track-audio";
 
@@ -44,6 +45,8 @@ const GROWTH = 4;
 export interface MarkingDeps {
   /** Undefined finds the server's own programs; null means there are none. */
   tool?: MarkingTool | null;
+  /** The same for the program that unpacks uploads kept as FLAC. */
+  packer?: FlacPacker | null;
   fetchImpl?: Fetch;
 }
 
@@ -56,9 +59,24 @@ export async function marksAreOn(deps: MarkingDeps = {}): Promise<boolean> {
   return (await markingToolFor(deps)) !== null;
 }
 
+interface PackedUpload {
+  audioId: string;
+  path: string;
+  /** Of the file that comes out of it. */
+  sizeBytes: number;
+  format: "wav" | "aiff";
+}
+
 /** The file a recipient downloads, and the format its marked copy leaves in. */
 export type DownloadSource =
-  | { kind: "upload"; id: string; file: DownloadFile; markedFormat: MarkedFormat }
+  | {
+      kind: "upload";
+      id: string;
+      file: DownloadFile;
+      /** The FLAC that the file is kept as; the file itself may be gone then. */
+      packed: PackedUpload | null;
+      markedFormat: MarkedFormat;
+    }
   | {
       kind: "dropbox";
       id: string;
@@ -95,10 +113,20 @@ export async function loadDownloadSource(
   const upload = await getTrackAudio(workspaceId, trackId);
   if (!upload) return null;
   const format = audioFormatOf(upload.contentType);
+  const packedKey = upload.packedAt === null ? null : packedKeyOf(upload.storageKey);
   return {
     kind: "upload",
     id: upload.storageKey,
     file: { path: uploadPath(upload.storageKey), format },
+    packed:
+      packedKey !== null && (format === "wav" || format === "aiff")
+        ? {
+            audioId: upload.id,
+            path: uploadPath(packedKey),
+            sizeBytes: upload.sizeBytes,
+            format,
+          }
+        : null,
     markedFormat: markedFormatOf(format),
   };
 }
@@ -134,8 +162,11 @@ export async function campaignDownloadIsUnmarkable(
 
 export type PreparedDownload =
   | { kind: "marked"; markId: string; file: DownloadFile & { format: MarkedFormat } }
-  /** Sent as it is: no marking programs here, or a file they cannot read. */
-  | { kind: "unmarked" }
+  /**
+   * Sent as it is: no marking programs here, or a file they cannot read. With
+   * the uploaded file, or null for one behind a link.
+   */
+  | { kind: "unmarked"; file: DownloadFile | null }
   | { kind: "failed" };
 
 interface MarkingState {
@@ -161,6 +192,37 @@ async function fetchToFile(url: string, file: string, fetchImpl: Fetch): Promise
   const saved = await saveStream(upstream.response.body, file, MAX_FETCHED_BYTES);
   if (!saved.ok) throw new Error(`could not keep the file to mark: ${saved.error}`);
   return saved.sizeBytes;
+}
+
+/**
+ * An upload kept as FLAC as the file it was, the same bytes. Kept for a day
+ * like a marked copy, so a campaign's downloads share it. Only ever called
+ * inside a run, so never twice at once.
+ */
+async function unpackedUpload(
+  source: DownloadSource & { kind: "upload" },
+  store: MarkedCopyStore,
+  deps: MarkingDeps,
+): Promise<DownloadFile> {
+  const { packed, file } = source;
+  if (packed === null) return file;
+  const { format, sizeBytes } = packed;
+  const name = store.copyName({ markId: packed.audioId, source: source.id, format });
+  const kept = await store.find(name);
+  if (kept !== null) return { path: kept, format };
+  const packer = deps.packer === undefined ? await flacPacker() : deps.packer;
+  if (packer === null) throw new Error("the flac program is missing");
+  if (!(await store.makeRoom(sizeBytes, new Date()))) {
+    throw new Error("the disk is too full to unpack an upload");
+  }
+  const output = await store.newWorkFile();
+  try {
+    await packer.unpack({ input: packed.path, output });
+    if ((await fileSize(output)) !== sizeBytes) throw new Error("an upload did not unpack whole");
+    return { path: await store.keep(output, name), format };
+  } finally {
+    await store.discard(output);
+  }
 }
 
 interface CopyJob {
@@ -230,16 +292,17 @@ async function makeCopy(
   copyName: string,
   store: MarkedCopyStore,
   tool: MarkingTool,
-  fetchImpl: Fetch,
+  deps: MarkingDeps,
 ): Promise<string> {
   const fetched = job.source.kind === "dropbox" ? await store.newWorkFile() : null;
   const output = await store.newWorkFile();
   try {
-    const input = job.source.kind === "upload" ? job.source.file.path : fetched;
+    const input =
+      job.source.kind === "upload" ? (await unpackedUpload(job.source, store, deps)).path : fetched;
     if (input === null) throw new Error("nothing to mark");
     const size =
       job.source.kind === "dropbox"
-        ? await fetchToFile(job.source.url, input, fetchImpl)
+        ? await fetchToFile(job.source.url, input, deps.fetchImpl ?? fetch)
         : await fileSize(input);
     if (size === null) throw new Error("the uploaded file is missing from storage");
     if (!(await store.makeRoom(await copyRoom(job, input, size), new Date()))) {
@@ -266,7 +329,15 @@ export async function prepareDownload(
   const { source } = job;
   const tool = await markingToolFor(deps);
   if (tool === null || source.markedFormat === null) {
-    return { kind: "unmarked" };
+    if (source.kind === "dropbox") return { kind: "unmarked", file: null };
+    if (source.packed === null) return { kind: "unmarked", file: source.file };
+    try {
+      const file = await state().runs.run(() => unpackedUpload(source, markedCopies(), deps));
+      return { kind: "unmarked", file };
+    } catch (error) {
+      log.warn("could not unpack an upload, so the download was not sent", { error });
+      return { kind: "failed" };
+    }
   }
   const format = source.markedFormat;
   try {
@@ -285,7 +356,7 @@ export async function prepareDownload(
             copyName,
             store,
             tool,
-            deps.fetchImpl ?? fetch,
+            deps,
           ),
         );
       })().finally(() => making.delete(copyName));
