@@ -1,4 +1,4 @@
-import { getCountries, getExampleNumber } from "libphonenumber-js";
+import { getCountries, getExampleNumber } from "libphonenumber-js/max";
 import examples from "libphonenumber-js/mobile/examples";
 import { describe, expect, it } from "vitest";
 import { numberSearchDigits, storedWhatsAppNumber, whatsAppMatchKey } from "./normalize";
@@ -21,6 +21,10 @@ describe("normalizeWhatsAppNumber", () => {
     "+44-7700-900.123",
     "(+44) 7700 900123",
     "(0044) 7700 900123",
+    "(+44 7700) 900123",
+    "(+447700900123)",
+    "(+44) (0)7700 900123",
+    "+\u0664\u0664 \u0667\u0667\u0660\u0660 \u0669\u0660\u0660\u0661\u0662\u0663",
     "\u202a+44 7700 900123\u202c",
     "'+447700900123",
     "tel:+447700900123",
@@ -64,19 +68,46 @@ describe("normalizeWhatsAppNumber", () => {
     expect(read("391 234 5678", "IT")).toBe("+393912345678");
   });
 
+  it("sees the country's own code in brackets too", () => {
+    expect(read("(49) 151 23456789", "DE")).toBe("+4915123456789");
+    expect(read("(52) 1 55 1234 5678", "MX")).toBe("+525512345678");
+  });
+
   it("asks when the digits are a full number in another country", () => {
-    // The library's own example number: a fictional one is no full number to it.
+    // The library's own example numbers: a fictional one is no full number to it.
     expect(read("447400123456", "DE")).toBe("phone_needs_country");
+    expect(read("(44) 7400 123456", "DE")).toBe("phone_needs_country");
+    expect(read("44-7400-123456", "DE")).toBe("phone_needs_country");
     expect(read("33612345678", "IT")).toBe("phone_needs_country");
     expect(read("31612345678", "AT")).toBe("phone_needs_country");
-    // Brackets around the area code, or a 0 before it, settle it.
-    expect(read("(51) 98765-4321", "BR")).toBe("+5551987654321");
+    expect(read("13054320367", "CN")).toBe("phone_needs_country");
+    // Myanmar: +95 162603 with its code already in front, or +95 95162603.
+    expect(read("95162603", "MM")).toBe("phone_needs_country");
     expect(read("0316 12345678", "AT")).toBe("+4331612345678");
   });
 
-  it("reads what people dial to call abroad from North America", () => {
+  it("takes spaces and brackets as a sign of a number written for home", () => {
+    expect(read("518-461-7460", "US")).toBe("+15184617460");
+    expect(read("130 5432 0367", "CN")).toBe("+8613054320367");
+    expect(read("954 446 687", "PE")).toBe("+51954446687");
+    expect(read("(51) 98765-4321", "BR")).toBe("+5551987654321");
+  });
+
+  it("keeps Brazil's area code 55, which looks like Brazil's own code", () => {
+    for (const input of ["55 99123-4567", "55991234567", "(55) 99123-4567", "055 99123-4567"]) {
+      expect(read(input, "BR"), input).toBe("+5555991234567");
+    }
+    expect(read("5555991234567", "BR")).toBe("+5555991234567");
+    expect(read("55 3221-1234", "BR")).toBe("+555532211234");
+  });
+
+  it("reads what each country dials to call abroad", () => {
     expect(read("011 44 7700 900123", "US")).toBe(MARA);
     expect(read("011 52 1 55 1234 5678", "CA")).toBe("+525512345678");
+    expect(read("0011 65 9123 4567", "AU")).toBe("+6591234567");
+    expect(read("0011 44 7400 123456", "AU")).toBe("+447400123456");
+    expect(read("001 65 9123 4567", "HK")).toBe("+6591234567");
+    expect(read("001 212 555 0123", "DE")).toBe("+12125550123");
     expect(read("(212) 555-0123", "US")).toBe("+12125550123");
     expect(read("1 212 555 0123", "US")).toBe("+12125550123");
   });
@@ -88,18 +119,20 @@ describe("normalizeWhatsAppNumber", () => {
       return example && value ? [{ country, example, value }] : [];
     });
     expect(countries.length).toBeGreaterThan(200);
+    const asked: string[] = [];
     for (const { country, example, value } of countries) {
       expect(storedWhatsAppNumber(value), country).toEqual({ ok: true, value });
       expect(read(example.number.slice(1), country), country).toBe(value);
-      expect(read(example.formatNational(), country), country).toBeOneOf([
-        value,
-        "phone_needs_country",
-      ]);
+      const national = read(example.formatNational(), country);
+      if (national === "phone_needs_country") asked.push(country);
+      else expect(national, country).toBe(value);
       for (const other of ["AT", "BR", "DE", "GB", "ID", "IT", "US"]) {
         const digits = read(example.number.slice(1), other);
         if (digits.startsWith("+")) expect(digits, `${country} in ${other}`).toBe(value);
       }
     }
+    // As people write it at home, a number is read and not questioned.
+    expect(asked).toEqual([]);
   });
 
   it("keeps one spelling for the countries with two", () => {
