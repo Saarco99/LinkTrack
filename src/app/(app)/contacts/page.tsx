@@ -431,6 +431,17 @@ function TagBadges({ tags }: { tags: string[] }) {
   );
 }
 
+/** Whether there is history with someone: how many promos they got and opened. */
+async function PromosGot({ warmth }: { warmth: Warmth | undefined }) {
+  if (!warmth) return null;
+  const t = await getTranslations("contacts");
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("promosGot", { sent: warmth.sent, opened: warmth.opened })}
+    </p>
+  );
+}
+
 async function ContactTable({
   contacts,
   warmth,
@@ -463,6 +474,7 @@ async function ContactTable({
                 lastContacted: lastContacted(contact),
               })}
             </p>
+            <PromosGot warmth={warmth.get(contact.id)} />
             <ChannelBadges contact={contact} />
             {contact.tags.length > 0 ? <TagBadges tags={contact.tags} /> : null}
           </li>
@@ -511,7 +523,10 @@ async function ContactTable({
                 <td className="px-4 py-2">
                   <TagBadges tags={contact.tags} />
                 </td>
-                <td className="px-4 py-2 whitespace-nowrap">{lastContacted(contact)}</td>
+                <td className="px-4 py-2 whitespace-nowrap">
+                  {lastContacted(contact)}
+                  <PromosGot warmth={warmth.get(contact.id)} />
+                </td>
               </tr>
             ))}
           </tbody>

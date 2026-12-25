@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
+import { Disclosure } from "@/components/disclosure";
 import { FormError } from "@/components/form-error";
 import { CheckboxField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -20,15 +21,9 @@ export function EraseContactForm({
   const [state, formAction, pending] = useActionState(action, idleFormState);
 
   return (
-    <section
-      aria-labelledby="erase-heading"
-      className="flex flex-col gap-3 rounded-lg border border-destructive/40 p-4"
-    >
-      <h2 id="erase-heading" className="font-pixel text-xl">
-        {t("heading")}
-      </h2>
-      <p className="text-sm text-muted-foreground">{t("description")}</p>
+    <Disclosure heading={<h2 className="font-pixel text-xl">{t("heading")}</h2>}>
       <form action={formAction} className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">{t("description")}</p>
         <FormError
           message={state.status === "error" ? (errorText(state.formError) ?? null) : null}
         />
@@ -41,6 +36,6 @@ export function EraseContactForm({
           {pending ? t("deleting") : t("button")}
         </Button>
       </form>
-    </section>
+    </Disclosure>
   );
 }

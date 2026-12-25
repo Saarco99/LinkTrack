@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_AVATAR_URL, seedContacts } from "./support/contacts";
+import { disclosure, openDisclosure } from "./support/disclosure";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -40,7 +41,16 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await page.getByRole("button", { name: "Create contact" }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Mara Example" })).toBeVisible();
+  await expect(page.getByText("No history with this person yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Activity" })).toHaveCount(0);
+  await expect(page.getByLabel("Lists")).toBeHidden();
+  await openDisclosure(page, "Edit details");
   await expect(page.getByLabel("Lists")).toHaveValue("warm, techno");
+  // An error keeps the form open, with what was typed.
+  await page.getByLabel("Email", { exact: true }).fill("not-an-email");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Enter a valid email address.")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("not-an-email");
 
   await createContact(page, { Name: "Mara Twin", Email: "MARA@example.com" });
   await expect(page.getByText("Another contact already uses this email address.")).toBeVisible();
@@ -49,7 +59,8 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
     Name: "Theo Example",
     "SoundCloud profile": "https://soundcloud.com/Theo-Example/tracks",
   });
-  await expect(page.getByLabel("SoundCloud profile")).toHaveValue(
+  await expect(page.getByRole("link", { name: "theo-example" })).toHaveAttribute(
+    "href",
     "https://soundcloud.com/theo-example",
   );
 
@@ -75,6 +86,7 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect(page.getByLabel("Search by name, email or link")).toHaveValue("");
   await page.getByRole("link", { name: "Mara Example" }).click();
+  await openDisclosure(page, "Edit details");
   await page.getByLabel("Do not contact").check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status")).toHaveText("Saved.");
@@ -227,6 +239,7 @@ test("an artist deletes a contact and their personal data", async ({ page }) => 
   await createContact(page, { Name: "Lena Example", Email: "lena@example.com" });
   await expect(page.getByRole("heading", { name: "Lena Example" })).toBeVisible();
 
+  await openDisclosure(page, "Delete contact");
   await page.getByRole("button", { name: "Delete contact" }).click();
   await expect(page.getByText("Tick the box to confirm.")).toBeVisible();
   await page.getByLabel("Yes, permanently delete Lena Example").check();
@@ -266,6 +279,10 @@ test("an artist finds warm contacts and cleans up duplicates", async ({ page }) 
   await page.goto("/contacts");
   const avery = page.getByRole("row").filter({ hasText: "Avery Quinn" });
   await expect(avery.getByText("Warm", { exact: true })).toBeVisible();
+  await expect(avery.getByText("1 promo · 1 opened")).toBeVisible();
+  await expect(
+    page.getByRole("row").filter({ hasText: "Lumen Example" }).getByText("opened"),
+  ).toHaveCount(0);
   await expect(avery.locator("img")).toHaveAttribute("src", E2E_AVATAR_URL);
   await expect(page.getByText("2 pairs of contacts look like the same person.")).toBeVisible();
 
@@ -280,10 +297,9 @@ test("an artist finds warm contacts and cleans up duplicates", async ({ page }) 
 
   await page.goto("/contacts");
   await page.getByRole("link", { name: "Avery Quinn" }).click();
-  await expect(page.getByRole("heading", { name: "Listening" })).toBeVisible();
-  await expect(
-    page.getByText("Got 1 promo, opened 1 of the links, listened to the end of 1."),
-  ).toBeVisible();
+  const history = page.getByRole("region", { name: "History" });
+  await expect(history.getByText("1 sent")).toBeVisible();
+  await expect(history.getByText("1 opened · 1 heard to the end")).toBeVisible();
 
   await page.goto("/contacts");
   await page.getByRole("link", { name: "Review duplicates" }).click();
@@ -308,6 +324,7 @@ test("an artist finds warm contacts and cleans up duplicates", async ({ page }) 
 
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}\?merged=1$/);
   await expect(page.getByText("Contacts merged. Check the details below.")).toBeVisible();
+  await expect(disclosure(page, "Edit details")).toHaveAttribute("open", "");
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("kite@example.com");
 
   await page.goto("/contacts");

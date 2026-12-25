@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { openDisclosure } from "./support/disclosure";
 
 test.skip(
   !canReachDatabase,
@@ -194,6 +195,7 @@ test("an artist types a city to set a contact's time zone", async ({ page }, tes
   }
 
   await page.goto(`/contacts/${contactId}`);
+  await openDisclosure(page, "Edit details");
   const field = page.getByLabel("Time zone");
   await expect(field).toHaveAttribute("list", "timezone-choices");
   await expect(page.locator('#timezone-choices option[value="Europe/Berlin"]')).toHaveCount(1);
@@ -207,5 +209,6 @@ test("an artist types a city to set a contact's time zone", async ({ page }, tes
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await page.reload();
+  await openDisclosure(page, "Edit details");
   await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Berlin");
 });

@@ -334,14 +334,14 @@
         "title": "Look around with sample data",
         "do": [
           "On Home, press Show me sample data.",
-          "Look around: Home, Sent, the campaign and each person’s timeline.",
+          "Look around: Home, Sent, the campaign and each person’s history.",
           "When you are done, press Remove sample data."
         ],
         "alt": "Home for a new account, with the Show me sample data button.",
         "intro": "Want to see LinkTrack working before you add your own music? Fill it with a made-up track, made-up people and a finished campaign.",
         "steps": [
           "On Home, press Show me sample data. The button is there only while you have no tracks and no campaigns.",
-          "Look around: Home, Sent, the campaign’s results and each person’s timeline. Everything made up says Sample.",
+          "Look around: Home, Sent, the campaign’s results and each person’s history. Everything made up says Sample.",
           "Nothing is ever sent to the made-up people.",
           "When you have seen enough, press Remove sample data at the top of any page. Your own tracks and contacts stay."
         ]
@@ -544,14 +544,14 @@
       "morning": {
         "title": "Send in their morning",
         "do": [
-          "Open the person’s contact page and set their Time zone.",
+          "Open the person’s contact page, press Edit details and set their Time zone.",
           "On the review step, tick Deliver in each person’s morning.",
           "Approve as usual."
         ],
         "alt": "The review step, with the box to deliver in each person’s morning.",
         "intro": "Emails can arrive between 9 and 11 in the morning, where each person lives. This is off until you turn it on for a campaign.",
         "steps": [
-          "First, open the person’s contact page. Under Time zone, type their city, pick it from the list and press Save changes.",
+          "First, open the person’s contact page and press Edit details. Under Time zone, type their city, pick it from the list and press Save changes.",
           "On the campaign’s last step, the review, tick Deliver in each person’s morning. You see the checkbox only when someone who gets an email has a time zone.",
           "Each message then shows about when it goes out, in your time and in theirs.",
           "You still approve every message yourself.",
@@ -621,7 +621,7 @@
         "do": [
           "Open Home for the latest activity.",
           "Open Sent to see every message and its result.",
-          "Open a contact to see their timeline.",
+          "Open a contact to see your history with them.",
           "Played means they listened for more than 5 seconds."
         ],
         "alt": "Home, with your numbers and the latest activity.",
@@ -634,7 +634,7 @@
           "Played means they listened for more than 5 seconds. Pressing play and stopping sooner only counts as opening the link.",
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
-          "Each contact’s page has a timeline of everything they did with your tracks.",
+          "Each contact’s page starts with your history: the last message, what they opened and what they did last. Press Activity for every step.",
           "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each day."
         ]
       },
@@ -704,12 +704,12 @@
           "With an app password, LinkTrack marks them as Replied.",
           "If not, press Mark as replied on the campaign’s review step."
         ],
-        "alt": "A contact’s timeline, with their reply, feedback and how far they listened.",
+        "alt": "A contact’s history: the last message, what they opened and the activity list with their reply and feedback.",
         "intro": "Replies come straight to your own inbox, like any other email.",
         "steps": [
           "If you connected Gmail, iCloud Mail or Yahoo Mail with an app password, LinkTrack notices replies to your promos and marks them as Replied.",
           "If not, or if someone answered another way, press Mark as replied on the campaign’s review step.",
-          "Replies show on Home, in Sent and in the contact’s timeline, and follow-up drafts skip people who replied."
+          "Replies show on Home, in Sent and in the contact’s history, and follow-up drafts skip people who replied."
         ]
       },
       "soundcloud": {
@@ -2345,11 +2345,14 @@
     "never": "Never",
     "listLabel": "Your contacts",
     "cardMeta": "{role} · Last contacted: {lastContacted}",
+    "promosGot": "{sent, plural, one {# promo} other {# promos}} · {opened} opened",
     "backToList": "All contacts",
     "archive": "Archive contact",
     "unarchive": "Restore contact",
     "archivedNotice": "This contact is archived. Archived contacts are hidden from the list and from new campaigns.",
     "form": {
+      "editHeading": "Edit details",
+      "editNote": "Name, ways to reach them, lists and notes",
       "createTitle": "New contact",
       "channelsHeading": "How to reach them",
       "channelsHint": "Add at least one: an email, a SoundCloud profile, a Trackstack inbox or an Instagram handle.",
@@ -2511,15 +2514,21 @@
       "unreachable": "SoundCloud did not answer, so there is no picture. You can still save."
     },
     "warmth": {
-      "heading": "Listening",
       "badge": "Warm",
-      "badgeHint": "Usually opens your promos and listens far in, or says they will play them",
-      "none": "No promos sent to this person yet.",
-      "summary": "Got {sent, plural, one {# promo} other {# promos}}, opened {opened} of the links, listened to the end of {finished}."
+      "badgeHint": "Usually opens your promos and listens far in, or says they will play them"
     },
-    "timeline": {
-      "heading": "Contact timeline",
-      "empty": "No activity for this contact yet.",
+    "history": {
+      "heading": "History",
+      "none": "No history with this person yet. What you send them, and what they do with it, shows up here.",
+      "lastMessage": "Last message",
+      "nothingSent": "Nothing sent yet",
+      "promos": "Promos",
+      "promosSent": "{count} sent",
+      "promosDetail": "{opened} opened · {finished} heard to the end",
+      "latest": "Latest from them",
+      "noResponse": "Nothing yet",
+      "activity": "Activity",
+      "entries": "{count, plural, one {# entry} other {# entries}}",
       "messageState": "Message status: {state}",
       "opened": "Opened the private link",
       "played": "Played (listened for more than 5 seconds)",

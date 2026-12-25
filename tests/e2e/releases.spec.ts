@@ -4,6 +4,7 @@ import { seedContacts } from "./support/contacts";
 import { openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedRelease, seedReleaseResults, seedSender, seedTracks, shot } from "./support/releases";
+import { openDisclosure } from "./support/disclosure";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -215,7 +216,7 @@ test("the results of a release are shown track by track", async ({ page, browser
   await expect(page.getByText("5/5 · Will play at least one")).toBeVisible();
   await shot(page, "13-sent");
   await page.goto(`/contacts/${maraId}`);
-  const timeline = page.getByRole("region", { name: "Contact timeline" });
+  const timeline = await openDisclosure(page, "Activity");
   await expect(timeline.getByText("EP promo · Harbour Lights EP: Slow Tide · Email")).toBeVisible();
   await expect(timeline.getByText("Favourite track: Night Drive")).toBeVisible();
   await expect(timeline.getByText("They might play Slow Tide")).toBeVisible();
