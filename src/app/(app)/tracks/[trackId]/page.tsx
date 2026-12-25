@@ -12,6 +12,8 @@ import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { TrackSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
+import { playbackOf } from "@/server/domain/stream-copy";
+import { isAiffLink } from "@/server/domain/track-assets";
 import { formatDuration } from "@/server/domain/tracks";
 import { listPresets } from "@/server/repositories/campaign-presets";
 import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
@@ -250,7 +252,7 @@ async function TrackDetail({
           </h2>
           <p className="text-sm text-muted-foreground">{t("assets.description")}</p>
         </div>
-        <AssetList assets={assets} />
+        <AssetList assets={assets} aiffNote={aiffNoteFor(track, audio)} />
         <AddAssetForm action={addTrackAssetAction.bind(null, track.id)} />
         <ul className="flex list-disc flex-col gap-1 ps-5 text-xs text-muted-foreground">
           <li>{t("assets.soundcloudNote")}</li>
@@ -333,7 +335,29 @@ async function SampleTrack({ track }: { track: TrackDetails }) {
   );
 }
 
-async function AssetList({ assets }: { assets: TrackAssetView[] }) {
+type AiffNote = "upload" | "uploadFailed";
+
+/**
+ * What to say under an AIFF link that listeners hear, or null when they hear
+ * something else: the uploaded file, also in the few minutes it is being
+ * prepared, or the stores once the track is out.
+ */
+function aiffNoteFor(
+  track: TrackDetails,
+  audio: Parameters<typeof playbackOf>[0] | null,
+): AiffNote | null {
+  if (track.releasedAt !== null) return null;
+  if (audio === null) return "upload";
+  return playbackOf(audio) === "failed" ? "uploadFailed" : null;
+}
+
+async function AssetList({
+  assets,
+  aiffNote,
+}: {
+  assets: TrackAssetView[];
+  aiffNote: AiffNote | null;
+}) {
   const t = await getTranslations("tracks.assets");
   if (assets.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
   return (
@@ -368,6 +392,11 @@ async function AssetList({ assets }: { assets: TrackAssetView[] }) {
               {t("remove")}
             </Button>
           </form>
+          {aiffNote && asset.isPrimary && isAiffLink(asset) ? (
+            <p role="status" className="basis-full text-sm text-warning">
+              {t(`aiffNote.${aiffNote}`)}
+            </p>
+          ) : null}
         </li>
       ))}
     </ul>

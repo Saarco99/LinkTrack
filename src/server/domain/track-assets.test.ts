@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkAssetPurpose, parseAssetLink, type ParsedAssetLink } from "./track-assets";
+import {
+  checkAssetPurpose,
+  isAiffLink,
+  parseAssetLink,
+  type ParsedAssetLink,
+} from "./track-assets";
 
 function parsed(input: string): ParsedAssetLink {
   const result = parseAssetLink(input);
@@ -120,5 +125,21 @@ describe("checkAssetPurpose", () => {
       error: "not_an_audio_file",
     });
     expect(checkAssetPurpose(dropbox("stems.zip"), "download")).toEqual({ ok: true });
+  });
+});
+
+describe("isAiffLink", () => {
+  const dropbox = (name: string) => parsed(`https://www.dropbox.com/scl/fi/abc/${name}?rlkey=k`);
+
+  it.each(["demo.aiff", "demo.AIF", "Night%20Drive%20v1.2.aiff"])("notices %s", (name) => {
+    expect(isAiffLink(dropbox(name))).toBe(true);
+  });
+
+  it.each(["demo.wav", "demo.mp3", "aiff.wav", "demo.aiff.zip"])("leaves %s alone", (name) => {
+    expect(isAiffLink(dropbox(name))).toBe(false);
+  });
+
+  it("never takes a SoundCloud link for a file", () => {
+    expect(isAiffLink(parsed("https://soundcloud.com/nova-lights/demo-aiff"))).toBe(false);
   });
 });

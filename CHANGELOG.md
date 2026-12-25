@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **A warning when a Dropbox link is an AIFF.** Browsers like Chrome and Firefox do not play AIFF files, so many people would open your page and hear nothing. The track page now says so under the link they would hear, with what to do: upload the file to LinkTrack, or link to a WAV or MP3.
+
 ### Changed
 
 - **WAV and AIFF uploads take less room on the server.** A day after you upload one, LinkTrack packs it into FLAC, which holds exactly the same sound. Before the original goes, LinkTrack unpacks the FLAC and checks that it gives the same file, bit for bit; a file it cannot do this for stays as it is. Nothing changes for you or your listeners: people hear the same MP3 copy, downloads are the same as before, and your storage still counts the size of the file you uploaded. In our tests with seven tracks, FLAC took 26 to 60% less room (migration `0060_packed_uploads`).
