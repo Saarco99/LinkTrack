@@ -1,5 +1,5 @@
 import "server-only";
-import { stat, statfs } from "node:fs/promises";
+import { readFile, stat, statfs } from "node:fs/promises";
 import { count, ne, sql } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -9,6 +9,7 @@ import {
   backupStatus,
   diskStatus,
   licenceStatus,
+  offsiteCopy,
   sendingStatus,
   workerStatus,
   type HealthStatus,
@@ -99,6 +100,13 @@ export async function lastBackup(): Promise<Date | null | undefined> {
   }
 }
 
+/** Whether that backup was also copied off the server; undefined when unknown. */
+async function lastBackupOffsite(): Promise<boolean | undefined> {
+  const file = env().BACKUP_STATUS_FILE;
+  if (!file) return undefined;
+  return offsiteCopy(await readFile(file, "utf8").catch(() => ""));
+}
+
 export interface DiskSpace {
   totalBytes: number;
   freeBytes: number;
@@ -129,10 +137,15 @@ async function licenceLine(now: Date): Promise<HealthLine> {
 async function backupLine(now: Date): Promise<HealthLine> {
   const finishedAt = await lastBackup();
   if (finishedAt === undefined) return { key: "backup", status: "hidden", value: {} };
+  if (finishedAt === null) return { key: "backup", status: backupStatus(null, now), value: {} };
+  const offsite = await lastBackupOffsite();
   return {
     key: "backup",
-    status: backupStatus(finishedAt, now),
-    value: finishedAt ? { newestAt: finishedAt.toISOString() } : {},
+    status: backupStatus(finishedAt, now, offsite),
+    value: {
+      newestAt: finishedAt.toISOString(),
+      ...(offsite === undefined ? {} : { copy: offsite ? "offsite" : "server_only" }),
+    },
   };
 }
 

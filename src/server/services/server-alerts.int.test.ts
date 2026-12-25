@@ -39,6 +39,7 @@ Object.assign(process.env, {
   UPLOADS_DIR: folder,
 });
 
+const { systemHealth } = await import("./system-health");
 const { alertSettings, checkServerAlerts, readServer, readWebsite, sendTestAlert } =
   await import("./server-alerts");
 
@@ -230,6 +231,40 @@ describe("sendTestAlert", () => {
       ok: false,
       code: "not_confirmed",
     });
+  });
+});
+
+describe("the backup line on the health screen", () => {
+  const written = async (text: string) => {
+    await writeFile(backupFile, text);
+    const now = new Date();
+    return (await systemHealth(now)).find(({ key }) => key === "backup");
+  };
+
+  it("says whether the last backup also left the server", async () => {
+    expect(await written("2026-12-25T03:31:00Z\noff-site: google-cloud\n")).toEqual({
+      key: "backup",
+      status: "ok",
+      value: { newestAt: expect.any(String), copy: "offsite" },
+    });
+    expect(await written("2026-12-25T03:31:00Z\noff-site: none\n")).toMatchObject({
+      status: "warn",
+      value: { copy: "server_only" },
+    });
+  });
+
+  it("says nothing about a copy when the file is from an earlier version", async () => {
+    expect(await written("2026-12-25T03:31:00Z\n")).toEqual({
+      key: "backup",
+      status: "ok",
+      value: { newestAt: expect.any(String) },
+    });
+  });
+
+  it("does not email about backups that are only on this server", async () => {
+    await written("2026-12-25T03:31:00Z\noff-site: none\n");
+    const backup = (await readServer(new Date())).find(({ problem }) => problem.kind === "backup");
+    expect(backup?.signal).toBe("fine");
   });
 });
 

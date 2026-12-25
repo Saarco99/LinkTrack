@@ -42,9 +42,24 @@ export function sendingStatus(state: SendingState, now: Date): HealthStatus {
   return queue === "ok" ? alive : queue;
 }
 
-/** Backups run nightly; a little slack for a slow night, then one missed night is bad. */
-export function backupStatus(newest: Date | null, now: Date): HealthStatus {
-  return byAge(newest, now, 26 * HOUR, 30 * HOUR);
+/**
+ * Backups run nightly; a little slack for a slow night, then one missed night
+ * is bad. Backups that never leave the server are lost with it, so that is a
+ * warning, but it never makes a missing backup look less serious.
+ */
+export function backupStatus(newest: Date | null, now: Date, offsite?: boolean): HealthStatus {
+  const status = byAge(newest, now, 26 * HOUR, 30 * HOUR);
+  return status === "ok" && offsite === false ? "warn" : status;
+}
+
+/**
+ * Whether the last backup was also copied off the server, from the status file
+ * that scripts/server/backup.sh writes. Undefined when the file does not say,
+ * as with one from an earlier version.
+ */
+export function offsiteCopy(statusFile: string): boolean | undefined {
+  const copy = /^off-site: (.+)$/m.exec(statusFile)?.[1];
+  return copy === undefined ? undefined : copy !== "none";
 }
 
 /**

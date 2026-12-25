@@ -170,7 +170,9 @@ cp "$REPO_DIR/.env" "$partial/env.backup"
 mv "$partial" "$target"
 
 offsite_status=0
+offsite_copy="none"
 if offsite_enabled; then
+  offsite_copy="google-cloud"
   say "Copying the backup, encrypted, to Google Cloud Storage"
   offsite_upload "$target" "$stamp" || offsite_status=$?
 fi
@@ -182,12 +184,12 @@ if [ -z "${RESTORING:-}" ]; then
   prune_local_backups "$keep_days" "$stamp"
 fi
 
-# When the last backup finished, readable by the web app for the admin health
-# screen (deploy/docker-compose.server.yml mounts only this folder, never the
+# When the last backup finished and whether a copy left this server, readable by
+# the web app for the admin health screen (deploy/docker-compose.server.yml mounts only this folder, never the
 # backups, which hold personal data and the .env copy).
 if [ "$offsite_status" -eq 0 ]; then
   install -d -m 755 "$STATUS_DIR"
-  date -u +%Y-%m-%dT%H:%M:%SZ >"$STATUS_DIR/last-backup"
+  printf '%s\noff-site: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$offsite_copy" >"$STATUS_DIR/last-backup"
   chmod 644 "$STATUS_DIR/last-backup"
 fi
 
@@ -197,5 +199,8 @@ clean_up_disk
 if [ "$offsite_status" -ne 0 ]; then
   printf '\n\033[1;31m%s\033[0m\n' "The backup is saved on this server ($target), but copying it to Google Cloud failed: see the error above." >&2
   exit "$BACKUP_OFFSITE_FAILED"
+fi
+if [ "$offsite_copy" = none ]; then
+  echo "Backups are only on this server, so losing it loses them too. To send an encrypted copy to Google Cloud, see \"Off-site backups\" in docs/DEPLOY.md."
 fi
 say "Backup done: $target"

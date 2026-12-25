@@ -191,6 +191,7 @@ no_temp_left() { [ -z "$(find "$BACKUP_DIR" -maxdepth 1 -name '.offsite.*')" ]; 
 local_backup_ok() { grep -q FAKE-DUMP "$BACKUP_DIR/$newest/database.dump"; }
 status_written() { [ -f "$STATUS_DIR/last-backup" ]; }
 status_not_written() { [ ! -f "$STATUS_DIR/last-backup" ]; }
+status_says() { grep -qx "off-site: $1" "$STATUS_DIR/last-backup"; }
 no_cloud_calls() { ! grep -qE '^(gcloud|gsutil) ' "$FAKE_CALLS"; }
 exit_is() { [ "$status" -eq "$1" ]; }
 lacks() { ! grep -aq -- "$1" "$2"; }
@@ -204,6 +205,9 @@ run_backup
 check "a backup without a bucket succeeds" exit_is 0
 check "a backup without a bucket is saved" local_backup_ok
 check "a backup without a bucket counts as finished" status_written
+check "its status says there is no off-site copy" status_says none
+check "its status starts with the time" grep -qE "^[0-9]{4}-[0-9-]+T[0-9:]+Z$" <(head -1 "$STATUS_DIR/last-backup")
+check "it says that the backup is only here" grep -q "only on this server" "$tmp/out"
 check "a backup without a bucket calls no cloud tool" no_cloud_calls
 check "a backup without a bucket uploads nothing" [ "$(objects)" = 0 ]
 
@@ -219,6 +223,8 @@ check "the passphrase is never on a command line" lacks "$passphrase" "$FAKE_CAL
 check "the passphrase is never printed" lacks "$passphrase" "$tmp/out"
 check "no temporary files are left" no_temp_left
 check "an off-site backup counts as finished" status_written
+check "its status says there is an off-site copy" status_says google-cloud
+check "it does not say the backup is only here" lacks "only on this server" "$tmp/out"
 mkdir "$tmp/opened"
 GNUPGHOME="$tmp/gnupg" gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
   --decrypt "$uploaded" 3<<<"$passphrase" | tar -C "$tmp/opened" -xf -
