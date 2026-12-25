@@ -311,6 +311,27 @@ LOCK_WAIT_SECONDS=1 run_backup
 check "a question nobody answers holds up no backup" exit_is 0
 exec 7>&-
 wait $slow || true
+# A restore that waits for a backup, which would remove what it puts back.
+"$real_cp" -a "$live" "$tmp/live-before"
+oldest="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '20*' -printf '%f\n' | sort | head -1)"
+printf 'ENCRYPTION_KEY=server-key\nBACKUP_KEEP_DAYS=0\n' >"$repo/.env"
+rm -f "$(backup "$oldest")/before-restore"
+at "2027-01-05 12:55"
+: >"$FAKE_CALLS"
+FAKE_WAIT="$tmp/go" "$repo/scripts/server/backup.sh" >"$tmp/slow" 2>&1 &
+slow=$!
+until grep -q pg_dump "$FAKE_CALLS"; do sleep 0.1; done
+echo RESTORE | "$repo/scripts/server/restore.sh" "$oldest" >"$tmp/out" 2>&1 &
+second_run=$!
+until grep -q "Waiting for another" "$tmp/out"; do sleep 0.1; done
+echo go >"$tmp/go"
+wait $slow
+status=0
+wait $second_run || status=$?
+check "a running backup does not remove what a waiting restore puts back" exit_is 0
+empty_live
+"$real_cp" -a "$tmp/live-before/." "$live/"
+printf 'ENCRYPTION_KEY=server-key\nBACKUP_KEEP_DAYS=3\n' >"$repo/.env"
 check "the web app cannot reach the lock" [ -z "$(find "$STATUS_DIR" -name '*lock*')" ]
 check "only the owner can open it" [ "$(stat -c %a "$BACKUP_DIR/.lock")" = 600 ]
 

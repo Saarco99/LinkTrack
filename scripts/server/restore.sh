@@ -70,6 +70,9 @@ if [ -z "${RESTORE_CONFIRMED:-}" ]; then
   echo "stats) with the backup from $name. Anything newer is lost."
   read -r -p "Type RESTORE to continue: " answer
   [ "$answer" = "RESTORE" ] || fail "nothing changed"
+  # Until the restore is done, no backup removes the one being put back, nor
+  # does a backup that is running now.
+  echo "$name" >"$BACKUP_DIR/.restoring"
   export RESTORE_CONFIRMED="${use_backup_key:-no}"
   one_at_a_time "$name"
 fi
@@ -83,8 +86,6 @@ db_name="${db_name:-linktrack}"
 say "Taking a safety backup of the current state first"
 RESTORING="$name" backup_now
 
-# Until this is done, no backup removes the one being put back.
-echo "$name" >"$BACKUP_DIR/.restoring"
 stopped() {
   printf '\n\033[1;31m%s\033[0m\n' "The restore stopped half-way and LinkTrack is not running. The backups are unharmed, and the state from before is kept for a week. Solve the error above (for example, make room on the disk) and run the same command again." >&2
 }
