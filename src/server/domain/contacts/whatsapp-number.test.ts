@@ -1,8 +1,15 @@
-import { getCountries, getExampleNumber } from "libphonenumber-js/max";
+import { getCountries, getExampleNumber, type CountryCode } from "libphonenumber-js/max";
 import examples from "libphonenumber-js/mobile/examples";
 import { describe, expect, it } from "vitest";
+import { takeCountryCode } from "@/lib/phone-code";
+import { countryCodes } from "./countries";
 import { numberSearchDigits, storedWhatsAppNumber, whatsAppMatchKey } from "./normalize";
-import { formatWhatsAppNumber, normalizeWhatsAppNumber } from "./whatsapp-number";
+import {
+  formatWhatsAppNumber,
+  normalizeWhatsAppNumber,
+  phoneCountries,
+  splitWhatsAppNumber,
+} from "./whatsapp-number";
 
 // 07700 900000 to 900999 and 555-0100 to 0199 are set aside for fiction.
 const MARA = "+447700900123";
@@ -220,5 +227,180 @@ describe("numberSearchDigits", () => {
     expect(numberSearchDigits("123")).toBeNull();
     expect(numberSearchDigits("Studio 54321")).toBeNull();
     expect(numberSearchDigits("%")).toBeNull();
+  });
+});
+
+describe("a number typed next to a picked country", () => {
+  const readPicked = (input: string, country: string) => {
+    const result = normalizeWhatsAppNumber(input, country, { picked: true });
+    return result.ok ? result.value : result.error;
+  };
+
+  it("reads the plain local digits of every country in the list", () => {
+    const refused: string[] = [];
+    for (const { value: country } of phoneCountries()) {
+      const example = getExampleNumber(country as CountryCode, examples);
+      if (!example) continue;
+      const stored = read(example.number);
+      for (const typed of [example.nationalNumber, example.formatNational()]) {
+        if (readPicked(typed, country) !== stored) refused.push(`${country} ${typed}`);
+      }
+    }
+    expect(refused).toEqual([]);
+  });
+
+  it("lets a number with its own country code win", () => {
+    expect(readPicked("+44 7700 900123", "DE")).toBe(MARA);
+    expect(readPicked("0044 7700 900123", "DE")).toBe(MARA);
+    expect(readPicked("447700900123", "GB")).toBe(MARA);
+  });
+
+  it("does not turn another country's full number into a local one", () => {
+    expect(readPicked("447400123456", "DE")).toBe("phone_other_country");
+  });
+});
+
+describe("digits typed next to a picked country that start like its code", () => {
+  const typed = (number: string, country: string) => {
+    const result = normalizeWhatsAppNumber(number, country, { picked: true });
+    return result.ok ? result.value : result.error;
+  };
+
+  it("reads them as the form shows them, with the code in front", () => {
+    expect(typed("46 354 21 85", "SE")).toBe("+46463542185");
+    expect(typed("4902 1662126", "DE")).toBe("+4949021662126");
+  });
+
+  it("takes a mobile number that was typed with its code for what it is", () => {
+    expect(typed("4915123456789", "DE")).toBe("+4915123456789");
+    expect(typed("447700900123", "GB")).toBe(MARA);
+  });
+
+  it("never asks for a country that is already picked", () => {
+    for (const { value } of phoneCountries()) {
+      for (const digits of ["390575314", "4915123456789", "447400123456", "33612345678"]) {
+        expect(typed(digits, value)).not.toBe("phone_needs_country");
+      }
+    }
+  });
+});
+
+describe("a full number that the form split into country and rest", () => {
+  /** What the form does with a pasted number, and what the server then stores. */
+  const paste = (full: string) => {
+    const taken = takeCountryCode(full, "", listed);
+    if (!taken) return read(full);
+    const result = normalizeWhatsAppNumber(taken.number, taken.country, {
+      picked: true,
+      codeTaken: true,
+    });
+    return result.ok ? result.value : result.error;
+  };
+  const listed = phoneCountries().map((country) => ({ ...country, label: country.value }));
+
+  it.each([
+    // The digits after the code start like a code themselves.
+    ["+46 46 354 21 85", "+46463542185"],
+    ["+48 48 648 46 33", "+48486484633"],
+    ["+49 4902 1662126", "+4949021662126"],
+    ["+358 3 58755872", "+358358755872"],
+    ["+7 495 123 45 67", "+74951234567"],
+    ["+43 2984 30771", "+43298430771"],
+    ["+61 2 4718 1111", "+61247181111"],
+    ["+1 658 555 0123", "+16585550123"],
+    ["+44 (0)7700 900123", MARA],
+  ])("stores %s as it was pasted", (full, stored) => {
+    expect(paste(full)).toBe(stored);
+  });
+
+  it("stores the same as the whole number, for landlines and mobiles of every country", () => {
+    // The same numbers on every run.
+    let seed = 20261226;
+    const digit = () => {
+      seed = (seed * 48271) % 2147483647;
+      return String(seed % 10);
+    };
+    const changed: string[] = [];
+    let checked = 0;
+    for (const { code } of listed) {
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const length = 7 + (attempt % 5);
+        const full = `+${code} ${Array.from({ length }, digit).join("")}`;
+        const whole = read(full);
+        // No country has numbers that go on with 00: there it is how "+" is dialled.
+        if (!whole.startsWith("+") || full.includes(" 00")) continue;
+        checked++;
+        // A code written twice makes no known number, and one without the second code does.
+        if (paste(full) === `+${full.split(" ")[1]}` && full.includes(` ${code}`)) continue;
+        if (paste(full) !== whole) changed.push(`${full}: ${paste(full)} instead of ${whole}`);
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+    expect(changed).toEqual([]);
+  });
+
+  it("reads a whole number with 00 in front as it is", () => {
+    const result = normalizeWhatsAppNumber("001 212 555 0123", "DE", {
+      picked: true,
+      codeTaken: true,
+    });
+    expect(result).toEqual({ ok: true, value: "+12125550123" });
+  });
+
+  it("still reads what was typed over it", () => {
+    const typed = (number: string) =>
+      normalizeWhatsAppNumber(number, "GB", { picked: true, codeTaken: true });
+    expect(typed("07700 900123")).toEqual({ ok: true, value: MARA });
+    expect(typed("447700900123")).toEqual({ ok: true, value: MARA });
+    expect(typed("+49 1512 3456789")).toEqual({ ok: true, value: "+4915123456789" });
+  });
+});
+
+describe("splitWhatsAppNumber", () => {
+  it("gives the country and the number without its code", () => {
+    expect(splitWhatsAppNumber(MARA)).toEqual({ country: "GB", number: "7700 900123" });
+    expect(splitWhatsAppNumber("+12125550123")).toEqual({ country: "US", number: "212 555 0123" });
+  });
+
+  it("saves an unchanged number as the same number, for every country", () => {
+    const changed: string[] = [];
+    for (const country of getCountries()) {
+      const example = getExampleNumber(country, examples);
+      const stored = example && read(example.number);
+      if (!stored?.startsWith("+")) continue;
+      const { country: picked, number } = splitWhatsAppNumber(stored);
+      const again = normalizeWhatsAppNumber(number, picked || null, {
+        picked: picked !== "",
+        codeTaken: picked !== "",
+      });
+      if (!again.ok || again.value !== stored) changed.push(`${country} ${stored}`);
+    }
+    expect(changed).toEqual([]);
+  });
+
+  it("keeps a number whole when its country is not in the list", () => {
+    expect(splitWhatsAppNumber("+99912345678")).toEqual({ country: "", number: "+99912345678" });
+    expect(splitWhatsAppNumber("")).toEqual({ country: "", number: "" });
+  });
+});
+
+describe("phoneCountries", () => {
+  it("lists countries the contact form knows, each with a code and an example", () => {
+    const list = phoneCountries();
+    expect(list.length).toBeGreaterThan(235);
+    expect(list.find(({ value }) => value === "GB")).toMatchObject({ code: "44", main: true });
+    for (const { value, code } of list) {
+      expect(countryCodes.has(value), value).toBe(true);
+      expect(code, value).toMatch(/^[1-9]\d{0,2}$/);
+    }
+  });
+
+  it("names one main country for each code", () => {
+    const list = phoneCountries();
+    for (const code of new Set(list.map((country) => country.code))) {
+      expect(list.filter((c) => c.code === code && c.main).length, code).toBe(1);
+    }
+    expect(list.find((c) => c.code === "1" && c.main)?.value).toBe("US");
+    expect(list.find((c) => c.code === "7" && c.main)?.value).toBe("RU");
   });
 });

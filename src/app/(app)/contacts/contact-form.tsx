@@ -4,8 +4,10 @@ import { useTranslations } from "next-intl";
 import { useActionState, useRef } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, TextareaField } from "@/components/form-field";
+import { PhoneField } from "@/components/phone/phone-field";
 import { Button } from "@/components/ui/button";
 import { idleFormState, type FormState } from "@/lib/form";
+import type { PhoneCountry } from "@/lib/phone-code";
 import {
   contactChannels,
   contactLimits,
@@ -25,6 +27,8 @@ export type ContactFormValues = Record<
   | "trackstackInboxUrl"
   | "instagramHandle"
   | "whatsappNumber"
+  | "whatsappCountry"
+  | "whatsappCodeTaken"
   | "country"
   | "timezone"
   | "preferredChannel"
@@ -46,6 +50,8 @@ export const emptyContactValues: ContactFormValues = {
   trackstackInboxUrl: "",
   instagramHandle: "",
   whatsappNumber: "",
+  whatsappCountry: "",
+  whatsappCodeTaken: "",
   country: "",
   timezone: "",
   preferredChannel: "",
@@ -59,6 +65,8 @@ export const emptyContactValues: ContactFormValues = {
 export interface ContactFormOptions {
   countries: { value: string; label: string }[];
   timezones: { value: string; label: string }[];
+  /** With the country code of their phone numbers. */
+  phoneCountries: PhoneCountry[];
 }
 
 export function ContactForm({
@@ -164,12 +172,18 @@ export function ContactForm({
             autoComplete="off"
             maxLength={500}
           />
-          <FormField
-            {...field("whatsappNumber")}
+          <PhoneField
+            // After a save the page brings the number as stored: start from that.
+            key={`${initial.whatsappCountry} ${initial.whatsappNumber}`}
+            id="whatsappNumber"
+            countryName="whatsappCountry"
+            codeTakenName="whatsappCodeTaken"
             label={label("whatsappNumber")}
-            hint={label("whatsappNumberHint")}
-            type="tel"
-            autoComplete="off"
+            error={field("whatsappNumber").error}
+            initialNumber={value("whatsappNumber")}
+            initialCountry={value("whatsappCountry")}
+            initialCodeTaken={value("whatsappCodeTaken") === "on"}
+            countries={options.phoneCountries}
             maxLength={contactLimits.whatsappNumber}
           />
           <SelectField

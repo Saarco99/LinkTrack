@@ -1,11 +1,16 @@
 import "server-only";
 import {
+  getCountries,
   getCountryCallingCode,
+  getExampleNumber,
   isSupportedCountry,
   parsePhoneNumberFromString,
   type CountryCode,
   type PhoneNumber,
 } from "libphonenumber-js/max";
+import examples from "libphonenumber-js/mobile/examples";
+import type { PhoneCountry } from "@/lib/phone-code";
+import { countryCodes } from "./countries";
 import { storedWhatsAppNumber, type Normalized } from "./normalize";
 
 /*
@@ -16,7 +21,7 @@ import { storedWhatsAppNumber, type Normalized } from "./normalize";
  * only handles stored numbers uses `storedWhatsAppNumber`.
  */
 
-export type WhatsAppNumberError = "phone_needs_country" | "invalid_phone";
+export type WhatsAppNumberError = "phone_needs_country" | "phone_other_country" | "invalid_phone";
 
 const LINK_HOSTS: ReadonlySet<string> = new Set([
   "wa.me",
@@ -43,10 +48,19 @@ const EXTENSION = /^[^/]*\/\s*\d{1,2}$/;
  * can have several readings, also abroad: a spreadsheet drops the "+" and
  * leaves "4915…". It is stored only when one sensible reading is left, and
  * refused otherwise: a wrong guess opens a chat with a stranger.
+ *
+ * `picked`: the artist chose the country for this number, next to the field, so
+ * a mobile number of that country needs no second look. A contact's Country
+ * says where they live, not where their number is from.
+ *
+ * `codeTaken`: the number was written with its code, and the form shows the two
+ * apart. Then the code belongs in front of the text, whatever its digits look
+ * like: "46 354 21 85" is a number in the Swedish town with area code 046.
  */
 export function normalizeWhatsAppNumber(
   input: string,
   country: string | null = null,
+  { picked = false, codeTaken = false }: { picked?: boolean; codeTaken?: boolean } = {},
 ): Normalized<string, WhatsAppNumberError> {
   // Exported spreadsheets carry an apostrophe before a leading "+" (writeCsv).
   let text = input.normalize("NFKC").replace(INVISIBLE, "").trim().replace(/^'/, "");
@@ -66,8 +80,12 @@ export function normalizeWhatsAppNumber(
   if (/^\(\s*(?:\+|00)/.test(text)) text = text.replace("(", "").replace(")", " ").trim();
 
   const home = country !== null && isSupportedCountry(country) ? country : undefined;
-  const found = readings(text, home);
-  if (found === null) return { ok: false, error: "phone_needs_country" };
+  const unclear = picked ? "phone_other_country" : "phone_needs_country";
+  const whole = codeTaken && home ? withCode(text, home) : undefined;
+  const found = whole ? [whole] : readings(text, home, picked);
+  if (found === null) {
+    return { ok: false, error: unclear };
+  }
   const valid = found.filter((number) => number.isValid());
   // A number the plans do not know yet still counts when nothing else fits.
   const values = new Set(
@@ -77,7 +95,7 @@ export function normalizeWhatsAppNumber(
   );
   const [only] = values;
   if (only === undefined) return { ok: false, error: "invalid_phone" };
-  if (values.size > 1) return { ok: false, error: "phone_needs_country" };
+  if (values.size > 1) return { ok: false, error: unclear };
   // What is stored has to read the same again: every later save of the contact
   // checks it. Canada's plan takes a number without its area code.
   const again = parse(only);
@@ -86,8 +104,24 @@ export function normalizeWhatsAppNumber(
   return storedWhatsAppNumber(only);
 }
 
+/** The text behind the country's code; undefined when that makes no number, or has a code twice. */
+function withCode(text: string, home: CountryCode): PhoneNumber | undefined {
+  if (/^\(?(?:\+|00)/.test(text)) return undefined;
+  const code = getCountryCallingCode(home);
+  const digits = text.replace(/\D/g, "");
+  const number = parse(`+${code}${digits}`);
+  if (number?.isValid()) return number;
+  // Typed over with the code in it: "447700900123" next to +44.
+  if (digits.startsWith(code) && parse(`+${digits}`)?.isValid()) return undefined;
+  return number?.isPossible() ? number : undefined;
+}
+
 /** Every sensible reading of the text; null when the country code has to come first. */
-function readings(text: string, home: CountryCode | undefined): PhoneNumber[] | null {
+function readings(
+  text: string,
+  home: CountryCode | undefined,
+  picked: boolean,
+): PhoneNumber[] | null {
   const digits = text.replace(/\D/g, "");
   if (text.startsWith("+")) return numbers(parse(`+${digits}`));
   const homeCode = home && getCountryCallingCode(home);
@@ -105,11 +139,14 @@ function readings(text: string, home: CountryCode | undefined): PhoneNumber[] | 
   if (!full?.isPossible()) return numbers(local);
   // Its own country's code in front: a full number, not a landline after one more code.
   if (full.countryCallingCode === homeCode) {
+    // The form shows a picked code in front of the digits, so that is how they
+    // read, unless only the shorter reading is a mobile number.
+    if (picked && local?.isValid() && !isMobile(full)) return [local];
     return full.isValid() && !(local && isMobile(local)) ? [full] : numbers(full, local);
   }
   // Another country's number is never stored without its "+": one digit too many
   // in a number from home can make one.
-  if (local && isMobile(local) && isWrittenForHome(text, full, local)) return [local];
+  if (local && isMobile(local) && (picked || isWrittenForHome(text, full, local))) return [local];
   return local?.isValid() && !full.isValid() ? [local] : null;
 }
 
@@ -169,4 +206,61 @@ function oneSpelling({ countryCallingCode, nationalNumber, number }: PhoneNumber
 /** With spaces, as people read it: `+44 7700 900123`. */
 export function formatWhatsAppNumber(stored: string): string {
   return parsePhoneNumberFromString(stored)?.formatInternational() ?? stored;
+}
+
+/**
+ * A stored number as the form shows it: the country, and the rest without the
+ * code. Whole, without a country, when the form would not read it back the same.
+ */
+export function splitWhatsAppNumber(stored: string): { country: string; number: string } {
+  const whole = { country: "", number: stored };
+  const parsed = parsePhoneNumberFromString(stored);
+  if (parsed === undefined) return whole;
+  const code = parsed.countryCallingCode;
+  const country =
+    parsed.country ?? phoneCountries().find((one) => one.code === code && one.main)?.value;
+  if (country === undefined || !countryCodes.has(country)) return whole;
+  const number = parsed.formatInternational().replace(`+${code}`, "").trim();
+  const again = normalizeWhatsAppNumber(number, country, { picked: true, codeTaken: true });
+  return again.ok && again.value === stored ? { country, number } : whole;
+}
+
+/** The countries to pick a code from; the form adds their names. */
+export function phoneCountries(): Omit<PhoneCountry, "label">[] {
+  return PHONE_COUNTRIES;
+}
+
+/** For each code that several countries share, the one shown for a pasted number. */
+const MAIN_COUNTRY: Partial<Record<string, CountryCode>> = {
+  "1": "US",
+  "7": "RU",
+  "39": "IT",
+  "44": "GB",
+  "47": "NO",
+  "61": "AU",
+  "212": "MA",
+  "262": "RE",
+  "290": "SH",
+  "358": "FI",
+  "590": "GP",
+  "599": "CW",
+};
+
+const PHONE_COUNTRIES = getCountries()
+  .filter((country) => countryCodes.has(country))
+  .map((country) => ({
+    value: country as string,
+    code: getCountryCallingCode(country) as string,
+    main: isMainCountry(country),
+    example: exampleOf(country),
+  }));
+
+function isMainCountry(country: CountryCode): boolean {
+  const main = MAIN_COUNTRY[getCountryCallingCode(country) as string];
+  return main === undefined || main === country;
+}
+
+function exampleOf(country: CountryCode): string {
+  const example = getExampleNumber(country, examples);
+  return example?.formatInternational().replace(`+${example.countryCallingCode}`, "").trim() ?? "";
 }
