@@ -217,7 +217,10 @@ export function AssistedQueue({
   const fail = (id: string, error: QueueItemError, sending = false) => {
     dispatch({ type: "failed", id, error });
     // The button was off while busy, which drops its focus.
-    focusRequest.current = sending && error === "unexpected" ? "sent" : "item";
+    // An artist who went on to another person meanwhile stays there.
+    if (itemRefs.current.has(id)) {
+      focusRequest.current = sending && error === "unexpected" ? "sent" : "item";
+    }
     setAnnouncement(t(`errors.${error}`));
   };
 
@@ -238,6 +241,7 @@ export function AssistedQueue({
   const copy = async (item: QueueItemView, andOpen: boolean) => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
+    nextShownAt.current = 0; // The artist is on this person now: the pause is over.
     dispatch({ type: "started", id: item.messageId, busy: "copy" });
     const request = copyAssistedMessageAction(item.messageId).catch(() => null);
     const clipboard = writeClipboard(
@@ -326,7 +330,10 @@ export function AssistedQueue({
     if (!result.ok) return fail(item.messageId, result.error, how === "send");
     const count = left.length - 1;
     dispatch({ type: "done", id: item.messageId });
-    if (how === "send") setSentCount((count) => count + 1);
+    if (how === "send") {
+      setSentCount((count) => count + 1);
+      nextShownAt.current = Date.now();
+    }
     focusRequest.current = "item";
     setAnnouncement(
       how === "send"
