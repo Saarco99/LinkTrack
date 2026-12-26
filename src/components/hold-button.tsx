@@ -29,8 +29,9 @@ const wantsLessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce
 /**
  * For something that cannot be undone: hold it until the bar is full. Letting
  * go early does nothing but explain. A phone that can vibrate pulses along
- * with the bar (lib/hold-vibration.ts), since a finger covers most of it. Works with a finger, a mouse, Enter and
- * Space; a press that cannot be held asks with the browser's own question.
+ * with the bar (lib/hold-vibration.ts), since a finger covers most of it.
+ * Works with a finger, a mouse, Enter and Space; a press that cannot be held
+ * asks with the browser's own question.
  */
 export function HoldButton({
   onHold,
@@ -48,7 +49,7 @@ export function HoldButton({
   onHold: () => void;
   /** Let go too early: the place to show the hint. */
   onShortPress: () => void;
-  /** A new hold began: the place to take an earlier hint away. */
+  /** A new hold began: the place to hide an earlier hint. Keep the button still: leaving it lets go. */
   onHoldStart?: () => void;
   hint: string;
   question: string;
