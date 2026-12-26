@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MARK_GLOW, MARK_INK } from "@/lib/brand-mark";
 import { blend, contrast, fitChroma, oklchToHex, parseOklch, type HexColor } from "./color";
 
 /*
@@ -470,6 +471,45 @@ export function lookOf(theme: AppTheme): AppLook {
   return THEMES[theme].look;
 }
 
+type LogoVariable = "--logo-center" | "--logo-middle" | "--logo-edge" | "--logo-ink";
+
+/** `initial` lets the brand's own colours in, which the logo has as its fallback. */
+const BRAND_LOGO: Readonly<Record<LogoVariable, string>> = {
+  "--logo-center": "initial",
+  "--logo-middle": "initial",
+  "--logo-edge": "initial",
+  "--logo-ink": "initial",
+};
+
+/**
+ * The logo's tile (components/brand/logo.tsx) in the main colour, glowing like
+ * the brand's: lighter in the middle, deeper at the edges. Studio's orange is
+ * the brand itself, so there it keeps its exact colours.
+ */
+function logoVariables({
+  theme,
+  accent,
+}: Pick<Appearance, "theme" | "accent">): Readonly<Record<LogoVariable, string>> {
+  if (theme === "studio" && (accent ?? THEMES[theme].ownAccent) === "orange") return BRAND_LOGO;
+  const palette = paletteOf({ theme, accent });
+  const primary = parseOklch(palette.primary);
+  if (!primary) return BRAND_LOGO;
+  const shade = (step: number) => {
+    const lightness = round(primary.lightness + step);
+    const chroma = Math.floor(fitChroma(lightness, primary.chroma, primary.hue) * 1000) / 1000;
+    return `oklch(${lightness} ${chroma} ${primary.hue})`;
+  };
+  // The line has to stand out from the whole tile, so the tile moves less
+  // towards the line's own side.
+  const darkLine = lightnessOf(palette["primary-foreground"]) < primary.lightness;
+  return {
+    "--logo-center": shade(darkLine ? 0.08 : 0.05),
+    "--logo-middle": palette.primary,
+    "--logo-edge": shade(darkLine ? -0.08 : -0.1),
+    "--logo-ink": palette["primary-foreground"],
+  };
+}
+
 type LookVariable =
   | "--radius"
   | "--box-edges"
@@ -538,7 +578,7 @@ export const APP_THEME_STYLESHEET = "/theme.css";
 const DISPLAY_FONTS = { pixel: "initial", plain: "var(--font-geist-sans)" } as const;
 
 export type AppearanceVariables = Readonly<
-  Record<`--${ThemeVariable}` | "--display-font" | LookVariable, string>
+  Record<`--${ThemeVariable}` | "--display-font" | LookVariable | LogoVariable, string>
 >;
 
 /**
@@ -558,6 +598,7 @@ export function appearanceVariables(appearance: Appearance): AppearanceVariables
     ...variables,
     "--display-font": pixelFont ? DISPLAY_FONTS.pixel : DISPLAY_FONTS.plain,
     ...LOOK_VARIABLES[look],
+    ...logoVariables(appearance),
   };
 }
 
@@ -569,11 +610,13 @@ export function appearanceVariables(appearance: Appearance): AppearanceVariables
  */
 export function appearanceCss(appearance: Appearance): string {
   const look = LOOK_VARIABLES[lookOf(appearance.theme)] as Readonly<Record<string, string>>;
+  const brandLogo = BRAND_LOGO as Readonly<Record<string, string>>;
   const declarations = Object.entries(appearanceVariables(appearance)).map(([name, value]) => {
     const known =
       parseOklch(value) !== null ||
       (Object.values(DISPLAY_FONTS) as string[]).includes(value) ||
-      look[name] === value;
+      look[name] === value ||
+      brandLogo[name] === value;
     if (!known) throw new Error(`not a theme value: ${name}`);
     return `${name}:${value}`;
   });
@@ -704,7 +747,7 @@ export const MINIMUMS = { text: 4.5, ui: 3, aaaText: 7 } as const;
 /** Every pair of colours that must stay apart, measured as the browser shows them. */
 export function contrastChecks(theme: AppTheme, accent: AppAccent | null): ContrastCheck[] {
   const palette = paletteOf({ theme, accent });
-  return PAIRS.map(({ text, on, kind, alpha = 1 }) => {
+  const pairs = PAIRS.map(({ text, on, kind, alpha = 1 }): ContrastCheck => {
     const base = surfaceHex(on, palette);
     const shown = text === "neutral-950" ? NEUTRAL_950 : palette[text];
     const ratio = contrast(blend(base, hexOf(shown, palette, base), alpha), base);
@@ -713,4 +756,18 @@ export function contrastChecks(theme: AppTheme, accent: AppAccent | null): Contr
     const drawn = alpha < 1 ? `${text}/${Math.round(alpha * 100)}` : text;
     return { name: `${drawn} on ${surfaceName(on)}`, kind, ratio, minimum };
   });
+  // The logo's line on each part of its tile, as the brand has it or as the theme does.
+  const logo = logoVariables({ theme, accent });
+  const shown = (name: LogoVariable, brand: HexColor) =>
+    logo[name] === "initial" ? brand : hexOf(logo[name], palette);
+  const line = shown("--logo-ink", MARK_INK);
+  return [
+    ...pairs,
+    ...MARK_GLOW.map(({ part, color }): ContrastCheck => ({
+      name: `logo line on logo ${part}`,
+      kind: "ui",
+      ratio: contrast(line, shown(`--logo-${part}`, color)),
+      minimum: MINIMUMS.ui,
+    })),
+  ];
 }

@@ -37,8 +37,8 @@ function run(
 }
 
 /**
- * The mark: a kick drum's waveform on a glowing orange tile. Same drawing as
- * src/app/icon.svg. Pressing it pulls the waveform out like a string and lets
+ * The mark: a kick drum's waveform on a glowing tile, orange or in the main
+ * colour of the app's theme. Same drawing as src/app/icon.svg. Pressing it pulls the waveform out like a string and lets
  * it fold back in (lib/string-pull.ts). It does the same by itself while a
  * page part loads, together with the purple bars (lib/loading-clock.ts). It
  * stays still for people who ask for less motion.
@@ -98,7 +98,12 @@ export function LogoMark({ className }: { className?: string }) {
       <defs>
         <radialGradient id={glowId} {...MARK_GLOW_CENTER}>
           {MARK_GLOW.map((stop) => (
-            <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+            <stop
+              key={stop.part}
+              offset={stop.offset}
+              // The app's theme sets these (domain/app-theme.ts); without one it is the brand's.
+              style={{ stopColor: `var(--logo-${stop.part}, ${stop.color})` }}
+            />
           ))}
         </radialGradient>
         <clipPath id={clipId}>
@@ -111,7 +116,7 @@ export function LogoMark({ className }: { className?: string }) {
           ref={lineRef}
           d={KICK_LINE}
           fill="none"
-          stroke={MARK_INK}
+          style={{ stroke: `var(--logo-ink, ${MARK_INK})` }}
           strokeWidth={KICK_LINE_WIDTH}
           strokeLinejoin="round"
           strokeLinecap="round"

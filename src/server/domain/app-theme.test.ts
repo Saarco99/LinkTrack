@@ -198,6 +198,55 @@ describe("looks", () => {
   });
 });
 
+describe("the logo", () => {
+  const BRAND = { "--logo-center": "initial", "--logo-middle": "initial" };
+
+  it("keeps LinkTrack's own colours in Studio's orange", () => {
+    for (const accent of [null, "orange"] as const) {
+      expect(appearanceVariables({ theme: "studio", accent, pixelFont: true })).toMatchObject({
+        ...BRAND,
+        "--logo-edge": "initial",
+        "--logo-ink": "initial",
+      });
+    }
+  });
+
+  it("takes the main colour of every other theme and accent", () => {
+    for (const theme of APP_THEMES) {
+      for (const accent of ACCENT_CHOICES) {
+        if (theme === "studio" && (accent === null || accent === "orange")) continue;
+        const logo = appearanceVariables({ theme, accent, pixelFont: true });
+        const { primary } = paletteOf({ theme, accent });
+        const name = `${theme} ${accent}`;
+        expect(logo["--logo-middle"], name).toBe(primary);
+        const light = (value: string) => parseOklch(value)?.lightness ?? 0;
+        expect(light(logo["--logo-center"]), name).toBeGreaterThan(light(primary));
+        expect(light(logo["--logo-edge"]), name).toBeLessThan(light(primary));
+      }
+    }
+  });
+
+  it("is checked for its waveform standing out, on the whole tile", () => {
+    for (const theme of APP_THEMES) {
+      for (const accent of ACCENT_CHOICES) {
+        const checks = contrastChecks(theme, accent).filter(({ name }) => name.includes("logo"));
+        expect(checks).toHaveLength(3);
+        for (const { name, ratio } of checks) {
+          expect(ratio, `${theme} ${accent} ${name}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+  });
+
+  it("is LinkTrack's own on recipient parts of a page", () => {
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    const block = /\.dark,\s*\.studio-scope\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const name of ["center", "middle", "edge", "ink"]) {
+      expect(block).toContain(`--logo-${name}: initial;`);
+    }
+  });
+});
+
 describe("appearanceInputSchema", () => {
   it("reads the form, where an unticked box sends nothing", () => {
     expect(

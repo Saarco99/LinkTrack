@@ -9,9 +9,9 @@ export const MARK_VIEWBOX = "0 0 64 64";
 export const MARK_INK = "#140b04";
 /** The tile's glow: bright at the centre, deeper orange at the edges. */
 export const MARK_GLOW = [
-  { offset: "0", color: "#ffb056" },
-  { offset: "0.55", color: "#f47a22" },
-  { offset: "1", color: "#d9590c" },
+  { part: "center", offset: "0", color: "#ffb056" },
+  { part: "middle", offset: "0.55", color: "#f47a22" },
+  { part: "edge", offset: "1", color: "#d9590c" },
 ] as const;
 /** Where the glow is brightest, and how far it reaches. */
 export const MARK_GLOW_CENTER = { cx: "50%", cy: "42%", r: "70%" } as const;

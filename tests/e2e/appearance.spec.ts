@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { hashPassword } from "@/server/auth/password";
-import { paletteOf } from "@/server/domain/app-theme";
+import { accentSwatch, paletteOf } from "@/server/domain/app-theme";
 import { E2E_DATABASE_URL } from "./config";
 import { seedListenLink } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
@@ -50,6 +50,9 @@ test("a theme is kept for the account, shown before any script, and saved withou
       theme: "contrast",
       background: background("contrast"),
     });
+  // The logo takes the colour as well, and not only the name next to it.
+  const tile = page.locator("aside svg stop").nth(1);
+  await expect(tile).toHaveCSS("stop-color", accentSwatch("contrast", "gold"));
   // It stays on the next page too.
   await page.getByRole("link", { name: "Home" }).first().click();
   await expect(page).toHaveURL(/\/dashboard$/);

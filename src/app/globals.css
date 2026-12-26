@@ -487,6 +487,11 @@ html:has([data-step-bar]) {
   --box-match: initial;
   --box-hover: initial;
   --box-press: initial;
+  /* The logo in LinkTrack's own orange (components/brand/logo.tsx). */
+  --logo-center: initial;
+  --logo-middle: initial;
+  --logo-edge: initial;
+  --logo-ink: initial;
   --button-drop: initial;
   --pixel-icon: initial;
   --line-icon: initial;
