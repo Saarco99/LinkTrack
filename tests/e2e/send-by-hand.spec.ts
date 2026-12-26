@@ -644,9 +644,14 @@ test("an artist sends to several people with one press between two chats", async
     await page.waitForTimeout(1000);
     await page.keyboard.press("Enter");
     await expect(page.getByText("3 sent, 1 to go")).toBeVisible();
+    // On the last one the button is "Mark as sent", and a second press waits there too.
+    await page.keyboard.press("s");
+    await page.waitForTimeout(1000);
+    await expect(page.getByText("3 sent, 1 to go")).toBeVisible();
 
     // The last one has nobody after it who can get a message: the plain button is left.
     const last = await nameNow();
+    expect(await stateOf(workspaceId, last, "whatsapp")).toBe("awaiting_manual");
     await item.getByRole("link", { name: /Open WhatsApp chat/ }).click();
     await expect(item.getByRole("button", { name: "Mark as sent" })).toBeFocused();
     await expect(oneMore).toHaveCount(0);

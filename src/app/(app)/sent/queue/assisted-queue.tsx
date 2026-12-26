@@ -110,7 +110,7 @@ function openTab(url: string): boolean {
 }
 
 /**
- * How long "Sent, open the next one" stays quiet once the next person is shown:
+ * How long the sent buttons stay quiet once the next person is shown:
  * a second press by accident would mark someone who got nothing.
  */
 const NEXT_PAUSE_MS = 1000;
@@ -213,16 +213,19 @@ export function AssistedQueue({
     focusRequest.current = "item";
   };
 
-  const fail = (id: string, error: QueueItemError) => {
+  /** `sending`: the artist said it was sent, so trying again is the same press. */
+  const fail = (id: string, error: QueueItemError, sending = false) => {
     dispatch({ type: "failed", id, error });
     // The button was off while busy, which drops its focus.
-    focusRequest.current = error === "unexpected" && sentRefs.current.has(id) ? "sent" : "item";
+    focusRequest.current = sending && error === "unexpected" ? "sent" : "item";
     setAnnouncement(t(`errors.${error}`));
   };
 
   const open = (item: QueueItemView) => {
     if (!item.profileUrl) return;
-    dispatch({ type: "tab", id: item.messageId, opened: openTab(item.profileUrl) });
+    const opened = openTab(item.profileUrl);
+    dispatch({ type: "tab", id: item.messageId, opened });
+    if (opened && statusOf(item.messageId)?.copiedText) focusRequest.current = "sent";
   };
 
   const tabBlocked = (item: QueueItemView) => t("tabBlocked", { button: t(`open.${item.opens}`) });
@@ -269,11 +272,13 @@ export function AssistedQueue({
     return t("copyManually");
   };
 
+  const isSecondPress = () => Date.now() - nextShownAt.current < NEXT_PAUSE_MS;
+
   /** One press between two chats: this one is sent, the next one is copied and opened. */
   const sentAndNext = async (item: QueueItemView) => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
-    if (Date.now() - nextShownAt.current < NEXT_PAUSE_MS) return;
+    if (isSecondPress()) return;
     const candidates = candidatesAfter(item).slice(0, MAX_NEXT);
     dispatch({ type: "started", id: item.messageId, busy: "sendAndNext" });
     const request = markSentAndCopyNextAction(item.messageId, candidates).catch(() => null);
@@ -283,8 +288,8 @@ export function AssistedQueue({
       ),
     );
     const result = await request;
-    if (result === null) return fail(item.messageId, "unexpected");
-    if (!result.sent.ok) return fail(item.messageId, result.sent.error);
+    if (result === null) return fail(item.messageId, "unexpected", true);
+    if (!result.sent.ok) return fail(item.messageId, result.sent.error, true);
     const clipboardWorked = await clipboard;
     setSentCount((count) => count + 1);
     dispatch({ type: "done", id: item.messageId });
@@ -313,11 +318,12 @@ export function AssistedQueue({
   const finish = async (item: QueueItemView, how: "send" | "remove") => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
+    if (how === "send" && isSecondPress()) return;
     dispatch({ type: "started", id: item.messageId, busy: how });
     const action = how === "send" ? markAssistedSentAction : removeAssistedAction;
     const result = await action(item.messageId).catch(() => null);
-    if (result === null) return fail(item.messageId, "unexpected");
-    if (!result.ok) return fail(item.messageId, result.error);
+    if (result === null) return fail(item.messageId, "unexpected", how === "send");
+    if (!result.ok) return fail(item.messageId, result.error, how === "send");
     const count = left.length - 1;
     dispatch({ type: "done", id: item.messageId });
     if (how === "send") setSentCount((count) => count + 1);
@@ -380,8 +386,9 @@ export function AssistedQueue({
           {[{ channel: null, count: 0 }, ...channels].map((one) => {
             // What is on this list goes down as the artist sends; the rest is as loaded.
             const shown = channel === null || one.channel === channel;
+            const onIt = (id: string) => byId.get(id)?.channel === one.channel;
             const waiting = shown
-              ? left.filter((id) => byId.get(id)?.channel === one.channel).length
+              ? one.count - [...byId.keys()].filter(onIt).length + left.filter(onIt).length
               : one.count;
             return (
               <Link
