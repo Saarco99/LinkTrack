@@ -83,6 +83,8 @@ export async function saveEmailAccountAction(
     };
   }
   await revokeReplacedGmail(result.replacedGmailToken);
+  // Campaign pages kept open in the browser learn that email can be sent now.
+  refresh();
   // The page shows the saved account as a card, with the checks next to it.
   redirect("/settings/email");
 }
@@ -144,6 +146,8 @@ export async function saveGuidedEmailAccountAction(
     };
   }
   await revokeReplacedGmail(result.replacedGmailToken);
+  // Campaign pages kept open in the browser learn that email can be sent now.
+  refresh();
   // The page shows the saved account as a card, with the checks next to it.
   redirect("/settings/email");
 }

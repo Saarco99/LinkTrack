@@ -435,3 +435,83 @@ test("an artist sends a track by hand on WhatsApp, and the chat link never carri
   await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
   expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("sent");
 });
+
+test("an artist without a connected email makes a campaign and sends it by hand", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const suffix = randomBytes(4).toString("hex");
+  const kai = `Kai Sample ${suffix}`;
+  const lena = `Lena Sample ${suffix}`;
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(`insert into track (workspace_id, title) values ($1, 'Tidal Lines')`, [
+      workspaceId,
+    ]);
+    await pool.query(
+      `insert into contact (workspace_id, name, email, email_normalized, instagram_handle)
+       values ($1, $2, $3, $3, $4), ($1, $5, $6, $6, null)`,
+      [
+        workspaceId,
+        kai,
+        `kai-${suffix}@example.com`,
+        `kai.sample_${suffix}`,
+        lena,
+        `lena-${suffix}@example.com`,
+      ],
+    );
+  } finally {
+    await pool.end();
+  }
+
+  await page.goto("/campaigns/new");
+  await expect(page.getByLabel("Send from")).toHaveCount(0);
+  await expect(page.getByText("Your email is not connected yet.")).toBeVisible();
+  await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+
+  // Email is off with the reason, and Instagram is ticked instead.
+  await expect(page.getByText("you can send by hand only")).toBeVisible();
+  await expect(page.getByLabel(lena, { exact: true })).toBeDisabled();
+  await expect(page.getByText("Connect your email to send to them")).toBeVisible();
+  await page.getByLabel(kai, { exact: true }).check();
+  await expect(page.getByLabel(`Instagram for ${kai}`)).toBeChecked();
+  await expect(page.getByLabel(`Email (not connected yet) for ${kai}`)).toBeDisabled();
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: test.info().outputPath("no-email-picker.png"), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: review the message" }).click();
+  await openMessage(page, `${kai} · Instagram`);
+  await page.screenshot({ path: test.info().outputPath("no-email-review.png"), fullPage: true });
+  await approveAll(page, 1, { byHand: true });
+  expect(await stateOf(workspaceId, kai, "instagram")).toBe("awaiting_manual");
+  await page.goto("/sent/queue");
+  await expect(page.getByRole("article", { name: kai })).toBeVisible();
+
+  // Email connected while New campaign is open: the form then asks which account.
+  await page.goto("/campaigns/new");
+  await page.getByLabel("Campaign name").fill(`Second ${suffix}`);
+  const later = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await later.query(
+      `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host,
+         smtp_port, smtp_security, smtp_username, credentials_encrypted)
+       values ($1, 'Studio', 'Nova Lights', 'nova@example.com', 'smtp.example.com', 587, 'starttls',
+         'nova@example.com', 'not-used-by-this-spec')`,
+      [workspaceId],
+    );
+  } finally {
+    await later.end();
+  }
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+  await expect(page.getByLabel("Send from")).toBeVisible();
+  await expect(page.getByText("Choose one of the options.")).toBeVisible();
+  await expect(page.getByLabel("Campaign name")).toHaveValue(`Second ${suffix}`);
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+  await expect(page).toHaveURL(/\/recipients/);
+  await expect(page.getByLabel(lena, { exact: true })).toBeEnabled();
+});

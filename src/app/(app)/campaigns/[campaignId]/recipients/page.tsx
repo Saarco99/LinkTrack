@@ -13,6 +13,7 @@ import { requireMember } from "@/server/auth/session";
 import {
   CANDIDATE_LIMIT,
   getCampaign,
+  listAccountChoices,
   listCampaignRecipients,
   listRecipientCandidates,
   type CampaignRecipientView,
@@ -58,13 +59,14 @@ async function RecipientsStep({
   const notice = parseStepNotice(query);
   const justCopied = first(query.copy) === "1";
 
-  const [campaign, allMessages, candidates, tags, genres, warmth] = await Promise.all([
+  const [campaign, allMessages, candidates, tags, genres, warmth, accounts] = await Promise.all([
     getCampaign(membership.workspaceId, campaignId),
     listCampaignRecipients(membership.workspaceId, campaignId),
     listRecipientCandidates(membership.workspaceId, campaignId, { query: search, tag, genre }),
     listContactTags(membership.workspaceId),
     listContactGenres(membership.workspaceId),
     contactWarmth(membership.workspaceId),
+    listAccountChoices(membership.workspaceId),
   ]);
   if (!campaign) notFound();
   const recipients = allMessages.filter((recipient) => recipient.kind === "initial");
@@ -140,6 +142,14 @@ async function RecipientsStep({
             ) : null}
           </div>
         </Form>
+        {campaign.channelAccountId === null && accounts.length === 0 ? (
+          <p className="border-s-2 border-signal ps-3 text-sm">
+            {t("emailOff")}{" "}
+            <Link href="/settings/email" className="underline underline-offset-4">
+              {t("connectEmail")}
+            </Link>
+          </p>
+        ) : null}
         <CandidatePicker
           action={addRecipientsAction.bind(null, campaignId)}
           candidates={candidates}

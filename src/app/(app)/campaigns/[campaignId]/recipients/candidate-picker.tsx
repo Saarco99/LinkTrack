@@ -368,7 +368,11 @@ function ChannelBox({
   const tChannels = useTranslations("sent.channels");
   const added = candidate.channels[channel] === "already_added";
   const bounced = candidate.channels[channel] === "address_bounced";
-  const name = bounced ? t("channelBounced", { channel: tChannels(channel) }) : tChannels(channel);
+  const noAccount = candidate.channels[channel] === "no_account";
+  const off = bounced || noAccount;
+  const name = off
+    ? t(bounced ? "channelBounced" : "channelNoAccount", { channel: tChannels(channel) })
+    : tChannels(channel);
   return (
     <span className="flex items-center gap-1.5">
       <input
@@ -377,8 +381,8 @@ function ChannelBox({
         name="recipient"
         value={`${candidate.contactId}:${channel}`}
         className="size-4 accent-primary"
-        disabled={added || bounced}
-        checked={added || (!bounced && picked)}
+        disabled={added || off}
+        checked={added || (!off && picked)}
         onChange={(event) => onToggle(event.target.checked)}
         aria-label={t("channelFor", { channel: name, name: candidate.name })}
       />

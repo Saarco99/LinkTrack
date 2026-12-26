@@ -115,6 +115,11 @@ describe("campaigns", () => {
       await createCampaign(workspaceId, { ...settings, channelAccountId: randomUUID() }, userId),
     ).toEqual({ ok: false, field: "channelAccountId" });
 
+    // With an account connected, the artist chooses one.
+    expect(
+      await createCampaign(workspaceId, { ...settings, channelAccountId: null }, userId),
+    ).toEqual({ ok: false, field: "channelAccountId" });
+
     expect(await getCampaign(workspaceId, campaignId)).toMatchObject({
       name: "Night Drive promo",
       status: "draft",
@@ -124,6 +129,77 @@ describe("campaigns", () => {
     });
     expect(await getCampaign(other, campaignId)).toBeNull();
     expect((await listCampaigns(workspaceId)).map((row) => row.id)).toEqual([campaignId]);
+  });
+
+  it("sends by hand without an email account, and by email once one is connected", async () => {
+    // The first workspace has an account, which never counts for the second.
+    const { userId } = await setup();
+    const workspaceId = await createWorkspace();
+    const [trackRow] = await db()
+      .insert(track)
+      .values({ workspaceId, title: "Night Drive" })
+      .returning({ id: track.id });
+    if (!trackRow) throw new Error("no track");
+    const created = await createCampaign(
+      workspaceId,
+      {
+        name: "By hand",
+        trackId: trackRow.id,
+        channelAccountId: null,
+        linkExpiryDays: 30,
+        allowDownload: false,
+      },
+      userId,
+    );
+    if (!created.ok) throw new Error(created.field);
+    const kai = await contactIn(workspaceId, {
+      name: "Kai Example",
+      email: "kai@example.com",
+      instagramHandle: "kai.example",
+    });
+    const lena = await contactIn(workspaceId, { name: "Lena Example", email: "lena@example.com" });
+
+    // Email is off, also for a request that asks for it, and Instagram is ticked instead.
+    const before = await listRecipientCandidates(workspaceId, created.id, {});
+    expect(before.map(({ name, block, defaultChannel }) => [name, block, defaultChannel])).toEqual([
+      ["Kai Example", null, "instagram"],
+      ["Lena Example", "no_email_account", null],
+    ]);
+    expect(
+      await addRecipientChannels(
+        workspaceId,
+        created.id,
+        [
+          { contactId: kai, channel: "email" },
+          { contactId: kai, channel: "instagram" },
+          { contactId: lena, channel: "email" },
+        ],
+        userId,
+      ),
+    ).toEqual({ added: 1, skipped: 2 });
+    expect((await getCampaign(workspaceId, created.id))?.channelAccountId).toBeNull();
+
+    const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
+    const after = await listRecipientCandidates(workspaceId, created.id, {});
+    expect(after.map((candidate) => candidate.channels.email)).toEqual(["available", "available"]);
+    expect(
+      await addRecipientChannels(
+        workspaceId,
+        created.id,
+        [{ contactId: lena, channel: "email" }],
+        userId,
+      ),
+    ).toEqual({ added: 1, skipped: 0 });
+    expect((await getCampaign(workspaceId, created.id))?.channelAccountId).toBe(accountId);
+    const messages = await db()
+      .select({ to: message.toAddress, accountId: message.channelAccountId })
+      .from(message)
+      .where(eq(message.workspaceId, workspaceId))
+      .orderBy(message.toAddress);
+    expect(messages).toEqual([
+      { to: "kai.example", accountId: null },
+      { to: "lena@example.com", accountId },
+    ]);
   });
 
   it("counts the people and the messages that still need approval, per workspace", async () => {

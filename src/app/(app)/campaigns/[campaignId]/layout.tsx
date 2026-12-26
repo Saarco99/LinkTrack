@@ -80,10 +80,12 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
             {trackLabel(campaign.trackTitle, campaign.trackVersion)}
           </dd>
         </div>
-        <div className="flex gap-1">
-          <dt>{t("header.from")}</dt>
-          <dd className="text-foreground">{campaign.accountFromEmail ?? t("header.noAccount")}</dd>
-        </div>
+        {campaign.accountFromEmail === null ? null : (
+          <div className="flex gap-1">
+            <dt>{t("header.from")}</dt>
+            <dd className="text-foreground">{campaign.accountFromEmail}</dd>
+          </div>
+        )}
         <div className="flex gap-1">
           <dt>{t("header.links")}</dt>
           <dd className="text-foreground">

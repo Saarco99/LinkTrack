@@ -196,6 +196,50 @@ describe("channelStatuses", () => {
     });
     expect(defaultChannel(statuses)).toBe("soundcloud");
   });
+
+  it("keeps email out while no email account is connected", () => {
+    const statuses = channelStatuses({ ...contact, noEmailAccount: true });
+    expect(statuses.email).toBe("no_account");
+    expect(statuses.instagram).toBe("available");
+    expect(defaultChannel(statuses, "email")).toBe("soundcloud");
+    // What is wrong with the address itself, or already done, is said first.
+    expect(channelStatuses({ ...contact, email: null, noEmailAccount: true }).email).toBe(
+      "no_address",
+    );
+    expect(channelStatuses({ ...contact, emailBounced: true, noEmailAccount: true }).email).toBe(
+      "address_bounced",
+    );
+    expect(
+      channelStatuses({ ...contact, addedChannels: ["email"], noEmailAccount: true }).email,
+    ).toBe("already_added");
+  });
+
+  it("says someone is already added by hand, whatever is wrong with their email", () => {
+    for (const email of [{ noEmailAccount: true }, { emailBounced: true }]) {
+      const statuses = channelStatuses({
+        ...contact,
+        ...email,
+        soundcloudUrl: null,
+        addedChannels: ["instagram"],
+      });
+      expect(recipientBlock({ optedOut: false, doNotContact: false, statuses })).toBe(
+        "already_added",
+      );
+    }
+  });
+
+  it("says to connect email when it is the only way to someone", () => {
+    const statuses = channelStatuses({
+      ...contact,
+      soundcloudUrl: null,
+      instagramHandle: null,
+      noEmailAccount: true,
+    });
+    expect(defaultChannel(statuses)).toBeNull();
+    expect(recipientBlock({ optedOut: false, doNotContact: false, statuses })).toBe(
+      "no_email_account",
+    );
+  });
 });
 
 describe("defaultChannel", () => {

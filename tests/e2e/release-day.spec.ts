@@ -50,6 +50,14 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
     [workspaceId],
   );
   if (!track) throw new Error("no track");
+  // The account the supporter's email went from; a thank-you email needs one too.
+  await query(
+    `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host,
+       smtp_port, smtp_security, smtp_username, credentials_encrypted)
+     values ($1, 'Studio', 'Nova Lights', 'nova@example.com', 'smtp.example.com', 587, 'starttls',
+       'nova@example.com', 'not-used-by-this-spec')`,
+    [workspaceId],
+  );
   // A supporter: their visit played the track, so the thank-you draft has someone.
   const { token, linkId } = await seedListenLinkForTrack(workspaceId, track.id, { plays: 1 });
 
