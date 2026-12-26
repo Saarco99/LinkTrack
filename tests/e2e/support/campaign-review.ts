@@ -9,14 +9,23 @@ export async function openMessage(page: Page, name: string): Promise<Locator> {
   return message;
 }
 
-/** Approves everything that is ready, through the question and the 2-second hold. */
-export async function approveAll(page: Page, count: number): Promise<void> {
-  const name =
-    count === 1 ? "Approve and send 1 message" : `Approve and send all ${count} messages`;
+/**
+ * Approves everything that is ready, through the question and the 2-second
+ * hold. `byHand`: no email is among them, so the buttons do not say "send".
+ */
+export async function approveAll(
+  page: Page,
+  count: number,
+  { byHand = false }: { byHand?: boolean } = {},
+): Promise<void> {
+  const verb = byHand ? "Approve" : "Approve and send";
+  const name = count === 1 ? `${verb} 1 message` : `${verb} all ${count} messages`;
   await page.getByRole("button", { name }).click();
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: `Hold to send ${count} message${count === 1 ? "" : "s"}` })
+    .getByRole("button", {
+      name: `Hold to ${byHand ? "approve" : "send"} ${count} message${count === 1 ? "" : "s"}`,
+    })
     .click({ delay: 2300 });
   await expect(page.getByRole("status").filter({ hasText: "approved." })).toHaveText(
     `${count} message${count === 1 ? "" : "s"} approved.`,

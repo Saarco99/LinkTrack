@@ -41,7 +41,11 @@ import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { isKnownTimeZone } from "@/server/domain/morning-delivery";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
-import { INSTAGRAM_MESSAGE_LIMIT, tooLongForChannel } from "@/server/domain/assisted-queue";
+import {
+  goesByHand,
+  INSTAGRAM_MESSAGE_LIMIT,
+  tooLongForChannel,
+} from "@/server/domain/assisted-queue";
 import { previewStoredBody } from "@/server/domain/message-preview";
 import {
   InboxCheckPanel,
@@ -286,7 +290,8 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   const waitingByHand = recipients.filter(
     (recipient) => recipient.state === "awaiting_manual",
   ).length;
-  const [tStates, tChannels] = await Promise.all([
+  const [tCampaigns, tStates, tChannels] = await Promise.all([
+    getTranslations("campaigns"),
     getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
   ]);
@@ -307,6 +312,9 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
             {tStates(recipient.state)}
           </Badge>
+          {goesByHand(recipient.channel, recipient.state) ? (
+            <Badge variant="outline">{tCampaigns("byHand")}</Badge>
+          ) : null}
           {recipient.bounce ? <BounceBadge /> : null}
           {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
           {recipient.state === "sent" && recipient.notContactable === "opted_out" ? (
@@ -608,6 +616,7 @@ async function MessageBody({
             action={approveMessagesAction.bind(null, campaignId)}
             messageId={recipient.messageId}
             name={name}
+            byHand={goesByHand(recipient.channel, recipient.state)}
           />
         ) : null}
         {recipient.state === "awaiting_manual" ? (

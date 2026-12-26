@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -7,6 +8,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
 import { requireMember } from "@/server/auth/session";
+import { instagramChatOpens } from "@/server/domain/assisted-queue";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import { listAssistedQueue } from "@/server/repositories/assisted-queue";
@@ -32,11 +34,13 @@ export default async function SendByHandPage({ searchParams }: PageProps<"/sent/
 }
 
 async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "searchParams">) {
-  const [query, { membership }, t] = await Promise.all([
+  const [query, { membership }, t, requestHeaders] = await Promise.all([
     searchParams,
     requireMember(),
     getTranslations("queue"),
+    headers(),
   ]);
+  const chatOpens = instagramChatOpens(requestHeaders.get("user-agent"));
   const workspaceId = membership.workspaceId;
   const requested = first(query.campaign);
   const campaignId = requested && z.uuid().safeParse(requested).success ? requested : undefined;
@@ -63,6 +67,7 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
     const catalog = line === undefined ? null : { line };
     const preview =
       item.body === null ? null : renderPreview(item.body, appUrl, catalog, item.kind);
+    const throughProfile = item.channel === "instagram" && !chatOpens;
     return {
       messageId: item.messageId,
       name: item.name || t("erased"),
@@ -71,8 +76,9 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
       campaignName: item.campaignName,
       trackTitle: item.trackVersion ? `${item.trackTitle} (${item.trackVersion})` : item.trackTitle,
       preview: preview?.ok ? appendOptOutFooter(preview.body, footer) : null,
-      profileUrl: item.profileUrl,
-      instagramProfileUrl: item.instagramProfileUrl,
+      profileUrl: throughProfile ? item.instagramProfileUrl : item.profileUrl,
+      opens: throughProfile ? "instagram_profile" : item.channel,
+      instagramProfileUrl: throughProfile ? null : item.instagramProfileUrl,
       copied: item.copied,
       notContactable: item.notContactable,
     };

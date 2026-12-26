@@ -23,10 +23,13 @@ export function ApproveOne({
   action,
   messageId,
   name,
+  byHand,
 }: {
   action: (formData: FormData) => Promise<void>;
   messageId: string;
   name: string;
+  /** A direct message: approving puts it on the send-by-hand list and sends nothing. */
+  byHand: boolean;
 }) {
   const t = useTranslations("campaigns.review");
   const { ids, save } = useUnsavedEdits();
@@ -55,8 +58,12 @@ export function ApproveOne({
       }}
     >
       <input type="hidden" name="messageId" value={messageId} />
-      <Button type="submit" pending={saving} aria-label={t("approveNamed", { name })}>
-        {t("approve")}
+      <Button
+        type="submit"
+        pending={saving}
+        aria-label={t(byHand ? "approveByHandNamed" : "approveNamed", { name })}
+      >
+        {t(byHand ? "approveByHand" : "approve")}
       </Button>
     </form>
   );
@@ -101,6 +108,8 @@ export function ApproveBar({
   const [pending, startApproving] = useTransition();
   const result = useRef<HTMLParagraphElement>(null);
   const { total, emails, byHand, leftOut, alreadyReceived } = summary;
+  // Without an email in it, approving sends nothing, and the words say so.
+  const group = emails > 0 ? "sending" : "byHandOnly";
 
   function approve() {
     setLetGo(false);
@@ -171,7 +180,7 @@ export function ApproveBar({
       >
         {total > 0 ? (
           <Button size="lg" className={stepButtonClass} pending={saving} onClick={goOn}>
-            {t("button", { count: total })}
+            {t(`${group}.button`, { count: total })}
           </Button>
         ) : waitingByHand > 0 ? (
           <Link
@@ -192,7 +201,7 @@ export function ApproveBar({
             finalFocus={() => (result.current?.textContent ? result.current : true)}
           >
             <AlertDialog.Title className="font-pixel text-xl">
-              {t("title", { count: total })}
+              {t(`${group}.title`, { count: total })}
             </AlertDialog.Title>
             <AlertDialog.Description
               render={<div />}
@@ -227,13 +236,13 @@ export function ApproveBar({
                   filled={held}
                   pending={pending}
                   disabled={unsaved > 0}
-                  hint={t("holdHint")}
-                  question={t("holdQuestion", { count: total })}
+                  hint={t(`${group}.holdHint`)}
+                  question={t(`${group}.holdQuestion`, { count: total })}
                   onShortPress={() => setLetGo(true)}
                   onHoldStart={() => setLetGo(false)}
                   onHold={approve}
                 >
-                  {t(pending ? "approving" : "confirm", { count: total })}
+                  {pending ? t("approving") : t(`${group}.confirm`, { count: total })}
                 </HoldButton>
                 {held ? (
                   <span
@@ -244,7 +253,7 @@ export function ApproveBar({
               </span>
             </div>
             <p role="status" className="text-end text-sm text-signal empty:hidden">
-              {letGo ? t("keepHolding") : null}
+              {letGo ? t(`${group}.keepHolding`) : null}
             </p>
           </AlertDialog.Popup>
         </AlertDialog.Portal>

@@ -58,7 +58,7 @@ export interface AssistedQueueItem {
   body: string | null;
   /** Null when the contact has no usable profile, inbox or chat link. */
   profileUrl: string | null;
-  /** Instagram only: the public profile, for computers where the chat link does not open. */
+  /** Instagram only: the public profile, opened on computers instead of the chat link. */
   instagramProfileUrl: string | null;
   /** The artist copied it before; another copy adds a token and keeps the old one working. */
   copied: boolean;
@@ -176,7 +176,9 @@ export async function listAssistedQueue(
           copied: Boolean(row.copied),
           profileUrl: assistedProfileUrl(channel, { current, written: toAddress }),
           instagramProfileUrl:
-            channel === "instagram" ? instagramProfileUrl(current ?? toAddress) : null,
+            channel === "instagram"
+              ? instagramProfileUrl(openedAddress(channel, { current, written: toAddress }))
+              : null,
           notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
         },
       ];

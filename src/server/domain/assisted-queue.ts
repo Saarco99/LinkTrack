@@ -1,4 +1,5 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
+import type { MessageState } from "./message-state";
 import {
   normalizeInstagramHandle,
   normalizeSoundCloudUrl,
@@ -27,6 +28,14 @@ export type AssistedChannel = Exclude<DeliveryChannel, "email">;
 
 export function isAssistedChannel(channel: DeliveryChannel): channel is AssistedChannel {
   return channel !== "email";
+}
+
+/** The artist still has to send it: a direct message that is not sent or cancelled. */
+export function goesByHand(channel: DeliveryChannel, state: MessageState): boolean {
+  return (
+    isAssistedChannel(channel) &&
+    (state === "draft" || state === "approved" || state === "awaiting_manual")
+  );
 }
 
 // A Record, so a new channel fails the typecheck until it is listed here.
@@ -99,7 +108,8 @@ function openableAddress(channel: AssistedChannel, value: string): Normalized<st
 
 /**
  * The page "Open profile" goes to: the contact's current SoundCloud profile,
- * Trackstack inbox, Instagram or WhatsApp chat, else the address the message was written
+ * Trackstack inbox, Instagram or WhatsApp chat (on a computer the page uses
+ * `instagramProfileUrl` for Instagram), else the address the message was written
  * for. Only a URL built from the normalized address on the platform's own
  * https host is returned, so a stored value can never open another site or a
  * `javascript:` URL.
@@ -132,13 +142,22 @@ export function openedAddress(
 
 /**
  * The public Instagram profile. Meta says the chat link does not open on
- * Instagram's website, so on a computer the artist can go through the profile
+ * Instagram's website, so on a computer the artist goes through the profile
  * and its Message button instead.
  */
 export function instagramProfileUrl(handle: string | null): string | null {
   if (!handle) return null;
   const normalized = normalizeInstagramHandle(handle);
   return normalized.ok ? `https://www.instagram.com/${normalized.value}/` : null;
+}
+
+/**
+ * The chat link opens the Instagram app of a phone or tablet. An iPad's
+ * browser may call itself a Mac and then gets the profile, which works
+ * everywhere, as does a browser that says nothing.
+ */
+export function instagramChatOpens(userAgent: string | null): boolean {
+  return userAgent !== null && /iPhone|iPad|iPod|Android/i.test(userAgent);
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   listRecipientCandidates,
   type CampaignRecipientView,
 } from "@/server/repositories/campaigns";
+import { goesByHand } from "@/server/domain/assisted-queue";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
 import { warmContactIds } from "@/server/domain/contacts/warmth";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
@@ -200,6 +201,9 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
             <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
               {t(`states.${recipient.state}`)}
             </Badge>
+            {goesByHand(recipient.channel, recipient.state) ? (
+              <Badge variant="outline">{t("byHand")}</Badge>
+            ) : null}
             {recipient.removable ? (
               <form
                 action={removeRecipientAction.bind(null, recipient.recipientId)}
