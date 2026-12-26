@@ -39,46 +39,62 @@ function rememberPicked(country: string) {
 }
 
 /**
- * A phone number with its country next to it. Sends two fields: `id` with the
- * number as typed, and `countryName` with the picked country. The server reads
- * the number; nothing here knows how a country's numbers look.
+ * A phone number with its country next to it. Sends the number as typed (`id`),
+ * the picked country, and whether the number had its code, which this took off.
+ * The server reads the number; nothing here knows how a country's numbers look.
  */
 export function PhoneField({
   id,
   countryName,
+  codeTakenName,
   label,
   error,
   initialNumber,
   initialCountry,
+  initialCodeTaken,
   countries,
   maxLength,
 }: {
   id: string;
   countryName: string;
+  codeTakenName: string;
   label: string;
   /** Already translated. */
   error?: string;
   initialNumber: string;
   initialCountry: string;
+  /** The number was stored or written with its code, which is shown apart. */
+  initialCodeTaken: boolean;
   countries: PhoneCountry[];
   maxLength: number;
 }) {
   const t = useTranslations("contacts.form.phone");
   const [number, setNumber] = useState(initialNumber);
   const [picked, setPicked] = useState(initialCountry);
+  const [codeTaken, setCodeTaken] = useState(initialCodeTaken);
+  // Decided once: after an error the form's own values come back as the initial ones.
+  const [startedEmpty] = useState(initialNumber === "" && initialCountry === "");
   const [query, setQuery] = useState("");
   const last = useSyncExternalStore(neverChanges, lastPicked, () => "");
   // A saved number that belongs to no country in the list stays without one.
-  const value = picked || (initialNumber === "" ? last : "");
+  const value = picked || (startedEmpty ? last : "");
   const country = countries.find((one) => one.value === value) ?? null;
 
   const pick = (next: string) => {
     setPicked(next);
     rememberPicked(next);
   };
-  const type = (text: string) => {
-    const full = takeCountryCode(text, value, countries);
-    if (full) pick(full.country);
+  /** `whole`: the number is all there, so a code at its start is really one. */
+  const type = (text: string, whole: boolean) => {
+    // From here on the country belongs to this number: another tab's pick must not change it.
+    if (picked === "" && value !== "") setPicked(value);
+    const full = whole ? takeCountryCode(text, value, countries) : null;
+    if (full) {
+      pick(full.country);
+      setCodeTaken(true);
+    } else if (text.trim() === "") {
+      setCodeTaken(false);
+    }
     setNumber(full ? full.number : text);
   };
 
@@ -142,7 +158,7 @@ export function PhoneField({
                     <Combobox.Item
                       key={one.value}
                       value={one}
-                      className="flex cursor-default items-center gap-3 px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground pointer-coarse:py-2.5"
+                      className="flex cursor-default items-center gap-3 px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground pointer-coarse:py-3"
                     >
                       <Flag country={one.value} />
                       <span className="min-w-0 flex-1">{one.label}</span>
@@ -166,11 +182,18 @@ export function PhoneField({
           autoComplete="off"
           maxLength={maxLength}
           value={number}
-          onChange={(event) => type(event.target.value)}
+          onChange={({ target, nativeEvent }) => {
+            const pasted =
+              nativeEvent instanceof InputEvent && nativeEvent.inputType.startsWith("insertFrom");
+            // A "+" typed in front of a number is the start of a code: wait for the rest.
+            type(target.value, pasted || target.selectionStart === target.value.length);
+          }}
+          onBlur={() => type(number, true)}
           aria-describedby={describedBy({ id, label, hint, error })}
           aria-invalid={error ? true : undefined}
         />
         <input type="hidden" name={countryName} value={value} />
+        <input type="hidden" name={codeTakenName} value={codeTaken ? "on" : ""} />
       </div>
     </FieldShell>
   );

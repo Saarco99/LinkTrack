@@ -30,6 +30,8 @@ export function takeCountryCode(
   const start = FULL_NUMBER.exec(text);
   if (start === null) return null;
   const rest = text.slice(start[0].length);
+  // Arabic and other digits: the server knows how to read them.
+  if (/(?![0-9])\p{Nd}/u.test(rest)) return null;
   // No code is the beginning of another, so at most one length fits.
   for (const length of [1, 2, 3]) {
     const code = rest.replace(/\D/g, "").slice(0, length);
@@ -42,6 +44,19 @@ export function takeCountryCode(
   }
   return null;
 }
+
+/** What people type for a country besides its name in the list and its two letters. */
+const ALSO_CALLED: Partial<Record<string, readonly string[]>> = {
+  AE: ["uae", "emirates"],
+  CD: ["drc"],
+  CI: ["ivory coast"],
+  CZ: ["czech republic"],
+  GB: ["uk", "great britain", "britain", "england", "scotland", "wales"],
+  MM: ["burma"],
+  NL: ["holland"],
+  TR: ["turkey"],
+  US: ["usa", "america"],
+};
 
 /** Matches a name, a two-letter code or a country code, the closest first. */
 export function searchPhoneCountries<T extends PhoneCountry>(
@@ -56,8 +71,10 @@ export function searchPhoneCountries<T extends PhoneCountry>(
       return code === digits && main ? 3 : main ? 2 : 1;
     }
     const name = plain(label);
-    if (value.toLowerCase() === text) return 3;
-    return name.startsWith(text) ? 2 : name.includes(text) ? 1 : 0;
+    const others = ALSO_CALLED[value] ?? [];
+    if (value.toLowerCase() === text || others.includes(text)) return 3;
+    if (name.startsWith(text)) return 2;
+    return name.includes(text) || others.some((other) => other.startsWith(text)) ? 1 : 0;
   };
   if (text === "" || digits === "") return [...countries];
   // The sort is stable, so equal matches keep the order of the list.

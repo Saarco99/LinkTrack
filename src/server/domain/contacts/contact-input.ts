@@ -44,8 +44,15 @@ export const contactFields = [
 ] as const;
 export type ContactField = (typeof contactFields)[number];
 
-/** What the contact form sends: the fields, and the country picked for the number. */
-export const contactFormFields = [...contactFields, "whatsappCountry"] as const;
+/**
+ * What the contact form sends: the fields, the country picked for the number,
+ * and whether the number was written with its code, which the form took off.
+ */
+export const contactFormFields = [
+  ...contactFields,
+  "whatsappCountry",
+  "whatsappCodeTaken",
+] as const;
 
 /** Codes, not copy: the UI translates them with next-intl. */
 export const contactErrorCodes = [
@@ -64,6 +71,7 @@ export const contactErrorCodes = [
   "invalid_handle",
   "invalid_phone",
   "phone_needs_country",
+  "phone_other_country",
   "invalid_country",
   "invalid_timezone",
   "no_channel",
@@ -206,6 +214,7 @@ const contactFieldsSchema = z.object({
     const picked = normalizeCountry(value ?? "");
     return picked.ok ? picked.value : null;
   }),
+  whatsappCodeTaken: text.transform((value) => value === "on"),
   country: normalized(normalizeCountry),
   timezone: normalized(normalizeTimezone),
   genres: labels(contactLimits.genres),
@@ -270,12 +279,22 @@ export const contactInputSchema = contactFieldsSchema
     doNotContact: fields.doNotContact,
   }));
 
-type NumberCountries = { whatsappCountry?: string | null; country?: string | null };
+type NumberCountries = {
+  whatsappCountry?: string | null;
+  whatsappCodeTaken?: boolean;
+  country?: string | null;
+};
 
 /** The country picked next to the number says more than the one they live in. */
-function readNumber(number: string, { whatsappCountry, country }: NumberCountries) {
+function readNumber(
+  number: string,
+  { whatsappCountry, whatsappCodeTaken, country }: NumberCountries,
+) {
   return whatsappCountry
-    ? normalizeWhatsAppNumber(number, whatsappCountry, { picked: true })
+    ? normalizeWhatsAppNumber(number, whatsappCountry, {
+        picked: true,
+        codeTaken: whatsappCodeTaken,
+      })
     : normalizeWhatsAppNumber(number, country ?? null);
 }
 

@@ -425,6 +425,28 @@ test("an artist picks the country code for a WhatsApp number", async ({ page }) 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/contacts/new");
   await expect(code).toHaveAccessibleName("Country code: United States +1");
+  // It is kept through an error although nothing was picked here.
+  await number.fill("212 555 0124");
+  await page.getByRole("button", { name: "Create contact" }).click();
+  await expect(page.getByText("This field is required.")).toBeVisible();
+  await expect(code).toHaveAccessibleName("Country code: United States +1");
+  await expect(number).toHaveValue("212 555 0124");
+  // A "+" in front of a number is the start of a code, not a code with the next digits.
+  await number.press("Home");
+  await page.keyboard.type("+44");
+  await expect(number).toHaveValue("+44212 555 0124");
+  await expect(code).toHaveAccessibleName("Country code: United States +1");
+  await number.press("Tab");
+  await expect(number).toHaveValue("212 555 0124");
+  await expect(code).toHaveAccessibleName("Country code: United Kingdom +44");
+  // As from the clipboard, digits that look like a code stay part of the number.
+  await number.fill("+7 495 123 45 67");
+  await expect(number).toHaveValue("495 123 45 67");
+  await page.getByLabel("Name", { exact: true }).fill("Vera Example");
+  await page.getByRole("button", { name: "Create contact" }).click();
+  await expect(page.getByText("WhatsApp +7 495 123 45 67")).toBeVisible();
+  await page.goto("/contacts/new");
+  await expect(code).toHaveAccessibleName("Country code: Russia +7");
   await code.click();
   await expect(options.first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("phone-picker-small.png") });

@@ -28,6 +28,7 @@ export type ContactFormValues = Record<
   | "instagramHandle"
   | "whatsappNumber"
   | "whatsappCountry"
+  | "whatsappCodeTaken"
   | "country"
   | "timezone"
   | "preferredChannel"
@@ -50,6 +51,7 @@ export const emptyContactValues: ContactFormValues = {
   instagramHandle: "",
   whatsappNumber: "",
   whatsappCountry: "",
+  whatsappCodeTaken: "",
   country: "",
   timezone: "",
   preferredChannel: "",
@@ -175,10 +177,12 @@ export function ContactForm({
             key={`${initial.whatsappCountry} ${initial.whatsappNumber}`}
             id="whatsappNumber"
             countryName="whatsappCountry"
+            codeTakenName="whatsappCodeTaken"
             label={label("whatsappNumber")}
             error={field("whatsappNumber").error}
             initialNumber={value("whatsappNumber")}
             initialCountry={value("whatsappCountry")}
+            initialCodeTaken={value("whatsappCodeTaken") === "on"}
             countries={options.phoneCountries}
             maxLength={contactLimits.whatsappNumber}
           />

@@ -2433,6 +2433,7 @@
       "invalid_handle": "This handle is not valid.",
       "invalid_phone": "This is not a full phone number. Write it like +44 7700 900123.",
       "phone_needs_country": "Add the country of this number, or start with + and the country code, like +44 7700 900123.",
+      "phone_other_country": "This looks like a number from another country. Choose that country, or paste the full number with its + code.",
       "invalid_country": "Use a two-letter country code, like DE or GB.",
       "invalid_timezone": "Use a time zone name, like Europe/Berlin.",
       "no_channel": "Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",

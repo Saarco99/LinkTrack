@@ -1,6 +1,7 @@
 import { getCountries, getExampleNumber, type CountryCode } from "libphonenumber-js/max";
 import examples from "libphonenumber-js/mobile/examples";
 import { describe, expect, it } from "vitest";
+import { takeCountryCode } from "@/lib/phone-code";
 import { countryCodes } from "./countries";
 import { numberSearchDigits, storedWhatsAppNumber, whatsAppMatchKey } from "./normalize";
 import {
@@ -255,7 +256,69 @@ describe("a number typed next to a picked country", () => {
   });
 
   it("does not turn another country's full number into a local one", () => {
-    expect(readPicked("447400123456", "DE")).toBe("phone_needs_country");
+    expect(readPicked("447400123456", "DE")).toBe("phone_other_country");
+  });
+});
+
+describe("a full number that the form split into country and rest", () => {
+  /** What the form does with a pasted number, and what the server then stores. */
+  const paste = (full: string) => {
+    const taken = takeCountryCode(full, "", listed);
+    if (!taken) return read(full);
+    const result = normalizeWhatsAppNumber(taken.number, taken.country, {
+      picked: true,
+      codeTaken: true,
+    });
+    return result.ok ? result.value : result.error;
+  };
+  const listed = phoneCountries().map((country) => ({ ...country, label: country.value }));
+
+  it.each([
+    // The digits after the code start like a code themselves.
+    ["+46 46 354 21 85", "+46463542185"],
+    ["+48 48 648 46 33", "+48486484633"],
+    ["+49 4902 1662126", "+4949021662126"],
+    ["+358 3 58755872", "+358358755872"],
+    ["+7 495 123 45 67", "+74951234567"],
+    ["+43 2984 30771", "+43298430771"],
+    ["+61 2 4718 1111", "+61247181111"],
+    ["+1 658 555 0123", "+16585550123"],
+    ["+44 (0)7700 900123", MARA],
+  ])("stores %s as it was pasted", (full, stored) => {
+    expect(paste(full)).toBe(stored);
+  });
+
+  it("stores the same as the whole number, for landlines and mobiles of every country", () => {
+    // The same numbers on every run.
+    let seed = 20261226;
+    const digit = () => {
+      seed = (seed * 48271) % 2147483647;
+      return String(seed % 10);
+    };
+    const changed: string[] = [];
+    let checked = 0;
+    for (const { code } of listed) {
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const length = 7 + (attempt % 5);
+        const full = `+${code} ${Array.from({ length }, digit).join("")}`;
+        const whole = read(full);
+        if (!whole.startsWith("+")) continue;
+        checked++;
+        // A code written twice makes no known number, and one without the second code does.
+        if (paste(full) === `+${full.split(" ")[1]}` && full.includes(` ${code}`)) continue;
+        if (paste(full) !== whole) changed.push(`${full}: ${paste(full)} instead of ${whole}`);
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+    expect(changed).toEqual([]);
+  });
+
+  it("still reads what was typed over it", () => {
+    const typed = (number: string) =>
+      normalizeWhatsAppNumber(number, "GB", { picked: true, codeTaken: true });
+    expect(typed("07700 900123")).toEqual({ ok: true, value: MARA });
+    expect(typed("447700900123")).toEqual({ ok: true, value: MARA });
+    expect(typed("+49 1512 3456789")).toEqual({ ok: true, value: "+4915123456789" });
   });
 });
 
@@ -272,7 +335,10 @@ describe("splitWhatsAppNumber", () => {
       const stored = example && read(example.number);
       if (!stored?.startsWith("+")) continue;
       const { country: picked, number } = splitWhatsAppNumber(stored);
-      const again = normalizeWhatsAppNumber(number, picked || null, { picked: picked !== "" });
+      const again = normalizeWhatsAppNumber(number, picked || null, {
+        picked: picked !== "",
+        codeTaken: picked !== "",
+      });
       if (!again.ok || again.value !== stored) changed.push(`${country} ${stored}`);
     }
     expect(changed).toEqual([]);

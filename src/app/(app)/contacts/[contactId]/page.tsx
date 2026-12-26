@@ -66,6 +66,7 @@ function formValues(contact: ContactDetails): ContactFormValues {
     whatsappNumber: phone.number,
     // Without a number, the country they live in is the likeliest one.
     whatsappCountry: contact.whatsappNumber ? phone.country : (contact.country ?? ""),
+    whatsappCodeTaken: phone.country === "" ? "" : "on",
     country: contact.country ?? "",
     timezone: contact.timezone ?? "",
     preferredChannel: contact.preferredChannel ?? "",
