@@ -87,7 +87,10 @@ export function PhoneField({
     const field = input.current;
     const look = () => {
       allReplaced.current =
-        field !== null && field.selectionStart === 0 && field.selectionEnd === field.value.length;
+        field !== null &&
+        field.value !== "" &&
+        field.selectionStart === 0 &&
+        field.selectionEnd === field.value.length;
     };
     field?.addEventListener("beforeinput", look);
     return () => field?.removeEventListener("beforeinput", look);
@@ -110,8 +113,9 @@ export function PhoneField({
     if (full) {
       pick(full.country);
       setCodeTaken(true);
-    } else if (replaced || text.trim() === "") {
-      // Another number: its code was never taken off.
+    } else if (replaced || (text.trim() === "" && number !== "")) {
+      // Another number: its code was never taken off. A field that is empty
+      // because only the code was typed so far keeps it.
       setCodeTaken(false);
     }
     setNumber(full ? full.number : text);

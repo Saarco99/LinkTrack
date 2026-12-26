@@ -459,6 +459,12 @@ test("an artist picks the country code for a WhatsApp number", async ({ page }) 
   await number.press("Tab");
   await expect(number).toHaveValue("212 555 0124");
   await expect(code).toHaveAccessibleName("Country code: United Kingdom +44");
+  // Typed key by key, the code goes to the country and still belongs to the rest.
+  await number.fill("");
+  await number.pressSequentially("+43 2984 30771");
+  await expect(number).toHaveValue(/^\s?2984 30771$/);
+  await expect(code).toHaveAccessibleName("Country code: Austria +43");
+  await expect(codeTaken).toHaveValue("on");
   // As from the clipboard, digits that look like a code stay part of the number.
   await number.fill("+7 495 123 45 67");
   await expect(number).toHaveValue("495 123 45 67");
