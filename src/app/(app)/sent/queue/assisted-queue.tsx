@@ -2,17 +2,33 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useEffectEvent, useReducer, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useReducer,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AssistedChannel } from "@/server/domain/assisted-queue";
 import type { NotContactableReason } from "@/server/services/suppression";
-import { copyAssistedMessageAction, markAssistedSentAction, removeAssistedAction } from "./actions";
+import {
+  copyAssistedMessageAction,
+  markAssistedSentAction,
+  markSentAndCopyNextAction,
+  removeAssistedAction,
+} from "./actions";
 import {
   initialQueueState,
   isGone,
+  leftToSend,
+  MAX_NEXT,
   queueReducer,
+  sendableAfter,
   shortcutFor,
   type QueueItemError,
   type QueueItemStatus,
@@ -74,6 +90,31 @@ function inField(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
+function queueHref(campaignId: string | null, channel: AssistedChannel | null): string {
+  const query = new URLSearchParams();
+  if (campaignId) query.set("campaign", campaignId);
+  if (channel) query.set("channel", channel);
+  return query.size > 0 ? `/sent/queue?${query}` : "/sent/queue";
+}
+
+/**
+ * Opens the chat in a new tab, and says whether the browser let it: it stops
+ * tabs that come too long after a press. `noopener` would hide the answer, so
+ * the tie to this page is cut right after.
+ */
+function openTab(url: string): boolean {
+  const tab = window.open(url, "_blank");
+  if (tab === null) return false;
+  tab.opener = null;
+  return true;
+}
+
+/**
+ * How long the sent buttons stay quiet once the next person is shown:
+ * a second press by accident would mark someone who got nothing.
+ */
+const NEXT_PAUSE_MS = 1000;
+
 /** A letter-key hint inside a button; phones have no keyboard, so it is hidden there. */
 function Key({ children }: { children: ReactNode }) {
   return (
@@ -86,27 +127,55 @@ function Key({ children }: { children: ReactNode }) {
   );
 }
 
+/** Holding Enter down must not mark one person after the other as sent. */
+function ignoreHeldKey(event: ReactKeyboardEvent) {
+  if (event.repeat) event.preventDefault();
+}
+
+const canGetIt = (item: QueueItemView | undefined): boolean =>
+  item !== undefined &&
+  item.notContactable === null &&
+  item.profileUrl !== null &&
+  item.preview !== null;
+
 /**
  * The send-by-hand list. One message has focus at a time; every action has a
  * button and a letter key, and results are announced to screen readers.
  */
-export function AssistedQueue({ items }: { items: QueueItemView[] }) {
+export function AssistedQueue({
+  items,
+  channels,
+  channel,
+  campaignId,
+}: {
+  items: QueueItemView[];
+  /** How many wait on each channel, also on those not shown. */
+  channels: { channel: AssistedChannel; count: number }[];
+  /** The one channel shown, or null for all. */
+  channel: AssistedChannel | null;
+  campaignId: string | null;
+}) {
   const t = useTranslations("queue");
   const tChannels = useTranslations("sent.channels");
   const [state, dispatch] = useReducer(queueReducer, items, (initial) =>
     initialQueueState(initial.map((item) => item.messageId)),
   );
   const [announcement, setAnnouncement] = useState("");
+  const [sentCount, setSentCount] = useState(0);
   const itemRefs = useRef(new Map<string, HTMLElement>());
   const copiedRefs = useRef(new Map<string, HTMLTextAreaElement>());
   const sentRefs = useRef(new Map<string, HTMLButtonElement>());
+  const openRefs = useRef(new Map<string, HTMLAnchorElement>());
   const emptyRef = useRef<HTMLDivElement>(null);
+  const nextShownAt = useRef(0);
   // Focus moves only after the artist acts, never on page load. Handlers set
   // the request; the effect after the next render carries it out.
-  const focusRequest = useRef<"item" | "copied" | "sent" | null>(null);
+  const focusRequest = useRef<"item" | "copied" | "open" | "sent" | null>(null);
 
   const byId = new Map(items.map((item) => [item.messageId, item]));
-  const currentId = state.order[state.current] ?? null;
+  const left = leftToSend(state);
+  const finished = left.length === 0;
+  const currentId = finished ? null : (state.order[state.current] ?? null);
 
   useEffect(() => {
     const request = focusRequest.current;
@@ -117,6 +186,8 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     } else if (request === "sent") {
       // Waiting for the artist's return from the other tab: Enter marks it sent.
       sentRefs.current.get(currentId)?.focus();
+    } else if (request === "open") {
+      openRefs.current.get(currentId)?.focus();
     } else if (request === "copied") {
       const field = copiedRefs.current.get(currentId);
       field?.focus();
@@ -128,20 +199,39 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
 
   const statusOf = (id: string): QueueItemStatus | undefined => state.statuses[id];
 
+  const candidatesAfter = (item: QueueItemView): string[] =>
+    sendableAfter(state, item.messageId, (id) => canGetIt(byId.get(id)));
+
+  /** Who the one-press button opens; only once this message was copied. */
+  const nextAfter = (item: QueueItemView): QueueItemView | undefined => {
+    if (!item.copied && !statusOf(item.messageId)?.copiedText) return undefined;
+    return byId.get(candidatesAfter(item)[0] ?? "");
+  };
+
   const navigate = (direction: "next" | "previous") => {
     dispatch({ type: direction });
     focusRequest.current = "item";
   };
 
-  const fail = (id: string, error: QueueItemError) => {
+  /** `sending`: the artist said it was sent, so trying again is the same press. */
+  const fail = (id: string, error: QueueItemError, sending = false) => {
     dispatch({ type: "failed", id, error });
+    // The button was off while busy, which drops its focus.
+    // An artist who went on to another person meanwhile stays there.
+    if (itemRefs.current.has(id)) {
+      focusRequest.current = sending && error === "unexpected" ? "sent" : "item";
+    }
     setAnnouncement(t(`errors.${error}`));
   };
 
   const open = (item: QueueItemView) => {
     if (!item.profileUrl) return;
-    window.open(item.profileUrl, "_blank", "noopener,noreferrer");
+    const opened = openTab(item.profileUrl);
+    dispatch({ type: "tab", id: item.messageId, opened });
+    if (opened && statusOf(item.messageId)?.copiedText) focusRequest.current = "sent";
   };
+
+  const tabBlocked = (item: QueueItemView) => t("tabBlocked", { button: t(`open.${item.opens}`) });
 
   /**
    * Copies the message with its private link. With `andOpen`, a copy that
@@ -151,6 +241,7 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
   const copy = async (item: QueueItemView, andOpen: boolean) => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
+    nextShownAt.current = 0; // The artist is on this person now: the pause is over.
     dispatch({ type: "started", id: item.messageId, busy: "copy" });
     const request = copyAssistedMessageAction(item.messageId).catch(() => null);
     const clipboard = writeClipboard(
@@ -159,36 +250,95 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     const result = await request;
     if (result === null) return fail(item.messageId, "unexpected");
     if (!result.ok) return fail(item.messageId, result.error);
-    const clipboardWorked = await clipboard;
-    const opened = clipboardWorked && andOpen && item.profileUrl !== null;
-    dispatch({ type: "copied", id: item.messageId, text: result.text, clipboardWorked, opened });
-    if (opened) {
-      open(item);
+    setAnnouncement(copied(item, result.text, await clipboard, andOpen));
+  };
+
+  /** The text is there: opens the chat when it is on the clipboard. Returns what to announce. */
+  const copied = (
+    item: QueueItemView,
+    text: string,
+    clipboardWorked: boolean,
+    andOpen: boolean,
+  ): string => {
+    dispatch({ type: "copied", id: item.messageId, text, clipboardWorked });
+    if (clipboardWorked && andOpen && item.profileUrl !== null) {
+      const opened = openTab(item.profileUrl);
+      dispatch({ type: "tab", id: item.messageId, opened });
+      if (!opened) {
+        focusRequest.current = "open";
+        return tabBlocked(item);
+      }
       focusRequest.current = "sent";
-      setAnnouncement(t(`announce.copiedAndOpened.${item.opens}`, { name: item.name }));
-      return;
+      return t(`announce.copiedAndOpened.${item.opens}`, { name: item.name });
     }
-    setAnnouncement(
-      clipboardWorked ? t("announce.copied", { name: item.name }) : t("copyManually"),
+    if (clipboardWorked) return t("announce.copied", { name: item.name });
+    focusRequest.current = "copied";
+    return t("copyManually");
+  };
+
+  const isSecondPress = () => Date.now() - nextShownAt.current < NEXT_PAUSE_MS;
+
+  /** One press between two chats: this one is sent, the next one is copied and opened. */
+  const sentAndNext = async (item: QueueItemView) => {
+    const status = statusOf(item.messageId);
+    if (!status || status.busy || isGone(status)) return;
+    if (isSecondPress()) return;
+    const candidates = candidatesAfter(item).slice(0, MAX_NEXT);
+    dispatch({ type: "started", id: item.messageId, busy: "sendAndNext" });
+    const request = markSentAndCopyNextAction(item.messageId, candidates).catch(() => null);
+    const clipboard = writeClipboard(
+      request.then((result) =>
+        result?.next ? result.next.text : Promise.reject(new Error("no text")),
+      ),
     );
-    if (!clipboardWorked) focusRequest.current = "copied";
+    const result = await request;
+    if (result === null) return fail(item.messageId, "unexpected", true);
+    if (!result.sent.ok) return fail(item.messageId, result.sent.error, true);
+    const clipboardWorked = await clipboard;
+    setSentCount((count) => count + 1);
+    dispatch({ type: "done", id: item.messageId });
+    for (const { messageId, error } of result.passed) {
+      dispatch({ type: "failed", id: messageId, error });
+    }
+    const gone = result.passed.filter(({ error }) => isGone({ error })).length;
+    const said = [
+      t("announce.sent", { name: item.name, count: left.length - 1 - gone }),
+      ...result.passed.map(
+        ({ messageId, error }) => `${byId.get(messageId)?.name}: ${t(`errors.${error}`)}`,
+      ),
+    ];
+    const next = result.next && byId.get(result.next.messageId);
+    const shown = next?.messageId ?? result.passed.at(-1)?.messageId;
+    if (shown) dispatch({ type: "focus", id: shown });
+    if (result.next && next) {
+      nextShownAt.current = Date.now();
+      said.push(copied(next, result.next.text, clipboardWorked, true));
+    } else {
+      focusRequest.current = "item";
+    }
+    setAnnouncement(said.join(" "));
   };
 
   const finish = async (item: QueueItemView, how: "send" | "remove") => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
+    if (how === "send" && isSecondPress()) return;
     dispatch({ type: "started", id: item.messageId, busy: how });
     const action = how === "send" ? markAssistedSentAction : removeAssistedAction;
     const result = await action(item.messageId).catch(() => null);
-    if (result === null) return fail(item.messageId, "unexpected");
-    if (!result.ok) return fail(item.messageId, result.error);
-    const left = state.order.length - 1;
+    if (result === null) return fail(item.messageId, "unexpected", how === "send");
+    if (!result.ok) return fail(item.messageId, result.error, how === "send");
+    const count = left.length - 1;
     dispatch({ type: "done", id: item.messageId });
+    if (how === "send") {
+      setSentCount((count) => count + 1);
+      nextShownAt.current = Date.now();
+    }
     focusRequest.current = "item";
     setAnnouncement(
       how === "send"
-        ? t("announce.sent", { name: item.name, count: left })
-        : t("announce.removed", { name: item.name, count: left }),
+        ? t("announce.sent", { name: item.name, count })
+        : t("announce.removed", { name: item.name, count }),
     );
   };
 
@@ -202,6 +352,8 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
         return open(item);
       case "sent":
         return void finish(item, "send");
+      case "sentAndNext":
+        return nextAfter(item) && item.notContactable === null ? void sentAndNext(item) : undefined;
       case "next":
       case "previous":
         return navigate(shortcut);
@@ -226,18 +378,73 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const elsewhere =
+    channel === null
+      ? 0
+      : channels.reduce((sum, one) => sum + (one.channel === channel ? 0 : one.count), 0);
+
   return (
     <div className="flex flex-col gap-4">
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {state.order.length === 0 ? (
+      {channels.length > 1 || channel !== null ? (
+        <nav aria-label={t("channelsLabel")} className="flex flex-wrap gap-2">
+          {[{ channel: null, count: 0 }, ...channels].map((one) => {
+            // What is on this list goes down as the artist sends; the rest is as loaded.
+            const shown = channel === null || one.channel === channel;
+            const onIt = (id: string) => byId.get(id)?.channel === one.channel;
+            const waiting = shown
+              ? one.count - [...byId.keys()].filter(onIt).length + left.filter(onIt).length
+              : one.count;
+            return (
+              <Link
+                key={one.channel ?? "all"}
+                href={queueHref(campaignId, one.channel)}
+                aria-current={one.channel === channel ? "page" : undefined}
+                className={buttonVariants({
+                  variant: one.channel === channel ? "secondary" : "outline",
+                  size: "sm",
+                })}
+              >
+                {one.channel === null
+                  ? t("allChannels")
+                  : t("channelCount", { channel: tChannels(one.channel), count: waiting })}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+      {finished ? (
         <div
           ref={emptyRef}
           tabIndex={-1}
           className="flex flex-col items-start gap-3 pixel-box border bg-card p-6 focus-visible:outline-none"
         >
-          <p className="font-pixel text-lg">{items.length === 0 ? t("empty") : t("allDone")}</p>
+          <p className="font-pixel text-lg">
+            {channel !== null && elsewhere > 0
+              ? t("channelDone", { channel: tChannels(channel), count: elsewhere })
+              : items.length === 0
+                ? t("empty")
+                : t("allDone")}
+          </p>
+          {state.order.length > 0 ? (
+            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+              {state.order.map((id) => {
+                const error = statusOf(id)?.error;
+                return error ? (
+                  <li key={id}>
+                    {byId.get(id)?.name}: {t(`errors.${error}`)}
+                  </li>
+                ) : null;
+              })}
+            </ul>
+          ) : null}
+          {elsewhere > 0 ? (
+            <Link href={queueHref(campaignId, null)} className={buttonVariants()}>
+              {t("showOthers")}
+            </Link>
+          ) : null}
           <Link href="/sent" className={buttonVariants({ variant: "secondary" })}>
             {t("backToSent")}
           </Link>
@@ -245,7 +452,11 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
       ) : (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-            <p className="font-pixel text-base">{t("count", { count: state.order.length })}</p>
+            <p className="font-pixel text-base">
+              {sentCount > 0
+                ? t("progress", { sent: sentCount, count: left.length })
+                : t("count", { count: left.length })}
+            </p>
             <p className="hidden text-muted-foreground sm:block">
               {t.rich("keysHint", { key: (chunks) => <kbd className="font-pixel">{chunks}</kbd> })}
             </p>
@@ -271,6 +482,11 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
                       <span className="min-w-0 truncate text-muted-foreground">
                         {item.trackTitle}
                       </span>
+                      {status.error ? (
+                        <span className="w-full text-destructive">
+                          {t(`errors.${status.error}`)}
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -293,8 +509,18 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
                       if (element) sentRefs.current.set(id, element);
                       else sentRefs.current.delete(id);
                     }}
+                    openRef={(element) => {
+                      if (element) openRefs.current.set(id, element);
+                      else openRefs.current.delete(id);
+                    }}
+                    onOpened={() => {
+                      dispatch({ type: "tab", id, opened: true });
+                      focusRequest.current = "sent";
+                    }}
                     onCopy={(andOpen) => void copy(item, andOpen)}
                     onSent={() => void finish(item, "send")}
+                    next={nextAfter(item)}
+                    onSentAndNext={() => void sentAndNext(item)}
                     onRemove={() => void finish(item, "remove")}
                     onSkip={() => navigate("next")}
                   />
@@ -315,8 +541,12 @@ function QueueItem({
   itemRef,
   copiedRef,
   sentRef,
+  openRef,
+  onOpened,
   onCopy,
   onSent,
+  next,
+  onSentAndNext,
   onRemove,
   onSkip,
 }: {
@@ -326,8 +556,14 @@ function QueueItem({
   itemRef: (element: HTMLElement | null) => void;
   copiedRef: (element: HTMLTextAreaElement | null) => void;
   sentRef: (element: HTMLButtonElement | null) => void;
+  openRef: (element: HTMLAnchorElement | null) => void;
+  /** The artist opened the chat with the link, after the browser stopped the tab. */
+  onOpened: () => void;
   onCopy: (andOpen: boolean) => void;
   onSent: () => void;
+  /** Who comes after this one, once this message was copied. */
+  next: QueueItemView | undefined;
+  onSentAndNext: () => void;
   onRemove: () => void;
   onSkip: () => void;
 }) {
@@ -335,6 +571,7 @@ function QueueItem({
   const tChannels = useTranslations("sent.channels");
   const headingId = `queue-${item.messageId}`;
   const copiedId = `queue-copied-${item.messageId}`;
+  const nextId = `queue-next-${item.messageId}`;
   const gone = isGone(status);
   const blocked = gone || item.notContactable !== null;
   const busy = status.busy !== null;
@@ -367,12 +604,19 @@ function QueueItem({
 
       {status.copiedText !== null ? (
         <div className="flex flex-col gap-2">
-          <p className={cn("text-sm", status.clipboardWorked ? "text-success" : "text-signal")}>
+          <p
+            className={cn(
+              "text-sm",
+              status.clipboardWorked && status.tab !== "blocked" ? "text-success" : "text-signal",
+            )}
+          >
             {!status.clipboardWorked
               ? t("copyManually")
-              : status.opened
+              : status.tab === "opened"
                 ? t(`copiedAndOpened.${item.opens}`)
-                : t(`copied.${item.channel}`)}
+                : status.tab === "blocked"
+                  ? t("tabBlocked", { button: t(`open.${item.opens}`) })
+                  : t(`copied.${item.channel}`)}
           </p>
           <label htmlFor={copiedId} className="text-sm font-medium">
             {t("copiedLabel")}
@@ -396,9 +640,32 @@ function QueueItem({
         </div>
       ) : null}
 
+      {next && !blocked ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            ref={sentRef}
+            type="button"
+            className="w-full sm:w-auto"
+            onKeyDown={ignoreHeldKey}
+            onClick={onSentAndNext}
+            disabled={busy}
+            pending={status.busy === "sendAndNext"}
+            aria-describedby={`${headingId} ${nextId}`}
+            aria-keyshortcuts="N"
+          >
+            {status.busy === "sendAndNext" ? t("openingNext") : t("sentAndNext")}
+            <span className="sr-only"> {t("opensInNewTab")}</span>
+            <Key>N</Key>
+          </Button>
+          <p id={nextId} className="text-sm text-muted-foreground">
+            {t("nextUp", { name: next.name, channel: tChannels(next.channel) })}
+          </p>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
+          variant={next && !blocked ? "outline" : "default"}
           onClick={() => onCopy(true)}
           disabled={blocked || busy}
           pending={status.busy === "copy"}
@@ -423,6 +690,8 @@ function QueueItem({
               {t("copyOnly")}
             </Button>
             <a
+              ref={openRef}
+              onClick={status.tab === "blocked" ? onOpened : undefined}
               href={item.profileUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -449,9 +718,10 @@ function QueueItem({
           <span className="text-sm text-muted-foreground">{t(`noProfile.${item.channel}`)}</span>
         )}
         <Button
-          ref={sentRef}
+          ref={next && !blocked ? undefined : sentRef}
           type="button"
-          variant={status.opened ? "default" : "secondary"}
+          variant={status.tab === "opened" && !next ? "default" : "secondary"}
+          onKeyDown={ignoreHeldKey}
           onClick={onSent}
           disabled={blocked || busy}
           aria-keyshortcuts="S"

@@ -584,7 +584,7 @@
           "Open Send by hand from Home, the campaign or Sent.",
           "Press Copy & open SoundCloud. It copies the message and opens their profile.",
           "Paste the message there and send it.",
-          "Back in LinkTrack, press Mark as sent.",
+          "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On the last one, press Mark as sent.",
           "No profile link? Press Copy message instead. Copy only and Open SoundCloud profile do one part each."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
@@ -593,9 +593,10 @@
           "After you approve them, SoundCloud, Trackstack, Instagram and WhatsApp messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
           "For each person, press Copy message. The copied text includes their own private link.",
           "Press Open SoundCloud profile, Open Trackstack inbox, Open Instagram chat (on a computer, Open Instagram profile and then Message) or Open WhatsApp chat, paste the message there and send it.",
-          "Back in LinkTrack, press Mark as sent, and the next person comes up.",
+          "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. Want to stop? Press Mark as sent instead.",
+          "With messages on more than one channel, press WhatsApp, Instagram or another one above the list to do them in one go.",
           "On WhatsApp, write only to people who know you or gave you their number: its rules forbid bulk messages. A contact needs a WhatsApp number with its country code.",
-          "On a computer it’s even faster with the keyboard: C copies, O opens the profile, S marks as sent, J goes to the next person and K goes back."
+          "On a computer it’s even faster with the keyboard: C copies, O opens the profile, N says it’s sent and opens the next one, S only marks as sent, J goes to the next person and K goes back."
         ]
       },
       "copy": {
@@ -1447,16 +1448,22 @@
   },
   "queue": {
     "title": "Send by hand",
-    "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don't let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and mark it as sent.",
+    "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don't let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and press “Sent, open the next one”.",
     "forCampaign": "Showing only {campaign}.",
     "showAll": "Show everything waiting",
     "backToCampaign": "Back to the campaign",
     "erased": "Erased contact",
     "empty": "Nothing to send by hand right now.",
     "allDone": "All done. Nothing left to send by hand.",
+    "channelDone": "{channel} is done. {count, plural, one {# message is} other {# messages are}} waiting on other channels.",
+    "showOthers": "Show the others",
     "backToSent": "Back to Sent",
     "count": "{count, plural, one {# message to send} other {# messages to send}}",
-    "keysHint": "Keys: <key>C</key> copy & open · <key>O</key> open only · <key>S</key> mark as sent · <key>J</key> next · <key>K</key> back",
+    "keysHint": "Keys: <key>C</key> copy & open · <key>O</key> open only · <key>N</key> sent, open the next one · <key>S</key> mark as sent · <key>J</key> next · <key>K</key> back",
+    "progress": "{sent, number} sent, {count, number} to go",
+    "channelsLabel": "Show one channel",
+    "allChannels": "All",
+    "channelCount": "{channel} ({count, number})",
     "listLabel": "Messages to send by hand",
     "position": "{current, number} of {total, number}",
     "followUp": "Follow-up",
@@ -1479,12 +1486,13 @@
       "whatsapp": "Copied. Paste it in a WhatsApp message to them."
     },
     "copiedAndOpened": {
-      "soundcloud": "Copied, and their SoundCloud profile opened in a new tab. Start a message to them there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to mark it as sent.",
-      "trackstack": "Copied, and their Trackstack inbox opened in a new tab. Paste the message there (⌘V or Ctrl+V) and send it. Then come back and press Enter to mark it as sent.",
-      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and press Mark as sent. If the chat doesn’t open, use Open Instagram profile and press Message.",
-      "instagram_profile": "Copied, and their Instagram profile opened in a new tab. Press Message there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to mark it as sent.",
-      "whatsapp": "Copied, and your WhatsApp chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, WhatsApp first asks whether to use the app or WhatsApp Web."
+      "soundcloud": "Copied, and their SoundCloud profile opened in a new tab. Start a message to them there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to say it is sent.",
+      "trackstack": "Copied, and their Trackstack inbox opened in a new tab. Paste the message there (⌘V or Ctrl+V) and send it. Then come back and press Enter to say it is sent.",
+      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and say it is sent. If the chat doesn’t open, use Open Instagram profile and press Message.",
+      "instagram_profile": "Copied, and their Instagram profile opened in a new tab. Press Message there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to say it is sent.",
+      "whatsapp": "Copied, and your WhatsApp chat with them opened. Paste the message there and send it. Then come back and press Enter to say it is sent. On a computer, WhatsApp first asks whether to use the app or WhatsApp Web."
     },
+    "tabBlocked": "Copied, but your browser stopped the new tab. Press “{button}”, paste the message and send it.",
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
     "copiedLabel": "The message to send, with their private link",
     "open": {
@@ -1501,6 +1509,9 @@
       "instagram": "No Instagram handle saved for this person.",
       "whatsapp": "No WhatsApp number saved for this person."
     },
+    "sentAndNext": "Sent, open the next one",
+    "openingNext": "Opening the next one…",
+    "nextUp": "Next: {name}, {channel}",
     "markSent": "Mark as sent",
     "saving": "Saving…",
     "skip": "Skip",

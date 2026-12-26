@@ -20,13 +20,13 @@ export type QueueItemError =
   | "unexpected";
 
 export interface QueueItemStatus {
-  busy: "copy" | "send" | "remove" | null;
+  busy: "copy" | "send" | "sendAndNext" | "remove" | null;
   /** The text with the private link, once copied; shown so it can be copied by hand too. */
   copiedText: string | null;
   /** False when the clipboard refused and the artist has to copy the text themselves. */
   clipboardWorked: boolean;
-  /** Their profile or inbox was opened in a new tab right after the copy. */
-  opened: boolean;
+  /** Whether their profile, inbox or chat opened after the copy, or the browser stopped the tab. */
+  tab: "none" | "opened" | "blocked";
   error: QueueItemError | null;
 }
 
@@ -43,7 +43,8 @@ export type QueueAction =
   | { type: "previous" }
   | { type: "focus"; id: string }
   | { type: "started"; id: string; busy: NonNullable<QueueItemStatus["busy"]> }
-  | { type: "copied"; id: string; text: string; clipboardWorked: boolean; opened?: boolean }
+  | { type: "copied"; id: string; text: string; clipboardWorked: boolean }
+  | { type: "tab"; id: string; opened: boolean }
   | { type: "failed"; id: string; error: QueueItemError }
   /** Sent or removed: it leaves the list and the next message gets focus. */
   | { type: "done"; id: string };
@@ -52,7 +53,7 @@ const IDLE: QueueItemStatus = {
   busy: null,
   copiedText: null,
   clipboardWorked: true,
-  opened: false,
+  tab: "none",
   error: null,
 };
 
@@ -67,8 +68,46 @@ const GONE: ReadonlySet<QueueItemError> = new Set([
   "follow_up_not_needed",
 ]);
 
-export function isGone(status: QueueItemStatus): boolean {
+export function isGone(status: Pick<QueueItemStatus, "error">): boolean {
   return status.error !== null && GONE.has(status.error);
+}
+
+/** Another try gives the same answer: only a change to the campaign or the link helps. */
+const STUCK: ReadonlySet<QueueItemError> = new Set([
+  ...GONE,
+  "link_expired",
+  "link_revoked",
+  "track_not_out",
+  "invalid_message",
+]);
+
+/** How many people the server looks through for the next one that can get a message. */
+export const MAX_NEXT = 20;
+
+/** Messages still to send: without those the server took off its list. */
+export function leftToSend(state: QueueState): string[] {
+  return state.order.filter((id) => {
+    const status = state.statuses[id];
+    return status !== undefined && !isGone(status);
+  });
+}
+
+/**
+ * The messages that can go out once `id` is sent, the next one down first and
+ * from the top again after the last.
+ */
+export function sendableAfter(
+  state: QueueState,
+  id: string,
+  canGetIt: (id: string) => boolean,
+): string[] {
+  const index = state.order.indexOf(id);
+  if (index === -1) return [];
+  const others = [...state.order.slice(index + 1), ...state.order.slice(0, index)];
+  return others.filter((other) => {
+    const error = state.statuses[other]?.error ?? null;
+    return canGetIt(other) && (error === null || !STUCK.has(error));
+  });
 }
 
 export function initialQueueState(ids: readonly string[]): QueueState {
@@ -104,9 +143,11 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
         busy: null,
         copiedText: action.text,
         clipboardWorked: action.clipboardWorked,
-        opened: action.opened ?? false,
+        tab: "none",
         error: null,
       });
+    case "tab":
+      return update(state, action.id, { tab: action.opened ? "opened" : "blocked" });
     case "failed":
       return update(state, action.id, { busy: null, error: action.error });
     case "done": {
@@ -122,12 +163,13 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
   }
 }
 
-export type QueueShortcut = "copy" | "open" | "sent" | "next" | "previous";
+export type QueueShortcut = "copy" | "open" | "sent" | "sentAndNext" | "next" | "previous";
 
 const SHORTCUTS: Record<string, QueueShortcut> = {
   c: "copy",
   o: "open",
   s: "sent",
+  n: "sentAndNext",
   j: "next",
   k: "previous",
 };

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { initialQueueState, isGone, queueReducer, shortcutFor } from "./queue-state";
+import {
+  initialQueueState,
+  isGone,
+  leftToSend,
+  queueReducer,
+  sendableAfter,
+  shortcutFor,
+} from "./queue-state";
 
 const start = () => initialQueueState(["a", "b", "c"]);
 
@@ -29,38 +36,24 @@ describe("queueReducer", () => {
       busy: null,
       copiedText: "Hi",
       clipboardWorked: false,
-      opened: false,
+      tab: "none",
       error: null,
     });
   });
 
-  it("records that their profile was opened after the copy, until the next copy", () => {
-    let state = queueReducer(start(), {
-      type: "copied",
-      id: "a",
-      text: "Hi",
-      clipboardWorked: true,
-      opened: true,
-    });
-    expect(state.statuses.a?.opened).toBe(true);
-    state = queueReducer(state, { type: "copied", id: "a", text: "Hi", clipboardWorked: true });
-    expect(state.statuses.a?.opened).toBe(false);
+  it("records whether their profile opened after the copy, until the next copy", () => {
+    const copy = { type: "copied", id: "a", text: "Hi", clipboardWorked: true } as const;
+    let state = queueReducer(queueReducer(start(), copy), { type: "tab", id: "a", opened: true });
+    expect(state.statuses.a?.tab).toBe("opened");
+    state = queueReducer(state, { type: "tab", id: "a", opened: false });
+    expect(state.statuses.a?.tab).toBe("blocked");
+    expect(queueReducer(state, copy).statuses.a?.tab).toBe("none");
   });
 
   it("keeps a failure on its message and clears it on the next try", () => {
     let state = queueReducer(start(), { type: "failed", id: "b", error: "not_copied" });
     expect(state.statuses.b?.error).toBe("not_copied");
-    expect(
-      isGone(
-        state.statuses.b ?? {
-          busy: null,
-          copiedText: null,
-          clipboardWorked: true,
-          opened: false,
-          error: null,
-        },
-      ),
-    ).toBe(false);
+    expect(isGone({ error: "not_copied" })).toBe(false);
     state = queueReducer(state, { type: "started", id: "b", busy: "send" });
     expect(state.statuses.b?.error).toBeNull();
     state = queueReducer(state, { type: "failed", id: "b", error: "opted_out" });
@@ -81,6 +74,45 @@ describe("queueReducer", () => {
   });
 });
 
+describe("sendableAfter", () => {
+  const everyone = () => true;
+
+  it("starts with the message after this one, and comes round to the skipped ones", () => {
+    expect(sendableAfter(start(), "a", everyone)).toEqual(["b", "c"]);
+    expect(sendableAfter(start(), "c", everyone)).toEqual(["a", "b"]);
+  });
+
+  it("passes over people who cannot get it now", () => {
+    expect(sendableAfter(start(), "a", (id) => id !== "b")).toEqual(["c"]);
+    let state = queueReducer(start(), { type: "failed", id: "b", error: "opted_out" });
+    expect(sendableAfter(state, "a", everyone)).toEqual(["c"]);
+    // An expired link will not work on the next try either.
+    state = queueReducer(state, { type: "failed", id: "c", error: "link_expired" });
+    expect(sendableAfter(state, "a", everyone)).toEqual([]);
+  });
+
+  it("offers a message again after a failure that can pass", () => {
+    const state = queueReducer(start(), { type: "failed", id: "b", error: "unexpected" });
+    expect(sendableAfter(state, "a", everyone)).toEqual(["b", "c"]);
+  });
+
+  it("is nobody on the last message, or when this one is not on the list", () => {
+    expect(sendableAfter(initialQueueState(["a"]), "a", everyone)).toEqual([]);
+    expect(sendableAfter(start(), "a", () => false)).toEqual([]);
+    expect(sendableAfter(start(), "missing", everyone)).toEqual([]);
+  });
+});
+
+describe("leftToSend", () => {
+  it("does not count someone the server took off its list", () => {
+    let state = queueReducer(start(), { type: "failed", id: "b", error: "opted_out" });
+    expect(leftToSend(state)).toEqual(["a", "c"]);
+    // An expired link waits for the artist to remove it.
+    state = queueReducer(state, { type: "failed", id: "c", error: "link_expired" });
+    expect(leftToSend(state)).toEqual(["a", "c"]);
+  });
+});
+
 describe("shortcutFor", () => {
   const press = (key: string, extra: Partial<Parameters<typeof shortcutFor>[0]> = {}) =>
     shortcutFor({
@@ -97,6 +129,7 @@ describe("shortcutFor", () => {
     expect(press("c")).toBe("copy");
     expect(press("O")).toBe("open");
     expect(press("s")).toBe("sent");
+    expect(press("n")).toBe("sentAndNext");
     expect(press("j")).toBe("next");
     expect(press("k")).toBe("previous");
     expect(press("x")).toBeNull();

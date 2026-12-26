@@ -515,3 +515,167 @@ test("an artist without a connected email makes a campaign and sends it by hand"
   await expect(page).toHaveURL(/\/recipients/);
   await expect(page.getByLabel(lena, { exact: true })).toBeEnabled();
 });
+
+test("an artist sends to several people with one press between two chats", async ({
+  page,
+  context,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle } = await seed(workspaceId);
+  const names = ["Ana", "Ben", "Cleo", "Dora", "Emil"].map((name) => `${name} Hand ${suffix}`);
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    for (const [index, name] of names.entries()) {
+      await pool.query(
+        `insert into contact (workspace_id, name, whatsapp_number) values ($1, $2, $3)`,
+        [workspaceId, name, `+44770090012${index}`],
+      );
+    }
+
+    await page.goto("/campaigns/new");
+    await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
+    await page
+      .getByLabel("Track", { exact: true })
+      .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+    await page
+      .getByLabel("Send from")
+      .selectOption({ label: `Studio ${suffix} <nova@example.com>` });
+    await page.getByRole("button", { name: "Next: pick people" }).click();
+    await page.getByLabel("Search").fill(suffix);
+    await page.getByRole("button", { name: "Apply" }).click();
+    for (const name of names) await page.getByLabel(name, { exact: true }).check();
+    const mara = `Mara Sample ${suffix}`;
+    await page.getByLabel(mara, { exact: true }).check();
+    await page.getByLabel(`Email for ${mara}`).uncheck();
+    await page.getByLabel(`SoundCloud for ${mara}`).check();
+    await page.getByRole("button", { name: "Add 6 and pick more" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "6 messages added." })).toBeVisible();
+    await page.getByRole("button", { name: "Next: write the message" }).click();
+    await page.getByRole("button", { name: "Next: review 6 messages" }).click();
+    await approveAll(page, 6, { byHand: true });
+
+    // The channels themselves are never loaded.
+    const asked: string[] = [];
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await context.route(/^https:\/\/(wa\.me|soundcloud\.com)\//, (route) => {
+      asked.push(route.request().url());
+      // The other site does not see where the artist came from.
+      expect(route.request().headers().referer).toBeUndefined();
+      return route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" });
+    });
+    const backFromChat = async () => {
+      for (const tab of context.pages()) if (tab !== page) await tab.close();
+      await page.bringToFront();
+    };
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+    await page.goto("/sent/queue");
+    const channels = page.getByRole("navigation", { name: "Show one channel" });
+    await expect(channels.getByRole("link")).toHaveText(["All", "SoundCloud (1)", "WhatsApp (5)"]);
+    await channels.getByRole("link", { name: "WhatsApp (5)" }).click();
+    await expect(page.getByText("5 messages to send")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Messages to send by hand" })).not.toContainText(
+      mara,
+    );
+
+    const item = page.getByRole("article");
+    const oneMore = page.getByRole("button", { name: "Sent, open the next one" });
+    const nameNow = async () => (await item.getByRole("heading").textContent()) ?? "";
+    const first = await nameNow();
+    // Nothing was copied yet, so nothing can have been sent.
+    await expect(oneMore).toHaveCount(0);
+    await item.getByRole("button", { name: /Copy & open WhatsApp/ }).click();
+    await expect(oneMore).toBeFocused();
+    const firstText = await clipboard();
+    expect(asked).toHaveLength(1);
+    await backFromChat();
+    await page.screenshot({ path: test.info().outputPath("one-press.png") });
+
+    // One press: the first is sent, the second is copied with a link of its own and opened.
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("1 sent, 4 to go")).toBeVisible();
+    // A second press by accident marks nobody.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("n");
+    const second = await nameNow();
+    expect(second).not.toBe(first);
+    expect(await stateOf(workspaceId, first, "whatsapp")).toBe("sent");
+    expect(await stateOf(workspaceId, second, "whatsapp")).toBe("awaiting_manual");
+    await expect(oneMore).toBeFocused();
+    await expect.poll(() => new Set(asked).size).toBe(2);
+    expect(asked).toHaveLength(2);
+    const secondText = await clipboard();
+    expect(secondText).toMatch(/\/l\/[A-Za-z0-9_-]{22}\n/);
+    expect(secondText).not.toBe(firstText);
+    await backFromChat();
+
+    // The next person must not be written to since the list was opened: they are passed
+    // over, and it says why. The browser stops the tab of the one after them.
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => {
+      window.open = () => null;
+    });
+    const third =
+      (await page.getByText(/^Next: /).textContent())
+        ?.replace("Next: ", "")
+        .replace(", WhatsApp", "") ?? "";
+    await pool.query(
+      `update contact set do_not_contact = true where workspace_id = $1 and name = $2`,
+      [workspaceId, third],
+    );
+    await page.keyboard.press("n");
+    await expect(page.getByText("2 sent, 2 to go")).toBeVisible();
+    const fourth = await nameNow();
+    expect([first, second, third]).not.toContain(fourth);
+    await expect(
+      page.getByRole("button", { name: third }).getByText("This person is marked do not contact"),
+    ).toBeVisible();
+    expect(await stateOf(workspaceId, second, "whatsapp")).toBe("sent");
+    expect(asked).toHaveLength(2);
+    // Enter now opens the chat and does not say it is sent.
+    await expect(item.getByText(/your browser stopped the new tab/)).toBeVisible();
+    await expect(item.getByRole("link", { name: /Open WhatsApp chat/ })).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath("tab-stopped.png") });
+    await page.keyboard.press("Enter");
+    await expect.poll(() => asked.length).toBe(3);
+    await expect(oneMore).toBeFocused();
+    expect(await stateOf(workspaceId, fourth, "whatsapp")).toBe("awaiting_manual");
+    await backFromChat();
+    await page.waitForTimeout(1000);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("3 sent, 1 to go")).toBeVisible();
+    // On the last one the button is "Mark as sent", and a second press waits there too.
+    await page.keyboard.press("s");
+    await page.waitForTimeout(1000);
+    await expect(page.getByText("3 sent, 1 to go")).toBeVisible();
+
+    // The last one has nobody after it who can get a message: the plain button is left.
+    const last = await nameNow();
+    expect(await stateOf(workspaceId, last, "whatsapp")).toBe("awaiting_manual");
+    await item.getByRole("link", { name: /Open WhatsApp chat/ }).click();
+    await expect(item.getByRole("button", { name: "Mark as sent" })).toBeFocused();
+    await expect(oneMore).toHaveCount(0);
+    await backFromChat();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByText("WhatsApp is done. 1 message is waiting on other channels."),
+    ).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: third })).toContainText(
+      "This person is marked do not contact",
+    );
+    expect(await stateOf(workspaceId, last, "whatsapp")).toBe("sent");
+    await page.screenshot({ path: test.info().outputPath("channel-done.png") });
+
+    // Also after a reload, the other channels are still there.
+    await page.reload();
+    await expect(channels.getByRole("link")).toHaveText(["All", "SoundCloud (1)", "WhatsApp (0)"]);
+    await page.getByRole("link", { name: "Show the others" }).click();
+    await expect(page.getByRole("article", { name: mara })).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  } finally {
+    await pool.end();
+  }
+});
