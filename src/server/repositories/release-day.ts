@@ -19,7 +19,6 @@ import { db } from "@/server/db/client";
 import {
   campaign,
   campaignRecipient,
-  channelAccount,
   feedback,
   listenLink,
   listenLinkToken,
@@ -36,6 +35,7 @@ import {
 } from "@/server/db/schema";
 import { isOutBy, type ReleaseLinkInput, type StoreClickCount } from "@/server/domain/release-day";
 import type { TrackStatus } from "@/server/domain/tracks";
+import { firstAccountId } from "./channel-accounts";
 import type { CampaignStatus } from "./campaigns";
 import { applyMessageTransition, type Executor } from "./messages";
 
@@ -553,13 +553,7 @@ async function accountFor(tx: Executor, workspaceId: string, trackId: string) {
     .orderBy(desc(campaign.createdAt))
     .limit(1);
   if (used?.id) return used.id;
-  const [first] = await tx
-    .select({ id: channelAccount.id })
-    .from(channelAccount)
-    .where(eq(channelAccount.workspaceId, workspaceId))
-    .orderBy(asc(channelAccount.createdAt))
-    .limit(1);
-  return first?.id ?? null;
+  return firstAccountId(tx, workspaceId);
 }
 
 /**

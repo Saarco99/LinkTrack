@@ -28,8 +28,8 @@ const requiredText = (max: number) =>
     .max(max, { error: "tooLong" });
 
 /**
- * Campaign settings. Phase 1 delivers by email only, so the mail account is
- * required; assisted channels (SoundCloud, Trackstack, Instagram, WhatsApp) arrive in Phase 2.
+ * Campaign settings. The mail account is left out only while the workspace has
+ * none, for a campaign sent by hand; `createCampaign` checks that.
  */
 export const campaignSettingsSchema = z.object({
   name: requiredText(campaignLimits.name),
@@ -37,7 +37,10 @@ export const campaignSettingsSchema = z.object({
   trackId: z
     .string({ error: "invalidChoice" })
     .refine((value) => parseSubjectValue(value) !== null, { error: "invalidChoice" }),
-  channelAccountId: z.uuid({ error: "invalidChoice" }),
+  channelAccountId: z
+    .uuid({ error: "invalidChoice" })
+    .optional()
+    .transform((value) => value ?? null),
   linkExpiryDays: z.coerce
     .number({ error: "invalidNumber" })
     .int({ error: "invalidNumber" })
@@ -118,20 +121,26 @@ export type RecipientBlock =
   /** Every channel the contact can be reached on is already in the campaign. */
   | "already_added"
   /** Email is their only way in, and an earlier email showed the address does not exist. */
-  | "email_bounced";
+  | "email_bounced"
+  /** Email is their only way in, and the artist has not connected an email account. */
+  | "no_email_account";
 
 /**
  * Whether one channel of a contact can be ticked in the recipient picker.
  * `address_bounced`: an earlier email came back because the address does
  * not exist (a hard bounce), so LinkTrack does not email it again until the
  * artist changes it. Other bounces (a full mailbox, a block) only warn.
+ * `no_account`: email, while the artist has no account to send it from.
  */
-export type ChannelStatus = "available" | "no_address" | "already_added" | "address_bounced";
+export type ChannelStatus =
+  "available" | "no_address" | "already_added" | "address_bounced" | "no_account";
 
 export interface RecipientChannelCandidate {
   email: string | null;
   /** The email address does not exist: an earlier email to it bounced. */
   emailBounced?: boolean;
+  /** The workspace has no email account to send from. */
+  noEmailAccount?: boolean;
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
   instagramHandle: string | null;
@@ -154,7 +163,9 @@ export function channelStatuses(
   const statusOf = (channel: RecipientChannel): ChannelStatus => {
     if (candidate.addedChannels.includes(channel)) return "already_added";
     if (!addresses[channel]) return "no_address";
-    return channel === "email" && candidate.emailBounced ? "address_bounced" : "available";
+    if (channel !== "email") return "available";
+    if (candidate.emailBounced) return "address_bounced";
+    return candidate.noEmailAccount ? "no_account" : "available";
   };
   return {
     email: statusOf("email"),
@@ -188,7 +199,9 @@ export function recipientBlock(candidate: {
   if (candidate.doNotContact) return "do_not_contact";
   if (values.every((status) => status === "no_address")) return "no_channel";
   if (values.includes("available")) return null;
-  return candidate.statuses.email === "address_bounced" ? "email_bounced" : "already_added";
+  if (values.includes("already_added")) return "already_added";
+  if (candidate.statuses.email === "address_bounced") return "email_bounced";
+  return candidate.statuses.email === "no_account" ? "no_email_account" : "already_added";
 }
 
 /** One earlier message of the same track to a contact, approved or sent. */
