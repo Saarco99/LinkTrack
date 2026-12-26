@@ -9,10 +9,12 @@ import {
   type AssistedSentResult,
 } from "@/server/repositories/assisted-queue";
 import { copyAssistedMessage, type AssistedCopyResult } from "@/server/services/assisted-queue";
+import { MAX_NEXT, type QueueItemError } from "./queue-state";
 
 // The id comes back from the browser; the repositories also scope every query
 // to the member's workspace.
 const idSchema = z.uuid();
+const nextIdsSchema = z.array(idSchema).max(MAX_NEXT);
 const log = logger.child({ component: "assisted-queue" });
 
 /** "Copy message": the exact text with a fresh private link. */
@@ -31,33 +33,42 @@ export async function markAssistedSentAction(messageId: string): Promise<Assiste
 
 export interface SentAndNextResult {
   sent: AssistedSentResult;
-  /** Null when the first message was not marked, or the next one could not be prepared. */
-  next: AssistedCopyResult | null;
+  /** People who turned out not to be able to get theirs, with the reason. */
+  passed: { messageId: string; error: QueueItemError }[];
+  /** Null when the first message was not marked, or nobody after it could be prepared. */
+  next: { messageId: string; text: string } | null;
 }
 
 /**
- * "Sent. Open the next one": marks this message as sent and gives the text of
- * the next one. One request and not two, so that the browser still counts the
- * artist's press when the next chat opens. The next message is copied only
- * after this one is really marked.
+ * "Sent, open the next one": marks this message as sent and gives the text of
+ * the first of `nextIds` that can still go out. One request and not several, so
+ * that the browser still counts the artist's press when the next chat opens.
+ * Nothing is copied unless this message is really marked.
  */
 export async function markSentAndCopyNextAction(
   messageId: string,
-  nextId: string,
+  nextIds: string[],
 ): Promise<SentAndNextResult> {
   const { user, membership } = await requireMember();
-  if (!idSchema.safeParse(messageId).success || !idSchema.safeParse(nextId).success) {
-    return { sent: { ok: false, error: "not_found" }, next: null };
+  if (!idSchema.safeParse(messageId).success || !nextIdsSchema.safeParse(nextIds).success) {
+    return { sent: { ok: false, error: "not_found" }, passed: [], next: null };
   }
   const sent = await markAssistedSent(membership.workspaceId, messageId, user.id);
-  if (!sent.ok) return { sent, next: null };
-  try {
-    return { sent, next: await copyAssistedMessage(membership.workspaceId, nextId) };
-  } catch (error) {
-    // The first one is marked: the artist has to hear that, whatever happened here.
-    log.error("copying the next message failed", { messageId: nextId, error });
-    return { sent, next: null };
+  const passed: SentAndNextResult["passed"] = [];
+  if (!sent.ok) return { sent, passed, next: null };
+  for (const nextId of nextIds) {
+    try {
+      const copy = await copyAssistedMessage(membership.workspaceId, nextId);
+      if (copy.ok) return { sent, passed, next: { messageId: nextId, text: copy.text } };
+      passed.push({ messageId: nextId, error: copy.error });
+    } catch (error) {
+      // The first one is marked: the artist has to hear that, whatever happened here.
+      log.error("copying the next message failed", { messageId: nextId, error });
+      passed.push({ messageId: nextId, error: "unexpected" });
+      break;
+    }
   }
+  return { sent, passed, next: null };
 }
 
 /** "Remove from list": it will not be sent, for example because the inbox is closed. */

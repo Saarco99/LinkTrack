@@ -79,11 +79,13 @@ const contactOfRecipient = and(
   eq(contact.id, campaignRecipient.contactId),
 );
 
-function waitingIn(workspaceId: string, campaignId?: string) {
+function waitingIn(workspaceId: string, campaignId?: string, channel?: AssistedChannel) {
   return and(
     eq(message.workspaceId, workspaceId),
     eq(message.state, "awaiting_manual"),
-    inArray(campaignRecipient.channel, ASSISTED_CHANNELS),
+    channel === undefined
+      ? inArray(campaignRecipient.channel, ASSISTED_CHANNELS)
+      : eq(campaignRecipient.channel, channel),
     campaignId === undefined ? undefined : eq(campaignRecipient.campaignId, campaignId),
   );
 }
@@ -117,7 +119,7 @@ export const copiedBefore = (executor: Executor) =>
 /** Every message waiting to be sent by hand, oldest approval first. */
 export async function listAssistedQueue(
   workspaceId: string,
-  filter: { campaignId?: string } = {},
+  filter: { campaignId?: string; channel?: AssistedChannel } = {},
 ): Promise<AssistedQueueItem[]> {
   const database = db();
   const rows = await database
@@ -145,7 +147,7 @@ export async function listAssistedQueue(
     .leftJoin(track, trackOfCampaign)
     .leftJoin(release, releaseOfCampaign)
     .leftJoin(contact, contactOfRecipient)
-    .where(waitingIn(workspaceId, filter.campaignId))
+    .where(waitingIn(workspaceId, filter.campaignId, filter.channel))
     .orderBy(asc(message.queuedAt), asc(message.id))
     .limit(500);
   const notContactable = await findNotContactable(
@@ -197,6 +199,20 @@ export async function countAssistedQueue(
     .innerJoin(campaignRecipient, recipientOfMessage)
     .where(waitingIn(workspaceId, filter.campaignId));
   return row?.total ?? 0;
+}
+
+/** The same count for each channel that has any. */
+export async function countAssistedByChannel(
+  workspaceId: string,
+  filter: { campaignId?: string } = {},
+): Promise<Map<string, number>> {
+  const rows = await db()
+    .select({ channel: campaignRecipient.channel, total: count() })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .where(waitingIn(workspaceId, filter.campaignId))
+    .groupBy(campaignRecipient.channel);
+  return new Map(rows.map((row) => [row.channel, row.total]));
 }
 
 /** Why a message cannot be copied or marked as sent. Codes only. */

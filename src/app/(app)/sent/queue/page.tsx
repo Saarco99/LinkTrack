@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -11,11 +12,16 @@ import { requireMember } from "@/server/auth/session";
 import { ASSISTED_CHANNELS, instagramChatOpens } from "@/server/domain/assisted-queue";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
-import { listAssistedQueue } from "@/server/repositories/assisted-queue";
+import { countAssistedByChannel, listAssistedQueue } from "@/server/repositories/assisted-queue";
 import { getCampaign } from "@/server/repositories/campaigns";
 import { getWorkspaceOptOut } from "@/server/repositories/deliverability-settings";
 import { defaultOptOutLine } from "@/server/services/opt-out-line";
 import { AssistedQueue, type QueueItemView } from "./assisted-queue";
+
+// The chats open without `noreferrer`, or the browser would not say whether the
+// tab opened (assisted-queue.tsx). This keeps the other site from seeing where
+// the artist came from.
+export const metadata: Metadata = { referrer: "same-origin" };
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -45,17 +51,17 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
   const requested = first(query.campaign);
   const campaignId = requested && z.uuid().safeParse(requested).success ? requested : undefined;
   const channel = ASSISTED_CHANNELS.find((one) => one === first(query.channel)) ?? null;
-  const [waiting, campaign, optOut] = await Promise.all([
-    listAssistedQueue(workspaceId, campaignId ? { campaignId } : {}),
+  const [items, counts, campaign, optOut] = await Promise.all([
+    listAssistedQueue(workspaceId, { campaignId, channel: channel ?? undefined }),
+    countAssistedByChannel(workspaceId, { campaignId }),
     campaignId ? getCampaign(workspaceId, campaignId) : null,
     getWorkspaceOptOut(workspaceId),
   ]);
 
   const channels = ASSISTED_CHANNELS.map((one) => ({
     channel: one,
-    count: waiting.filter((item) => item.channel === one).length,
-  })).filter(({ count }) => count > 0);
-  const items = channel ? waiting.filter((item) => item.channel === channel) : waiting;
+    count: counts.get(one) ?? 0,
+  })).filter((one) => one.count > 0 || one.channel === channel);
 
   // The artist sees each message as it will read, with the private link masked
   // until they copy it.

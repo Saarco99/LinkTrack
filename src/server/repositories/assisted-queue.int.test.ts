@@ -42,6 +42,7 @@ import {
 } from "@/server/services/suppression";
 import { saveArtistProfile } from "./artist-profile";
 import {
+  countAssistedByChannel,
   countAssistedQueue,
   listAssistedQueue,
   markAssistedSent,
@@ -315,11 +316,15 @@ describe("assisted queue", () => {
     expect((await listAssistedQueue(workspaceId))[0]?.body).toContain("{{listen_link}}");
     expect(await countAssistedQueue(workspaceId)).toBe(1);
     expect(await countAssistedQueue(workspaceId, { campaignId })).toBe(1);
+    expect(await countAssistedByChannel(workspaceId)).toEqual(new Map([["soundcloud", 1]]));
+    expect(await listAssistedQueue(workspaceId, { channel: "soundcloud" })).toHaveLength(1);
+    expect(await listAssistedQueue(workspaceId, { channel: "whatsapp" })).toEqual([]);
     expect((await getHomeSummary(workspaceId)).awaitingManual).toBe(1);
     expect(await countAssistedQueue(workspaceId, { campaignId: randomUUID() })).toBe(0);
 
     const other = await createWorkspace();
     expect(await listAssistedQueue(other)).toEqual([]);
+    expect(await countAssistedByChannel(other)).toEqual(new Map());
     expect(await countAssistedQueue(other)).toBe(0);
     expect(await copyAssistedMessage(other, soundcloud.messageId, { appUrl: APP_URL })).toEqual({
       ok: false,
