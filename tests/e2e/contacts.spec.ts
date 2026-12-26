@@ -421,19 +421,23 @@ test("an artist picks the country code for a WhatsApp number", async ({ page }) 
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("WhatsApp +1 212 555 0123")).toBeVisible();
 
+  // The page before stays hidden with a form of its own, so look only in the shown one.
+  const codeTaken = page
+    .getByRole("group", { name: "How to reach them" })
+    .locator('input[name="whatsappCodeTaken"]');
   // Another number over the saved one is not taken for the rest of a +1 number.
   await openDisclosure(page, "Edit details");
   await number.fill("33 6 12 34 56 78");
-  await expect(page.locator('input[name="whatsappCodeTaken"]')).toHaveValue("");
+  await expect(codeTaken).toHaveValue("");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText(/This looks like a number from another country/)).toBeVisible();
   await number.fill("+1 212 555 0123");
-  await expect(page.locator('input[name="whatsappCodeTaken"]')).toHaveValue("on");
+  await expect(codeTaken).toHaveValue("on");
   // A correction in it keeps the code.
   await number.press("End");
   await page.keyboard.press("Backspace");
   await page.keyboard.type("4");
-  await expect(page.locator('input[name="whatsappCodeTaken"]')).toHaveValue("on");
+  await expect(codeTaken).toHaveValue("on");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("WhatsApp +1 212 555 0124")).toBeVisible();
 
