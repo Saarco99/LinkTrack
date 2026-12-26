@@ -1,8 +1,14 @@
-import { getCountries, getExampleNumber } from "libphonenumber-js/max";
+import { getCountries, getExampleNumber, type CountryCode } from "libphonenumber-js/max";
 import examples from "libphonenumber-js/mobile/examples";
 import { describe, expect, it } from "vitest";
+import { countryCodes } from "./countries";
 import { numberSearchDigits, storedWhatsAppNumber, whatsAppMatchKey } from "./normalize";
-import { formatWhatsAppNumber, normalizeWhatsAppNumber } from "./whatsapp-number";
+import {
+  formatWhatsAppNumber,
+  normalizeWhatsAppNumber,
+  phoneCountries,
+  splitWhatsAppNumber,
+} from "./whatsapp-number";
 
 // 07700 900000 to 900999 and 555-0100 to 0199 are set aside for fiction.
 const MARA = "+447700900123";
@@ -220,5 +226,81 @@ describe("numberSearchDigits", () => {
     expect(numberSearchDigits("123")).toBeNull();
     expect(numberSearchDigits("Studio 54321")).toBeNull();
     expect(numberSearchDigits("%")).toBeNull();
+  });
+});
+
+describe("a number typed next to a picked country", () => {
+  const readPicked = (input: string, country: string) => {
+    const result = normalizeWhatsAppNumber(input, country, { picked: true });
+    return result.ok ? result.value : result.error;
+  };
+
+  it("reads the plain local digits of every country in the list", () => {
+    const refused: string[] = [];
+    for (const { value: country } of phoneCountries()) {
+      const example = getExampleNumber(country as CountryCode, examples);
+      if (!example) continue;
+      const stored = read(example.number);
+      for (const typed of [example.nationalNumber, example.formatNational()]) {
+        if (readPicked(typed, country) !== stored) refused.push(`${country} ${typed}`);
+      }
+    }
+    expect(refused).toEqual([]);
+  });
+
+  it("lets a number with its own country code win", () => {
+    expect(readPicked("+44 7700 900123", "DE")).toBe(MARA);
+    expect(readPicked("0044 7700 900123", "DE")).toBe(MARA);
+    expect(readPicked("447700900123", "GB")).toBe(MARA);
+  });
+
+  it("does not turn another country's full number into a local one", () => {
+    expect(readPicked("447400123456", "DE")).toBe("phone_needs_country");
+  });
+});
+
+describe("splitWhatsAppNumber", () => {
+  it("gives the country and the number without its code", () => {
+    expect(splitWhatsAppNumber(MARA)).toEqual({ country: "GB", number: "7700 900123" });
+    expect(splitWhatsAppNumber("+12125550123")).toEqual({ country: "US", number: "212 555 0123" });
+  });
+
+  it("saves an unchanged number as the same number, for every country", () => {
+    const changed: string[] = [];
+    for (const country of getCountries()) {
+      const example = getExampleNumber(country, examples);
+      const stored = example && read(example.number);
+      if (!stored?.startsWith("+")) continue;
+      const { country: picked, number } = splitWhatsAppNumber(stored);
+      const again = normalizeWhatsAppNumber(number, picked || null, { picked: picked !== "" });
+      if (!again.ok || again.value !== stored) changed.push(`${country} ${stored}`);
+    }
+    expect(changed).toEqual([]);
+  });
+
+  it("keeps a number whole when its country is not in the list", () => {
+    expect(splitWhatsAppNumber("+99912345678")).toEqual({ country: "", number: "+99912345678" });
+    expect(splitWhatsAppNumber("")).toEqual({ country: "", number: "" });
+  });
+});
+
+describe("phoneCountries", () => {
+  it("lists countries the contact form knows, each with a code and an example", () => {
+    const list = phoneCountries();
+    expect(list.length).toBeGreaterThan(235);
+    expect(list.find(({ value }) => value === "GB")).toMatchObject({ code: "44", main: true });
+    for (const { value, code } of list) {
+      expect(countryCodes.has(value), value).toBe(true);
+      expect(code, value).toMatch(/^[1-9]\d{0,2}$/);
+    }
+  });
+
+  it("names one main country for each code", () => {
+    const list = phoneCountries();
+    for (const code of new Set(list.map((country) => country.code))) {
+      expect(list.filter((c) => c.code === code && c.main).length, code).toBe(1);
+    }
+    expect(list.find((c) => c.code === "1" && c.main)?.value).toBe("US");
+    expect(list.find((c) => c.code === "7" && c.main)?.value).toBe("RU");
   });
 });

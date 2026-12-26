@@ -290,6 +290,20 @@ describe("a WhatsApp number", () => {
     ).toMatchObject({ ok: true, contact: { whatsappNumber: "+447700900123", country: "GB" } });
   });
 
+  it("reads a number for the country picked next to it, not the one they live in", () => {
+    const number = (whatsappCountry: string, country: string, whatsappNumber = "7700 900123") => {
+      const result = parseContactInput({ name: "Nova", whatsappNumber, whatsappCountry, country });
+      return result.ok ? result.contact : result.errors;
+    };
+    expect(number("GB", "DE")).toMatchObject({ whatsappNumber: "+447700900123", country: "DE" });
+    // Picking a code says nothing about where they live.
+    expect(number("GB", "")).toMatchObject({ whatsappNumber: "+447700900123", country: null });
+    expect(number("GB", "GB", "+1 212 555 0123")).toMatchObject({ whatsappNumber: "+12125550123" });
+    // Not from the list: as if nothing was picked.
+    expect(number("Atlantis", "GB")).toMatchObject({ whatsappNumber: "+447700900123" });
+    expect(number("GB", "GB")).not.toHaveProperty("whatsappCountry");
+  });
+
   it("gives one precise error when it cannot be read", () => {
     expect(errorsOf({ name: "Nova", whatsappNumber: "07700 900123" })).toEqual([
       { field: "whatsappNumber", code: "phone_needs_country" },

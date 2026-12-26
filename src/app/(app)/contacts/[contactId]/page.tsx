@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { NO_WARMTH } from "@/server/domain/contacts/warmth";
+import { splitWhatsAppNumber } from "@/server/domain/contacts/whatsapp-number";
 import { getContactTimeline } from "@/server/repositories/contact-timeline";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { getCatalogTimeline } from "@/server/repositories/catalog-results";
@@ -52,6 +53,7 @@ export default async function ContactPage({
 }
 
 function formValues(contact: ContactDetails): ContactFormValues {
+  const phone = splitWhatsAppNumber(contact.whatsappNumber ?? "");
   return {
     name: contact.name,
     alias: contact.alias ?? "",
@@ -61,7 +63,9 @@ function formValues(contact: ContactDetails): ContactFormValues {
     soundcloudUrl: contact.soundcloudUrl ?? "",
     trackstackInboxUrl: contact.trackstackInboxUrl ?? "",
     instagramHandle: contact.instagramHandle ?? "",
-    whatsappNumber: contact.whatsappNumber ?? "",
+    whatsappNumber: phone.number,
+    // Without a number, the country they live in is the likeliest one.
+    whatsappCountry: contact.whatsappNumber ? phone.country : (contact.country ?? ""),
     country: contact.country ?? "",
     timezone: contact.timezone ?? "",
     preferredChannel: contact.preferredChannel ?? "",

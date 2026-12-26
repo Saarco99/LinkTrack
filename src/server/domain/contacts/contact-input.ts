@@ -44,6 +44,9 @@ export const contactFields = [
 ] as const;
 export type ContactField = (typeof contactFields)[number];
 
+/** What the contact form sends: the fields, and the country picked for the number. */
+export const contactFormFields = [...contactFields, "whatsappCountry"] as const;
+
 /** Codes, not copy: the UI translates them with next-intl. */
 export const contactErrorCodes = [
   "invalid",
@@ -198,6 +201,11 @@ const contactFieldsSchema = z.object({
   instagramHandle: normalized(normalizeInstagramHandle),
   // As typed: reading it can need the country, so the whole contact is checked below.
   whatsappNumber: optionalText(contactLimits.whatsappNumber, normalizeSingleLineText),
+  // Only the form sends it, from a list. Anything else counts as not picked.
+  whatsappCountry: text.transform((value) => {
+    const picked = normalizeCountry(value ?? "");
+    return picked.ok ? picked.value : null;
+  }),
   country: normalized(normalizeCountry),
   timezone: normalized(normalizeTimezone),
   genres: labels(contactLimits.genres),
@@ -224,7 +232,7 @@ export const contactInputSchema = contactFieldsSchema
         failed.has(field) || fields[field] !== null;
 
       if (fields.whatsappNumber && !failed.has("whatsappNumber")) {
-        const number = normalizeWhatsAppNumber(fields.whatsappNumber, fields.country ?? null);
+        const number = readNumber(fields.whatsappNumber, fields);
         if (!number.ok) addCode(ctx, number.error, ["whatsappNumber"]);
       }
       if (!Object.values(channelField).some(filled)) addCode(ctx, "no_channel", []);
@@ -262,13 +270,19 @@ export const contactInputSchema = contactFieldsSchema
     doNotContact: fields.doNotContact,
   }));
 
+type NumberCountries = { whatsappCountry?: string | null; country?: string | null };
+
+/** The country picked next to the number says more than the one they live in. */
+function readNumber(number: string, { whatsappCountry, country }: NumberCountries) {
+  return whatsappCountry
+    ? normalizeWhatsAppNumber(number, whatsappCountry, { picked: true })
+    : normalizeWhatsAppNumber(number, country ?? null);
+}
+
 /** The refinement above already refused a number that cannot be read. */
-function checkedNumber(fields: {
-  whatsappNumber: string | null;
-  country: string | null;
-}): string | null {
+function checkedNumber(fields: NumberCountries & { whatsappNumber: string | null }): string | null {
   if (fields.whatsappNumber === null) return null;
-  const number = normalizeWhatsAppNumber(fields.whatsappNumber, fields.country);
+  const number = readNumber(fields.whatsappNumber, fields);
   return number.ok ? number.value : null;
 }
 

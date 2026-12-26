@@ -17,7 +17,7 @@ interface FieldProps {
 }
 
 /** Ties the label, hint and error to the control for screen readers. */
-function describedBy({ id, hint, error }: FieldProps): string | undefined {
+export function describedBy({ id, hint, error }: FieldProps): string | undefined {
   const ids = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean);
   return ids.length > 0 ? ids.join(" ") : undefined;
 }
@@ -39,7 +39,13 @@ function FieldMessages({ id, hint, error }: Omit<FieldProps, "label">) {
   );
 }
 
-function FieldShell({ id, label, hint, error, children }: FieldProps & { children: ReactNode }) {
+export function FieldShell({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: FieldProps & { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>

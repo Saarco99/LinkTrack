@@ -42,10 +42,13 @@ test("an artist adds, finds and edits contacts", async ({ page }) => {
   await page.getByLabel("WhatsApp number").fill("07700 900123");
   await page.getByRole("button", { name: "Create contact" }).click();
   await expect(
-    page.getByText("Start with + and the country code, like +44 7700 900123.", { exact: true }),
+    page.getByText(
+      "Add the country of this number, or start with + and the country code, like +44 7700 900123.",
+      { exact: true },
+    ),
   ).toBeVisible();
   await expect(page.getByLabel("WhatsApp number")).toHaveValue("07700 900123");
-  await page.getByLabel("Country").selectOption("GB");
+  await page.getByLabel("Country", { exact: true }).selectOption("GB");
   await page.getByLabel("Lists").fill("Warm, Techno");
   await page.getByRole("button", { name: "Create contact" }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
@@ -366,4 +369,67 @@ test("an artist checks a SoundCloud link before saving a contact", async ({ page
   await expect(
     page.getByText("Use the link to their profile, not to a track, playlist or other page."),
   ).toBeVisible();
+});
+
+test("an artist picks the country code for a WhatsApp number", async ({ page }) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/contacts/new");
+  const number = page.getByLabel("WhatsApp number");
+  const code = page.getByRole("combobox", { name: /country code/i });
+  await page.getByLabel("Name", { exact: true }).fill("Nova Example");
+
+  // With the keyboard alone: open, search, choose.
+  await code.focus();
+  await page.keyboard.press("Enter");
+  const search = page.getByRole("combobox", { name: "Search by country or code" });
+  await expect(search).toBeFocused();
+  await page.keyboard.type("zzz");
+  await expect(page.getByText("No country found.")).toBeVisible();
+  await search.fill("united k");
+  const options = page.getByRole("listbox").getByRole("option");
+  await expect(options).toHaveCount(1);
+  await expect(options).toContainText("United Kingdom");
+  await page.screenshot({ path: test.info().outputPath("phone-picker.png") });
+  await page.keyboard.press("Enter");
+  await expect(options).toHaveCount(0);
+  await expect(code).toHaveAccessibleName("Country code: United Kingdom +44");
+  // The picture is really there: Chrome gives a symbol it cannot find no size.
+  const flag = code.locator("use");
+  await expect
+    .poll(() => flag.evaluate((use) => (use as SVGUseElement).getBBox().width))
+    .toBeGreaterThan(0);
+
+  await number.fill("7700 900123");
+  await page.getByRole("button", { name: "Create contact" }).click();
+  await expect(page.getByText("WhatsApp +44 7700 900123")).toBeVisible();
+
+  // Saved numbers come back split, and a pasted full number moves the country.
+  await openDisclosure(page, "Edit details");
+  await expect(number).toHaveValue("7700 900123");
+  await expect(code).toHaveAccessibleName("Country code: United Kingdom +44");
+  await expect(page.getByLabel("Country", { exact: true })).toHaveValue("");
+  await number.fill("+1 212 555 0123");
+  await expect(number).toHaveValue("212 555 0123");
+  await expect(code).toHaveAccessibleName("Country code: United States +1");
+  // An error keeps both.
+  await page.getByLabel("Email", { exact: true }).fill("not-an-email");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Enter a valid email address.")).toBeVisible();
+  await expect(number).toHaveValue("212 555 0123");
+  await expect(code).toHaveAccessibleName("Country code: United States +1");
+  await page.getByLabel("Email", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("WhatsApp +1 212 555 0123")).toBeVisible();
+
+  // The next contact starts with the country picked last, and fits a phone.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/contacts/new");
+  await expect(code).toHaveAccessibleName("Country code: United States +1");
+  await code.click();
+  await expect(options.first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("phone-picker-small.png") });
+  await page.keyboard.press("Escape");
+  await expect(code).toBeFocused();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(360);
 });

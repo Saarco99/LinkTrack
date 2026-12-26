@@ -6,7 +6,7 @@ import { z } from "zod";
 import { readForm, type FormState, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import {
-  contactFields,
+  contactFormFields,
   parseContactInput,
   type ContactFieldError,
 } from "@/server/domain/contacts/contact-input";
@@ -82,7 +82,7 @@ export async function createContactAction(
   formData: FormData,
 ): Promise<FormState> {
   const { membership } = await requireMember();
-  const { values, input } = readForm(formData, contactFields);
+  const { values, input } = readForm(formData, contactFormFields);
   const parsed = parseContactInput(await withExpandedSoundCloud(input));
   if (!parsed.ok) return invalid(values, parsed.errors);
   const saved = await createContact(membership.workspaceId, {
@@ -99,7 +99,7 @@ export async function updateContactAction(
   formData: FormData,
 ): Promise<FormState> {
   const { user, membership } = await requireMember();
-  const { values, input } = readForm(formData, contactFields);
+  const { values, input } = readForm(formData, contactFormFields);
   if (!idSchema.safeParse(contactId).success) {
     return { status: "error", values, fieldErrors: {}, formError: "not_found" };
   }

@@ -50,6 +50,7 @@ These come with LinkTrack itself, so they are part of every copy of the app.
 |---|---|---|---|
 | Geist Sans and Geist Pixel fonts (`geist` package) | SIL Open Font License 1.1, © 2023 Vercel with basement.studio | `src/app/layout.tsx` | <https://github.com/vercel/geist-font> |
 | Lucide icons (`lucide-react` package) | ISC | Some buttons and menus | <https://lucide.dev> |
+| Country flags (`country-flag-icons` 1.6.20) | MIT, © 2020 @catamphetamine; the full text is in the file | `src/components/phone/flags.svg`, next to a contact's phone number | <https://gitlab.com/catamphetamine/country-flag-icons> |
 | Throwaway email domain list | CC0 1.0 (public domain) | `src/server/domain/disposable-domains.ts`, made by `scripts/update-disposable-domains.mjs` | <https://github.com/disposable-email-domains/disposable-email-domains> |
 | SoundCloud logo | A trademark of SoundCloud, not covered by LinkTrack's licence | `src/components/soundcloud/soundcloud-logo-white.png`, shown unaltered next to data read from SoundCloud, as SoundCloud asks | <https://developers.soundcloud.com> |
 
