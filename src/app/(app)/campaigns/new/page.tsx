@@ -46,26 +46,17 @@ async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "
     listAccountChoices(membership.workspaceId),
   ]);
 
-  if (tracks.length === 0 || accounts.length === 0) {
+  if (tracks.length === 0) {
     return (
       <Alert>
         <AlertDescription className="flex flex-col gap-2">
           <span>{t("settings.needsSetup")}</span>
           <ul className="list-disc ps-5">
-            {tracks.length === 0 ? (
-              <li>
-                <Link href="/tracks/new" className="underline">
-                  {t("settings.addTrack")}
-                </Link>
-              </li>
-            ) : null}
-            {accounts.length === 0 ? (
-              <li>
-                <Link href="/settings/email" className="underline">
-                  {t("settings.addAccount")}
-                </Link>
-              </li>
-            ) : null}
+            <li>
+              <Link href="/tracks/new" className="underline">
+                {t("settings.addTrack")}
+              </Link>
+            </li>
           </ul>
         </AlertDescription>
       </Alert>

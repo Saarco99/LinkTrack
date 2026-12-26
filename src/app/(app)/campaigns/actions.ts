@@ -74,6 +74,8 @@ export async function createCampaignAction(
     user.id,
   );
   if (!created.ok) {
+    // An email account connected since the form opened: show the choice it asks for.
+    if (created.field === "channelAccountId") refresh();
     return { status: "error", values, fieldErrors: { [created.field]: "invalidChoice" } };
   }
   // Started from a list: the people step opens filtered to it.

@@ -79,6 +79,7 @@ import {
   type AddressBlock,
   type NotContactableReason,
 } from "@/server/services/suppression";
+import { firstAccountId } from "./channel-accounts";
 import { copiedBefore } from "./assisted-queue";
 import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
@@ -478,16 +479,21 @@ export async function createCampaign(
   if (!(await subjectIsUsable(database, workspaceId, settings))) {
     return { ok: false, field: "trackId" };
   }
-  const [accountRow] = await database
-    .select({ id: channelAccount.id })
-    .from(channelAccount)
-    .where(
-      and(
-        eq(channelAccount.workspaceId, workspaceId),
-        eq(channelAccount.id, settings.channelAccountId),
-      ),
-    );
-  if (!accountRow) return { ok: false, field: "channelAccountId" };
+  const { channelAccountId } = settings;
+  if (channelAccountId === null) {
+    // Without an email account the campaign is sent by hand; with one, the artist picks it.
+    if ((await firstAccountId(database, workspaceId)) !== null) {
+      return { ok: false, field: "channelAccountId" };
+    }
+  } else {
+    const [accountRow] = await database
+      .select({ id: channelAccount.id })
+      .from(channelAccount)
+      .where(
+        and(eq(channelAccount.workspaceId, workspaceId), eq(channelAccount.id, channelAccountId)),
+      );
+    if (!accountRow) return { ok: false, field: "channelAccountId" };
+  }
 
   const [row] = await database
     .insert(campaign)
@@ -496,7 +502,7 @@ export async function createCampaign(
       name: settings.name,
       trackId: settings.trackId ?? null,
       releaseId: settings.releaseId ?? null,
-      channelAccountId: settings.channelAccountId,
+      channelAccountId,
       linkExpiryDays: settings.linkExpiryDays,
       allowDownload: settings.allowDownload,
       feedbackBeforeDownload: settings.feedbackBeforeDownload ?? false,
@@ -741,7 +747,7 @@ export const CANDIDATE_LIMIT = 500;
 async function selectCandidates(
   executor: Executor,
   workspaceId: string,
-  target: { campaignId: string; subject: CampaignSubject },
+  target: { campaignId: string; subject: CampaignSubject; noEmailAccount: boolean },
   where: (SQL | undefined)[],
 ): Promise<RecipientCandidate[]> {
   const rows = await executor
@@ -780,6 +786,7 @@ async function selectCandidates(
     const channels = channelStatuses({
       ...row,
       emailBounced,
+      noEmailAccount: target.noEmailAccount,
       addedChannels: added.get(row.contactId) ?? [],
     });
     return {
@@ -804,10 +811,15 @@ export async function listRecipientCandidates(
 ): Promise<RecipientCandidate[]> {
   const database = db();
   const [campaignRow] = await database
-    .select({ trackId: campaign.trackId, releaseId: campaign.releaseId })
+    .select({
+      trackId: campaign.trackId,
+      releaseId: campaign.releaseId,
+      channelAccountId: campaign.channelAccountId,
+    })
     .from(campaign)
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
   if (!campaignRow) return [];
+  const accountId = campaignRow.channelAccountId ?? (await firstAccountId(database, workspaceId));
 
   const where: (SQL | undefined)[] = [];
   const query = filter.query?.trim();
@@ -828,7 +840,7 @@ export async function listRecipientCandidates(
   return selectCandidates(
     database,
     workspaceId,
-    { campaignId, subject: subjectOf(campaignRow) },
+    { campaignId, subject: subjectOf(campaignRow), noEmailAccount: accountId === null },
     where,
   );
 }
@@ -909,12 +921,23 @@ export async function addRecipientChannels(
       )
       .for("update");
     if (!campaignRow) return { added: 0, skipped: unique.length };
+    // Made before the artist connected email: it sends from the account they have now.
+    const accountId = campaignRow.channelAccountId ?? (await firstAccountId(tx, workspaceId));
+    if (accountId !== campaignRow.channelAccountId) {
+      await tx
+        .update(campaign)
+        .set({ channelAccountId: accountId })
+        .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
+    }
 
     const candidates = new Map(
       (
-        await selectCandidates(tx, workspaceId, { campaignId, subject: subjectOf(campaignRow) }, [
-          inArray(contact.id, [...new Set(unique.map((pick) => pick.contactId))]),
-        ])
+        await selectCandidates(
+          tx,
+          workspaceId,
+          { campaignId, subject: subjectOf(campaignRow), noEmailAccount: accountId === null },
+          [inArray(contact.id, [...new Set(unique.map((pick) => pick.contactId))])],
+        )
       ).map((candidate) => [candidate.contactId, candidate]),
     );
     const context = await renderContext(tx, workspaceId, subjectOf(campaignRow));
@@ -958,8 +981,7 @@ export async function addRecipientChannels(
           campaignRecipientId: recipient.id,
           // Assisted messages never use the mail account, so they never count
           // against its pace or daily cap.
-          channelAccountId:
-            deliveryModeOf(channel) === "automatic" ? campaignRow.channelAccountId : null,
+          channelAccountId: deliveryModeOf(channel) === "automatic" ? accountId : null,
           toAddress: address,
           subject: rendered?.ok ? rendered.subject : null,
           body: rendered?.ok ? rendered.body : null,

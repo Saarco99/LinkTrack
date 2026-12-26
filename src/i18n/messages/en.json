@@ -476,7 +476,7 @@
         "alt": "The New campaign page, with the name, the track and the link settings.",
         "intro": "A campaign sends one track, or one release, to the people you pick.",
         "steps": [
-          "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from.",
+          "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from. No email connected? You can still make a campaign and send it by hand.",
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
           "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
@@ -1252,7 +1252,7 @@
       "todo": "to do",
       "steps": {
         "track": "Upload a track",
-        "email": "Connect your sending email",
+        "email": "Connect your sending email (not needed to send by hand)",
         "contacts": "Add a person to send to",
         "write": "Write your message",
         "send": "Review, approve and send"
@@ -2672,7 +2672,8 @@
     "settings": {
       "needsSetup": "Before you create a campaign:",
       "addTrack": "Add a track",
-      "addAccount": "Connect an email account",
+      "addAccount": "Connect email",
+      "noAccount": "Your email is not connected yet. You can already send this campaign by hand, on SoundCloud, Trackstack, Instagram and WhatsApp. Connect your email whenever you want LinkTrack to send emails too.",
       "trackWithoutStream": "{track} (no streaming link yet)",
       "name": "Campaign name",
       "nameHint": "Only you see this name.",
@@ -2707,7 +2708,6 @@
     "header": {
       "track": "Track:",
       "from": "From:",
-      "noAccount": "no email account",
       "links": "Links:",
       "linkTerms": "expire after {days, plural, one {# day} other {# days}}, downloads {download, select, on {on} feedback {after feedback} other {off}}",
       "plays": "Plays:",
@@ -2751,7 +2751,8 @@
         "opted_out": "Opted out",
         "do_not_contact": "Do not contact",
         "already_added": "Already in this campaign",
-        "email_bounced": "Email address does not exist"
+        "email_bounced": "Email address does not exist",
+        "no_email_account": "Connect your email to send to them"
       },
       "access": {
         "label": "Listening link for {name} by {channel}",
@@ -2766,6 +2767,9 @@
       "genre": "Genre",
       "allGenres": "All genres",
       "channelBounced": "{channel} (address does not exist)",
+      "channelNoAccount": "{channel} (not connected yet)",
+      "emailOff": "Your email is not connected yet, so you can send by hand only: SoundCloud, Trackstack, Instagram and WhatsApp.",
+      "connectEmail": "Connect email",
       "openContacts": "Open Contacts",
       "pickedElsewhere": "{count, plural, one {# person you picked is not on this list. They are still picked.} other {# people you picked are not on this list. They are still picked.}}",
       "clearPicks": "Clear all picks",
@@ -3425,7 +3429,7 @@
         "icloud": "iCloud Mail",
         "yahoo": "Yahoo Mail"
       },
-      "outlookNotYet": "Outlook and Hotmail addresses can't be connected yet: Microsoft only allows it through “Sign in with Microsoft”, which is coming soon. Use a Gmail, iCloud or Yahoo address for now.",
+      "outlookNotYet": "Outlook and Hotmail addresses can't be connected yet: Microsoft only allows it through “Sign in with Microsoft”, which is coming soon. Use a Gmail, iCloud or Yahoo address for now. Without one, you can still send by hand on SoundCloud, Trackstack, Instagram and WhatsApp.",
       "appPasswordHeading": "Create an app password",
       "appPasswordWhy": "An app password lets LinkTrack send email for you without knowing your real password. You can delete it at any time to disconnect.",
       "steps": {
@@ -3870,7 +3874,7 @@
       },
       "outlook": {
         "title": "Why Outlook and Hotmail don’t work yet",
-        "body": "Microsoft no longer lets other apps connect with a password, and app passwords are switched off too. An app has to use “Sign in with Microsoft”, and LinkTrack does not have that. Use a Gmail, iCloud or Yahoo address instead. Work email from Microsoft 365 can have the same problem."
+        "body": "Microsoft no longer lets other apps connect with a password, and app passwords are switched off too. An app has to use “Sign in with Microsoft”, and LinkTrack does not have that. Use a Gmail, iCloud or Yahoo address instead. Without one, you can still make campaigns and send them by hand on SoundCloud, Trackstack, Instagram and WhatsApp. Work email from Microsoft 365 can have the same problem."
       },
       "other": {
         "title": "Another email provider",

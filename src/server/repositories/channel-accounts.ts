@@ -10,6 +10,7 @@ import type {
   MailServerSettings,
 } from "@/server/domain/email-account";
 import { PROVIDER_PRESETS } from "@/server/domain/email-providers";
+import type { Executor } from "./messages";
 
 export type ChannelAccountStatus = (typeof channelAccountStatus.enumValues)[number];
 
@@ -710,4 +711,18 @@ export async function saveGmailReplyPassword(
     });
     return { ok: true };
   });
+}
+
+/** The account connected first; null while the workspace has none. */
+export async function firstAccountId(
+  executor: Executor,
+  workspaceId: string,
+): Promise<string | null> {
+  const [row] = await executor
+    .select({ id: channelAccount.id })
+    .from(channelAccount)
+    .where(eq(channelAccount.workspaceId, workspaceId))
+    .orderBy(asc(channelAccount.createdAt), asc(channelAccount.id))
+    .limit(1);
+  return row?.id ?? null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef } from "react";
 import { FormError } from "@/components/form-error";
@@ -49,6 +50,15 @@ export function CampaignSettingsForm({
     <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>
       <div className="flex max-w-xl flex-col gap-5">
         <FormError message={errorText(failed?.formError) ?? null} />
+        {/* First, so following the link loses nothing typed below. */}
+        {accounts.length === 0 ? (
+          <div className="flex flex-col items-start gap-1 border-s-2 border-signal ps-3 text-sm">
+            <p>{t("noAccount")}</p>
+            <Link href="/settings/email" className="underline underline-offset-4">
+              {t("addAccount")}
+            </Link>
+          </div>
+        ) : null}
         {list ? (
           <p className="text-sm text-muted-foreground">
             <input type="hidden" name="list" value={list} />
@@ -79,14 +89,16 @@ export function CampaignSettingsForm({
             : { options: tracks })}
           error={error("trackId")}
         />
-        <SelectField
-          id="channelAccountId"
-          label={t("account")}
-          hint={t("accountHint")}
-          defaultValue={value("channelAccountId", accounts[0]?.value ?? "")}
-          options={accounts}
-          error={error("channelAccountId")}
-        />
+        {accounts.length > 0 ? (
+          <SelectField
+            id="channelAccountId"
+            label={t("account")}
+            hint={t("accountHint")}
+            defaultValue={value("channelAccountId", accounts[0]?.value ?? "")}
+            options={accounts}
+            error={error("channelAccountId")}
+          />
+        ) : null}
         <FormField
           id="linkExpiryDays"
           type="number"
