@@ -38,10 +38,11 @@ function run(
 
 /**
  * The mark: a kick drum's waveform on a glowing tile, orange or in the main
- * colour of the app's theme. Same drawing as src/app/icon.svg. Pressing it pulls the waveform out like a string and lets
- * it fold back in (lib/string-pull.ts). It does the same by itself while a
- * page part loads, together with the purple bars (lib/loading-clock.ts). It
- * stays still for people who ask for less motion.
+ * colour of the app's theme. Same drawing as src/app/icon.svg. Pressing it
+ * pulls the waveform out like a string and lets it fold back in
+ * (lib/string-pull.ts). It does the same by itself while a page part loads,
+ * together with the purple bars (lib/loading-clock.ts). It stays still for
+ * people who ask for less motion.
  */
 export function LogoMark({ className }: { className?: string }) {
   const lineRef = useRef<SVGPathElement>(null);
