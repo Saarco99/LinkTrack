@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
+import { HOLD_DONE_BUZZ_MS, holdPulses } from "@/lib/hold-vibration";
 import { E2E_DATABASE_URL } from "./config";
 import { seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
@@ -144,11 +145,25 @@ test("an artist adds a profile picture that shows in the app and on listening pa
   await page.setViewportSize({ width: 1280, height: 800 });
   // A quick press only explains; holding the button removes it.
   const remove = picture.getByRole("button", { name: "Remove", exact: true });
+  // What a phone would feel: this computer cannot vibrate, so the calls are kept.
+  await page.evaluate(() => {
+    const calls: VibratePattern[] = [];
+    Object.assign(window, { vibrations: calls });
+    navigator.vibrate = (pattern: Iterable<number> | VibratePattern) =>
+      calls.push(typeof pattern === "number" ? pattern : [...pattern]) > 0;
+  });
+  const vibrations = () =>
+    page.evaluate(() => (window as unknown as { vibrations: VibratePattern[] }).vibrations);
   await remove.click();
   await expect(
     page.getByRole("status").filter({ hasText: "Hold the Remove button" }),
   ).toBeVisible();
+  // Pulses from the press on, and still again at once when let go.
+  expect(await vibrations()).toEqual([holdPulses(900), 0]);
   await remove.click({ delay: 1200 });
+  await expect
+    .poll(vibrations)
+    .toEqual([holdPulses(900), 0, holdPulses(900), 0, HOLD_DONE_BUZZ_MS]);
   await expect(page.getByText("Picture removed.")).toBeVisible();
   await expect(sidebarAvatar).toHaveText("NL");
   await expect(picture.getByRole("img", { name: "Nova Lights" })).toHaveText("NL");

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ComponentProps, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { HOLD_DONE_BUZZ_MS, holdPulses } from "@/lib/hold-vibration";
 import { cn } from "@/lib/utils";
 
 /** Long enough to be on purpose, short enough for a small removal. */
@@ -18,9 +19,17 @@ function isAssisted(event: PointerEvent): boolean {
   );
 }
 
+/** Does nothing where a website may not vibrate, such as on an iPhone. */
+function vibrate(pattern: number | number[]) {
+  navigator.vibrate?.(pattern);
+}
+
+const wantsLessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /**
  * For something that cannot be undone: hold it until the bar is full. Letting
- * go early does nothing but explain. Works with a finger, a mouse, Enter and
+ * go early does nothing but explain. A phone that can vibrate pulses along
+ * with the bar (lib/hold-vibration.ts), since a finger covers most of it. Works with a finger, a mouse, Enter and
  * Space; a press that cannot be held asks with the browser's own question.
  */
 export function HoldButton({
@@ -61,6 +70,7 @@ export function HoldButton({
     clearTimeout(timer.current);
     timer.current = null;
     setHolding(false);
+    vibrate(0);
     return true;
   };
   const start = () => {
@@ -68,9 +78,10 @@ export function HoldButton({
     if (timer.current !== null) return;
     setHolding(true);
     onHoldStart?.();
+    if (!wantsLessMotion()) vibrate(holdPulses(duration));
     timer.current = setTimeout(() => {
       stop();
-      navigator.vibrate?.(20);
+      vibrate(HOLD_DONE_BUZZ_MS);
       onHold();
     }, duration);
   };
@@ -84,7 +95,9 @@ export function HoldButton({
   };
   useEffect(
     () => () => {
-      if (timer.current !== null) clearTimeout(timer.current);
+      if (timer.current === null) return;
+      clearTimeout(timer.current);
+      vibrate(0);
     },
     [],
   );
