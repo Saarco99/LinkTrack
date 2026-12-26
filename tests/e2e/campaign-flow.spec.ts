@@ -280,8 +280,12 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   const folder = process.env.E2E_SHOTS;
   await send.hover();
+  const before = await send.boundingBox();
   await page.mouse.down();
   await page.waitForTimeout(1000);
+  // The line about letting go keeps its place, so the button stays under the
+  // mouse; a pressed button goes down by one pixel.
+  expect((await send.boundingBox())?.y).toBe((before?.y ?? 0) + 1);
   if (folder) await page.screenshot({ path: `${folder}/08b-holding-phone.png` });
   await page.waitForTimeout(1200);
   await page.mouse.up();

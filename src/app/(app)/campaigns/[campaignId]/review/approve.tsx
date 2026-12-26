@@ -103,7 +103,8 @@ export function ApproveBar({
   const [saving, setSaving] = useState(false);
   const [notSaved, setNotSaved] = useState(false);
   const [approved, setApproved] = useState<number | null>(null);
-  const [letGo, setLetGo] = useState(false);
+  /** Whether the hold was let go too soon: just now, or before the hold under way. */
+  const [letGo, setLetGo] = useState<"no" | "now" | "before">("no");
   const [held, setHeld] = useState(false);
   const [pending, startApproving] = useTransition();
   const result = useRef<HTMLParagraphElement>(null);
@@ -111,8 +112,11 @@ export function ApproveBar({
   // Without an email in it, approving sends nothing, and the words say so.
   const group = emails > 0 ? "sending" : "byHandOnly";
 
+  /** Hides the line about letting go, and keeps its place. */
+  const hideLetGo = () => setLetGo((last) => (last === "no" ? "no" : "before"));
+
   function approve() {
-    setLetGo(false);
+    hideLetGo();
     setHeld(true);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     startApproving(async () => {
@@ -140,7 +144,7 @@ export function ApproveBar({
 
   function changeOpen(next: boolean) {
     setOpen(next);
-    setLetGo(false);
+    setLetGo("no");
   }
 
   const note =
@@ -238,8 +242,8 @@ export function ApproveBar({
                   disabled={unsaved > 0}
                   hint={t(`${group}.holdHint`)}
                   question={t(`${group}.holdQuestion`, { count: total })}
-                  onShortPress={() => setLetGo(true)}
-                  onHoldStart={() => setLetGo(false)}
+                  onShortPress={() => setLetGo("now")}
+                  onHoldStart={hideLetGo}
                   onHold={approve}
                 >
                   {pending ? t("approving") : t(`${group}.confirm`, { count: total })}
@@ -253,7 +257,13 @@ export function ApproveBar({
               </span>
             </div>
             <p role="status" className="text-end text-sm text-signal empty:hidden">
-              {letGo ? t(`${group}.keepHolding`) : null}
+              {letGo === "no" ? null : (
+                // Keeps its place while held: without it the window shrinks, and
+                // the button slides out from under the mouse.
+                <span key={letGo} className={letGo === "before" ? "invisible" : undefined}>
+                  {t(`${group}.keepHolding`)}
+                </span>
+              )}
             </p>
           </AlertDialog.Popup>
         </AlertDialog.Portal>
