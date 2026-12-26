@@ -6,6 +6,8 @@ import {
   contactAddressOn,
   assistedProfileUrl,
   directMessageLength,
+  goesByHand,
+  instagramChatOpens,
   instagramProfileUrl,
   isAssistedChannel,
   renderAssistedText,
@@ -21,6 +23,23 @@ describe("isAssistedChannel", () => {
     expect(isAssistedChannel("instagram")).toBe(true);
     expect(isAssistedChannel("whatsapp")).toBe(true);
     expect(isAssistedChannel("email")).toBe(false);
+  });
+});
+
+describe("goesByHand", () => {
+  it("is true while the artist still has to send a direct message", () => {
+    for (const channel of ASSISTED_CHANNELS) {
+      expect(goesByHand(channel, "draft")).toBe(true);
+      expect(goesByHand(channel, "approved")).toBe(true);
+      expect(goesByHand(channel, "awaiting_manual")).toBe(true);
+      expect(goesByHand(channel, "sent")).toBe(false);
+      expect(goesByHand(channel, "cancelled")).toBe(false);
+    }
+  });
+
+  it("is never true for an email", () => {
+    expect(goesByHand("email", "draft")).toBe(false);
+    expect(goesByHand("email", "queued")).toBe(false);
   });
 });
 
@@ -112,6 +131,29 @@ describe("instagramProfileUrl", () => {
     expect(instagramProfileUrl("@Mara.Example")).toBe("https://www.instagram.com/mara.example/");
     expect(instagramProfileUrl("javascript:alert(1)")).toBeNull();
     expect(instagramProfileUrl(null)).toBeNull();
+  });
+});
+
+describe("instagramChatOpens", () => {
+  it("is true on phones, where the chat link opens the Instagram app", () => {
+    for (const userAgent of [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile",
+    ]) {
+      expect(instagramChatOpens(userAgent)).toBe(true);
+    }
+  });
+
+  it("is false on a computer and when the browser does not say", () => {
+    for (const userAgent of [
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.6 Safari",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari",
+      "",
+      null,
+    ]) {
+      expect(instagramChatOpens(userAgent)).toBe(false);
+    }
   });
 });
 

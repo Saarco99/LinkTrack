@@ -70,7 +70,6 @@ export function CandidatePicker({
   children: ReactNode;
 }) {
   const t = useTranslations("campaigns.recipients");
-  const tChannels = useTranslations("sent.channels");
   const addable = candidates.filter(
     (candidate) => candidate.block === null && candidate.defaultChannel !== null,
   );
@@ -260,42 +259,36 @@ export function CandidatePicker({
                       </p>
                     ) : null}
                     {!blocked && shown.length > 0 ? (
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 ps-7 text-sm">
-                        <span className="text-muted-foreground">{t("sendBy")}</span>
-                        {shown.map((channel) => {
-                          const added = candidate.channels[channel] === "already_added";
-                          const bounced = candidate.channels[channel] === "address_bounced";
-                          const channelId = `${id}-${channel}`;
-                          return (
-                            <span key={channel} className="flex items-center gap-1.5">
-                              <input
-                                type="checkbox"
-                                id={channelId}
-                                name="recipient"
-                                value={`${candidate.contactId}:${channel}`}
-                                className="size-4 accent-primary"
-                                disabled={added || bounced}
-                                checked={added || (!bounced && picks.includes(channel))}
-                                onChange={(event) =>
-                                  toggleChannel(candidate.contactId, channel, event.target.checked)
-                                }
-                                aria-label={t("channelFor", {
-                                  channel: bounced
-                                    ? t("channelBounced", { channel: tChannels(channel) })
-                                    : tChannels(channel),
-                                  name: candidate.name,
-                                })}
-                              />
-                              <label htmlFor={channelId} aria-hidden>
-                                {added
-                                  ? t("channelAdded", { channel: tChannels(channel) })
-                                  : bounced
-                                    ? t("channelBounced", { channel: tChannels(channel) })
-                                    : tChannels(channel)}
-                              </label>
-                            </span>
-                          );
-                        })}
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 ps-7 text-sm">
+                        {[
+                          { way: "auto" as const, channels: shown.filter(isEmail) },
+                          { way: "byHand" as const, channels: shown.filter(isNotEmail) },
+                        ]
+                          .filter(({ channels }) => channels.length > 0)
+                          .map(({ way, channels }) => (
+                            <div
+                              key={way}
+                              role="group"
+                              aria-labelledby={`${id}-${way}`}
+                              className="flex flex-wrap items-center gap-x-4 gap-y-1"
+                            >
+                              <span id={`${id}-${way}`} className="text-muted-foreground">
+                                {t(`sendBy.${way}`)}
+                              </span>
+                              {channels.map((channel) => (
+                                <ChannelBox
+                                  key={channel}
+                                  id={`${id}-${channel}`}
+                                  candidate={candidate}
+                                  channel={channel}
+                                  picked={picks.includes(channel)}
+                                  onToggle={(checked) =>
+                                    toggleChannel(candidate.contactId, channel, checked)
+                                  }
+                                />
+                              ))}
+                            </div>
+                          ))}
                       </div>
                     ) : null}
                   </li>
@@ -351,5 +344,47 @@ export function CandidatePicker({
         ) : null}
       </StepBar>
     </div>
+  );
+}
+
+const isEmail = (channel: RecipientChannel) => channel === "email";
+const isNotEmail = (channel: RecipientChannel) => channel !== "email";
+
+/** One way to send to one person. */
+function ChannelBox({
+  id,
+  candidate,
+  channel,
+  picked,
+  onToggle,
+}: {
+  id: string;
+  candidate: RecipientCandidate;
+  channel: RecipientChannel;
+  picked: boolean;
+  onToggle: (checked: boolean) => void;
+}) {
+  const t = useTranslations("campaigns.recipients");
+  const tChannels = useTranslations("sent.channels");
+  const added = candidate.channels[channel] === "already_added";
+  const bounced = candidate.channels[channel] === "address_bounced";
+  const name = bounced ? t("channelBounced", { channel: tChannels(channel) }) : tChannels(channel);
+  return (
+    <span className="flex items-center gap-1.5">
+      <input
+        type="checkbox"
+        id={id}
+        name="recipient"
+        value={`${candidate.contactId}:${channel}`}
+        className="size-4 accent-primary"
+        disabled={added || bounced}
+        checked={added || (!bounced && picked)}
+        onChange={(event) => onToggle(event.target.checked)}
+        aria-label={t("channelFor", { channel: name, name: candidate.name })}
+      />
+      <label htmlFor={id} aria-hidden>
+        {added ? t("channelAdded", { channel: tChannels(channel) }) : name}
+      </label>
+    </span>
   );
 }

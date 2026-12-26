@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
@@ -126,7 +126,15 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   await page.getByLabel(theo, { exact: true }).check();
   await page.getByLabel(mara, { exact: true }).check();
   await expect(page.getByLabel(`Email for ${mara}`)).toBeChecked();
-  await page.getByLabel(`SoundCloud for ${mara}`).check();
+  // The picker says which way LinkTrack sends and which one the artist does.
+  const maraRow = page.getByRole("listitem").filter({ hasText: mara });
+  await expect(
+    maraRow.getByRole("group", { name: "Sent for you:" }).getByRole("checkbox"),
+  ).toHaveCount(1);
+  await maraRow
+    .getByRole("group", { name: "You send by hand:" })
+    .getByLabel(`SoundCloud for ${mara}`)
+    .check();
   await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "In this campaign (3)" })).toBeVisible();
@@ -230,9 +238,10 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   expect(await stateOf(workspaceId, mara, "soundcloud")).toBe("sent");
 });
 
-test("an artist sends a track by hand on Instagram, through the chat link", async ({
+test("an artist sends a track by hand on Instagram, through the profile on a computer and the chat on a phone", async ({
   page,
   context,
+  browser,
 }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { suffix, trackTitle } = await seed(workspaceId);
@@ -270,46 +279,67 @@ test("an artist sends a track by hand on Instagram, through the chat link", asyn
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Add 1 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "1 message added." })).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: handle }).getByText("By hand", { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Next: write the message" }).click();
   await page.getByRole("button", { name: "Next: review the message" }).click();
   const card = await openMessage(page, `${kai} · Instagram`);
+  await expect(card.getByText("By hand", { exact: true })).toBeVisible();
   await expect(card).toContainText("/l/••••••••");
   await expect(card).not.toContainText("Subject");
   await approveAll(page, 1);
   expect(await stateOf(workspaceId, kai, "instagram")).toBe("awaiting_manual");
 
-  // Instagram itself is never loaded: the chat link is answered here.
+  // On a phone, the chat link opens the Instagram app.
   const chat = `https://ig.me/m/${handle}`;
+  const profile = `https://www.instagram.com/${handle}/`;
+  const phone = await browser.newContext({
+    ...devices["iPhone 15"],
+    baseURL: new URL(page.url()).origin,
+    storageState: await context.storageState(),
+  });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/sent/queue");
+  const phoneItem = phonePage.getByRole("article", { name: kai });
+  await expect(phoneItem.getByRole("link", { name: /Open Instagram chat/ })).toHaveAttribute(
+    "href",
+    chat,
+  );
+  await expect(phoneItem.getByRole("link", { name: /Open Instagram profile/ })).toHaveAttribute(
+    "href",
+    profile,
+  );
+  await phonePage.screenshot({
+    path: test.info().outputPath("instagram-queue-phone.png"),
+    fullPage: true,
+  });
+  await phone.close();
+
+  // On a computer, Meta's chat link is not supported, so the profile opens.
+  // Instagram itself is never loaded: it is answered here.
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await context.route("https://ig.me/**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" }),
+  await context.route("https://www.instagram.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Profile</title>" }),
   );
   await page.goto("/sent/queue");
   await page.setViewportSize({ width: 360, height: 800 });
   const item = page.getByRole("article", { name: kai });
-  await expect(item.getByRole("link", { name: /Open Instagram chat/ })).toHaveAttribute(
-    "href",
-    chat,
-  );
+  await expect(item.getByRole("link", { name: /Open Instagram chat/ })).toHaveCount(0);
   await expect(item.getByRole("link", { name: /Open Instagram profile/ })).toHaveAttribute(
     "href",
-    `https://www.instagram.com/${handle}/`,
+    profile,
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await page.screenshot({
-    path: test.info().outputPath("instagram-queue-phone.png"),
-    fullPage: true,
-  });
-
   await item.getByRole("button", { name: /Copy & open Instagram/ }).click();
-  await expect(item).toContainText("Copied, and your Instagram chat with them opened.");
+  await expect(item).toContainText("Copied, and their Instagram profile opened in a new tab.");
   await expect.poll(() => context.pages().length).toBe(2);
   const popup = context.pages().find((tab) => tab !== page);
   await popup?.waitForLoadState();
-  expect(popup?.url()).toBe(chat);
+  expect(popup?.url()).toBe(profile);
   await popup?.close();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(clipboard).toMatch(/\/l\/[A-Za-z0-9_-]{22}\n/);

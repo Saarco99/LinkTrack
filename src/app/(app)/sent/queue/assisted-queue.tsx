@@ -28,8 +28,11 @@ export interface QueueItemView {
   trackTitle: string;
   /** The message as it will read, with the private link masked. */
   preview: string | null;
+  /** Where the message is pasted: their profile, inbox or chat on the channel. */
   profileUrl: string | null;
-  /** Instagram only: the public profile, for computers where the chat link does not open. */
+  /** What `profileUrl` leads to: on a computer, Instagram opens the profile and not the chat. */
+  opens: AssistedChannel | "instagram_profile";
+  /** Phones only: a second way in when the chat link does not open. */
   instagramProfileUrl: string | null;
   copied: boolean;
   notContactable: NotContactableReason | null;
@@ -162,7 +165,7 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     if (opened) {
       open(item);
       focusRequest.current = "sent";
-      setAnnouncement(t(`announce.copiedAndOpened.${item.channel}`, { name: item.name }));
+      setAnnouncement(t(`announce.copiedAndOpened.${item.opens}`, { name: item.name }));
       return;
     }
     setAnnouncement(
@@ -368,7 +371,7 @@ function QueueItem({
             {!status.clipboardWorked
               ? t("copyManually")
               : status.opened
-                ? t(`copiedAndOpened.${item.channel}`)
+                ? t(`copiedAndOpened.${item.opens}`)
                 : t(`copied.${item.channel}`)}
           </p>
           <label htmlFor={copiedId} className="text-sm font-medium">
@@ -426,7 +429,7 @@ function QueueItem({
               aria-keyshortcuts="O"
               className={buttonVariants({ variant: "outline" })}
             >
-              {t(`open.${item.channel}`)}
+              {t(`open.${item.opens}`)}
               <span className="sr-only"> {t("opensInNewTab")}</span>
               <Key>O</Key>
             </a>
@@ -437,7 +440,7 @@ function QueueItem({
                 rel="noopener noreferrer"
                 className={buttonVariants({ variant: "ghost" })}
               >
-                {t("openInstagramProfile")}
+                {t("open.instagram_profile")}
                 <span className="sr-only"> {t("opensInNewTab")}</span>
               </a>
             ) : null}

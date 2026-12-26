@@ -58,7 +58,7 @@ export interface AssistedQueueItem {
   body: string | null;
   /** Null when the contact has no usable profile, inbox or chat link. */
   profileUrl: string | null;
-  /** Instagram only: the public profile, for computers where the chat link does not open. */
+  /** Instagram only: the public profile, opened on computers instead of the chat link. */
   instagramProfileUrl: string | null;
   /** The artist copied it before; another copy adds a token and keeps the old one working. */
   copied: boolean;

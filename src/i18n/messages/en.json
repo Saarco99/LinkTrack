@@ -478,7 +478,7 @@
         "steps": [
           "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from.",
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
-          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, SoundCloud, Trackstack, Instagram or WhatsApp. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
+          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
           "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it."
         ]
@@ -591,7 +591,7 @@
         "steps": [
           "After you approve them, SoundCloud, Trackstack, Instagram and WhatsApp messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
           "For each person, press Copy message. The copied text includes their own private link.",
-          "Press Open SoundCloud profile, Open Trackstack inbox, Open Instagram chat or Open WhatsApp chat, paste the message there and send it.",
+          "Press Open SoundCloud profile, Open Trackstack inbox, Open Instagram chat (on a computer, Open Instagram profile and then Message) or Open WhatsApp chat, paste the message there and send it.",
           "Back in LinkTrack, press Mark as sent, and the next person comes up.",
           "On WhatsApp, write only to people who know you or gave you their number: its rules forbid bulk messages. A contact needs a WhatsApp number with its country code.",
           "On a computer it’s even faster with the keyboard: C copies, O opens the profile, S marks as sent, J goes to the next person and K goes back."
@@ -1480,7 +1480,8 @@
     "copiedAndOpened": {
       "soundcloud": "Copied, and their SoundCloud profile opened in a new tab. Start a message to them there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to mark it as sent.",
       "trackstack": "Copied, and their Trackstack inbox opened in a new tab. Paste the message there (⌘V or Ctrl+V) and send it. Then come back and press Enter to mark it as sent.",
-      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, if the chat doesn’t open, use Open Instagram profile and press Message.",
+      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and press Mark as sent. If the chat doesn’t open, use Open Instagram profile and press Message.",
+      "instagram_profile": "Copied, and their Instagram profile opened in a new tab. Press Message there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to mark it as sent.",
       "whatsapp": "Copied, and your WhatsApp chat with them opened. Paste the message there and send it. Then come back and press Enter to mark it as sent. On a computer, WhatsApp first asks whether to use the app or WhatsApp Web."
     },
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
@@ -1489,9 +1490,9 @@
       "soundcloud": "Open SoundCloud profile",
       "trackstack": "Open Trackstack inbox",
       "instagram": "Open Instagram chat",
+      "instagram_profile": "Open Instagram profile",
       "whatsapp": "Open WhatsApp chat"
     },
-    "openInstagramProfile": "Open Instagram profile",
     "opensInNewTab": "(opens in a new tab)",
     "noProfile": {
       "soundcloud": "No SoundCloud profile saved for this person.",
@@ -1530,6 +1531,7 @@
         "soundcloud": "Message for {name} copied. Their SoundCloud profile opened in a new tab.",
         "trackstack": "Message for {name} copied. Their Trackstack inbox opened in a new tab.",
         "instagram": "Message for {name} copied. Your Instagram chat with them opened.",
+        "instagram_profile": "Message for {name} copied. Their Instagram profile opened in a new tab.",
         "whatsapp": "Message for {name} copied. Your WhatsApp chat with them opened."
       }
     }
@@ -2654,6 +2656,7 @@
       "completed": "Sent",
       "cancelled": "Cancelled"
     },
+    "byHand": "By hand",
     "states": {
       "draft": "Draft",
       "approved": "Approved",
@@ -2736,8 +2739,11 @@
       "removeNamed": "Remove {name} ({channel})",
       "selectAll": "Select all that can be added ({count, number})",
       "firstOnly": "Only the first {count, number} contacts are listed here. Search or choose a list to find the others.",
-      "channelsHint": "Tick how each person gets the track. You can pick more than one: each way gets its own private link, so you see where they listened.",
-      "sendBy": "Send by:",
+      "channelsHint": "Tick how each person gets the track. LinkTrack sends the emails for you. For the other ways it gets each message ready, and you paste and send it yourself. You can pick more than one: each way gets its own private link, so you see where they listened.",
+      "sendBy": {
+        "auto": "Sent for you:",
+        "byHand": "You send by hand:"
+      },
       "channelFor": "{channel} for {name}",
       "channelAdded": "{channel} (added)",
       "blocks": {
