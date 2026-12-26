@@ -20,7 +20,7 @@ export type QueueItemError =
   | "unexpected";
 
 export interface QueueItemStatus {
-  busy: "copy" | "send" | "remove" | null;
+  busy: "copy" | "send" | "sendAndNext" | "remove" | null;
   /** The text with the private link, once copied; shown so it can be copied by hand too. */
   copiedText: string | null;
   /** False when the clipboard refused and the artist has to copy the text themselves. */
@@ -69,6 +69,35 @@ const GONE: ReadonlySet<QueueItemError> = new Set([
 
 export function isGone(status: QueueItemStatus): boolean {
   return status.error !== null && GONE.has(status.error);
+}
+
+/** Another try gives the same answer: only a change to the campaign or the link helps. */
+const STUCK: ReadonlySet<QueueItemError> = new Set([
+  ...GONE,
+  "link_expired",
+  "link_revoked",
+  "track_not_out",
+  "invalid_message",
+]);
+
+/**
+ * The message to open once `id` is sent: the next one down that can go out,
+ * from the top again after the last. `null` when no other can.
+ */
+export function nextToSend(
+  state: QueueState,
+  id: string,
+  canGetIt: (id: string) => boolean,
+): string | null {
+  const index = state.order.indexOf(id);
+  if (index === -1) return null;
+  const others = [...state.order.slice(index + 1), ...state.order.slice(0, index)];
+  return (
+    others.find((other) => {
+      const error = state.statuses[other]?.error ?? null;
+      return canGetIt(other) && (error === null || !STUCK.has(error));
+    }) ?? null
+  );
 }
 
 export function initialQueueState(ids: readonly string[]): QueueState {
@@ -122,12 +151,13 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
   }
 }
 
-export type QueueShortcut = "copy" | "open" | "sent" | "next" | "previous";
+export type QueueShortcut = "copy" | "open" | "sent" | "sentAndNext" | "next" | "previous";
 
 const SHORTCUTS: Record<string, QueueShortcut> = {
   c: "copy",
   o: "open",
   s: "sent",
+  n: "sentAndNext",
   j: "next",
   k: "previous",
 };

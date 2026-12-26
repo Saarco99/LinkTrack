@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialQueueState, isGone, queueReducer, shortcutFor } from "./queue-state";
+import { initialQueueState, isGone, nextToSend, queueReducer, shortcutFor } from "./queue-state";
 
 const start = () => initialQueueState(["a", "b", "c"]);
 
@@ -81,6 +81,35 @@ describe("queueReducer", () => {
   });
 });
 
+describe("nextToSend", () => {
+  const everyone = () => true;
+
+  it("is the message after this one, and comes round to the skipped ones", () => {
+    expect(nextToSend(start(), "a", everyone)).toBe("b");
+    expect(nextToSend(start(), "c", everyone)).toBe("a");
+  });
+
+  it("passes over people who cannot get it now", () => {
+    expect(nextToSend(start(), "a", (id) => id !== "b")).toBe("c");
+    let state = queueReducer(start(), { type: "failed", id: "b", error: "opted_out" });
+    expect(nextToSend(state, "a", everyone)).toBe("c");
+    // An expired link will not work on the next try either.
+    state = queueReducer(state, { type: "failed", id: "c", error: "link_expired" });
+    expect(nextToSend(state, "a", everyone)).toBeNull();
+  });
+
+  it("offers a message again after a failure that can pass", () => {
+    const state = queueReducer(start(), { type: "failed", id: "b", error: "unexpected" });
+    expect(nextToSend(state, "a", everyone)).toBe("b");
+  });
+
+  it("is nobody on the last message, or when this one is not on the list", () => {
+    expect(nextToSend(initialQueueState(["a"]), "a", everyone)).toBeNull();
+    expect(nextToSend(start(), "a", () => false)).toBeNull();
+    expect(nextToSend(start(), "missing", everyone)).toBeNull();
+  });
+});
+
 describe("shortcutFor", () => {
   const press = (key: string, extra: Partial<Parameters<typeof shortcutFor>[0]> = {}) =>
     shortcutFor({
@@ -97,6 +126,7 @@ describe("shortcutFor", () => {
     expect(press("c")).toBe("copy");
     expect(press("O")).toBe("open");
     expect(press("s")).toBe("sent");
+    expect(press("n")).toBe("sentAndNext");
     expect(press("j")).toBe("next");
     expect(press("k")).toBe("previous");
     expect(press("x")).toBeNull();

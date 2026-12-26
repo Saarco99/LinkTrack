@@ -2,16 +2,30 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useEffectEvent, useReducer, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useReducer,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AssistedChannel } from "@/server/domain/assisted-queue";
 import type { NotContactableReason } from "@/server/services/suppression";
-import { copyAssistedMessageAction, markAssistedSentAction, removeAssistedAction } from "./actions";
+import {
+  copyAssistedMessageAction,
+  markAssistedSentAction,
+  markSentAndCopyNextAction,
+  removeAssistedAction,
+} from "./actions";
 import {
   initialQueueState,
   isGone,
+  nextToSend,
   queueReducer,
   shortcutFor,
   type QueueItemError,
@@ -74,6 +88,13 @@ function inField(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
+function queueHref(campaignId: string | null, channel: AssistedChannel | null): string {
+  const query = new URLSearchParams();
+  if (campaignId) query.set("campaign", campaignId);
+  if (channel) query.set("channel", channel);
+  return query.size > 0 ? `/sent/queue?${query}` : "/sent/queue";
+}
+
 /** A letter-key hint inside a button; phones have no keyboard, so it is hidden there. */
 function Key({ children }: { children: ReactNode }) {
   return (
@@ -86,17 +107,41 @@ function Key({ children }: { children: ReactNode }) {
   );
 }
 
+/** Holding Enter down must not mark one person after the other as sent. */
+function ignoreHeldKey(event: ReactKeyboardEvent) {
+  if (event.repeat) event.preventDefault();
+}
+
+const canGetIt = (item: QueueItemView | undefined): boolean =>
+  item !== undefined &&
+  item.notContactable === null &&
+  item.profileUrl !== null &&
+  item.preview !== null;
+
 /**
  * The send-by-hand list. One message has focus at a time; every action has a
  * button and a letter key, and results are announced to screen readers.
  */
-export function AssistedQueue({ items }: { items: QueueItemView[] }) {
+export function AssistedQueue({
+  items,
+  channels,
+  channel,
+  campaignId,
+}: {
+  items: QueueItemView[];
+  /** How many wait on each channel, also on those not shown. */
+  channels: { channel: AssistedChannel; count: number }[];
+  /** The one channel shown, or null for all. */
+  channel: AssistedChannel | null;
+  campaignId: string | null;
+}) {
   const t = useTranslations("queue");
   const tChannels = useTranslations("sent.channels");
   const [state, dispatch] = useReducer(queueReducer, items, (initial) =>
     initialQueueState(initial.map((item) => item.messageId)),
   );
   const [announcement, setAnnouncement] = useState("");
+  const [sentCount, setSentCount] = useState(0);
   const itemRefs = useRef(new Map<string, HTMLElement>());
   const copiedRefs = useRef(new Map<string, HTMLTextAreaElement>());
   const sentRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -127,6 +172,13 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
   });
 
   const statusOf = (id: string): QueueItemStatus | undefined => state.statuses[id];
+
+  /** Who the one-press button opens; only once this message was copied. */
+  const nextAfter = (item: QueueItemView): QueueItemView | undefined => {
+    if (!item.copied && !statusOf(item.messageId)?.copiedText) return undefined;
+    const next = nextToSend(state, item.messageId, (id) => canGetIt(byId.get(id)));
+    return next === null ? undefined : byId.get(next);
+  };
 
   const navigate = (direction: "next" | "previous") => {
     dispatch({ type: direction });
@@ -159,19 +211,55 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     const result = await request;
     if (result === null) return fail(item.messageId, "unexpected");
     if (!result.ok) return fail(item.messageId, result.error);
-    const clipboardWorked = await clipboard;
+    setAnnouncement(copied(item, result.text, await clipboard, andOpen));
+  };
+
+  /** The text is there: opens the chat when it is on the clipboard. Returns what to announce. */
+  const copied = (
+    item: QueueItemView,
+    text: string,
+    clipboardWorked: boolean,
+    andOpen: boolean,
+  ): string => {
     const opened = clipboardWorked && andOpen && item.profileUrl !== null;
-    dispatch({ type: "copied", id: item.messageId, text: result.text, clipboardWorked, opened });
+    dispatch({ type: "copied", id: item.messageId, text, clipboardWorked, opened });
     if (opened) {
       open(item);
       focusRequest.current = "sent";
-      setAnnouncement(t(`announce.copiedAndOpened.${item.opens}`, { name: item.name }));
+      return t(`announce.copiedAndOpened.${item.opens}`, { name: item.name });
+    }
+    if (clipboardWorked) return t("announce.copied", { name: item.name });
+    focusRequest.current = "copied";
+    return t("copyManually");
+  };
+
+  /** One press between two chats: this one is sent, the next one is copied and opened. */
+  const sentAndNext = async (item: QueueItemView, next: QueueItemView) => {
+    const status = statusOf(item.messageId);
+    if (!status || status.busy || isGone(status)) return;
+    dispatch({ type: "started", id: item.messageId, busy: "sendAndNext" });
+    const request = markSentAndCopyNextAction(item.messageId, next.messageId).catch(() => null);
+    const clipboard = writeClipboard(
+      request.then((result) =>
+        result?.next?.ok ? result.next.text : Promise.reject(new Error("no text")),
+      ),
+    );
+    const result = await request;
+    if (result === null) return fail(item.messageId, "unexpected");
+    if (!result.sent.ok) return fail(item.messageId, result.sent.error);
+    const clipboardWorked = await clipboard;
+    const sent = t("announce.sent", { name: item.name, count: state.order.length - 1 });
+    dispatch({ type: "done", id: item.messageId });
+    dispatch({ type: "focus", id: next.messageId });
+    setSentCount((count) => count + 1);
+    if (!result.next?.ok) {
+      const error = result.next?.error ?? "unexpected";
+      dispatch({ type: "failed", id: next.messageId, error });
+      focusRequest.current = "item";
+      setAnnouncement(`${sent} ${next.name}: ${t(`errors.${error}`)}`);
       return;
     }
-    setAnnouncement(
-      clipboardWorked ? t("announce.copied", { name: item.name }) : t("copyManually"),
-    );
-    if (!clipboardWorked) focusRequest.current = "copied";
+    setAnnouncement(`${sent} ${copied(next, result.next.text, clipboardWorked, true)}`);
   };
 
   const finish = async (item: QueueItemView, how: "send" | "remove") => {
@@ -184,6 +272,7 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
     if (!result.ok) return fail(item.messageId, result.error);
     const left = state.order.length - 1;
     dispatch({ type: "done", id: item.messageId });
+    if (how === "send") setSentCount((count) => count + 1);
     focusRequest.current = "item";
     setAnnouncement(
       how === "send"
@@ -202,6 +291,10 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
         return open(item);
       case "sent":
         return void finish(item, "send");
+      case "sentAndNext": {
+        const next = nextAfter(item);
+        return next && item.notContactable === null ? void sentAndNext(item, next) : undefined;
+      }
       case "next":
       case "previous":
         return navigate(shortcut);
@@ -231,6 +324,32 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
+      {channels.length > 1 ? (
+        <nav aria-label={t("channelsLabel")} className="flex flex-wrap gap-2">
+          {[{ channel: null, count: 0 }, ...channels].map((one) => {
+            // What is on this list goes down as the artist sends; the rest is as loaded.
+            const shown = channel === null || one.channel === channel;
+            const left = shown
+              ? state.order.filter((id) => byId.get(id)?.channel === one.channel).length
+              : one.count;
+            return (
+              <Link
+                key={one.channel ?? "all"}
+                href={queueHref(campaignId, one.channel)}
+                aria-current={one.channel === channel ? "page" : undefined}
+                className={buttonVariants({
+                  variant: one.channel === channel ? "secondary" : "outline",
+                  size: "sm",
+                })}
+              >
+                {one.channel === null
+                  ? t("allChannels")
+                  : t("channelCount", { channel: tChannels(one.channel), count: left })}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
       {state.order.length === 0 ? (
         <div
           ref={emptyRef}
@@ -245,7 +364,11 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
       ) : (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-            <p className="font-pixel text-base">{t("count", { count: state.order.length })}</p>
+            <p className="font-pixel text-base">
+              {sentCount > 0
+                ? t("progress", { sent: sentCount, count: state.order.length })
+                : t("count", { count: state.order.length })}
+            </p>
             <p className="hidden text-muted-foreground sm:block">
               {t.rich("keysHint", { key: (chunks) => <kbd className="font-pixel">{chunks}</kbd> })}
             </p>
@@ -295,6 +418,8 @@ export function AssistedQueue({ items }: { items: QueueItemView[] }) {
                     }}
                     onCopy={(andOpen) => void copy(item, andOpen)}
                     onSent={() => void finish(item, "send")}
+                    next={nextAfter(item)}
+                    onSentAndNext={(next) => void sentAndNext(item, next)}
                     onRemove={() => void finish(item, "remove")}
                     onSkip={() => navigate("next")}
                   />
@@ -317,6 +442,8 @@ function QueueItem({
   sentRef,
   onCopy,
   onSent,
+  next,
+  onSentAndNext,
   onRemove,
   onSkip,
 }: {
@@ -328,6 +455,9 @@ function QueueItem({
   sentRef: (element: HTMLButtonElement | null) => void;
   onCopy: (andOpen: boolean) => void;
   onSent: () => void;
+  /** Who comes after this one, once this message was copied. */
+  next: QueueItemView | undefined;
+  onSentAndNext: (next: QueueItemView) => void;
   onRemove: () => void;
   onSkip: () => void;
 }) {
@@ -335,6 +465,7 @@ function QueueItem({
   const tChannels = useTranslations("sent.channels");
   const headingId = `queue-${item.messageId}`;
   const copiedId = `queue-copied-${item.messageId}`;
+  const nextId = `queue-next-${item.messageId}`;
   const gone = isGone(status);
   const blocked = gone || item.notContactable !== null;
   const busy = status.busy !== null;
@@ -396,9 +527,31 @@ function QueueItem({
         </div>
       ) : null}
 
+      {next && !blocked ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            ref={sentRef}
+            type="button"
+            className="w-full sm:w-auto"
+            onKeyDown={ignoreHeldKey}
+            onClick={() => onSentAndNext(next)}
+            disabled={busy}
+            pending={status.busy === "sendAndNext"}
+            aria-describedby={nextId}
+            aria-keyshortcuts="N"
+          >
+            {status.busy === "sendAndNext" ? t("openingNext") : t("sentAndNext")}
+            <Key>N</Key>
+          </Button>
+          <p id={nextId} className="text-sm text-muted-foreground">
+            {t("nextUp", { name: next.name, channel: tChannels(next.channel) })}
+          </p>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
+          variant={next && !blocked ? "outline" : "default"}
           onClick={() => onCopy(true)}
           disabled={blocked || busy}
           pending={status.busy === "copy"}
@@ -449,9 +602,10 @@ function QueueItem({
           <span className="text-sm text-muted-foreground">{t(`noProfile.${item.channel}`)}</span>
         )}
         <Button
-          ref={sentRef}
+          ref={next && !blocked ? undefined : sentRef}
           type="button"
-          variant={status.opened ? "default" : "secondary"}
+          variant={status.opened && !next ? "default" : "secondary"}
+          onKeyDown={ignoreHeldKey}
           onClick={onSent}
           disabled={blocked || busy}
           aria-keyshortcuts="S"

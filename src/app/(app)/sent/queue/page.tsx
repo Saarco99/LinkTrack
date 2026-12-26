@@ -8,7 +8,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
 import { requireMember } from "@/server/auth/session";
-import { instagramChatOpens } from "@/server/domain/assisted-queue";
+import { ASSISTED_CHANNELS, instagramChatOpens } from "@/server/domain/assisted-queue";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import { listAssistedQueue } from "@/server/repositories/assisted-queue";
@@ -44,11 +44,18 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
   const workspaceId = membership.workspaceId;
   const requested = first(query.campaign);
   const campaignId = requested && z.uuid().safeParse(requested).success ? requested : undefined;
-  const [items, campaign, optOut] = await Promise.all([
+  const channel = ASSISTED_CHANNELS.find((one) => one === first(query.channel)) ?? null;
+  const [waiting, campaign, optOut] = await Promise.all([
     listAssistedQueue(workspaceId, campaignId ? { campaignId } : {}),
     campaignId ? getCampaign(workspaceId, campaignId) : null,
     getWorkspaceOptOut(workspaceId),
   ]);
+
+  const channels = ASSISTED_CHANNELS.map((one) => ({
+    channel: one,
+    count: waiting.filter((item) => item.channel === one).length,
+  })).filter(({ count }) => count > 0);
+  const items = channel ? waiting.filter((item) => item.channel === channel) : waiting;
 
   // The artist sees each message as it will read, with the private link masked
   // until they copy it.
@@ -98,7 +105,14 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
           </Link>
         </p>
       ) : null}
-      <AssistedQueue items={views} />
+      <AssistedQueue
+        // Another list starts from the top.
+        key={`${campaignId ?? ""} ${channel ?? ""}`}
+        items={views}
+        channels={channels}
+        channel={channel}
+        campaignId={campaignId ?? null}
+      />
     </div>
   );
 }
