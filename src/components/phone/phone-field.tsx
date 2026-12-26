@@ -3,7 +3,7 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { describedBy, FieldShell } from "@/components/form-field";
 import { Input } from "@/components/ui/input";
 import { searchPhoneCountries, takeCountryCode, type PhoneCountry } from "@/lib/phone-code";
@@ -75,24 +75,43 @@ export function PhoneField({
   // Decided once: after an error the form's own values come back as the initial ones.
   const [startedEmpty] = useState(initialNumber === "" && initialCountry === "");
   const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const allReplaced = useRef(false);
   const last = useSyncExternalStore(neverChanges, lastPicked, () => "");
   // A saved number that belongs to no country in the list stays without one.
   const value = picked || (startedEmpty ? last : "");
   const country = countries.find((one) => one.value === value) ?? null;
 
+  // Only the browser's own event still sees what is selected before the change.
+  useEffect(() => {
+    const field = input.current;
+    const look = () => {
+      allReplaced.current =
+        field !== null && field.selectionStart === 0 && field.selectionEnd === field.value.length;
+    };
+    field?.addEventListener("beforeinput", look);
+    return () => field?.removeEventListener("beforeinput", look);
+  }, []);
+
   const pick = (next: string) => {
+    // The code that was taken off belongs to the number and not to the new country.
+    if (countries.find((one) => one.value === next)?.code !== country?.code) setCodeTaken(false);
     setPicked(next);
     rememberPicked(next);
   };
-  /** `whole`: the number is all there, so a code at its start is really one. */
-  const type = (text: string, whole: boolean) => {
+  /**
+   * `whole`: the number is all there, so a code at its start is really one.
+   * `replaced`: nothing is left of the number that was there.
+   */
+  const type = (text: string, { whole, replaced }: { whole: boolean; replaced: boolean }) => {
     // From here on the country belongs to this number: another tab's pick must not change it.
     if (picked === "" && value !== "") setPicked(value);
     const full = whole ? takeCountryCode(text, value, countries) : null;
     if (full) {
       pick(full.country);
       setCodeTaken(true);
-    } else if (text.trim() === "") {
+    } else if (replaced || text.trim() === "") {
+      // Another number: its code was never taken off.
       setCodeTaken(false);
     }
     setNumber(full ? full.number : text);
@@ -176,6 +195,7 @@ export function PhoneField({
           </Combobox.Portal>
         </Combobox.Root>
         <Input
+          ref={input}
           id={id}
           name={id}
           type="tel"
@@ -186,9 +206,11 @@ export function PhoneField({
             const pasted =
               nativeEvent instanceof InputEvent && nativeEvent.inputType.startsWith("insertFrom");
             // A "+" typed in front of a number is the start of a code: wait for the rest.
-            type(target.value, pasted || target.selectionStart === target.value.length);
+            const whole = pasted || target.selectionStart === target.value.length;
+            type(target.value, { whole, replaced: allReplaced.current });
+            allReplaced.current = false;
           }}
-          onBlur={() => type(number, true)}
+          onBlur={() => type(number, { whole: true, replaced: false })}
           aria-describedby={describedBy({ id, label, hint, error })}
           aria-invalid={error ? true : undefined}
         />

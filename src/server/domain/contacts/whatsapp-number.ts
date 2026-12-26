@@ -80,10 +80,11 @@ export function normalizeWhatsAppNumber(
   if (/^\(\s*(?:\+|00)/.test(text)) text = text.replace("(", "").replace(")", " ").trim();
 
   const home = country !== null && isSupportedCountry(country) ? country : undefined;
+  const unclear = picked ? "phone_other_country" : "phone_needs_country";
   const whole = codeTaken && home ? withCode(text, home) : undefined;
   const found = whole ? [whole] : readings(text, home, picked);
   if (found === null) {
-    return { ok: false, error: picked ? "phone_other_country" : "phone_needs_country" };
+    return { ok: false, error: unclear };
   }
   const valid = found.filter((number) => number.isValid());
   // A number the plans do not know yet still counts when nothing else fits.
@@ -94,7 +95,7 @@ export function normalizeWhatsAppNumber(
   );
   const [only] = values;
   if (only === undefined) return { ok: false, error: "invalid_phone" };
-  if (values.size > 1) return { ok: false, error: "phone_needs_country" };
+  if (values.size > 1) return { ok: false, error: unclear };
   // What is stored has to read the same again: every later save of the contact
   // checks it. Canada's plan takes a number without its area code.
   const again = parse(only);
@@ -105,7 +106,7 @@ export function normalizeWhatsAppNumber(
 
 /** The text behind the country's code; undefined when that makes no number, or has a code twice. */
 function withCode(text: string, home: CountryCode): PhoneNumber | undefined {
-  if (/^\(?\+/.test(text)) return undefined;
+  if (/^\(?(?:\+|00)/.test(text)) return undefined;
   const code = getCountryCallingCode(home);
   const digits = text.replace(/\D/g, "");
   const number = parse(`+${code}${digits}`);
@@ -138,6 +139,9 @@ function readings(
   if (!full?.isPossible()) return numbers(local);
   // Its own country's code in front: a full number, not a landline after one more code.
   if (full.countryCallingCode === homeCode) {
+    // The form shows a picked code in front of the digits, so that is how they
+    // read, unless only the shorter reading is a mobile number.
+    if (picked && local?.isValid() && !isMobile(full)) return [local];
     return full.isValid() && !(local && isMobile(local)) ? [full] : numbers(full, local);
   }
   // Another country's number is never stored without its "+": one digit too many

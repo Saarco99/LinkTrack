@@ -260,6 +260,31 @@ describe("a number typed next to a picked country", () => {
   });
 });
 
+describe("digits typed next to a picked country that start like its code", () => {
+  const typed = (number: string, country: string) => {
+    const result = normalizeWhatsAppNumber(number, country, { picked: true });
+    return result.ok ? result.value : result.error;
+  };
+
+  it("reads them as the form shows them, with the code in front", () => {
+    expect(typed("46 354 21 85", "SE")).toBe("+46463542185");
+    expect(typed("4902 1662126", "DE")).toBe("+4949021662126");
+  });
+
+  it("takes a mobile number that was typed with its code for what it is", () => {
+    expect(typed("4915123456789", "DE")).toBe("+4915123456789");
+    expect(typed("447700900123", "GB")).toBe(MARA);
+  });
+
+  it("never asks for a country that is already picked", () => {
+    for (const { value } of phoneCountries()) {
+      for (const digits of ["390575314", "4915123456789", "447400123456", "33612345678"]) {
+        expect(typed(digits, value)).not.toBe("phone_needs_country");
+      }
+    }
+  });
+});
+
 describe("a full number that the form split into country and rest", () => {
   /** What the form does with a pasted number, and what the server then stores. */
   const paste = (full: string) => {
@@ -302,7 +327,8 @@ describe("a full number that the form split into country and rest", () => {
         const length = 7 + (attempt % 5);
         const full = `+${code} ${Array.from({ length }, digit).join("")}`;
         const whole = read(full);
-        if (!whole.startsWith("+")) continue;
+        // No country has numbers that go on with 00: there it is how "+" is dialled.
+        if (!whole.startsWith("+") || full.includes(" 00")) continue;
         checked++;
         // A code written twice makes no known number, and one without the second code does.
         if (paste(full) === `+${full.split(" ")[1]}` && full.includes(` ${code}`)) continue;
@@ -311,6 +337,14 @@ describe("a full number that the form split into country and rest", () => {
     }
     expect(checked).toBeGreaterThan(500);
     expect(changed).toEqual([]);
+  });
+
+  it("reads a whole number with 00 in front as it is", () => {
+    const result = normalizeWhatsAppNumber("001 212 555 0123", "DE", {
+      picked: true,
+      codeTaken: true,
+    });
+    expect(result).toEqual({ ok: true, value: "+12125550123" });
   });
 
   it("still reads what was typed over it", () => {
