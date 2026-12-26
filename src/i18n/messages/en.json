@@ -538,7 +538,7 @@
           "To change the message for one person, press Edit this message, then Save this message. Use the shared message puts the shared one back.",
           "Look at the Inbox check. It rates your message as Looks personal, Might land in Promotions or Risk of spam, explains why, and offers fixes. It is a checklist of known signals, not a promise.",
           "Press Send this message to myself to see the exact email in your own inbox first.",
-          "Press Approve and send on one message, or Approve and send all for every message that is ready. LinkTrack first says how many go out and what happens next, and asks you to confirm."
+          "Press Approve and send on one message, or Approve and send all for every message that is ready. LinkTrack first says how many go out and what happens next, and asks you to confirm. For messages you send by hand the button says Approve: they go to your Send by hand list."
         ]
       },
       "morning": {
@@ -2967,14 +2967,28 @@
       "intro": "Open a message to see it exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
       "waitsForRelease": "This thank-you waits until the track is out again. Press Release day on the track, then approve it here. Your changes are kept.",
       "approveAll": {
-        "button": "{count, plural, one {Approve and send # message} other {Approve and send all # messages}}",
+        "sending": {
+          "button": "{count, plural, one {Approve and send # message} other {Approve and send all # messages}}",
+          "title": "{count, plural, one {Approve and send # message?} other {Approve and send # messages?}}",
+          "confirm": "{count, plural, one {Hold to send # message} other {Hold to send # messages}}",
+          "holdHint": "Press and hold for 2 seconds. Letting go early sends nothing.",
+          "keepHolding": "Keep holding to send. The bar fills in 2 seconds.",
+          "holdQuestion": "{count, plural, one {Send # message now?} other {Send # messages now?}}"
+        },
+        "byHandOnly": {
+          "button": "{count, plural, one {Approve # message} other {Approve all # messages}}",
+          "title": "{count, plural, one {Approve # message?} other {Approve # messages?}}",
+          "confirm": "{count, plural, one {Hold to approve # message} other {Hold to approve # messages}}",
+          "holdHint": "Press and hold for 2 seconds. Letting go early approves nothing.",
+          "keepHolding": "Keep holding to approve. The bar fills in 2 seconds.",
+          "holdQuestion": "{count, plural, one {Approve # message now?} other {Approve # messages now?}}"
+        },
         "ready": "{count, number} ready{leftOut, plural, =0 {} other {, # not included}}. You confirm before anything is sent.",
         "noneReady": "{count, plural, one {# draft can’t be approved from here. Open it to see why.} other {# drafts can’t be approved from here. Open them to see why.}}",
         "byHandNext": "Everything is approved. Messages to send by hand wait for you.",
         "allDone": "Everything is approved. You can leave this page.",
         "done": "{count, plural, =0 {Nothing was approved. The messages changed in the meantime.} one {# message approved.} other {# messages approved.}}",
         "sendByHand": "{count, plural, one {Next: send # by hand} other {Next: send # by hand}}",
-        "title": "{count, plural, one {Approve and send # message?} other {Approve and send # messages?}}",
         "emails": "{count, plural, one {# email goes out from {from} as soon as your sending pace allows.} other {# emails go out from {from}, one at a time, as soon as your sending pace allows.}}",
         "emailsMorning": "{count, plural, one {# email goes out from {from}, in that person’s morning when their time zone is known.} other {# emails go out from {from}, one at a time, in each person’s morning when their time zone is known.}}",
         "canCancel": "You can cancel an email until it goes out.",
@@ -2985,17 +2999,15 @@
         "notSaved": "A change to a message could not be saved. The message shows what to fix; nothing was approved.",
         "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
         "back": "Go back",
-        "confirm": "{count, plural, one {Hold to send # message} other {Hold to send # messages}}",
-        "approving": "Approving…",
-        "holdHint": "Press and hold for 2 seconds. Letting go early sends nothing.",
-        "keepHolding": "Keep holding to send. The bar fills in 2 seconds.",
-        "holdQuestion": "{count, plural, one {Send # message now?} other {Send # messages now?}}"
+        "approving": "Approving…"
       },
       "erased": "Erased contact",
       "sentAt": "Sent {date}",
       "subject": "Subject:",
       "approve": "Approve and send",
       "approveNamed": "Approve and send the message to {name}",
+      "approveByHand": "Approve",
+      "approveByHandNamed": "Approve the message to {name}, to send by hand",
       "cancel": "Cancel",
       "reopen": "Back to draft",
       "reset": "Use the shared message",

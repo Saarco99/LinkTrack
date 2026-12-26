@@ -176,7 +176,9 @@ export async function listAssistedQueue(
           copied: Boolean(row.copied),
           profileUrl: assistedProfileUrl(channel, { current, written: toAddress }),
           instagramProfileUrl:
-            channel === "instagram" ? instagramProfileUrl(current ?? toAddress) : null,
+            channel === "instagram"
+              ? instagramProfileUrl(openedAddress(channel, { current, written: toAddress }))
+              : null,
           notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
         },
       ];

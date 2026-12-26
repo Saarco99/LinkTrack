@@ -135,6 +135,7 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
     .getByRole("group", { name: "You send by hand:" })
     .getByLabel(`SoundCloud for ${mara}`)
     .check();
+  await page.screenshot({ path: test.info().outputPath("picker-groups.png") });
   await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "In this campaign (3)" })).toBeVisible();
@@ -289,7 +290,10 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   await expect(card.getByText("By hand", { exact: true })).toBeVisible();
   await expect(card).toContainText("/l/••••••••");
   await expect(card).not.toContainText("Subject");
-  await approveAll(page, 1);
+  await expect(card.getByRole("button", { name: `Approve the message to ${kai}` })).toHaveText(
+    "Approve",
+  );
+  await approveAll(page, 1, { byHand: true });
   expect(await stateOf(workspaceId, kai, "instagram")).toBe("awaiting_manual");
 
   // On a phone, the chat link opens the Instagram app.
@@ -315,6 +319,16 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
     path: test.info().outputPath("instagram-queue-phone.png"),
     fullPage: true,
   });
+  await phone.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await phone.route("https://ig.me/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" }),
+  );
+  const chatTab = phone.waitForEvent("page");
+  await phoneItem.getByRole("button", { name: /Copy & open Instagram/ }).click();
+  await expect(phoneItem).toContainText("Copied, and your Instagram chat with them opened.");
+  const chatPage = await chatTab;
+  await chatPage.waitForLoadState();
+  expect(chatPage.url()).toBe(chat);
   await phone.close();
 
   // On a computer, Meta's chat link is not supported, so the profile opens.
@@ -384,7 +398,7 @@ test("an artist sends a track by hand on WhatsApp, and the chat link never carri
   await page.getByRole("button", { name: "Next: write the message" }).click();
   await page.getByRole("button", { name: "Next: review the message" }).click();
   await openMessage(page, `${lena} · WhatsApp`);
-  await approveAll(page, 1);
+  await approveAll(page, 1, { byHand: true });
   expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("awaiting_manual");
 
   // WhatsApp itself is never loaded: the chat link is answered here.

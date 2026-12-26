@@ -108,7 +108,8 @@ function openableAddress(channel: AssistedChannel, value: string): Normalized<st
 
 /**
  * The page "Open profile" goes to: the contact's current SoundCloud profile,
- * Trackstack inbox, Instagram or WhatsApp chat, else the address the message was written
+ * Trackstack inbox, Instagram or WhatsApp chat (on a computer the page uses
+ * `instagramProfileUrl` for Instagram), else the address the message was written
  * for. Only a URL built from the normalized address on the platform's own
  * https host is returned, so a stored value can never open another site or a
  * `javascript:` URL.
@@ -151,7 +152,7 @@ export function instagramProfileUrl(handle: string | null): string | null {
 }
 
 /**
- * The chat link opens the Instagram app, which only phones have. An iPad's
+ * The chat link opens the Instagram app of a phone or tablet. An iPad's
  * browser may call itself a Mac and then gets the profile, which works
  * everywhere, as does a browser that says nothing.
  */

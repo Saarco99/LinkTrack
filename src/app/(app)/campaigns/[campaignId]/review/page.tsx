@@ -616,6 +616,7 @@ async function MessageBody({
             action={approveMessagesAction.bind(null, campaignId)}
             messageId={recipient.messageId}
             name={name}
+            byHand={goesByHand(recipient.channel, recipient.state)}
           />
         ) : null}
         {recipient.state === "awaiting_manual" ? (
