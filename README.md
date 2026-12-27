@@ -41,7 +41,7 @@
     <td><img src="https://img.shields.io/badge/Gmail-140b04?style=for-the-badge&logo=gmail&logoColor=f47a22" alt="Gmail"> <img src="https://img.shields.io/badge/iCloud%20Mail-140b04?style=for-the-badge&logo=icloud&logoColor=f47a22" alt="iCloud Mail"> <img src="https://img.shields.io/badge/Yahoo%20Mail-140b04?style=for-the-badge" alt="Yahoo Mail"> <img src="https://img.shields.io/badge/Any%20SMTP%20mailbox-140b04?style=for-the-badge" alt="Any SMTP mailbox"></td>
   </tr>
   <tr>
-    <td align="right"><sub><strong>READY FOR YOU TO SEND ON</strong></sub></td>
+    <td align="right"><sub><strong>YOU SEND BY HAND ON</strong></sub></td>
     <td><img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"> <img src="https://img.shields.io/badge/Trackstack-140b04?style=for-the-badge" alt="Trackstack"> <img src="https://img.shields.io/badge/Instagram-140b04?style=for-the-badge&logo=instagram&logoColor=f47a22" alt="Instagram"> <img src="https://img.shields.io/badge/WhatsApp-140b04?style=for-the-badge&logo=whatsapp&logoColor=f47a22" alt="WhatsApp"></td>
   </tr>
   <tr>
@@ -110,7 +110,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 - **Campaigns:** presets, templates, a personal message per recipient, approval before anything goes out.
 - **Email from your own account:** Gmail, iCloud Mail or Yahoo Mail with an app password, or Gmail in one click where enabled; paced, capped, never sent twice.
-- **Send by hand:** a list for SoundCloud, Trackstack, Instagram and WhatsApp. Paste and send; one press then marks it as sent, copies the next person's message and opens it. Show one channel at a time, or work with the keyboard.
+- **Send by hand:** a list for SoundCloud, Trackstack, Instagram and WhatsApp. Open the first chat, paste and send. After that, one press marks it as sent, copies the next person's message and opens their chat. Show one channel at a time, or work with the keyboard.
 - **No email account needed:** a campaign can go out by hand only, and email can join later.
 - **One contact, several channels:** each with its own private link.
 - **Inbox check:** a live checklist of common spam signals, with personal fixes.
@@ -122,7 +122,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 - **Ways to reach each person:** email, SoundCloud, Trackstack, Instagram and a WhatsApp number from any country, with a flag and code picker.
 - **History first:** when you last wrote, how many promos they got, opened and heard to the end.
 - **Lists, CSV import and export,** and a finder for duplicates.
-- **Warm contacts:** people who listen to the end come first next time.
+- **Warm contacts:** a badge for people who usually listen far in, and a “Warmest first” order in Contacts.
 
 ### Listening pages
 

@@ -45,7 +45,7 @@ You can also keep a list of the radio shows, sets and charts that played the tra
 - Every link is unguessable, belongs to one person, expires, and can be turned off at any time.
 - Downloads are off by default. You can allow them per person, or only after they leave feedback.
 - Play limits cap how often a link can be played.
-- Downloaded files carry the right artist and title tags and keep the full quality. A WAV or MP3 stays what it is; a FLAC or AIFF is downloaded as a WAV. Listeners of a WAV, FLAC or AIFF hear a 320 kbps MP3 copy.
+- Downloaded files carry the right artist and title tags. A WAV or MP3 is downloaded in the format you uploaded; a FLAC or AIFF is downloaded as a WAV with the same sound quality. Listeners of a WAV, FLAC or AIFF hear a 320 kbps MP3 copy.
 - No third-party trackers run on the listening page, and audio links never appear in logs.
 
 ### 4. It respects the people you send to
@@ -72,7 +72,7 @@ This protects your reputation with the people who matter most to your career.
 - Contact lists and saved "one-click" sends.
 - A contact page that starts with your history with that person.
 - A WhatsApp number for any country, with a flag and code picker.
-- Warm contacts: people who listen to the end show up first next time.
+- Warm contacts: a badge for people who usually listen far in, and a “Warmest first” order in Contacts.
 - A duplicate finder.
 - The leak finder: each person's WAV or MP3 download carries its own inaudible mark, and a leaked file dropped on a page names whose copy it was. It names the copy, not who leaked it, and it does not cover recordings of the stream.
 

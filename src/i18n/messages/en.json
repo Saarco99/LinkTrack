@@ -929,8 +929,8 @@
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
           "Upload WAV, MP3, FLAC or AIFF files. Listeners hear a 320 kbps MP3 copy of the large ones, and downloads keep the full quality.",
           "Import contacts from a CSV file, group them in lists and merge duplicates.",
-          "Each contact’s page starts with your history: when you last wrote, and what they opened and heard to the end.",
-          "Warm contacts: people who listen to the end show up first next time.",
+          "Each contact’s page starts with your history: when you last wrote, and how many promos they got, opened and heard to the end.",
+          "Warm contacts: a badge for people who usually listen far in, and a “Warmest first” order in Contacts.",
           "Presets for one-click sends to the people you send to most.",
           "Works on your phone."
         ]
