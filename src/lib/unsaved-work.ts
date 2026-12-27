@@ -36,31 +36,104 @@ export function discardUnsavedWork(): void {
 }
 
 const PREFIX = "linktrack:message:";
-const typedMessage = z.object({ subject: z.string(), body: z.string() });
+const messageText = z.object({ subject: z.string(), body: z.string() });
+const typedMessage = z.object({
+  text: messageText,
+  base: messageText.nullable(),
+  sent: messageText.nullable(),
+});
 
-/** Private windows and full storage may refuse; the text is then only on screen. */
-function withStorage<Result>(work: (storage: Storage) => Result): Result | null {
+/** Text typed on the message step, kept until the server is known to have it. */
+export interface TypedMessage {
+  text: MessageValues;
+  /** The saved message this text was typed over; null when there was none. */
+  base: MessageValues | null;
+  /**
+   * What was last sent to be saved. The answer may never come (offline, signed
+   * out) or reach another page, so sending alone does not drop the text.
+   */
+  sent: MessageValues | null;
+}
+
+export function sameText(a: MessageValues | null, b: MessageValues | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.subject === b.subject && a.body === b.body;
+}
+
+/**
+ * How typed text stands to the saved message of now: it is that message, it is
+ * a change to it, or the saved message became another one since.
+ */
+export function typedStanding(
+  typed: TypedMessage,
+  saved: MessageValues | null,
+): "saved" | "unsaved" | "moved" {
+  if (sameText(typed.text, saved)) return "saved";
+  const known = sameText(typed.base, saved) || (saved !== null && sameText(typed.sent, saved));
+  return known ? "unsaved" : "moved";
+}
+
+/** Private windows and full storage may refuse; the text then lasts as long as the page. */
+const refused = new Map<string, string>();
+const listeners = new Set<() => void>();
+
+function read(key: string): string | null {
+  const kept = refused.get(key);
+  if (kept !== undefined) return kept;
   try {
-    return work(window.sessionStorage);
+    return window.sessionStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function keepTyped(campaignId: string, typed: MessageValues): void {
-  withStorage((storage) => storage.setItem(PREFIX + campaignId, JSON.stringify(typed)));
+function remove(key: string): void {
+  refused.delete(key);
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Nothing was stored there.
+  }
+}
+
+/** Calls back when kept text is dropped. Keeping text is the page's own doing. */
+export function watchTyped(onDropped: () => void): () => void {
+  listeners.add(onDropped);
+  return () => listeners.delete(onDropped);
+}
+
+export function keepTyped(campaignId: string, typed: TypedMessage): void {
+  const key = PREFIX + campaignId;
+  const { text, base, sent } = typed;
+  const raw = JSON.stringify({ text, base, sent });
+  try {
+    window.sessionStorage.setItem(key, raw);
+    refused.delete(key);
+  } catch {
+    refused.set(key, raw);
+  }
 }
 
 export function forgetTyped(campaignId: string): void {
-  withStorage((storage) => storage.removeItem(PREFIX + campaignId));
+  if (readTyped(campaignId) === null) return;
+  remove(PREFIX + campaignId);
+  for (const onDropped of listeners) onDropped();
+}
+
+/** The server has what was sent: only words typed after that are still unsaved. */
+export function confirmSaved(campaignId: string): void {
+  const typed = parseTyped(readTyped(campaignId));
+  if (typed === null || typed.sent === null) return;
+  if (sameText(typed.text, typed.sent)) forgetTyped(campaignId);
+  else keepTyped(campaignId, { text: typed.text, base: typed.sent, sent: null });
 }
 
 /** As stored, so React can compare it between renders. */
 export function readTyped(campaignId: string): string | null {
-  return withStorage((storage) => storage.getItem(PREFIX + campaignId));
+  return read(PREFIX + campaignId);
 }
 
-export function parseTyped(raw: string | null): MessageValues | null {
+export function parseTyped(raw: string | null): TypedMessage | null {
   if (raw === null) return null;
   try {
     return typedMessage.safeParse(JSON.parse(raw)).data ?? null;
@@ -72,7 +145,11 @@ export function parseTyped(raw: string | null): MessageValues | null {
 /** For signing out: the next account in this tab finds nothing of this one. */
 export function forgetEverythingUnsaved(): void {
   discardUnsavedWork();
-  withStorage((storage) => {
-    for (const key of Object.keys(storage)) if (key.startsWith(PREFIX)) storage.removeItem(key);
-  });
+  refused.clear();
+  try {
+    for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(PREFIX)) remove(key);
+  } catch {
+    // Nothing was stored there.
+  }
+  for (const onDropped of listeners) onDropped();
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  confirmSaved,
   discardUnsavedWork,
   forgetEverythingUnsaved,
   forgetTyped,
@@ -8,9 +9,12 @@ import {
   keepTyped,
   parseTyped,
   readTyped,
+  typedStanding,
+  watchTyped,
 } from "./unsaved-work";
 
-const typed = { subject: "Night Drive", body: "Hi, this one is for your set" };
+const words = (subject: string) => ({ subject, body: "Hi, this one is for your set" });
+const typed = { text: words("Night Drive"), base: null, sent: null };
 
 describe("unsaved work", () => {
   it("belongs to the page on screen", () => {
@@ -66,11 +70,71 @@ describe("a typed message", () => {
     expect(window.sessionStorage.getItem("something-else")).toBe("1");
   });
 
+  it("stays until what was sent is confirmed", () => {
+    keepTyped("a", typed);
+    confirmSaved("a");
+    expect(parseTyped(readTyped("a"))).toEqual(typed);
+    keepTyped("a", { ...typed, sent: typed.text });
+    expect(readTyped("a")).not.toBeNull();
+    confirmSaved("a");
+    expect(readTyped("a")).toBeNull();
+  });
+
+  it("keeps the words typed after the save was sent", () => {
+    keepTyped("a", { text: words("Longer"), base: null, sent: words("Short") });
+    confirmSaved("a");
+    expect(parseTyped(readTyped("a"))).toEqual({
+      text: words("Longer"),
+      base: words("Short"),
+      sent: null,
+    });
+  });
+
+  it("tells who watches when it is dropped, once", () => {
+    const onDropped = vi.fn();
+    const stop = watchTyped(onDropped);
+    keepTyped("a", typed);
+    expect(onDropped).not.toHaveBeenCalled();
+    forgetTyped("a");
+    forgetTyped("a");
+    expect(onDropped).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it("lasts as long as the page where the browser stores nothing", () => {
+    vi.stubGlobal("window", {});
+    keepTyped("a", typed);
+    expect(parseTyped(readTyped("a"))).toEqual(typed);
+    forgetEverythingUnsaved();
+    expect(readTyped("a")).toBeNull();
+  });
+
   it("is ignored when it cannot be read", () => {
     expect(parseTyped(null)).toBeNull();
     expect(parseTyped("{")).toBeNull();
-    expect(parseTyped(JSON.stringify({ subject: 1 }))).toBeNull();
+    expect(parseTyped(JSON.stringify({ text: { subject: 1 } }))).toBeNull();
     vi.stubGlobal("window", {});
     expect(readTyped("a")).toBeNull();
+  });
+});
+
+describe("typed text and the saved message of now", () => {
+  const [text, old, other] = [words("Typed"), words("Saved before"), words("Another tab")];
+
+  it("is saved when they are the same", () => {
+    expect(typedStanding({ text, base: old, sent: null }, text)).toBe("saved");
+  });
+
+  it("is unsaved while the message it was typed over stands", () => {
+    expect(typedStanding({ text, base: null, sent: null }, null)).toBe("unsaved");
+    expect(typedStanding({ text, base: old, sent: text }, old)).toBe("unsaved");
+    // Typed on while an earlier save was on its way.
+    expect(typedStanding({ text, base: old, sent: other }, other)).toBe("unsaved");
+  });
+
+  it("is moved once another message was saved", () => {
+    expect(typedStanding({ text, base: old, sent: null }, other)).toBe("moved");
+    expect(typedStanding({ text, base: null, sent: null }, other)).toBe("moved");
+    expect(typedStanding({ text, base: old, sent: text }, other)).toBe("moved");
   });
 });

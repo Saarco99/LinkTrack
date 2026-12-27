@@ -2902,6 +2902,7 @@
       "fixFirst": "Fix the problem shown under your text first.",
       "putBack": {
         "text": "This is the text you had not saved yet.",
+        "moved": "The saved message changed since you typed this text. Press Save to replace the saved message with this text, or use the saved one.",
         "useSaved": "Use the saved message",
         "startOver": "Start over"
       }

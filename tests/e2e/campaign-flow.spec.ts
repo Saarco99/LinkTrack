@@ -183,6 +183,9 @@ test("a typed message is never lost without a question", async ({ page }) => {
 
   // Every link out of the step asks, not only the step bar.
   await page.goto(`/campaigns/${campaignId}/message`);
+  // The server's page has empty fields: the opening text says the page is ready.
+  await expect(subject).toHaveText(/\S/);
+  const opening = (await subject.textContent()) ?? "";
   await subject.fill("Made for your set");
   await page.getByRole("link", { name: "Contacts" }).first().click();
   await leave.getByRole("button", { name: "Stay here" }).click();
@@ -198,7 +201,7 @@ test("a typed message is never lost without a question", async ({ page }) => {
   await expect(putBack).toBeVisible();
 
   await page.getByRole("button", { name: /^(Use the saved message|Start over)$/ }).click();
-  await expect(subject).not.toHaveText("Made for your set");
+  await expect(subject).toHaveText(opening);
   await expect(putBack).toHaveCount(0);
 
   // Leaving on purpose forgets it, and nothing typed means no question.
@@ -209,9 +212,9 @@ test("a typed message is never lost without a question", async ({ page }) => {
   // Back through the app, where the page was only hidden, and with a new load.
   await page.goBack();
   await expect(page).toHaveURL(/\/message$/);
-  await expect(subject).not.toHaveText("Never mind");
+  await expect(subject).toHaveText(opening);
   await page.reload();
-  await expect(subject).not.toHaveText("Never mind");
+  await expect(subject).toHaveText(opening);
   await page.getByRole("link", { name: "← All campaigns" }).click();
   await expect(page).toHaveURL(/\/campaigns$/);
 
@@ -256,6 +259,104 @@ test("Back brings the typed message back", async ({ page }) => {
   ]);
   await page.goto(`/campaigns/${campaignId}/message`);
   await expect(subject).toHaveText("From another tab");
+});
+
+test("put-back text saved with Next does not come back over a newer message", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const message = `/campaigns/${campaignId}/message`;
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const next = page.getByRole("button", { name: /^Next: review/ });
+  const saved = page.getByRole("status").filter({ hasText: "Message saved." });
+  const putBack = page.getByText("This is the text you had not saved yet.");
+  const moved = page.getByText("The saved message changed since you typed this text.");
+  const saveElsewhere = (text: string) =>
+    query("update campaign set subject_template = $2 where id = $1", [campaignId, text]);
+
+  await page.goto(message);
+  await subject.fill("Typed before leaving");
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed before leaving");
+  await next.click();
+  await expect(saved).toBeVisible();
+  await saveElsewhere("From another tab");
+  await page.goto(message);
+  await expect(subject).toHaveText("From another tab");
+  await expect(putBack).toHaveCount(0);
+  await expect(moved).toHaveCount(0);
+
+  // Text that was never saved is still there, but says that it is older.
+  await subject.fill("Never saved");
+  await saveElsewhere("Newer in another tab");
+  await page.goto(message);
+  await expect(subject).toHaveText("Never saved");
+  await expect(moved).toBeVisible();
+  // The step bar does not save it over the newer message by itself.
+  await page
+    .getByRole("navigation", { name: "Campaign steps" })
+    .getByRole("link", { name: "Review" })
+    .click();
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await page.getByRole("button", { name: "Use the saved message" }).click();
+  await expect(subject).toHaveText("Newer in another tab");
+  await expect(moved).toHaveCount(0);
+
+  // The artist's own press does.
+  await subject.fill("Mine after all");
+  await saveElsewhere("Newer once more");
+  await page.goto(message);
+  await expect(moved).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saved).toBeVisible();
+  await expect(moved).toHaveCount(0);
+  await page.goto(message);
+  await expect(subject).toHaveText("Mine after all");
+  await expect(putBack).toHaveCount(0);
+});
+
+test("a save that fails keeps the typed message", async ({ page }) => {
+  const { workspaceId, userId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const message = `/campaigns/${campaignId}/message`;
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  const next = page.getByRole("button", { name: /^Next: review/ });
+  const putBack = page.getByText("This is the text you had not saved yet.");
+
+  // Offline: the request never reaches the server.
+  await page.goto(message);
+  await subject.fill("Typed while offline");
+  await page.route("**/message", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  const failed = page.waitForEvent("requestfailed", (request) => request.method() === "POST");
+  await save.click();
+  await failed;
+  await page.unroute("**/message");
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed while offline");
+  await expect(putBack).toBeVisible();
+
+  // Signed out in the meantime: the save leads to the sign-in page.
+  await subject.fill("Typed after the session ended");
+  const cookies = await page.context().cookies();
+  await query("update session set token = 'ended-' || token where user_id = $1", [userId]);
+  await next.click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  // Signed in again, in the same tab.
+  await query("update session set token = substr(token, 7) where user_id = $1", [userId]);
+  await page.context().addCookies(cookies);
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed after the session ended");
+  await expect(putBack).toBeVisible();
+
+  // Saved at last: it is the message now, and nothing is put back.
+  await next.click();
+  await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed after the session ended");
+  await expect(putBack).toHaveCount(0);
 });
 
 async function seedHundred(workspaceId: string): Promise<string> {

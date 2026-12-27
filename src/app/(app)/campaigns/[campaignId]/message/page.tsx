@@ -45,7 +45,7 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
 
   return (
     <div className="flex flex-col gap-6">
-      {notice ? <StepNoticeBox notice={notice} /> : null}
+      {notice ? <StepNoticeBox campaignId={campaignId} notice={notice} /> : null}
       <div className="flex flex-col gap-1">
         <h2 className="font-pixel text-2xl">{t("title")}</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
