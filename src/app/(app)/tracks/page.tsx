@@ -112,7 +112,8 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
             return (
               <li key={track.id} className="flex gap-4 pixel-box border bg-card p-3 sm:p-4">
                 <TrackArtwork url={track.artworkUrl} />
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {/* On touch screens far enough apart for the title's and the link's room to press. */}
+                <div className="flex min-w-0 flex-1 flex-col gap-2 pointer-coarse:gap-6">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Link
                       href={`/tracks/${track.id}`}

@@ -3013,7 +3013,7 @@
       "noMessage": "The message is not written yet.",
       "writeMessage": "Next: write the message",
       "intro": "Open a message to see it exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
-      "waitsForRelease": "This thank-you waits until the track is out again. Press Release day on the track, then approve it here. Your changes are kept.",
+      "waitsForRelease": "This thank-you waits until the track is out again. On the track, press Release day and then Set release day, then approve it here. Your changes are kept.",
       "approveAll": {
         "sending": {
           "button": "{count, plural, one {Approve and send # message} other {Approve and send all # messages}}",

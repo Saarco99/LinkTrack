@@ -334,6 +334,24 @@ test("light pages and difficult colours stay readable, also for a release", asyn
   await shot(page, "report-preview-phone");
 });
 
+test("a plan that ends while Look is open: saving says so, and saves nothing", async ({ page }) => {
+  const { workspaceId } = await newArtist(page);
+  await givePro(workspaceId);
+  await page.goto("/settings/look");
+  await page.getByRole("button", { name: "Sunset" }).click();
+
+  await endPlan(workspaceId);
+  await page.getByRole("button", { name: "Save my look" }).click();
+  const note = page.getByRole("group", { name: "Available on Pro and Max" });
+  await expect(note).toBeFocused();
+  await expect(note).toContainText("Nothing was saved");
+  await expect(page.getByRole("button", { name: "Sunset" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await savedLooks(workspaceId)).toEqual([]);
+});
+
 test("on Basic everything can be tried, and a note says that saving is available on Pro", async ({
   page,
   browser,

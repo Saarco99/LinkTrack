@@ -3,7 +3,8 @@ import { Pool } from "pg";
 import { paletteOf } from "@/server/domain/app-theme";
 import { E2E_DATABASE_URL } from "./config";
 import { query } from "./support/campaign-message";
-import { disclosure } from "./support/disclosure";
+import { disclosure, openDisclosure } from "./support/disclosure";
+import { seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentDashboard } from "./support/sent";
 
@@ -105,11 +106,11 @@ test("lists fit an iPhone screen without sideways scrolling", async ({ page }) =
 const SMALL_PHONE = { width: 360, height: 740 };
 // No spaces or hyphens to break at: the hardest case for a narrow screen.
 const LONG_NAME = "Maximiliana".repeat(6).slice(0, 60);
+/** The sections of a track page that start closed. */
+const FOLDED = ["Release day", "Where it was played", "Share a report", "Details"];
 const LONG_EMAIL = `${"maximiliana".repeat(5).slice(0, 48)}@example.com`;
 
-test("a name and an address of 60 characters fit a small phone on every main page", async ({
-  page,
-}) => {
+test("a name and an address of 60 characters fit a small phone", async ({ page }) => {
   await page.setViewportSize(SMALL_PHONE);
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await seedSentDashboard(workspaceId);
@@ -133,16 +134,49 @@ test("a name and an address of 60 characters fit a small phone on every main pag
     [workspaceId, LONG_NAME],
   );
   if (!track || !campaign) throw new Error("the seeded track or campaign is missing");
+  await query("insert into artist_profile (workspace_id, display_name) values ($1, $2)", [
+    workspaceId,
+    LONG_NAME,
+  ]);
+  await query("insert into release (workspace_id, title) values ($1, $2)", [
+    workspaceId,
+    LONG_NAME,
+  ]);
+  // One message to send by hand, so that page has a card.
+  await query(
+    `update contact set soundcloud_url = $2, soundcloud_url_normalized = $2 where id = $1`,
+    [contactId, `https://soundcloud.com/${LONG_NAME.toLowerCase()}`],
+  );
+  await query(
+    `with recipient as (
+       insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel,
+         display_name_snapshot)
+       values ($1, $2, $3, 'soundcloud', $4) returning id
+     )
+     insert into message (workspace_id, campaign_recipient_id, to_address, body, state, approved_at)
+     select $1, id, $5, 'Hi {{listen_link}}', 'awaiting_manual', now() from recipient`,
+    [
+      workspaceId,
+      campaign.id,
+      contactId,
+      LONG_NAME,
+      `https://soundcloud.com/${LONG_NAME.toLowerCase()}`,
+    ],
+  );
+  const { token } = await seedListenLinkForTrack(workspaceId, track.id, { allowDownload: true });
 
   const pages = [
     "/dashboard",
     "/tracks",
     `/tracks/${track.id}`,
+    "/tracks/releases",
     "/campaigns",
     "/campaigns/new",
     `/campaigns/${campaign.id}/recipients`,
+    `/campaigns/${campaign.id}/message`,
     `/campaigns/${campaign.id}/review`,
     "/sent",
+    "/sent/queue",
     "/contacts",
     `/contacts/${contactId}`,
     "/contacts/lists",
@@ -152,10 +186,14 @@ test("a name and an address of 60 characters fit a small phone on every main pag
     "/settings/email",
     "/settings/security",
     "/settings/appearance",
+    `/l/${token}`,
   ];
   for (const path of pages) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
+    if (path === `/tracks/${track.id}`) {
+      for (const section of FOLDED) await openDisclosure(page, section);
+    }
     await page.evaluate(() => document.fonts.ready);
     expect.soft(await sidewaysOverflow(page), path).toEqual([]);
   }
@@ -201,6 +239,7 @@ test("small links and buttons are 44 px high to a finger", async ({ browser }) =
     await phone.goto("/tracks");
     await check(phone.getByRole("link", { name: "Show archived tracks" }), "Show archived tracks");
     await check(phone.getByRole("main").getByRole("link", { name: /^Night Drive/ }), "track name");
+    await check(phone.getByRole("link", { name: "Add audio" }), "Add audio, under the track name");
     const bar = phone.getByRole("navigation", { name: "Main" });
     await check(bar.getByRole("link", { name: "Tracks" }), "tab bar");
 
@@ -218,6 +257,17 @@ test("small links and buttons are 44 px high to a finger", async ({ browser }) =
       phone.getByRole("checkbox", { name: "Pixel font for titles and buttons" }),
       "tick box",
     );
+
+    // As the recipient: signed in as the artist, the form is off.
+    await phone.context().clearCookies();
+    const { token } = await seedListenLinkForTrack(workspaceId, track.id);
+    await phone.goto(`/l/${token}`);
+    // The answers are labels: their radio buttons are for screen readers only.
+    const rating = phone.getByRole("group", { name: "Rating" });
+    await check(rating.locator("label").first(), "listening page, a rating");
+    const credit = phone.getByRole("checkbox", { name: "Credit me in the artist's support list" });
+    await check(credit, "listening page, Credit me");
+    await check(phone.getByRole("button", { name: "Send feedback" }), "listening page, Send");
   } finally {
     await phone.close();
   }
@@ -275,7 +325,7 @@ test("the track page starts with its one main button, and folds what is used now
     orange,
   );
   expect(mainButtons).toEqual(["Send this track"]);
-  for (const name of ["Release day", "Where it was played", "Share a report", "Details"]) {
+  for (const name of FOLDED) {
     await expect(disclosure(page, name), name).not.toHaveAttribute("open");
   }
 
