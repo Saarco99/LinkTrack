@@ -17,6 +17,7 @@ export interface DuplicateContactView {
   email: string | null;
   soundcloudUrl: string | null;
   soundcloudAvatarUrl: string | null;
+  trackstackInboxUrl: string | null;
   instagramHandle: string | null;
   whatsappNumber: string | null;
   tags: string[];
@@ -45,6 +46,7 @@ export async function findContactDuplicates(workspaceId: string): Promise<Duplic
         email: contact.email,
         soundcloudUrl: contact.soundcloudUrl,
         soundcloudAvatarUrl: contact.soundcloudAvatarUrl,
+        trackstackInboxUrl: contact.trackstackInboxUrl,
         instagramHandle: contact.instagramHandle,
         whatsappNumber: contact.whatsappNumber,
         tags: contact.tags,

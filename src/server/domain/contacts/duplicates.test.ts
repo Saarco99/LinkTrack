@@ -6,6 +6,7 @@ import {
   handleMatchKey,
   nameMatchKey,
   pairKey,
+  tellApart,
   type DuplicateCandidate,
 } from "./duplicates";
 
@@ -111,5 +112,28 @@ describe("findDuplicatePairs", () => {
         contact({ name: "Kite", emailNormalized: "kite@example.com" }),
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("tellApart", () => {
+  it("names each side by the first thing the other does not share", () => {
+    expect(tellApart(["sam@example.com", "x"], ["sam.two@example.com", "y"])).toEqual([
+      "sam@example.com",
+      "sam.two@example.com",
+    ]);
+  });
+
+  it("skips what both have, such as one WhatsApp number", () => {
+    expect(tellApart([null, "+44 7700 900123", "house"], [null, "+44 7700 900123", ""])).toEqual([
+      "house",
+      null,
+    ]);
+  });
+
+  it("uses what only one side has", () => {
+    expect(tellApart(["sam@example.com", null], [null, "sam.twin"])).toEqual([
+      "sam@example.com",
+      "sam.twin",
+    ]);
   });
 });

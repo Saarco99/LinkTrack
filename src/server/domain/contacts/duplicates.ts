@@ -23,6 +23,20 @@ export interface DuplicateCandidate {
   whatsappNumber: string | null;
 }
 
+/**
+ * What to show beside each name when the artist picks which one to keep: the
+ * first fact of each side that the other does not share. The two lists hold
+ * the same facts in the same order; null when a side has nothing of its own.
+ */
+export function tellApart(
+  a: readonly (string | null)[],
+  b: readonly (string | null)[],
+): [string | null, string | null] {
+  const own = (mine: readonly (string | null)[], other: readonly (string | null)[]) =>
+    mine.find((fact, index) => fact && fact !== other[index]) ?? null;
+  return [own(a, b), own(b, a)];
+}
+
 export type DuplicateReason = "email" | "name" | "handle" | "phone";
 
 export interface DuplicatePair {

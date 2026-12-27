@@ -574,7 +574,7 @@
           "To start with, LinkTrack sends one email every 30 to 90 seconds, and at most 50 in 24 hours. You can change both in Account, then Email.",
           "The campaign shows how many emails are sent and how many are waiting. If sending pauses, for example because your email password changed, it tells you why, and sending picks up again once you fix it.",
           "If an email comes back because the address does not exist, LinkTrack marks it and won’t email that address again until you change it on the contact.",
-          "Want to follow up? On a sent message, pick a date for a follow-up draft. LinkTrack waits at least a few days, then writes the draft for you to review and approve. It never sends a follow-up by itself, and drops it if the person already opened your track or replied."
+          "Want to follow up? On a sent message, find Follow up with, and pick a date. LinkTrack waits at least a few days, then writes the draft for you to review and approve. It never sends a follow-up by itself, and drops it if the person already opened your track or replied."
         ]
       },
       "byHand": {
@@ -661,14 +661,14 @@
         ]
       },
       "support": {
-        "title": "Log who played it and share a report",
+        "title": "Write down who played it and share a report",
         "do": [
           "Open the track and press Where it was played.",
           "Fill in who played it, where and when, and press Add to the list.",
           "Press Share a report, then Make a link.",
           "Press Copy link right away: it is shown only once."
         ],
-        "alt": "A track’s Where it was played list, with the form to log a play.",
+        "alt": "A track’s Where it was played list, with the form to add a play.",
         "intro": "Keep a list of where your track was played, and show a label or the press how it is doing.",
         "steps": [
           "Open the track and press Where it was played. Fill in who played it, where and when, and press Add to the list.",
@@ -748,7 +748,7 @@
         "steps": [
           "There is nothing to turn on. WAV and MP3 files are downloaded in the format you uploaded. A FLAC or AIFF is downloaded as a WAV with the same sound quality. Listeners are told about the mark beside the download button.",
           "The mark sits in a few seconds of the quieter parts of the track, about 2 to 8 seconds in all. Everywhere else, the sound of a WAV download is your master exactly, to the last bit.",
-          "Found your track online? Download that file first. A whole track works best, and half of it sometimes does too. A short clip is often too short to hold the mark.",
+          "Found your track online? Download that file first. A whole track works best, and half of it usually does too. A short clip is often too short to hold the mark.",
           "Press Find the leak in the menu on the left. On a phone, it is on Home. The Tracks page has the button too.",
           "Drop the file there: WAV, MP3, FLAC, AIFF or OGG. The check can take a few minutes, and the file is deleted afterwards.",
           "If there is a match, you see whose copy it was, which track, and when it was first downloaded.",
@@ -771,7 +771,7 @@
           "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Account, then Email.",
           "Every listening page has a Do not contact me again link, even when the line in the email is off.",
           "Once someone opts out, LinkTrack won’t send them anything again: not by email, not on SoundCloud, not on Trackstack, not on Instagram and not on WhatsApp.",
-          "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it erases their details, message text and plays for good, and keeps only what an opt-out needs."
+          "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it deletes their details, message text and plays for good, and keeps only what an opt-out needs."
         ]
       },
       "emailSettings": {
@@ -780,15 +780,15 @@
           "Open Account, then Email.",
           "See your sending limits under Landing in the inbox.",
           "Change the opt-out line, or switch it off.",
-          "Own domain? Press Check domain records."
+          "Own domain? Open Sending from your own domain and press Check domain records."
         ],
         "alt": "The Email page of a connected account, with the sending limits.",
         "intro": "Account, then Email, has a few more tools that help your promos land in the inbox.",
         "steps": [
           "Under Landing in the inbox you see your current sending limits.",
           "End messages with an opt-out line is on to start with. You can change the wording (keep the link field in it), or switch the line off.",
-          "Let mail apps show an Unsubscribe button is off to start with, because it can make a personal email look like a newsletter.",
-          "Sending from your own domain, like you@yourname.com? Press Check domain records to see whether its SPF, DKIM and DMARC records are found. Your email or domain provider can set them up for you.",
+          "Under Advanced, Let mail apps show an Unsubscribe button is off to start with, because it can make a personal email look like a newsletter.",
+          "Sending from your own domain, like you@yourname.com? Open that row and press Check domain records to see whether its SPF, DKIM and DMARC records are found. Your email or domain provider can set them up for you.",
           "The next part of this guide explains, in plain words, what decides whether an email lands in the inbox."
         ]
       },
@@ -1195,13 +1195,13 @@
     "stats": {
       "sent": "{count, plural, one {message sent} other {messages sent}}",
       "opened": "{count, plural, one {person opened their link} other {people opened their link}}",
-      "played": "{count, plural, one {person listened} other {people listened}}",
+      "played": "{count, plural, one {person played it} other {people played it}}",
       "feedback": "{count, plural, one {person gave feedback} other {people gave feedback}}",
       "replied": "{count, plural, one {person replied} other {people replied}}",
       "downloaded": "{count, plural, one {person downloaded} other {people downloaded}}",
       "tracks": "{count, plural, one {track} other {tracks}}",
       "contacts": "{count, plural, one {contact} other {contacts}}",
-      "awaiting": "{count, plural, one {message waiting for approval} other {messages waiting for approval}}"
+      "awaiting": "{count, plural, one {message needs your approval} other {messages need your approval}}"
     },
     "squares": {
       "heading": "Your numbers",
@@ -1226,7 +1226,7 @@
       "edit": "Choose numbers",
       "close": "Close",
       "save": "Save",
-      "editIntro": "Pick what each box shows. Tracks, Contacts and Waiting for approval always show the number right now. Only your view changes.",
+      "editIntro": "Pick what each box shows. Tracks, Contacts and Needs your approval always show the number right now. Only your view changes.",
       "square": "Box {number, number}",
       "names": {
         "sent": "Sent",
@@ -1237,7 +1237,7 @@
         "downloaded": "Downloads",
         "tracks": "Tracks",
         "contacts": "Contacts",
-        "awaiting": "Waiting for approval"
+        "awaiting": "Needs your approval"
       },
       "reset": "Back to default",
       "notices": {
@@ -1336,8 +1336,8 @@
       "state": "State",
       "allStates": "All states",
       "stateOptions": {
-        "draft": "Not approved yet",
-        "approved": "Approved, about to queue",
+        "draft": "Needs your approval",
+        "approved": "Approved, not in line yet",
         "queued": "Waiting to send",
         "sending": "Sending",
         "sent": "Sent",
@@ -1411,7 +1411,7 @@
       "editor": {
         "open": "Choose numbers",
         "intro": "Tick the numbers you want and use the arrows to put them in order. Only your view changes.",
-        "listLabel": "Squares to choose from",
+        "listLabel": "Numbers to choose from",
         "moveUp": "Move {name} up",
         "moveDown": "Move {name} down",
         "moved": "{name} is now number {position, number}.",
@@ -1556,7 +1556,7 @@
       "not_waiting": "This message is no longer waiting to be sent.",
       "opted_out": "They asked not to get messages, so this one was taken off the list.",
       "do_not_contact": "This person is marked do not contact, so this one was taken off the list.",
-      "contact_erased": "This contact was erased, so this one was taken off the list.",
+      "contact_erased": "You deleted this contact, so this one was taken off the list.",
       "contact_merged": "This contact was merged with another one in this campaign, so this one was taken off the list.",
       "follow_up_not_needed": "They listened or replied since, so this follow-up isn't needed. It was taken off the list.",
       "link_expired": "Their private link has expired, so this can't be sent. Remove it from the list.",
@@ -1637,7 +1637,7 @@
       "invalidUrl": "Enter a full link that starts with https://.",
       "wrongHost": "This link points to a different site than the field's name.",
       "invalidText": "Use plain text and line breaks only.",
-      "missingUnsubscribeLink": "The part in curly brackets is the opt-out link. It has to be in this line once, exactly as it was.",
+      "missingUnsubscribeLink": "The opt-out link has to be in this line once.",
       "invalidDate": "Enter a valid date.",
       "invalidDuration": "Use minutes and seconds, like 6:30.",
       "highlightAfterEnd": "The highlight must be before the end of the track.",
@@ -1830,11 +1830,11 @@
     "releaseUnknown": "Release date not set",
     "support": {
       "heading": "Where it was played",
-      "note": "{count, plural, =0 {Nothing logged yet} one {# play logged} other {# plays logged}}",
+      "note": "{count, plural, =0 {Nothing listed yet} one {# listed} other {# listed}}",
       "noteWaiting": "{count, plural, one {# person said they’ll play it} other {# people said they’ll play it}}",
       "description": "Keep a list of the radio shows, DJ sets, charts and playlists that played this track. It appears on the reports you share.",
       "privacyNote": "On a shared report, a name and its link appear only for contacts who ticked “Credit me in the artist's support list” on their listening page. Other plays show only where and when, and typed names never appear.",
-      "empty": "No plays to show yet.",
+      "empty": "No radio shows, sets or playlists listed yet.",
       "nameRemoved": "Name removed",
       "kinds": {
         "radio": "Radio show",
@@ -1848,7 +1848,7 @@
       "delete": "Delete",
       "deleteLabel": "Delete the play by {who} on {date}",
       "form": {
-        "addHeading": "Log a play",
+        "addHeading": "Add a play",
         "editHeading": "Edit this play",
         "contact": "Who played it",
         "contactNone": "Not in my contacts: type a name",
@@ -2370,7 +2370,7 @@
         "duplicate_column": "Two columns fill the same field ({field}). Remove one of them."
       }
     },
-    "empty": "No contacts yet. Add the DJs, producers and labels you send music to: one by one, or many at once from a spreadsheet.",
+    "empty": "No contacts yet. Add the DJs, producers and labels you send music to: one by one, or many at once from a CSV file.",
     "emptyAdd": "Add your first contact",
     "emptyImport": "Import contacts (CSV file)",
     "emptyFiltered": "No contacts match these filters.",
@@ -2521,7 +2521,7 @@
       "invalid_timezone": "Use a time zone name, like Europe/Berlin.",
       "no_channel": "Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
       "channel_address_missing": "Add the address for this channel first.",
-      "missingUnsubscribeLink": "The part in curly brackets is the opt-out link. It has to be in this line once, exactly as it was.",
+      "missingUnsubscribeLink": "The opt-out link has to be in this line once.",
       "too_many_cells": "This row has more cells than the header.",
       "duplicate_email": "Another contact already uses this email address.",
       "duplicate_soundcloud": "Another contact already uses this SoundCloud profile.",
@@ -3079,7 +3079,7 @@
       },
       "notice": {
         "title": "This is a new copy. Nothing has been sent.",
-        "copied": "{count, plural, one {# message is waiting for you.} other {# messages are waiting for you.}} Check each one, then approve it when you are ready.",
+        "copied": "{count, plural, one {# message needs your approval.} other {# messages need your approval.}} Check each one first.",
         "pickPeople": "Pick who gets it. Then write or check the message, and approve each one before anything is sent."
       },
       "trackOrRelease": "Track or release",
@@ -3203,7 +3203,7 @@
       "markRepliedNamed": "Mark {name} as replied",
       "followUp": {
         "title": "Follow up with {name}",
-        "dateTime": "Write a draft on",
+        "dateTime": "LinkTrack writes a draft on",
         "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review, at the latest {maxDays} days after sending. It never sends a follow-up automatically.",
         "timeZone": "Times are in {timeZone}.",
         "save": "Save date and time",
@@ -3510,7 +3510,7 @@
       "imapOff": "Replies (IMAP): not set up. You log replies by hand.",
       "sendTestEmail": "Send a test email",
       "sending": "Sending…",
-      "testEmailHint": "Goes to your own address, {address}, with a preview of your campaign footer and header setting.",
+      "testEmailHint": "Goes to your own address, {address}, with your opt-out line and your Unsubscribe button setting, as in a campaign.",
       "testEmailSent": "Test email sent to {address}. Check that inbox, and the spam folder if it is not there.",
       "testEmailFailed": "The test email was not sent. {reason}",
       "testEmailUnknown": "The connection broke after the test email went out, so it may still arrive. Check your inbox before you send another.",
@@ -3614,7 +3614,7 @@
     "deliverability": {
       "title": "Landing in the inbox",
       "description": "A checklist of known signals, not a prediction. Email providers keep their exact placement rules private.",
-      "help": "Inbox placement guide",
+      "help": "How emails land in the inbox",
       "paceSummary": "Current sending limits: up to {cap} emails a day, spaced {min}–{max} seconds apart.",
       "headerLabel": "Let mail apps show an Unsubscribe button",
       "headerHint": "Off by default, because you send personal amounts of email. It does not change the opt-out line below.",
@@ -3627,7 +3627,7 @@
       "saving": "Saving…",
       "saved": "Settings saved.",
       "noAccount": "Save an email account before checking these settings.",
-      "domainHeading": "Sender domain records",
+      "domainHeading": "Sending from your own domain",
       "domainDescription": "For custom sender addresses, check public DNS for SPF, DKIM and DMARC. This sends no message text to any service.",
       "checkDomain": "Check domain records",
       "checkingDomain": "Checking…",
@@ -3641,7 +3641,9 @@
         "found": "found",
         "missing": "not found",
         "error": "could not check"
-      }
+      },
+      "advanced": "Advanced",
+      "putLinkBack": "Put the opt-out link back"
     },
     "dailyDigest": {
       "title": "Daily digest",
@@ -3820,7 +3822,7 @@
     "findings": {
       "unsubscribe_header": {
         "title": "Mail apps can show an Unsubscribe button",
-        "why": "Mail apps may treat this header as a sign of a newsletter. Providers ask for it mainly from bulk senders."
+        "why": "Mail apps may treat this button as a sign of a newsletter. Providers ask for it mainly from bulk senders."
       },
       "footer_wording": {
         "title": "Opt-out wording sounds like a mailing list",
@@ -3912,7 +3914,7 @@
       }
     },
     "fixes": {
-      "turn_off_header": "Turn off this optional header in Email settings. The opt-out line in the message stays as you set it.",
+      "turn_off_header": "In Email settings, under Advanced, turn off “Let mail apps show an Unsubscribe button”. The opt-out line in the message stays as you set it.",
       "soften_footer": "Use softer wording in Email settings, for example \"Rather not get tracks from me? Tell me here:\".",
       "personal_subject": "Try a short subject that addresses the recipient by name.",
       "add_greeting": "Add a greeting with the recipient's name.",
@@ -4163,7 +4165,8 @@
       },
       "favoriteTrack": "Your favourite track",
       "favoriteTrackHint": "Optional.",
-      "noFavorite": "No favourite"
+      "noFavorite": "No favourite",
+      "descriptionRelease": "Only the artist sees this. You can change it later."
     },
     "notice": {
       "tracking": "This page records listening activity so the artist can see your feedback.",
@@ -4832,7 +4835,7 @@
     "noRatings": "No ratings yet",
     "countsNote": "Counted on the artist's private listening pages, once per person. Plays on other sites are not included.",
     "supportHeading": "Where it was played",
-    "supportEmpty": "No plays to show yet.",
+    "supportEmpty": "No radio shows, sets or playlists listed yet.",
     "playedBy": "Played by {name}",
     "openLink": "Open link",
     "supportersHeading": "What people said",
@@ -5135,7 +5138,7 @@
       "who": {
         "heading": "Who gets it",
         "everyone": "Everyone in your contacts",
-        "chosen": "Only some lists or tiers",
+        "chosen": "Only some lists or priorities",
         "lists": "Lists",
         "noLists": "You have no lists yet. Add lists on your contacts first.",
         "tiers": "Priorities",

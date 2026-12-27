@@ -513,7 +513,7 @@ test("on Max, who gets it is kept, and first messages to those people carry the 
   await addContact(workspaceId, { name: "Casey Example", tier: "C" });
 
   await buildCatalog(page);
-  await page.getByLabel("Only some lists or tiers").check();
+  await page.getByLabel("Only some lists or priorities").check();
   await page.getByLabel("Radio").check();
   await page.getByLabel("Priority A").check();
   await page.getByLabel("Line before the link in messages").fill("Also new from me:");
@@ -522,7 +522,7 @@ test("on Max, who gets it is kept, and first messages to those people carry the 
   await expect(page.getByText("2 people get it with the saved settings.")).toBeVisible();
 
   const expectChoice = async () => {
-    await expect(page.getByLabel("Only some lists or tiers")).toBeChecked();
+    await expect(page.getByLabel("Only some lists or priorities")).toBeChecked();
     await expect(page.getByLabel("Radio")).toBeChecked();
     await expect(page.getByLabel("Clubs")).not.toBeChecked();
     await expect(page.getByLabel("Priority A")).toBeChecked();
@@ -611,7 +611,7 @@ test("on Basic, every part can be tried and stays on screen, and nothing is save
     page.getByText("Set up your catalog and see the preview here. Saving it needs Pro."),
   ).toBeVisible();
   await page.getByLabel("Page heading").fill("Fresh from the studio");
-  await page.getByLabel("Only some lists or tiers").check();
+  await page.getByLabel("Only some lists or priorities").check();
   await page.getByLabel("Priority B").check();
   await expect(editorPreview(page).getByRole("heading", { level: 1 })).toHaveText(
     "Fresh from the studio",

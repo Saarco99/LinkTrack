@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { formatWhatsAppNumber } from "@/server/domain/contacts/whatsapp-number";
-import type { DuplicatePair } from "@/server/domain/contacts/duplicates";
+import { tellApart, type DuplicatePair } from "@/server/domain/contacts/duplicates";
 import {
   findContactDuplicates,
   type DuplicateContactView,
@@ -71,6 +71,13 @@ async function PairCard({
 }) {
   const t = await getTranslations("contacts.duplicates");
   const pairId = `${pair.a}-${pair.b}`;
+  const facts = (contact: DuplicateContactView) => [
+    ...reachedAt(contact),
+    contact.alias,
+    contact.tags.join(", "),
+    t("campaigns", { count: contact.campaigns }),
+  ];
+  const [detailA, detailB] = tellApart(facts(a), facts(b));
   return (
     <section
       aria-label={t("pairLabel", { first: a.name, second: b.name })}
@@ -91,8 +98,8 @@ async function PairCard({
         <MergeForm
           action={mergeContactsAction.bind(null, a.id, b.id)}
           sides={[
-            { id: a.id, name: a.name, detail: reachedAt(a)[0] ?? null },
-            { id: b.id, name: b.name, detail: reachedAt(b)[0] ?? null },
+            { id: a.id, name: a.name, detail: detailA },
+            { id: b.id, name: b.name, detail: detailB },
           ]}
           pairId={pairId}
         />
@@ -106,19 +113,20 @@ async function PairCard({
   );
 }
 
-/** Where the contact can be reached: it tells two people with one name apart. */
-function reachedAt(contact: DuplicateContactView): string[] {
+/** Where the contact can be reached, always in the same order; null where not. */
+function reachedAt(contact: DuplicateContactView): (string | null)[] {
   return [
     contact.email,
     contact.soundcloudUrl,
+    contact.trackstackInboxUrl,
     contact.instagramHandle,
     contact.whatsappNumber && formatWhatsAppNumber(contact.whatsappNumber),
-  ].filter((value): value is string => value !== null);
+  ];
 }
 
 async function Side({ contact }: { contact: DuplicateContactView }) {
   const t = await getTranslations("contacts.duplicates");
-  const details = reachedAt(contact);
+  const details = reachedAt(contact).filter((value) => value !== null);
   return (
     <div className="flex gap-3">
       <ContactAvatar url={contact.soundcloudAvatarUrl} size="md" />

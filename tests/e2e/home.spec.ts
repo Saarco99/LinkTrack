@@ -86,17 +86,17 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
   await seedSentDashboard(workspaceId);
   await moveActivityBack(workspaceId, 20);
   await page.reload();
-  const listened = square(page, "listened");
+  const listened = square(page, "played it");
   const showing = page.getByLabel("Showing");
   await expect(listened).toContainText("1");
   await expect(listened).toContainText("All time");
-  await expect(square(page, "waiting for approval")).toContainText("Now");
+  await expect(square(page, "your approval")).toContainText("Now");
 
   await showing.selectOption("Last 7 days");
   await expect(listened).toContainText("0");
   await expect(listened).toContainText("Last 7 days");
   // What there is now has no dates.
-  await expect(square(page, "waiting for approval")).toContainText("Now");
+  await expect(square(page, "your approval")).toContainText("Now");
   await showing.selectOption("Last 30 days");
   await expect(listened).toContainText("1");
   await page.reload();
@@ -140,7 +140,7 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
   await page.reload();
   const squares = page.getByRole("list", { name: "Your numbers" }).getByRole("listitem");
   await expect(squares).toHaveCount(4);
-  await expect(squares.nth(0)).toContainText("listened");
+  await expect(squares.nth(0)).toContainText("played it");
   await expect(squares.nth(1)).toContainText("downloaded");
   await page.getByRole("button", { name: "Choose numbers" }).click();
   expect(

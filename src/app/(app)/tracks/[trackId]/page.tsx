@@ -263,7 +263,11 @@ async function TrackDetail({
           </h2>
           <p className="text-sm text-muted-foreground">{t("assets.description")}</p>
         </div>
-        <AssetList assets={assets} uploaded={audio !== null} aiffNote={aiffNoteFor(track, audio)} />
+        <AssetList
+          assets={assets}
+          uploaded={audio !== null && playbackOf(audio) !== "failed"}
+          aiffNote={aiffNoteFor(track, audio)}
+        />
         <AddAssetForm action={addTrackAssetAction.bind(null, track.id)} />
         <ul className="flex list-disc flex-col gap-1 ps-5 text-xs text-muted-foreground">
           <li>{t("assets.soundcloudNote")}</li>

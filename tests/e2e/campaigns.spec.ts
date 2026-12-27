@@ -212,7 +212,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(schedule).toBeVisible();
   const scheduleBounds = await schedule.boundingBox();
   expect(scheduleBounds?.width).toBeLessThanOrEqual(390);
-  const dateTime = schedule.getByLabel("Write a draft on");
+  const dateTime = schedule.getByLabel("LinkTrack writes a draft on");
   const minimum = await dateTime.getAttribute("min");
   if (!minimum) throw new Error("follow-up date picker did not set a minimum");
   const later = new Date(`${minimum}:00Z`);
@@ -226,6 +226,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
 
   await page.goto("/settings/email");
   const unsubscribeHeader = page.getByLabel("Let mail apps show an Unsubscribe button");
+  await page.getByText("Advanced", { exact: true }).click();
   await expect(unsubscribeHeader).not.toBeChecked();
   await unsubscribeHeader.check();
   await page
