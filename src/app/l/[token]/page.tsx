@@ -133,7 +133,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             />
           )}
 
-          <ListenGreeting firstName={page.firstName} isRelease={release !== null} />
+          <ListenGreeting
+            firstName={page.firstName}
+            isRelease={release !== null}
+            opening={words.opening}
+          />
 
           {page.artistPreview ? (
             <Alert>

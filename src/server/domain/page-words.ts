@@ -39,13 +39,11 @@ export const pageWordLimits: Record<PageWordKey, number> = {
 // Plain words on one line: no markup, no line breaks, no control characters.
 const PLAIN = /^[^<>\p{Cc}]*$/u;
 
-const wordSchema = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, { message: "tooLong" })
-    .regex(PLAIN, { message: "invalidCharacters" })
-    .optional();
+/** One text of the artist that is shown on a page of LinkTrack. */
+export const plainWord = (max: number) =>
+  z.string().trim().max(max, { message: "tooLong" }).regex(PLAIN, { message: "invalidCharacters" });
+
+const wordSchema = (max: number) => plainWord(max).optional();
 
 const shape = Object.fromEntries(
   PAGE_WORD_KEYS.map((key) => [key, wordSchema(pageWordLimits[key])]),

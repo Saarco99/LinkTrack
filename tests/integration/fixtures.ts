@@ -41,6 +41,7 @@ import {
   message,
   messageTemplate,
   messageTransition,
+  pageVersion,
   release,
   releaseClick,
   releaseTrack,
@@ -365,6 +366,13 @@ export async function createFullTree(workspaceId: string) {
     .insert(feedback)
     .values({ workspaceId, listenLinkId: linkId, rating: 5, favoriteTrackId: trackId });
   await database.insert(listeningWords).values({ workspaceId, words: { yes: "Spinning it" } });
+  await database.insert(pageVersion).values({
+    workspaceId,
+    name: "Labels",
+    roles: ["label"],
+    words: { opening: "For your label" },
+    position: 1,
+  });
   await database.insert(catalog).values({ workspaceId, inEmails: true });
   await database.insert(catalogTrack).values({ workspaceId, trackId, position: 1, download: "on" });
   const catalogToken = generateListenToken();
