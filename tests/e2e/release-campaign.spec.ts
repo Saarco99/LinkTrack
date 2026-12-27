@@ -320,7 +320,9 @@ test("a release campaign, from making the release to its results", async ({
     await openDisclosure(page, "Release day");
     await page.getByRole("link", { name: "Set release day" }).click();
     await page.getByLabel("Link 1").fill(BEATPORT);
-    await page.getByRole("button", { name: "Save release day" }).click();
+    await page.getByLabel("Release date").fill(new Date().toISOString().slice(0, 10));
+    await page.getByRole("button", { name: "Put it out now" }).click();
+    await page.getByRole("button", { name: "Yes, put it out" }).click();
     await expect(page.getByText("Your thank-you note is ready to review.")).toBeVisible();
     const thanked = await query<{ name: string }>(
       `select co.name from campaign c

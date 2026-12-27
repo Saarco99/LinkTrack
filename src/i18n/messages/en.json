@@ -691,7 +691,7 @@
         "intro": "When a track is released, LinkTrack turns its private listening pages into Out now pages and drafts a thank-you note to the people who supported it. Nothing is sent until you approve it.",
         "steps": [
           "Open the track, press Release day and then Set release day.",
-          "Pick the release date. Today puts the track out at once; a later date sets it ahead, and the pages switch at the start of that day in your time zone.",
+          "Pick the release date. Today puts the track out as soon as you confirm; a later date sets it ahead, and the pages switch at the start of that day in your time zone.",
           "Add up to 4 links to stores, streaming services or a smart link, in the order you want the buttons. LinkTrack names Spotify, Apple Music, Beatport, Bandcamp and other stores for you, and you can rename any button.",
           "On the day, every private listening link of the track shows Out now with your store buttons. The private player and downloads are gone.",
           "LinkTrack drafts a campaign called It's out to everyone who played the track, answered or replied, without people who opted out. Open it from Home or the track page, change the text or the people, and approve it like any campaign.",
@@ -1476,6 +1476,13 @@
     "position": "{current, number} of {total, number}",
     "followUp": "Follow-up",
     "campaignLine": "{track} · {campaign}",
+    "outdated": "This track is out now. This message may still say it is unreleased.",
+    "edit": "Edit",
+    "editAsk": {
+      "question": "You copied this message before. Did you already send it?",
+      "sent": "Yes, mark as sent",
+      "notSent": "No, edit it"
+    },
     "linkOnCopy": "Their private link is added when you copy the message.",
     "copiedBefore": "You copied this before. Copying again gives a fresh link; the old one keeps working.",
     "copy": "Copy message",
@@ -1923,7 +1930,7 @@
         "scheduled": "Release day is set. The pages switch on the day."
       },
       "form": {
-        "intro": "Pick the day it comes out and add up to 4 links to stores, streaming services or a smart link. Today puts it out at once; a later date waits for that day.",
+        "intro": "Pick the day it comes out and add up to 4 links to stores, streaming services or a smart link. Today or an earlier date puts it out now; a later date waits for that day.",
         "date": "Release date",
         "dateHint": "The pages switch at the start of this day in your time zone. You can change your time zone in Account, then Profile.",
         "linksLegend": "Where to find it",
@@ -1933,7 +1940,15 @@
         "labelHint": "Leave empty to use the name shown.",
         "listen": "Listen",
         "save": "Save release day",
-        "saving": "Saving…"
+        "putOut": "Put it out now",
+        "saving": "Saving…",
+        "ask": {
+          "question": "Put {track} out now?",
+          "what": "Its private pages lose the player and the downloads, and show your store buttons instead.",
+          "waiting": "{count, plural, one {# message about it still waits to be sent. It may say that the track is unreleased.} other {# messages about it still wait to be sent. They may say that the track is unreleased.}}",
+          "yes": "Yes, put it out",
+          "no": "Not yet"
+        }
       }
     }
   },
@@ -3277,6 +3292,8 @@
         }
       },
       "addressBounced": "An earlier email to this address came back because it does not exist, so this one cannot be approved. Change the address on the contact page.",
+      "outdated": "This track is out now. This message may still say it is unreleased.",
+      "outdatedWaiting": "This track is out now. This message may still say it is unreleased. To change it, press Cancel, then Back to draft.",
       "tooLongForInstagram": "This message is longer than Instagram usually takes in one message (about {limit, number} characters), so it may be cut. Shorten it, or send it in two parts.",
       "list": {
         "heading": "{count, plural, one {# message} other {# messages}}",
@@ -4216,6 +4233,7 @@
     "trackNew": "fresh from the studio..",
     "leaks": "whose copy was it..",
     "track": "in the vault..",
+    "trackOut": "out in the world..",
     "contacts": "your crew..",
     "contactNew": "new name on the guest list..",
     "contact": "on the guest list..",

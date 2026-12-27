@@ -38,6 +38,8 @@ export interface ReviewMessage {
   alreadyReceived: boolean;
   /** Longer than the channel takes in one message (Instagram): a warning, never a block. */
   tooLong: boolean;
+  /** The track is out by now, and the message may still say that it is not. */
+  outdated: boolean;
 }
 
 /** The message can be approved as it is. */
@@ -80,9 +82,10 @@ export function cancelReason(
 /** The closed row shows a warning: something is wrong, or worth a look before approving. */
 export function needsAttention(message: ReviewMessage): boolean {
   if (message.state === "draft") {
-    return !canApprove(message) || message.alreadyReceived || message.tooLong;
+    return !canApprove(message) || message.alreadyReceived || message.tooLong || message.outdated;
   }
-  if (message.state === "approved") return message.notContactable;
+  if (message.state === "approved") return message.notContactable || message.outdated;
+  if (message.state === "queued" || message.state === "awaiting_manual") return message.outdated;
   if (message.state === "cancelled") {
     // A follow-up nobody needs any more is often good news: they listened or replied.
     const reason = cancelReason(message);

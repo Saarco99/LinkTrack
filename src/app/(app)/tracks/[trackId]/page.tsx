@@ -111,7 +111,7 @@ async function TrackDetail({
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <PageTitle tagline="track">
+          <PageTitle tagline={releaseDay?.releasedAt ? "trackOut" : "track"}>
             {track.title}
             {track.version ? (
               <span className="text-muted-foreground"> · {track.version}</span>

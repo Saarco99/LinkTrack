@@ -22,6 +22,8 @@ test.skip(
 const PHONE = { width: 390, height: 844 };
 const BEATPORT = "https://www.beatport.com/track/night-drive/1";
 const SMART = "https://example.com/night-drive";
+/** Workspaces the suite makes are in UTC. */
+const TODAY = new Date().toISOString().slice(0, 10);
 /** Set to a folder to keep phone-width screenshots of the three screens. */
 const SHOTS = process.env.RELEASE_DAY_SCREENSHOTS;
 
@@ -73,14 +75,34 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
   await page.getByLabel("Link 1").fill("http://example.com/night-drive");
   await page.getByRole("button", { name: "Save release day" }).click();
   await expect(page.getByText("Enter a full link that starts with https://.")).toBeVisible();
+  // The date starts empty, so adding a link never puts the track out by itself.
+  await expect(page.getByLabel("Release date")).toHaveValue("");
+  await expect(page.getByLabel("Release date")).toHaveAttribute("aria-invalid", "true");
 
   await page.getByLabel("Link 1").fill(BEATPORT);
   await expect(page.getByLabel("Button name 1")).toHaveAttribute("placeholder", "Beatport");
   await page.getByLabel("Link 2").fill(SMART);
   await page.getByLabel("Button name 2").fill("Everywhere");
   await page.getByLabel("Release date").evaluate((element) => element.scrollIntoView());
+  await page.getByLabel("Release date").fill(TODAY);
   await shot(page, "release-day-form");
-  await page.getByRole("button", { name: "Save release day" }).click();
+
+  // Today would put it out: one press only asks, and "Not yet" changes nothing.
+  await page.getByRole("button", { name: "Put it out now" }).click();
+  const question = page.getByRole("group", { name: "Put Night Drive out now?" });
+  await expect(question).toContainText("lose the player");
+  await expect(question.getByRole("button", { name: "Not yet" })).toBeInViewport({ ratio: 1 });
+  await shot(page, "release-day-question");
+  await question.getByRole("button", { name: "Not yet" }).click();
+  await expect(question).toHaveCount(0);
+  const stillPrivate = await query<{ released: boolean }>(
+    "select released_at is not null as released from track where id = $1",
+    [track.id],
+  );
+  expect(stillPrivate).toEqual([{ released: false }]);
+  await expect(page.getByLabel("Link 1")).toHaveValue(BEATPORT);
+  await page.getByRole("button", { name: "Put it out now" }).click();
+  await question.getByRole("button", { name: "Yes, put it out" }).click();
 
   await expect(
     page.getByText("It's out. The listening pages now show your store buttons."),

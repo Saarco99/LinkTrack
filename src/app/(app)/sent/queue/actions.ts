@@ -6,6 +6,8 @@ import { requireMember } from "@/server/auth/session";
 import {
   markAssistedSent,
   removeFromAssistedQueue,
+  takeBackToEdit,
+  type AssistedEditResult,
   type AssistedSentResult,
 } from "@/server/repositories/assisted-queue";
 import { copyAssistedMessage, type AssistedCopyResult } from "@/server/services/assisted-queue";
@@ -76,4 +78,11 @@ export async function removeAssistedAction(messageId: string): Promise<AssistedS
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return { ok: false, error: "not_found" };
   return removeFromAssistedQueue(membership.workspaceId, messageId, user.id);
+}
+
+/** "Edit": back to a draft on the campaign's review step, where it needs a new approval. */
+export async function editAssistedAction(messageId: string): Promise<AssistedEditResult> {
+  const { user, membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return { ok: false, error: "not_found" };
+  return takeBackToEdit(membership.workspaceId, messageId, user.id);
 }
