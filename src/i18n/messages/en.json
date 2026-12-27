@@ -1618,6 +1618,7 @@
       "invalidChoice": "Choose one of the options.",
       "generic": "Something went wrong. Please try again.",
       "notFound": "This item no longer exists.",
+      "notOwner": "Only the owner of this account can change this.",
       "tooFewTracks": "Add at least 2 tracks.",
       "tooManyTracks": "A release can have up to 20 tracks.",
       "duplicateTrack": "Each track can be on the release once.",

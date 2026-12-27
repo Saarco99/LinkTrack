@@ -65,6 +65,7 @@ async function ProfileContent({
       />
       <TimeZoneForm
         current={timeZone}
+        canChange={membership.role === "owner"}
         // Listed here, not in the browser, whose list can differ and break hydration.
         choices={timeZoneChoices(Intl.supportedValuesOf("timeZone"), timeZone)}
       />

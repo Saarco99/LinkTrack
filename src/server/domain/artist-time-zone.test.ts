@@ -131,6 +131,31 @@ describe("timeZoneChoices", () => {
   });
 });
 
-it("writes a zone without underscores", () => {
-  expect(timeZoneLabel("America/New_York")).toBe("America/New York");
+describe("timeZoneLabel", () => {
+  it("writes a zone without underscores", () => {
+    expect(timeZoneLabel("America/New_York")).toBe("America/New York");
+  });
+
+  it("uses today's names of cities, and keeps what is stored", () => {
+    const old = ["Europe/Kiev", "Asia/Calcutta", "Asia/Saigon", "Asia/Katmandu", "Asia/Rangoon"];
+    expect(old.map(timeZoneLabel)).toEqual([
+      "Europe/Kyiv",
+      "Asia/Kolkata",
+      "Asia/Ho Chi Minh",
+      "Asia/Kathmandu",
+      "Asia/Yangon",
+    ]);
+    expect(timeZoneChoices(old, "UTC").areas).toEqual([
+      {
+        label: "Asia",
+        options: [
+          { value: "Asia/Saigon", label: "Ho Chi Minh" },
+          { value: "Asia/Katmandu", label: "Kathmandu" },
+          { value: "Asia/Calcutta", label: "Kolkata" },
+          { value: "Asia/Rangoon", label: "Yangon" },
+        ],
+      },
+      { label: "Europe", options: [{ value: "Europe/Kiev", label: "Kyiv" }] },
+    ]);
+  });
 });

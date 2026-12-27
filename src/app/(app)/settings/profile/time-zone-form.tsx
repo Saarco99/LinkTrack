@@ -22,7 +22,16 @@ const neverChanges = () => () => {};
  * which a release day has begun already puts that track out, so the server asks
  * first and the form shows the question.
  */
-export function TimeZoneForm({ current, choices }: { current: string; choices: TimeZoneChoices }) {
+export function TimeZoneForm({
+  current,
+  choices,
+  canChange,
+}: {
+  current: string;
+  choices: TimeZoneChoices;
+  /** The owner; other members see the zone without the form. */
+  canChange: boolean;
+}) {
   const t = useTranslations("profile.timeZone");
   const tForms = useTranslations("forms");
   const format = useFormatter();
@@ -61,6 +70,16 @@ export function TimeZoneForm({ current, choices }: { current: string; choices: T
     const more = trackIds.length - names.length;
     return format.list(more > 0 ? [...names, t("ask.more", { count: more })] : names);
   };
+
+  if (!canChange) {
+    return (
+      <section className="flex flex-col gap-2">
+        <h2 className="text-base font-medium">{t("heading")}</h2>
+        <p className="text-sm">{timeZoneLabel(current)}</p>
+        <p className="text-sm text-muted-foreground">{tForms("errors.notOwner")}</p>
+      </section>
+    );
+  }
 
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>

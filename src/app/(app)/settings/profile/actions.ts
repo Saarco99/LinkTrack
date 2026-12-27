@@ -47,7 +47,8 @@ const answerSchema = z.object({
 });
 
 /**
- * Saves the artist's zone. When release days have begun there and not in the
+ * Saves the artist's zone. Only the owner may: it decides when their daily
+ * digest comes and when their tracks go out. When release days have begun there and not in the
  * zone in use, the tracks come out, so that needs an answer to the question
  * about this very zone and these tracks.
  */
@@ -57,6 +58,9 @@ export async function saveTimeZoneAction(
 ): Promise<TimeZoneFormState> {
   const { user, membership } = await requireMember();
   const { values, input } = readForm(formData, ["timeZone"]);
+  if (membership.role !== "owner") {
+    return { status: "error", values, fieldErrors: { timeZone: "notOwner" } };
+  }
   const parsed = timeZoneInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   const { timeZone } = parsed.data;

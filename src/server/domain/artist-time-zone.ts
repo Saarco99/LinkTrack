@@ -81,15 +81,34 @@ export interface TimeZoneChoices {
   areas: { label: string; options: { value: string; label: string }[] }[];
 }
 
+/**
+ * Zones that Node still lists under a former name of the city, with the name
+ * people know. For labels only: the listed name is what gets stored.
+ */
+const TODAYS_NAMES: Readonly<Record<string, string>> = {
+  "Africa/Asmera": "Africa/Asmara",
+  "America/Coral_Harbour": "America/Atikokan",
+  "America/Godthab": "America/Nuuk",
+  "Asia/Calcutta": "Asia/Kolkata",
+  "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh",
+  "Atlantic/Faeroe": "Atlantic/Faroe",
+  "Europe/Kiev": "Europe/Kyiv",
+  "Pacific/Enderbury": "Pacific/Kanton",
+  "Pacific/Ponape": "Pacific/Pohnpei",
+  "Pacific/Truk": "Pacific/Chuuk",
+};
+
 /** Every zone in `zones` by area, with `current` always among them. */
 export function timeZoneChoices(zones: readonly string[], current: string): TimeZoneChoices {
   const areas = new Map<string, { value: string; label: string }[]>();
   for (const zone of [...zones].sort()) {
-    const [area, ...place] = zone.split("/");
+    const [area, ...place] = timeZoneLabel(zone).split("/");
     if (!area || place.length === 0) continue;
     const options = areas.get(area) ?? [];
     // "America/Argentina/Salta" reads "Salta, Argentina".
-    options.push({ value: zone, label: place.reverse().join(", ").replaceAll("_", " ") });
+    options.push({ value: zone, label: place.reverse().join(", ") });
     areas.set(area, options);
   }
   for (const options of areas.values()) {
@@ -105,7 +124,7 @@ export function timeZoneChoices(zones: readonly string[], current: string): Time
   };
 }
 
-/** "America/New_York" as people read it. */
+/** "America/New_York" as people read it, with the city's name of today. */
 export function timeZoneLabel(timeZone: string): string {
-  return timeZone.replaceAll("_", " ");
+  return (TODAYS_NAMES[timeZone] ?? timeZone).replaceAll("_", " ");
 }
