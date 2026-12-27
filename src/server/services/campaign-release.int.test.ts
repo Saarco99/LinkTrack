@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   createChannelAccount,
+  createPlayableTrack,
   createRelease,
   createTrack,
   createWorkspace,
@@ -69,8 +70,8 @@ async function setup() {
   });
   const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
   const trackIds = [
-    await createTrack(workspaceId, "Night Drive"),
-    await createTrack(workspaceId, "Slow Tide"),
+    await createPlayableTrack(workspaceId, "Night Drive"),
+    await createPlayableTrack(workspaceId, "Slow Tide"),
   ];
   const releaseId = await createRelease(workspaceId, trackIds, "Harbour Lights EP");
   const contact = parseContactInput({

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -31,6 +31,8 @@ export interface ReleaseTrackView {
   isArchived: boolean;
   /** A file or a stream link, so the listening page has something to play. */
   hasAudio: boolean;
+  /** See `trackIsReady`. */
+  ready: boolean;
 }
 
 export interface ReleaseDetails {
@@ -64,6 +66,14 @@ export const trackHasAudio = sql<boolean>`(
   )
 )`;
 
+/**
+ * Whether people a campaign sends the track to get something from it: it
+ * plays, or it is out and its page leads to where it can be heard.
+ */
+export const trackIsReady = sql<boolean>`(
+  ${trackColumn("released_at")} is not null or ${trackHasAudio}
+)`;
+
 const trackColumns = {
   trackId: track.id,
   title: track.title,
@@ -72,6 +82,7 @@ const trackColumns = {
   durationSeconds: track.durationSeconds,
   isArchived: sql<boolean>`${track.archivedAt} is not null`,
   hasAudio: trackHasAudio,
+  ready: trackIsReady,
 };
 
 export async function listReleases(
@@ -288,12 +299,22 @@ export interface ReleaseChoice {
   id: string;
   title: string;
   tracks: number;
+  /** Every track on it is ready to be sent. */
+  ready: boolean;
 }
 
 /** Releases a new campaign can send. */
 export async function listReleaseChoices(workspaceId: string): Promise<ReleaseChoice[]> {
-  const rows = await listReleases(workspaceId, { archived: false });
+  const [rows, silent] = await Promise.all([
+    listReleases(workspaceId, { archived: false }),
+    db()
+      .selectDistinct({ releaseId: releaseTrack.releaseId })
+      .from(releaseTrack)
+      .innerJoin(track, trackOfRelease)
+      .where(and(eq(releaseTrack.workspaceId, workspaceId), not(trackIsReady))),
+  ]);
+  const notReady = new Set(silent.map(({ releaseId }) => releaseId));
   return rows
-    .map(({ id, title, tracks }) => ({ id, title, tracks }))
+    .map(({ id, title, tracks }) => ({ id, title, tracks, ready: !notReady.has(id) }))
     .sort((a, b) => a.title.localeCompare(b.title));
 }

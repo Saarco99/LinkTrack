@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentCampaign } from "./support/replies";
+import { giveTracksAudio } from "./support/campaign-message";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -108,6 +109,7 @@ test("copy from the list onto another track, picking people anew", async ({ page
     `insert into track (workspace_id, title) values ($1, 'Morning Fog') returning id`,
     [workspaceId],
   );
+  await giveTracksAudio(workspaceId);
 
   await page.goto("/campaigns");
   await page.getByRole("button", { name: "Copy “Night Drive promo”" }).first().click();

@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { giveTracksAudio } from "./support/campaign-message";
 
 test.skip(
   !canReachDatabase,
@@ -32,7 +33,7 @@ async function seed(workspaceId: string): Promise<Seeded> {
   try {
     await pool.query(
       `insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')
-       on conflict do nothing`,
+       on conflict (workspace_id) do update set display_name = excluded.display_name`,
       [workspaceId],
     );
     const trackRow = await pool.query<{ id: string }>(
@@ -40,6 +41,7 @@ async function seed(workspaceId: string): Promise<Seeded> {
       [workspaceId, trackTitle],
     );
     const trackId = trackRow.rows[0]?.id;
+    await giveTracksAudio(workspaceId);
     await pool.query(
       `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host,
          smtp_port, smtp_security, smtp_username, credentials_encrypted)
@@ -448,6 +450,7 @@ test("an artist without a connected email makes a campaign and sends it by hand"
     await pool.query(`insert into track (workspace_id, title) values ($1, 'Tidal Lines')`, [
       workspaceId,
     ]);
+    await giveTracksAudio(workspaceId);
     await pool.query(
       `insert into contact (workspace_id, name, email, email_normalized, instagram_handle)
        values ($1, $2, $3, $3, $4), ($1, $5, $6, $6, null)`,
