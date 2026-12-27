@@ -19,6 +19,7 @@ import { encrypt } from "@/server/crypto/encryption";
 import { generateListenToken, hashListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
+  campaign,
   channelAccount,
   contact,
   listenLink,
@@ -47,7 +48,9 @@ import {
   listAssistedQueue,
   markAssistedSent,
   removeFromAssistedQueue,
+  takeBackToEdit,
 } from "./assisted-queue";
+import { countWaitingMessages } from "./release-day";
 import {
   addRecipientChannels,
   approveMessages,
@@ -230,6 +233,45 @@ describe("removing someone from the campaign", () => {
     expect(await removable(workspaceId, campaignId, recipientId)).toBe(false);
     expect(await removeRecipient(workspaceId, recipientId)).toBe(false);
     expect(await plays()).toBe(2);
+  });
+
+  it("warns when the track came out meanwhile, and takes the message back to edit it", async () => {
+    const { workspaceId, userId, campaignId, soundcloud } = await setup();
+    const { messageId } = soundcloud;
+    const outdated = async () =>
+      (await listAssistedQueue(workspaceId)).map((item) => [item.messageId, item.outdated]);
+    expect(await outdated()).toContainEqual([messageId, false]);
+    const [sent] = await db()
+      .select({ trackId: campaign.trackId })
+      .from(campaign)
+      .where(eq(campaign.id, campaignId));
+    const trackId = sent?.trackId ?? "";
+    const waiting = await countWaitingMessages(workspaceId, trackId);
+    expect(waiting).toBeGreaterThan(0);
+    expect(await countWaitingMessages(await createWorkspace(), trackId)).toBe(0);
+
+    await db()
+      .update(track)
+      .set({
+        releasedAt: new Date(Date.now() + 60_000),
+        releaseDaySetAt: new Date(),
+        status: "released",
+      })
+      .where(eq(track.id, trackId));
+    expect(await outdated()).toContainEqual([messageId, true]);
+
+    expect(await takeBackToEdit(await createWorkspace(), messageId, userId)).toMatchObject({
+      ok: false,
+    });
+    expect(await takeBackToEdit(workspaceId, messageId, userId)).toEqual({ ok: true, campaignId });
+    const row = (await listCampaignRecipients(workspaceId, campaignId)).find(
+      (one) => one.messageId === messageId,
+    );
+    expect(row?.state).toBe("draft");
+    expect(row?.body).toContain("{{listen_link}}");
+    expect(await countWaitingMessages(workspaceId, trackId)).toBe(waiting - 1);
+    // It left the list, so a second press changes nothing.
+    expect(await takeBackToEdit(workspaceId, messageId, userId)).toMatchObject({ ok: false });
   });
 
   it("works for a message that was never copied", async () => {

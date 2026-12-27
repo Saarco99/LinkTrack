@@ -9,6 +9,7 @@ import { addRecipientChannels } from "@/server/repositories/campaigns";
 import type { Executor } from "@/server/repositories/messages";
 import {
   clearReleaseDay,
+  countWaitingMessages,
   createThanksCampaign,
   deleteEmptyCampaign,
   findSupporters,
@@ -20,7 +21,7 @@ import {
   storeReleaseDay,
 } from "@/server/repositories/release-day";
 
-export { getReleaseDay };
+export { countWaitingMessages, getReleaseDay };
 
 const log = logger.child({ component: "release-day" });
 

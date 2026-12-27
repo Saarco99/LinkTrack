@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   useEffect,
@@ -18,6 +19,7 @@ import type { AssistedChannel } from "@/server/domain/assisted-queue";
 import type { NotContactableReason } from "@/server/services/suppression";
 import {
   copyAssistedMessageAction,
+  editAssistedAction,
   markAssistedSentAction,
   markSentAndCopyNextAction,
   removeAssistedAction,
@@ -51,6 +53,8 @@ export interface QueueItemView {
   /** Phones only: a second way in when the chat link does not open. */
   instagramProfileUrl: string | null;
   copied: boolean;
+  /** The track is out by now, and the text may still say that it is not. */
+  outdated: boolean;
   notContactable: NotContactableReason | null;
 }
 
@@ -132,6 +136,9 @@ function ignoreHeldKey(event: ReactKeyboardEvent) {
   if (event.repeat) event.preventDefault();
 }
 
+/** Read in the handlers only; the linter takes `Date.now` there for a read during render. */
+const now = () => Date.now();
+
 const canGetIt = (item: QueueItemView | undefined): boolean =>
   item !== undefined &&
   item.notContactable === null &&
@@ -157,6 +164,7 @@ export function AssistedQueue({
 }) {
   const t = useTranslations("queue");
   const tChannels = useTranslations("sent.channels");
+  const router = useRouter();
   const [state, dispatch] = useReducer(queueReducer, items, (initial) =>
     initialQueueState(initial.map((item) => item.messageId)),
   );
@@ -276,7 +284,7 @@ export function AssistedQueue({
     return t("copyManually");
   };
 
-  const isSecondPress = () => Date.now() - nextShownAt.current < NEXT_PAUSE_MS;
+  const isSecondPress = () => now() - nextShownAt.current < NEXT_PAUSE_MS;
 
   /** One press between two chats: this one is sent, the next one is copied and opened. */
   const sentAndNext = async (item: QueueItemView) => {
@@ -311,7 +319,7 @@ export function AssistedQueue({
     const shown = next?.messageId ?? result.passed.at(-1)?.messageId;
     if (shown) dispatch({ type: "focus", id: shown });
     if (result.next && next) {
-      nextShownAt.current = Date.now();
+      nextShownAt.current = now();
       said.push(copied(next, result.next.text, clipboardWorked, true));
     } else {
       focusRequest.current = "item";
@@ -332,7 +340,7 @@ export function AssistedQueue({
     dispatch({ type: "done", id: item.messageId });
     if (how === "send") {
       setSentCount((count) => count + 1);
-      nextShownAt.current = Date.now();
+      nextShownAt.current = now();
     }
     focusRequest.current = "item";
     setAnnouncement(
@@ -340,6 +348,17 @@ export function AssistedQueue({
         ? t("announce.sent", { name: item.name, count })
         : t("announce.removed", { name: item.name, count }),
     );
+  };
+
+  /** Back to a draft, on the page where its text can be changed. */
+  const edit = async (item: QueueItemView) => {
+    const status = statusOf(item.messageId);
+    if (!status || status.busy || isGone(status)) return;
+    dispatch({ type: "started", id: item.messageId, busy: "edit" });
+    const result = await editAssistedAction(item.messageId).catch(() => null);
+    if (result === null) return fail(item.messageId, "unexpected");
+    if (!result.ok) return fail(item.messageId, result.error);
+    router.push(`/campaigns/${result.campaignId}/review`);
   };
 
   const onShortcut = useEffectEvent((shortcut: QueueShortcut) => {
@@ -522,6 +541,7 @@ export function AssistedQueue({
                     next={nextAfter(item)}
                     onSentAndNext={() => void sentAndNext(item)}
                     onRemove={() => void finish(item, "remove")}
+                    onEdit={() => void edit(item)}
                     onSkip={() => navigate("next")}
                   />
                 </li>
@@ -548,6 +568,7 @@ function QueueItem({
   next,
   onSentAndNext,
   onRemove,
+  onEdit,
   onSkip,
 }: {
   item: QueueItemView;
@@ -565,6 +586,7 @@ function QueueItem({
   next: QueueItemView | undefined;
   onSentAndNext: () => void;
   onRemove: () => void;
+  onEdit: () => void;
   onSkip: () => void;
 }) {
   const t = useTranslations("queue");
@@ -597,6 +619,20 @@ function QueueItem({
 
       {item.notContactable && !gone ? (
         <p className="text-sm text-destructive">{t(`notContactable.${item.notContactable}`)}</p>
+      ) : null}
+      {item.outdated && !blocked ? (
+        <div className="flex flex-col items-start gap-2 border-s-2 border-signal ps-3 text-sm">
+          <p>{t("outdated")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onEdit}
+            disabled={busy}
+            pending={status.busy === "edit"}
+          >
+            {t("edit")}
+          </Button>
+        </div>
       ) : null}
       {status.error ? (
         <p className="text-sm text-destructive">{t(`errors.${status.error}`)}</p>

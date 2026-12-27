@@ -747,7 +747,13 @@ export const CANDIDATE_LIMIT = 500;
 async function selectCandidates(
   executor: Executor,
   workspaceId: string,
-  target: { campaignId: string; subject: CampaignSubject; noEmailAccount: boolean },
+  target: {
+    campaignId: string;
+    subject: CampaignSubject;
+    noEmailAccount: boolean;
+    /** Its people had the track before: that is why they are thanked. */
+    releaseThanks: boolean;
+  },
   where: (SQL | undefined)[],
 ): Promise<RecipientCandidate[]> {
   const rows = await executor
@@ -781,7 +787,9 @@ async function selectCandidates(
   // One after the other: the executor may be a transaction, which runs one query at a time.
   const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });
   const added = await addedChannelsOf(executor, workspaceId, target.campaignId, ids);
-  const received = await receivedTrackOf(executor, workspaceId, target.subject, ids);
+  const received = target.releaseThanks
+    ? new Map<string, ReceivedWarning>()
+    : await receivedTrackOf(executor, workspaceId, target.subject, ids);
   return rows.map(({ doNotContact, preferredChannel, emailBounced, ...row }) => {
     const channels = channelStatuses({
       ...row,
@@ -815,6 +823,7 @@ export async function listRecipientCandidates(
       trackId: campaign.trackId,
       releaseId: campaign.releaseId,
       channelAccountId: campaign.channelAccountId,
+      releaseThanks: campaign.releaseThanks,
     })
     .from(campaign)
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
@@ -840,7 +849,12 @@ export async function listRecipientCandidates(
   return selectCandidates(
     database,
     workspaceId,
-    { campaignId, subject: subjectOf(campaignRow), noEmailAccount: accountId === null },
+    {
+      campaignId,
+      subject: subjectOf(campaignRow),
+      noEmailAccount: accountId === null,
+      releaseThanks: campaignRow.releaseThanks,
+    },
     where,
   );
 }
@@ -905,6 +919,7 @@ export async function addRecipientChannels(
         trackId: campaign.trackId,
         releaseId: campaign.releaseId,
         channelAccountId: campaign.channelAccountId,
+        releaseThanks: campaign.releaseThanks,
         subjectTemplate: campaign.subjectTemplate,
         bodyTemplate: campaign.bodyTemplate,
         allowDownload: campaign.allowDownload,
@@ -935,7 +950,12 @@ export async function addRecipientChannels(
         await selectCandidates(
           tx,
           workspaceId,
-          { campaignId, subject: subjectOf(campaignRow), noEmailAccount: accountId === null },
+          {
+            campaignId,
+            subject: subjectOf(campaignRow),
+            noEmailAccount: accountId === null,
+            releaseThanks: campaignRow.releaseThanks,
+          },
           [inArray(contact.id, [...new Set(unique.map((pick) => pick.contactId))])],
         )
       ).map((candidate) => [candidate.contactId, candidate]),
@@ -1135,10 +1155,15 @@ export async function listReceivedTrack(
 ): Promise<Map<string, ReceivedWarning>> {
   const database = db();
   const [campaignRow] = await database
-    .select({ trackId: campaign.trackId, releaseId: campaign.releaseId })
+    .select({
+      trackId: campaign.trackId,
+      releaseId: campaign.releaseId,
+      releaseThanks: campaign.releaseThanks,
+    })
     .from(campaign)
     .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
-  if (!campaignRow) return new Map();
+  // Everyone who is thanked had the track already: that is why they are.
+  if (!campaignRow || campaignRow.releaseThanks) return new Map();
   const recipients = await database
     .selectDistinct({ contactId: campaignRecipient.contactId })
     .from(campaignRecipient)

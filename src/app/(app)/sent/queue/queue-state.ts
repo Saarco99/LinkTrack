@@ -20,7 +20,7 @@ export type QueueItemError =
   | "unexpected";
 
 export interface QueueItemStatus {
-  busy: "copy" | "send" | "sendAndNext" | "remove" | null;
+  busy: "copy" | "send" | "sendAndNext" | "remove" | "edit" | null;
   /** The text with the private link, once copied; shown so it can be copied by hand too. */
   copiedText: string | null;
   /** False when the clipboard refused and the artist has to copy the text themselves. */

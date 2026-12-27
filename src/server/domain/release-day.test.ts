@@ -7,6 +7,7 @@ import {
   releaseDayInputSchema,
   releaseIsDue,
   storeNameOf,
+  mayStillSayUnreleased,
   thanksMayGo,
 } from "./release-day";
 
@@ -190,6 +191,50 @@ describe("thanksMayGo", () => {
   it("never holds back any other campaign", () => {
     expect(thanksMayGo({ releaseThanks: false, trackReleasedAt: null })).toBe(true);
     expect(thanksMayGo({ releaseThanks: false, trackReleasedAt: out })).toBe(true);
+  });
+});
+
+describe("mayStillSayUnreleased", () => {
+  const OUT = new Date("2026-12-22T09:00:00Z");
+  const message = (changes: Partial<Parameters<typeof mayStillSayUnreleased>[0]> = {}) => ({
+    releaseThanks: false,
+    releaseId: null,
+    trackReleasedAt: OUT,
+    body: "Hi Mara, here is Night Drive: {{listen_link}}",
+    queuedAt: null,
+    ...changes,
+  });
+
+  it.each([
+    "Night Drive isn't released yet, and I'd like you to hear it.",
+    "Night Drive isn’t released yet.",
+    "It is not out yet, so please keep it to yourself.",
+    "An unreleased one for you.",
+    "It hasn't been released.",
+  ])("finds it in the words: %s", (body) => {
+    expect(mayStillSayUnreleased(message({ body }))).toBe(true);
+    expect(mayStillSayUnreleased(message({ body, trackReleasedAt: null }))).toBe(false);
+  });
+
+  it("leaves a draft that says nothing about it alone", () => {
+    expect(mayStillSayUnreleased(message())).toBe(false);
+    expect(mayStillSayUnreleased(message({ body: null }))).toBe(false);
+  });
+
+  it("warns about a message approved before the track came out, whatever its language", () => {
+    const body = "Hallo Mara, das kommt erst im Januar.";
+    expect(
+      mayStillSayUnreleased(message({ body, queuedAt: new Date("2026-12-21T09:00:00Z") })),
+    ).toBe(true);
+    expect(
+      mayStillSayUnreleased(message({ body, queuedAt: new Date("2026-12-23T09:00:00Z") })),
+    ).toBe(false);
+  });
+
+  it("does not doubt the thank-you, or a release that is still private", () => {
+    const body = "This was unreleased when you heard it.";
+    expect(mayStillSayUnreleased(message({ body, releaseThanks: true }))).toBe(false);
+    expect(mayStillSayUnreleased(message({ body, releaseId: "some-release" }))).toBe(false);
   });
 });
 

@@ -28,6 +28,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Release day asks before it puts a track out.** The date was filled in with today, so saving only a store link could turn every private page into Out now. The date now starts empty. With today or an earlier date the button says "Put it out now", and LinkTrack asks first and tells you how many messages still wait to be sent.
+- **No more "it isn't released yet" about a track that is out.** A message that still waits when its track comes out now has a warning, in Send by hand and on the review step, with a button to edit it. An edited message needs your approval again.
+- **The thank-you campaign no longer warns that people already got the track.** Everyone in it did: that is why they are thanked.
 - **The send button stays put when you hold it again.** After letting go too early, the button slid down as you held it a second time and could leave the mouse, so the hold did not count. It now stays where it is.
 - **Copy & open Instagram goes to the right place on a computer.** It opened Instagram's chat link, which Instagram does not support on its website. On a computer it now opens the person's profile, where you press Message. On a phone it still opens the chat in the Instagram app.
 - **A message that never went out no longer counts as sent to someone.** An email that failed, or a message you copied and never marked as sent, was counted among the promos a contact got, which could also hide that they are Warm. Now a promo counts once it is sent, or once they open it.

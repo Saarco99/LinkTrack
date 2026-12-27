@@ -93,6 +93,7 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
       opens: throughProfile ? "instagram_profile" : item.channel,
       instagramProfileUrl: throughProfile ? null : item.instagramProfileUrl,
       copied: item.copied,
+      outdated: item.outdated,
       notContactable: item.notContactable,
     };
   });

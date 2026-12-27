@@ -40,7 +40,8 @@ async function ReleaseDay({ params }: Pick<PageProps<"/tracks/[trackId]/release-
   await io();
   const today = localDateIn(new Date(), view.timeZone);
   const initial: ReleaseDayFormValues = {
-    releaseDate: view.releaseDaySetAt !== null && view.releaseDate ? view.releaseDate : today,
+    // Empty at first: today would put the track out for an artist who only adds links.
+    releaseDate: view.releaseDaySetAt !== null && view.releaseDate ? view.releaseDate : "",
   };
   for (const link of view.links) {
     initial[`url${link.position}`] = link.url;
@@ -59,7 +60,13 @@ async function ReleaseDay({ params }: Pick<PageProps<"/tracks/[trackId]/release-
         <PageTitle tagline="track">{t("title")}</PageTitle>
         <p className="max-w-prose text-muted-foreground">{t("form.intro")}</p>
       </div>
-      <ReleaseDayForm action={saveReleaseDayAction.bind(null, track.id)} initial={initial} />
+      <ReleaseDayForm
+        action={saveReleaseDayAction.bind(null, track.id)}
+        initial={initial}
+        track={track.title}
+        today={today}
+        isOut={view.releasedAt !== null}
+      />
     </>
   );
 }

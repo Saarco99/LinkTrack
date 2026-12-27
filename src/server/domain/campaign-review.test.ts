@@ -22,6 +22,7 @@ const message = (changes: Partial<ReviewMessage> = {}): ReviewMessage => ({
   stopCode: null,
   alreadyReceived: false,
   tooLong: false,
+  outdated: false,
   ...changes,
 });
 
@@ -79,6 +80,10 @@ describe("needsAttention", () => {
     ],
     ["a sent message whose reader opted out later", { state: "sent", notContactable: true }, false],
     ["an email that came back", { state: "sent", bounced: true }, true],
+    ["a draft that says the track is unreleased when it is out", { outdated: true }, true],
+    ["such a message on the send-by-hand list", { state: "awaiting_manual", outdated: true }, true],
+    ["such an email in the queue", { state: "queued", outdated: true }, true],
+    ["any other email in the queue", { state: "queued" }, false],
     ["a failed message", { state: "failed" }, true],
     ["a cancelled message", { state: "cancelled", hasText: false }, false],
     ["a message LinkTrack cancelled", { state: "cancelled", stopCode: "opted_out" }, true],

@@ -131,6 +131,37 @@ export async function getReleaseDay(
   return { ...row, links, thanksCampaign, clicks };
 }
 
+/** Messages about the track itself that would still go out; its thank-you is not one of them. */
+export async function countWaitingMessages(workspaceId: string, trackId: string): Promise<number> {
+  const [row] = await db()
+    .select({ waiting: count() })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(campaign.trackId, trackId),
+        eq(campaign.releaseThanks, false),
+        isNull(campaign.archivedAt),
+        inArray(message.state, ["approved", "queued", "awaiting_manual"]),
+      ),
+    );
+  return row?.waiting ?? 0;
+}
+
 export type SaveReleaseDayRow =
   { ok: true; out: boolean; trackTitle: string; trackVersion: string | null } | { ok: false };
 

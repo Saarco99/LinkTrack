@@ -24,7 +24,7 @@ import {
 } from "@/server/domain/assisted-queue";
 import type { MessageKind } from "@/server/db/schema/campaigns";
 import { notContactableCode } from "@/server/domain/campaign-review";
-import { thanksMayGo } from "@/server/domain/release-day";
+import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import {
   checkRecipientContactable,
@@ -62,6 +62,8 @@ export interface AssistedQueueItem {
   instagramProfileUrl: string | null;
   /** The artist copied it before; another copy adds a token and keeps the old one working. */
   copied: boolean;
+  /** The track is out by now, and the message may still say that it is not. */
+  outdated: boolean;
   /** Set when the contact must not get it; copying takes it off the list. */
   notContactable: NotContactableReason | null;
 }
@@ -140,6 +142,10 @@ export async function listAssistedQueue(
       instagramHandle: contact.instagramHandle,
       whatsappNumber: contact.whatsappNumber,
       copied: copiedBefore(database),
+      queuedAt: message.queuedAt,
+      releaseThanks: campaign.releaseThanks,
+      releaseId: campaign.releaseId,
+      trackReleasedAt: track.releasedAt,
     })
     .from(message)
     .innerJoin(campaignRecipient, recipientOfMessage)
@@ -162,6 +168,10 @@ export async function listAssistedQueue(
       instagramHandle,
       whatsappNumber,
       channel,
+      queuedAt,
+      releaseThanks,
+      releaseId,
+      trackReleasedAt,
       ...row
     }) => {
       if (!isAssistedChannel(channel)) return [];
@@ -176,6 +186,13 @@ export async function listAssistedQueue(
           ...row,
           channel,
           copied: Boolean(row.copied),
+          outdated: mayStillSayUnreleased({
+            body: row.body,
+            queuedAt,
+            releaseThanks,
+            releaseId,
+            trackReleasedAt,
+          }),
           profileUrl: assistedProfileUrl(channel, { current, written: toAddress }),
           instagramProfileUrl:
             channel === "instagram"
@@ -494,6 +511,44 @@ export async function markAssistedSent(
     await rememberOpenedAddress(tx, workspaceId, messageId, locked.row);
     await markContacted(tx, workspaceId, messageId, now);
     return { ok: true };
+  });
+}
+
+export type AssistedEditResult =
+  { ok: true; campaignId: string } | { ok: false; error: AssistedQueueError };
+
+/**
+ * Takes a waiting message back to a draft, so its text can be changed. It
+ * needs a new approval, like any draft.
+ */
+export async function takeBackToEdit(
+  workspaceId: string,
+  messageId: string,
+  actorUserId: string,
+): Promise<AssistedEditResult> {
+  return db().transaction(async (tx) => {
+    const locked = await lockWaiting(tx, workspaceId, messageId);
+    if (!locked.ok) return locked;
+    for (const event of ["cancel", "reopen"] as const) {
+      const result = await applyMessageTransition(tx, {
+        workspaceId,
+        messageId,
+        event,
+        actor: "user",
+        actorUserId,
+      });
+      if (!result.ok) return { ok: false, error: "not_waiting" };
+    }
+    const [row] = await tx
+      .select({ campaignId: campaignRecipient.campaignId })
+      .from(campaignRecipient)
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.id, locked.row.campaignRecipientId),
+        ),
+      );
+    return row ? { ok: true, campaignId: row.campaignId } : { ok: false, error: "not_found" };
   });
 }
 
