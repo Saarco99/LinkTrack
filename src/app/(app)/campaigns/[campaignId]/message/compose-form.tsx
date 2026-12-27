@@ -6,7 +6,9 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useEffectEvent,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -93,8 +95,10 @@ export function ComposeForm({
     setSeenSaved(saved);
     if (typed !== null) {
       const standing = typedStanding(typed, saved);
+      // Put back to the earlier text while its save was on the way: an edit too.
+      const editedSince = typed.sent !== null && !sameText(typed.text, typed.sent);
       // Nothing stored: it was saved, or never differed from the saved message.
-      if (standing === "saved" || stored === null) setTyped(null);
+      if (standing === "saved" || (stored === null && !editedSince)) setTyped(null);
       else if (standing === "unsaved") setTyped({ ...typed, base: saved });
     }
   }
@@ -115,6 +119,10 @@ export function ComposeForm({
     const editedBack = sameText(text, current.sent) && !sameText(text, values);
     setTyped({ ...current, text, sent: editedBack ? null : current.sent });
   };
+  /** A template or a start: another text, no longer the one put back. */
+  const pickText = (text: MessageValues) => setTyped({ ...current, text, putBack: false });
+  // Any other saved message than these is newer than what the artist saw here.
+  const known = JSON.stringify(current.sent === null ? [saved] : [saved, current.sent]);
   /** Which of the two buttons was pressed, so only that one looks busy. */
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
@@ -178,24 +186,67 @@ export function ComposeForm({
     if (changed) keepTyped(campaignId, next);
     setTyped(next);
   };
-  // Another step in the step bar saves the text first, like the button.
-  const guard = (to: OpenStep): LeaveAnswer => {
-    if (!unsaved) return "go";
-    // A second save beside one on its way could be taken for the first one.
-    if (!valid || moved || pending) return "ask";
+  const saveAndOpen = (to: OpenStep) => {
+    setPressed("next");
     const data = new FormData();
     data.set("subject", values.subject);
     data.set("body", values.body);
+    data.set("known", known);
     data.set("then", to);
     markSent();
     startTransition(() => formAction(data));
+  };
+  /** The step picked while a save was on its way: it opens once that is done. */
+  const wanted = useRef<OpenStep | null>(null);
+  // Another step in the step bar saves the text first, like the button.
+  const guard = (to: OpenStep): LeaveAnswer => {
+    // A second save beside one on its way could be taken for the first one.
+    if (pending) {
+      // Next and another step open a page of their own when they are done.
+      if (pressed === "stay") wanted.current = to;
+      return "saving";
+    }
+    if (!unsaved) return "go";
+    if (!valid || moved) return "ask";
+    saveAndOpen(to);
     return "saving";
   };
+  const openWanted = useEffectEvent((to: OpenStep) => {
+    // A save that failed says so on this page.
+    if (state.status === "saved" && valid && !moved) saveAndOpen(to);
+  });
+  useEffect(() => {
+    const to = wanted.current;
+    if (pending || to === null) return;
+    wanted.current = null;
+    openWanted(to);
+  }, [pending]);
+  // A page left with Back is kept, and must not open a step when it is seen again.
+  useEffect(
+    () => () => {
+      wanted.current = null;
+    },
+    [],
+  );
+  /** The artist is asked about leaving: the step picked before no longer counts. */
+  const onAsk = () => {
+    wanted.current = null;
+  };
   const discard = () => {
+    onAsk();
     forgetTyped(campaignId);
     setTyped(null);
   };
-  useStepGuard({ guard, unsaved, discard });
+  useStepGuard({ guard, unsaved, onAsk, discard });
+  const takeSaved = () => {
+    discard();
+    // The button goes away with the text.
+    form.current?.querySelector<HTMLElement>("[role=textbox]")?.focus();
+  };
+  /** The last save found a message this page had not shown, and replaced nothing. */
+  const refused = failed?.formError === "changedElsewhere";
+  // Asked in the bar, which is always in sight: the next press replaces it.
+  const conflict = refused && unsaved && moved;
 
   useEffect(() => {
     if (!changed) {
@@ -219,35 +270,27 @@ export function ComposeForm({
       className="flex flex-col gap-8"
       noValidate
     >
+      <input type="hidden" name="known" value={known} />
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          {unsaved && (moved || current.putBack) ? (
+          {unsaved && !conflict && (moved || current.putBack) ? (
             <div
               role="status"
               className="flex flex-wrap items-center gap-x-4 gap-y-2 border-s-2 border-signal ps-3 text-sm"
             >
               <p>{t(moved ? "putBack.moved" : "putBack.text")}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  discard();
-                  // This button goes away with the text.
-                  form.current?.querySelector<HTMLElement>("[role=textbox]")?.focus();
-                }}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={takeSaved}>
                 {t(saved === null ? "putBack.startOver" : "putBack.useSaved")}
               </Button>
             </div>
           ) : null}
-          <StartFrom values={values} starts={starts} templates={templates} onPick={setValues} />
+          <StartFrom values={values} starts={starts} templates={templates} onPick={pickText} />
           <SavedTemplates
             values={values}
             starts={starts}
             templates={templates}
             canSave={valid}
-            onPick={setValues}
+            onPick={pickText}
           />
           <MessageFields
             values={values}
@@ -288,7 +331,20 @@ export function ComposeForm({
       <StepBar
         note={valid ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet") : t("fixFirst")}
         message={
-          failed?.formError || failed?.problem ? (
+          conflict ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <p className="text-signal">{errorText(failed?.formError)}</p>
+              <Button type="button" variant="outline" size="sm" onClick={takeSaved}>
+                {t("putBack.useSaved")}
+              </Button>
+            </div>
+          ) : refused ? (
+            changed ? null : (
+              <p role="status" className="text-sm">
+                {t("putBack.nowSaved")}
+              </p>
+            )
+          ) : failed?.formError || failed?.problem ? (
             <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
               {failed.formError ? <p>{errorText(failed.formError)}</p> : null}
               {failed.problem

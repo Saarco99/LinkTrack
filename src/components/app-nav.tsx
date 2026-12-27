@@ -17,7 +17,12 @@ import { uploads } from "@/components/uploads/uploads";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
-import { forgetEverythingUnsaved, hasUnsavedWork } from "@/lib/unsaved-work";
+import {
+  askAboutUnsavedWork,
+  forgetEverythingUnsaved,
+  hasUnsavedWork,
+  keepsTypedText,
+} from "@/lib/unsaved-work";
 import { cn } from "@/lib/utils";
 
 type NavKey =
@@ -92,7 +97,7 @@ function useHelpHref() {
 }
 
 /** What signing out would end or lose, which it asks about first. */
-type LosesOnSignOut = "text" | "upload";
+type LosesOnSignOut = "text" | "typed" | "upload";
 
 function useSignOut() {
   const [pending, setPending] = useState(false);
@@ -107,13 +112,18 @@ function useSignOut() {
     loadPage("/sign-in");
   };
   const signOut = () => {
-    if (hasUnsavedWork()) setAsking("text");
+    if (hasUnsavedWork()) {
+      askAboutUnsavedWork();
+      setAsking("text");
+    }
+    // Back leaves a typed message in this tab without a question; this would delete it.
+    else if (keepsTypedText()) setAsking("typed");
     else if (uploads.isBusy()) setAsking("upload");
     else void signOutNow();
   };
   /** The answer to one question may lead to the other. */
   const leave = () => {
-    if (asking === "text" && uploads.isBusy()) setAsking("upload");
+    if (asking !== "upload" && uploads.isBusy()) setAsking("upload");
     else void signOutNow();
   };
   return { signOut, pending, asking, setAsking, leave };
@@ -131,10 +141,10 @@ function SignOutQuestion({
   const tUpload = useTranslations("uploads.signOut");
   const tText = useTranslations("campaigns.leave");
   const words =
-    about === "text"
+    about === "text" || about === "typed"
       ? {
           title: tText("title"),
-          text: tText("description"),
+          text: tText(about === "typed" ? "typedMessage" : "description"),
           stay: tText("stay"),
           leave: tText("leave"),
         }

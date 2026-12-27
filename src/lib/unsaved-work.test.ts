@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  askAboutUnsavedWork,
+  claimTyped,
   confirmSaved,
   discardUnsavedWork,
   forgetEverythingUnsaved,
   forgetTyped,
   hasUnsavedWork,
   holdUnsavedWork,
+  keepsTypedText,
   keepTyped,
   parseTyped,
   readTyped,
@@ -27,6 +30,15 @@ describe("unsaved work", () => {
     leaveSecond();
   });
 
+  it("hears that the artist is being asked, while it is on screen", () => {
+    const onAsk = vi.fn();
+    const leave = holdUnsavedWork({ unsaved: true, onAsk });
+    askAboutUnsavedWork();
+    leave();
+    askAboutUnsavedWork();
+    expect(onAsk).toHaveBeenCalledOnce();
+  });
+
   it("is dropped once, and asks no second time", () => {
     const discard = vi.fn();
     holdUnsavedWork({ unsaved: true, discard });
@@ -37,20 +49,22 @@ describe("unsaved work", () => {
   });
 });
 
-describe("a typed message", () => {
-  beforeEach(() => {
-    const items: Record<string, string> = {};
-    // Like the real one: the items are its own keys, the methods are not.
-    const methods = {
-      getItem: (key: string) => items[key] ?? null,
-      setItem: (key: string, value: string) => void (items[key] = value),
-      removeItem: (key: string) => void delete items[key],
-    };
-    const sessionStorage = new Proxy(items, {
-      get: (_target, key) => Reflect.get(methods, key),
-    });
-    vi.stubGlobal("window", { sessionStorage });
+function stubStorage(): void {
+  const items: Record<string, string> = {};
+  // Like the real one: the items are its own keys, the methods are not.
+  const methods = {
+    getItem: (key: string) => items[key] ?? null,
+    setItem: (key: string, value: string) => void (items[key] = value),
+    removeItem: (key: string) => void delete items[key],
+  };
+  const sessionStorage = new Proxy(items, {
+    get: (_target, key) => Reflect.get(methods, key),
   });
+  vi.stubGlobal("window", { sessionStorage });
+}
+
+describe("a typed message", () => {
+  beforeEach(stubStorage);
   afterEach(() => vi.unstubAllGlobals());
 
   it("comes back for its own campaign until it is forgotten", () => {
@@ -136,5 +150,35 @@ describe("typed text and the saved message of now", () => {
     expect(typedStanding({ text, base: old, sent: null }, other)).toBe("moved");
     expect(typedStanding({ text, base: null, sent: null }, other)).toBe("moved");
     expect(typedStanding({ text, base: old, sent: text }, other)).toBe("moved");
+  });
+});
+
+describe("who a tab keeps text for", () => {
+  beforeEach(stubStorage);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("knows of typed text on any page of this tab", () => {
+    expect(keepsTypedText()).toBe(false);
+    keepTyped("a", typed);
+    expect(keepsTypedText()).toBe(true);
+    forgetTyped("a");
+    expect(keepsTypedText()).toBe(false);
+  });
+
+  it("knows of it too where the browser stores nothing", () => {
+    vi.stubGlobal("window", {});
+    keepTyped("a", typed);
+    expect(keepsTypedText()).toBe(true);
+    forgetEverythingUnsaved();
+    expect(keepsTypedText()).toBe(false);
+  });
+
+  it("keeps the text when the same person signs in again, and drops it for someone else", () => {
+    claimTyped("nova");
+    keepTyped("a", typed);
+    claimTyped("nova");
+    expect(readTyped("a")).not.toBeNull();
+    claimTyped("robin");
+    expect(readTyped("a")).toBeNull();
   });
 });

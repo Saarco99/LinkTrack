@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { parseKnownMessages } from "@/server/domain/message-compose";
 import { recordManualReply } from "@/server/repositories/replies";
 import {
   CAMPAIGN_FIELDS,
@@ -175,12 +176,20 @@ export async function saveTemplateAction(
   if (!parsed.success) {
     return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   }
+  const known = parseKnownMessages(formData.get("known"));
   // Text is saved as typed, so the composer shows exactly what the artist wrote.
-  const saved = await saveCampaignTemplate(membership.workspaceId, campaignId, {
-    subject: values.subject ?? "",
-    body: values.body ?? "",
-  });
+  const saved = await saveCampaignTemplate(
+    membership.workspaceId,
+    campaignId,
+    { subject: values.subject ?? "", body: values.body ?? "" },
+    known ?? [],
+  );
   if (!saved.ok) {
+    if (saved.error === "changed_elsewhere") {
+      // The page gets the newer message, and asks which of the two to keep.
+      refresh();
+      return { status: "error", values, fieldErrors: {}, formError: "changedElsewhere" };
+    }
     if (saved.error === "not_found") {
       return { status: "error", values, fieldErrors: {}, formError: "notFound" };
     }

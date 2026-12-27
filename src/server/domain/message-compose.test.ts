@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { campaignLimits } from "./campaigns";
-import { chosenStart, messageParts, normalizeLineBreaks, textOverLimit } from "./message-compose";
+import {
+  chosenStart,
+  isOneOf,
+  messageParts,
+  normalizeLineBreaks,
+  parseKnownMessages,
+  textOverLimit,
+} from "./message-compose";
 
 const starts = {
   friend: { subject: "{{first_name}}, a new one", body: "Hey {{first_name}},\n\n{{listen_link}}" },
@@ -67,5 +74,26 @@ describe("starting texts", () => {
       chosenStart({ ...starts.friend, body: "Hey {{first_name}},\r\n\r\n{{listen_link}}" }, starts),
     ).toBe("friend");
     expect(chosenStart({ ...starts.dj, subject: "Mine" }, starts)).toBeNull();
+  });
+});
+
+describe("what a save may replace", () => {
+  it("reads the messages the page knows, and nothing it cannot be sure of", () => {
+    expect(parseKnownMessages(JSON.stringify([null]))).toEqual([null]);
+    expect(parseKnownMessages(JSON.stringify([starts.dj, starts.label]))).toEqual([
+      starts.dj,
+      starts.label,
+    ]);
+    for (const raw of [null, "", "{", "[]", JSON.stringify([{ subject: 1 }])]) {
+      expect(parseKnownMessages(raw)).toBeNull();
+    }
+  });
+
+  it("knows a saved message however its line breaks are written", () => {
+    const stored = { ...starts.dj, body: starts.dj.body.replaceAll("\n", "\r\n") };
+    expect(isOneOf(stored, [starts.dj])).toBe(true);
+    expect(isOneOf(stored, [starts.label, null])).toBe(false);
+    expect(isOneOf(null, [null])).toBe(true);
+    expect(isOneOf(null, [starts.dj])).toBe(false);
   });
 });

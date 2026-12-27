@@ -1654,7 +1654,8 @@
       "duplicateTrack": "Each track can be on the release once.",
       "noLinks": "Add at least one link.",
       "duplicateLink": "This link is already on another button. Use each link once.",
-      "invalidLabel": "Use plain text on one line."
+      "invalidLabel": "Use plain text on one line.",
+      "changedElsewhere": "The saved message was changed somewhere else, so yours is not saved yet. Press Save to replace it with yours, or use the saved one."
     }
   },
   "tracks": {
@@ -3001,6 +3002,7 @@
         "text": "This is the text you had not saved yet.",
         "moved": "The saved message changed since you typed this text. Press Save to replace the saved message with this text, or use the saved one.",
         "useSaved": "Use the saved message",
+        "nowSaved": "The message was changed somewhere else. This is the saved one.",
         "startOver": "Start over"
       }
     },
@@ -3441,6 +3443,7 @@
     "leave": {
       "title": "Leave without saving?",
       "description": "Your last changes are not saved yet. If you leave now, they are lost.",
+      "typedMessage": "You typed a campaign message that is not saved yet. If you sign out now, it is lost.",
       "stay": "Stay here",
       "leave": "Leave without saving"
     },
