@@ -1305,7 +1305,7 @@
     "unknownContact": "Contact removed",
     "notSent": "Not sent",
     "empty": "No messages match these filters.",
-    "nothingYet": "Nothing sent yet. Your messages show here after you approve them.",
+    "nothingYet": "Nothing sent yet. The messages of your campaigns show here, with who listened.",
     "start": "Start a campaign",
     "states": {
       "draft": "Waiting for you",

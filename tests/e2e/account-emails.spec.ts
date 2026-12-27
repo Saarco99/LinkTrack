@@ -66,7 +66,7 @@ test("a throwaway address is refused at once, and can be corrected", async ({ pa
 
 test("a new artist confirms their address before getting in", async ({ page }) => {
   await signUp(page, artist);
-  await expect(page.getByRole("heading", { level: 1, name: "Check your inbox" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Check your inbox" })).toBeFocused();
   // The form's own title and question are gone with the form.
   await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
   await expect(page.getByText("Already have an account?")).toHaveCount(0);

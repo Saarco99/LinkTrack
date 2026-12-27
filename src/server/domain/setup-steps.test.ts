@@ -42,6 +42,23 @@ describe("setupStepStates", () => {
     expect(waitsOf("write")).toEqual({});
   });
 
+  it("puts missing audio before sending a message that is already written", () => {
+    const steps = setupStepStates([
+      { key: "audio", done: false },
+      { key: "email", done: false },
+      { key: "contacts", done: true },
+      { key: "write", done: true },
+      { key: "send", done: false },
+    ]);
+    expect(steps.map((step) => [step.key, step.state, step.waitsFor])).toEqual([
+      ["audio", "next", null],
+      ["email", "later", null],
+      ["contacts", "done", null],
+      ["write", "done", null],
+      ["send", "later", "audio"],
+    ]);
+  });
+
   it("works with another first step, such as adding audio", () => {
     const steps = setupStepStates([
       { key: "audio", done: false },

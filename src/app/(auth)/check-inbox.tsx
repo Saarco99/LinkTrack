@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,16 +32,21 @@ export function CheckInboxInstead({
   title,
   children,
 }: {
-  /** Made on the server, which has the taglines. */
+  /** A focusable page title, made on the server, which has the taglines. */
   title: ReactNode;
   children: ReactNode;
 }) {
   const [unconfirmed, setUnconfirmed] = useState<Unconfirmed | null>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  // The button that was pressed is gone, and with it the focus.
+  useEffect(() => {
+    if (unconfirmed) titleRef.current?.querySelector("h1")?.focus();
+  }, [unconfirmed]);
   if (unconfirmed) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{title}</CardTitle>
+          <CardTitle ref={titleRef}>{title}</CardTitle>
         </CardHeader>
         <CardContent>
           <CheckInbox {...unconfirmed} onBack={() => setUnconfirmed(null)} />

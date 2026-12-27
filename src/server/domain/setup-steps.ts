@@ -10,6 +10,9 @@ export type SetupStepState = "done" | "next" | "later";
 /** Email is optional: without it, a campaign is sent by hand. */
 const OPTIONAL = "email";
 
+/** A track was added, but none has audio yet: until one does, nothing can be approved. */
+const SILENT = "audio";
+
 /**
  * Marks the one next step of the checklist, and says which step has to come
  * before one that cannot be done yet. A message needs a track and a person,
@@ -19,10 +22,10 @@ export function setupStepStates<Step extends SetupStep>(
   steps: readonly Step[],
 ): (Step & { state: SetupStepState; waitsFor: Step["key"] | null })[] {
   const isDone = (key: string) => steps.some((step) => step.key === key && step.done);
-  // A written message has its track and its person, even if they were archived since.
-  const written = isDone("write");
   const open = steps.filter((step) => !step.done);
-  const next = written
+  // A written message has its track and its person, even if they were archived since.
+  const readyToSend = isDone("write") && !open.some((step) => step.key === SILENT);
+  const next = readyToSend
     ? open.find((step) => step.key === "send")
     : // Whoever added a person without connecting email goes on without it.
       open.find((step) => step.key !== OPTIONAL || !isDone("contacts"));

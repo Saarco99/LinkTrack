@@ -26,7 +26,7 @@ export default async function SignUpPage() {
   return (
     <CheckInboxInstead
       title={
-        <PageTitle tagline="checkInbox" size="sm">
+        <PageTitle tagline="checkInbox" size="sm" focusable>
           {tInbox("title")}
         </PageTitle>
       }

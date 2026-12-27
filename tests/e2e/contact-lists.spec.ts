@@ -221,7 +221,7 @@ test("without contacts, the lists lead to adding somebody first", async ({ page 
   await expect(page.getByText("These contacts look like the same person")).toHaveCount(0);
 });
 
-test("every empty list has one button to start with", async ({ page }) => {
+test("every empty list has one button in its box, to the next step", async ({ page }) => {
   await signInAsNewMember(page, { ownWorkspace: true });
   for (const [path, name, href] of [
     ["/tracks", "Add your first track", "/tracks/new"],
@@ -232,6 +232,8 @@ test("every empty list has one button to start with", async ({ page }) => {
     ["/campaigns/new", "Add a track", "/tracks/new"],
   ] as const) {
     await page.goto(path);
-    await expect(page.getByRole("main").getByRole("link", { name })).toHaveAttribute("href", href);
+    const button = page.getByRole("main").getByRole("link", { name });
+    await expect(button).toHaveAttribute("href", href);
+    await expect(button.locator("..").getByRole("link")).toHaveCount(1);
   }
 });

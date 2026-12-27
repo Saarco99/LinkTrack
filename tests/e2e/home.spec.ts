@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { query } from "./support/campaign-message";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentDashboard } from "./support/sent";
 
@@ -38,9 +39,18 @@ test("the first-track guide has one next step and hides after the first sent mes
   await expect(page.getByRole("list", { name: "Your numbers" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Start from today|Edit squares/ })).toHaveCount(0);
 
+  // A track without audio keeps the first step open, and leads to the audio.
+  await query(`insert into track (workspace_id, title) values ($1, 'Silent Tide')`, [workspaceId]);
+  await page.reload();
+  await expect(nextStep.getByRole("link", { name: "Add audio" })).toHaveAttribute(
+    "href",
+    "/tracks",
+  );
+  await expect(guide.getByText("First: Add the audio to your track")).toHaveCount(2);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("heading", { name: "Send your first track" }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("link", { name: "Add track" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add audio" })).toBeVisible();
 
   await seedSentDashboard(workspaceId);
   await page.reload();
@@ -188,10 +198,11 @@ test("a save that fails says so, and the controls always match the squares", asy
   await other.getByRole("button", { name: "Edit squares" }).click();
   await other.getByLabel("Square 4").selectOption("Tracks");
   await other.getByRole("button", { name: "Save squares" }).click();
-  await expect(square(other, "tracks")).toBeVisible();
+  // The seeded artist has one track.
+  await expect(square(other, "track")).toBeVisible();
   await other.close();
   await showing.selectOption("This year");
-  await expect(square(page, "tracks")).toBeVisible();
+  await expect(square(page, "track")).toBeVisible();
   await page.getByRole("button", { name: "Edit squares" }).click();
   await expect(page.getByLabel("Square 4")).toHaveValue("tracks");
 });

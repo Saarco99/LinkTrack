@@ -81,7 +81,12 @@ async function Home() {
     },
   ] as const;
   const doneCount = steps.filter((step) => step.done).length;
-  const stepStates = setupStepStates(steps);
+  // Messages wait to be sent by hand: their card below is the next step then.
+  const queueIsNext = summary.awaitingManual > 0;
+  const stepStates = setupStepStates(steps).map((step) => ({
+    ...step,
+    isNext: step.state === "next" && !queueIsNext,
+  }));
 
   return (
     <>
@@ -100,7 +105,7 @@ async function Home() {
             <PixelIcon name="plus" />
             {t("newTrack")}
           </Link>
-          {/* Until something was sent, the checklist below has the orange button. */}
+          {/* Until something was sent, the next step below has the orange button. */}
           <Link
             href="/campaigns/new"
             className={buttonVariants({
@@ -132,7 +137,7 @@ async function Home() {
             {stepStates.map((step) => (
               <li
                 key={step.key}
-                aria-current={step.state === "next" ? "step" : undefined}
+                aria-current={step.isNext ? "step" : undefined}
                 className="flex items-center gap-3 py-3"
               >
                 <span
@@ -148,22 +153,14 @@ async function Home() {
                 <span
                   className={cn(
                     "flex-1",
-                    step.state !== "next" && "text-muted-foreground",
+                    !step.isNext && "text-muted-foreground",
                     step.done && "line-through",
                   )}
                 >
                   {t(`setup.steps.${step.key}`)}
                   <span className="sr-only">
                     {" "}
-                    (
-                    {t(
-                      step.done
-                        ? "setup.done"
-                        : step.state === "next"
-                          ? "setup.next"
-                          : "setup.todo",
-                    )}
-                    )
+                    ({t(step.done ? "setup.done" : step.isNext ? "setup.next" : "setup.todo")})
                   </span>
                 </span>
                 {step.done ? null : step.waitsFor ? (
@@ -174,7 +171,7 @@ async function Home() {
                   <Link
                     href={step.href}
                     className={
-                      step.state === "next"
+                      step.isNext
                         ? buttonVariants()
                         : "inline-flex min-h-11 items-center text-end text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
                     }
