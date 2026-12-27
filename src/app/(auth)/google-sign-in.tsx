@@ -7,6 +7,7 @@ import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 
 /**
  * "Continue with Google". Google sends the person back to LinkTrack; a
@@ -29,6 +30,8 @@ export function GoogleSignIn() {
       callbackURL: "/dashboard",
       newUserCallbackURL: "/dashboard",
       errorCallbackURL: "/sign-in",
+      // Kept by LinkTrack, not sent to Google: a new account starts in this zone.
+      additionalData: { timeZone: deviceTimeZone() },
     });
     // On success the browser is already on its way to Google.
     if (error) {

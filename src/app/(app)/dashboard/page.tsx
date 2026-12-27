@@ -22,6 +22,7 @@ import {
   type ReleaseDayReminder,
 } from "@/server/repositories/home";
 import { getSampleDataStatus } from "@/server/repositories/sample-data";
+import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import { getHomeSquares } from "@/server/services/home-squares";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { SampleBadge } from "../sample-data/sample-badge";
@@ -42,18 +43,29 @@ async function Home() {
   // Release day reminders depend on today's date in the artist's zone.
   await io();
   const now = new Date();
-  const [summary, profile, pictureId, activity, sampleData, marks, t, format, releaseDay] =
-    await Promise.all([
-      getHomeSummary(membership.workspaceId),
-      getArtistProfile(membership.workspaceId),
-      getArtistPictureId(membership.workspaceId),
-      listLatestActivity(membership.workspaceId),
-      getSampleDataStatus(membership.workspaceId),
-      marksAreOn(),
-      getTranslations("dashboard"),
-      getFormatter(),
-      listReleaseDayReminders(membership.workspaceId, now),
-    ]);
+  const [
+    summary,
+    profile,
+    pictureId,
+    activity,
+    sampleData,
+    marks,
+    t,
+    format,
+    releaseDay,
+    timeZone,
+  ] = await Promise.all([
+    getHomeSummary(membership.workspaceId),
+    getArtistProfile(membership.workspaceId),
+    getArtistPictureId(membership.workspaceId),
+    listLatestActivity(membership.workspaceId),
+    getSampleDataStatus(membership.workspaceId),
+    marksAreOn(),
+    getTranslations("dashboard"),
+    getFormatter(),
+    listReleaseDayReminders(membership.workspaceId, now),
+    getWorkspaceTimeZone(membership.workspaceId),
+  ]);
   // The artist name from the profile is the one the artist chose to be called.
   const name = profile?.displayName ?? user.name;
 
@@ -280,6 +292,7 @@ async function Home() {
                     {format.dateTime(item.happenedAt, {
                       dateStyle: "medium",
                       timeStyle: "short",
+                      timeZone,
                     })}
                   </time>
                 </Link>

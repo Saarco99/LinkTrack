@@ -317,6 +317,8 @@ export async function holdThanksForRelease(
 export interface ReleaseCandidate {
   workspaceId: string;
   trackId: string;
+  title: string;
+  version: string | null;
   status: TrackStatus;
   releaseDate: string | null;
   releaseDaySetAt: Date | null;
@@ -327,14 +329,21 @@ export interface ReleaseCandidate {
 /**
  * Tracks set ahead whose date may have begun somewhere: every zone is at
  * most 14 hours ahead of UTC, so dates up to tomorrow in UTC are read and
- * the caller decides in each artist's zone.
+ * the caller decides in each artist's zone. With `workspaceId`, only that
+ * artist's.
  */
-export async function listReleaseCandidates(now: Date): Promise<ReleaseCandidate[]> {
+export async function listReleaseCandidates(
+  now: Date,
+  workspaceId?: string,
+  executor: Executor = db(),
+): Promise<ReleaseCandidate[]> {
   const latest = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  return db()
+  return executor
     .select({
       workspaceId: track.workspaceId,
       trackId: track.id,
+      title: track.title,
+      version: track.version,
       status: track.status,
       releaseDate: track.releaseDate,
       releaseDaySetAt: track.releaseDaySetAt,
@@ -351,8 +360,10 @@ export async function listReleaseCandidates(now: Date): Promise<ReleaseCandidate
         isNull(track.archivedAt),
         eq(track.isSample, false),
         lte(track.releaseDate, latest),
+        workspaceId === undefined ? undefined : eq(track.workspaceId, workspaceId),
       ),
-    );
+    )
+    .orderBy(asc(track.releaseDate), asc(track.title));
 }
 
 /**

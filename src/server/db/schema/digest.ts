@@ -36,7 +36,7 @@ export const digestDelivery = pgTable(
     userId: uuid()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The UTC day the digest covers. */
+    /** The day the digest covers in the owner's zone (UTC until 2026-12-27). */
     digestDate: date({ mode: "string" }).notNull(),
     status: digestDeliveryStatus().notNull().default("sending"),
     attempts: integer().notNull().default(1),

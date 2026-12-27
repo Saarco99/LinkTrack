@@ -12,7 +12,7 @@ import {
   workspace,
   workspaceMember,
 } from "@/server/db/schema";
-import type { DailyDigestActivity } from "@/server/domain/daily-digest";
+import { MAX_DAILY_DIGEST_ATTEMPTS, type DailyDigestActivity } from "@/server/domain/daily-digest";
 import { isFirstPlayOfVisit } from "./first-play";
 import { notSampleLink, notSampleReply } from "./sample-data";
 
@@ -21,6 +21,8 @@ export interface DailyDigestRecipient {
   userId: string;
   name: string;
   email: string;
+  /** The workspace's, which decides when the digest goes and what it covers. */
+  timeZone: string;
 }
 
 export async function getDailyDigestPreference(workspaceId: string): Promise<boolean | null> {
@@ -64,6 +66,7 @@ export async function listDailyDigestRecipients(): Promise<DailyDigestRecipient[
       userId: user.id,
       name: user.name,
       email: user.email,
+      timeZone: workspace.timezone,
     })
     .from(workspace)
     .innerJoin(
@@ -78,14 +81,33 @@ export async function listDailyDigestRecipients(): Promise<DailyDigestRecipient[
 export interface DailyDigestKey {
   workspaceId: string;
   userId: string;
-  /** The UTC day the digest covers, as YYYY-MM-DD. */
+  /** The day the digest covers in the owner's zone, as YYYY-MM-DD. */
   date: string;
+}
+
+/** Certainly not delivered, and not tried too often yet. */
+const mayTryAgain = () =>
+  and(eq(digestDelivery.status, "failed"), lt(digestDelivery.attempts, MAX_DAILY_DIGEST_ATTEMPTS));
+
+/** Whether `claimDailyDigest` would work now; only the claim itself is binding. */
+export async function canClaimDailyDigest(key: DailyDigestKey): Promise<boolean> {
+  const [row] = await db()
+    .select({ open: sql<boolean>`${mayTryAgain()}` })
+    .from(digestDelivery)
+    .where(
+      and(
+        eq(digestDelivery.workspaceId, key.workspaceId),
+        eq(digestDelivery.userId, key.userId),
+        eq(digestDelivery.digestDate, key.date),
+      ),
+    );
+  return row?.open ?? true;
 }
 
 /**
  * Claims one digest before it is sent, in a single atomic statement. True
  * when this run may send it: nobody claimed it yet, or the last attempt
- * certainly failed. A digest that is being sent, was sent, or may have
+ * certainly failed and it was not tried too often. A digest that is being sent, was sent, or may have
  * arrived is never claimed again.
  */
 export async function claimDailyDigest(key: DailyDigestKey): Promise<boolean> {
@@ -100,7 +122,7 @@ export async function claimDailyDigest(key: DailyDigestKey): Promise<boolean> {
         failureCode: null,
         claimedAt: sql`now()`,
       },
-      setWhere: eq(digestDelivery.status, "failed"),
+      setWhere: mayTryAgain(),
     })
     .returning({ workspaceId: digestDelivery.workspaceId });
   return claimed.length > 0;
@@ -130,8 +152,8 @@ export async function finishDailyDigest(
 
 /**
  * Counts first-party activity in one workspace for the window [start, end).
- * The digest passes one whole UTC day (midnight to midnight UTC, whatever the
- * workspace's timezone), so the totals match the date the email names.
+ * The digest passes one whole day in the owner's zone, midnight to midnight,
+ * so the totals match the date the email names.
  *
  * - opens: listening links opened that day (the page, or the SoundCloud
  *   link), each link once however often the recipient came back;

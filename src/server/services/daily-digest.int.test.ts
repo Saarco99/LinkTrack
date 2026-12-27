@@ -10,6 +10,7 @@ import {
 } from "@tests/support/mailpit";
 import { db } from "@/server/db/client";
 import { digestDelivery, user, workspace, workspaceMember } from "@/server/db/schema";
+import { MAX_DAILY_DIGEST_ATTEMPTS } from "@/server/domain/daily-digest";
 import type { sendSystemEmail } from "./system-mail";
 
 type SendSystemEmail = typeof sendSystemEmail;
@@ -34,7 +35,7 @@ const caught: string[] = [];
 afterAll(() => deleteMessages(caught));
 
 /** A workspace whose owner opted in. Fictional data only (CLAUDE.md §9). */
-async function optedInOwner() {
+async function optedInOwner(timezone = "UTC") {
   const workspaceId = await createWorkspace();
   const email = `digest-${randomUUID()}@example.com`;
   const [owner] = await db()
@@ -45,7 +46,7 @@ async function optedInOwner() {
   await db().insert(workspaceMember).values({ workspaceId, userId: owner.id, role: "owner" });
   await db()
     .update(workspace)
-    .set({ dailyDigestEnabled: true })
+    .set({ dailyDigestEnabled: true, timezone })
     .where(eq(workspace.id, workspaceId));
   return { workspaceId, userId: owner.id, email };
 }
@@ -73,6 +74,53 @@ describe("sendDailyDigests against Mailpit", () => {
     expect(await delivery(owner.workspaceId, owner.userId)).toEqual({
       status: "sent",
       attempts: 1,
+    });
+  });
+
+  it("waits for 9:00 in the owner's zone and sends once when the zone changes that day", async () => {
+    const owner = await optedInOwner("America/New_York");
+    const refuse = { kind: "not_sent", code: "recipient_refused", retryable: false } as const;
+    // Only this owner: files running at the same time have opted-in owners too.
+    const sent: string[] = [];
+    const send: SendSystemEmail = async (to, email) => {
+      if (to.address !== owner.email) return refuse;
+      sent.push(email.subject);
+      return { kind: "sent" };
+    };
+
+    await sendDailyDigests(new Date("2026-10-14T12:00:00Z"), { send });
+    expect(sent).toEqual([]);
+    await sendDailyDigests(new Date("2026-10-14T13:00:00Z"), { send });
+    expect(sent).toEqual([expect.stringContaining("Oct 13, 2026")]);
+
+    await db()
+      .update(workspace)
+      .set({ timezone: "America/Los_Angeles" })
+      .where(eq(workspace.id, owner.workspaceId));
+    await sendDailyDigests(new Date("2026-10-14T16:00:00Z"), { send });
+    expect(sent).toHaveLength(1);
+    await sendDailyDigests(new Date("2026-10-15T16:00:00Z"), { send });
+    expect(sent).toEqual([expect.anything(), expect.stringContaining("Oct 14, 2026")]);
+  });
+
+  it("stops after a number of failed attempts", async () => {
+    const owner = await optedInOwner();
+    const now = new Date("2026-10-20T09:00:00Z");
+    let attempts = 0;
+    const send: SendSystemEmail = async (to) => {
+      if (to.address !== owner.email) {
+        return { kind: "not_sent", code: "recipient_refused", retryable: false };
+      }
+      attempts += 1;
+      return { kind: "not_sent", code: "timeout", retryable: true };
+    };
+    for (let run = 0; run < MAX_DAILY_DIGEST_ATTEMPTS + 2; run++) {
+      await sendDailyDigests(now, { send });
+    }
+    expect(attempts).toBe(MAX_DAILY_DIGEST_ATTEMPTS);
+    expect(await delivery(owner.workspaceId, owner.userId)).toEqual({
+      status: "failed",
+      attempts: MAX_DAILY_DIGEST_ATTEMPTS,
     });
   });
 
