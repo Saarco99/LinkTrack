@@ -5,6 +5,7 @@ import {
   PAGE_VERSION_NAME_MAX,
   PAGE_VERSION_ROLES,
   pageVersionInputSchema,
+  samePageVersion,
   VERSION_STARTS,
   VERSION_WORD_KEYS,
   versionErrorsOf,
@@ -62,7 +63,7 @@ describe("versionProblem", () => {
 
 describe("the words of a version", () => {
   it("refuse the play question, its buttons and the rating label", () => {
-    for (const key of ["question", "yes", "maybe", "no", "rating"]) {
+    for (const key of ["question", "yes", "maybe", "no", "rating", "feedbackHeading"]) {
       expect(versionWordsSchema.safeParse({ [key]: "Would you like to sign it?" }).success).toBe(
         false,
       );
@@ -94,14 +95,13 @@ describe("the words of a version", () => {
     };
     expect(wordsOfVersion(normal, { opening: "For your label", comment: "Notes" })).toEqual({
       opening: "For your label",
-      // Left empty: as on the normal page. One rating label keeps the average about one question.
+      // The stars and the heading above them are always as on the normal page.
       feedbackHeading: "Tell me more",
       rating: "Stars",
       comment: "Notes",
     });
-    expect(wordsOfVersion(normal, { feedbackHeading: "Does it fit?" }).feedbackHeading).toBe(
-      "Does it fit?",
-    );
+    // Left empty: as on the normal page.
+    expect(wordsOfVersion({ comment: "Notes" }, {})).toEqual({ comment: "Notes" });
     expect(wordsOfVersion({}, {})).toEqual({});
   });
 });
@@ -113,7 +113,15 @@ describe("pageVersionInputSchema", () => {
     expect(
       pageVersionInputSchema.parse({ ...input, name: " Labels ", roles: ["press", "dj", "dj"] }),
     ).toEqual({ name: "Labels", roles: ["dj", "press"], words: {} });
-    for (const name of ["", "  ", "<i>", "a".repeat(PAGE_VERSION_NAME_MAX + 1)]) {
+    for (const name of [
+      "",
+      "  ",
+      "<i>",
+      "\u200b",
+      "\u200d\u2060",
+      "\u3164",
+      "a".repeat(PAGE_VERSION_NAME_MAX + 1),
+    ]) {
       expect(pageVersionInputSchema.safeParse({ ...input, name }).success).toBe(false);
     }
   });
@@ -125,12 +133,30 @@ describe("pageVersionInputSchema", () => {
   });
 });
 
+describe("samePageVersion", () => {
+  const label = { name: "Labels", roles: ["label" as const], words: { comment: "Sign it?" } };
+
+  it("sees another name, role or word, and no difference in an empty box", () => {
+    expect(samePageVersion(label, { ...label, words: { comment: "Sign it?", opening: "" } })).toBe(
+      true,
+    );
+    expect(samePageVersion(label, { ...label, name: "A&R" })).toBe(false);
+    expect(samePageVersion(label, { ...label, roles: ["label", "press"] })).toBe(false);
+    expect(samePageVersion(label, { ...label, words: {} })).toBe(false);
+  });
+});
+
 describe("versionErrorsOf", () => {
   it("names each box that does not pass", () => {
     expect(versionErrorsOf({ name: "DJs", words: { comment: "Where?" } })).toEqual({});
     expect(
       versionErrorsOf({ name: " ", words: { opening: "a".repeat(161), comment: "<b>" } }),
     ).toEqual({ name: "required", opening: "tooLong", comment: "invalidCharacters" });
+  });
+
+  it("does not mind what else the editor keeps with a page", () => {
+    const draft = { name: "DJs", words: {}, roles: ["dj"], base: null };
+    expect(versionErrorsOf(draft)).toEqual({});
   });
 });
 

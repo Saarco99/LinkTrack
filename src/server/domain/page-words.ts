@@ -36,12 +36,22 @@ export const pageWordLimits: Record<PageWordKey, number> = {
   comment: 40,
 };
 
-// Plain words on one line: no markup, no line breaks, no control characters.
-const PLAIN = /^[^<>\p{Cc}]*$/u;
+// Plain words on one line: no markup, no line breaks, no control characters,
+// and nothing that turns the direction of the text around it. Joiners stay:
+// emoji and several scripts are written with them.
+const PLAIN = /^[^<>\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]*$/u;
+
+// Text with something to see: an empty-looking button or name helps nobody.
+const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/u;
 
 /** One text of the artist that is shown on a page of LinkTrack. */
 export const plainWord = (max: number) =>
-  z.string().trim().max(max, { message: "tooLong" }).regex(PLAIN, { message: "invalidCharacters" });
+  z
+    .string()
+    .trim()
+    .max(max, { message: "tooLong" })
+    .regex(PLAIN, { message: "invalidCharacters" })
+    .refine((text) => text === "" || VISIBLE.test(text), { message: "invalidCharacters" });
 
 const wordSchema = (max: number) => plainWord(max).optional();
 
@@ -57,6 +67,25 @@ export const pageWordsSchema = z
       Object.entries(words).filter(([, text]) => text !== undefined && text !== ""),
     ),
   );
+
+/**
+ * The words that pass the rules, one by one: for the preview while somebody
+ * is typing, and for stored words, where one that no longer passes must not
+ * take the others with it.
+ */
+export function passingWords<Key extends string>(
+  schema: z.ZodType<Partial<Record<Key, string>>>,
+  keys: readonly Key[],
+  raw: unknown,
+): Partial<Record<Key, string>> {
+  if (typeof raw !== "object" || raw === null) return {};
+  const words: Partial<Record<Key, string>> = {};
+  for (const key of keys) {
+    const parsed = schema.safeParse({ [key]: (raw as Record<string, unknown>)[key] });
+    if (parsed.success) Object.assign(words, parsed.data);
+  }
+  return words;
+}
 
 /** The editor sends the words as one JSON field; left out, the saved words stay as they are. */
 export const pageWordsInputSchema = z

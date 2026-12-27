@@ -9,20 +9,22 @@ import { savePageVersion, type SavePageVersionResult } from "@/server/services/p
 
 export type SaveVersionAnswer = SavePageVersionResult | { ok: false; error: "invalid" };
 
+const replacesSchema = z.strictObject({ id: z.uuid(), known: pageVersionInputSchema }).nullable();
+
 /**
- * Adds a page version (`id` null) or saves one. The plan, the limit and the
- * roles are checked on the server: the page lets everybody try a version,
- * whatever their plan.
+ * Adds a page version (`replaces` null) or saves one the editor loaded. The
+ * plan, the limit, the roles and whether it changed since are checked on the
+ * server: the page lets everybody try a version, whatever their plan.
  */
 export async function savePageVersionAction(
-  id: string | null,
+  replaces: { id: string; known: unknown } | null,
   input: unknown,
 ): Promise<SaveVersionAnswer> {
   const { membership } = await requireMember();
-  const versionId = z.uuid().nullable().safeParse(id);
+  const old = replacesSchema.safeParse(replaces);
   const version = pageVersionInputSchema.safeParse(input);
-  if (!versionId.success || !version.success) return { ok: false, error: "invalid" };
-  const result = await savePageVersion(membership.workspaceId, versionId.data, version.data);
+  if (!old.success || !version.success) return { ok: false, error: "invalid" };
+  const result = await savePageVersion(membership.workspaceId, old.data, version.data);
   // Also after a refusal about the other versions: they changed in another window.
   if (result.ok || result.error !== "plan_needed") refresh();
   return result;

@@ -11,18 +11,21 @@ import {
 } from "@/server/db/schema";
 import type { ContactRole } from "@/server/domain/contacts/contact-options";
 import {
+  samePageVersion,
+  VERSION_WORD_KEYS,
   versionProblem,
   versionWordsSchema,
   type PageVersion,
   type PageVersionInput,
   type PageVersionProblem,
 } from "@/server/domain/page-versions";
+import { passingWords } from "@/server/domain/page-words";
 import type { Executor } from "./messages";
 
 /**
  * The artist's page versions in their order, whether or not the plan shows
  * them now. Like the words of the normal page they are checked once more on
- * the way out; words that no longer pass count as none.
+ * the way out; a word that no longer passes counts as not written.
  */
 export async function listPageVersions(
   workspaceId: string,
@@ -38,20 +41,29 @@ export async function listPageVersions(
     .from(pageVersion)
     .where(eq(pageVersion.workspaceId, workspaceId))
     .orderBy(asc(pageVersion.position), asc(pageVersion.id));
-  return rows.map((row) => {
-    const words = versionWordsSchema.safeParse(row.words);
-    return { ...row, words: words.success ? words.data : {} };
-  });
+  return rows.map((row) => ({
+    ...row,
+    words: passingWords(versionWordsSchema, VERSION_WORD_KEYS, row.words),
+  }));
 }
 
 export type StorePageVersionResult =
-  { ok: true; id: string } | { ok: false; error: PageVersionProblem | "not_found" };
+  | { ok: true; id: string }
+  | { ok: false; error: PageVersionProblem | "not_found" }
+  /** Somebody saved it since the editor loaded it; `saved` is what it says now. */
+  | { ok: false; error: "changed_elsewhere"; saved: PageVersion };
 
-/** Adds a version (`id` null) or replaces one. */
+/** Which version a save replaces, and what the editor knew it to say. */
+export interface KnownPageVersion {
+  id: string;
+  known: PageVersionInput;
+}
+
+/** Adds a version (`replaces` null) or replaces one the editor has seen as it is now. */
 export async function storePageVersion(
   workspaceId: string,
-  id: string | null,
-  { name, roles, words }: PageVersionInput,
+  replaces: KnownPageVersion | null,
+  input: PageVersionInput,
 ): Promise<StorePageVersionResult> {
   return db().transaction(async (tx) => {
     // Locking the workspace makes two saves at once take turns, so a role
@@ -62,7 +74,18 @@ export async function storePageVersion(
       .where(eq(workspace.id, workspaceId))
       .for("update");
     if (!owner) return { ok: false, error: "not_found" };
+    const { name, roles, words } = input;
+    const id = replaces?.id ?? null;
     const versions = await listPageVersions(workspaceId, tx);
+    if (replaces) {
+      const saved = versions.find((version) => version.id === replaces.id);
+      if (!saved) return { ok: false, error: "not_found" };
+      // Already what is being saved: a second press after a lost answer.
+      if (samePageVersion(saved, input)) return { ok: true, id: saved.id };
+      if (!samePageVersion(saved, replaces.known)) {
+        return { ok: false, error: "changed_elsewhere", saved };
+      }
+    }
     const problem = versionProblem(versions, id, roles);
     if (problem) return { ok: false, error: problem };
     if (id !== null) {

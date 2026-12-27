@@ -232,6 +232,81 @@ test("a DJ and a label in one campaign get different words; both are asked “Wi
   await recipient.close();
 });
 
+test("words from two windows: neither the newer words nor what was typed is lost", async ({
+  page,
+}) => {
+  const { workspaceId } = await newArtist(page);
+  await givePro(workspaceId);
+  await query(
+    `insert into page_version (workspace_id, name, roles, words, position)
+     values ($1, 'DJs', '{dj}', '{"opening": "First line"}', 1)`,
+    [workspaceId],
+  );
+  const openingLine = async () =>
+    (
+      await query<{ opening: string }>(
+        `select words->>'opening' as opening from page_version
+         where workspace_id = $1 order by position`,
+        [workspaceId],
+      )
+    ).map((row) => row.opening);
+  const otherWindow = (opening: string) =>
+    query(
+      `update page_version set words = jsonb_build_object('opening', $2::text)
+       where workspace_id = $1`,
+      [workspaceId, opening],
+    );
+  await page.goto("/settings/look/versions");
+  const opening = page.getByLabel("Opening line");
+  const saveButton = page.getByRole("button", { name: "Save this page" });
+  const stale = page.getByText(/This page version was changed somewhere else/);
+  await expect(opening).toHaveValue("First line");
+
+  // Changed in another window: nothing is replaced, and the typed text stays.
+  await opening.fill("My line");
+  await otherWindow("Newer line");
+  await saveButton.click();
+  await expect(stale).toBeVisible();
+  await expect(opening).toHaveValue("My line");
+  expect(await openingLine()).toEqual(["Newer line"]);
+  await page.getByRole("button", { name: "Use the saved one" }).click();
+  await expect(opening).toHaveValue("Newer line");
+  await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+
+  // Changed again, and now the typed one is wanted: a second press replaces it.
+  await opening.fill("My line");
+  await otherWindow("Newest line");
+  await saveButton.click();
+  await expect(stale).toBeVisible();
+  await save(page);
+  expect(await openingLine()).toEqual(["My line"]);
+
+  // Deleted in another window, with a new one not saved yet: both texts stay.
+  await page.getByRole("button", { name: "For labels" }).click();
+  await opening.fill("New label line");
+  await page.getByRole("radio", { name: /DJs/ }).check({ force: true });
+  await opening.fill("Kept DJ line");
+  await query(`delete from page_version where workspace_id = $1`, [workspaceId]);
+  await saveButton.click();
+  await expect(page.getByText(/This page version was deleted in another window/)).toBeVisible();
+  await expect(opening).toHaveValue("Kept DJ line");
+  await page.getByRole("radio", { name: /Labels/ }).check({ force: true });
+  await expect(opening).toHaveValue("New label line");
+  await page.getByRole("radio", { name: /DJs/ }).check({ force: true });
+  await save(page);
+  await page.getByRole("radio", { name: /Labels/ }).check({ force: true });
+  await expect(opening).toHaveValue("New label line");
+  await save(page);
+  expect(await openingLine()).toEqual(["Kept DJ line", "New label line"]);
+
+  // On a phone the preview is below the form; a button goes there, also from the keyboard.
+  await page.setViewportSize(PHONE);
+  await page.getByRole("button", { name: "See the page" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Preview", exact: true })).toBeFocused();
+  await expect(previewOf(page).getByText("New label line")).toBeInViewport();
+});
+
 test("on Basic page versions can be tried, the server refuses to save them, and nobody sees one", async ({
   page,
   browser,

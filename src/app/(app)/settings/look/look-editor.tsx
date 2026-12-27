@@ -33,6 +33,7 @@ import {
   isEmptyPageWords,
   PAGE_WORD_KEYS,
   pageWordsSchema,
+  passingWords,
   wordErrorsOf,
   type PageWordError,
   type PageWordKey,
@@ -55,17 +56,6 @@ const KEEP: LogoDraft = { change: "keep" };
 
 const draftOf = (words: PageWords): DraftWords =>
   Object.fromEntries(PAGE_WORD_KEYS.map((key) => [key, words[key] ?? ""])) as DraftWords;
-
-/** What the preview can show of words still being typed: the ones that pass. */
-function previewWords(draft: DraftWords): PageWords {
-  return Object.fromEntries(
-    PAGE_WORD_KEYS.flatMap((key) => {
-      const parsed = pageWordsSchema.safeParse({ [key]: draft[key] });
-      const word = parsed.success ? parsed.data[key] : undefined;
-      return word ? [[key, word]] : [];
-    }),
-  );
-}
 
 export function LookEditor({
   saved,
@@ -251,7 +241,8 @@ export function LookEditor({
               font,
               backdrop,
               pictureSrc,
-              words: previewWords(words),
+              // Of words still being typed, the ones that pass.
+              words: passingWords(pageWordsSchema, PAGE_WORD_KEYS, words),
             }}
           />
         </section>

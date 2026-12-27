@@ -30,14 +30,10 @@ export type PageVersionRole = (typeof PAGE_VERSION_ROLES)[number];
  * The words a version may change. Left out on purpose, so the numbers stay
  * honest: the "Will you play it?" question and its buttons, because only that
  * question may count as "will play", and the rating label, because an average
- * must not mix two questions.
+ * must not mix two questions. The heading above the stars belongs to that
+ * question: under "Does it fit your label?" the same stars mean another thing.
  */
-export const VERSION_WORD_KEYS = [
-  "opening",
-  "feedbackHeading",
-  "preferredVersion",
-  "comment",
-] as const;
+export const VERSION_WORD_KEYS = ["opening", "preferredVersion", "comment"] as const;
 export type VersionWordKey = (typeof VERSION_WORD_KEYS)[number];
 
 /** Only what the artist wrote; anything missing is as on the normal page. */
@@ -46,7 +42,6 @@ export type VersionWords = Partial<Record<VersionWordKey, string>>;
 export const versionWordLimits: Record<VersionWordKey, number> = {
   /** A line under the greeting, which only versions have. */
   opening: 160,
-  feedbackHeading: pageWordLimits.feedbackHeading,
   preferredVersion: pageWordLimits.preferredVersion,
   /** Longer than on the normal page: this is where a label is asked what it thinks. */
   comment: 80,
@@ -79,6 +74,12 @@ export const pageVersionInputSchema = z.strictObject({
 });
 export type PageVersionInput = z.output<typeof pageVersionInputSchema>;
 
+/** Whether two versions say the same to the same people. */
+export const samePageVersion = (one: PageVersionInput, other: PageVersionInput): boolean =>
+  one.name === other.name &&
+  PAGE_VERSION_ROLES.every((role) => one.roles.includes(role) === other.roles.includes(role)) &&
+  VERSION_WORD_KEYS.every((key) => (one.words[key] ?? "") === (other.words[key] ?? ""));
+
 export interface PageVersion extends PageVersionInput {
   id: string;
 }
@@ -87,11 +88,14 @@ export type PageVersionField = "name" | VersionWordKey;
 export type PageVersionFieldError = PageWordError | "required";
 
 /** The same rules the server uses, as field → error, for the editor. */
-export function versionErrorsOf(input: {
+export function versionErrorsOf({
+  name,
+  words,
+}: {
   name: string;
   words: VersionWords;
 }): Partial<Record<PageVersionField, PageVersionFieldError>> {
-  const parsed = pageVersionInputSchema.safeParse({ ...input, roles: [] });
+  const parsed = pageVersionInputSchema.safeParse({ name, words, roles: [] });
   if (parsed.success) return {};
   const errors: Partial<Record<PageVersionField, PageVersionFieldError>> = {};
   for (const { path, message } of parsed.error.issues) {
@@ -125,9 +129,10 @@ export function versionProblem(
 
 /**
  * The words on a version's page. What the artist left empty is as on their
- * normal page. The play question and its buttons are always LinkTrack's own,
- * also when they are renamed on the normal page: on a version, every answer
- * that counts as "will play" was given to "Will you play it?".
+ * normal page, and so is everything about the stars. The play question and its
+ * buttons are always LinkTrack's own, also when they are renamed on the normal
+ * page: on a version, every answer that counts as "will play" was given to
+ * "Will you play it?".
  */
 export function wordsOfVersion(normal: PageWords, version: VersionWords): ShownPageWords {
   const { feedbackHeading, rating, preferredVersion, comment } = normal;

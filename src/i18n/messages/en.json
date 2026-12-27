@@ -378,7 +378,8 @@
           "Press Add a logo. A PNG with a see-through background works best.",
           "Press Save my look. All your listening pages change at once, also the links you already sent.",
           "To undo it, hold Back to the LinkTrack look.",
-          "To show DJs, labels, producers or press their own words, press Page versions and pick a ready-made start. The role on a contact decides which page they get, and everyone else gets your normal page. “Will you play it?” is the same on every page version, so your results stay right.",
+          "To show DJs, labels, producers or press their own words, press Page versions. There is a ready-made start for DJs, labels and producers, or start empty. The role on a contact decides which page they get, and everyone else gets your normal page. Releases and your catalog always show the normal page.",
+          "“Will you play it?” and the stars are the same on every page version. To ask something else, such as “Would you like to sign it?”, change the comment label.",
           "Try any look and any page version here. Your listeners see them on Pro and Max."
         ]
       },
@@ -2298,7 +2299,6 @@
           "button": "For DJs",
           "name": "DJs",
           "opening": "Thanks for listening. I would love to know if this works in your sets.",
-          "feedbackHeading": "What do you think?",
           "preferredVersion": "Which version do you prefer?",
           "comment": "Where would you play it?"
         },
@@ -2306,7 +2306,6 @@
           "button": "For labels",
           "name": "Labels",
           "opening": "Thanks for listening. I would love to know if this fits your label.",
-          "feedbackHeading": "Does it fit your label?",
           "preferredVersion": "Which version would you release?",
           "comment": "Would you like to sign it? What would you change?"
         },
@@ -2314,7 +2313,6 @@
           "button": "For producers",
           "name": "Producers",
           "opening": "Thanks for listening. I would love to hear what you think of the production.",
-          "feedbackHeading": "From one producer to another",
           "preferredVersion": "Which version works best?",
           "comment": "How is the mix? Would you like to remix it?"
         }
@@ -2336,13 +2334,12 @@
         "openingHint": "Under the greeting. Leave it empty to show no line.",
         "fields": {
           "opening": "Opening line",
-          "feedbackHeading": "The feedback heading",
           "preferredVersion": "The preferred version label",
           "comment": "The comment label"
         },
         "fixed": {
-          "heading": "“Will you play it?” stays the same",
-          "body": "Every page version asks it in these words, with the usual three buttons, so your results only count real answers to that question. The rating label is the one on your normal page. To ask something else, use the comment label: people answer in their own words."
+          "heading": "“Will you play it?” and the stars stay the same",
+          "body": "Every page version asks it in these words, with the usual three buttons, so a “yes” from a page version always means they will play it. The stars and the heading above them are as on your normal page, so your average is about one question. To ask something else, use the comment label: people answer in their own words."
         }
       },
       "normal": {
@@ -2358,8 +2355,8 @@
       "deleted": "The page version is deleted. These people get your normal page again.",
       "delete": {
         "button": "Delete this page version",
-        "hint": "Hold the button to delete it. These people then get your normal page again.",
-        "confirm": "Delete this page version? These people then get your normal page again."
+        "hint": "Hold the button to delete it.{seen, select, true { These people then get your normal page again.} other {}}",
+        "confirm": "Delete this page version?{seen, select, true { These people then get your normal page again.} other {}}"
       },
       "onlyPreview": "What you change here is only a preview.",
       "errors": {
@@ -2371,8 +2368,13 @@
         "too_many": "You already have the most page versions you can have. Nothing was saved.",
         "not_found": "This page version was deleted in another window. Press Save this page to add it again.",
         "plan_needed": "Your plan does not include page versions. Nothing was saved.",
-        "failed": "It was not saved. Please try again."
-      }
+        "failed": "It was not saved. Please try again.",
+        "changed_elsewhere": "This page version was changed somewhere else, so yours is not saved yet. Press Save this page to replace it with yours, or use the saved one.",
+        "notDeleted": "It was not deleted. Please try again."
+      },
+      "deletedForNobody": "The page version is deleted.",
+      "seePage": "See the page",
+      "useSaved": "Use the saved one"
     }
   },
   "appearance": {
@@ -5351,7 +5353,7 @@
   "personalCopy": {
     "tryItOut": "Try any look here. On your own server, your listeners see the LinkTrack look. Your own look is available on linktrack.app.",
     "catalogTryItOut": "Set up your catalog and see the preview here. Saving it is available on linktrack.app.",
-    "versionsTryItOut": "Try page versions here. On your own server, everyone sees the usual page. Page versions are available on linktrack.app.",
+    "versionsTryItOut": "Try page versions here. On your own server, everyone sees your normal page. Page versions are available on linktrack.app.",
     "title": "Available on linktrack.app",
     "body": "LinkTrack on your own server has everything in Basic. This extra is available on linktrack.app.",
     "link": "Go to linktrack.app",

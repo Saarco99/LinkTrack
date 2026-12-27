@@ -8,16 +8,17 @@ import {
   listPageVersions,
   roleOfTrackLink,
   storePageVersion,
+  type KnownPageVersion,
   type StorePageVersionResult,
 } from "@/server/repositories/page-versions";
 import { hasBenefit } from "./plans";
 
 export type SavePageVersionResult = StorePageVersionResult | { ok: false; error: "plan_needed" };
 
-/** Adds a version (`id` null) or saves one, for a plan that includes them. */
+/** Adds a version (`replaces` null) or saves one, for a plan that includes them. */
 export async function savePageVersion(
   workspaceId: string,
-  id: string | null,
+  replaces: KnownPageVersion | null,
   input: PageVersionInput,
   now?: Date,
   plansOn?: boolean,
@@ -25,7 +26,7 @@ export async function savePageVersion(
   if (!(await hasBenefit(workspaceId, "pageVersions", now, plansOn))) {
     return { ok: false, error: "plan_needed" };
   }
-  return storePageVersion(workspaceId, id, input);
+  return storePageVersion(workspaceId, replaces, input);
 }
 
 /**

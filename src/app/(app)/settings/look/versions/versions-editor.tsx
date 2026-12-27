@@ -15,6 +15,7 @@ import {
   MAX_PAGE_VERSIONS,
   PAGE_VERSION_NAME_MAX,
   PAGE_VERSION_ROLES,
+  samePageVersion,
   VERSION_STARTS,
   VERSION_WORD_KEYS,
   versionErrorsOf,
@@ -28,9 +29,8 @@ import {
   type PageVersionRole,
   type VersionStartId,
   type VersionWordKey,
-  type VersionWords,
 } from "@/server/domain/page-versions";
-import type { PageWords } from "@/server/domain/page-words";
+import { passingWords, type PageWords } from "@/server/domain/page-words";
 import { LookPreview } from "../look-preview";
 import { useDefaultWords } from "../words-editor";
 import { deletePageVersionAction, savePageVersionAction, type SaveVersionAnswer } from "./actions";
@@ -40,40 +40,38 @@ interface Draft {
   name: string;
   roles: readonly PageVersionRole[];
   words: Record<VersionWordKey, string>;
+  /** The saved version this began from; null for a new one. */
+  base: PageVersion | null;
 }
 
 const NORMAL = "normal";
 const NEW = "new";
 
-type SaveError = Exclude<SaveVersionAnswer, { ok: true }>["error"] | "check" | "failed";
-type Notice = "saved" | "savedForNobody" | "deleted" | "deleteHint";
+type SaveError =
+  Exclude<SaveVersionAnswer, { ok: true }>["error"] | "check" | "failed" | "notDeleted";
+type Notice = "saved" | "savedForNobody" | "deleted" | "deletedForNobody" | "deleteHint";
 
 const NO_WORDS: Draft["words"] = {
   opening: "",
-  feedbackHeading: "",
   preferredVersion: "",
   comment: "",
 };
-const draftOf = ({ name, roles, words }: PageVersion): Draft => ({
+const draftOf = (saved: PageVersion): Draft => ({
+  name: saved.name,
+  roles: saved.roles,
+  words: { ...NO_WORDS, ...saved.words },
+  base: saved,
+});
+const inputOf = ({ name, roles, words }: Draft | PageVersion) => ({
   name,
-  roles,
-  words: { ...NO_WORDS, ...words },
+  roles: [...roles],
+  words,
 });
 
-const sameDraft = (one: Draft, other: Draft): boolean =>
-  one.name === other.name &&
-  PAGE_VERSION_ROLES.every((role) => one.roles.includes(role) === other.roles.includes(role)) &&
-  VERSION_WORD_KEYS.every((key) => one.words[key] === other.words[key]);
-
-/** What the preview can show of words still being typed: the ones that pass. */
-function previewWords(draft: Draft): VersionWords {
-  return Object.assign(
-    {},
-    ...VERSION_WORD_KEYS.map((key) => {
-      const parsed = versionWordsSchema.safeParse({ [key]: draft.words[key] });
-      return parsed.success ? parsed.data : {};
-    }),
-  ) as VersionWords;
+/** To a part of the page with a press, for the eye and for the keyboard. */
+function goTo(target: HTMLElement | null) {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "start" });
 }
 
 export function VersionsEditor({
@@ -94,6 +92,7 @@ export function VersionsEditor({
   const t = useTranslations("look.versions");
   const tRoles = useTranslations("contacts.roles");
   const choices = useRef<HTMLFieldSetElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<string>(versions[0]?.id ?? NORMAL);
   // Kept per page, so looking at another page loses nothing.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -114,6 +113,8 @@ export function VersionsEditor({
   const current = draft ? selected : NORMAL;
   const hasNew = drafts[NEW] !== undefined;
   const others = versions.filter(({ id }) => id !== selected);
+  // New ones, and versions deleted in another window while they were being changed.
+  const unsaved = Object.entries(drafts).filter(([key]) => !versions.some(({ id }) => id === key));
 
   const setDraft = (key: string, next: Draft | null) =>
     setDrafts((all) => {
@@ -142,7 +143,8 @@ export function VersionsEditor({
   // The form that had the focus is gone after a page is deleted or not added.
   const backToChoices = () =>
     choices.current?.querySelector<HTMLInputElement>(`input[value=${NORMAL}]`)?.focus();
-  const deleted = result.status === "deleted";
+  const deleted =
+    result.status === "deleted" || result.status === "deletedForNobody" ? result.status : null;
   useEffect(() => {
     if (deleted) backToChoices();
   }, [deleted]);
@@ -158,19 +160,17 @@ export function VersionsEditor({
     setResult({ status: "idle" });
     const key = selected;
     startSaving(async () => {
-      const answer = await savePageVersionAction(key === NEW ? null : key, {
-        name: draft.name,
-        roles: draft.roles,
-        words: draft.words,
-      }).catch(() => ({ ok: false as const, error: "failed" as const }));
+      const answer = await savePageVersionAction(
+        saved && draft.base ? { id: key, known: inputOf(draft.base) } : null,
+        inputOf(draft),
+      ).catch(() => ({ ok: false as const, error: "failed" as const }));
       startSaving(() => {
         if (!answer.ok) {
-          if (answer.error === "not_found") {
-            // Deleted in another window: what was typed becomes a new version.
-            setDraft(key, null);
-            setDraft(NEW, draft);
-            setSelected(NEW);
-          }
+          // What was typed stays. The next press adds it again, or replaces what is shown now.
+          setDraft(
+            key,
+            answer.error === "changed_elsewhere" ? { ...draft, base: answer.saved } : draft,
+          );
           setResult({ status: "error", error: answer.error });
           return;
         }
@@ -182,6 +182,7 @@ export function VersionsEditor({
   };
   const remove = () => {
     const key = selected;
+    const forNobody = saved?.roles.length === 0;
     startDeleting(async () => {
       const done = await deletePageVersionAction(key).then(
         () => true,
@@ -189,18 +190,19 @@ export function VersionsEditor({
       );
       startDeleting(() => {
         if (!done) {
-          setResult({ status: "error", error: "failed" });
+          setResult({ status: "error", error: "notDeleted" });
           return;
         }
         setDraft(key, null);
         setSelected(NORMAL);
-        setResult({ status: "deleted" });
+        setResult({ status: forNobody ? "deletedForNobody" : "deleted" });
       });
     });
   };
 
   const forWhom = (roles: readonly PageVersionRole[]) =>
     roles.length > 0 ? roles.map((role) => tRoles(role)).join(", ") : t("choices.nobody");
+  const deleteHint = t("delete.hint", { seen: String((saved?.roles.length ?? 0) > 0) });
   const style = look?.style ?? DEFAULT_STYLE;
 
   return (
@@ -223,22 +225,25 @@ export function VersionsEditor({
                 value={version.id}
                 name={version.name}
                 detail={forWhom(version.roles)}
-                note={own && !sameDraft(own, draftOf(version)) ? t("choices.changed") : undefined}
+                note={
+                  own && !samePageVersion(inputOf(own), version) ? t("choices.changed") : undefined
+                }
                 checked={current === version.id}
                 onChoose={choose}
               />
             );
           })}
-          {drafts[NEW] ? (
+          {unsaved.map(([key, own]) => (
             <PageChoice
-              value={NEW}
-              name={drafts[NEW].name.trim() || t("choices.new")}
-              detail={forWhom(drafts[NEW].roles)}
+              key={key}
+              value={key}
+              name={own.name.trim() || t("choices.new")}
+              detail={forWhom(own.roles)}
               note={t("choices.notSaved")}
-              checked={current === NEW}
+              checked={current === key}
               onChoose={choose}
             />
-          ) : null}
+          ))}
         </div>
         {hasNew ? null : versions.length >= MAX_PAGE_VERSIONS ? (
           <p className="text-sm text-muted-foreground">
@@ -248,7 +253,7 @@ export function VersionsEditor({
           <VersionStarts versions={versions} onStart={start} />
         )}
         <p role="status" className="text-sm text-success empty:hidden">
-          {result.status === "deleted" ? t("deleted") : null}
+          {deleted ? t(deleted) : null}
         </p>
       </fieldset>
 
@@ -292,6 +297,15 @@ export function VersionsEditor({
               disabled={busy}
               onChange={(words) => change({ words })}
             />
+            {/* On a phone the preview is below the form, out of sight. */}
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start lg:hidden"
+              onClick={() => goTo(previewHeading.current)}
+            >
+              {t("seePage")}
+            </Button>
             <div className="flex flex-col gap-4 border-t border-border pt-6">
               <div className="flex flex-wrap items-center gap-3">
                 {/* Without the plan nothing can be saved, so no button says it can. */}
@@ -305,8 +319,8 @@ export function VersionsEditor({
                     variant="ghost"
                     pending={deleting}
                     disabled={busy}
-                    hint={t("delete.hint")}
-                    question={t("delete.confirm")}
+                    hint={deleteHint}
+                    question={t("delete.confirm", { seen: String(saved.roles.length > 0) })}
                     onShortPress={() => setResult({ status: "deleteHint" })}
                     onHold={remove}
                   >
@@ -319,7 +333,7 @@ export function VersionsEditor({
                     disabled={busy}
                     onClick={() => {
                       choose(NORMAL);
-                      setDraft(NEW, null);
+                      setDraft(selected, null);
                       backToChoices();
                     }}
                   >
@@ -331,14 +345,31 @@ export function VersionsEditor({
                 {result.status === "saved" || result.status === "savedForNobody" ? (
                   <span className="text-success">{t(result.status)}</span>
                 ) : result.status === "deleteHint" ? (
-                  t("delete.hint")
+                  deleteHint
                 ) : null}
               </p>
-              {result.status === "error" ? (
+              {result.status !== "error" ? null : result.error === "changed_elsewhere" ? (
+                <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                  <p className="text-signal">{t("errors.changed_elsewhere")}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      settle();
+                      setDraft(selected, null);
+                      // The button goes away with the text.
+                      form.current?.querySelector<HTMLElement>("input")?.focus();
+                    }}
+                  >
+                    {t("useSaved")}
+                  </Button>
+                </div>
+              ) : (
                 <p role="alert" className="text-sm text-destructive">
                   {t(`errors.${result.error === "invalid" ? "check" : result.error}`)}
                 </p>
-              ) : null}
+              )}
               {included ? null : (
                 <p className="text-sm text-muted-foreground">{t("onlyPreview")}</p>
               )}
@@ -362,7 +393,12 @@ export function VersionsEditor({
           aria-labelledby="version-preview"
           className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-8"
         >
-          <h2 id="version-preview" className="font-pixel text-xl">
+          <h2
+            ref={previewHeading}
+            id="version-preview"
+            tabIndex={-1}
+            className="scroll-mt-20 font-pixel text-xl outline-none"
+          >
             {t("preview")}
           </h2>
           <LookPreview
@@ -376,7 +412,13 @@ export function VersionsEditor({
                 style.backdrop.kind === "picture"
                   ? artistBackdropPath(style.backdrop.picture.id)
                   : null,
-              words: draft ? wordsOfVersion(normalWords, previewWords(draft)) : normalWords,
+              // Of words still being typed, the ones that pass.
+              words: draft
+                ? wordsOfVersion(
+                    normalWords,
+                    passingWords(versionWordsSchema, VERSION_WORD_KEYS, draft.words),
+                  )
+                : normalWords,
             }}
           />
         </section>
@@ -440,7 +482,6 @@ function VersionStarts({
   const t = useTranslations("look.versions.starts");
   const wordsOf = (id: VersionStartId): Draft["words"] => ({
     opening: t(`${id}.opening`),
-    feedbackHeading: t(`${id}.feedbackHeading`),
     preferredVersion: t(`${id}.preferredVersion`),
     comment: t(`${id}.comment`),
   });
@@ -456,7 +497,9 @@ function VersionStarts({
               key={id}
               type="button"
               variant="outline"
-              onClick={() => onStart({ name: t(`${id}.name`), roles: [role], words: wordsOf(id) })}
+              onClick={() =>
+                onStart({ name: t(`${id}.name`), roles: [role], words: wordsOf(id), base: null })
+              }
             >
               {t(`${id}.button`)}
             </Button>
@@ -465,7 +508,7 @@ function VersionStarts({
         <Button
           type="button"
           variant="ghost"
-          onClick={() => onStart({ name: "", roles: [], words: NO_WORDS })}
+          onClick={() => onStart({ name: "", roles: [], words: NO_WORDS, base: null })}
         >
           {t("empty")}
         </Button>
@@ -589,7 +632,6 @@ function VersionWordFields({
             onChange({ ...words, opening: event.currentTarget.value.replace(/\s*\n\s*/g, " ") })
           }
         />
-        {usual("feedbackHeading")}
         {usual("preferredVersion")}
         {usual("comment")}
       </div>

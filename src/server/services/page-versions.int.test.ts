@@ -8,17 +8,19 @@ import {
 } from "@tests/integration/listening-fixtures";
 import { db } from "@/server/db/client";
 import { PG_CHECK_VIOLATION } from "@/server/db/errors";
-import { contact, feedback, pageVersion } from "@/server/db/schema";
+import { contact, feedback, message, pageVersion } from "@/server/db/schema";
 import type { ContactRole } from "@/server/domain/contacts/contact-options";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback";
 import { MAX_PAGE_VERSIONS, type PageVersionInput } from "@/server/domain/page-versions";
 import type { PageWords } from "@/server/domain/page-words";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 import { storeListeningWords } from "@/server/repositories/listening-words";
 import { deletePageVersion, listPageVersions } from "@/server/repositories/page-versions";
-import { submitWillPlay } from "./listening";
+import { submitFeedback, submitWillPlay } from "./listening";
 import { savePageVersion } from "./page-versions";
 import { wordsForLink, wordsOfListenToken } from "./page-words";
+import { buildTrackReport } from "./track-report";
 
 // Fictional data only (CLAUDE.md §9).
 
@@ -65,7 +67,7 @@ describe("saving page versions", () => {
     });
     expect(await listPageVersions(workspaceId)).toEqual([]);
     const id = await add(workspaceId, DJS);
-    expect(await savePageVersion(workspaceId, id, LABELS, now, true)).toEqual({
+    expect(await savePageVersion(workspaceId, { id, known: DJS }, LABELS, now, true)).toEqual({
       ok: false,
       error: "plan_needed",
     });
@@ -79,7 +81,9 @@ describe("saving page versions", () => {
     const second = await savePageVersion(workspaceId, null, LABELS, now, true);
     if (!first.ok || !second.ok) throw new Error("not saved");
     const renamed = { ...DJS, name: "Club DJs" };
-    expect(await savePageVersion(workspaceId, first.id, renamed, now, true)).toEqual(first);
+    expect(
+      await savePageVersion(workspaceId, { id: first.id, known: DJS }, renamed, now, true),
+    ).toEqual(first);
     expect(await listPageVersions(workspaceId)).toEqual([
       { id: first.id, ...renamed },
       { id: second.id, ...LABELS },
@@ -93,9 +97,13 @@ describe("saving page versions", () => {
     const refused = { ok: false, error: "role_taken" };
     expect(await savePageVersion(workspaceId, null, both, now, false)).toEqual(refused);
     const labels = await add(workspaceId, LABELS);
-    expect(await savePageVersion(workspaceId, labels, both, now, false)).toEqual(refused);
-    await savePageVersion(workspaceId, djs, { ...DJS, roles: [] }, now, false);
-    expect(await savePageVersion(workspaceId, labels, both, now, false)).toEqual({
+    expect(
+      await savePageVersion(workspaceId, { id: labels, known: LABELS }, both, now, false),
+    ).toEqual(refused);
+    await savePageVersion(workspaceId, { id: djs, known: DJS }, { ...DJS, roles: [] }, now, false);
+    expect(
+      await savePageVersion(workspaceId, { id: labels, known: LABELS }, both, now, false),
+    ).toEqual({
       ok: true,
       id: labels,
     });
@@ -123,10 +131,46 @@ describe("saving page versions", () => {
     });
   });
 
+  it("gives the last free place to one of two saves", async () => {
+    const workspaceId = await createWorkspace();
+    const page = (name: string): PageVersionInput => ({ name, roles: [], words: {} });
+    for (let index = 1; index < MAX_PAGE_VERSIONS; index += 1) {
+      await add(workspaceId, page(`Page ${index}`));
+    }
+    const saves = await Promise.all(
+      ["One", "Two"].map((name) => savePageVersion(workspaceId, null, page(name), now, false)),
+    );
+    expect(saves.filter(({ ok }) => ok)).toHaveLength(1);
+    expect(saves).toContainEqual({ ok: false, error: "too_many" });
+    expect(await listPageVersions(workspaceId)).toHaveLength(MAX_PAGE_VERSIONS);
+  });
+
+  it("does not replace words saved since the editor loaded them, until it has seen them", async () => {
+    const workspaceId = await createWorkspace();
+    const id = await add(workspaceId, DJS);
+    const save = (known: PageVersionInput, input: PageVersionInput) =>
+      savePageVersion(workspaceId, { id, known }, input, now, false);
+    const newer = { ...DJS, words: { opening: "Newer" } };
+    const mine = { ...DJS, words: { opening: "Mine" } };
+    expect(await save(DJS, newer)).toEqual({ ok: true, id });
+    // The answer got lost and the same press comes again: nothing to ask.
+    expect(await save(DJS, newer)).toEqual({ ok: true, id });
+    expect(await save(DJS, mine)).toEqual({
+      ok: false,
+      error: "changed_elsewhere",
+      saved: { id, ...newer },
+    });
+    expect(await listPageVersions(workspaceId)).toEqual([{ id, ...newer }]);
+    expect(await save(newer, mine)).toEqual({ ok: true, id });
+    expect(await listPageVersions(workspaceId)).toEqual([{ id, ...mine }]);
+    await deletePageVersion(workspaceId, id);
+    expect(await save(mine, DJS)).toEqual({ ok: false, error: "not_found" });
+  });
+
   it("never touches or shows another workspace's versions", async () => {
     const [mine, other] = [await createWorkspace("A"), await createWorkspace("B")];
     const id = await add(mine, DJS);
-    expect(await savePageVersion(other, id, LABELS, now, false)).toEqual({
+    expect(await savePageVersion(other, { id, known: DJS }, LABELS, now, false)).toEqual({
       ok: false,
       error: "not_found",
     });
@@ -229,8 +273,43 @@ describe("which words a person gets", () => {
   });
 });
 
-describe("the will play numbers", () => {
-  it("are the same before and after versions exist, and count the one question they all ask", async () => {
+describe("the numbers", () => {
+  it("count answers and stars given on a version page like those from the normal page", async () => {
+    const label = await createListenFixture({});
+    const { workspaceId, campaignId } = label;
+    await setRole(label.contactId, "label");
+    const other = await personIn(label, "other");
+    await add(workspaceId, LABELS);
+    const headers = browserHeaders();
+    for (const [{ token }, willPlay, rating] of [
+      [label, "yes", "2"],
+      [other, "no", "5"],
+    ] as const) {
+      const request = { token, signedSessionId: null, headers };
+      expect(await submitWillPlay({ ...request, willPlay })).toMatchObject({ ok: true });
+      const answer = feedbackInputSchema.parse({ rating });
+      expect(await submitFeedback({ ...request, feedback: answer })).toMatchObject({ ok: true });
+    }
+    await db()
+      .insert(message)
+      .values(
+        [label, other].map(({ recipientId }) => ({
+          workspaceId,
+          campaignRecipientId: recipientId,
+          state: "sent" as const,
+          sentAt: now,
+        })),
+      );
+    const rows = (await getCampaignReport(workspaceId, campaignId))?.messages ?? [];
+    expect(rows.map((row) => [row.feedbackWillPlay, row.feedbackRating]).toSorted()).toEqual([
+      ["no", 5],
+      ["yes", 2],
+    ]);
+    const report = await buildTrackReport(workspaceId, label.trackId);
+    expect(report?.summary).toMatchObject({ rated: 2, averageRating: 3.5 });
+  });
+
+  it("are the same before and after versions exist", async () => {
     const dj = await createListenFixture({});
     const { workspaceId, campaignId } = dj;
     await setRole(dj.contactId, "dj");
