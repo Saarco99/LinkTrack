@@ -179,7 +179,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
       <ArtistAbout {...page.content} />
       <ListenFooter
         basePath={`/l/${token}`}
-        optedOutOf={optedOut ? { artist: artistName } : null}
+        optedOutOf={optedOut ? { artist: profileName } : null}
       />
     </ListenShell>
   );
@@ -263,7 +263,7 @@ async function OutNow({
       <ListenFooter
         basePath={`/l/${token}`}
         outNow
-        optedOutOf={optedOut ? { artist: content.artistName } : null}
+        optedOutOf={optedOut ? { artist: content.profileName } : null}
       />
     </ListenShell>
   );

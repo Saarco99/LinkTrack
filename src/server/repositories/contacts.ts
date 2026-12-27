@@ -47,6 +47,7 @@ import {
 import {
   hasOwnOptOut,
   keepOptOutAfterErasure,
+  keepOptOutOnEntries,
   suppressIdentifiers,
   type SuppressionWriter,
 } from "@/server/services/suppression";
@@ -683,7 +684,7 @@ async function arrivedAddresses(
  * someone who opted out. Someone who did not opt out but has a message can
  * still do so: only one-way codes of the addresses it went to, and of their
  * catalog links' tokens, are kept for that (`services/erased-addresses.ts`).
- * The audit entry holds no contact data.
+ * The audit entries hold no contact data.
  */
 export async function eraseContact(
   workspaceId: string,
@@ -718,6 +719,7 @@ async function tryEraseContact(
     ).map((row) => row.id);
 
     if (recipientIds.length > 0) {
+      await keepOptOutOnEntries(tx, workspaceId, contactId, recipientIds);
       // Before the addresses are cleared and the catalog link is deleted below.
       const arrived = await arrivedAddresses(tx, workspaceId, recipientIds, target);
       const catalogTokenHashes = await lockCatalogTokens(tx, workspaceId, contactId);

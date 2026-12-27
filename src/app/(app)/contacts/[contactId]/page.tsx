@@ -101,7 +101,7 @@ async function ContactDetail({
   ]);
   if (!contact) notFound();
   const archived = contact.archivedAt !== null;
-  // Not their own choice: someone they share an address with opted out.
+  // They did not opt out with a link of their own; an address of theirs is blocked.
   const sharedOptOut = optedOutAt === null && reasons.get(contact.id) === "opted_out";
   // "Now" for the SoundCloud results, which last 12 hours.
   await io();

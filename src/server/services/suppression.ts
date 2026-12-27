@@ -352,11 +352,16 @@ async function blockedAddresses(
  */
 type OptOutSubject = { entity: "contact" | "campaign_recipient"; id: string };
 
-/** Whether an opt-out was ever recorded for this very subject, by `suppressFor`. */
+/**
+ * Whether an opt-out was ever recorded for this very subject, by `suppressFor`.
+ * With `by`, only one that this kind of actor made: an edit, a merge or an
+ * erasure by the artist records one too, also when only an address was listed.
+ */
 async function hasRecordedOptOut(
   reader: SuppressionReader,
   workspaceId: string,
   subject: OptOutSubject,
+  by?: OptOutActor["kind"],
 ): Promise<boolean> {
   const rows = await reader
     .select({ id: auditLog.id })
@@ -367,6 +372,7 @@ async function hasRecordedOptOut(
         eq(auditLog.action, "contact.opted_out"),
         eq(auditLog.entity, subject.entity),
         eq(auditLog.entityId, subject.id),
+        by && eq(auditLog.actorKind, by),
       ),
     )
     .limit(1);
@@ -378,6 +384,10 @@ async function hasRecordedOptOut(
  * identifiers: it was recorded for them, or a listed identifier can only be
  * theirs. A listed Trackstack inbox, Instagram account or WhatsApp number alone blocks the
  * contact while they have it, but may be someone else's objection.
+ *
+ * This rule is for blocking, and is strict on purpose: a listed email can also
+ * come from its former owner. What a page says about someone's choice asks
+ * `findOwnOptOuts` instead.
  */
 export async function hasOwnOptOut(
   reader: SuppressionReader,
@@ -481,7 +491,10 @@ async function suppressFor(
           .returning({ channel: suppression.channel });
   // Sample rows go with the sample data, so a code may still be needed then.
   if (!isSample) await dropErasedAddresses(writer, workspaceId, identifiers, ring);
-  if (added.length > 0 || !(await hasRecordedOptOut(writer, workspaceId, subject))) {
+  // A person's own choice is recorded even when the artist's edit already
+  // carried over a listed address: `findOwnOptOuts` needs their entry.
+  const by = input.actor.kind === "recipient" ? "recipient" : undefined;
+  if (added.length > 0 || !(await hasRecordedOptOut(writer, workspaceId, subject, by))) {
     await auditOptOut(
       writer,
       workspaceId,
@@ -523,7 +536,7 @@ async function auditFirstOptOut(
   subject: OptOutSubject,
   input: { source: SuppressionSource; actor: OptOutActor },
 ): Promise<void> {
-  if (await hasRecordedOptOut(writer, workspaceId, subject)) return;
+  if (await hasRecordedOptOut(writer, workspaceId, subject, "recipient")) return;
   await auditOptOut(writer, workspaceId, subject, input, []);
 }
 
@@ -746,7 +759,7 @@ export async function findNotContactable(
   return reasons;
 }
 
-/** When an opt-out was recorded for each of these contacts, or for one merged into them. */
+/** When each of these contacts, or someone merged into them, opted out themselves. */
 async function recordedOptOutDates(
   reader: SuppressionReader,
   workspaceId: string,
@@ -785,6 +798,7 @@ async function recordedOptOutDates(
       and(
         eq(auditLog.workspaceId, workspaceId),
         eq(auditLog.action, "contact.opted_out"),
+        eq(auditLog.actorKind, "recipient"),
         eq(auditLog.entity, "contact"),
         inArray(auditLog.entityId, [...standsFor.keys()]),
       ),
@@ -796,11 +810,11 @@ async function recordedOptOutDates(
 }
 
 /**
- * Which of these contacts opted out themselves, by the rule of `hasOwnOptOut`,
- * and when they first did; for one page of contacts. Someone who is only
- * blocked by an address they share is left out: `findNotContactable` gives
- * them "opted_out" too, but it was not their choice. The date comes from the
- * audit log as well, because an edit or a merge lists new addresses later.
+ * Which of these contacts opted out themselves, and when they first did; for
+ * one page of contacts. Only what they did with a link of their own counts, as
+ * the audit log has it. A listed address proves nothing, not even an email:
+ * it can be a label's, or have moved from someone else to them. Such a contact
+ * is left out here, though `findNotContactable` gives "opted_out" for them.
  */
 export async function findOwnOptOuts(
   workspaceId: string,
@@ -809,15 +823,19 @@ export async function findOwnOptOuts(
 ): Promise<Map<string, Date>> {
   if (contactIds.length === 0) return new Map();
   const contacts = await tx
-    .select({ id: contact.id, ...identifierColumns })
+    .select({ id: contact.id, isSample: contact.isSample, ...identifierColumns })
     .from(contact)
     .where(and(eq(contact.workspaceId, workspaceId), inArray(contact.id, [...contactIds])));
   if (contacts.length === 0) return new Map();
   const index = await identifierIndexer(tx, workspaceId, ring);
-  const indexed = contacts.map((row) => ({
-    contactId: row.id,
-    identifiers: contactSuppressionIdentifiers(row).filter(isUniqueToContact).map(index),
-  }));
+  // The made-up opt-out of sample data has no audit entry, and its addresses
+  // belong to nobody else.
+  const indexed = contacts
+    .filter(({ isSample }) => isSample)
+    .map((row) => ({
+      contactId: row.id,
+      identifiers: contactSuppressionIdentifiers(row).map(index),
+    }));
   const listed = new Map(
     (
       await matchingRows(
@@ -860,6 +878,32 @@ export async function contactOptedOutAt(
 }
 
 /**
+ * Before a contact is erased: when they opted out themselves, records it for
+ * each of their campaign entries too, without contact data. Their listening
+ * links stay, and must go on saying that the choice was saved.
+ */
+export async function keepOptOutOnEntries(
+  tx: SuppressionWriter,
+  workspaceId: string,
+  contactId: string,
+  campaignRecipientIds: readonly string[],
+): Promise<void> {
+  if (campaignRecipientIds.length === 0) return;
+  if ((await recordedOptOutDates(tx, workspaceId, [contactId])).length === 0) return;
+  await tx.insert(auditLog).values(
+    campaignRecipientIds.map((entityId) => ({
+      workspaceId,
+      // Still the person's own choice; the artist only deletes the contact.
+      actorKind: "recipient" as const,
+      action: "contact.opted_out",
+      entity: "campaign_recipient" satisfies OptOutSubject["entity"],
+      entityId,
+      meta: { carriedOver: true, channels: [], added: 0 },
+    })),
+  );
+}
+
+/**
  * Whether the person behind a campaign recipient opted out themselves: the
  * contact, the one they were merged into, or, when no contact is left, the
  * recipient's own link. Says nothing about anyone they share an address with,
@@ -871,18 +915,12 @@ export async function hasRecipientOptedOut(
   { tx = db(), ring = keyring() }: LookupOptions = {},
 ): Promise<boolean> {
   const [row] = await tx
-    .select({ contactId: contact.id, ...identifierColumns })
+    .select({
+      contactId: sql<
+        string | null
+      >`coalesce(${campaignRecipient.contactId}, ${campaignRecipient.mergedContactId})`,
+    })
     .from(campaignRecipient)
-    .leftJoin(
-      contact,
-      and(
-        eq(contact.workspaceId, campaignRecipient.workspaceId),
-        eq(
-          contact.id,
-          sql`coalesce(${campaignRecipient.contactId}, ${campaignRecipient.mergedContactId})`,
-        ),
-      ),
-    )
     .where(
       and(
         eq(campaignRecipient.workspaceId, workspaceId),
@@ -890,12 +928,11 @@ export async function hasRecipientOptedOut(
       ),
     );
   if (!row) return false;
-  return row.contactId === null
-    ? hasRecordedOptOut(tx, workspaceId, {
-        entity: "campaign_recipient",
-        id: campaignRecipientId,
-      })
-    : hasOwnOptOut(tx, workspaceId, row.contactId, contactSuppressionIdentifiers(row), { ring });
+  if (row.contactId !== null) {
+    return (await findOwnOptOuts(workspaceId, [row.contactId], { tx, ring })).has(row.contactId);
+  }
+  const subject: OptOutSubject = { entity: "campaign_recipient", id: campaignRecipientId };
+  return hasRecordedOptOut(tx, workspaceId, subject, "recipient");
 }
 
 /**

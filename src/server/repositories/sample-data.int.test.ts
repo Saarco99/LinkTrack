@@ -28,6 +28,7 @@ import { sendMessageToSelf } from "@/server/services/message-self-test";
 import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
 import {
   checkRecipientContactable,
+  contactOptedOutAt,
   findNotContactable,
   markContactOptedOut,
 } from "@/server/services/suppression";
@@ -177,6 +178,8 @@ describe("adding sample data", () => {
     );
     const optedOut = await findNotContactable(workspaceId, [contactId("Juno Achterberg")]);
     expect([...optedOut.values()]).toEqual(["opted_out"]);
+    // Shown as their own choice, though sample data writes no audit entry.
+    expect(await contactOptedOutAt(workspaceId, contactId("Juno Achterberg"))).not.toBeNull();
   });
 
   it("is refused a second time, and once there is a track or a campaign", async () => {

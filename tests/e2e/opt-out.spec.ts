@@ -25,6 +25,9 @@ async function seedRecipient(options: {
   expired: boolean;
   /** Of the artist who is signed in; a new one otherwise. */
   workspaceId?: string;
+  name?: string;
+  /** A handle that two people can share, such as a label's. */
+  instagram?: string;
 }): Promise<Seeded> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const id = randomUUID().slice(0, 8);
@@ -47,9 +50,15 @@ async function seedRecipient(options: {
       [workspaceId, "Nova Lights"],
     );
     const contactId = await first(
-      `insert into contact (workspace_id, name, email, email_normalized, soundcloud_url, soundcloud_url_normalized)
-       values ($1, 'Avery Example', $2, $2, $3, $3) returning id`,
-      [workspaceId, email, `https://soundcloud.com/avery-${id}`],
+      `insert into contact (workspace_id, name, email, email_normalized, soundcloud_url, soundcloud_url_normalized, instagram_handle)
+       values ($1, $4, $2, $2, $3, $3, $5) returning id`,
+      [
+        workspaceId,
+        email,
+        `https://soundcloud.com/avery-${id}`,
+        options.name ?? "Avery Example",
+        options.instagram ?? null,
+      ],
     );
     const trackId = await first(
       "insert into track (workspace_id, title) values ($1, 'Night Drive') returning id",
@@ -182,6 +191,53 @@ test("an opt-out shows to the artist and to the person", async ({ page, browser,
       .getByText("Asked not to get messages", { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("contact.png"), fullPage: true });
+});
+
+test("someone who shares an address with a person who opted out is blocked, not told so", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const instagram = `label.${randomUUID().slice(0, 8)}`;
+  const first = await seedRecipient({ expired: false, workspaceId, instagram });
+  const second = await seedRecipient({
+    expired: false,
+    workspaceId,
+    instagram,
+    name: "Mara Example",
+  });
+
+  const visitor = await browser.newContext({ baseURL });
+  const theirs = await visitor.newPage();
+  await theirs.goto(`/l/${first.token}/opt-out`);
+  await theirs.getByRole("button", { name: "Stop messages" }).click();
+  await expect(
+    theirs.getByRole("heading", { name: "You will not receive more messages" }),
+  ).toBeVisible();
+  // The other person's page stays as it was.
+  await theirs.goto(`/l/${second.token}`);
+  await expect(theirs.getByRole("link", { name: "Do not contact me again" })).toBeVisible();
+  await expect(theirs.getByText(/^You asked not to be contacted/)).toHaveCount(0);
+  await visitor.close();
+
+  await page.goto("/contacts");
+  const sharedBadge = page
+    .getByText("Shared address opted out", { exact: true })
+    .filter({ visible: true });
+  await expect(sharedBadge).toHaveCount(1);
+  await expect(page.getByText("Opted out", { exact: true }).filter({ visible: true })).toHaveCount(
+    1,
+  );
+  await page.getByRole("link", { name: "Mara Example" }).filter({ visible: true }).click();
+  await expect(
+    page.getByText(
+      "Someone with the same address or handle opted out, so LinkTrack won’t send to them.",
+    ),
+  ).toBeVisible();
+  await expect(sharedBadge).toBeVisible();
+  await expect(page.getByText(/^They asked not to get messages on /)).toHaveCount(0);
+  await expect(page.getByText("on the guest list..")).toHaveCount(0);
 });
 
 test("an expired link still opts out, and looks like an unknown one", async ({ page }) => {

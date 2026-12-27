@@ -2373,7 +2373,7 @@
     "optedOutBadge": "Opted out",
     "optedOutNotice": "They asked not to get messages on {date}. LinkTrack won’t send to them.",
     "sharedOptOutBadge": "Shared address opted out",
-    "sharedOptOutNotice": "Someone who shares an address with them opted out, so LinkTrack won’t send to them.",
+    "sharedOptOutNotice": "Someone with the same address or handle opted out, so LinkTrack won’t send to them.",
     "never": "Never",
     "listLabel": "Your contacts",
     "cardMeta": "{role} · Last contacted: {lastContacted}",
