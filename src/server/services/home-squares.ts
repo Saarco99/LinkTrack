@@ -1,11 +1,11 @@
 import "server-only";
 import { homePeriodRange, type HomeSquareKey } from "@/server/domain/home-squares";
-import { getWorkspaceTimeZone } from "@/server/repositories/download-marks";
 import { countActivity, type HomeSummary } from "@/server/repositories/home";
 import {
   getHomeSquaresChoice,
   type HomeSquaresChoice,
 } from "@/server/repositories/member-preferences";
+import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 
 export interface HomeSquares {
   choice: HomeSquaresChoice;

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { localDateIn } from "./release-day";
+import { nextSendWindow, startOfLocalDay, type SendWindow } from "./send-window";
 
 export const dailyDigestPreferenceSchema = z.enum(["on", "off"]);
 
@@ -31,7 +33,7 @@ export interface DailyDigestActivity {
 
 export interface DailyDigestDeliveryResult {
   sent: number;
-  /** Already sent, being sent, or finally failed earlier: nothing to do. */
+  /** Due, but already sent, being sent, or finally failed earlier. */
   skipped: number;
   /** Refused for good, or may have arrived: not sent again. */
   failed: number;
@@ -39,9 +41,39 @@ export interface DailyDigestDeliveryResult {
   retryable: number;
 }
 
-/** Returns the previous complete UTC calendar day. */
-export function previousUtcDay(now: Date): { date: string; start: Date; end: Date } {
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
-  return { date: start.toISOString().slice(0, 10), start, end };
+/**
+ * A digest that keeps failing is tried this often, then left. The hourly runs
+ * and their retries make that about four hours.
+ */
+export const MAX_DAILY_DIGEST_ATTEMPTS = 12;
+
+/**
+ * From 9:00 until midnight, not only at 9:00: a digest held up by a stopped
+ * worker still arrives that day, and so does the one of an artist whose new
+ * time zone is already past 9:00 when they choose it.
+ */
+const DIGEST_HOURS: SendWindow = { days: [1, 2, 3, 4, 5, 6, 7], startHour: 9, endHour: 24 };
+
+export interface DigestDay {
+  /** The day the digest covers in the owner's zone, as YYYY-MM-DD. */
+  date: string;
+  start: Date;
+  /** The next local midnight: 23 or 25 hours later when the clocks change. */
+  end: Date;
+}
+
+/**
+ * The day to report on when it is 9:00 or later in the owner's zone, which is
+ * the whole local day before; null earlier in the morning. A zone this server
+ * does not know counts as UTC.
+ */
+export function dueDigestDay(now: Date, timeZone: string): DigestDay | null {
+  const hours = (zone: string) => nextSendWindow({ now, timeZone: zone, window: DIGEST_HOURS });
+  const inZone = hours(timeZone);
+  const today = inZone.ok ? inZone : hours("UTC");
+  if (!today.ok || today.opensAt > now) return null;
+  const end = startOfLocalDay(localDateIn(now, timeZone), timeZone);
+  // The moment before midnight is in the day before, however long that day was.
+  const date = localDateIn(new Date(end.getTime() - 1), timeZone);
+  return { date, start: startOfLocalDay(date, timeZone), end };
 }

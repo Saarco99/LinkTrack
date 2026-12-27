@@ -42,6 +42,11 @@ async function OptOutContent({ params }: Pick<PageProps<"/c/[token]/opt-out">, "
   const { token } = await params;
   const artistName = await catalogOptOutSenderName(token);
   return (
-    <OptOutForm artistName={artistName} action={confirmCatalogOptOutAction.bind(null, token)} />
+    <OptOutForm
+      artistName={artistName}
+      action={confirmCatalogOptOutAction.bind(null, token)}
+      // The catalog closes for someone who opted out.
+      backHref={null}
+    />
   );
 }

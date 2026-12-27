@@ -95,7 +95,7 @@ export function composeAccountEmail(email: AccountEmail): { subject: string; bod
   }
 }
 
-/** A plain-text summary of the previous UTC day, with no tracking links. */
+/** A plain-text summary of the artist's previous day, with no tracking links. */
 export function composeDailyDigestEmail(email: DailyDigestEmail): {
   subject: string;
   body: string;

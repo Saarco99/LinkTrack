@@ -25,6 +25,10 @@ export function googleSignInEnabled(): boolean {
 /** Better Auth's path for the provider's return trip, such as "/callback/google". */
 const PROVIDER_CALLBACK_PREFIX = "/callback/";
 
+export function isProviderCallback(path: string | undefined): boolean {
+  return (path ?? "").startsWith(PROVIDER_CALLBACK_PREFIX);
+}
+
 /**
  * Better Auth asks for the second factor after a password sign-in only. An
  * account with two-factor sign-in on must not get a session through Google
@@ -35,5 +39,5 @@ export function refusesProviderSession(input: {
   path: string | undefined;
   twoFactorEnabled: boolean;
 }): boolean {
-  return input.twoFactorEnabled && (input.path ?? "").startsWith(PROVIDER_CALLBACK_PREFIX);
+  return input.twoFactorEnabled && isProviderCallback(input.path);
 }

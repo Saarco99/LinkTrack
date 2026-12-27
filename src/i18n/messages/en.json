@@ -358,7 +358,8 @@
           "Open Account, then Profile.",
           "Fill in your artist name, a short bio and a signature. The bio shows on listening pages, and the signature can go at the end of your messages.",
           "Add your links: SoundCloud, Instagram, Spotify, Beatport, Bandcamp and your website. They show on every listening page.",
-          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
+          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best.",
+          "Check Your time zone, pick another one if it is wrong, and press Save time zone. Your release days, follow-ups and daily digest use it."
         ]
       },
       "look": {
@@ -636,7 +637,7 @@
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
           "Each contact’s page starts with your history: the last message, what they opened and what they did last. Press Activity for every step.",
-          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each day."
+          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each morning, around 9:00 in your time zone."
         ]
       },
       "heatMap": {
@@ -1626,6 +1627,7 @@
       "invalidChoice": "Choose one of the options.",
       "generic": "Something went wrong. Please try again.",
       "notFound": "This item no longer exists.",
+      "notOwner": "Only the owner of this account can change this.",
       "tooFewTracks": "Add at least 2 tracks.",
       "tooManyTracks": "A release can have up to 20 tracks.",
       "duplicateTrack": "Each track can be on the release once.",
@@ -1922,7 +1924,7 @@
       "form": {
         "intro": "Pick the day it comes out and add up to 4 links to stores, streaming services or a smart link. Today or an earlier date puts it out now; a later date waits for that day.",
         "date": "Release date",
-        "dateHint": "In your time zone. The pages switch at the start of this day.",
+        "dateHint": "The pages switch at the start of this day in your time zone. You can change your time zone in Account, then Profile.",
         "linksLegend": "Where to find it",
         "linksHint": "The buttons show in this order. Leave a row empty if you need fewer.",
         "url": "Link {number}",
@@ -2037,6 +2039,21 @@
     },
     "save": "Save profile",
     "saving": "Saving…",
+    "timeZone": {
+      "heading": "Time zone",
+      "label": "Your time zone",
+      "hint": "Your release days, follow-ups, daily digest and the dates on Home use it. A release day you already set moves to the new time zone too.",
+      "suggestion": "You haven’t chosen a time zone yet, so LinkTrack uses UTC. This device is set to {zone}. If that is right, press Save time zone.",
+      "save": "Save time zone",
+      "saving": "Saving…",
+      "ask": {
+        "question": "{count, plural, one {This puts {tracks} out now, because {date} has already begun in {zone}.} other {This puts {tracks} out now, because their release days have already begun in {zone}.}}",
+        "more": "{count, plural, one {# more track} other {# more tracks}}",
+        "what": "Private pages lose the player and show your store buttons.",
+        "yes": "Yes, change it",
+        "no": "Not yet"
+      }
+    },
     "picture": {
       "heading": "Profile picture",
       "hint": "Shown in LinkTrack and on your listening pages. A square photo works best.",
@@ -2389,6 +2406,10 @@
       "other": "Other"
     },
     "doNotContactBadge": "Do not contact",
+    "optedOutBadge": "Opted out",
+    "optedOutNotice": "They asked not to get messages on {date}. LinkTrack won’t send to them.",
+    "sharedOptOutBadge": "Shared address opted out",
+    "sharedOptOutNotice": "Someone with the same address or handle opted out, so LinkTrack won’t send to them.",
     "never": "Never",
     "listLabel": "Your contacts",
     "cardMeta": "{role} · Last contacted: {lastContacted}",
@@ -2592,7 +2613,17 @@
       "noResponse": "Nothing yet",
       "activity": "Activity",
       "entries": "{count, plural, one {# entry} other {# entries}}",
-      "messageState": "Message status: {state}",
+      "optedOut": "Asked not to get messages",
+      "states": {
+        "draft": "Message written",
+        "approved": "You approved the message",
+        "queued": "Email waiting to go out",
+        "sending": "Email on its way",
+        "sent": "Message sent",
+        "failed": "The message did not go out",
+        "cancelled": "You took the message back",
+        "awaiting_manual": "Ready for you to send"
+      },
       "opened": "Opened the private link",
       "played": "Played (listened for more than 5 seconds)",
       "listenDepth": "Heard {percent}% of the track",
@@ -3152,7 +3183,7 @@
           "not_eligible": "This message can no longer receive a follow-up draft.",
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
-          "invalid_time_zone": "Your account's time zone is not valid. Ask the person who runs this site to fix it.",
+          "invalid_time_zone": "Your account's time zone is not valid. Choose it again in Account, then Profile.",
           "too_soon": "Choose a date at least seven days after the original message was sent.",
           "too_late": "Choose a date at most {days} days after the original message was sent."
         }
@@ -3383,6 +3414,7 @@
     "privacy": "They keep a protected note of your contact details only to respect this choice.",
     "confirm": "Stop messages",
     "pending": "Saving…",
+    "back": "Back to the page",
     "doneTitle": "You will not receive more messages",
     "doneDescription": "Your choice is saved for email, SoundCloud, Trackstack, Instagram and WhatsApp. You can close this page.",
     "error": "Your choice could not be saved. Please try again.",
@@ -3587,7 +3619,7 @@
       "description": "A once-a-day plain-text email with yesterday's listening activity and replies.",
       "enabled": "Daily digest is on.",
       "disabled": "Daily digest is off.",
-      "deliveryNote": "It arrives around 9:00 UTC and covers the previous day in UTC, from midnight to midnight. No activity means you still get a digest with zero totals.",
+      "deliveryNote": "It arrives around 9:00 in the morning in your time zone ({zone}) and covers the day before, from midnight to midnight. You can change your time zone in <profile>Profile</profile>. If you turn the digest on after 9:00, the first one comes within the hour. No activity means you still get a digest with zero totals.",
       "turnOn": "Turn daily digest on",
       "turnOff": "Turn daily digest off",
       "ownerOnly": "Only the owner of this account can turn the daily digest on or off.",
@@ -4108,6 +4140,8 @@
       "tracking": "This page records listening activity so the artist can see your feedback.",
       "privacyLink": "Privacy notice",
       "optOut": "Do not contact me again",
+      "optedOut": "You asked not to be contacted by {artist}.",
+      "optedOutNoName": "You asked this artist not to contact you.",
       "trackingOutNow": "This page records your visit and which store button you press, so the artist can see it."
     },
     "privacy": {
@@ -4194,6 +4228,7 @@
     "contacts": "your crew..",
     "contactNew": "new name on the guest list..",
     "contact": "on the guest list..",
+    "contactOff": "off the guest list..",
     "contactImport": "bring the whole crew..",
     "lists": "your guest lists..",
     "listNew": "start a new guest list..",
@@ -4256,7 +4291,7 @@
     "intro": "LinkTrack helps artists send unreleased music privately and see who listened. This page explains what this LinkTrack keeps, and why. The person who runs this LinkTrack is responsible for the data on it.",
     "account": {
       "heading": "Your account",
-      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset."
+      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We also keep your time zone, which your browser tells us when you sign up and you can change in your profile, so that dates and times are right for you."
     },
     "google": {
       "heading": "Signing in with Google",

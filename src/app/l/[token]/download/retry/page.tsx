@@ -6,6 +6,7 @@ import { LinkUnavailable, ListenFooter, ListenShell } from "@/components/listen/
 import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { openListenLinkForRender } from "@/server/services/listening";
+import { hasOptedOut, optOutSenderName } from "@/server/services/opt-out";
 
 /** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
 export const instant = false;
@@ -48,7 +49,11 @@ async function Retry({ params }: Pick<PageProps<"/l/[token]/download/retry">, "p
   await io();
   const link = await openListenLinkForRender(token);
   if (!link?.allowDownload) return <LinkUnavailable />;
-  const t = await getTranslations("listen.download");
+  const [t, optedOut, artist] = await Promise.all([
+    getTranslations("listen.download"),
+    hasOptedOut(token),
+    optOutSenderName(token),
+  ]);
   return (
     <ListenShell>
       <div className="flex flex-col gap-3">
@@ -59,7 +64,7 @@ async function Retry({ params }: Pick<PageProps<"/l/[token]/download/retry">, "p
       <a href={`/l/${token}`} className={`${buttonVariants({ variant: "outline" })} self-start`}>
         {t("retryBack")}
       </a>
-      <ListenFooter basePath={`/l/${token}`} />
+      <ListenFooter basePath={`/l/${token}`} optedOutOf={optedOut ? { artist } : null} />
     </ListenShell>
   );
 }
