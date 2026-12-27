@@ -25,7 +25,7 @@ export async function ContactHistory({
   warmth: Warmth;
   campaignItems: readonly ContactTimelineEntry[];
   catalogItems: readonly CatalogTimelineEntry[];
-  /** When they asked not to get messages. */
+  /** When they asked not to get messages; not for someone who shares an address with them. */
   optedOutAt: Date | null;
 }) {
   const items: ShownEntry[] = [

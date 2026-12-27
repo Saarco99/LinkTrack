@@ -514,6 +514,20 @@ async function auditOptOut(
 }
 
 /**
+ * Records the choice of someone with no address left to list, once, so that
+ * their page can still tell them it was saved (`hasRecipientOptedOut`).
+ */
+async function auditFirstOptOut(
+  writer: Writer,
+  workspaceId: string,
+  subject: OptOutSubject,
+  input: { source: SuppressionSource; actor: OptOutActor },
+): Promise<void> {
+  if (await hasRecordedOptOut(writer, workspaceId, subject)) return;
+  await auditOptOut(writer, workspaceId, subject, input, []);
+}
+
+/**
  * Keeps what someone needs to opt out after their contact is erased: one-way
  * codes of the addresses their messages went to (`addressesByLink`,
  * `addressesForCatalog`), without those that are on the list already. Called
@@ -652,21 +666,19 @@ export async function recordRecipientOptOut(
         { campaignRecipientId },
         source,
       );
-      if (channels.length === 0) return { ok: false, error: "contact_erased" };
+      if (channels.length === 0) {
+        await auditFirstOptOut(tx, workspaceId, subject, input);
+        return { ok: false, error: "contact_erased" };
+      }
       await auditOptOut(tx, workspaceId, subject, input, channels);
       return { ok: true, added: channels.length };
     }
-    return suppressFor(
-      tx,
-      workspaceId,
-      subject,
-      uniqueIdentifiers([
-        ...(target.contact ? contactSuppressionIdentifiers(target.contact) : []),
-        ...delivered,
-      ]),
-      input,
-      ring,
-    );
+    const identifiers = uniqueIdentifiers([
+      ...(target.contact ? contactSuppressionIdentifiers(target.contact) : []),
+      ...delivered,
+    ]);
+    if (identifiers.length === 0) await auditFirstOptOut(tx, workspaceId, subject, input);
+    return suppressFor(tx, workspaceId, subject, identifiers, input, ring);
   });
 }
 
@@ -734,27 +746,156 @@ export async function findNotContactable(
   return reasons;
 }
 
+/** When an opt-out was recorded for each of these contacts, or for one merged into them. */
+async function recordedOptOutDates(
+  reader: SuppressionReader,
+  workspaceId: string,
+  contactIds: readonly string[],
+): Promise<{ contactId: string; at: Date }[]> {
+  // Each contact stands for itself and for everyone merged into it, step by step.
+  const standsFor = new Map(contactIds.map((id) => [id, id]));
+  let step = [...standsFor.keys()];
+  while (step.length > 0) {
+    const merges = await reader
+      .select({
+        keptId: auditLog.entityId,
+        mergedId: sql<string | null>`${auditLog.meta} ->> 'mergedContactId'`,
+      })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.workspaceId, workspaceId),
+          eq(auditLog.action, "contact.merged"),
+          eq(auditLog.entity, "contact"),
+          inArray(auditLog.entityId, step),
+        ),
+      );
+    step = [];
+    for (const { keptId, mergedId } of merges) {
+      const contactId = keptId === null ? undefined : standsFor.get(keptId);
+      if (!contactId || mergedId === null || standsFor.has(mergedId)) continue;
+      standsFor.set(mergedId, contactId);
+      step.push(mergedId);
+    }
+  }
+  const entries = await reader
+    .select({ subjectId: auditLog.entityId, at: auditLog.createdAt })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.workspaceId, workspaceId),
+        eq(auditLog.action, "contact.opted_out"),
+        eq(auditLog.entity, "contact"),
+        inArray(auditLog.entityId, [...standsFor.keys()]),
+      ),
+    );
+  return entries.flatMap(({ subjectId, at }) => {
+    const contactId = subjectId === null ? undefined : standsFor.get(subjectId);
+    return contactId ? [{ contactId, at }] : [];
+  });
+}
+
 /**
- * Since when the contact is opted out, by the same rule as
- * `findNotContactable`: the first opt-out of any of their addresses. Null
- * when they did not opt out, also when the artist marked them do not contact.
+ * Which of these contacts opted out themselves, by the rule of `hasOwnOptOut`,
+ * and when they first did; for one page of contacts. Someone who is only
+ * blocked by an address they share is left out: `findNotContactable` gives
+ * them "opted_out" too, but it was not their choice. The date comes from the
+ * audit log as well, because an edit or a merge lists new addresses later.
+ */
+export async function findOwnOptOuts(
+  workspaceId: string,
+  contactIds: readonly string[],
+  { tx = db(), ring = keyring() }: LookupOptions = {},
+): Promise<Map<string, Date>> {
+  if (contactIds.length === 0) return new Map();
+  const contacts = await tx
+    .select({ id: contact.id, ...identifierColumns })
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), inArray(contact.id, [...contactIds])));
+  if (contacts.length === 0) return new Map();
+  const index = await identifierIndexer(tx, workspaceId, ring);
+  const indexed = contacts.map((row) => ({
+    contactId: row.id,
+    identifiers: contactSuppressionIdentifiers(row).filter(isUniqueToContact).map(index),
+  }));
+  const listed = new Map(
+    (
+      await matchingRows(
+        tx,
+        workspaceId,
+        indexed.flatMap(({ identifiers }) => identifiers),
+      )
+    ).map((row) => [row.hmac, row.createdAt]),
+  );
+  const dates = [
+    ...(await recordedOptOutDates(
+      tx,
+      workspaceId,
+      contacts.map(({ id }) => id),
+    )),
+    ...indexed.flatMap(({ contactId, identifiers }) =>
+      identifiers
+        .flatMap(({ candidates }) => candidates.flatMap((candidate) => listed.get(candidate) ?? []))
+        .map((at) => ({ contactId, at })),
+    ),
+  ];
+  const first = new Map<string, Date>();
+  for (const { contactId, at } of dates) {
+    const known = first.get(contactId);
+    if (known === undefined || at < known) first.set(contactId, at);
+  }
+  return first;
+}
+
+/**
+ * When the contact first opted out themselves; null when they did not, also
+ * when only an address they share is blocked (`findOwnOptOuts`).
  */
 export async function contactOptedOutAt(
   workspaceId: string,
   contactId: string,
-  { tx = db(), ring = keyring() }: LookupOptions = {},
+  options: LookupOptions = {},
 ): Promise<Date | null> {
+  return (await findOwnOptOuts(workspaceId, [contactId], options)).get(contactId) ?? null;
+}
+
+/**
+ * Whether the person behind a campaign recipient opted out themselves: the
+ * contact, the one they were merged into, or, when no contact is left, the
+ * recipient's own link. Says nothing about anyone they share an address with,
+ * so their page can show the answer.
+ */
+export async function hasRecipientOptedOut(
+  workspaceId: string,
+  campaignRecipientId: string,
+  { tx = db(), ring = keyring() }: LookupOptions = {},
+): Promise<boolean> {
   const [row] = await tx
-    .select(identifierColumns)
-    .from(contact)
-    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
-  if (!row) return null;
-  const index = await identifierIndexer(tx, workspaceId, ring);
-  const rows = await matchingRows(tx, workspaceId, contactSuppressionIdentifiers(row).map(index));
-  return rows.reduce<Date | null>(
-    (first, { createdAt }) => (first === null || createdAt < first ? createdAt : first),
-    null,
-  );
+    .select({ contactId: contact.id, ...identifierColumns })
+    .from(campaignRecipient)
+    .leftJoin(
+      contact,
+      and(
+        eq(contact.workspaceId, campaignRecipient.workspaceId),
+        eq(
+          contact.id,
+          sql`coalesce(${campaignRecipient.contactId}, ${campaignRecipient.mergedContactId})`,
+        ),
+      ),
+    )
+    .where(
+      and(
+        eq(campaignRecipient.workspaceId, workspaceId),
+        eq(campaignRecipient.id, campaignRecipientId),
+      ),
+    );
+  if (!row) return false;
+  return row.contactId === null
+    ? hasRecordedOptOut(tx, workspaceId, {
+        entity: "campaign_recipient",
+        id: campaignRecipientId,
+      })
+    : hasOwnOptOut(tx, workspaceId, row.contactId, contactSuppressionIdentifiers(row), { ring });
 }
 
 /**

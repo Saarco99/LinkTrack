@@ -37,7 +37,7 @@ import { getCatalogPageContent } from "@/server/repositories/catalog-activity";
 import { eraseContact } from "@/server/repositories/contacts";
 import { mergeContacts } from "./contact-merge";
 import { catalogOptOutSenderName, optOutByCatalogToken } from "./opt-out";
-import { findNotContactable, recordOptOut } from "./suppression";
+import { contactOptedOutAt, findNotContactable, recordOptOut } from "./suppression";
 import {
   catalogLinkForDelivery,
   catalogLinesFor,
@@ -283,6 +283,17 @@ describe("opting out from the catalog page", () => {
     await optOutByCatalogToken(token);
     expect(await openCatalogLink(token, plans)).toBeNull();
     expect((await catalogLinesFor(workspaceId, [contactId], plans)).size).toBe(0);
+  });
+
+  it("shows to the artist as the person's own opt-out, with its date", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    const before = Date.now();
+    expect(await contactOptedOutAt(workspaceId, contactId)).toBeNull();
+    await optOutByCatalogToken(token);
+    expect((await findNotContactable(workspaceId, [contactId])).get(contactId)).toBe("opted_out");
+    const at = await contactOptedOutAt(workspaceId, contactId);
+    // The database's clock may run a little behind this one.
+    expect(at?.getTime()).toBeGreaterThan(before - 60_000);
   });
 
   it("ignores a token that was never issued", async () => {
