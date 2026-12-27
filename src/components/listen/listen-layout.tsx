@@ -15,7 +15,8 @@ export function ListenShell({
   children: ReactNode;
 }) {
   return (
-    <Column className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-10">
+    // Names are written by people: one without a space must not widen the page.
+    <Column className="mx-auto flex w-full max-w-2xl min-w-0 flex-1 flex-col gap-8 px-6 py-10 wrap-anywhere">
       {children}
     </Column>
   );

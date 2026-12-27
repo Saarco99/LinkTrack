@@ -62,7 +62,7 @@ async function Lists({ searchParams }: Pick<PageProps<"/contacts/lists">, "searc
       ) : (
         <ul aria-label={t("title")} className="grid gap-3 sm:grid-cols-2">
           {lists.map((list) => (
-            <li key={list.name} className="flex flex-col gap-1 pixel-box border p-4">
+            <li key={list.name} className="flex min-w-0 flex-col gap-1 pixel-box border p-4">
               <Link href={listHref(list.name)} className="font-medium break-words hover:underline">
                 {list.name}
               </Link>
