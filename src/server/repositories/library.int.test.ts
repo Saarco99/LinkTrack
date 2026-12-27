@@ -129,7 +129,7 @@ describe("track assets repository", () => {
     expect(await makePrimaryTrackAsset(workspaceId, second!.id)).toBe(true);
     expect(await primaryIds()).toEqual([second!.id]);
 
-    expect(await deleteTrackAsset(workspaceId, second!.id)).toBe(true);
+    expect(await deleteTrackAsset(workspaceId, second!.id)).toEqual({ ok: true });
     expect(await primaryIds()).toEqual([first!.id]);
   });
 
@@ -142,7 +142,10 @@ describe("track assets repository", () => {
     expect(await insertTrackAsset(workspaceB, trackId, dropboxAsset())).toBeNull();
     expect(await listTrackAssets(workspaceB, trackId)).toEqual([]);
     expect(await makePrimaryTrackAsset(workspaceB, asset!.id)).toBe(false);
-    expect(await deleteTrackAsset(workspaceB, asset!.id)).toBe(false);
+    expect(await deleteTrackAsset(workspaceB, asset!.id)).toEqual({
+      ok: false,
+      error: "not_found",
+    });
     expect(await listTrackAssets(workspaceA, trackId)).toHaveLength(1);
   });
 });

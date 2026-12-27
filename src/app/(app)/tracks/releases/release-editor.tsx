@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useActionState, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
@@ -13,10 +13,12 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
-import { idleFormState, type FormState } from "@/lib/form";
+import { idleFormState, type FormAction } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import { moveItem, releaseTrackBounds } from "@/server/domain/release-order";
 import { trackLabel } from "../../campaigns/labels";
+import { EmptyPageQuestion, useFocusBack } from "../empty-page-question";
+import type { ReleaseFormState } from "./actions";
 
 export interface EditorTrack {
   trackId: string;
@@ -43,7 +45,7 @@ export function ReleaseEditor({
   library,
   mode,
 }: {
-  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  action: FormAction<ReleaseFormState>;
   initial: { title: string; tracks: EditorTrack[] };
   /** The artist's tracks that can be added. */
   library: EditorTrack[];
@@ -52,7 +54,11 @@ export function ReleaseEditor({
   const t = useTranslations("releases.form");
   const errorText = useErrorText();
   const pickId = useId();
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const format = useFormatter();
+  const [state, formAction, pending] = useActionState<ReleaseFormState, FormData>(
+    action,
+    idleFormState,
+  );
   const form = useFirstError(state);
   // Controlled, so React's reset after the action keeps the title.
   const [title, setTitle] = useState(initial.title);
@@ -75,6 +81,16 @@ export function ReleaseEditor({
   }, [tracks]);
 
   const failed = state.status === "error" ? state : null;
+  const [declined, setDeclined] = useState<ReleaseFormState | null>(null);
+  // Another list of tracks, or "Not yet", takes the question away.
+  const asked =
+    state.status === "confirm" &&
+    state !== declined &&
+    state.trackIds.join() === tracks.map((track) => track.trackId).join()
+      ? state
+      : null;
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const giveFocusBack = useFocusBack(saveButton);
   const available = library.filter(
     (choice) => !tracks.some((track) => track.trackId === choice.trackId),
   );
@@ -266,7 +282,13 @@ export function ReleaseEditor({
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" pending={pending}>
+        {/* Off while the question is open, so Enter in a field never answers it. */}
+        <Button
+          ref={saveButton}
+          type="submit"
+          pending={pending && !asked}
+          disabled={pending || asked !== null}
+        >
           {pending ? t("saving") : t(mode === "create" ? "create" : "save")}
         </Button>
         {state.status === "saved" && !pending ? (
@@ -275,6 +297,34 @@ export function ReleaseEditor({
           </span>
         ) : null}
       </div>
+      {asked ? (
+        <EmptyPageQuestion
+          key={asked.people}
+          question={t("ask.question", { tracks: format.list(asked.silent) })}
+          buttons={
+            <>
+              <Button type="submit" name="agreedPeople" value={asked.people} pending={pending}>
+                {t("ask.yes")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  setDeclined(asked);
+                  giveFocusBack();
+                }}
+              >
+                {t("ask.no")}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-signal">{t("ask.people", { people: asked.people })}</p>
+          <p>{t("ask.then", { count: asked.silent.length })}</p>
+          <p>{t("ask.addFirst")}</p>
+        </EmptyPageQuestion>
+      ) : null}
     </form>
   );
 }

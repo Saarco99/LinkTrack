@@ -100,6 +100,7 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
       name: item.name || t("erased"),
       channel: item.channel,
       followUp: item.kind === "follow_up",
+      campaignId: item.campaignId,
       campaignName: item.campaignName,
       trackTitle: item.trackVersion ? `${item.trackTitle} (${item.trackVersion})` : item.trackTitle,
       preview: preview?.ok ? appendOptOutFooter(preview.body, footer) : null,

@@ -36,6 +36,7 @@ import {
   type ReviewMessage,
 } from "@/server/domain/campaign-review";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
+import { NOTHING_TO_PLAY } from "@/server/domain/message-state";
 import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
@@ -62,11 +63,11 @@ import {
   getCampaign,
   listCampaignRecipients,
   listReceivedTrack,
-  listSilentTracks,
   renderProblemFor,
   type CampaignRecipientView,
   type RenderProblem,
 } from "@/server/repositories/campaigns";
+import { listSilentTracks } from "@/server/repositories/releases";
 import {
   approveAllAction,
   approveMessagesAction,
@@ -393,8 +394,12 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
             ) : null}
             {waitsForRelease ? (
               <p className="max-w-2xl text-sm font-medium text-signal">{t("waitsForRelease")}</p>
-            ) : facts.some((message) => message.state === "draft") ? (
-              <NothingToPlay tracks={silent} isRelease={campaign.releaseId !== null} />
+            ) : facts.some((message) => WAITS.has(message.state)) ? (
+              <NothingToPlay
+                tracks={silent}
+                isRelease={campaign.releaseId !== null}
+                approved={!facts.some((message) => message.state === "draft")}
+              />
             ) : null}
             {/* Without a time zone there is no morning to aim for. */}
             {recipients.some(
@@ -833,6 +838,7 @@ const OWN_FAILURES = new Set([
   "link_expired",
   "follow_up_not_needed",
   "credentials_unreadable",
+  NOTHING_TO_PLAY,
 ]);
 
 /** A stored error code in words; codes from older versions fall back to the generic line. */
@@ -848,7 +854,8 @@ async function FailureText({ code }: { code: string }) {
         | "delivery_unknown"
         | "link_revoked"
         | "link_expired"
-        | "credentials_unreadable",
+        | "credentials_unreadable"
+        | typeof NOTHING_TO_PLAY,
     );
   }
   const reason = DELIVERY_FAILURES.has(code)

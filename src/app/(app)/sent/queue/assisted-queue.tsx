@@ -43,6 +43,7 @@ export interface QueueItemView {
   name: string;
   channel: AssistedChannel;
   followUp: boolean;
+  campaignId: string;
   campaignName: string;
   trackTitle: string;
   /** The message as it will read, with the private link masked. */
@@ -194,6 +195,9 @@ export function AssistedQueue({
   const byId = new Map(items.map((item) => [item.messageId, item]));
   const left = leftToSend(state);
   const finished = left.length === 0;
+  /** Nothing to send now, but not done either: a message waits for its audio. */
+  const stopped =
+    finished && state.order.some((id) => state.statuses[id]?.error === "nothing_to_play");
   const currentId = finished ? null : (state.order[state.current] ?? null);
 
   useEffect(() => {
@@ -474,8 +478,11 @@ export function AssistedQueue({
         >
           <p className="font-pixel text-lg">
             {channel !== null && elsewhere > 0
-              ? t("channelDone", { channel: tChannels(channel), count: elsewhere })
-              : items.length === 0
+              ? t(stopped ? "channelStopped" : "channelDone", {
+                  channel: tChannels(channel),
+                  count: elsewhere,
+                })
+              : items.length === 0 || stopped
                 ? t("empty")
                 : t("allDone")}
           </p>
@@ -486,6 +493,7 @@ export function AssistedQueue({
                 return error ? (
                   <li key={id}>
                     {byId.get(id)?.name}: {t(`errors.${error}`)}
+                    <ReviewLink item={byId.get(id)} error={error} />
                   </li>
                 ) : null;
               })}
@@ -583,6 +591,20 @@ export function AssistedQueue({
         </>
       )}
     </div>
+  );
+}
+
+/** The way to the campaign's review step, which links to each track without audio. */
+function ReviewLink({ item, error }: { item: QueueItemView | undefined; error: QueueItemError }) {
+  const t = useTranslations("queue");
+  if ((error !== "nothing_to_play" && error !== "audio_gone") || !item) return null;
+  return (
+    <>
+      {" "}
+      <Link href={`/campaigns/${item.campaignId}/review`} className="tap-room underline">
+        {t("openReview")}
+      </Link>
+    </>
   );
 }
 
@@ -763,7 +785,10 @@ function QueueItem({
         </div>
       ) : null}
       {status.error ? (
-        <p className="text-sm text-destructive">{t(`errors.${status.error}`)}</p>
+        <p className="text-sm text-destructive">
+          {t(`errors.${status.error}`)}
+          <ReviewLink item={item} error={status.error} />
+        </p>
       ) : null}
 
       {status.copiedText !== null ? (

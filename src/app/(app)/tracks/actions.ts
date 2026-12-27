@@ -11,6 +11,7 @@ import { parseAssetLink } from "@/server/domain/track-assets";
 import { draftCampaignsForNewTrack } from "@/server/repositories/campaign-presets";
 import { TRACK_FIELDS, trackInputSchema } from "@/server/domain/tracks";
 import { deleteTrackAsset, makePrimaryTrackAsset } from "@/server/repositories/track-assets";
+import type { RemoveAudioResult } from "@/server/repositories/audio-removal";
 import { createTrack, setTrackArchived, updateTrack } from "@/server/repositories/tracks";
 import { saveWaveform } from "@/server/repositories/track-audio";
 import { expandSoundCloudLink, lookupSoundCloudDetails } from "@/server/services/soundcloud";
@@ -90,11 +91,29 @@ export async function addTrackAssetAction(
   return { status: "saved" };
 }
 
-export async function removeTrackAssetAction(assetId: string): Promise<void> {
-  const { membership } = await requireMember();
-  if (!idSchema.safeParse(assetId).success) return;
-  await deleteTrackAsset(membership.workspaceId, assetId);
+/** Removing audio: done, or first a question, with how many people would get an empty page. */
+export type RemoveAudioState = { status: "idle" } | { status: "confirm"; people: number };
+
+// What the artist agreed to. Anything else is no answer, so they are asked.
+const agreedPeopleSchema = z.coerce.number().int().min(0).catch(0);
+
+function afterRemoval(result: RemoveAudioResult): RemoveAudioState {
+  if (!result.ok && result.error === "people_wait") {
+    return { status: "confirm", people: result.people };
+  }
   refresh();
+  return { status: "idle" };
+}
+
+export async function removeTrackAssetAction(
+  assetId: string,
+  _previous: RemoveAudioState,
+  formData: FormData,
+): Promise<RemoveAudioState> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(assetId).success) return { status: "idle" };
+  const agreed = agreedPeopleSchema.parse(formData.get("agreedPeople"));
+  return afterRemoval(await deleteTrackAsset(membership.workspaceId, assetId, agreed));
 }
 
 export async function makePrimaryTrackAssetAction(assetId: string): Promise<void> {
@@ -121,11 +140,14 @@ export async function saveWaveformAction(
   return { ok };
 }
 
-export async function removeTrackAudioAction(trackId: string): Promise<void> {
+export async function removeTrackAudioAction(
+  trackId: string,
+  agreedPeople: number,
+): Promise<RemoveAudioState> {
   const { membership } = await requireMember();
-  if (!idSchema.safeParse(trackId).success) return;
-  await removeTrackAudio(membership.workspaceId, trackId);
-  refresh();
+  if (!idSchema.safeParse(trackId).success) return { status: "idle" };
+  const agreed = agreedPeopleSchema.parse(agreedPeople);
+  return afterRemoval(await removeTrackAudio(membership.workspaceId, trackId, agreed));
 }
 
 export type SoundCloudImportResult =

@@ -25,6 +25,7 @@ import {
 import type { MessageKind } from "@/server/db/schema/campaigns";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { notContactableCode } from "@/server/domain/campaign-review";
+import { NOTHING_TO_PLAY } from "@/server/domain/message-state";
 import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import {
@@ -37,6 +38,7 @@ import { followUpStillWanted } from "./follow-ups";
 import { storeListenToken } from "./listen-links";
 import { applyMessageTransition, type Executor } from "./messages";
 import { lockTrackRelease } from "./release-day";
+import { listSilentTracks } from "./releases";
 import { ensureListenLink, markContacted } from "./sending";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 
@@ -388,6 +390,10 @@ export type AssistedQueueError =
   | "not_copied"
   /** An "It's out" thank-you while its track is not out (Not out yet). */
   | "track_not_out"
+  /** Back to draft: the track, or one on the release, has nothing to play any more. */
+  | typeof NOTHING_TO_PLAY
+  /** The same, but it was copied before and may be on its way, so it stays on the list. */
+  | "audio_gone"
   | "invalid_message";
 
 export type AssistedCopyGrant =
@@ -414,6 +420,7 @@ async function lockWaiting(executor: Executor, workspaceId: string, messageId: s
       toAddress: message.toAddress,
       openedAddresses: message.openedAddresses,
       campaignRecipientId: message.campaignRecipientId,
+      campaignId: campaign.id,
       contactId: campaignRecipient.contactId,
       channel: campaignRecipient.channel,
       allowDownload: campaign.allowDownload,
@@ -522,8 +529,9 @@ async function wasCopied(executor: Executor, workspaceId: string, messageId: str
 }
 
 /**
- * "Copy message": checks the opt-out and, for a follow-up, that it is still
- * wanted, exactly where the send job checks for email, then issues a new
+ * "Copy message": checks the opt-out, for a follow-up that it is still
+ * wanted, and that there is something to play, exactly where the send job
+ * checks for email, then issues a new
  * listening token tied to this message. Copying again issues another token;
  * the earlier ones keep working, and the first one started the link's expiry.
  */
@@ -575,6 +583,20 @@ export async function issueAssistedCopy(
         });
       }
       return { ok: false, error: "track_not_out" };
+    }
+    // The audio was taken away after the approval: nobody gets an empty page.
+    if ((await listSilentTracks(workspaceId, row.campaignId, tx)).length > 0) {
+      // A draft can be approved and sent again, so not one that may be with them already.
+      if (await wasCopied(tx, workspaceId, messageId)) return { ok: false, error: "audio_gone" };
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId,
+        event: "hold_for_audio",
+        actor: "system",
+        set: { errorCode: NOTHING_TO_PLAY },
+        now,
+      });
+      return { ok: false, error: NOTHING_TO_PLAY };
     }
     if (!row.body) return { ok: false, error: "invalid_message" };
 

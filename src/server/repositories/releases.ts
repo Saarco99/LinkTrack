@@ -9,6 +9,7 @@ import {
   isNotNull,
   isNull,
   not,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -26,7 +27,9 @@ import {
 } from "@/server/db/schema";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import type { ReleaseInput } from "@/server/domain/releases";
+import { releaseTrackOfCampaign, tracksOfCampaign } from "./campaign-subject";
 import type { Executor } from "./listen-links";
+import { countPeopleWaiting } from "./waiting-messages";
 
 export interface ReleaseSummary {
   id: string;
@@ -98,6 +101,30 @@ const canBeHeard = sql`(
 export const trackIsReady = sql<boolean>`(
   ${trackColumn("released_at")} is not null or ${hasUpload(canBeHeard)} or ${hasStreamLink}
 )`;
+
+/** A track of a campaign that is not ready to be sent. */
+export type SilentTrack = Pick<typeof track.$inferSelect, "id" | "title" | "version">;
+
+/**
+ * The campaign's tracks that have nothing to play yet, in the order they
+ * play. While there is one, none of its messages can be approved, and an
+ * approved one does not leave: it goes back to draft.
+ */
+export async function listSilentTracks(
+  workspaceId: string,
+  campaignId: string,
+  executor: Executor = db(),
+): Promise<SilentTrack[]> {
+  return executor
+    .select({ id: track.id, title: track.title, version: track.version })
+    .from(campaign)
+    .leftJoin(releaseTrack, releaseTrackOfCampaign)
+    .innerJoin(track, tracksOfCampaign)
+    .where(
+      and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId), not(trackIsReady)),
+    )
+    .orderBy(asc(releaseTrack.position));
+}
 
 const trackColumns = {
   trackId: track.id,
@@ -220,6 +247,46 @@ function trackRows(workspaceId: string, releaseId: string, trackIds: readonly st
 export type SaveReleaseResult =
   { ok: true; id: string } | { ok: false; error: "not_found" | "track_unavailable" };
 
+/** Not saved yet: these new tracks have nothing to play, and this many people would find that. */
+export interface SilentTracksAdded {
+  ok: false;
+  error: "people_wait";
+  people: number;
+  silent: string[];
+}
+
+/** Tracks that would join the release with nothing to play, by title. */
+async function silentNewcomers(
+  tx: Executor,
+  workspaceId: string,
+  releaseId: string,
+  trackIds: readonly string[],
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: track.id, title: track.title })
+    .from(track)
+    .where(
+      and(
+        eq(track.workspaceId, workspaceId),
+        inArray(track.id, [...trackIds]),
+        not(trackIsReady),
+        notInArray(
+          track.id,
+          tx
+            .select({ id: releaseTrack.trackId })
+            .from(releaseTrack)
+            .where(
+              and(eq(releaseTrack.workspaceId, workspaceId), eq(releaseTrack.releaseId, releaseId)),
+            ),
+        ),
+      ),
+    );
+  const position = new Map(trackIds.map((id, index) => [id, index]));
+  return rows
+    .sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0))
+    .map(({ title }) => title);
+}
+
 export async function createRelease(
   workspaceId: string,
   input: ReleaseInput,
@@ -242,12 +309,17 @@ export async function createRelease(
  * Replaces the title and the track list. Links already sent show the new list
  * at once; what people did with a removed track stays in the statistics,
  * which point at the track and not at its place in the list.
+ *
+ * A new track with nothing to play, while messages for the release wait, is
+ * asked about first: nothing is saved until the artist agreed to at least as
+ * many people as wait now (`agreedPeople`).
  */
 export async function updateRelease(
   workspaceId: string,
   releaseId: string,
   input: ReleaseInput,
-): Promise<SaveReleaseResult> {
+  agreedPeople = 0,
+): Promise<SaveReleaseResult | SilentTracksAdded> {
   return db().transaction(async (tx) => {
     // Locked, so two saves replace the list one after the other.
     const [row] = await tx
@@ -258,6 +330,11 @@ export async function updateRelease(
     if (!row) return { ok: false, error: "not_found" };
     if (!(await tracksAreUsable(tx, workspaceId, input.trackIds, releaseId))) {
       return { ok: false, error: "track_unavailable" };
+    }
+    const silent = await silentNewcomers(tx, workspaceId, releaseId, input.trackIds);
+    if (silent.length > 0) {
+      const people = await countPeopleWaiting(tx, workspaceId, { releaseId });
+      if (people > agreedPeople) return { ok: false, error: "people_wait", people, silent };
     }
     await tx
       .update(release)

@@ -23,6 +23,7 @@ import {
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import type { StorageUsage } from "@/server/services/track-audio";
 import { removeTrackAudioAction, saveWaveformAction } from "../actions";
+import { EmptyPageQuestion, useFocusBack } from "../empty-page-question";
 
 const MB = 1024 * 1024;
 
@@ -79,6 +80,10 @@ export function AudioUpload({
   const [dragging, setDragging] = useState(false);
   const [removing, startRemoving] = useTransition();
   const [letGo, setLetGo] = useState(false);
+  /** People still wait for a message, and this file is all they would hear: asked first. */
+  const [asked, setAsked] = useState<{ audioId: string; people: number } | null>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const giveFocusBack = useFocusBack(removeButton);
 
   const current = useUploads().find((upload) => upload.trackId === trackId);
   const uploading = current !== undefined && isRunning(current);
@@ -91,6 +96,12 @@ export function AudioUpload({
     if (error) return;
     uploads.add({ trackId, trackTitle, limitBytes: storage.limitBytes }, file);
   };
+
+  const remove = (audioId: string, agreedPeople: number) =>
+    startRemoving(async () => {
+      const result = await removeTrackAudioAction(trackId, agreedPeople);
+      setAsked(result.status === "confirm" ? { audioId, people: result.people } : null);
+    });
 
   const used = sizeLabel(storage.usedBytes);
   const limit = sizeLabel(storage.limitBytes ?? 0);
@@ -145,6 +156,8 @@ export function AudioUpload({
   const busy = uploading || removing;
   const playback = audio ? playbackOf(audio) : null;
   const format = audio ? audioFormatOf(audio.contentType) : null;
+  // About this file only, not one that took its place.
+  const question = asked && asked.audioId === audio?.id ? asked : null;
   const packed = format === "flac" || format === "aiff";
 
   return (
@@ -196,22 +209,56 @@ export function AudioUpload({
                 {t("replace")}
               </Button>
               <HoldButton
+                ref={removeButton}
                 variant="ghost"
                 size="sm"
-                pending={removing}
-                disabled={busy}
+                pending={removing && !question}
+                disabled={busy || question !== null}
                 hint={t("removeHint")}
                 question={t("removeConfirm")}
                 onShortPress={() => setLetGo(true)}
                 onHold={() => {
                   setLetGo(false);
-                  startRemoving(() => removeTrackAudioAction(trackId));
+                  remove(audio.id, 0);
                 }}
               >
                 {t("remove")}
               </HoldButton>
             </div>
           </div>
+          {question ? (
+            <EmptyPageQuestion
+              key={question.people}
+              question={t("ask.question", { track: trackTitle })}
+              buttons={
+                <>
+                  <Button
+                    type="button"
+                    pending={removing}
+                    disabled={busy}
+                    onClick={() => remove(question.audioId, question.people)}
+                  >
+                    {t("ask.yes")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={removing}
+                    onClick={() => {
+                      setAsked(null);
+                      giveFocusBack();
+                    }}
+                  >
+                    {t("ask.no")}
+                  </Button>
+                </>
+              }
+            >
+              <p className="text-signal">{t("ask.people", { people: question.people })}</p>
+              <p>{t("ask.then")}</p>
+              <p>{t("ask.otherFile", { button: t("replace") })}</p>
+            </EmptyPageQuestion>
+          ) : null}
           <p role="status" className="text-sm text-muted-foreground empty:hidden">
             {letGo ? t("removeHint") : null}
           </p>

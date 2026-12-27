@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
+import { fieldErrorsOf, readForm, type FormState, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import { releaseInputSchema } from "@/server/domain/releases";
 import {
@@ -15,6 +15,22 @@ import {
 
 // Bound ids come back from the browser, so they are checked like any input.
 const idSchema = z.uuid();
+// What the artist agreed to. Anything else is no answer, so they are asked.
+const agreedPeopleSchema = z.coerce.number().int().min(0).catch(0);
+
+export type ReleaseFormState =
+  | FormState
+  /**
+   * Not saved yet: people wait for a message with this release, and these new
+   * tracks have nothing to play. `trackIds` is the list the question is about.
+   */
+  | {
+      status: "confirm";
+      values: FormValues;
+      people: number;
+      silent: string[];
+      trackIds: string[];
+    };
 
 function readRelease(formData: FormData) {
   const { values, input } = readForm(formData, ["title"]);
@@ -35,9 +51,9 @@ function failed(
 }
 
 export async function createReleaseAction(
-  _previous: FormState,
+  _previous: ReleaseFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<ReleaseFormState> {
   const { membership } = await requireMember();
   const { values, parsed } = readRelease(formData);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
@@ -48,14 +64,23 @@ export async function createReleaseAction(
 
 export async function updateReleaseAction(
   releaseId: string,
-  _previous: FormState,
+  _previous: ReleaseFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<ReleaseFormState> {
   const { membership } = await requireMember();
   const { values, parsed } = readRelease(formData);
   if (!idSchema.safeParse(releaseId).success) return failed(values, "not_found");
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
-  const updated = await updateRelease(membership.workspaceId, releaseId, parsed.data);
+  const updated = await updateRelease(
+    membership.workspaceId,
+    releaseId,
+    parsed.data,
+    agreedPeopleSchema.parse(formData.get("agreedPeople")),
+  );
+  if (!updated.ok && updated.error === "people_wait") {
+    const { people, silent } = updated;
+    return { status: "confirm", values, people, silent, trackIds: parsed.data.trackIds };
+  }
   if (!updated.ok) return failed(values, updated.error);
   refresh();
   return { status: "saved" };

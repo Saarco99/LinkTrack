@@ -37,6 +37,7 @@ import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { AudioUpload } from "./audio-upload";
+import { RemoveLink } from "./remove-link";
 import { ReleaseDaySection } from "./release-day-section";
 import { ReportLinksSection, SupportSection } from "./support-section";
 import { SampleBadge } from "../../sample-data/sample-badge";
@@ -265,6 +266,7 @@ async function TrackDetail({
         </div>
         <AssetList
           assets={assets}
+          trackTitle={track.title}
           uploaded={audio !== null && playbackOf(audio) !== "failed"}
           aiffNote={aiffNoteFor(track, audio)}
         />
@@ -384,10 +386,12 @@ function aiffNoteFor(
 
 async function AssetList({
   assets,
+  trackTitle,
   uploaded,
   aiffNote,
 }: {
   assets: TrackAssetView[];
+  trackTitle: string;
   /** The track has an uploaded file, so no link is needed. */
   uploaded: boolean;
   aiffNote: AiffNote | null;
@@ -420,16 +424,11 @@ async function AssetList({
               </Button>
             </form>
           ) : null}
-          <form action={removeTrackAssetAction.bind(null, asset.id)}>
-            <Button
-              type="submit"
-              variant="ghost"
-              size="sm"
-              aria-label={t("removeLabel", { link: asset.display })}
-            >
-              {t("remove")}
-            </Button>
-          </form>
+          <RemoveLink
+            action={removeTrackAssetAction.bind(null, asset.id)}
+            link={asset.display}
+            trackTitle={trackTitle}
+          />
           {aiffNote && asset.isPrimary && isAiffLink(asset) ? (
             <p role="status" className="basis-full text-sm text-warning">
               {t(`aiffNote.${aiffNote}`)}

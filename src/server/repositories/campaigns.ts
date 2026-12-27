@@ -10,7 +10,6 @@ import {
   ilike,
   inArray,
   isNotNull,
-  not,
   isNull,
   ne,
   or,
@@ -88,14 +87,8 @@ import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
 import { numberSearch } from "./number-search";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
-import {
-  releaseOfCampaign,
-  releaseTrackOfCampaign,
-  subjectTitle,
-  trackOfCampaign,
-  tracksOfCampaign,
-} from "./campaign-subject";
-import { trackIsReady } from "./releases";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+import { listSilentTracks, trackIsReady } from "./releases";
 
 const otherReleaseTrack = alias(releaseTrack, "other_release_track");
 
@@ -166,9 +159,6 @@ export interface TrackChoice {
   /** See `trackIsReady`: otherwise the listening page has nothing to play. */
   ready: boolean;
 }
-
-/** A track of a campaign that is not ready to be sent. */
-export type SilentTrack = Pick<TrackChoice, "id" | "title" | "version">;
 
 export interface AccountChoice {
   id: string;
@@ -417,26 +407,6 @@ export async function listTrackChoices(workspaceId: string): Promise<TrackChoice
       )
       .orderBy(asc(sql`lower(${track.title})`))
   );
-}
-
-/**
- * The campaign's tracks that have nothing to play yet, in the order they
- * play. While there is one, none of its messages can be approved.
- */
-export async function listSilentTracks(
-  workspaceId: string,
-  campaignId: string,
-  executor: Executor = db(),
-): Promise<SilentTrack[]> {
-  return executor
-    .select({ id: track.id, title: track.title, version: track.version })
-    .from(campaign)
-    .leftJoin(releaseTrack, releaseTrackOfCampaign)
-    .innerJoin(track, tracksOfCampaign)
-    .where(
-      and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId), not(trackIsReady)),
-    )
-    .orderBy(asc(releaseTrack.position));
 }
 
 export async function listAccountChoices(workspaceId: string): Promise<AccountChoice[]> {
@@ -1809,6 +1779,8 @@ export async function approveMessages(
         event: "approve",
         actor: "user",
         actorUserId,
+        // Why it did not go out before is answered now.
+        set: { errorCode: null },
         now,
       });
       if (!result.ok) continue;

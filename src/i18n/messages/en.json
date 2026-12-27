@@ -1464,8 +1464,10 @@
     "empty": "Nothing to send by hand right now.",
     "allDone": "All done. Nothing left to send by hand.",
     "channelDone": "{channel} is done. {count, plural, one {# message is} other {# messages are}} waiting on other channels.",
+    "channelStopped": "Nothing to send on {channel} right now. {count, plural, one {# message is} other {# messages are}} waiting on other channels.",
     "showOthers": "Show the others",
     "backToSent": "Back to Sent",
+    "openReview": "Open the campaign",
     "count": "{count, plural, one {# message to send} other {# messages to send}}",
     "keysHint": "Keys: <key>C</key> copy & open · <key>O</key> open only · <key>N</key> sent, open the next one · <key>S</key> mark as sent · <key>J</key> next · <key>K</key> back",
     "progress": "{sent, number} sent, {count, number} to go",
@@ -1563,6 +1565,8 @@
       "link_revoked": "Their private link was turned off, so this can't be sent. Remove it from the list.",
       "not_copied": "Copy the message first, so what you send carries their private link.",
       "track_not_out": "This thank-you waits until the track is out again.",
+      "nothing_to_play": "The audio is missing, so this message was not copied. Add the audio, then approve the message again.",
+      "audio_gone": "The audio is missing, so you can’t copy this again. If you already sent it, mark it as sent. If not, add the audio first.",
       "invalid_message": "This message can't be prepared. Open the campaign and check its text.",
       "unexpected": "Something went wrong. Please try again."
     },
@@ -1770,6 +1774,15 @@
       "replace": "Replace file",
       "remove": "Remove",
       "removeHint": "Hold the Remove button for a second to remove this audio file. Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
+      "ask": {
+        "question": "Remove the only audio of {track}?",
+        "people": "{people, plural, one {# person is} other {# people are}} still waiting for a message about this track.",
+        "then": "Without the audio, those messages are not sent and need your approval again. People who already have their link will find nothing to play.",
+        "otherFile": "Do you have another file? Press “{button}” instead, and the messages go out as planned.",
+        "otherLink": "Do you have another link? Add it first, then remove this one, and the messages go out as planned.",
+        "yes": "Remove it",
+        "no": "Keep it"
+      },
       "removeConfirm": "Remove this audio file? Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
       "fileInfo": "{name} · {size} MB",
       "streamCopy": "Listeners stream a lighter {size} MB copy, which saves data. Downloads stay the original file.",
@@ -2749,6 +2762,7 @@
       "track": "This track has nothing to play yet",
       "release": "{count, plural, one {A track on this release has} other {# tracks on this release have}} nothing to play yet",
       "why": "Add the audio first. Until then nothing can be approved, so nobody gets an empty page.",
+      "whyApproved": "Add the audio before the messages go out. A message whose turn comes without the audio is not sent, and needs your approval again.",
       "add": "Add audio",
       "addTo": "Add audio to {track}"
     },
@@ -3189,6 +3203,7 @@
         "link_expired": "Its listening link has expired, so it was not sent.",
         "follow_up_not_needed": "Not sent: they opened your track, replied or lost access before this follow-up went out.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
+        "nothing_to_play": "Not sent: the audio was missing when it was this message’s turn. Once the audio is there, approve it again.",
         "generic": "It was not sent: {reason}",
         "opted_out": "Cancelled: this person opted out.",
         "do_not_contact": "Cancelled: this contact is marked do not contact.",
@@ -4952,6 +4967,14 @@
       "save": "Save changes",
       "saving": "Saving…",
       "saved": "Changes saved.",
+      "ask": {
+        "question": "Save this release without the audio of {tracks}?",
+        "people": "{people, plural, one {# person is} other {# people are}} still waiting for a message about this release.",
+        "then": "Without the audio, those messages are not sent and need your approval again. People who already have their link cannot play {count, plural, one {this track} other {these tracks}}.",
+        "addFirst": "Add the audio before you save, and the messages go out as planned.",
+        "yes": "Save anyway",
+        "no": "Not yet"
+      },
       "trackUnavailable": "One of these tracks is archived or no longer in your library. Remove it, then save again."
     }
   },

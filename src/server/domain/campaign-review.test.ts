@@ -82,6 +82,8 @@ describe("needsAttention", () => {
     ["an email that came back", { state: "sent", bounced: true }, true],
     ["a draft that says the track is unreleased when it is out", { outdated: true }, true],
     ["such a message on the send-by-hand list", { state: "awaiting_manual", outdated: true }, true],
+    ["a draft that came back for lack of audio", { stopCode: "nothing_to_play" }, true],
+    ["a draft with the code of an earlier attempt", { stopCode: "timeout" }, false],
     ["such an email in the queue", { state: "queued", outdated: true }, true],
     ["any other email in the queue", { state: "queued" }, false],
     ["a failed message", { state: "failed" }, true],

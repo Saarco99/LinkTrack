@@ -4,6 +4,7 @@ import { encrypt } from "@/server/crypto/encryption";
 import { db, type Database } from "@/server/db/client";
 import { track, trackAsset } from "@/server/db/schema";
 import type { TrackAssetKind, TrackAssetPurpose } from "@/server/domain/track-assets";
+import { removeAudioOf, type RemoveAudioResult } from "./audio-removal";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Executor = Database | Transaction;
@@ -102,7 +103,7 @@ async function lockTrack(tx: Transaction, workspaceId: string, trackId: string) 
   return row !== undefined;
 }
 
-async function findAsset(tx: Transaction, workspaceId: string, assetId: string) {
+async function findAsset(tx: Executor, workspaceId: string, assetId: string) {
   const [row] = await tx
     .select({
       trackId: trackAsset.trackId,
@@ -172,11 +173,21 @@ export async function insertTrackAsset(
   });
 }
 
-/** Removing the primary stream promotes the oldest remaining stream asset. */
-export async function deleteTrackAsset(workspaceId: string, assetId: string): Promise<boolean> {
-  return db().transaction(async (tx) => {
+/**
+ * Removing the primary stream promotes the oldest remaining stream asset. The
+ * last thing to play is asked about first while messages wait (`removeAudioOf`).
+ */
+export async function deleteTrackAsset(
+  workspaceId: string,
+  assetId: string,
+  agreedPeople = 0,
+): Promise<RemoveAudioResult> {
+  const found = await findAsset(db(), workspaceId, assetId);
+  if (!found) return { ok: false, error: "not_found" };
+  const result = await removeAudioOf(workspaceId, found.trackId, agreedPeople, async (tx) => {
+    // Read again under the track's lock: which link plays may have changed.
     const asset = await findAsset(tx, workspaceId, assetId);
-    if (!asset || !(await lockTrack(tx, workspaceId, asset.trackId))) return false;
+    if (!asset) return null;
     await tx
       .delete(trackAsset)
       .where(and(eq(trackAsset.workspaceId, workspaceId), eq(trackAsset.id, assetId)));
@@ -196,8 +207,9 @@ export async function deleteTrackAsset(workspaceId: string, assetId: string): Pr
       if (next)
         await tx.update(trackAsset).set({ isPrimary: true }).where(eq(trackAsset.id, next.id));
     }
-    return true;
+    return assetId;
   });
+  return result.ok ? { ok: true } : result;
 }
 
 /** Only stream assets can be primary. False when not found or not a stream. */

@@ -201,7 +201,7 @@ describe("makeStreamCopies", () => {
 
     await makeStreamCopies({ encoder: fakeEncoder() });
     expect(await filesOf(workspaceId)).toHaveLength(2);
-    expect(await removeTrackAudio(workspaceId, trackId)).toBe(true);
+    expect(await removeTrackAudio(workspaceId, trackId)).toEqual({ ok: true });
     expect(await filesOf(workspaceId)).toEqual([]);
   });
 
@@ -307,7 +307,7 @@ describe("removeLeftoverEncodings", () => {
       expect(after).toMatchObject(levels);
       // Only the upload counts, never the copy.
       expect(await workspaceUploadBytes(workspaceId)).toBe(bytes.length);
-      expect(await removeTrackAudio(workspaceId, trackId)).toBe(true);
+      expect(await removeTrackAudio(workspaceId, trackId)).toEqual({ ok: true });
       expect(await filesOf(workspaceId)).toEqual([]);
     },
   );

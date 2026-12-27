@@ -16,6 +16,8 @@ export type QueueItemError =
   | "link_revoked"
   | "not_copied"
   | "track_not_out"
+  | "nothing_to_play"
+  | "audio_gone"
   | "invalid_message"
   | "unexpected";
 
@@ -50,7 +52,8 @@ export type QueueAction =
   | { type: "done"; id: string }
   /**
    * The server's list again, for instance when the artist comes back to this
-   * page: a message that was edited and approved is on it once more.
+   * page: a message that was edited and approved is on it once more. What the
+   * server lists can be tried again, whatever stopped it before.
    */
   | { type: "loaded"; ids: readonly string[] };
 
@@ -71,6 +74,8 @@ const GONE: ReadonlySet<QueueItemError> = new Set([
   "contact_erased",
   "contact_merged",
   "follow_up_not_needed",
+  // A draft again, on the campaign's review step.
+  "nothing_to_play",
 ]);
 
 export function isGone(status: Pick<QueueItemStatus, "error">): boolean {
@@ -83,6 +88,7 @@ const STUCK: ReadonlySet<QueueItemError> = new Set([
   "link_expired",
   "link_revoked",
   "track_not_out",
+  "audio_gone",
   "invalid_message",
 ]);
 
@@ -168,7 +174,7 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
     case "loaded": {
       const fresh = initialQueueState(action.ids);
       const statuses = Object.fromEntries(
-        fresh.order.map((id) => [id, state.statuses[id] ?? IDLE]),
+        fresh.order.map((id) => [id, { ...(state.statuses[id] ?? IDLE), error: null }]),
       );
       const focused = fresh.order.indexOf(state.order[state.current] ?? "");
       return { order: fresh.order, current: Math.max(focused, 0), statuses };
