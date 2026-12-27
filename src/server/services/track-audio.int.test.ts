@@ -221,8 +221,8 @@ describe("uploadTrackAudio", () => {
       durationMs: 1000,
     });
 
-    expect(await removeTrackAudio(workspaceId, trackId)).toBe(true);
+    expect(await removeTrackAudio(workspaceId, trackId)).toEqual({ ok: true });
     expect(await filesOf(workspaceId)).toEqual([]);
-    expect(await removeTrackAudio(workspaceId, trackId)).toBe(false);
+    expect(await removeTrackAudio(workspaceId, trackId)).toEqual({ ok: false, error: "not_found" });
   });
 });

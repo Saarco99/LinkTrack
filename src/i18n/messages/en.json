@@ -1772,6 +1772,15 @@
       "replace": "Replace file",
       "remove": "Remove",
       "removeHint": "Hold the Remove button for a second to remove this audio file. Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
+      "ask": {
+        "question": "Remove the only audio of {track}?",
+        "people": "{people, plural, one {# person} other {# people}} would get a page with nothing to play for this track: their messages have not gone out yet.",
+        "then": "LinkTrack sends nobody an empty page: a message whose turn comes without the audio needs your approval again.",
+        "otherFile": "Do you have another file? Press “{button}” instead, and the messages go out as planned.",
+        "otherLink": "Do you have another link? Add it first, then remove this one, and the messages go out as planned.",
+        "yes": "Remove it",
+        "no": "Keep it"
+      },
       "removeConfirm": "Remove this audio file? Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
       "fileInfo": "{name} · {size} MB",
       "streamCopy": "Listeners stream a lighter {size} MB copy, which saves data. Downloads stay the original file.",
@@ -4954,6 +4963,14 @@
       "save": "Save changes",
       "saving": "Saving…",
       "saved": "Changes saved.",
+      "ask": {
+        "question": "Save this release without the audio of {tracks}?",
+        "people": "{people, plural, one {# person} other {# people}} would get a page with nothing to play for {count, plural, one {this track} other {these tracks}}: their messages have not gone out yet.",
+        "then": "LinkTrack sends nobody an empty page: a message whose turn comes without the audio needs your approval again.",
+        "addFirst": "Add the audio before you save, and the messages go out as planned.",
+        "yes": "Save anyway",
+        "no": "Not yet"
+      },
       "trackUnavailable": "One of these tracks is archived or no longer in your library. Remove it, then save again."
     }
   },

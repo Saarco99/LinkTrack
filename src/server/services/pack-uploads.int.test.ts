@@ -188,7 +188,7 @@ describe("packUploads", () => {
     };
     expect(await pack({ packer })).toEqual(NOTHING);
     expect(await files()).toEqual([".mp3", ".wav"]);
-    expect(await removeTrackAudio(workspaceId, trackId)).toBe(false);
+    expect(await removeTrackAudio(workspaceId, trackId)).toEqual({ ok: false, error: "not_found" });
   });
 
   it("goes when the artist removes the track's file, before and after the upload went", async () => {
@@ -196,7 +196,7 @@ describe("packUploads", () => {
       const { workspaceId, trackId, files } = await upload();
       await pack();
       await pack({ now: later(hours) });
-      expect(await removeTrackAudio(workspaceId, trackId)).toBe(true);
+      expect(await removeTrackAudio(workspaceId, trackId)).toEqual({ ok: true });
       expect(await files()).toEqual([]);
     }
   });

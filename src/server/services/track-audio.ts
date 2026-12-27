@@ -22,6 +22,7 @@ import { attachmentDisposition, resolveByteRange } from "@/server/domain/listeni
 import { uploadRoom } from "@/server/domain/storage-limit";
 import { streamSources } from "@/server/domain/stream-copy";
 import { checkUpload, type UploadProblem } from "@/server/domain/upload-check";
+import type { RemoveAudioResult } from "@/server/repositories/audio-removal";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { isSampleTrack } from "@/server/repositories/sample-data";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
@@ -205,12 +206,20 @@ export async function uploadTrackAudio(
   return { ok: true, id: saved.id };
 }
 
-/** Removes the upload together with its stream copy. */
-export async function removeTrackAudio(workspaceId: string, trackId: string): Promise<boolean> {
-  const keys = await deleteTrackAudio(workspaceId, trackId);
-  if (keys === null) return false;
-  for (const key of keys) await removeQuietly(key);
-  return true;
+/**
+ * Removes the upload together with its stream copy. When it is the last thing
+ * to play and messages wait, it stays until the artist agreed to that many
+ * people getting nothing (`agreedPeople`).
+ */
+export async function removeTrackAudio(
+  workspaceId: string,
+  trackId: string,
+  agreedPeople = 0,
+): Promise<RemoveAudioResult> {
+  const result = await deleteTrackAudio(workspaceId, trackId, agreedPeople);
+  if (!result.ok) return result;
+  for (const key of result.removed) await removeQuietly(key);
+  return { ok: true };
 }
 
 /**

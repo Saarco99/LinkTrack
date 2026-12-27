@@ -10,6 +10,7 @@ import {
 } from "@/server/domain/audio";
 import { fitsStorage } from "@/server/domain/storage-limit";
 import { packedKeyOf } from "@/server/storage/uploads";
+import { removeAudioOf, type AudioRemoval } from "./audio-removal";
 import { workspaceUploadBytes } from "./storage-usage";
 
 export interface TrackAudioView {
@@ -192,16 +193,19 @@ export async function saveWaveform(
   return rows.length > 0;
 }
 
-/** Removes the row and returns its files' keys for the caller to delete; null when there was none. */
+/** Removes the row and returns its files' keys for the caller to delete (see `removeAudioOf`). */
 export async function deleteTrackAudio(
   workspaceId: string,
   trackId: string,
-): Promise<string[] | null> {
-  const [row] = await db()
-    .delete(trackAudio)
-    .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)))
-    .returning({ storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey });
-  return row ? keysOf(row) : null;
+  agreedPeople: number,
+): Promise<AudioRemoval<string[]>> {
+  return removeAudioOf(workspaceId, trackId, agreedPeople, async (tx) => {
+    const [row] = await tx
+      .delete(trackAudio)
+      .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)))
+      .returning({ storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey });
+    return row ? keysOf(row) : null;
+  });
 }
 
 export interface StreamCopyWork {

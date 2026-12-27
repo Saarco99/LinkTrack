@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   createChannelAccount,
   createPlayableTrack,
+  createRelease,
+  createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
 import { encrypt } from "@/server/crypto/encryption";
@@ -22,15 +24,20 @@ import {
 } from "@/server/db/schema";
 import { copyAssistedMessage } from "@/server/services/assisted-queue";
 import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
+import { markContactOptedOut } from "@/server/services/suppression";
+import { removeTrackAudio } from "@/server/services/track-audio";
 import { issueAssistedCopy, listAssistedQueue, markAssistedSent } from "./assisted-queue";
 import {
   addRecipientChannels,
   approveMessages,
+  cancelMessage,
   createCampaign,
   listCampaignRecipients,
   saveCampaignTemplate,
 } from "./campaigns";
+import { updateRelease } from "./releases";
 import { claimNextEmail } from "./sending";
+import { deleteTrackAsset } from "./track-assets";
 import { replaceTrackAudio } from "./track-audio";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
@@ -151,6 +158,15 @@ const aiff = (workspaceId: string) => ({
   contentType: "audio/aiff",
   sizeBytes: 1024,
 });
+
+async function assetOf(trackId: string): Promise<string> {
+  const [row] = await db()
+    .select({ id: trackAsset.id })
+    .from(trackAsset)
+    .where(eq(trackAsset.trackId, trackId));
+  if (!row) throw new Error("no link");
+  return row.id;
+}
 
 const statesOf = async (workspaceId: string, campaignId: string) =>
   (
@@ -315,6 +331,140 @@ describe("an approved message by hand whose track lost its audio", () => {
     });
     expect(await statesOf(workspaceId, campaignId)).toEqual(["awaiting_manual"]);
     expect(await markAssistedSent(workspaceId, messageId, userId)).toEqual({ ok: true });
+  });
+});
+
+describe("a release with approved messages", () => {
+  async function releaseWaiting() {
+    const who = await artist();
+    const first = await createPlayableTrack(who.workspaceId, "Night Drive");
+    const second = await createPlayableTrack(who.workspaceId, "Slow Tide");
+    const releaseId = await createRelease(who.workspaceId, [first, second]);
+    // Both get it twice, by email and by hand: still two people.
+    const contactIds = [
+      await person(who.workspaceId, "Mara Example"),
+      await person(who.workspaceId, "Theo Example"),
+    ];
+    const campaignId = await approved(who, { releaseId }, contactIds, ["email", "soundcloud"]);
+    return { ...who, first, second, releaseId, campaignId };
+  }
+
+  it("asks before a track without audio is added, and names the people and the track", async () => {
+    const { workspaceId, first, second, releaseId } = await releaseWaiting();
+    const silent = await createTrack(workspaceId, "Glass Harbour");
+    const input = { title: "Night Drive EP", trackIds: [first, second, silent] };
+
+    expect(await updateRelease(workspaceId, releaseId, input)).toEqual({
+      ok: false,
+      error: "people_wait",
+      people: 2,
+      silent: ["Glass Harbour"],
+    });
+    // A yes to fewer people than there are now is not a yes.
+    expect(await updateRelease(workspaceId, releaseId, input, 1)).toMatchObject({ people: 2 });
+    expect(await updateRelease(workspaceId, releaseId, input, 2)).toMatchObject({ ok: true });
+    // Already on it, so there is nothing new to ask.
+    expect(
+      await updateRelease(workspaceId, releaseId, { ...input, title: "Harbour EP" }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("does not ask about a track that plays or is out, or when nobody waits", async () => {
+    const { workspaceId, first, second, releaseId } = await releaseWaiting();
+    const plays = await createPlayableTrack(workspaceId, "Low Sun");
+    const out = await createTrack(workspaceId, "Last Ferry");
+    await putOut(out);
+    const all = { title: "Night Drive EP", trackIds: [first, second, plays, out] };
+    expect(await updateRelease(workspaceId, releaseId, all)).toMatchObject({ ok: true });
+
+    const quiet = await createRelease(workspaceId, [first, second], "Quiet EP");
+    const silent = await createTrack(workspaceId, "Glass Harbour");
+    expect(
+      await updateRelease(workspaceId, quiet, { title: "Quiet EP", trackIds: [first, silent] }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("sends nothing while one of its tracks has nothing to play", async () => {
+    const { workspaceId, accountId, second, campaignId } = await releaseWaiting();
+    // The question counts people of the release too, once each.
+    expect(await deleteTrackAsset(workspaceId, await assetOf(second))).toEqual({
+      ok: false,
+      error: "people_wait",
+      people: 2,
+    });
+    expect(await deleteTrackAsset(workspaceId, await assetOf(second), 2)).toEqual({ ok: true });
+
+    const kinds = [];
+    for (let turn = 0; turn < 3; turn++) {
+      kinds.push((await claimNextEmail(workspaceId, accountId)).kind);
+    }
+    expect(kinds).toEqual(["skipped", "skipped", "idle"]);
+    for (const { messageId } of await listAssistedQueue(workspaceId)) {
+      expect(await issueAssistedCopy(workspaceId, messageId)).toEqual({
+        ok: false,
+        error: "nothing_to_play",
+      });
+    }
+    expect(new Set(await statesOf(workspaceId, campaignId))).toEqual(new Set(["draft"]));
+  });
+});
+
+describe("taking away the last audio of a track", () => {
+  it("asks first while messages wait, and removes nothing until then", async () => {
+    const { workspaceId, trackId } = await waiting("email", 3);
+    const link = await assetOf(trackId);
+    await replaceTrackAudio(workspaceId, trackId, wav(workspaceId), null);
+
+    // The file still plays, so the link can go.
+    expect(await deleteTrackAsset(workspaceId, link)).toEqual({ ok: true });
+    const asks = { ok: false, error: "people_wait", people: 3 };
+    expect(await removeTrackAudio(workspaceId, trackId)).toEqual(asks);
+    expect(await removeTrackAudio(workspaceId, trackId, 2)).toEqual(asks);
+    expect(await db().$count(trackAudio, eq(trackAudio.trackId, trackId))).toBe(1);
+    expect(await removeTrackAudio(workspaceId, trackId, 3)).toEqual({ ok: true });
+    expect(await db().$count(trackAudio, eq(trackAudio.trackId, trackId))).toBe(0);
+    expect(await removeTrackAudio(workspaceId, trackId, 3)).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  it("asks for one of the two when a file and a link go at the same moment", async () => {
+    const { workspaceId, trackId } = await waiting("email");
+    const link = await assetOf(trackId);
+    await replaceTrackAudio(workspaceId, trackId, wav(workspaceId), null);
+    const answers = await Promise.all([
+      removeTrackAudio(workspaceId, trackId),
+      deleteTrackAsset(workspaceId, link),
+    ]);
+    expect(answers).toContainEqual({ ok: true });
+    expect(answers).toContainEqual({ ok: false, error: "people_wait", people: 1 });
+  });
+
+  it("does not count people who will not get a message", async () => {
+    const { workspaceId, userId, trackId, campaignId, contactIds } = await waiting("email", 3);
+    const [mara, ines] = contactIds;
+    if (!mara || !ines) throw new Error("no people");
+    // One opted out and one message was cancelled, so one person is left.
+    await markContactOptedOut(workspaceId, mara, userId);
+    const rows = await listCampaignRecipients(workspaceId, campaignId);
+    const toInes = rows.find((row) => row.contactId === ines)?.messageId ?? "";
+    expect(await cancelMessage(workspaceId, toInes, userId)).toBe(true);
+    expect(await deleteTrackAsset(workspaceId, await assetOf(trackId))).toMatchObject({
+      people: 1,
+    });
+  });
+
+  it("does not ask when nobody waits, or when the track is out", async () => {
+    const { workspaceId } = await artist();
+    const alone = await createPlayableTrack(workspaceId);
+    expect(await deleteTrackAsset(workspaceId, await assetOf(alone))).toEqual({ ok: true });
+
+    const out = await waiting("soundcloud");
+    await putOut(out.trackId);
+    expect(await deleteTrackAsset(out.workspaceId, await assetOf(out.trackId))).toEqual({
+      ok: true,
+    });
   });
 });
 
