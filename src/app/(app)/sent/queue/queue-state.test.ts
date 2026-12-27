@@ -113,6 +113,14 @@ describe("sendableAfter", () => {
     expect(sendableAfter(state, "a", everyone)).toEqual([]);
   });
 
+  it("passes over a message with nothing to play, on the list or back in draft", () => {
+    let state = queueReducer(start(), { type: "failed", id: "b", error: "nothing_to_play" });
+    state = queueReducer(state, { type: "failed", id: "c", error: "audio_gone" });
+    expect(sendableAfter(state, "a", everyone)).toEqual([]);
+    // The copied one stays, to be marked as sent.
+    expect(leftToSend(state)).toEqual(["a", "c"]);
+  });
+
   it("offers a message again after a failure that can pass", () => {
     const state = queueReducer(start(), { type: "failed", id: "b", error: "unexpected" });
     expect(sendableAfter(state, "a", everyone)).toEqual(["b", "c"]);

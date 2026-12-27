@@ -28,13 +28,12 @@ import {
   addRecipients,
   approveMessages,
   createCampaign,
-  listSilentTracks,
   listTrackChoices,
   saveCampaignTemplate,
 } from "./campaigns";
 import { getHomeSummary } from "./home";
 import { getListenPageContent } from "./listen-links";
-import { listReleaseChoices } from "./releases";
+import { listReleaseChoices, listSilentTracks } from "./releases";
 
 async function createOwner(name = "Nova Lights"): Promise<string> {
   const [owner] = await db()

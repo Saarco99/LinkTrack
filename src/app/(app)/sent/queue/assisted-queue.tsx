@@ -43,6 +43,7 @@ export interface QueueItemView {
   name: string;
   channel: AssistedChannel;
   followUp: boolean;
+  campaignId: string;
   campaignName: string;
   trackTitle: string;
   /** The message as it will read, with the private link masked. */
@@ -486,6 +487,7 @@ export function AssistedQueue({
                 return error ? (
                   <li key={id}>
                     {byId.get(id)?.name}: {t(`errors.${error}`)}
+                    <ReviewLink item={byId.get(id)} error={error} />
                   </li>
                 ) : null;
               })}
@@ -583,6 +585,20 @@ export function AssistedQueue({
         </>
       )}
     </div>
+  );
+}
+
+/** The way to a message that went back to draft: its campaign's review step says what to do. */
+function ReviewLink({ item, error }: { item: QueueItemView | undefined; error: QueueItemError }) {
+  const t = useTranslations("queue");
+  if (error !== "nothing_to_play" || !item) return null;
+  return (
+    <>
+      {" "}
+      <Link href={`/campaigns/${item.campaignId}/review`} className="tap-room underline">
+        {t("openReview")}
+      </Link>
+    </>
   );
 }
 
@@ -763,7 +779,10 @@ function QueueItem({
         </div>
       ) : null}
       {status.error ? (
-        <p className="text-sm text-destructive">{t(`errors.${status.error}`)}</p>
+        <p className="text-sm text-destructive">
+          {t(`errors.${status.error}`)}
+          <ReviewLink item={item} error={status.error} />
+        </p>
       ) : null}
 
       {status.copiedText !== null ? (

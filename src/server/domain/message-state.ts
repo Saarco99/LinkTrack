@@ -63,6 +63,7 @@ export const MESSAGE_EVENTS = [
   "mark_sent",
   "reopen",
   "hold_for_release",
+  "hold_for_audio",
 ] as const;
 export type MessageEvent = (typeof MESSAGE_EVENTS)[number];
 
@@ -74,6 +75,9 @@ type EventRule = {
   /** Set when the event alone explains the transition; callers cannot replace it. */
   reason?: string;
 };
+
+/** Why a message is a draft again: its track, or one on its release, had nothing to play. */
+export const NOTHING_TO_PLAY = "nothing_to_play";
 
 const both = (to: MessageState): Targets => ({ automatic: to, assisted: to });
 
@@ -146,6 +150,15 @@ const RULES: Record<MessageEvent, EventRule> = {
       awaiting_manual: { assisted: "draft" },
     },
     reason: "track_not_out",
+  },
+  // The audio was taken away after the approval. The last look before
+  // delivery, in the send job and at the copy step, puts the message back to
+  // draft instead of sending someone an empty page. Only from the two states
+  // in which nothing has left yet, so it can never lead to a second delivery.
+  hold_for_audio: {
+    actors: ["worker", "system"],
+    from: { queued: { automatic: "draft" }, awaiting_manual: { assisted: "draft" } },
+    reason: NOTHING_TO_PLAY,
   },
 };
 

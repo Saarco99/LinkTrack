@@ -29,6 +29,7 @@ import {
 import { notContactableCode } from "@/server/domain/campaign-review";
 import { DAILY_CAP_WINDOW_MS, decideSend, pickNextSendAt } from "@/server/domain/pacing";
 import { thanksMayGo } from "@/server/domain/release-day";
+import { NOTHING_TO_PLAY } from "@/server/domain/message-state";
 import { STUCK_SENDING_MS, type AttemptResolution } from "@/server/domain/sending";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import { checkRecipientContactable } from "@/server/services/suppression";
@@ -37,6 +38,7 @@ import { followUpStillWanted } from "./follow-ups";
 import { isWorkspaceSuspended, workspaceSuspendedCondition } from "./platform-access";
 import { storeListenToken } from "./listen-links";
 import { lockTrackRelease } from "./release-day";
+import { listSilentTracks } from "./releases";
 import { applyMessageTransition, type Executor } from "./messages";
 
 export interface AccountWithWork {
@@ -106,14 +108,14 @@ export type ClaimResult =
   | { kind: "paused" }
   /** Pace or daily cap: the next send may go at `until`. */
   | { kind: "wait"; until: Date }
-  /** One message was cancelled or failed before sending; look again at once. */
+  /** One message was cancelled, failed or went back to draft before sending; look again at once. */
   | { kind: "skipped" }
   | { kind: "claimed"; email: ClaimedEmail };
 
 /**
  * Picks the account's next queued email and claims it (ADR-0003 §4), in one
  * transaction that holds the account's row lock: stuck attempts are failed,
- * pace and daily cap are checked, the opt-out is checked one last time, the
+ * pace and daily cap are checked, the opt-out and the audio are checked one last time, the
  * listening token is issued and the next pace slot is reserved. The claim is
  * committed before anything is sent, so a crash leaves the message in
  * `sending` and it is never sent twice.
@@ -163,6 +165,7 @@ export async function claimNextEmail(
         addressBounced: addressBounced(),
         releaseThanks: campaign.releaseThanks,
         trackId: campaign.trackId,
+        campaignId: campaign.id,
       })
       .from(message)
       .innerJoin(
@@ -281,6 +284,19 @@ export async function claimNextEmail(
         event: "suppress",
         actor: "worker",
         set: { errorCode: "follow_up_not_needed" },
+        now,
+      });
+      return { kind: "skipped" };
+    }
+    // The audio was taken away after the approval: nobody gets an empty page.
+    // Read in one statement, so a file being replaced shows the old or the new one.
+    if ((await listSilentTracks(workspaceId, next.campaignId, tx)).length > 0) {
+      await applyMessageTransition(tx, {
+        workspaceId,
+        messageId: next.id,
+        event: "hold_for_audio",
+        actor: "worker",
+        set: { errorCode: NOTHING_TO_PLAY },
         now,
       });
       return { kind: "skipped" };

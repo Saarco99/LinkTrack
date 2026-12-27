@@ -16,6 +16,8 @@ export type QueueItemError =
   | "link_revoked"
   | "not_copied"
   | "track_not_out"
+  | "nothing_to_play"
+  | "audio_gone"
   | "invalid_message"
   | "unexpected";
 
@@ -71,6 +73,8 @@ const GONE: ReadonlySet<QueueItemError> = new Set([
   "contact_erased",
   "contact_merged",
   "follow_up_not_needed",
+  // A draft again, on the campaign's review step.
+  "nothing_to_play",
 ]);
 
 export function isGone(status: Pick<QueueItemStatus, "error">): boolean {
@@ -83,6 +87,7 @@ const STUCK: ReadonlySet<QueueItemError> = new Set([
   "link_expired",
   "link_revoked",
   "track_not_out",
+  "audio_gone",
   "invalid_message",
 ]);
 

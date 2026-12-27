@@ -3,16 +3,19 @@ import { TriangleAlert } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
-import type { SilentTrack } from "@/server/repositories/campaigns";
+import type { SilentTrack } from "@/server/repositories/releases";
 import { trackLabel } from "./labels";
 
-/** Why the campaign cannot be approved yet, with the way to each silent track. */
+/** Why the campaign cannot be approved or sent, with the way to each silent track. */
 export async function NothingToPlay({
   tracks,
   isRelease,
+  approved = false,
 }: {
   tracks: readonly SilentTrack[];
   isRelease: boolean;
+  /** Every message left is approved and waits to go out. */
+  approved?: boolean;
 }) {
   if (tracks.length === 0) return null;
   const t = await getTranslations("campaigns.nothingToPlay");
@@ -21,7 +24,7 @@ export async function NothingToPlay({
       <TriangleAlert aria-hidden />
       <AlertTitle>{isRelease ? t("release", { count: tracks.length }) : t("track")}</AlertTitle>
       <AlertDescription className="flex flex-col items-start gap-3">
-        <span>{t("why")}</span>
+        <span>{t(approved ? "whyApproved" : "why")}</span>
         <span className="flex flex-wrap gap-2">
           {tracks.map((track) => (
             <Link

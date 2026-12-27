@@ -1,6 +1,6 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { ASSISTED_CHANNELS, type AssistedChannel } from "./assisted-queue";
-import type { MessageState } from "./message-state";
+import { NOTHING_TO_PLAY, type MessageState } from "./message-state";
 
 /**
  * Why LinkTrack cancelled a message, saved as its `error_code`. Any other
@@ -83,7 +83,14 @@ export function cancelReason(
 /** The closed row shows a warning: something is wrong, or worth a look before approving. */
 export function needsAttention(message: ReviewMessage): boolean {
   if (message.state === "draft") {
-    return !canApprove(message) || message.alreadyReceived || message.tooLong || message.outdated;
+    return (
+      !canApprove(message) ||
+      message.alreadyReceived ||
+      message.tooLong ||
+      message.outdated ||
+      // It was approved once: the artist has to see that it did not go out.
+      message.stopCode === NOTHING_TO_PLAY
+    );
   }
   if (message.state === "approved") return message.notContactable || message.outdated;
   if (message.state === "queued" || message.state === "awaiting_manual") return message.outdated;

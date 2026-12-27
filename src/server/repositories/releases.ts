@@ -26,6 +26,7 @@ import {
 } from "@/server/db/schema";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import type { ReleaseInput } from "@/server/domain/releases";
+import { releaseTrackOfCampaign, tracksOfCampaign } from "./campaign-subject";
 import type { Executor } from "./listen-links";
 
 export interface ReleaseSummary {
@@ -98,6 +99,30 @@ const canBeHeard = sql`(
 export const trackIsReady = sql<boolean>`(
   ${trackColumn("released_at")} is not null or ${hasUpload(canBeHeard)} or ${hasStreamLink}
 )`;
+
+/** A track of a campaign that is not ready to be sent. */
+export type SilentTrack = Pick<typeof track.$inferSelect, "id" | "title" | "version">;
+
+/**
+ * The campaign's tracks that have nothing to play yet, in the order they
+ * play. While there is one, none of its messages can be approved, and an
+ * approved one does not leave: it goes back to draft.
+ */
+export async function listSilentTracks(
+  workspaceId: string,
+  campaignId: string,
+  executor: Executor = db(),
+): Promise<SilentTrack[]> {
+  return executor
+    .select({ id: track.id, title: track.title, version: track.version })
+    .from(campaign)
+    .leftJoin(releaseTrack, releaseTrackOfCampaign)
+    .innerJoin(track, tracksOfCampaign)
+    .where(
+      and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId), not(trackIsReady)),
+    )
+    .orderBy(asc(releaseTrack.position));
+}
 
 const trackColumns = {
   trackId: track.id,

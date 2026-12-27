@@ -1466,6 +1466,7 @@
     "channelDone": "{channel} is done. {count, plural, one {# message is} other {# messages are}} waiting on other channels.",
     "showOthers": "Show the others",
     "backToSent": "Back to Sent",
+    "openReview": "Open the campaign",
     "count": "{count, plural, one {# message to send} other {# messages to send}}",
     "keysHint": "Keys: <key>C</key> copy & open · <key>O</key> open only · <key>N</key> sent, open the next one · <key>S</key> mark as sent · <key>J</key> next · <key>K</key> back",
     "progress": "{sent, number} sent, {count, number} to go",
@@ -1563,6 +1564,8 @@
       "link_revoked": "Their private link was turned off, so this can't be sent. Remove it from the list.",
       "not_copied": "Copy the message first, so what you send carries their private link.",
       "track_not_out": "This thank-you waits until the track is out again.",
+      "nothing_to_play": "The audio is missing, so this message was not copied. Add the audio, then approve the message again.",
+      "audio_gone": "The audio is missing, so you can’t copy this again. If you already sent it, mark it as sent. If not, add the audio first.",
       "invalid_message": "This message can't be prepared. Open the campaign and check its text.",
       "unexpected": "Something went wrong. Please try again."
     },
@@ -2748,6 +2751,7 @@
       "track": "This track has nothing to play yet",
       "release": "{count, plural, one {A track on this release has} other {# tracks on this release have}} nothing to play yet",
       "why": "Add the audio first. Until then nothing can be approved, so nobody gets an empty page.",
+      "whyApproved": "Add the audio before the messages go out. LinkTrack sends nobody an empty page: a message whose turn comes without the audio needs your approval again.",
       "add": "Add audio",
       "addTo": "Add audio to {track}"
     },
@@ -3187,6 +3191,7 @@
         "link_expired": "Its listening link has expired, so it was not sent.",
         "follow_up_not_needed": "Not sent: they opened your track, replied or lost access before this follow-up went out.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
+        "nothing_to_play": "Not sent: the audio was missing when it was this message’s turn. Once the audio is there, approve it again.",
         "generic": "It was not sent: {reason}",
         "opted_out": "Cancelled: this person opted out.",
         "do_not_contact": "Cancelled: this contact is marked do not contact.",
