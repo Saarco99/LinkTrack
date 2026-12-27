@@ -372,6 +372,7 @@ test("signing out asks about a message left with Back", async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveURL(/\/recipients$/);
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(leave).toContainText("You typed a campaign message that is not saved yet.");
   await leave.getByRole("button", { name: "Stay here" }).click();
   await steps.getByRole("link", { name: "Message" }).click();
   await expect(subject).toHaveText("Typed before going back");
@@ -422,13 +423,27 @@ test("a step pressed during a slow save waits for it", async ({ page }) => {
   await expect(page).toHaveURL(/\/recipients/);
   await page.goto(`/campaigns/${campaignId}/message`);
   await expect(subject).toHaveText("Saved with Save");
+  await page.unroute("**/message");
+
+  // A step, then the menu and "Stay here": the last answer counts.
+  await subject.fill("Saved and stayed");
+  await slow();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await steps.getByRole("link", { name: "People" }).click();
+  await page.getByRole("link", { name: "Contacts", exact: true }).first().click();
+  await question.getByRole("button", { name: "Stay here" }).click();
+  release();
+  await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await expect(page).toHaveURL(/\/message$/);
+  await expect(subject).toHaveText("Saved and stayed");
 });
 
 test("a message saved in another tab is not replaced without a word", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
   const message = `/campaigns/${campaignId}/message`;
-  const moved = page.getByText("The saved message changed since you typed this text.");
+  const refused = page.getByRole("alert").filter({ hasText: "changed somewhere else" });
+  const nowSaved = page.getByText("This is the saved one.");
   const subject = page.getByRole("textbox", { name: "Subject" });
   const other = await page.context().newPage();
 
@@ -444,9 +459,8 @@ test("a message saved in another tab is not replaced without a word", async ({ p
     .getByRole("navigation", { name: "Campaign steps" })
     .getByRole("link", { name: "Review" })
     .click();
-  await expect(page.getByText("This message was changed in another tab")).toBeVisible();
+  await expect(refused).toBeVisible();
   await expect(page).toHaveURL(/\/message$/);
-  await expect(moved).toBeVisible();
   await expect(subject).toHaveText("From the first tab");
   await other.reload();
   await expect(other.getByRole("textbox", { name: "Subject" })).toHaveText("From the second tab");
@@ -454,8 +468,30 @@ test("a message saved in another tab is not replaced without a word", async ({ p
   // Knowing that, the artist's own press replaces it.
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await expect(refused).toHaveCount(0);
   await other.reload();
   await expect(other.getByRole("textbox", { name: "Subject" })).toHaveText("From the first tab");
+
+  // Or the artist takes the saved one.
+  const saveElsewhere = async (text: string) => {
+    await other.getByRole("textbox", { name: "Subject" }).fill(text);
+    await other.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(other.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  };
+  await saveElsewhere("Second again");
+  await subject.fill("First again");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await refused.getByRole("button", { name: "Use the saved message" }).click();
+  await expect(subject).toHaveText("Second again");
+  await expect(refused).toHaveCount(0);
+  await expect(nowSaved).toBeVisible();
+
+  // Nothing typed here: the newer one is shown, and the page says so.
+  await page.reload();
+  await saveElsewhere("Second, once more");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(subject).toHaveText("Second, once more");
+  await expect(nowSaved).toBeVisible();
 });
 
 async function seedHundred(workspaceId: string): Promise<string> {

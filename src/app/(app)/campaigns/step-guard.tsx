@@ -16,6 +16,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  askAboutUnsavedWork,
   discardUnsavedWork,
   hasUnsavedWork,
   holdUnsavedWork,
@@ -94,6 +95,7 @@ export function StepGuardProvider({ children }: { children: ReactNode }) {
       if (href === null) return;
       event.preventDefault();
       event.stopPropagation();
+      askAboutUnsavedWork();
       setTarget(href);
       setOpen(true);
     };
@@ -148,13 +150,17 @@ export const dialogClass =
  * Asks `guard` before the step bar opens another step. While `unsaved`, any
  * other way out asks the artist first.
  */
-export function useStepGuard({ guard, unsaved, discard }: StepWork): void {
+export function useStepGuard({ guard, unsaved, onAsk, discard }: StepWork): void {
   const context = use(StepGuardContext);
   // The page as it is at the press, without registering again on every key.
   const onLeave = useEffectEvent(guard);
+  const onQuestion = useEffectEvent(() => onAsk?.());
   const onDiscard = useEffectEvent(() => discard?.());
   useEffect(() => context?.register((to) => onLeave(to)), [context]);
-  useEffect(() => holdUnsavedWork({ unsaved, discard: () => onDiscard() }), [unsaved]);
+  useEffect(
+    () => holdUnsavedWork({ unsaved, onAsk: () => onQuestion(), discard: () => onDiscard() }),
+    [unsaved],
+  );
 }
 
 /** Outside a campaign there is nothing to guard. */

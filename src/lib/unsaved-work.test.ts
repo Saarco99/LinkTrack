@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  askAboutUnsavedWork,
   claimTyped,
   confirmSaved,
   discardUnsavedWork,
@@ -27,6 +28,15 @@ describe("unsaved work", () => {
     leaveFirst();
     expect(hasUnsavedWork()).toBe(false);
     leaveSecond();
+  });
+
+  it("hears that the artist is being asked, while it is on screen", () => {
+    const onAsk = vi.fn();
+    const leave = holdUnsavedWork({ unsaved: true, onAsk });
+    askAboutUnsavedWork();
+    leave();
+    askAboutUnsavedWork();
+    expect(onAsk).toHaveBeenCalledOnce();
   });
 
   it("is dropped once, and asks no second time", () => {

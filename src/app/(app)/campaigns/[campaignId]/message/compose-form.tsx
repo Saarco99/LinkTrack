@@ -187,6 +187,7 @@ export function ComposeForm({
     setTyped(next);
   };
   const saveAndOpen = (to: OpenStep) => {
+    setPressed("next");
     const data = new FormData();
     data.set("subject", values.subject);
     data.set("body", values.body);
@@ -207,7 +208,6 @@ export function ComposeForm({
     }
     if (!unsaved) return "go";
     if (!valid || moved) return "ask";
-    setPressed("next");
     saveAndOpen(to);
     return "saving";
   };
@@ -228,11 +228,25 @@ export function ComposeForm({
     },
     [],
   );
+  /** The artist is asked about leaving: the step picked before no longer counts. */
+  const onAsk = () => {
+    wanted.current = null;
+  };
   const discard = () => {
+    onAsk();
     forgetTyped(campaignId);
     setTyped(null);
   };
-  useStepGuard({ guard, unsaved, discard });
+  useStepGuard({ guard, unsaved, onAsk, discard });
+  const takeSaved = () => {
+    discard();
+    // The button goes away with the text.
+    form.current?.querySelector<HTMLElement>("[role=textbox]")?.focus();
+  };
+  /** The last save found a message this page had not shown, and replaced nothing. */
+  const refused = failed?.formError === "changedElsewhere";
+  // Asked in the bar, which is always in sight: the next press replaces it.
+  const conflict = refused && unsaved && moved;
 
   useEffect(() => {
     if (!changed) {
@@ -259,22 +273,13 @@ export function ComposeForm({
       <input type="hidden" name="known" value={known} />
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          {unsaved && (moved || current.putBack) ? (
+          {unsaved && !conflict && (moved || current.putBack) ? (
             <div
               role="status"
               className="flex flex-wrap items-center gap-x-4 gap-y-2 border-s-2 border-signal ps-3 text-sm"
             >
               <p>{t(moved ? "putBack.moved" : "putBack.text")}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  discard();
-                  // This button goes away with the text.
-                  form.current?.querySelector<HTMLElement>("[role=textbox]")?.focus();
-                }}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={takeSaved}>
                 {t(saved === null ? "putBack.startOver" : "putBack.useSaved")}
               </Button>
             </div>
@@ -326,7 +331,20 @@ export function ComposeForm({
       <StepBar
         note={valid ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet") : t("fixFirst")}
         message={
-          failed?.formError || failed?.problem ? (
+          conflict ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <p className="text-signal">{errorText(failed?.formError)}</p>
+              <Button type="button" variant="outline" size="sm" onClick={takeSaved}>
+                {t("putBack.useSaved")}
+              </Button>
+            </div>
+          ) : refused ? (
+            changed ? null : (
+              <p role="status" className="text-sm">
+                {t("putBack.nowSaved")}
+              </p>
+            )
+          ) : failed?.formError || failed?.problem ? (
             <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
               {failed.formError ? <p>{errorText(failed.formError)}</p> : null}
               {failed.problem

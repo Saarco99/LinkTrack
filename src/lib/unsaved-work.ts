@@ -10,6 +10,8 @@ import type { MessageValues } from "@/server/domain/message-compose";
 export interface UnsavedWork {
   /** True while leaving would lose something. */
   unsaved: boolean;
+  /** Runs when a question about leaving opens: nothing opens by itself behind it. */
+  onAsk?: () => void;
   /** Runs when the artist chose to leave without saving. */
   discard?: () => void;
 }
@@ -26,6 +28,11 @@ export function holdUnsavedWork(next: UnsavedWork): () => void {
 
 export function hasUnsavedWork(): boolean {
   return page?.unsaved ?? false;
+}
+
+/** Says that a question about leaving opens. */
+export function askAboutUnsavedWork(): void {
+  page?.onAsk?.();
 }
 
 /** The artist chose to leave: drops the work, and nothing asks again. */
