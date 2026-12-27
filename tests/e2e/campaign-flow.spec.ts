@@ -174,6 +174,68 @@ test("the step bar keeps what was picked and written", async ({ page }) => {
   await expect(page).toHaveURL(/\/recipients$/);
 });
 
+test("a typed message is never lost without a question", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  const putBack = page.getByText("This is the text you had not saved yet.");
+
+  // Every link out of the step asks, not only the step bar.
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await subject.fill("Made for your set");
+  await page.getByRole("link", { name: "Contacts" }).first().click();
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await expect(subject).toHaveText("Made for your set");
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Stay here" }).click();
+
+  // The browser's own ways out: it asks, and the text is there again after.
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(subject).toHaveText("Made for your set");
+  await expect(putBack).toBeVisible();
+
+  await page.getByRole("button", { name: /^(Use the saved message|Start over)$/ }).click();
+  await expect(subject).not.toHaveText("Made for your set");
+  await expect(putBack).toHaveCount(0);
+
+  // Leaving on purpose forgets it, and nothing typed means no question.
+  await subject.fill("Never mind");
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await leave.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await expect(subject).not.toHaveText("Never mind");
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+});
+
+test("Back brings the typed message back", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const subject = page.getByRole("textbox", { name: "Subject" });
+
+  await page.goto(`/campaigns/${campaignId}/recipients`);
+  await page
+    .getByRole("navigation", { name: "Campaign steps" })
+    .getByRole("link", { name: "Message" })
+    .click();
+  await subject.fill("Typed before going back");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recipients$/);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await expect(subject).toHaveText("Typed before going back");
+
+  // Once saved it is the message, not something put back.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await page.reload();
+  await expect(subject).toHaveText("Typed before going back");
+  await expect(page.getByText("This is the text you had not saved yet.")).toHaveCount(0);
+});
+
 async function seedHundred(workspaceId: string): Promise<string> {
   const campaignId = await seedCampaign(workspaceId, []);
   await query(

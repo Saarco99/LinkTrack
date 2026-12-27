@@ -164,7 +164,7 @@ export function CandidatePicker({
     },
     [chosen, formAction, selected],
   );
-  useStepGuard(guard);
+  useStepGuard({ guard, unsaved: chosen > 0 && !pending });
 
   return (
     <div className="flex flex-col gap-8">

@@ -7,6 +7,7 @@ import { FormError } from "@/components/form-error";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import type messages from "@/i18n/messages/en.json";
 import { idleFormState, type FormState, type FormValues } from "@/lib/form";
 import { SUPPORT_KINDS } from "@/server/domain/support-log";
@@ -29,6 +30,7 @@ export function SupportEntryForm({
   const t = useTranslations("tracks.support");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   const values = state.status === "error" ? state.values : initial;
   const fieldError = (name: string) => {
     const code = state.status === "error" ? state.fieldErrors[name] : undefined;
@@ -38,7 +40,7 @@ export function SupportEntryForm({
   };
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       <h3 id="support-form-heading" className="text-base font-medium">
         {mode === "add" ? t("form.addHeading") : t("form.editHeading")}
       </h3>

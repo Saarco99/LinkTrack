@@ -6,6 +6,7 @@ import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, TextareaField } from "@/components/form-field";
 import { PlanCard } from "@/components/plans/plan-card";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import type { FormValues } from "@/lib/form";
 import {
   PLAN_CURRENCIES,
@@ -60,6 +61,7 @@ export function PlanSettingsForm({
 }) {
   const t = useTranslations("admin.plans");
   const [state, formAction, pending] = useActionState(planSettingsAction, IDLE);
+  const form = useFirstError(state);
 
   if (state.status === "preview") {
     return (
@@ -94,7 +96,7 @@ export function PlanSettingsForm({
   };
 
   return (
-    <form action={formAction} className="flex flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
       <input type="hidden" name="version" value={version} />
       {/* React does not move a select or a checkbox to a new default, so new values mount new fields. */}
       <div key={JSON.stringify(values)} className="flex flex-col gap-6">

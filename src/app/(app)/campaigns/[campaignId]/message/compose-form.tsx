@@ -2,9 +2,18 @@
 
 import { Check, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { startTransition, useActionState, useCallback, useMemo, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { forgetTyped, keepTyped, readTyped, typedSince } from "@/lib/unsaved-message";
 import { cn } from "@/lib/utils";
 import type { OpenStep } from "@/server/domain/campaign-steps";
 import { messageParts, type MessageValues } from "@/server/domain/message-compose";
@@ -21,12 +30,16 @@ import {
   InboxCheckPanel,
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
+import { useFirstError } from "@/components/use-first-error";
 import type { DeliverabilityFix } from "@/server/domain/deliverability";
 import { MessagePreviewPanel } from "./message-preview";
 import { SavedTemplates, type TemplateChoice } from "./saved-templates";
 import { StartFrom } from "./start-from";
 
+const neverChanges = () => () => {};
+
 export function ComposeForm({
+  campaignId,
   action,
   saved,
   recipientsHref,
@@ -35,6 +48,7 @@ export function ComposeForm({
   inboxCheckSettings,
   templates,
 }: {
+  campaignId: string;
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   /** The saved message with LF line breaks; null when nothing is saved yet. */
   saved: MessageValues | null;
@@ -51,10 +65,21 @@ export function ComposeForm({
   const text = useTemplateText();
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
   const [state, formAction, pending] = useActionState(action, idleTemplateState);
+  const form = useFirstError(state);
   // Controlled, so React's reset after the action leaves the text in place.
   const defaultTemplate = templates.find((template) => template.isDefault) ?? null;
   const opening = openingText(saved, defaultTemplate, starts);
-  const [values, setValues] = useState<MessageValues>(opening);
+  // Text typed here before and never saved, for instance before pressing Back.
+  const stored = useSyncExternalStore(
+    neverChanges,
+    () => readTyped(campaignId),
+    () => null,
+  );
+  const [typed, setTyped] = useState<MessageValues | null>(null);
+  const values = typed ?? typedSince(stored, saved) ?? opening;
+  const putBack = typed === null && values !== opening;
+  const setValues = (next: MessageValues | ((current: MessageValues) => MessageValues)) =>
+    setTyped(typeof next === "function" ? next(values) : next);
   /** Which of the two buttons was pressed, so only that one looks busy. */
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
@@ -111,12 +136,38 @@ export function ComposeForm({
     },
     [changed, formAction, valid, values],
   );
-  useStepGuard(guard);
+  const forget = useCallback(() => forgetTyped(campaignId), [campaignId]);
+  useStepGuard({ guard, unsaved: changed && !pending, onLeave: forget });
+
+  useEffect(() => {
+    if (typed === null) return;
+    if (changed) keepTyped(campaignId, saved, typed);
+    else forgetTyped(campaignId);
+  }, [campaignId, changed, saved, typed]);
 
   return (
-    <form action={formAction} className="flex flex-col gap-8" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
+          {putBack ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-s-2 border-signal ps-3 text-sm"
+            >
+              <p>{t("putBack.text")}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  forget();
+                  setTyped(opening);
+                }}
+              >
+                {t(saved === null ? "putBack.startOver" : "putBack.useSaved")}
+              </Button>
+            </div>
+          ) : null}
           <StartFrom values={values} starts={starts} templates={templates} onPick={setValues} />
           <SavedTemplates
             values={values}

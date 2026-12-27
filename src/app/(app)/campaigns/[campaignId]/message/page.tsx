@@ -49,6 +49,7 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
         <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
       </div>
       <ComposeForm
+        campaignId={campaignId}
         action={saveTemplateAction.bind(null, campaignId)}
         saved={saved}
         recipientsHref={`/campaigns/${campaignId}/recipients`}

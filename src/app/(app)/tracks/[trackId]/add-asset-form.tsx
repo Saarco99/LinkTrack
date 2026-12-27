@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import type messages from "@/i18n/messages/en.json";
 import { idleFormState, type FormState } from "@/lib/form";
 
@@ -18,6 +19,7 @@ export function AddAssetForm({
   const t = useTranslations("tracks.assets");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
 
   const urlCode = state.status === "error" ? state.fieldErrors.url : undefined;
   const urlError =
@@ -27,7 +29,7 @@ export function AddAssetForm({
   const values = state.status === "error" ? state.values : {};
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       <h3 className="text-base font-medium">{t("add.heading")}</h3>
       <div className="grid gap-4 md:grid-cols-[1fr_12rem]">
         <FormField

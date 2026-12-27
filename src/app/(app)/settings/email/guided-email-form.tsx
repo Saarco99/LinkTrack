@@ -8,6 +8,7 @@ import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import {
@@ -41,6 +42,7 @@ export function GuidedEmailForm({
   const tErrors = useTranslations("emailAccount.errors");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(saveGuidedEmailAccountAction, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const [email, setEmail] = useState(failed?.values.fromEmail ?? initial.fromEmail);
   const [chosen, setChosen] = useState<GuidedProvider | "">(initial.provider);
@@ -56,7 +58,7 @@ export function GuidedEmailForm({
   };
 
   return (
-    <form action={formAction} className="flex max-w-xl flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} className="flex max-w-xl flex-col gap-6" noValidate>
       <FormError message={errorText(failed?.formError) ?? null} />
 
       <FormField
@@ -103,14 +105,24 @@ export function GuidedEmailForm({
                 value={option}
                 checked={provider === option}
                 onChange={() => setChosen(option)}
+                data-invalid={provider === "" && failed?.fieldErrors.provider ? "" : undefined}
+                aria-describedby={provider === "" ? "provider-needed" : undefined}
                 className="accent-primary"
               />
               {t(`providers.${option}`)}
             </label>
           ))}
         </div>
-        {failed?.fieldErrors.provider ? (
-          <p className="text-xs text-destructive">{t("pickProvider")}</p>
+        {provider === "" ? (
+          <p
+            id="provider-needed"
+            className={cn(
+              "text-xs",
+              failed?.fieldErrors.provider ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {t("pickProvider")}
+          </p>
         ) : null}
       </fieldset>
 
@@ -146,7 +158,7 @@ export function GuidedEmailForm({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" pending={pending} disabled={provider === ""}>
+        <Button type="submit" pending={pending}>
           {pending ? t("connecting") : t("connect")}
         </Button>
         {canCancel ? (

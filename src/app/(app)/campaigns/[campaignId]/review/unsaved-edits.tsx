@@ -83,7 +83,7 @@ export function UnsavedEditsProvider({
     },
     [campaignId, ids, router, saveAll],
   );
-  useStepGuard(guard);
+  useStepGuard({ guard, unsaved: ids.size > 0 });
   return <UnsavedEditsContext value={value}>{children}</UnsavedEditsContext>;
 }
 

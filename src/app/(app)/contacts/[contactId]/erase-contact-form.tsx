@@ -6,6 +6,7 @@ import { Disclosure } from "@/components/disclosure";
 import { FormError } from "@/components/form-error";
 import { CheckboxField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { useContactErrorText } from "../use-contact-error-text";
 
@@ -19,10 +20,11 @@ export function EraseContactForm({
   const t = useTranslations("contacts.erase");
   const errorText = useContactErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
 
   return (
     <Disclosure heading={<h2 className="font-pixel text-xl">{t("heading")}</h2>}>
-      <form action={formAction} className="flex flex-col gap-3">
+      <form ref={form} action={formAction} className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">{t("description")}</p>
         <FormError
           message={state.status === "error" ? (errorText(state.formError) ?? null) : null}

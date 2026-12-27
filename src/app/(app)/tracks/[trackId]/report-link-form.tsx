@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { REPORT_LINK_EXPIRY } from "@/server/domain/track-report";
 import type { ReportLinkFormState } from "./support-actions";
 
@@ -30,6 +31,7 @@ export function ReportLinkForm({
   const t = useTranslations("tracks.reports");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, { status: "idle" });
+  const form = useFirstError(state);
   const [copy, setCopy] = useState<{ url: string; worked: boolean } | null>(null);
   const linkId = useId();
   const values = state.status === "error" ? state.values : {};
@@ -37,7 +39,7 @@ export function ReportLinkForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <form action={formAction} className="flex flex-col gap-4" noValidate>
+      <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
         <FormError message={errors.form ? (errorText(errors.form) ?? null) : null} />
         <div className="grid gap-4 md:grid-cols-[1fr_14rem]">
           <FormField

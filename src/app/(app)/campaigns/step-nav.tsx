@@ -24,7 +24,7 @@ export function StepNav({
   const pathname = usePathname();
   const mayLeave = useMayLeave();
   return (
-    <nav aria-label={t("label")} className="mt-2">
+    <nav aria-label={t("label")} className="mt-2" data-step-nav>
       {/* Four equal columns whose labels wrap, so a phone shows every step
           without scrolling sideways. */}
       <ol className="grid grid-cols-4 gap-1 border-b border-border">

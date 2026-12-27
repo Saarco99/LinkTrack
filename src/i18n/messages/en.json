@@ -1648,6 +1648,7 @@
         "status": "Status",
         "releaseDate": "Release date",
         "bpm": "BPM",
+        "bpmHint": "A whole number from 40 to 250.",
         "musicalKey": "Key",
         "musicalKeyHint": "For example: 8A or F minor.",
         "genre": "Genre",
@@ -2884,7 +2885,12 @@
       "nextPeople": "Next: pick people",
       "saveAndStay": "Save",
       "nobodyYet": "Nobody is in this campaign yet. Pick people first, then review.",
-      "fixFirst": "Fix the problem shown under your text first."
+      "fixFirst": "Fix the problem shown under your text first.",
+      "putBack": {
+        "text": "This is the text you had not saved yet.",
+        "useSaved": "Use the saved message",
+        "startOver": "Start over"
+      }
     },
     "tags": {
       "first_name": "Name",
@@ -3245,6 +3251,7 @@
         "linkExpiryDays": "Links expire after (days)",
         "allowDownload": "Allow downloads",
         "autoDraft": "Draft a campaign automatically for every new track",
+        "fixFirst": "Fix the problem shown under your text first.",
         "autoDraftHint": "When you add a track, LinkTrack writes every message from this preset. Nothing is sent until you review and approve them.",
         "save": "Save preset"
       }
@@ -3444,7 +3451,7 @@
       "fromNameHint": "People see this next to your address, so use your artist name.",
       "fromEmail": "Your email address",
       "provider": "Your email is with",
-      "pickProvider": "Pick your email provider.",
+      "pickProvider": "Pick who your email is with first.",
       "providers": {
         "gmail": "Gmail",
         "icloud": "iCloud Mail",
