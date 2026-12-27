@@ -10,6 +10,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  not,
   isNull,
   ne,
   or,
@@ -33,7 +34,6 @@ import {
   releaseTrack,
   reply,
   track,
-  trackAsset,
   user,
   workspace,
   workspaceMember,
@@ -86,7 +86,14 @@ import { followUpStillWanted } from "./follow-ups";
 import { applyMessageTransition, type Executor } from "./messages";
 import { numberSearch } from "./number-search";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
-import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+import {
+  releaseOfCampaign,
+  releaseTrackOfCampaign,
+  subjectTitle,
+  trackOfCampaign,
+  tracksOfCampaign,
+} from "./campaign-subject";
+import { trackIsReady } from "./releases";
 
 const otherReleaseTrack = alias(releaseTrack, "other_release_track");
 
@@ -154,9 +161,12 @@ export interface TrackChoice {
   id: string;
   title: string;
   version: string | null;
-  /** Without a primary stream link the listening page has nothing to play. */
-  hasStream: boolean;
+  /** See `trackIsReady`: otherwise the listening page has nothing to play. */
+  ready: boolean;
 }
+
+/** A track of a campaign that is not ready to be sent. */
+export type SilentTrack = Pick<TrackChoice, "id" | "title" | "version">;
 
 export interface AccountChoice {
   id: string;
@@ -392,18 +402,7 @@ export async function listTrackChoices(workspaceId: string): Promise<TrackChoice
         id: track.id,
         title: track.title,
         version: track.version,
-        hasStream: sql<boolean>`${exists(
-          database
-            .select({ one: sql`1` })
-            .from(trackAsset)
-            .where(
-              and(
-                eq(trackAsset.workspaceId, track.workspaceId),
-                eq(trackAsset.trackId, track.id),
-                eq(trackAsset.isPrimary, true),
-              ),
-            ),
-        )}`,
+        ready: trackIsReady,
       })
       .from(track)
       // The sample track is for looking at only: no campaign can send it.
@@ -416,6 +415,26 @@ export async function listTrackChoices(workspaceId: string): Promise<TrackChoice
       )
       .orderBy(asc(sql`lower(${track.title})`))
   );
+}
+
+/**
+ * The campaign's tracks that have nothing to play yet, in the order they
+ * play. While there is one, none of its messages can be approved.
+ */
+export async function listSilentTracks(
+  workspaceId: string,
+  campaignId: string,
+  executor: Executor = db(),
+): Promise<SilentTrack[]> {
+  return executor
+    .select({ id: track.id, title: track.title, version: track.version })
+    .from(campaign)
+    .leftJoin(releaseTrack, releaseTrackOfCampaign)
+    .innerJoin(track, tracksOfCampaign)
+    .where(
+      and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId), not(trackIsReady)),
+    )
+    .orderBy(asc(releaseTrack.position));
 }
 
 export async function listAccountChoices(workspaceId: string): Promise<AccountChoice[]> {
@@ -1663,6 +1682,8 @@ export async function approveMessages(
   return db().transaction(async (tx) => {
     // "It's out" waits while its track is not out (Not out yet).
     if (!(await mayApproveNow(tx, workspaceId, campaignId))) return { approved: 0 };
+    // Nobody is sent a page with nothing to play.
+    if ((await listSilentTracks(workspaceId, campaignId, tx)).length > 0) return { approved: 0 };
     const conditions: (SQL | undefined)[] = [
       eq(message.workspaceId, workspaceId),
       eq(campaignRecipient.campaignId, campaignId),

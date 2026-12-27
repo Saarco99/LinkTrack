@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentCampaign } from "./support/replies";
+import { giveTracksAudio } from "./support/campaign-message";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -21,6 +22,7 @@ async function query<T extends object>(sql: string, values: unknown[]): Promise<
 test("copy a campaign: two confirmations, then a draft copy to review", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { campaignId } = await seedSentCampaign(workspaceId);
+  await giveTracksAudio(workspaceId);
   // Ines asked not to be contacted after the first run.
   await query(
     `update contact set do_not_contact = true where workspace_id = $1 and name = 'Ines Example'`,
@@ -108,6 +110,7 @@ test("copy from the list onto another track, picking people anew", async ({ page
     `insert into track (workspace_id, title) values ($1, 'Morning Fog') returning id`,
     [workspaceId],
   );
+  await giveTracksAudio(workspaceId);
 
   await page.goto("/campaigns");
   await page.getByRole("button", { name: "Use again: “Night Drive promo”" }).first().click();

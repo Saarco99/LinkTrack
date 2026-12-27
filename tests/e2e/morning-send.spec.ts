@@ -5,6 +5,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { openDisclosure } from "./support/disclosure";
+import { giveTracksAudio } from "./support/campaign-message";
 
 test.skip(
   !canReachDatabase,
@@ -46,7 +47,7 @@ async function seed(workspaceId: string, timeZone: string | null) {
   try {
     await pool.query(
       `insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')
-       on conflict do nothing`,
+       on conflict (workspace_id) do update set display_name = excluded.display_name`,
       [workspaceId],
     );
     const {
@@ -55,6 +56,7 @@ async function seed(workspaceId: string, timeZone: string | null) {
       `insert into track (workspace_id, title) values ($1, $2) returning id`,
       [workspaceId, `Harbour Lights ${suffix}`],
     );
+    await giveTracksAudio(workspaceId);
     const {
       rows: [account],
     } = await pool.query<{ id: string }>(

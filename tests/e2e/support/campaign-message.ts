@@ -28,6 +28,22 @@ export interface SeedOptions {
   soundcloudLink?: boolean;
 }
 
+/**
+ * Gives every track of the workspace an uploaded file, as far as the app can
+ * tell without playing it: a campaign is only approved when its tracks play.
+ */
+export async function giveTracksAudio(workspaceId: string): Promise<void> {
+  await query(
+    `insert into track_audio
+       (workspace_id, track_id, storage_key, original_name, content_type, size_bytes)
+     select t.workspace_id, t.id, t.workspace_id || '/' || t.id || '.wav', 'track.wav', 'audio/wav', 1024
+     from track t
+     where t.workspace_id = $1
+       and not exists (select 1 from track_audio a where a.track_id = t.id)`,
+    [workspaceId],
+  );
+}
+
 /** A draft campaign with no message yet, and a draft for each person. */
 export async function seedCampaign(
   workspaceId: string,
@@ -43,6 +59,7 @@ export async function seedCampaign(
     `insert into track (workspace_id, title, version) values ($1, 'Night Drive', 'Extended Mix')`,
     [workspaceId],
   );
+  await giveTracksAudio(workspaceId);
   if (soundcloudLink) {
     // The message screen only asks whether there is a link; it never reads it.
     await insert(
