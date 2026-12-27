@@ -37,12 +37,12 @@
 
 <table align="center">
   <tr>
-    <td align="right"><sub><strong>SEND WITH</strong></sub></td>
+    <td align="right"><sub><strong>EMAIL, SENT FOR YOU FROM</strong></sub></td>
     <td><img src="https://img.shields.io/badge/Gmail-140b04?style=for-the-badge&logo=gmail&logoColor=f47a22" alt="Gmail"> <img src="https://img.shields.io/badge/iCloud%20Mail-140b04?style=for-the-badge&logo=icloud&logoColor=f47a22" alt="iCloud Mail"> <img src="https://img.shields.io/badge/Yahoo%20Mail-140b04?style=for-the-badge" alt="Yahoo Mail"> <img src="https://img.shields.io/badge/Any%20SMTP%20mailbox-140b04?style=for-the-badge" alt="Any SMTP mailbox"></td>
   </tr>
   <tr>
-    <td align="right"><sub><strong>DELIVER TO</strong></sub></td>
-    <td><img src="https://img.shields.io/badge/Email-140b04?style=for-the-badge" alt="Email"> <img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"> <img src="https://img.shields.io/badge/Trackstack-140b04?style=for-the-badge" alt="Trackstack"> <img src="https://img.shields.io/badge/Instagram-140b04?style=for-the-badge&logo=instagram&logoColor=f47a22" alt="Instagram"> <img src="https://img.shields.io/badge/WhatsApp-140b04?style=for-the-badge&logo=whatsapp&logoColor=f47a22" alt="WhatsApp"></td>
+    <td align="right"><sub><strong>READY FOR YOU TO SEND ON</strong></sub></td>
+    <td><img src="https://img.shields.io/badge/SoundCloud-140b04?style=for-the-badge&logo=soundcloud&logoColor=f47a22" alt="SoundCloud"> <img src="https://img.shields.io/badge/Trackstack-140b04?style=for-the-badge" alt="Trackstack"> <img src="https://img.shields.io/badge/Instagram-140b04?style=for-the-badge&logo=instagram&logoColor=f47a22" alt="Instagram"> <img src="https://img.shields.io/badge/WhatsApp-140b04?style=for-the-badge&logo=whatsapp&logoColor=f47a22" alt="WhatsApp"></td>
   </tr>
   <tr>
     <td align="right"><sub><strong>AUDIO FROM</strong></sub></td>
@@ -73,7 +73,7 @@ You finish a track months before release and want DJs, producers and labels to h
 - **Personal, not a newsletter:** from your own address, one at a time, nothing sent until you approve.
 - **Honest numbers:** a play counts only after more than 5 seconds; clicks, skips and store presses are never plays.
 - **Private and traceable:** one revocable link per person, downloads off by default, and every WAV and MP3 download carries a hidden mark that shows whose copy leaked.
-- **Every channel, no bots:** email is sent for you; SoundCloud, Trackstack, Instagram and WhatsApp are prepared for you to send by hand.
+- **Every channel, no bots:** email is sent for you. On SoundCloud, Trackstack, Instagram and WhatsApp you send yourself, with each message copied and the chat or profile opened by one press.
 - **No trackers, your contacts stay yours:** first-party stats only, an opt-out on every page, no shared DJ pool.
 
 More background: [Why LinkTrack](docs/WHY_LINKTRACK.md).
@@ -85,9 +85,9 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 ## How it works
 
 1. **Add your track:** upload a WAV, MP3, FLAC or AIFF, or paste a private SoundCloud or Dropbox link (EPs and albums of 2 to 20 tracks too).
-2. **Pick your people:** import a CSV, group contacts in lists, choose a channel per person.
+2. **Pick your people:** import a CSV, group contacts in lists, choose email, SoundCloud, Trackstack, Instagram or WhatsApp per person.
 3. **Write once:** names filled in for you, or a personal message each, with a live preview.
-4. **Approve and send:** email goes out paced and within a daily limit; the rest waits in a send-by-hand list.
+4. **Approve and send:** email goes out paced and within a daily limit; the rest waits in a send-by-hand list that takes you from one person to the next.
 5. **Watch the results:** opens, real plays, listen depth, downloads, feedback and replies.
 6. **Follow up:** after seven quiet days LinkTrack drafts one follow-up for you to review; it never sends it alone.
 
@@ -110,11 +110,19 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 - **Campaigns:** presets, templates, a personal message per recipient, approval before anything goes out.
 - **Email from your own account:** Gmail, iCloud Mail or Yahoo Mail with an app password, or Gmail in one click where enabled; paced, capped, never sent twice.
-- **Send by hand:** a keyboard-friendly list for SoundCloud, Trackstack, Instagram and WhatsApp: copy, open, send, mark as sent.
+- **Send by hand:** a list for SoundCloud, Trackstack, Instagram and WhatsApp. Paste and send; one press then marks it as sent, copies the next person's message and opens it. Show one channel at a time, or work with the keyboard.
+- **No email account needed:** a campaign can go out by hand only, and email can join later.
 - **One contact, several channels:** each with its own private link.
 - **Inbox check:** a live checklist of common spam signals, with personal fixes.
 - **Follow-up drafts:** after seven days of silence, always reviewed by you.
 - **Release day:** private links become Out now pages with your store buttons, plus a drafted thank-you note.
+
+### Contacts
+
+- **Ways to reach each person:** email, SoundCloud, Trackstack, Instagram and a WhatsApp number from any country, with a flag and code picker.
+- **History first:** when you last wrote, how many promos they got, opened and heard to the end.
+- **Lists, CSV import and export,** and a finder for duplicates.
+- **Warm contacts:** people who listen to the end come first next time.
 
 ### Listening pages
 
@@ -126,11 +134,12 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 - **EP and album promos:** one link, results for every track.
 - **Artist catalog (Pro and Max):** one private page per person with more of your music.
 - **Your own look (Pro and Max):** your colours and logo, with a live preview. Everyone can try it.
-- **Themes for the app:** Studio, Daylight, Midnight (smooth and modern, no pixel art) or High contrast, an accent colour and the pixel font on or off, on every plan. Your listening pages keep their own look.
 
 ### Tracking
 
 - **Opens, real plays, listen depth** (25, 50, 75 % and the end), downloads, feedback and replies.
+- **Heat map:** which parts of a track people heard and played again, once three people have listened.
+- **Home your way:** pick the numbers you see and the dates they cover.
 - **Reply detection** in your inbox, or mark a reply by hand.
 - **Campaign reports** with a funnel and CSV export, and a **contact timeline** per person.
 - **Support log and shareable report:** read-only link for labels or press; names and quotes only with consent.
@@ -144,6 +153,12 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 - **Opt-outs respected on every channel,** with an opt-out link on every page.
 - **Secrets encrypted at rest** (AES-256-GCM), never sent back to the browser.
 - **Account security:** optional two-step sign-in, email confirmation and password reset.
+
+### The app itself
+
+- **Works on your phone,** and with the keyboard on a computer.
+- **Themes on every plan:** Studio, Daylight, Midnight (smooth, no pixel art) or High contrast, with a colour that the logo follows. Your listening pages keep their own look.
+- **Sample data** to look around before you add anything.
 
 ### Plans on linktrack.app
 

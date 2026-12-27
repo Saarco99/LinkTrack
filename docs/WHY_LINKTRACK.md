@@ -45,23 +45,23 @@ You can also keep a list of the radio shows, sets and charts that played the tra
 - Every link is unguessable, belongs to one person, expires, and can be turned off at any time.
 - Downloads are off by default. You can allow them per person, or only after they leave feedback.
 - Play limits cap how often a link can be played.
-- Downloaded files carry the right artist and title tags, and stay in the original format. Listeners of a WAV hear a 320 kbps MP3 copy.
+- Downloaded files carry the right artist and title tags and keep the full quality. A WAV or MP3 stays what it is; a FLAC or AIFF is downloaded as a WAV. Listeners of a WAV, FLAC or AIFF hear a 320 kbps MP3 copy.
 - No third-party trackers run on the listening page, and audio links never appear in logs.
 
 ### 4. It respects the people you send to
 
 - Every email has an opt-out line by default, every listening page has one, and an opt-out applies on every channel.
 - LinkTrack is deliberately **not** a bulk mailer: it paces sending and caps the daily volume.
-- It never automates SoundCloud, Instagram, Trackstack or WhatsApp against their rules. They go through an assisted queue: LinkTrack prepares each message, you paste and send it yourself.
+- It never automates SoundCloud, Instagram, Trackstack or WhatsApp against their rules. LinkTrack gets each message ready and opens the chat or profile; you paste and send it yourself, and one press takes you to the next person.
 
 This protects your reputation with the people who matter most to your career.
 
 ### 5. It is built for artists, not agencies
 
 - Simple screens with no jargon.
-- A guided Gmail, iCloud or Yahoo setup.
-- A waveform player for your WAV and MP3 files.
-- Your own colours and logo on your listening pages.
+- A guided Gmail, iCloud or Yahoo setup, or no email account at all when you send by hand.
+- A waveform player for your WAV, MP3, FLAC and AIFF files.
+- Your own colours and logo on your listening pages (Pro and Max).
 - A heading font and background picture of your choice, and your own words for the "Will you play it?" question, its buttons and the feedback labels (Pro and Max).
 - Fill in a track from its SoundCloud link.
 - A message editor with coloured tags and a live preview of what each person gets.
@@ -70,6 +70,8 @@ This protects your reputation with the people who matter most to your career.
 - EPs and albums: 2 to 20 of your tracks behind one private link, with results for each track.
 - Sample data, to look around before adding a track.
 - Contact lists and saved "one-click" sends.
+- A contact page that starts with your history with that person.
+- A WhatsApp number for any country, with a flag and code picker.
 - Warm contacts: people who listen to the end show up first next time.
 - A duplicate finder.
 - The leak finder: each person's WAV or MP3 download carries its own inaudible mark, and a leaked file dropped on a page names whose copy it was. It names the copy, not who leaked it, and it does not cover recordings of the stream.
@@ -81,4 +83,4 @@ This protects your reputation with the people who matter most to your career.
 
 ## In one sentence
 
-**LinkTrack lets an independent artist send an unreleased track personally to the people who matter, and shows who listened, how far, and what they thought, while keeping the instance and its data under the artist's control.**
+**LinkTrack lets an independent artist send an unreleased track personally to the people who matter, and shows who listened, how far, and what they thought, while the music and the contacts stay under the artist's control.**
