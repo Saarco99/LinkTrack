@@ -12,7 +12,10 @@ export default async function ImportContactsPage() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/contacts" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/contacts"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("contacts.backToList")}
         </Link>
         <PageTitle tagline="contactImport">{t("contacts.import.title")}</PageTitle>

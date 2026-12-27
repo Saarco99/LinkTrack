@@ -111,7 +111,10 @@ async function ContactDetail({
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/contacts" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/contacts"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">

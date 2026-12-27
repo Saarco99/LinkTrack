@@ -44,7 +44,7 @@ async function AddPeople({ searchParams }: Pick<PageProps<"/contacts/lists/add">
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href={back} className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href={back} className="tap-room text-sm text-muted-foreground hover:text-foreground">
           ← {list.name}
         </Link>
         <PageTitle tagline="list">{t("addTitle")}</PageTitle>

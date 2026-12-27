@@ -28,7 +28,10 @@ export default async function ListPage({ searchParams }: PageProps<"/contacts/li
   const t = await getTranslations();
   return (
     <>
-      <Link href="/contacts/lists" className="text-sm text-muted-foreground hover:text-foreground">
+      <Link
+        href="/contacts/lists"
+        className="tap-room text-sm text-muted-foreground hover:text-foreground"
+      >
         ← {t("contacts.lists.backToLists")}
       </Link>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
@@ -128,7 +131,7 @@ async function ContactListView({
         {contacts.length === 0 ? (
           <p className="text-muted-foreground">
             {t("nobodyMatches")}{" "}
-            <Link href={listHref(list.name)} className="underline hover:text-foreground">
+            <Link href={listHref(list.name)} className="tap-room underline hover:text-foreground">
               {t("showEveryone")}
             </Link>
           </p>
@@ -181,7 +184,7 @@ async function Member({ contact }: { contact: ContactSummary }) {
       />
       <ContactAvatar url={contact.soundcloudAvatarUrl} />
       <div className="flex min-w-0 flex-col gap-0.5 break-words">
-        <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
+        <Link href={`/contacts/${contact.id}`} className="tap-room font-medium hover:underline">
           {contact.name}
           {contact.alias ? (
             <span className="font-normal text-muted-foreground"> · {contact.alias}</span>

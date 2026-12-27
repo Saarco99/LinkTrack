@@ -36,18 +36,20 @@ export function MergeForm({
           {sides.map((side) => (
             <label
               key={side.id}
-              className="flex cursor-pointer items-center gap-2 pixel-box border px-3 py-2 text-sm has-checked:border-primary has-checked:bg-primary/10"
+              className="flex cursor-pointer items-center gap-2 pixel-box border px-3 py-2 text-sm pointer-coarse:min-h-11 has-checked:border-primary has-checked:bg-primary/10"
             >
               <input
                 type="radio"
                 name="keep"
                 value={side.id}
                 defaultChecked={failed?.values.keep === side.id}
-                className="accent-primary"
+                className="shrink-0 accent-primary"
                 data-invalid={failed?.fieldErrors.keep ? "" : undefined}
                 aria-describedby={failed?.fieldErrors.keep ? `pick-one-${pairId}` : undefined}
               />
-              {t("keep", { name: side.name, detail: side.detail ?? "none" })}
+              <span className="min-w-0">
+                {t("keep", { name: side.name, detail: side.detail ?? "none" })}
+              </span>
             </label>
           ))}
         </div>
