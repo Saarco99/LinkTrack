@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createChannelAccount,
+  createPlayableTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import type { OutgoingMessage, SendOutcome } from "@/server/channels/types";
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import {
-  campaign,
-  channelAccount,
-  message,
-  track,
-  user,
-  workspaceMember,
-} from "@/server/db/schema";
+import { campaign, channelAccount, message, user, workspaceMember } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { deliverySpread, planDelivery } from "@/server/domain/morning-delivery";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
@@ -57,11 +54,7 @@ async function setup(people: Person[], options: { morning?: boolean } = {}) {
     signature: undefined,
     links: {},
   });
-  const [trackRow] = await db()
-    .insert(track)
-    .values({ workspaceId, title: "Night Drive" })
-    .returning({ id: track.id });
-  if (!trackRow) throw new Error("no track");
+  const trackId = await createPlayableTrack(workspaceId);
   const accountId = await createChannelAccount(
     workspaceId,
     encrypt("credentials", JSON.stringify({ smtpPassword: "fixture-password" })),
@@ -70,7 +63,7 @@ async function setup(people: Person[], options: { morning?: boolean } = {}) {
     workspaceId,
     {
       name: "Night Drive promo",
-      trackId: trackRow.id,
+      trackId: trackId,
       channelAccountId: accountId,
       linkExpiryDays: 30,
       allowDownload: false,

@@ -34,12 +34,16 @@ describe("short links and redirects", () => {
 
   it("opens a short link only at SoundCloud's own address", () => {
     expect(shortLinkAddress("https://on.soundcloud.com/AbC123?si=1#x")).toBe(
-      "https://on.soundcloud.com/AbC123?si=1",
+      "https://on.soundcloud.com/AbC123",
     );
-    expect(shortLinkAddress("https://ON.soundcloud.com//evil.example/x")).toBe(
-      "https://on.soundcloud.com//evil.example/x",
+    expect(shortLinkAddress("https://ON.soundcloud.com/a_B-9/")).toBe(
+      "https://on.soundcloud.com/a_B-9",
     );
     for (const refused of [
+      "https://on.soundcloud.com/",
+      "https://on.soundcloud.com//evil.example/x",
+      "https://on.soundcloud.com/AbC123/more",
+      "https://on.soundcloud.com/%2e%2e%2fx",
       "http://on.soundcloud.com/AbC123",
       "https://on.soundcloud.com:8443/AbC123",
       "https://nova:pw@on.soundcloud.com/AbC123",

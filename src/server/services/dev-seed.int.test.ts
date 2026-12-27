@@ -67,9 +67,9 @@ describe("seedDevelopmentDatabase", () => {
     // Real rows, not the in-app sample data.
     expect(await db().$count(schema.track, eq(schema.track.isSample, true))).toBe(0);
     expect(await db().$count(schema.contact, eq(schema.contact.isSample, true))).toBe(0);
-    // No audio: details only.
+    // No audio file: the track that is sent has a made-up link.
     expect(await rowCount(schema.trackAudio)).toBe(0);
-    expect(await rowCount(schema.trackAsset)).toBe(0);
+    expect(await rowCount(schema.trackAsset)).toBe(1);
 
     const states = await db()
       .select({ state: schema.message.state, count: sql<number>`count(*)::int` })

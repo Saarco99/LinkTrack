@@ -1,7 +1,14 @@
 import { and, count, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { user, workspace, workspaceMember, type WorkspaceRole } from "@/server/db/schema";
+import {
+  artistProfile,
+  user,
+  workspace,
+  workspaceMember,
+  type WorkspaceRole,
+} from "@/server/db/schema";
 import { env } from "@/lib/env";
+import { artistNameLimit } from "@/server/domain/artist-profile";
 import { isDisposableEmail } from "@/server/domain/disposable-email";
 import { decideSignUp, defaultWorkspaceName, type SignUpDecision } from "@/server/domain/signup";
 import { accountCap } from "./licence";
@@ -84,6 +91,11 @@ export async function createOwnedWorkspace(input: { userId: string; userName: st
     await tx
       .insert(workspaceMember)
       .values({ workspaceId: created.id, userId: input.userId, role: "owner" });
+    // The name on every page they send, until they change it in Profile.
+    const displayName = input.userName.trim().slice(0, artistNameLimit);
+    if (displayName) {
+      await tx.insert(artistProfile).values({ workspaceId: created.id, displayName });
+    }
     return created;
   });
 }

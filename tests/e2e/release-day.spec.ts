@@ -9,6 +9,7 @@ import {
 } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedRelease } from "./support/releases";
+import { giveTracksAudio } from "./support/campaign-message";
 
 // Fictional data only: example.com addresses and made-up names (CLAUDE.md §9).
 
@@ -50,6 +51,7 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
     [workspaceId],
   );
   if (!track) throw new Error("no track");
+  await giveTracksAudio(workspaceId);
   // The account the supporter's email went from; a thank-you email needs one too.
   await query(
     `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host,

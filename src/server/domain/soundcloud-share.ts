@@ -38,14 +38,17 @@ export function isSoundCloudShortLink(value: string): boolean {
   return hostOf(value) === SOUNDCLOUD_SHORT_HOST;
 }
 
+/** What follows the host in a short link; anything longer is not one. */
+const SHORT_CODE = /^\/([\w-]+)\/?$/;
+
 /**
  * The address to open for a short link, or null when it is not one. Only the
- * path comes from the pasted text: the host is always SoundCloud's own.
+ * link's code comes from the pasted text: the rest is always SoundCloud's own.
  */
 export function shortLinkAddress(value: string): string | null {
   if (!isSoundCloudShortLink(value) || !isAllowedSoundCloudRedirect(value)) return null;
-  const { pathname, search } = new URL(value);
-  return `https://on.soundcloud.com/${pathname.slice(1)}${search}`;
+  const code = SHORT_CODE.exec(new URL(value).pathname)?.[1];
+  return code === undefined ? null : `https://on.soundcloud.com/${encodeURIComponent(code)}`;
 }
 
 /** Whether a redirect target may be followed: https on a SoundCloud host. */

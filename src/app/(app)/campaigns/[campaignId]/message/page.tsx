@@ -7,11 +7,12 @@ import { requireMember } from "@/server/auth/session";
 import { env } from "@/lib/env";
 import { detectProvider } from "@/server/domain/email-providers";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
-import { getCampaign } from "@/server/repositories/campaigns";
+import { getCampaign, listSilentTracks } from "@/server/repositories/campaigns";
 import { listMessageTemplates } from "@/server/repositories/message-templates";
 import { loadPreviewData } from "@/server/services/campaign-preview";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
 import { saveTemplateAction } from "../../actions";
+import { NothingToPlay } from "../../nothing-to-play";
 import { StepNoticeBox } from "../../step-notice";
 import { ComposeForm } from "./compose-form";
 
@@ -23,10 +24,11 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
     getTranslations("campaigns.message"),
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
-  const [campaign, preview, templates] = await Promise.all([
+  const [campaign, preview, templates, silent] = await Promise.all([
     getCampaign(membership.workspaceId, campaignId),
     loadPreviewData(membership.workspaceId, campaignId),
     listMessageTemplates(membership.workspaceId),
+    listSilentTracks(membership.workspaceId, campaignId),
   ]);
   if (!campaign || !preview) notFound();
   // The sample campaign's message was "sent" long ago: only its review shows.
@@ -48,7 +50,9 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
         <h2 className="font-pixel text-2xl">{t("title")}</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
       </div>
+      <NothingToPlay tracks={silent} isRelease={campaign.releaseId !== null} />
       <ComposeForm
+        nothingToPlay={silent.length > 0}
         action={saveTemplateAction.bind(null, campaignId)}
         saved={saved}
         recipientsHref={`/campaigns/${campaignId}/recipients`}

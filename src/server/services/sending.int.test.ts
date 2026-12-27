@@ -24,7 +24,6 @@ import {
   listenLinkToken,
   message,
   messageTransition,
-  track,
   user,
   workspace,
   workspaceMember,
@@ -106,11 +105,7 @@ async function setup(options: { dailyCap?: number; people?: number } = {}) {
     signature: undefined,
     links: {},
   });
-  const [trackRow] = await db()
-    .insert(track)
-    .values({ workspaceId, title: "Night Drive" })
-    .returning({ id: track.id });
-  if (!trackRow) throw new Error("no track");
+  const trackId = await createPlayableTrack(workspaceId);
   const accountId = await createChannelAccount(
     workspaceId,
     encrypt("credentials", JSON.stringify({ smtpPassword: "fixture-password" })),
@@ -125,7 +120,7 @@ async function setup(options: { dailyCap?: number; people?: number } = {}) {
     workspaceId,
     {
       name: "Night Drive promo",
-      trackId: trackRow.id,
+      trackId: trackId,
       channelAccountId: accountId,
       linkExpiryDays: 30,
       allowDownload: false,
@@ -147,7 +142,7 @@ async function setup(options: { dailyCap?: number; people?: number } = {}) {
     campaignId: created.id,
     userId: owner.id,
     contactIds,
-    trackId: trackRow.id,
+    trackId: trackId,
   };
 }
 
