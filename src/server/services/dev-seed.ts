@@ -39,6 +39,7 @@ import {
 } from "@/server/domain/dev-seed";
 import { emailAccountInputSchema, EMAIL_ACCOUNT_DEFAULTS } from "@/server/domain/email-account";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { parseAssetLink } from "@/server/domain/track-assets";
 import { trackInputSchema } from "@/server/domain/tracks";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
 import { issueAssistedCopy, markAssistedSent } from "@/server/repositories/assisted-queue";
@@ -51,6 +52,7 @@ import {
 } from "@/server/repositories/campaigns";
 import { saveEmailAccount } from "@/server/repositories/channel-accounts";
 import { createContact } from "@/server/repositories/contacts";
+import { insertTrackAsset } from "@/server/repositories/track-assets";
 import { createTrack } from "@/server/repositories/tracks";
 import { acceptBeacon, openListenLink, submitFeedback } from "./listening";
 import { countUsers, currentSignUpDecision, getActiveMembership } from "./workspaces";
@@ -290,6 +292,18 @@ export async function seedDevelopmentDatabase(
   }
 
   const campaignTrack = required(trackIds.get(SEED_CAMPAIGN_TRACK), "campaign track");
+  // Only a track that plays can be sent. The link is made up, so its page shows
+  // a player without sound until a contributor uploads a file.
+  const stream = parseAssetLink(
+    "https://www.dropbox.com/scl/fi/example/night-drive.wav?rlkey=seed",
+  );
+  if (!stream.ok) throw new Error(`seed: the stream link was refused (${stream.error})`);
+  await insertTrackAsset(workspaceId, campaignTrack.id, {
+    kind: stream.link.kind,
+    purpose: "stream",
+    url: stream.link.url,
+    display: stream.link.display,
+  });
   const settings = parsed(
     campaignSettingsSchema.safeParse({
       name: SEED_CAMPAIGN.name,

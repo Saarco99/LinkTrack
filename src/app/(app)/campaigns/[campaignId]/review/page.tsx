@@ -59,6 +59,7 @@ import {
   getCampaign,
   listCampaignRecipients,
   listReceivedTrack,
+  listSilentTracks,
   renderProblemFor,
   type CampaignRecipientView,
   type RenderProblem,
@@ -91,6 +92,7 @@ import {
   type ListeningHeatMap as ListeningHeatMapData,
 } from "@/server/services/heat-map";
 import { ReceivedWarningText } from "../../received-warning";
+import { NothingToPlay } from "../../nothing-to-play";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { StepNoticeBox } from "../../step-notice";
 import { MessagePaper } from "../message-paper";
@@ -159,11 +161,12 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const workspaceId = membership.workspaceId;
-  const [campaign, recipients, report, received] = await Promise.all([
+  const [campaign, recipients, report, received, silent] = await Promise.all([
     getCampaign(workspaceId, campaignId),
     listCampaignRecipients(workspaceId, campaignId),
     getCampaignReport(workspaceId, campaignId),
     listReceivedTrack(workspaceId, campaignId),
+    listSilentTracks(workspaceId, campaignId),
   ]);
   const rerunNotice = parseRerunNotice(query);
   if (!campaign || !report) notFound();
@@ -260,6 +263,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   const notice = parseStepNotice(query);
   // "It's out" after Not out yet: kept with its edits, approved once the track is out again.
   const waitsForRelease = !thanksMayGo(campaign);
+  const mayApprove = !waitsForRelease && silent.length === 0;
 
   if (recipients.length === 0) {
     return (
@@ -330,7 +334,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       body: (
         <MessageBody
           item={item}
-          approvable={!waitsForRelease && canApprove(message)}
+          approvable={mayApprove && canApprove(message)}
           campaignId={campaignId}
           from={campaign.accountFromName ?? campaign.accountFromEmail ?? ""}
           timeZone={campaign.timeZone}
@@ -360,6 +364,8 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
             ) : null}
             {waitsForRelease ? (
               <p className="max-w-2xl text-sm font-medium text-signal">{t("waitsForRelease")}</p>
+            ) : facts.some((message) => message.state === "draft") ? (
+              <NothingToPlay tracks={silent} isRelease={campaign.releaseId !== null} />
             ) : null}
             {/* Without a time zone there is no morning to aim for. */}
             {recipients.some(
@@ -392,7 +398,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           )}
         />
         <ReviewList rows={rows} />
-        {campaign.isSample || waitsForRelease ? null : (
+        {campaign.isSample || !mayApprove ? null : (
           <ApproveBar
             action={approveAllAction.bind(null, campaignId)}
             messageIds={ready.map((item) => item.recipient.messageId)}

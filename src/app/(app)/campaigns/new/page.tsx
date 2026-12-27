@@ -63,9 +63,9 @@ async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "
 
   const trackOptions = tracks.map((track) => ({
     value: track.id,
-    label: track.hasStream
+    label: track.ready
       ? trackLabel(track.title, track.version)
-      : t("settings.trackWithoutStream", { track: trackLabel(track.title, track.version) }),
+      : t("settings.trackWithoutAudio", { track: trackLabel(track.title, track.version) }),
   }));
   const releaseOptions = releases.map((release) => ({
     value: subjectValue({ releaseId: release.id }),
@@ -77,6 +77,12 @@ async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "
     <CampaignSettingsForm
       list={fromList.ok ? fromList.name : null}
       tracks={trackOptions}
+      silent={[
+        ...tracks.filter((track) => !track.ready).map((track) => track.id),
+        ...releases
+          .filter((release) => !release.ready)
+          .map((release) => subjectValue({ releaseId: release.id })),
+      ]}
       releases={releaseOptions}
       selected={
         [...trackOptions, ...releaseOptions].find((option) => option.value === send)?.value ?? null

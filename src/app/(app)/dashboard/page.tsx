@@ -61,7 +61,12 @@ async function Home() {
     ? `/campaigns/${summary.latestCampaignId}`
     : "/campaigns/new";
   const steps = [
-    { key: "track", href: "/tracks/new", done: summary.realTracks > 0 },
+    {
+      // Added without audio, the step stays open and leads to the track instead.
+      key: summary.realTracks > 0 && summary.readyTracks === 0 ? "audio" : "track",
+      href: summary.realTracks > 0 ? "/tracks" : "/tracks/new",
+      done: summary.readyTracks > 0,
+    },
     { key: "email", href: "/settings/email", done: summary.hasEmailAccount },
     { key: "contacts", href: "/contacts/new", done: summary.realContacts > 0 },
     {

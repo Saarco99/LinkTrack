@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { giveTracksAudio } from "./support/campaign-message";
 
 test.skip(
   !canReachDatabase,
@@ -81,7 +82,21 @@ test("a preset drafts a whole campaign for every new track", async ({ page }) =>
     "Harbour Lights for Ines",
   );
   await expect(page.getByRole("article", { name: "Theo Example" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Approve and send all 2 messages" })).toBeEnabled();
+
+  // The track has no audio, so there is nothing to approve yet: the page says
+  // what to add and leads there.
+  const approve = page.getByRole("button", { name: "Approve and send all 2 messages" });
+  const notice = page.getByRole("alert").filter({ hasText: "This track has nothing to play yet" });
+  await expect(notice).toBeVisible();
+  await expect(approve).toHaveCount(0);
+  await expect(notice.getByRole("link", { name: "Add audio" })).toHaveAttribute(
+    "href",
+    /^\/tracks\/[0-9a-f-]{36}#audio-heading$/,
+  );
+  await giveTracksAudio(workspaceId);
+  await page.reload();
+  await expect(approve).toBeEnabled();
+  await expect(notice).toHaveCount(0);
 });
 
 test("an artist without a connected email makes a preset and uses it by hand", async ({ page }) => {
