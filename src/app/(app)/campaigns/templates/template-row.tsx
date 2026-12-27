@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { templateLimits } from "@/server/domain/message-templates";
 import { renameTemplateAction, setDefaultTemplateAction } from "./actions";
 import { idleRenameTemplateState, type RenameTemplateState } from "./state";
@@ -39,6 +40,7 @@ export function TemplateRow({
     },
     idleRenameTemplateState,
   );
+  const form = useFirstError(state);
   const renameButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const wasRenaming = useRef(false);
@@ -54,7 +56,7 @@ export function TemplateRow({
   return (
     <li className="flex flex-col gap-3 px-4 py-3">
       {renaming ? (
-        <form action={formAction} className="flex flex-col gap-2">
+        <form ref={form} action={formAction} className="flex flex-col gap-2">
           <Label htmlFor={inputId}>{t("renameLabel", { name })}</Label>
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -76,7 +78,12 @@ export function TemplateRow({
             </Button>
           </div>
           {failed ? (
-            <p id={`${inputId}-error`} className="text-xs text-destructive">
+            <p
+              id={`${inputId}-error`}
+              // Without a wrong field, the message itself is what to show.
+              role={failed.reason ? "alert" : undefined}
+              className="text-xs text-destructive"
+            >
               {failed.reason ? t(`errors.${failed.reason}`) : errorText(failed.fieldError)}
             </p>
           ) : null}

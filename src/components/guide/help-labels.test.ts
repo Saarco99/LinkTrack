@@ -40,6 +40,8 @@ describe("help texts use the labels on the screen", () => {
   });
 
   it.each([
+    [sections.profile, messages.profile.timeZone.label],
+    [sections.profile, messages.profile.timeZone.save],
     [sections.look, nav.look],
     [sections.look, messages.look.logo.add],
     [sections.look, messages.look.save],

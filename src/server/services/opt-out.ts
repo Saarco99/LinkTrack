@@ -8,6 +8,7 @@ import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
 import { openCatalogLink } from "./catalog";
 import { findErasedCatalogLink } from "./erased-addresses";
 import {
+  hasRecipientOptedOut,
   recordErasedCatalogOptOut,
   recordOptOut,
   recordRecipientOptOut,
@@ -42,8 +43,8 @@ async function findLinkByToken(token: string): Promise<TokenLink | null> {
 }
 
 /**
- * Records the recipient's opt-out on every channel. Unknown tokens and erased
- * contacts are ignored without a trace, so callers answer every token alike.
+ * Records the recipient's opt-out on every channel. Unknown tokens are ignored
+ * without a trace, and callers answer every token alike.
  */
 export async function optOutByListenToken(
   token: string,
@@ -67,6 +68,17 @@ export async function optOutSenderName(token: string, now = new Date()): Promise
     return null;
   }
   return (await getArtistProfile(link.workspaceId))?.displayName ?? null;
+}
+
+/**
+ * Whether the person this link belongs to asked not to be contacted, so their
+ * page can say that it worked. Only their own choice counts: when someone who
+ * shares an address with them opted out, nothing goes to them either, but
+ * their page must not tell. Only for a page that is already open to them.
+ */
+export async function hasOptedOut(token: string): Promise<boolean> {
+  const link = await findLinkByToken(token);
+  return link !== null && hasRecipientOptedOut(link.workspaceId, link.campaignRecipientId);
 }
 
 /**

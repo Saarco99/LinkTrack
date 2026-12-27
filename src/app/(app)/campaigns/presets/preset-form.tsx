@@ -7,6 +7,7 @@ import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { campaignLimits } from "@/server/domain/campaigns";
 import { normalizeLineBreaks, type MessageValues } from "@/server/domain/message-compose";
@@ -39,6 +40,7 @@ export function PresetForm({
   const t = useTranslations("campaigns.presets.form");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const value = (name: keyof PresetFormValues) => failed?.values[name] ?? initial[name];
   const error = (name: string) => errorText(failed?.fieldErrors[name]);
@@ -48,7 +50,7 @@ export function PresetForm({
   });
 
   return (
-    <form action={formAction} className="flex flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
       <FormError message={errorText(failed?.formError) ?? null} />
       {/* First, so following the link loses nothing typed below. */}
       {accounts.length === 0 ? (
@@ -115,14 +117,12 @@ export function PresetForm({
         hint={t("autoDraftHint")}
         defaultChecked={value("autoDraftOnNewTrack") === "on"}
       />
-      <Button
-        type="submit"
-        pending={pending}
-        disabled={!messageIsValid(message)}
-        className="self-start"
-      >
-        {t("save")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" pending={pending} disabled={!messageIsValid(message)}>
+          {t("save")}
+        </Button>
+        {messageIsValid(message) ? null : <p className="text-sm text-signal">{t("fixFirst")}</p>}
+      </div>
     </form>
   );
 }

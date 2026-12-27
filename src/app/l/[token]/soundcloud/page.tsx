@@ -6,6 +6,7 @@ import { LinkUnavailable, ListenFooter, ListenShell } from "@/components/listen/
 import { SoundCloudHandoff } from "@/components/listen/soundcloud-handoff";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { loadSoundCloudHandoff } from "@/server/services/listening";
+import { hasOptedOut, optOutSenderName } from "@/server/services/opt-out";
 
 /** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
 export const instant = false;
@@ -53,7 +54,11 @@ async function Handoff({
   const passed = typeof query.s === "string" ? query.s : null;
   const handoff = await loadSoundCloudHandoff(token, passed);
   if (!handoff) return <LinkUnavailable />;
-  const t = await getTranslations("listen.soundcloud");
+  const [t, optedOut, artist] = await Promise.all([
+    getTranslations("listen.soundcloud"),
+    hasOptedOut(token),
+    optOutSenderName(token),
+  ]);
   return (
     <ListenShell>
       <div className="flex flex-col gap-3">
@@ -61,7 +66,7 @@ async function Handoff({
         <p className="text-muted-foreground">{t("description")}</p>
       </div>
       <SoundCloudHandoff token={token} sessionId={handoff.sessionId} />
-      <ListenFooter basePath={`/l/${token}`} />
+      <ListenFooter basePath={`/l/${token}`} optedOutOf={optedOut ? { artist } : null} />
     </ListenShell>
   );
 }

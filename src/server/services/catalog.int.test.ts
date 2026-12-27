@@ -36,8 +36,8 @@ import { getCatalog, listCatalogCandidates } from "@/server/repositories/catalog
 import { getCatalogPageContent } from "@/server/repositories/catalog-activity";
 import { eraseContact } from "@/server/repositories/contacts";
 import { mergeContacts } from "./contact-merge";
-import { catalogOptOutSenderName, optOutByCatalogToken } from "./opt-out";
-import { findNotContactable, recordOptOut } from "./suppression";
+import { catalogOptOutSenderName, hasOptedOut, optOutByCatalogToken } from "./opt-out";
+import { contactOptedOutAt, findNotContactable, recordOptOut } from "./suppression";
 import {
   catalogLinkForDelivery,
   catalogLinesFor,
@@ -285,6 +285,17 @@ describe("opting out from the catalog page", () => {
     expect((await catalogLinesFor(workspaceId, [contactId], plans)).size).toBe(0);
   });
 
+  it("shows to the artist as the person's own opt-out, with its date", async () => {
+    const { workspaceId, contactId, token } = await readyCatalog();
+    const before = Date.now();
+    expect(await contactOptedOutAt(workspaceId, contactId)).toBeNull();
+    await optOutByCatalogToken(token);
+    expect((await findNotContactable(workspaceId, [contactId])).get(contactId)).toBe("opted_out");
+    const at = await contactOptedOutAt(workspaceId, contactId);
+    // The database's clock may run a little behind this one.
+    expect(at?.getTime()).toBeGreaterThan(before - 60_000);
+  });
+
   it("ignores a token that was never issued", async () => {
     await expect(optOutByCatalogToken("AbCdEfGhIjKlMnOpQrStUv")).resolves.toBeUndefined();
   });
@@ -479,6 +490,16 @@ describe("opting out from the catalog page after the contact was erased", () => 
     const again = await createContactWith(workspaceId, { email });
     expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
     expect(await db().$count(erasedAddress, eq(erasedAddress.workspaceId, workspaceId))).toBe(0);
+  });
+
+  it("keeps an earlier opt-out from the catalog on their listening pages", async () => {
+    const email = newEmail();
+    const { workspaceId, contactId, token, erase } = await personWithCatalog([email]);
+    const listening = await createDeliveredRecipient(workspaceId, contactId, { toAddress: email });
+    await optOutByCatalogToken(token);
+    expect(await hasOptedOut(listening.token)).toBe(true);
+    await erase();
+    expect(await hasOptedOut(listening.token)).toBe(true);
   });
 
   it("keeps nothing for a link that was only copied, or a listed opt-out", async () => {

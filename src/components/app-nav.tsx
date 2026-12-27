@@ -17,6 +17,7 @@ import { uploads } from "@/components/uploads/uploads";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
+import { forgetEverythingUnsaved, hasUnsavedWork } from "@/lib/unsaved-work";
 import { cn } from "@/lib/utils";
 
 type NavKey =
@@ -90,48 +91,74 @@ function useHelpHref() {
   return `${HELP.href}?${new URLSearchParams({ from: pathname }).toString()}`;
 }
 
+/** What signing out would end or lose, which it asks about first. */
+type LosesOnSignOut = "text" | "upload";
+
 function useSignOut() {
   const [pending, setPending] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const leave = async () => {
-    setAsking(false);
+  const [asking, setAsking] = useState<LosesOnSignOut | null>(null);
+  const signOutNow = async () => {
+    setAsking(null);
     setPending(true);
     uploads.stopAll();
+    forgetEverythingUnsaved();
     await authClient.signOut();
     tellTabsSignedOut();
     loadPage("/sign-in");
   };
   const signOut = () => {
-    if (uploads.isBusy()) setAsking(true);
-    else void leave();
+    if (hasUnsavedWork()) setAsking("text");
+    else if (uploads.isBusy()) setAsking("upload");
+    else void signOutNow();
+  };
+  /** The answer to one question may lead to the other. */
+  const leave = () => {
+    if (asking === "text" && uploads.isBusy()) setAsking("upload");
+    else void signOutNow();
   };
   return { signOut, pending, asking, setAsking, leave };
 }
 
-/** Signing out ends a running upload, so it asks first. */
-function StopUploadQuestion({
-  open,
-  onOpenChange,
+function SignOutQuestion({
+  about,
+  onStay,
   onLeave,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  about: LosesOnSignOut | null;
+  onStay: () => void;
   onLeave: () => void;
 }) {
-  const t = useTranslations("uploads.signOut");
+  const tUpload = useTranslations("uploads.signOut");
+  const tText = useTranslations("campaigns.leave");
+  const words =
+    about === "text"
+      ? {
+          title: tText("title"),
+          text: tText("description"),
+          stay: tText("stay"),
+          leave: tText("leave"),
+        }
+      : {
+          title: tUpload("title"),
+          text: tUpload("text"),
+          stay: tUpload("stay"),
+          leave: tUpload("leave"),
+        };
   return (
-    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+    <AlertDialog.Root open={about !== null} onOpenChange={(open) => (open ? null : onStay())}>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/70 motion-safe:animate-in motion-safe:fade-in" />
         <AlertDialog.Popup className="animate-rise fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground">
-          <AlertDialog.Title className="font-pixel text-xl">{t("title")}</AlertDialog.Title>
+          <AlertDialog.Title className="font-pixel text-xl">{words.title}</AlertDialog.Title>
           <AlertDialog.Description className="text-sm text-muted-foreground">
-            {t("text")}
+            {words.text}
           </AlertDialog.Description>
           <div className="flex flex-wrap justify-end gap-2">
-            <AlertDialog.Close render={<Button variant="outline" />}>{t("stay")}</AlertDialog.Close>
+            <AlertDialog.Close render={<Button variant="outline" />}>
+              {words.stay}
+            </AlertDialog.Close>
             <Button variant="destructive" onClick={onLeave}>
-              {t("leave")}
+              {words.leave}
             </Button>
           </div>
         </AlertDialog.Popup>
@@ -364,7 +391,7 @@ export function AppNav({
       </nav>
 
       <UploadWidget userId={userId} />
-      <StopUploadQuestion open={asking} onOpenChange={setAsking} onLeave={leave} />
+      <SignOutQuestion about={asking} onStay={() => setAsking(null)} onLeave={leave} />
     </>
   );
 }

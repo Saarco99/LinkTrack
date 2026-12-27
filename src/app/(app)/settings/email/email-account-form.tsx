@@ -7,6 +7,7 @@ import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import type messages from "@/i18n/messages/en.json";
 import { idleFormState } from "@/lib/form";
 import {
@@ -41,6 +42,7 @@ export function EmailAccountForm({
   const t = useTranslations("emailAccount.form");
   const errorText = useEmailAccountErrorText();
   const [state, formAction, pending] = useActionState(saveEmailAccountAction, idleFormState);
+  const form = useFirstError(state);
   // Only to show the warning next to an unencrypted choice.
   const [smtpSecurity, setSmtpSecurity] = useState(initial.smtpSecurity);
   const [imapSecurity, setImapSecurity] = useState(initial.imapSecurity);
@@ -70,7 +72,7 @@ export function EmailAccountForm({
   const serverFields = "grid gap-4 md:grid-cols-2";
 
   return (
-    <form action={formAction} className="flex flex-col gap-8" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>
       <FormError message={state.status === "error" ? (errorText(state.formError) ?? null) : null} />
 
       <fieldset className="flex flex-col gap-4">

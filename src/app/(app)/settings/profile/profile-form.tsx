@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState } from "@/lib/form";
 import { PROFILE_LINK_NAMES, type ProfileLinkName } from "@/server/domain/artist-profile";
 import { saveProfileAction } from "./actions";
@@ -19,6 +20,7 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
   const tForms = useTranslations("forms");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(saveProfileAction, idleFormState);
+  const form = useFirstError(state);
 
   const field = (name: keyof ProfileFormValues) => ({
     id: name,
@@ -28,7 +30,7 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
   });
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       <FormField {...field("displayName")} required maxLength={100} />
       <TextareaField {...field("bio")} hint={t("fields.bioHint")} rows={3} maxLength={2000} />
       <TextareaField

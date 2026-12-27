@@ -35,6 +35,7 @@ import { sendAccountEmail, systemMailAccount } from "@/server/services/system-ma
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
 import { googleProvider, refusesProviderSession } from "./google";
 import { AUTH_RATE_LIMITS } from "./rate-limits";
+import { signUpTimeZone } from "./sign-up-time-zone";
 
 const log = logger.child({ component: "auth" });
 
@@ -216,13 +217,17 @@ function createAuth() {
           // Runs once the account is saved. Sign-ups at the same moment can all
           // pass the check above; this one is locked, and removes an account
           // that came in over the limit before it gets a workspace.
-          after: async (createdUser) => {
+          after: async (createdUser, context) => {
             const refused = await removeNewAccountOverLimit(createdUser);
             if (refused) {
               log.info("sign-up refused after a race", { reason: refused });
               throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS[refused]);
             }
-            await createOwnedWorkspace({ userId: createdUser.id, userName: createdUser.name });
+            await createOwnedWorkspace({
+              userId: createdUser.id,
+              userName: createdUser.name,
+              timeZone: await signUpTimeZone(context),
+            });
             log.info("user signed up", { userId: createdUser.id });
           },
         },

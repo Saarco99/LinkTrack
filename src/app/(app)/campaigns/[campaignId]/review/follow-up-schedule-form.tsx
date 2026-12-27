@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import {
   defaultFollowUpAt,
   FOLLOW_UP_DELAY_DAYS,
@@ -28,6 +29,7 @@ export function FollowUpScheduleForm({
 }) {
   const t = useTranslations("campaigns.review.followUp");
   const [state, formAction, pending] = useActionState(action, initialState);
+  const form = useFirstError(state);
   const id = useId();
   const minimum = formatDateTimeLocal(defaultFollowUpAt(sentAt), timeZone) ?? "";
   const maximum = formatDateTimeLocal(latestFollowUpAt(sentAt), timeZone) ?? undefined;
@@ -42,8 +44,15 @@ export function FollowUpScheduleForm({
     too_late: t("errors.too_late", { days: FOLLOW_UP_MAX_AGE_DAYS }),
   };
 
+  const wrongDate =
+    state.status === "error" &&
+    (state.reason === "invalid_date_time" ||
+      state.reason === "too_soon" ||
+      state.reason === "too_late");
+
   return (
     <form
+      ref={form}
       action={formAction}
       aria-label={t("formLabel")}
       className="flex flex-col gap-2 pixel-box border border-signal/50 bg-signal/5 p-3"
@@ -60,6 +69,8 @@ export function FollowUpScheduleForm({
         max={maximum}
         defaultValue={value}
         required
+        aria-invalid={wrongDate ? true : undefined}
+        aria-describedby={wrongDate ? `${id}-error` : undefined}
         className="w-full border border-signal/60 bg-background px-3 py-2 font-pixel text-sm focus-visible:outline-2 focus-visible:outline-signal"
       />
       <p className="text-xs text-muted-foreground">
@@ -71,7 +82,7 @@ export function FollowUpScheduleForm({
           {t("saved")}
         </p>
       ) : state.status === "error" ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
           {errors[state.reason]}
         </p>
       ) : null}

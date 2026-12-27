@@ -6,6 +6,9 @@ import { deleteMessages, waitForMessage, type CaughtMessage } from "../support/m
 // at Mailpit and whose sign-up is open. One story, in order.
 test.describe.configure({ mode: "serial" });
 
+// A new account starts in the zone of the browser that signed up.
+test.use({ timezoneId: "Asia/Tokyo" });
+
 const artist = {
   name: "Echo Harbor",
   email: `echo-${Date.now()}@example.com`,
@@ -176,6 +179,7 @@ test("a forgotten password is reset through the emailed link", async ({ page }) 
   await page.goto("/settings/email");
   await expect(page.getByRole("heading", { name: "Daily digest" })).toBeVisible();
   await expect(page.getByText("Daily digest is off.")).toBeVisible();
+  await expect(page.getByText("in your time zone (Asia/Tokyo)")).toBeVisible();
   await page.getByRole("button", { name: "Turn daily digest on" }).click();
   await expect(page.getByText("Daily digest is on.")).toBeVisible();
   await page.getByRole("button", { name: "Turn daily digest off" }).click();

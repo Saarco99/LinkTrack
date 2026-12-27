@@ -100,7 +100,16 @@ export function ListenGreeting({
  * opt-out link. Plain anchors: nothing on these pages is prefetched.
  */
 /** `basePath` is the page's own address, `/l/{token}` or `/c/{token}`. */
-export function ListenFooter({ basePath, outNow = false }: { basePath: string; outNow?: boolean }) {
+export function ListenFooter({
+  basePath,
+  outNow = false,
+  optedOutOf = null,
+}: {
+  basePath: string;
+  outNow?: boolean;
+  /** The artist this person asked not to write to them. */
+  optedOutOf?: { artist: string | null } | null;
+}) {
   const t = useTranslations("listen.notice");
   return (
     <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground pointer-coarse:gap-8">
@@ -113,14 +122,22 @@ export function ListenFooter({ basePath, outNow = false }: { basePath: string; o
           {t("privacyLink")}
         </a>
       </p>
-      <p>
-        <a
-          href={`${basePath}/opt-out`}
-          className="tap-room underline underline-offset-4 hover:text-foreground"
-        >
-          {t("optOut")}
-        </a>
-      </p>
+      {optedOutOf === null ? (
+        <p>
+          <a
+            href={`${basePath}/opt-out`}
+            className="tap-room underline underline-offset-4 hover:text-foreground"
+          >
+            {t("optOut")}
+          </a>
+        </p>
+      ) : (
+        <p className="text-sm text-foreground">
+          {optedOutOf.artist === null
+            ? t("optedOutNoName")
+            : t("optedOut", { artist: optedOutOf.artist })}
+        </p>
+      )}
     </footer>
   );
 }

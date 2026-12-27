@@ -41,5 +41,12 @@ async function OptOutContent({ params }: Pick<PageProps<"/l/[token]/opt-out">, "
   await connection();
   const { token } = await params;
   const artistName = await optOutSenderName(token);
-  return <OptOutForm artistName={artistName} action={confirmOptOutAction.bind(null, token)} />;
+  return (
+    <OptOutForm
+      artistName={artistName}
+      action={confirmOptOutAction.bind(null, token)}
+      // Only while the page is open, which the name tells as well.
+      backHref={artistName === null ? null : `/l/${token}`}
+    />
+  );
 }

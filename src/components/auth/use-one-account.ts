@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { uploads } from "@/components/uploads/uploads";
 import { authClient } from "@/lib/auth-client";
+import { forgetEverythingUnsaved } from "@/lib/unsaved-work";
 
 const CHANNEL = "linktrack-account";
 
@@ -38,6 +39,7 @@ export function useOneAccount(userId: string): void {
       }
       // An upload of the earlier account cannot finish in the new session.
       uploads.stopAll();
+      forgetEverythingUnsaved();
       window.location.reload();
     };
     channel.postMessage(userId);

@@ -3,15 +3,20 @@ import type { Logger } from "@/lib/logger";
 import type { DailyDigestDeliveryResult } from "@/server/domain/daily-digest";
 
 export const DAILY_DIGEST_QUEUE = "system.daily-digest";
-export const DAILY_DIGEST_SCHEDULE = "0 9 * * *";
+/**
+ * Every hour, because 9:00 comes at another moment in every time zone. Where
+ * clocks differ from UTC by a half or quarter hour, the digest goes at the
+ * first run after 9:00, such as 9:30 in India.
+ */
+export const DAILY_DIGEST_SCHEDULE = "0 * * * *";
 
 /**
- * Retries after a transient SMTP failure: about 10, 20 and 40 minutes later,
- * all within the same UTC day, so each retry covers the same digest day.
+ * Retries after a transient SMTP failure: 10 to 20 minutes later, then
+ * another 20 to 40, so they are done before the next hourly run tries again.
  * Digests already sent are claimed and skipped.
  */
 export const DAILY_DIGEST_QUEUE_OPTIONS = {
-  retryLimit: 3,
+  retryLimit: 2,
   retryDelay: 10 * 60,
   retryBackoff: true,
   retryDelayMax: 60 * 60,

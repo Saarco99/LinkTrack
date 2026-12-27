@@ -5,6 +5,10 @@ import * as OTPAuth from "otpauth";
 // turned on, and every later sign-in needs a second factor.
 test.describe.configure({ mode: "serial" });
 
+// The first account's workspace is the one other specs share: its time zone
+// comes from this browser and must not depend on the computer running the suite.
+test.use({ timezoneId: "UTC" });
+
 const artist = {
   name: "Nova Lights",
   email: "nova.lights@example.com",

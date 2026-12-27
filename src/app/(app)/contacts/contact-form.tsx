@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useRef } from "react";
+import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, TextareaField } from "@/components/form-field";
 import { PhoneField } from "@/components/phone/phone-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import type { PhoneCountry } from "@/lib/phone-code";
 import {
@@ -86,7 +87,7 @@ export function ContactForm({
   const t = useTranslations("contacts");
   const errorText = useContactErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
-  const formRef = useRef<HTMLFormElement>(null);
+  const formRef = useFirstError(state);
 
   // React resets a form after its action. Feeding the typed values back as
   // defaults keeps them when validation fails.
