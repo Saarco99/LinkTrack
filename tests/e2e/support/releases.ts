@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { query } from "./campaign-message";
+import { giveTracksAudio, query } from "./campaign-message";
 
 // Fictional data only (CLAUDE.md §9).
 
@@ -18,6 +18,7 @@ export async function seedTracks(
     if (!row) throw new Error("insert returned no row");
     ids.push(row.id);
   }
+  await giveTracksAudio(workspaceId);
   return ids;
 }
 

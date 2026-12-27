@@ -45,12 +45,14 @@ function linkField(name: ProfileLinkName) {
     .optional();
 }
 
+export const artistNameLimit = 100;
+
 export const artistProfileInputSchema = z
   .object({
     displayName: z
       .string({ error: "required" })
       .min(1, { error: "required" })
-      .max(100, { error: "tooLong" }),
+      .max(artistNameLimit, { error: "tooLong" }),
     bio: z.string().max(2000, { error: "tooLong" }).optional(),
     signature: z.string().max(1000, { error: "tooLong" }).optional(),
     soundcloud: linkField("soundcloud"),

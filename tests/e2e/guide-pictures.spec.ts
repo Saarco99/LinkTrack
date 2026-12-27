@@ -68,7 +68,7 @@ async function seedLibrary(workspaceId: string): Promise<{ trackId: string }> {
   try {
     await pool.query(
       `insert into artist_profile (workspace_id, display_name)
-       values ($1, 'Nova Lights') on conflict do nothing`,
+       values ($1, 'Nova Lights') on conflict (workspace_id) do update set display_name = excluded.display_name`,
       [workspaceId],
     );
     const track = await pool.query<{ id: string }>(
