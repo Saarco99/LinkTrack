@@ -17,7 +17,7 @@ import { idleFormState, type FormAction } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import { moveItem, releaseTrackBounds } from "@/server/domain/release-order";
 import { trackLabel } from "../../campaigns/labels";
-import { EmptyPageQuestion } from "../empty-page-question";
+import { EmptyPageQuestion, useFocusBack } from "../empty-page-question";
 import type { ReleaseFormState } from "./actions";
 
 export interface EditorTrack {
@@ -90,10 +90,7 @@ export function ReleaseEditor({
       ? state
       : null;
   const saveButton = useRef<HTMLButtonElement>(null);
-  // "Not yet" goes away with the question.
-  useEffect(() => {
-    if (declined) saveButton.current?.focus();
-  }, [declined]);
+  const giveFocusBack = useFocusBack(saveButton);
   const available = library.filter(
     (choice) => !tracks.some((track) => track.trackId === choice.trackId),
   );
@@ -302,6 +299,7 @@ export function ReleaseEditor({
       </div>
       {asked ? (
         <EmptyPageQuestion
+          key={asked.people}
           question={t("ask.question", { tracks: format.list(asked.silent) })}
           buttons={
             <>
@@ -312,17 +310,18 @@ export function ReleaseEditor({
                 type="button"
                 variant="outline"
                 disabled={pending}
-                onClick={() => setDeclined(asked)}
+                onClick={() => {
+                  setDeclined(asked);
+                  giveFocusBack();
+                }}
               >
                 {t("ask.no")}
               </Button>
             </>
           }
         >
-          <p className="text-signal">
-            {t("ask.people", { people: asked.people, count: asked.silent.length })}
-          </p>
-          <p>{t("ask.then")}</p>
+          <p className="text-signal">{t("ask.people", { people: asked.people })}</p>
+          <p>{t("ask.then", { count: asked.silent.length })}</p>
           <p>{t("ask.addFirst")}</p>
         </EmptyPageQuestion>
       ) : null}

@@ -1464,6 +1464,7 @@
     "empty": "Nothing to send by hand right now.",
     "allDone": "All done. Nothing left to send by hand.",
     "channelDone": "{channel} is done. {count, plural, one {# message is} other {# messages are}} waiting on other channels.",
+    "channelStopped": "Nothing to send on {channel} right now. {count, plural, one {# message is} other {# messages are}} waiting on other channels.",
     "showOthers": "Show the others",
     "backToSent": "Back to Sent",
     "openReview": "Open the campaign",
@@ -1774,8 +1775,8 @@
       "removeHint": "Hold the Remove button for a second to remove this audio file. Listening pages will use your SoundCloud or Dropbox link instead, if you added one.",
       "ask": {
         "question": "Remove the only audio of {track}?",
-        "people": "{people, plural, one {# person} other {# people}} would get a page with nothing to play for this track: their messages have not gone out yet.",
-        "then": "LinkTrack sends nobody an empty page: a message whose turn comes without the audio needs your approval again.",
+        "people": "{people, plural, one {# person is} other {# people are}} still waiting for a message about this track.",
+        "then": "Without the audio, those messages are not sent and need your approval again. People who already have their link will find nothing to play.",
         "otherFile": "Do you have another file? Press “{button}” instead, and the messages go out as planned.",
         "otherLink": "Do you have another link? Add it first, then remove this one, and the messages go out as planned.",
         "yes": "Remove it",
@@ -2760,7 +2761,7 @@
       "track": "This track has nothing to play yet",
       "release": "{count, plural, one {A track on this release has} other {# tracks on this release have}} nothing to play yet",
       "why": "Add the audio first. Until then nothing can be approved, so nobody gets an empty page.",
-      "whyApproved": "Add the audio before the messages go out. LinkTrack sends nobody an empty page: a message whose turn comes without the audio needs your approval again.",
+      "whyApproved": "Add the audio before the messages go out. A message whose turn comes without the audio is not sent, and needs your approval again.",
       "add": "Add audio",
       "addTo": "Add audio to {track}"
     },
@@ -4965,8 +4966,8 @@
       "saved": "Changes saved.",
       "ask": {
         "question": "Save this release without the audio of {tracks}?",
-        "people": "{people, plural, one {# person} other {# people}} would get a page with nothing to play for {count, plural, one {this track} other {these tracks}}: their messages have not gone out yet.",
-        "then": "LinkTrack sends nobody an empty page: a message whose turn comes without the audio needs your approval again.",
+        "people": "{people, plural, one {# person is} other {# people are}} still waiting for a message about this release.",
+        "then": "Without the audio, those messages are not sent and need your approval again. People who already have their link cannot play {count, plural, one {this track} other {these tracks}}.",
         "addFirst": "Add the audio before you save, and the messages go out as planned.",
         "yes": "Save anyway",
         "no": "Not yet"

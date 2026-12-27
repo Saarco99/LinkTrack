@@ -12,6 +12,7 @@ import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
   campaignRecipient,
+  channelAccount,
   contact,
   listenLinkToken,
   message,
@@ -257,6 +258,19 @@ describe("an approved email whose track lost its audio", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("does not make the next email wait", async () => {
+    const { workspaceId, accountId, trackId } = await waiting("email");
+    const account = () =>
+      db()
+        .select({ next: channelAccount.nextSendAt })
+        .from(channelAccount)
+        .where(eq(channelAccount.id, accountId));
+    const before = await account();
+    await silence(trackId);
+    expect(await claimNextEmail(workspaceId, accountId)).toEqual({ kind: "skipped" });
+    expect(await account()).toEqual(before);
+  });
+
   it("goes back once when two workers look at the same moment", async () => {
     const { workspaceId, accountId, trackId, campaignId } = await waiting("email");
     await silence(trackId);
@@ -439,6 +453,16 @@ describe("taking away the last audio of a track", () => {
     ]);
     expect(answers).toContainEqual({ ok: true });
     expect(answers).toContainEqual({ ok: false, error: "people_wait", people: 1 });
+  });
+
+  it("counts the message that is being sent right now", async () => {
+    const { workspaceId, accountId, trackId } = await waiting("email");
+    expect(await claimNextEmail(workspaceId, accountId)).toMatchObject({ kind: "claimed" });
+    expect(await deleteTrackAsset(workspaceId, await assetOf(trackId))).toEqual({
+      ok: false,
+      error: "people_wait",
+      people: 1,
+    });
   });
 
   it("does not count people who will not get a message", async () => {

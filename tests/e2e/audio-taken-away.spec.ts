@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { query, seedCampaign } from "./support/campaign-message";
+import { giveTracksAudio, query, seedCampaign } from "./support/campaign-message";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { releaseOf, seedTracks, shot } from "./support/releases";
 
@@ -56,14 +56,21 @@ async function holdRemove(page: Page): Promise<void> {
   await page.keyboard.up("Enter");
 }
 
-test("removing the last audio asks first, and nobody is sent an empty page", async ({ page }) => {
+test("removing the last audio asks first, and nobody is sent an empty page", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.route("https://soundcloud.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>Fixture</title>" }),
+  );
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { campaignId, trackId } = await seedWaiting(workspaceId);
 
   await page.goto(`/tracks/${trackId}`);
   await holdRemove(page);
   const question = page.getByRole("group", { name: "Remove the only audio of Night Drive?" });
-  await expect(question).toContainText("2 people would get a page with nothing to play");
+  await expect(question).toContainText("2 people are still waiting for a message about this track");
   await expect(question.getByText("Remove the only audio of Night Drive?")).toBeFocused();
   await shot(page, "audio-ask-file");
   await question.getByRole("button", { name: "Keep it" }).click();
@@ -80,7 +87,7 @@ test("removing the last audio asks first, and nobody is sent an empty page", asy
   await page.goto(`/campaigns/${campaignId}/review`);
   await expect(page.getByText("This track has nothing to play yet")).toBeVisible();
   await expect(
-    page.getByText("LinkTrack sends nobody an empty page", { exact: false }),
+    page.getByText("A message whose turn comes without the audio is not sent", { exact: false }),
   ).toBeVisible();
 
   await page.goto("/sent/queue");
@@ -88,6 +95,8 @@ test("removing the last audio asks first, and nobody is sent an empty page", asy
   await expect(
     page.getByRole("listitem").filter({ hasText: "The audio is missing, so this message was not" }),
   ).toBeVisible();
+  await expect(page.getByText("Nothing to send by hand right now.")).toBeVisible();
+  await expect(page.getByText("All done", { exact: false })).toHaveCount(0);
   await shot(page, "audio-by-hand");
   await page.getByRole("link", { name: "Open the campaign" }).click();
   await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/review$`));
@@ -95,6 +104,22 @@ test("removing the last audio asks first, and nobody is sent an empty page", asy
   await expect(theo).toContainText("Not sent: the audio was missing");
   await expect(theo).toContainText("Draft");
   await shot(page, "audio-review");
+
+  // Approved again with audio, and back by clicks, which keeps the page's
+  // memory: the message can be copied now.
+  await giveTracksAudio(workspaceId);
+  await approveInDatabase(workspaceId);
+  await page.getByRole("link", { name: "Sent", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/sent$/);
+  await page.locator('a[href^="/sent/queue"]:visible').first().click();
+  await page.getByRole("button", { name: "Copy & open SoundCloud" }).click();
+  await expect.poll(() => context.pages().length).toBe(2);
+  // The chat took the focus of the browser.
+  await context
+    .pages()
+    .find((tab) => tab !== page)
+    ?.close();
+  await expect(page.getByRole("button", { name: "Mark as sent" })).toBeFocused();
 });
 
 test("a link and a release ask the same question", async ({ page }) => {
@@ -139,7 +164,7 @@ test("a link and a release ask the same question", async ({ page }) => {
   const ask = page.getByRole("group", {
     name: "Save this release without the audio of Night Drive?",
   });
-  await expect(ask).toContainText("2 people would get a page with nothing to play for this track");
+  await expect(ask).toContainText("2 people are still waiting for a message about this release");
   await expect(save).toBeDisabled();
   await shot(page, "audio-ask-release");
   // Without that track there is nothing to ask.

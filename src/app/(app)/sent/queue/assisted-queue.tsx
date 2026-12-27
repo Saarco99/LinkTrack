@@ -195,6 +195,9 @@ export function AssistedQueue({
   const byId = new Map(items.map((item) => [item.messageId, item]));
   const left = leftToSend(state);
   const finished = left.length === 0;
+  /** Nothing to send now, but not done either: a message waits for its audio. */
+  const stopped =
+    finished && state.order.some((id) => state.statuses[id]?.error === "nothing_to_play");
   const currentId = finished ? null : (state.order[state.current] ?? null);
 
   useEffect(() => {
@@ -475,8 +478,11 @@ export function AssistedQueue({
         >
           <p className="font-pixel text-lg">
             {channel !== null && elsewhere > 0
-              ? t("channelDone", { channel: tChannels(channel), count: elsewhere })
-              : items.length === 0
+              ? t(stopped ? "channelStopped" : "channelDone", {
+                  channel: tChannels(channel),
+                  count: elsewhere,
+                })
+              : items.length === 0 || stopped
                 ? t("empty")
                 : t("allDone")}
           </p>
@@ -588,10 +594,10 @@ export function AssistedQueue({
   );
 }
 
-/** The way to a message that went back to draft: its campaign's review step says what to do. */
+/** The way to the campaign's review step, which links to each track without audio. */
 function ReviewLink({ item, error }: { item: QueueItemView | undefined; error: QueueItemError }) {
   const t = useTranslations("queue");
-  if (error !== "nothing_to_play" || !item) return null;
+  if ((error !== "nothing_to_play" && error !== "audio_gone") || !item) return null;
   return (
     <>
       {" "}

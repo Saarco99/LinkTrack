@@ -87,6 +87,17 @@ describe("queueReducer with a new list from the server", () => {
     expect(state.statuses.b?.copiedText).toBe("Hi");
   });
 
+  it("gives a stopped message another try once the server lists it again", () => {
+    let state = queueReducer(start(), { type: "failed", id: "a", error: "nothing_to_play" });
+    state = queueReducer(state, { type: "copied", id: "b", text: "Hi", clipboardWorked: true });
+    state = queueReducer(state, { type: "failed", id: "b", error: "audio_gone" });
+    expect(leftToSend(state)).toEqual(["b", "c"]);
+    state = queueReducer(state, { type: "loaded", ids: ["a", "b", "c"] });
+    expect(leftToSend(state)).toEqual(["a", "b", "c"]);
+    expect(sendableAfter(state, "c", () => true)).toEqual(["a", "b"]);
+    expect(state.statuses.b?.copiedText).toBe("Hi");
+  });
+
   it("stays on the message with focus, and starts at the top when that one left", () => {
     const state = queueReducer(initialQueueState(["a", "b", "c"]), { type: "focus", id: "c" });
     expect(queueReducer(state, { type: "loaded", ids: ["c", "d"] }).current).toBe(0);

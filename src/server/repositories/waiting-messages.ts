@@ -5,14 +5,15 @@ import type { MessageState } from "@/server/domain/message-state";
 import { findBlockedAddresses, findNotContactable } from "@/server/services/suppression";
 import type { Executor } from "./messages";
 
-/** Approved, and still here: nothing has left yet. */
-const WAITING: MessageState[] = ["approved", "queued", "awaiting_manual"];
+/** Approved, and not with them yet: one on its way right now would open an empty page too. */
+const WAITING: MessageState[] = ["approved", "queued", "awaiting_manual", "sending"];
 
 /**
  * How many people have a message waiting that leads to this track, on its own
  * or on a release, or to this release. Someone with two messages counts once,
  * and someone who may not be messaged any more does not count: theirs never
- * goes out.
+ * goes out. An address that bounced or a follow-up that is no longer needed
+ * is only found at its turn, so the number can be a little too high.
  */
 export async function countPeopleWaiting(
   tx: Executor,

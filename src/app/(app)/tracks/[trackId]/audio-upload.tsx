@@ -23,7 +23,7 @@ import {
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import type { StorageUsage } from "@/server/services/track-audio";
 import { removeTrackAudioAction, saveWaveformAction } from "../actions";
-import { EmptyPageQuestion } from "../empty-page-question";
+import { EmptyPageQuestion, useFocusBack } from "../empty-page-question";
 
 const MB = 1024 * 1024;
 
@@ -83,11 +83,7 @@ export function AudioUpload({
   /** People still wait for a message, and this file is all they would hear: asked first. */
   const [asked, setAsked] = useState<{ audioId: string; people: number } | null>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
-  const [kept, setKept] = useState(false);
-  // "Keep it" goes away with the question.
-  useEffect(() => {
-    if (kept) removeButton.current?.focus();
-  }, [kept]);
+  const giveFocusBack = useFocusBack(removeButton);
 
   const current = useUploads().find((upload) => upload.trackId === trackId);
   const uploading = current !== undefined && isRunning(current);
@@ -104,7 +100,6 @@ export function AudioUpload({
   const remove = (audioId: string, agreedPeople: number) =>
     startRemoving(async () => {
       const result = await removeTrackAudioAction(trackId, agreedPeople);
-      setKept(false);
       setAsked(result.status === "confirm" ? { audioId, people: result.people } : null);
     });
 
@@ -233,6 +228,7 @@ export function AudioUpload({
           </div>
           {question ? (
             <EmptyPageQuestion
+              key={question.people}
               question={t("ask.question", { track: trackTitle })}
               buttons={
                 <>
@@ -250,7 +246,7 @@ export function AudioUpload({
                     disabled={removing}
                     onClick={() => {
                       setAsked(null);
-                      setKept(true);
+                      giveFocusBack();
                     }}
                   >
                     {t("ask.no")}

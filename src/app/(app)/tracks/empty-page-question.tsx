@@ -1,10 +1,27 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+
+/**
+ * Gives the focus to the button that asked, once "Keep it" has gone away with
+ * the question. Only then: effects also run when a page is shown again.
+ */
+export function useFocusBack(button: RefObject<HTMLElement | null>): () => void {
+  const due = useRef(false);
+  useEffect(() => {
+    if (!due.current) return;
+    due.current = false;
+    button.current?.focus();
+  });
+  return () => {
+    due.current = true;
+  };
+}
 
 /**
  * Asked before a change that would give people a page with nothing to play.
- * It takes the focus, so nobody misses it; the caller gives it back.
+ * It takes the focus once, so nobody misses it; the caller gives it back.
+ * Give it the number of people as its key: another number is a new question.
  */
 export function EmptyPageQuestion({
   question,
@@ -18,7 +35,10 @@ export function EmptyPageQuestion({
 }) {
   const id = useId();
   const title = useRef<HTMLParagraphElement>(null);
+  const shown = useRef(false);
   useEffect(() => {
+    if (shown.current) return;
+    shown.current = true;
     title.current?.focus({ preventScroll: true });
     // The whole question with its two buttons, not only its first line.
     title.current?.parentElement?.scrollIntoView({ block: "center" });
@@ -35,7 +55,7 @@ export function EmptyPageQuestion({
         ref={title}
         tabIndex={-1}
         aria-describedby={`${id}-what`}
-        className="font-medium outline-none"
+        className="font-medium wrap-anywhere outline-none"
       >
         {question}
       </p>

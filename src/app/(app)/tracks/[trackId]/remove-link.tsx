@@ -1,11 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { FormAction } from "@/lib/form";
 import type { RemoveAudioState } from "../actions";
-import { EmptyPageQuestion } from "../empty-page-question";
+import { EmptyPageQuestion, useFocusBack } from "../empty-page-question";
 
 /** Removes a link; the last thing people would hear is asked about first while messages wait. */
 export function RemoveLink({
@@ -24,10 +24,7 @@ export function RemoveLink({
   const [declined, setDeclined] = useState<RemoveAudioState | null>(null);
   const asked = state.status === "confirm" && state !== declined ? state : null;
   const button = useRef<HTMLButtonElement>(null);
-  // "Keep it" goes away with the question.
-  useEffect(() => {
-    if (declined) button.current?.focus();
-  }, [declined]);
+  const giveFocusBack = useFocusBack(button);
   return (
     <>
       <form id={formId} action={formAction}>
@@ -44,6 +41,7 @@ export function RemoveLink({
       </form>
       {asked ? (
         <EmptyPageQuestion
+          key={asked.people}
           question={tAsk("question", { track: trackTitle })}
           buttons={
             <>
@@ -60,7 +58,10 @@ export function RemoveLink({
                 type="button"
                 variant="outline"
                 disabled={pending}
-                onClick={() => setDeclined(asked)}
+                onClick={() => {
+                  setDeclined(asked);
+                  giveFocusBack();
+                }}
               >
                 {tAsk("no")}
               </Button>
