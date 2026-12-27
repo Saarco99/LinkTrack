@@ -223,6 +223,18 @@ export function LookEditor({
           })}
         </NeedsPlanBox>
       )}
+      <section
+        aria-labelledby="look-versions"
+        className="flex flex-col items-start gap-3 pixel-box border bg-card p-5"
+      >
+        <h2 id="look-versions" className="font-pixel text-xl">
+          {t("versions.entry.heading")}
+        </h2>
+        <p className="max-w-prose text-sm">{t("versions.entry.body")}</p>
+        <Link href="/settings/look/versions" className={buttonVariants({ variant: "outline" })}>
+          {t("versions.title")}
+        </Link>
+      </section>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
         <section
           aria-labelledby="look-preview"
