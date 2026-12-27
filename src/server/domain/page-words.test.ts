@@ -51,11 +51,27 @@ describe("pageWordsSchema", () => {
     }
   });
 
-  it("refuses text that turns the direction of other text, or has nothing to see", () => {
-    const hidden = [0x2028, 0x2029, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e]
-      .concat([0x2066, 0x2067, 0x2068, 0x2069])
-      .map((code) => `Yes${String.fromCodePoint(code)}no`);
-    for (const text of [...hidden, "\u200b", "\u200d", "\u2060\u200e", "\u3164", "\u2800"]) {
+  it("takes out marks nobody sees, which come along with pasted text", () => {
+    const marks = [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069];
+    for (const mark of marks.map((code) => String.fromCodePoint(code))) {
+      expect(pageWordsSchema.parse({ yes: `${mark}Yes ${mark}please` })).toEqual({
+        yes: "Yes please",
+      });
+    }
+    for (const separator of ["\u2028", "\u2029"]) {
+      expect(pageWordsSchema.parse({ yes: `Yes${separator}please${separator}` })).toEqual({
+        yes: "Yes please",
+      });
+    }
+    // They do not count toward the limit either.
+    const max = pageWordLimits.yes;
+    expect(pageWordsSchema.parse({ yes: `\u202b${"a".repeat(max)}\u202c` })).toEqual({
+      yes: "a".repeat(max),
+    });
+  });
+
+  it("refuses text with nothing to see", () => {
+    for (const text of ["\u200b", "\u200d", "\u2060\u200e", "\u3164", "\u2800"]) {
       expect(pageWordsSchema.safeParse({ yes: text }).success).toBe(false);
     }
   });
@@ -75,7 +91,7 @@ describe("pageWordsSchema", () => {
 
 describe("passingWords", () => {
   it("keeps the good words next to one that does not pass", () => {
-    const raw = { yes: "Fine", no: "a\u202eb", title: "Hi", rating: 3 };
+    const raw = { yes: "Fine", no: "<b>No</b>", title: "Hi", rating: 3 };
     expect(passingWords(pageWordsSchema, PAGE_WORD_KEYS, raw)).toEqual({ yes: "Fine" });
     for (const nothing of [undefined, null, "Yes", ["Yes"]]) {
       expect(passingWords(pageWordsSchema, PAGE_WORD_KEYS, nothing)).toEqual({});

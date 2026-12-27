@@ -305,7 +305,8 @@ test("a release campaign, from making the release to its results", async ({
     const theo = csv.find((line) => line.includes("Theo Example")) ?? "";
     expect(theo).toContain('"Album promo","Night Ferry","Theo Example"');
     expect(theo).toContain('"1","100","Yes","0","Yes","1","100","Yes","1","Maybe"');
-    expect(theo.endsWith('"Last Ferry"')).toBe(true);
+    // The favourite, then the three columns about what he wrote.
+    expect(theo).toMatch(/"Last Ferry",[^,]*,[^,]*,[^,]*$/);
   });
 
   await test.step("Home names the track Theo played, not just the release", async () => {

@@ -51,9 +51,6 @@ export async function GET(
     t("wentToSoundCloud"),
     t("bounced"),
     t("downloads"),
-    t("preferredVersion"),
-    t("commentQuestion"),
-    t("comment"),
     ...releaseTracks.flatMap((track) => {
       const name = { track: reportTrackName(track) };
       return [
@@ -65,6 +62,10 @@ export async function GET(
       ];
     }),
     ...(report.releaseTracks ? [t("favorite")] : []),
+    // Last, so the columns before them stay where people's sheets expect them.
+    t("preferredVersion"),
+    t("commentQuestion"),
+    t("comment"),
   ];
   const favorites = new Map(releaseTracks.map((track) => [track.id, reportTrackName(track)]));
   const rows = report.messages.map((message) => [
@@ -85,9 +86,6 @@ export async function GET(
     message.wentToSoundCloud ? t("yes") : t("no"),
     message.bounceReason ? tBounces(message.bounceReason) : "",
     String(message.downloads),
-    message.preferredVersion ?? "",
-    questionToShow(message.commentQuestion, tForm("comment")) ?? "",
-    message.comment ?? "",
     ...releaseTracks.flatMap((track) => {
       const heard = message.tracks.get(track.id);
       return [
@@ -99,6 +97,9 @@ export async function GET(
       ];
     }),
     ...(report.releaseTracks ? [favorites.get(message.favoriteTrackId ?? "") ?? ""] : []),
+    message.preferredVersion ?? "",
+    questionToShow(message.commentQuestion, tForm("comment")) ?? "",
+    message.comment ?? "",
   ]);
   const csv = writeCsv(headers, rows);
   return new Response(csv, {

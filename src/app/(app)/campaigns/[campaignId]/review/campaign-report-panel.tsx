@@ -39,8 +39,9 @@ export async function CampaignReportPanel({
   const counts = summarizeCampaignReport(messages);
   if (counts.sent === 0 && counts.bounced === 0) return null;
   const wrote = messages.filter(({ comment, preferredVersion }) => comment || preferredVersion);
-  const [t, heatT] = await Promise.all([
+  const [t, tReview, heatT] = await Promise.all([
     getTranslations("campaigns.review.report"),
+    getTranslations("campaigns.review"),
     getTranslations("heatMap"),
   ]);
 
@@ -123,7 +124,10 @@ export async function CampaignReportPanel({
           <ul className="flex flex-col divide-y divide-border">
             {wrote.map((message) => (
               <li key={message.id} className="py-3">
-                <p className="font-medium wrap-anywhere">{message.recipientName}</p>
+                <p className="font-medium wrap-anywhere">
+                  {/* A link stays open after its contact was deleted. */}
+                  {message.recipientName || tReview("erased")}
+                </p>
                 <FeedbackWords
                   comment={message.comment}
                   commentQuestion={message.commentQuestion}

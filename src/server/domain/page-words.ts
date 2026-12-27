@@ -36,10 +36,17 @@ export const pageWordLimits: Record<PageWordKey, number> = {
   comment: 40,
 };
 
-// Plain words on one line: no markup, no line breaks, no control characters,
-// and nothing that turns the direction of the text around it. Joiners stay:
-// emoji and several scripts are written with them.
-const PLAIN = /^[^<>\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]*$/u;
+// Plain words on one line: no markup, no line breaks, no control characters.
+const PLAIN = /^[^<>\p{Cc}]*$/u;
+
+/**
+ * Takes out what can come along with pasted text without being seen: marks
+ * that turn the direction of the text around them, and line separators. An
+ * artist cannot remove what they cannot see, so it is no error. Joiners stay:
+ * emoji and several scripts are written with them.
+ */
+const withoutHidden = (text: string): string =>
+  text.replace(/[\u202a-\u202e\u2066-\u2069]/gu, "").replace(/[\u2028\u2029]/gu, " ");
 
 // Text with something to see: an empty-looking button or name helps nobody.
 const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/u;
@@ -48,6 +55,7 @@ const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/u;
 export const plainWord = (max: number) =>
   z
     .string()
+    .overwrite(withoutHidden)
     .trim()
     .max(max, { message: "tooLong" })
     .regex(PLAIN, { message: "invalidCharacters" })
