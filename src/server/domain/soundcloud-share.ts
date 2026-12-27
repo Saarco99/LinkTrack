@@ -7,10 +7,10 @@
  * while they stay on SoundCloud's own hosts.
  */
 
-export const SOUNDCLOUD_SHORT_HOST = "on.soundcloud.com";
+const SOUNDCLOUD_SHORT_HOST = "on.soundcloud.com";
 
 /** Hosts a short link may redirect through or to. */
-export const SOUNDCLOUD_REDIRECT_HOSTS: ReadonlySet<string> = new Set([
+const SOUNDCLOUD_REDIRECT_HOSTS: ReadonlySet<string> = new Set([
   SOUNDCLOUD_SHORT_HOST,
   "soundcloud.com",
   "www.soundcloud.com",
@@ -38,6 +38,16 @@ export function isSoundCloudShortLink(value: string): boolean {
   return hostOf(value) === SOUNDCLOUD_SHORT_HOST;
 }
 
+/**
+ * The address to open for a short link, or null when it is not one. Only the
+ * path comes from the pasted text: the host is always SoundCloud's own.
+ */
+export function shortLinkAddress(value: string): string | null {
+  if (!isSoundCloudShortLink(value) || !isAllowedSoundCloudRedirect(value)) return null;
+  const { pathname, search } = new URL(value);
+  return `https://on.soundcloud.com/${pathname.slice(1)}${search}`;
+}
+
 /** Whether a redirect target may be followed: https on a SoundCloud host. */
 export function isAllowedSoundCloudRedirect(value: string): boolean {
   try {
@@ -46,6 +56,7 @@ export function isAllowedSoundCloudRedirect(value: string): boolean {
       url.protocol === "https:" &&
       !url.username &&
       !url.password &&
+      !url.port &&
       SOUNDCLOUD_REDIRECT_HOSTS.has(url.hostname.toLowerCase())
     );
   } catch {

@@ -165,7 +165,7 @@ describe("sending through a connected Gmail", () => {
     expect(raw).toContain("From: Nova Lights <nova@example.com>");
     expect(raw).toContain("Subject: New track for Mara: Night Drive");
     expect(raw).toContain(`Message-ID: <${recipient?.messageId}@example.com>`);
-    expect(raw).toMatch(new RegExp(`${APP_URL}/l/[A-Za-z0-9_-]{22}/opt-out`));
+    expect(raw).toMatch(/https:\/\/linktrack\.example\.com\/l\/[A-Za-z0-9_-]{22}\/opt-out/);
     expect(raw).toContain("Content-Type: text/plain");
 
     const row = await messageRow(recipient?.messageId ?? "");
