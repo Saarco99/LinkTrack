@@ -73,7 +73,7 @@ async function createCampaign(page: Page, { suffix, trackTitle }: Library) {
   await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
   await page
     .getByLabel("Track", { exact: true })
-    .selectOption({ label: `${trackTitle} (Extended Mix) (no streaming link yet)` });
+    .selectOption({ label: `${trackTitle} (Extended Mix)` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
   await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
   await page.getByRole("button", { name: "Next: pick people" }).click();

@@ -129,6 +129,24 @@ describe("a track with nothing to play", () => {
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 1 });
   });
 
+  it("does not count an AIFF that could not be made playable", async () => {
+    const { workspaceId } = await artist();
+    const trackId = await createTrack(workspaceId, "Glass Harbour");
+    await addUpload(workspaceId, trackId);
+    const change = (values: Partial<typeof trackAudio.$inferInsert>) =>
+      db().update(trackAudio).set(values).where(eq(trackAudio.trackId, trackId));
+    const ready = async () => (await listTrackChoices(workspaceId))[0]?.ready;
+
+    // While its copy is being made it counts, and once the copy is there.
+    await change({ contentType: "audio/aiff" });
+    expect(await ready()).toBe(true);
+    await change({ streamFailedAt: new Date() });
+    expect(await ready()).toBe(false);
+    // A WAV plays without a copy.
+    await change({ contentType: "audio/wav" });
+    expect(await ready()).toBe(true);
+  });
+
   it("does not count a file that is only for downloads", async () => {
     const { workspaceId, userId } = await artist();
     const trackId = await createTrack(workspaceId);

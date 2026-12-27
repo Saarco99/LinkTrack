@@ -55,7 +55,7 @@ async function prepareReview(page: Page, trackTitle: string): Promise<void> {
   await page.getByLabel("Campaign name").fill("Harbour Lights — DJ promo");
   await page
     .getByLabel("Track", { exact: true })
-    .selectOption({ label: `${trackTitle} (Extended Mix) (no streaming link yet)` });
+    .selectOption({ label: `${trackTitle} (Extended Mix)` });
   await page.getByLabel("Send from").selectOption({ label: "Nova Studio <nova@example.com>" });
   await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
   await page.getByRole("button", { name: "Next: pick people" }).click();

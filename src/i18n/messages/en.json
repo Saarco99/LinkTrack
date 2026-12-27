@@ -2852,7 +2852,7 @@
       "noListenLink": "This message has no listening link. People will have no way to listen to the track.",
       "untrackedLink": "Plays from this link can't be tracked. Remove it and add the SoundCloud link from the buttons instead.",
       "check": {
-        "audio": "the audio of the track",
+        "audio": "the audio",
         "complete": "Has a name, a track and a listening link",
         "missing": "Still missing: {parts}",
         "name": "a name",

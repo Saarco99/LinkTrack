@@ -112,9 +112,7 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
 
   await page.goto("/campaigns/new");
   await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
-  await page
-    .getByLabel("Track", { exact: true })
-    .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+  await page.getByLabel("Track", { exact: true }).selectOption({ label: `${trackTitle}` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
@@ -262,9 +260,7 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
 
   await page.goto("/campaigns/new");
   await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
-  await page
-    .getByLabel("Track", { exact: true })
-    .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+  await page.getByLabel("Track", { exact: true }).selectOption({ label: `${trackTitle}` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
   await page.getByRole("button", { name: "Next: pick people" }).click();
 
@@ -386,9 +382,7 @@ test("an artist sends a track by hand on WhatsApp, and the chat link never carri
 
   await page.goto("/campaigns/new");
   await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
-  await page
-    .getByLabel("Track", { exact: true })
-    .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+  await page.getByLabel("Track", { exact: true }).selectOption({ label: `${trackTitle}` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await page.getByLabel("Search").fill(lena);
@@ -537,9 +531,7 @@ test("an artist sends to several people with one press between two chats", async
 
     await page.goto("/campaigns/new");
     await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
-    await page
-      .getByLabel("Track", { exact: true })
-      .selectOption({ label: `${trackTitle} (no streaming link yet)` });
+    await page.getByLabel("Track", { exact: true }).selectOption({ label: `${trackTitle}` });
     await page
       .getByLabel("Send from")
       .selectOption({ label: `Studio ${suffix} <nova@example.com>` });

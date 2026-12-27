@@ -22,6 +22,7 @@ async function query<T extends object>(sql: string, values: unknown[]): Promise<
 test("copy a campaign: two confirmations, then a draft copy to review", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { campaignId } = await seedSentCampaign(workspaceId);
+  await giveTracksAudio(workspaceId);
   // Ines asked not to be contacted after the first run.
   await query(
     `update contact set do_not_contact = true where workspace_id = $1 and name = 'Ines Example'`,

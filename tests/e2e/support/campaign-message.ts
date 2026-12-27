@@ -36,7 +36,7 @@ export async function giveTracksAudio(workspaceId: string): Promise<void> {
   await query(
     `insert into track_audio
        (workspace_id, track_id, storage_key, original_name, content_type, size_bytes)
-     select t.workspace_id, t.id, 'seed/' || t.id || '.wav', 'track.wav', 'audio/wav', 1024
+     select t.workspace_id, t.id, t.workspace_id || '/' || t.id || '.wav', 'track.wav', 'audio/wav', 1024
      from track t
      where t.workspace_id = $1
        and not exists (select 1 from track_audio a where a.track_id = t.id)`,
