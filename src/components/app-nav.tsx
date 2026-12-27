@@ -17,7 +17,7 @@ import { uploads } from "@/components/uploads/uploads";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
-import { forgetEverythingUnsaved, hasUnsavedWork } from "@/lib/unsaved-work";
+import { forgetEverythingUnsaved, hasUnsavedWork, keepsTypedText } from "@/lib/unsaved-work";
 import { cn } from "@/lib/utils";
 
 type NavKey =
@@ -107,7 +107,8 @@ function useSignOut() {
     loadPage("/sign-in");
   };
   const signOut = () => {
-    if (hasUnsavedWork()) setAsking("text");
+    // Back leaves a typed message in this tab without a question; this would delete it.
+    if (hasUnsavedWork() || keepsTypedText()) setAsking("text");
     else if (uploads.isBusy()) setAsking("upload");
     else void signOutNow();
   };

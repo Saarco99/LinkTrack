@@ -6,7 +6,9 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useEffectEvent,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -93,8 +95,10 @@ export function ComposeForm({
     setSeenSaved(saved);
     if (typed !== null) {
       const standing = typedStanding(typed, saved);
+      // Put back to the earlier text while its save was on the way: an edit too.
+      const editedSince = typed.sent !== null && !sameText(typed.text, typed.sent);
       // Nothing stored: it was saved, or never differed from the saved message.
-      if (standing === "saved" || stored === null) setTyped(null);
+      if (standing === "saved" || (stored === null && !editedSince)) setTyped(null);
       else if (standing === "unsaved") setTyped({ ...typed, base: saved });
     }
   }
@@ -115,6 +119,10 @@ export function ComposeForm({
     const editedBack = sameText(text, current.sent) && !sameText(text, values);
     setTyped({ ...current, text, sent: editedBack ? null : current.sent });
   };
+  /** A template or a start: another text, no longer the one put back. */
+  const pickText = (text: MessageValues) => setTyped({ ...current, text, putBack: false });
+  // Any other saved message than these is newer than what the artist saw here.
+  const known = JSON.stringify(current.sent === null ? [saved] : [saved, current.sent]);
   /** Which of the two buttons was pressed, so only that one looks busy. */
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
@@ -178,19 +186,48 @@ export function ComposeForm({
     if (changed) keepTyped(campaignId, next);
     setTyped(next);
   };
-  // Another step in the step bar saves the text first, like the button.
-  const guard = (to: OpenStep): LeaveAnswer => {
-    if (!unsaved) return "go";
-    // A second save beside one on its way could be taken for the first one.
-    if (!valid || moved || pending) return "ask";
+  const saveAndOpen = (to: OpenStep) => {
     const data = new FormData();
     data.set("subject", values.subject);
     data.set("body", values.body);
+    data.set("known", known);
     data.set("then", to);
     markSent();
     startTransition(() => formAction(data));
+  };
+  /** The step picked while a save was on its way: it opens once that is done. */
+  const wanted = useRef<OpenStep | null>(null);
+  // Another step in the step bar saves the text first, like the button.
+  const guard = (to: OpenStep): LeaveAnswer => {
+    // A second save beside one on its way could be taken for the first one.
+    if (pending) {
+      // Next and another step open a page of their own when they are done.
+      if (pressed === "stay") wanted.current = to;
+      return "saving";
+    }
+    if (!unsaved) return "go";
+    if (!valid || moved) return "ask";
+    setPressed("next");
+    saveAndOpen(to);
     return "saving";
   };
+  const openWanted = useEffectEvent((to: OpenStep) => {
+    // A save that failed says so on this page.
+    if (state.status === "saved" && valid && !moved) saveAndOpen(to);
+  });
+  useEffect(() => {
+    const to = wanted.current;
+    if (pending || to === null) return;
+    wanted.current = null;
+    openWanted(to);
+  }, [pending]);
+  // A page left with Back is kept, and must not open a step when it is seen again.
+  useEffect(
+    () => () => {
+      wanted.current = null;
+    },
+    [],
+  );
   const discard = () => {
     forgetTyped(campaignId);
     setTyped(null);
@@ -219,6 +256,7 @@ export function ComposeForm({
       className="flex flex-col gap-8"
       noValidate
     >
+      <input type="hidden" name="known" value={known} />
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           {unsaved && (moved || current.putBack) ? (
@@ -241,13 +279,13 @@ export function ComposeForm({
               </Button>
             </div>
           ) : null}
-          <StartFrom values={values} starts={starts} templates={templates} onPick={setValues} />
+          <StartFrom values={values} starts={starts} templates={templates} onPick={pickText} />
           <SavedTemplates
             values={values}
             starts={starts}
             templates={templates}
             canSave={valid}
-            onPick={setValues}
+            onPick={pickText}
           />
           <MessageFields
             values={values}

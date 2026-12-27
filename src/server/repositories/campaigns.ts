@@ -64,6 +64,7 @@ import {
   type StorageRenderResult,
   type ValueField,
 } from "@/server/domain/merge-fields";
+import { isOneOf } from "@/server/domain/message-compose";
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
 import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
 import {
@@ -1326,17 +1327,21 @@ function stillHasContact(executor: Executor): SQL {
 export type TemplateSaveResult =
   | { ok: true; rendered: number; personal: number; unrendered: number; missing: ValueField[] }
   | { ok: false; error: "not_found" }
+  /** Another tab or member saved a message that the artist has not seen. */
+  | { ok: false; error: "changed_elsewhere" }
   | { ok: false; error: "render"; problem: RenderProblem };
 
 /**
  * Saves the shared template and re-renders every draft that still holds the
  * old template's text. Drafts the artist personalised are left alone, and so
- * is everything already approved.
+ * is everything already approved. `known` holds what the artist knows as the
+ * saved message, null for none: any other one is not replaced.
  */
 export async function saveCampaignTemplate(
   workspaceId: string,
   campaignId: string,
   template: CampaignTemplate,
+  known?: readonly (CampaignTemplate | null)[],
 ): Promise<TemplateSaveResult> {
   return db().transaction(async (tx) => {
     const [campaignRow] = await tx
@@ -1350,6 +1355,12 @@ export async function saveCampaignTemplate(
       .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
       .for("update");
     if (!campaignRow) return { ok: false, error: "not_found" };
+    const { subjectTemplate, bodyTemplate } = campaignRow;
+    const stands =
+      subjectTemplate === null ? null : { subject: subjectTemplate, body: bodyTemplate };
+    if (known && !isOneOf(stands, [...known, template])) {
+      return { ok: false, error: "changed_elsewhere" };
+    }
     const context = await renderContext(tx, workspaceId, subjectOf(campaignRow));
 
     // Problems in the template itself are reported before anything is saved.

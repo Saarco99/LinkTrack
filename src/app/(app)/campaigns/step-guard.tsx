@@ -71,6 +71,9 @@ export function StepGuardProvider({ children }: { children: ReactNode }) {
     guard.current = next;
     return () => {
       if (guard.current === next) guard.current = null;
+      // The page is gone, for example because a save on its way opened the
+      // next one: a question about it has nothing left to ask.
+      setOpen(false);
     };
   }, []);
   const mayLeave = useCallback((to: OpenStep, href: string) => {

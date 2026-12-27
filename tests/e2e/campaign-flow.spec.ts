@@ -359,6 +359,105 @@ test("a save that fails keeps the typed message", async ({ page }) => {
   await expect(putBack).toHaveCount(0);
 });
 
+test("signing out asks about a message left with Back", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const steps = page.getByRole("navigation", { name: "Campaign steps" });
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+
+  await page.goto(`/campaigns/${campaignId}/recipients`);
+  await steps.getByRole("link", { name: "Message" }).click();
+  await subject.fill("Typed before going back");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recipients$/);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await steps.getByRole("link", { name: "Message" }).click();
+  await expect(subject).toHaveText("Typed before going back");
+
+  await page.goBack();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await leave.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("a step pressed during a slow save waits for it", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const steps = page.getByRole("navigation", { name: "Campaign steps" });
+  const question = page.getByRole("alertdialog");
+  let release = () => {};
+  const slow = async () => {
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/message", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.fallback();
+    });
+  };
+
+  // Next, then a step: the save opens its own page, and nothing is asked.
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await subject.fill("Saved with Next");
+  await slow();
+  await page.getByRole("button", { name: /^Next: review/ }).click();
+  await steps.getByRole("link", { name: "People" }).click();
+  await expect(question).toHaveCount(0);
+  release();
+  await expect(page).toHaveURL(/\/review/);
+  await expect(question).toHaveCount(0);
+  await page.unroute("**/message");
+
+  // Save, then a step: it opens as soon as the message is saved.
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await expect(subject).toHaveText("Saved with Next");
+  await subject.fill("Saved with Save");
+  await slow();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await steps.getByRole("link", { name: "People" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page).toHaveURL(/\/message$/);
+  release();
+  await expect(page).toHaveURL(/\/recipients/);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await expect(subject).toHaveText("Saved with Save");
+});
+
+test("a message saved in another tab is not replaced without a word", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const message = `/campaigns/${campaignId}/message`;
+  const moved = page.getByText("The saved message changed since you typed this text.");
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const other = await page.context().newPage();
+
+  await page.goto(message);
+  await subject.fill("From the first tab");
+  await other.goto(message);
+  await other.getByRole("textbox", { name: "Subject" }).fill("From the second tab");
+  await other.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(other.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+
+  // The step bar saves first, and finds a message this tab never showed.
+  await page
+    .getByRole("navigation", { name: "Campaign steps" })
+    .getByRole("link", { name: "Review" })
+    .click();
+  await expect(page.getByText("This message was changed in another tab")).toBeVisible();
+  await expect(page).toHaveURL(/\/message$/);
+  await expect(moved).toBeVisible();
+  await expect(subject).toHaveText("From the first tab");
+  await other.reload();
+  await expect(other.getByRole("textbox", { name: "Subject" })).toHaveText("From the second tab");
+
+  // Knowing that, the artist's own press replaces it.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await other.reload();
+  await expect(other.getByRole("textbox", { name: "Subject" })).toHaveText("From the first tab");
+});
+
 async function seedHundred(workspaceId: string): Promise<string> {
   const campaignId = await seedCampaign(workspaceId, []);
   await query(
