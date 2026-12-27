@@ -1,4 +1,5 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
+import { ASSISTED_CHANNELS, type AssistedChannel } from "./assisted-queue";
 import type { MessageState } from "./message-state";
 
 /**
@@ -100,6 +101,8 @@ export interface ApprovalSummary {
   emails: number;
   /** Wait for the artist to send them by hand. */
   byHand: number;
+  /** The channels of those, in the usual order. */
+  byHandChannels: AssistedChannel[];
   /** Drafts that stay behind because they cannot be approved yet. */
   leftOut: number;
   /** Of `total`, how many go to someone who already got this track or release. */
@@ -114,6 +117,9 @@ export function approvalSummary(messages: readonly ReviewMessage[]): ApprovalSum
     total: ready.length,
     emails,
     byHand: ready.length - emails,
+    byHandChannels: ASSISTED_CHANNELS.filter((channel) =>
+      ready.some((message) => message.channel === channel),
+    ),
     leftOut: messages.filter((message) => message.state === "draft" && !inApproveAll(message))
       .length,
     alreadyReceived: ready.filter((message) => message.alreadyReceived).length,

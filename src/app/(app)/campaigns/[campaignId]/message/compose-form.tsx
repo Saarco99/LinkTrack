@@ -28,7 +28,7 @@ import { messageParts, type MessageValues } from "@/server/domain/message-compos
 import { openingText } from "@/server/domain/message-templates";
 import type { PreviewSettings } from "@/server/domain/message-preview";
 import type { PreviewData } from "@/server/services/campaign-preview";
-import { MessageFields, messageIsValid } from "../../message-fields";
+import { MessageFields, messageIsValid, partIsValid } from "../../message-fields";
 import { startTexts } from "../../start-texts";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { useStepGuard, type LeaveAnswer } from "../../step-guard";
@@ -119,15 +119,28 @@ export function ComposeForm({
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
   const recipientCount = preview.recipients.length;
+  // Without an email there is no subject to write, and no inbox to land in.
+  const usesEmail =
+    recipientCount > 0
+      ? preview.recipients.some((recipient) => recipient.channel === "email")
+      : inboxCheckSettings.sender.fromEmail !== "";
   const isRelease = preview.track.isRelease === true;
-  const valid = messageIsValid(values, { soundcloudLink, release: isRelease });
+  const failed = state.status === "error" ? state : null;
+  const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
+  const options = { soundcloudLink, release: isRelease };
+  const valid = messageIsValid(values, options);
+  // It is saved with the message, so one with a problem has to be in sight,
+  // and stays there while it is being fixed.
+  const [showsSubject, setShowsSubject] = useState(usesEmail);
+  if (!showsSubject && (usesEmail || !partIsValid("subject", values.subject, options))) {
+    setShowsSubject(true);
+  }
+  const withSubject = showsSubject || fieldError("subject") !== undefined;
   // The text offered at first is not a change.
   const changed = !sameText(values, opening);
   // Sent and no longer stored: another page showed that it was saved.
   const confirmed = typed !== null && stored === null && sameText(typed.text, typed.sent);
   const unsaved = changed && !confirmed;
-  const failed = state.status === "error" ? state : null;
-  const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
   function applyFix(fix: DeliverabilityFix) {
     setValues((current) => {
       switch (fix) {
@@ -242,6 +255,7 @@ export function ComposeForm({
             errors={{ subject: fieldError("subject"), body: fieldError("body") }}
             soundcloudLink={soundcloudLink}
             isRelease={isRelease}
+            withSubject={withSubject}
           />
         </div>
 
@@ -253,20 +267,23 @@ export function ComposeForm({
             recipientsHref={recipientsHref}
           />
           <CheckLine
-            values={values}
+            // Only what people get counts as a greeting.
+            values={usesEmail ? values : { ...values, subject: "" }}
             trackTitle={preview.track.title}
             nothingToPlay={nothingToPlay}
           />
         </div>
       </div>
 
-      <InboxCheckPanel
-        subject={values.subject}
-        body={values.body}
-        template={values}
-        settings={inboxCheckSettings}
-        onApplyFix={applyFix}
-      />
+      {usesEmail ? (
+        <InboxCheckPanel
+          subject={values.subject}
+          body={values.body}
+          template={values}
+          settings={inboxCheckSettings}
+          onApplyFix={applyFix}
+        />
+      ) : null}
 
       <StepBar
         note={valid ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet") : t("fixFirst")}

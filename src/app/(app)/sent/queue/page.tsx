@@ -1,21 +1,32 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
+import { Button } from "@/components/ui/button";
 import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
 import { requireMember } from "@/server/auth/session";
-import { ASSISTED_CHANNELS, instagramChatOpens } from "@/server/domain/assisted-queue";
+import {
+  ASSISTED_CHANNELS,
+  instagramChatOpens,
+  type AssistedChannel,
+} from "@/server/domain/assisted-queue";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
-import { countAssistedByChannel, listAssistedQueue } from "@/server/repositories/assisted-queue";
+import {
+  countAssistedByChannel,
+  hasSentByHand,
+  listAssistedQueue,
+  type AssistedQueueItem,
+} from "@/server/repositories/assisted-queue";
 import { getCampaign } from "@/server/repositories/campaigns";
 import { getWorkspaceOptOut } from "@/server/repositories/deliverability-settings";
 import { defaultOptOutLine } from "@/server/services/opt-out-line";
+import { clearTakenOffAction } from "./actions";
 import { AssistedQueue, type QueueItemView } from "./assisted-queue";
 
 // The chats open without `noreferrer`, or the browser would not say whether the
@@ -51,12 +62,15 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
   const requested = first(query.campaign);
   const campaignId = requested && z.uuid().safeParse(requested).success ? requested : undefined;
   const channel = ASSISTED_CHANNELS.find((one) => one === first(query.channel)) ?? null;
-  const [items, counts, campaign, optOut] = await Promise.all([
+  const [waiting, counts, campaign, optOut, knowsHow] = await Promise.all([
     listAssistedQueue(workspaceId, { campaignId, channel: channel ?? undefined }),
     countAssistedByChannel(workspaceId, { campaignId }),
     campaignId ? getCampaign(workspaceId, campaignId) : null,
     getWorkspaceOptOut(workspaceId),
+    hasSentByHand(workspaceId),
   ]);
+  const items = waiting.filter((item) => item.notContactable === null);
+  const takenOff = waiting.filter((item) => item.notContactable !== null);
 
   const channels = ASSISTED_CHANNELS.map((one) => ({
     channel: one,
@@ -94,13 +108,12 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
       instagramProfileUrl: throughProfile ? null : item.instagramProfileUrl,
       copied: item.copied,
       outdated: item.outdated,
-      notContactable: item.notContactable,
+      opened: item.opened,
     };
   });
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="max-w-2xl text-muted-foreground">{t("intro")}</p>
       {campaignId ? (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span>{t("forCampaign", { campaign: campaign?.name ?? "" })}</span>
@@ -119,7 +132,57 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
         channels={channels}
         channel={channel}
         campaignId={campaignId ?? null}
+        knowsHow={knowsHow}
       />
+      <TakenOff items={takenOff} campaignId={campaignId ?? null} channel={channel} />
+      {/* The list's bar is fixed to the bottom; this keeps the last lines above it. */}
+      {items.length > 0 ? <div aria-hidden className="h-32 shrink-0 sm:h-20" /> : null}
     </div>
+  );
+}
+
+/** How many names one line says before it counts the rest. */
+const NAMES_SHOWN = 5;
+
+/** Who left the list because they may not be messaged, below it, and why. */
+async function TakenOff({
+  items,
+  campaignId,
+  channel,
+}: {
+  items: readonly AssistedQueueItem[];
+  campaignId: string | null;
+  channel: AssistedChannel | null;
+}) {
+  if (items.length === 0) return null;
+  const [t, format] = await Promise.all([getTranslations("queue"), getFormatter()]);
+  const lines = (["opted_out", "do_not_contact", "contact_gone"] as const).flatMap((reason) => {
+    const own = items.filter((item) => item.notContactable === reason);
+    if (own.length === 0) return [];
+    const names = [...new Set(own.map((item) => item.name || t("erased")))];
+    const shown = names.slice(0, NAMES_SHOWN);
+    const more = names.length - shown.length;
+    if (more > 0) shown.push(t("takenOff.others", { count: more }));
+    return [
+      t(`takenOff.${reason}`, {
+        count: own.length,
+        names: format.list(shown, { type: "conjunction" }),
+      }),
+    ];
+  });
+  return (
+    <form
+      action={clearTakenOffAction.bind(null, campaignId, channel)}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+      <Button type="submit" variant="outline" size="sm">
+        {t("takenOff.clear")}
+      </Button>
+    </form>
   );
 }

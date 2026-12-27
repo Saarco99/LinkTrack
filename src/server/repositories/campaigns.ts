@@ -42,6 +42,7 @@ import type { BounceReason } from "@/server/domain/bounces";
 import { subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
   campaignDisplayStatus,
+  type CampaignDisplayStatus,
   channelStatuses,
   defaultChannel,
   receivedSubjectWarning,
@@ -102,7 +103,7 @@ export type CampaignStatus = (typeof campaignStatus.enumValues)[number];
 export interface CampaignSummary {
   id: string;
   name: string;
-  status: CampaignStatus;
+  status: CampaignDisplayStatus;
   /** The track's title, or the release's. */
   trackTitle: string;
   trackVersion: string | null;
@@ -265,12 +266,12 @@ async function initialStateCounts(workspaceId: string, campaignIds: string[]) {
     .groupBy(campaignRecipient.campaignId, message.state);
 }
 
-/** What the campaign header shows: the status (draft, sending, sent or cancelled) and how far it is. */
+/** What the campaign header shows: the status and how far it is. */
 export async function getCampaignProgress(
   workspaceId: string,
   campaignId: string,
   stored: CampaignStatus,
-): Promise<{ status: CampaignStatus; recipients: number; drafts: number }> {
+): Promise<{ status: CampaignDisplayStatus; recipients: number; drafts: number }> {
   const counts = await initialStateCounts(workspaceId, [campaignId]);
   const states: Partial<Record<MessageState, number>> = Object.fromEntries(
     counts.map((entry) => [entry.state, entry.total]),

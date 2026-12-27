@@ -18,6 +18,8 @@ import {
 } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
+import { ASSISTED_CHANNELS, type AssistedChannel } from "@/server/domain/assisted-queue";
+import { countAssistedByChannel } from "./assisted-queue";
 import {
   campaign,
   campaignRecipient,
@@ -56,6 +58,8 @@ export interface HomeSummary {
   awaitingApproval: number;
   /** Approved SoundCloud, Trackstack, Instagram and WhatsApp messages the artist still has to send by hand. */
   awaitingManual: number;
+  /** The channels they wait on, in the usual order. */
+  awaitingChannels: AssistedChannel[];
   /**
    * The getting-started steps always leave sample data out: a sample track or
    * a sample message does not mean the artist did that step.
@@ -237,7 +241,7 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     real,
     sample,
     readyTracks,
-    awaitingManual,
+    byHand,
     accounts,
     writtenMessages,
     sentMessages,
@@ -254,15 +258,7 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
         trackIsReady,
       ),
     ),
-    // Only assisted channels ever reach this state (ADR-0003 §4).
-    database.$count(
-      message,
-      and(
-        eq(message.workspaceId, workspaceId),
-        eq(message.state, "awaiting_manual"),
-        notSampleMessage(message.campaignRecipientId),
-      ),
-    ),
+    countAssistedByChannel(workspaceId),
     database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
     database.$count(
       message,
@@ -312,7 +308,8 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
   return {
     isSample,
     ...(isSample ? sample : real),
-    awaitingManual,
+    awaitingManual: [...byHand.values()].reduce((sum, count) => sum + count, 0),
+    awaitingChannels: ASSISTED_CHANNELS.filter((channel) => byHand.has(channel)),
     realTracks: real.tracks,
     readyTracks,
     realContacts: real.contacts,

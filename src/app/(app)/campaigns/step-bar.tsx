@@ -9,6 +9,7 @@ export function StepBar({
   children,
   note,
   message,
+  spacer = true,
 }: {
   /** The main button first, then quieter choices. */
   children?: ReactNode;
@@ -16,11 +17,13 @@ export function StepBar({
   note?: ReactNode;
   /** What went wrong or was saved, shown where the artist just pressed. */
   message?: ReactNode;
+  /** Off when the bar is not the last thing on the page, which then keeps its own end clear. */
+  spacer?: boolean;
 }) {
   return (
     <>
       {/* Keeps the end of the page clear of the bar. */}
-      <div aria-hidden className="h-24 shrink-0" />
+      {spacer ? <div aria-hidden className="h-24 shrink-0" /> : null}
       <div
         data-step-bar
         className="fixed start-0 end-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--dock-space))] z-10 border-t border-border bg-background md:start-60 md:bottom-[var(--dock-space)]"

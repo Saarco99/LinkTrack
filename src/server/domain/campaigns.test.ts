@@ -461,14 +461,29 @@ describe("campaignDisplayStatus", () => {
     expect(campaignDisplayStatus("draft", { draft: 3, cancelled: 1 })).toBe("draft");
   });
 
-  it("is sending while any message is on its way or waiting to be sent by hand", () => {
+  it("is sending while LinkTrack has an email on its way", () => {
     expect(campaignDisplayStatus("draft", { sent: 2, queued: 1 })).toBe("active");
-    expect(campaignDisplayStatus("draft", { sent: 1, awaiting_manual: 1 })).toBe("active");
+    expect(campaignDisplayStatus("draft", { queued: 1, awaiting_manual: 5 })).toBe("active");
+  });
+
+  it("waits for the artist while nothing but messages by hand is approved", () => {
+    expect(campaignDisplayStatus("draft", { awaiting_manual: 5 })).toBe("waiting");
+    expect(campaignDisplayStatus("draft", { awaiting_manual: 1, draft: 2 })).toBe("waiting");
+  });
+
+  it("is partly sent while more has to be sent by hand or approved", () => {
+    expect(campaignDisplayStatus("draft", { sent: 1, awaiting_manual: 1 })).toBe("partly");
+    expect(campaignDisplayStatus("draft", { sent: 1, failed: 1, draft: 2 })).toBe("partly");
+  });
+
+  it("does not say partly sent while nothing went out", () => {
+    expect(campaignDisplayStatus("draft", { failed: 1, awaiting_manual: 2 })).toBe("waiting");
+    expect(campaignDisplayStatus("draft", { failed: 1, draft: 2 })).toBe("draft");
   });
 
   it("is sent once every approved message went out or failed", () => {
     expect(campaignDisplayStatus("draft", { sent: 1 })).toBe("completed");
-    expect(campaignDisplayStatus("draft", { sent: 1, failed: 1, draft: 2 })).toBe("completed");
+    expect(campaignDisplayStatus("draft", { sent: 1, failed: 1, cancelled: 2 })).toBe("completed");
   });
 
   it("stays cancelled", () => {

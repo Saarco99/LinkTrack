@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, exists, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
@@ -23,11 +23,13 @@ import {
   type AssistedChannel,
 } from "@/server/domain/assisted-queue";
 import type { MessageKind } from "@/server/db/schema/campaigns";
+import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { notContactableCode } from "@/server/domain/campaign-review";
 import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import {
   checkRecipientContactable,
+  findBlockedAddresses,
   findNotContactable,
   type NotContactableReason,
 } from "@/server/services/suppression";
@@ -64,8 +66,14 @@ export interface AssistedQueueItem {
   copied: boolean;
   /** The track is out by now, and the message may still say that it is not. */
   outdated: boolean;
-  /** Set when the contact must not get it; copying takes it off the list. */
-  notContactable: NotContactableReason | null;
+  /**
+   * Their page was opened since this message was copied, so the artist most
+   * likely sent it and forgot to say so. Never for a follow-up: the first
+   * message leads to the same page.
+   */
+  opened: boolean;
+  /** Set when the contact must not get it; the page leaves these out of the list. */
+  notContactable: TakenOffReason | null;
 }
 
 const recipientOfMessage = and(
@@ -131,10 +139,79 @@ const copied = (executor: Executor, when?: SQL) =>
       ),
   );
 
-/** Every message waiting to be sent by hand, oldest approval first. */
+/** The recipient's page was used after this message was copied. */
+const openedSinceCopy = (executor: Executor) =>
+  and(
+    eq(message.kind, "initial"),
+    exists(
+      executor
+        .select({ one: sql`1` })
+        .from(listenLink)
+        .innerJoin(
+          listenLinkToken,
+          and(
+            eq(listenLinkToken.workspaceId, listenLink.workspaceId),
+            eq(listenLinkToken.listenLinkId, listenLink.id),
+          ),
+        )
+        .where(
+          and(
+            eq(listenLink.workspaceId, message.workspaceId),
+            eq(listenLink.campaignRecipientId, message.campaignRecipientId),
+            eq(listenLinkToken.messageId, message.id),
+            or(isNull(message.approvedAt), gte(listenLinkToken.issuedAt, message.approvedAt)),
+            gte(listenLink.lastActivityAt, listenLinkToken.issuedAt),
+          ),
+        ),
+    ),
+  );
+
+/** Why a waiting message can no longer be sent. A merged contact has another message or entry. */
+export type TakenOffReason = NotContactableReason | "contact_gone";
+
+/**
+ * Why each of these messages must not go out, by message id: the contact was
+ * deleted or merged away, may not be messaged, or the address written on the
+ * message may not.
+ */
+async function whyNot(
+  workspaceId: string,
+  rows: readonly {
+    messageId: string;
+    contactId: string | null;
+    channel: DeliveryChannel;
+    toAddress: string | null;
+  }[],
+): Promise<Map<string, TakenOffReason>> {
+  const [contacts, addresses] = await Promise.all([
+    findNotContactable(
+      workspaceId,
+      rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
+    ),
+    findBlockedAddresses(workspaceId, rows),
+  ]);
+  return new Map(
+    rows.flatMap(({ messageId, contactId }) => {
+      const block = addresses.get(messageId);
+      const reason =
+        (contactId === null ? "contact_gone" : contacts.get(contactId)) ??
+        (block === undefined
+          ? undefined
+          : block === "address_opted_out"
+            ? "opted_out"
+            : "do_not_contact");
+      return reason === undefined ? [] : [[messageId, reason] as const];
+    }),
+  );
+}
+
+/**
+ * Every message waiting to be sent by hand, oldest approval first, also those
+ * to people who may not get one any more (`notContactable`).
+ */
 export async function listAssistedQueue(
   workspaceId: string,
-  filter: { campaignId?: string; channel?: AssistedChannel } = {},
+  filter: { campaignId?: string; channel?: AssistedChannel; contactId?: string } = {},
 ): Promise<AssistedQueueItem[]> {
   const database = db();
   const rows = await database
@@ -155,6 +232,7 @@ export async function listAssistedQueue(
       instagramHandle: contact.instagramHandle,
       whatsappNumber: contact.whatsappNumber,
       copied: copiedSinceApproval(database),
+      opened: sql<boolean>`coalesce(${openedSinceCopy(database)}, false)`,
       approvedAt: message.approvedAt,
       releaseThanks: campaign.releaseThanks,
       releaseId: campaign.releaseId,
@@ -166,13 +244,17 @@ export async function listAssistedQueue(
     .leftJoin(track, trackOfCampaign)
     .leftJoin(release, releaseOfCampaign)
     .leftJoin(contact, contactOfRecipient)
-    .where(waitingIn(workspaceId, filter.campaignId, filter.channel))
+    .where(
+      and(
+        waitingIn(workspaceId, filter.campaignId, filter.channel),
+        filter.contactId === undefined
+          ? undefined
+          : eq(campaignRecipient.contactId, filter.contactId),
+      ),
+    )
     .orderBy(asc(message.queuedAt), asc(message.id))
     .limit(500);
-  const notContactable = await findNotContactable(
-    workspaceId,
-    rows.flatMap((row) => (row.contactId ? [row.contactId] : [])),
-  );
+  const blocked = await whyNot(workspaceId, rows);
   return rows.flatMap(
     ({
       toAddress,
@@ -211,38 +293,80 @@ export async function listAssistedQueue(
             channel === "instagram"
               ? instagramProfileUrl(openedAddress(channel, { current, written: toAddress }))
               : null,
-          notContactable: row.contactId ? (notContactable.get(row.contactId) ?? null) : null,
+          notContactable: blocked.get(row.messageId) ?? null,
         },
       ];
     },
   );
 }
 
-/** How many messages wait to be sent by hand, in the workspace or one campaign. */
-export async function countAssistedQueue(
-  workspaceId: string,
-  filter: { campaignId?: string } = {},
-): Promise<number> {
-  const [row] = await db()
-    .select({ total: count() })
-    .from(message)
-    .innerJoin(campaignRecipient, recipientOfMessage)
-    .where(waitingIn(workspaceId, filter.campaignId));
-  return row?.total ?? 0;
-}
-
-/** The same count for each channel that has any. */
+/**
+ * How many messages wait to be sent by hand on each channel that has any, in
+ * the workspace or one campaign. Those to people who may not get one any more
+ * do not count: the artist cannot send them.
+ */
 export async function countAssistedByChannel(
   workspaceId: string,
   filter: { campaignId?: string } = {},
-): Promise<Map<string, number>> {
+): Promise<Map<AssistedChannel, number>> {
   const rows = await db()
-    .select({ channel: campaignRecipient.channel, total: count() })
+    .select({
+      messageId: message.id,
+      contactId: campaignRecipient.contactId,
+      channel: campaignRecipient.channel,
+      toAddress: message.toAddress,
+    })
     .from(message)
     .innerJoin(campaignRecipient, recipientOfMessage)
-    .where(waitingIn(workspaceId, filter.campaignId))
-    .groupBy(campaignRecipient.channel);
-  return new Map(rows.map((row) => [row.channel, row.total]));
+    .where(waitingIn(workspaceId, filter.campaignId));
+  const blocked = await whyNot(workspaceId, rows);
+  const counts = new Map<AssistedChannel, number>();
+  for (const { messageId, channel } of rows) {
+    if (!isAssistedChannel(channel) || blocked.has(messageId)) continue;
+    counts.set(channel, (counts.get(channel) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * "Clear": cancels the waiting messages to people who may not get one any
+ * more, with the reason, as copying one of them would.
+ */
+export async function clearNotContactable(
+  workspaceId: string,
+  filter: { campaignId?: string; channel?: AssistedChannel } = {},
+  now: Date = new Date(),
+): Promise<number> {
+  const waiting = await listAssistedQueue(workspaceId, filter);
+  let cleared = 0;
+  for (const { messageId, notContactable } of waiting) {
+    if (notContactable === null) continue;
+    await db().transaction(async (tx) => {
+      const locked = await lockWaiting(tx, workspaceId, messageId);
+      if (!locked.ok) return;
+      const recipientId = locked.row.campaignRecipientId;
+      // Checked again under the lock: they may be fine to message by now.
+      if (await suppressIfNotContactable(tx, workspaceId, messageId, recipientId, now)) cleared++;
+    });
+  }
+  return cleared;
+}
+
+/** The artist sent something by hand before, so the page need not explain it at length. */
+export async function hasSentByHand(workspaceId: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ id: message.id })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.state, "sent"),
+        inArray(campaignRecipient.channel, ASSISTED_CHANNELS),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 /** Why a message cannot be copied or marked as sent. Codes only. */

@@ -1,9 +1,12 @@
 "use server";
 
 import { z } from "zod";
+import { ASSISTED_CHANNELS } from "@/server/domain/assisted-queue";
 import { logger } from "@/lib/logger";
 import { requireMember } from "@/server/auth/session";
+import { revalidatePath } from "next/cache";
 import {
+  clearNotContactable,
   markAssistedSent,
   removeFromAssistedQueue,
   takeBackToEdit,
@@ -71,6 +74,23 @@ export async function markSentAndCopyNextAction(
     }
   }
   return { sent, passed, next: null };
+}
+
+/** "Clear": the messages to people who may not get one any more leave the list for good. */
+export async function clearTakenOffAction(
+  campaignId: string | null,
+  channel: string | null,
+): Promise<void> {
+  const { membership } = await requireMember();
+  if (campaignId !== null && !idSchema.safeParse(campaignId).success) return;
+  // Only what the line beside the button names: the campaign and channel shown.
+  const shown = z.enum(ASSISTED_CHANNELS).nullable().safeParse(channel);
+  if (!shown.success) return;
+  await clearNotContactable(membership.workspaceId, {
+    campaignId: campaignId ?? undefined,
+    channel: shown.data ?? undefined,
+  });
+  revalidatePath("/sent/queue");
 }
 
 /** "Remove from list": it will not be sent, for example because the inbox is closed. */

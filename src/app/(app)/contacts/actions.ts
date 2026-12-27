@@ -1,10 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { readForm, type FormState, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { markAssistedSent } from "@/server/repositories/assisted-queue";
 import {
   contactFormFields,
   parseContactInput,
@@ -271,4 +272,12 @@ export async function newCatalogLinkAction(contactId: string): Promise<void> {
   if (!found) return;
   await newCatalogLink(found.workspaceId, found.contactId);
   refresh();
+}
+
+/** "Yes, mark as sent", when the link of a message sent by hand was opened. */
+export async function markOpenedSentAction(contactId: string, messageId: string): Promise<void> {
+  const { user, membership } = await requireMember();
+  if (!z.uuid().safeParse(messageId).success) return;
+  await markAssistedSent(membership.workspaceId, messageId, user.id);
+  revalidatePath(`/contacts/${contactId}`);
 }

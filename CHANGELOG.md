@@ -35,6 +35,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Presets work without a connected email.** You can now make a preset and use it to send by hand on SoundCloud, Trackstack, Instagram and WhatsApp. Once you connect your email, the same preset can send emails too.
 - **The Catalog page says first that it needs a paid plan.** A clear box at the top says so, as on the Look page, with where to see the plans. Before, this was one small grey line.
 - **Off-site backups send each file once.** Every night's copy sent all uploads to Google Cloud again. Now a night sends the database and new uploads only, each encrypted on the server as before, and a file goes from the bucket once no kept copy needs it. Older copies can still be restored. A restore no longer removes old copies from the bucket.
+- **Send by hand fits one screen on a phone.** The button to press now stays at the bottom, so you no longer scroll for every person. The explanation folds away once you know how it works, the texts on a phone no longer talk about keyboard keys, and what you rarely need (copy only, open only, remove) is under More. If your browser stops the new tab, the button to open the chat comes up by itself.
+- **LinkTrack says what it sends and what you send.** Home, Sent and Review name only the ways you really use: “1 WhatsApp message: you send it yourself. LinkTrack gets it ready.” The button for a mix of emails and other messages says “Approve 6 messages” and no longer “send all”. A campaign is now “Waiting for you to send” or “Partly sent” when that is the case. Without emails in a campaign, the subject and the inbox check are gone from its message.
+- **LinkTrack asks about a message you forgot to mark.** When someone opens the link of a message you copied, Send by hand and their contact page ask if you sent it. Only your press marks it.
 
 ### Fixed
 
@@ -59,6 +62,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Empty pages say what to do next.** Tracks, Campaigns, Releases, Lists, Presets and Templates have a button to start with. Sent says that nothing was sent yet, instead of "No messages match these filters" under eight zeros. A catalog without a track that plays leads to adding one, instead of saying that all your tracks are in it. A new list without contacts leads to adding a contact, and Possible duplicates explains itself only when there are any.
 - **Signing up says where you are.** "Check your inbox" has its own title, without "Create your account" above it and "Already have an account?" below. After you confirm your address, the page no longer says "you're in" before you have signed in.
 - **The heat map no longer mixes two versions of a track.** When people first heard another edit, through your SoundCloud or Dropbox link or a file you replaced later, their listening was drawn on the waveform of the file you have now. Visits that heard a clearly longer or shorter version are now left out, and the page says how many. Visits from before this update are left out only when they heard past the end of your file (migration `0061_heat_map_versions`).
+- **Send by hand counts only who you can write to.** Someone who opted out, or whom you marked do not contact, was still counted on Home and shown on the list until you pressed Copy. Now they are left out, and one line below the list says who was taken off and why.
 
 ## [1.5.0] - 2026-12-25
 

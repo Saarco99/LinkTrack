@@ -2,7 +2,7 @@
 
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { HoldButton } from "@/components/hold-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -97,6 +97,8 @@ export function ApproveBar({
   waitingByHand: number;
 }) {
   const t = useTranslations("campaigns.review.approveAll");
+  const tChannels = useTranslations("sent.channels");
+  const format = useFormatter();
   const { ids, saveAll } = useUnsavedEdits();
   const unsaved = ids.size;
   const [open, setOpen] = useState(false);
@@ -108,9 +110,9 @@ export function ApproveBar({
   const [held, setHeld] = useState(false);
   const [pending, startApproving] = useTransition();
   const result = useRef<HTMLParagraphElement>(null);
-  const { total, emails, byHand, leftOut, alreadyReceived } = summary;
-  // Without an email in it, approving sends nothing, and the words say so.
-  const group = emails > 0 ? "sending" : "byHandOnly";
+  const { total, emails, byHand, byHandChannels, leftOut, alreadyReceived } = summary;
+  // No button says "send" while the artist sends one of them: the question says what happens to each.
+  const group = byHand > 0 ? "approving" : "sending";
 
   /** Hides the line about letting go, and keeps its place. */
   const hideLetGo = () => setLetGo((last) => (last === "no" ? "no" : "before"));
@@ -220,7 +222,17 @@ export function ApproveBar({
               {emails > 0 && !sendingWorks ? (
                 <p className="text-destructive">{t("sendingPaused")}</p>
               ) : null}
-              {byHand > 0 ? <p>{t("byHand", { count: byHand })}</p> : null}
+              {byHand > 0 ? (
+                <p>
+                  {t("byHand", {
+                    count: byHand,
+                    channels: format.list(
+                      byHandChannels.map((channel) => tChannels(channel)),
+                      { type: "conjunction" },
+                    ),
+                  })}
+                </p>
+              ) : null}
               {alreadyReceived > 0 ? (
                 <p className="text-signal">{t("alreadyReceived", { count: alreadyReceived })}</p>
               ) : null}
@@ -246,7 +258,7 @@ export function ApproveBar({
                   onHoldStart={hideLetGo}
                   onHold={approve}
                 >
-                  {pending ? t("approving") : t(`${group}.confirm`, { count: total })}
+                  {pending ? t("inProgress") : t(`${group}.confirm`, { count: total })}
                 </HoldButton>
                 {held ? (
                   <span

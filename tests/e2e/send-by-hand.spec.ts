@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test, type Locator } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
@@ -101,6 +101,12 @@ async function stateOf(workspaceId: string, name: string, channel: string): Prom
   }
 }
 
+/** The panel with what an artist rarely needs; one press inside closes it again. */
+async function more(item: Locator, button: string | RegExp): Promise<Locator> {
+  await item.getByRole("button", { name: "More" }).click();
+  return item.getByRole("group", { name: "More" }).getByRole("button", { name: button });
+}
+
 test("an artist sends one contact the track by email and by hand on SoundCloud", async ({
   page,
   context,
@@ -147,7 +153,8 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   const soundcloudCard = await openMessage(page, `${mara} · SoundCloud`);
   await expect(soundcloudCard).toContainText("/l/••••••••");
   await expect(soundcloudCard).not.toContainText("Subject");
-  await approveAll(page, 3);
+  // Two go by email and one by hand, so the button does not promise to send all.
+  await approveAll(page, 3, { byHand: true });
 
   // Email joins the paced queue (the worker does not run here); SoundCloud waits for the artist.
   await expect(
@@ -157,14 +164,14 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   ).toBeVisible();
   const byHand = page.getByRole("region", { name: "Send by hand" });
   await expect(byHand).toContainText(
-    "1 SoundCloud, Trackstack, Instagram or WhatsApp message is approved",
+    "1 SoundCloud message: you send it yourself. LinkTrack gets it ready.",
   );
   expect(await stateOf(workspaceId, mara, "email")).toBe("queued");
   expect(await stateOf(workspaceId, mara, "soundcloud")).toBe("awaiting_manual");
 
   await page.goto("/dashboard");
   await expect(page.getByRole("region", { name: "Send by hand" })).toContainText(
-    "1 message waits for you",
+    "1 SoundCloud message: you send it yourself.",
   );
   await page.getByRole("link", { name: "Open the list" }).click();
   await expect(page).toHaveURL(/\/sent\/queue$/);
@@ -176,6 +183,11 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  // What to press is there without scrolling, for a first visit with the explanation too.
+  await expect(page.getByText(/SoundCloud doesn’t let an app send/)).toBeVisible();
+  for (const name of [/Copy & open SoundCloud/, "Mark as sent", "More"]) {
+    await expect(item.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  }
   await page.screenshot({ path: test.info().outputPath("send-by-hand-phone.png"), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -203,10 +215,12 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   context.on("page", (tab) => opened.push(tab.url()));
   await page.reload();
   await expect(item).toContainText("You copied this before.");
+  await item.getByRole("button", { name: "More" }).click();
   await expect(item.getByRole("link", { name: /Open SoundCloud profile/ })).toHaveAttribute(
     "href",
     maraProfile,
   );
+  await page.keyboard.press("Escape");
   // The reloaded page shows before its keys work: a press that early is
   // lost, so press until one lands. Each copy only gives a fresh link.
   await expect(async () => {
@@ -305,6 +319,7 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   const phonePage = await phone.newPage();
   await phonePage.goto("/sent/queue");
   const phoneItem = phonePage.getByRole("article", { name: kai });
+  await phoneItem.getByRole("button", { name: "More" }).click();
   await expect(phoneItem.getByRole("link", { name: /Open Instagram chat/ })).toHaveAttribute(
     "href",
     chat,
@@ -323,7 +338,12 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   );
   const chatTab = phone.waitForEvent("page");
   await phoneItem.getByRole("button", { name: /Copy & open Instagram/ }).click();
-  await expect(phoneItem).toContainText("Copied, and your Instagram chat with them opened.");
+  // On a phone the text names the button to come back to, not a key.
+  await expect(
+    phoneItem.getByText(`Copied. Your Instagram chat with ${kai} is open.`),
+  ).toBeVisible();
+  await expect(phoneItem.getByText(/press “Mark as sent”/)).toBeVisible();
+  await expect(phoneItem.getByText(/press Enter/)).toBeHidden();
   const chatPage = await chatTab;
   await chatPage.waitForLoadState();
   expect(chatPage.url()).toBe(chat);
@@ -338,6 +358,7 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   await page.goto("/sent/queue");
   await page.setViewportSize({ width: 360, height: 800 });
   const item = page.getByRole("article", { name: kai });
+  await item.getByRole("button", { name: "More" }).click();
   await expect(item.getByRole("link", { name: /Open Instagram chat/ })).toHaveCount(0);
   await expect(item.getByRole("link", { name: /Open Instagram profile/ })).toHaveAttribute(
     "href",
@@ -408,6 +429,7 @@ test("an artist sends a track by hand on WhatsApp, and the chat link never carri
   await page.goto("/sent/queue");
   await page.setViewportSize({ width: 360, height: 800 });
   const item = page.getByRole("article", { name: lena });
+  await item.getByRole("button", { name: "More" }).click();
   await expect(item.getByRole("link", { name: /Open WhatsApp chat/ })).toHaveAttribute(
     "href",
     chat,
@@ -481,10 +503,17 @@ test("an artist without a connected email makes a campaign and sends it by hand"
   await page.screenshot({ path: test.info().outputPath("no-email-picker.png"), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Next: write the message" }).click();
+  // Nobody gets an email, so nothing here is about emails.
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Subject" })).toHaveCount(0);
+  await expect(page.getByText(/Inbox check|Gmail/)).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("no-email-message.png"), fullPage: true });
   await page.getByRole("button", { name: "Next: review the message" }).click();
   await openMessage(page, `${kai} · Instagram`);
   await page.screenshot({ path: test.info().outputPath("no-email-review.png"), fullPage: true });
   await approveAll(page, 1, { byHand: true });
+  // Nothing is on its way by itself: it waits for the artist.
+  await expect(page.getByText("Waiting for you to send", { exact: true }).first()).toBeVisible();
   expect(await stateOf(workspaceId, kai, "instagram")).toBe("awaiting_manual");
   // Home leads to the waiting message, and the checklist has no next step beside it.
   await page.goto("/dashboard");
@@ -725,8 +754,8 @@ test("a message about a track that came out meanwhile is edited, approved and se
   await row.getByRole("link", { name: "Send by hand" }).click();
   const item = page.getByRole("article", { name: lena });
   await expect(item).toContainText("This track is out now.");
-  await item.getByRole("button", { name: "Copy only" }).click();
-  await expect(item.getByRole("button", { name: "Copy only" })).toBeEnabled();
+  await (await more(item, "Copy only")).click();
+  await expect(item).toContainText("The message to send");
 
   // It was copied, so it may be with Lena already.
   await item.getByRole("button", { name: "Edit" }).click();
@@ -747,12 +776,110 @@ test("a message about a track that came out meanwhile is edited, approved and se
     .click();
 
   // Back on the list, ready to copy; the earlier copy does not count as this one.
-  await expect(item.getByRole("button", { name: "Copy only" })).toBeEnabled();
+  await expect(item.getByRole("button", { name: /Copy & open WhatsApp/ })).toBeEnabled();
   await item.getByRole("button", { name: "Mark as sent" }).click();
   await expect(item).toContainText("Copy the message first");
-  await item.getByRole("button", { name: "Copy only" }).click();
+  await (await more(item, "Copy only")).click();
   await expect(item).toContainText("The message to send");
   await item.getByRole("button", { name: "Mark as sent" }).click();
   await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
   expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("sent");
+});
+
+test("the list leaves out who may not be messaged, and asks about a link that was opened", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle } = await seed(workspaceId);
+  const names = ["Ana", "Ben", "Cleo"].map((name) => `${name} Hand ${suffix}`);
+  const [ana = "", ben = "", cleo = ""] = names;
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    for (const [index, name] of names.entries()) {
+      await pool.query(
+        `with person as (
+           insert into contact (workspace_id, name, whatsapp_number)
+           values ($1, $3, $4) returning id
+         ), promo as (
+           insert into campaign (workspace_id, track_id, name, link_expiry_days, status,
+             subject_template, body_template)
+           select $1, id, 'Promo ' || $3, 30, 'active', 'New track',
+             'Hi {{first_name}}: {{listen_link}}'
+           from track where workspace_id = $1 and title = $2 returning id
+         ), place as (
+           insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
+           select $1, promo.id, person.id, 'whatsapp' from promo, person returning id
+         )
+         insert into message (workspace_id, campaign_recipient_id, to_address, body, state,
+           approved_at, queued_at)
+         select $1, id, $4, 'Hi, listen here: {{listen_link}}', 'awaiting_manual',
+           now() - interval '1 day', now() - interval '1 day' + $5 * interval '1 minute'
+         from place`,
+        [workspaceId, trackTitle, name, `+44770090012${index}`, index],
+      );
+    }
+    await pool.query(
+      `update contact set do_not_contact = true where workspace_id = $1 and name = $2`,
+      [workspaceId, ben],
+    );
+
+    // Two can be sent, on Home, on Sent and on the list.
+    for (const path of ["/dashboard", "/sent"]) {
+      await page.goto(path);
+      await expect(page.getByText("2 WhatsApp messages: you send them yourself.")).toBeVisible();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/sent/queue");
+    await expect(page.getByText("2 messages to send")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Messages to send by hand" })).not.toContainText(
+      ben,
+    );
+    const takenOff = page.getByText(
+      `1 message was taken off because you marked them do not contact: ${ben}.`,
+    );
+    await expect(takenOff).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("taken-off.png"), fullPage: true });
+    await page.getByRole("button", { name: "Clear" }).click();
+    await expect(takenOff).toHaveCount(0);
+    expect(await stateOf(workspaceId, ben, "whatsapp")).toBe("cancelled");
+
+    // Ana's was copied, and then her link was opened.
+    const item = page.getByRole("article", { name: ana });
+    await (await more(item, "Copy only")).click();
+    await expect(item).toContainText("The message to send");
+    await pool.query(
+      `update listen_link set first_viewed_at = now(), last_activity_at = now()
+        where workspace_id = $1`,
+      [workspaceId],
+    );
+    await page.reload();
+    // Copied before, so the next one can be opened, and it can be copied again.
+    await expect(item.getByRole("button", { name: "Sent, open the next one" })).toBeVisible();
+    await expect(await more(item, /Copy & open WhatsApp/)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(item.getByRole("group", { name: "More" })).toHaveCount(0);
+    await expect(item.getByRole("button", { name: "More" })).toBeFocused();
+    await expect(
+      item.getByText(`${ana}’s link was opened. Did you send this message?`),
+    ).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("opened-question.png") });
+    expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("awaiting_manual");
+
+    // Her own page asks the same, and one press answers it.
+    const { rows } = await pool.query<{ id: string }>(
+      `select id from contact where workspace_id = $1 and name = $2`,
+      [workspaceId, ana],
+    );
+    await page.goto(`/contacts/${rows[0]?.id}`);
+    await expect(
+      page.getByText(`${ana}’s link was opened. Did you send this message?`),
+    ).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("opened-on-contact.png") });
+    await page.getByRole("button", { name: "Yes, mark as sent" }).click();
+    await expect(page.getByText(/Did you send this message\?/)).toHaveCount(0);
+    expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("sent");
+    expect(await stateOf(workspaceId, cleo, "whatsapp")).toBe("awaiting_manual");
+  } finally {
+    await pool.end();
+  }
 });
