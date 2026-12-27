@@ -26,9 +26,9 @@ const importColumns = [
   ["Time zone", "timezone"],
   ["Genres", "genres"],
   ["Lists", "tags"],
-  ["Tier", "tier"],
+  ["Priority", "tier"],
   ["Preferred channel", "preferredChannel"],
-  ["Demo policy", "labelDemoPolicy"],
+  ["How they take demos", "labelDemoPolicy"],
   ["Notes", "notes"],
   ["Do not contact", "doNotContact"],
 ] as const satisfies readonly (readonly [string, CsvColumnField])[];

@@ -52,9 +52,11 @@ export const csvColumnAliases: Readonly<Record<CsvColumnField, readonly string[]
   timezone: ["timezone", "tz"],
   genres: ["genre", "genres", "style", "styles"],
   tags: ["tag", "tags", "list", "lists"],
+  // "Priority", as the export says it, is read by priorityColumn.
   tier: ["tier"],
   preferredChannel: ["preferredchannel", "channel"],
-  labelDemoPolicy: ["demopolicy", "labeldemopolicy", "submissionpolicy"],
+  // Older exports say "Demo policy".
+  labelDemoPolicy: ["howtheytakedemos", "demopolicy", "labeldemopolicy", "submissionpolicy"],
   notes: ["note", "notes", "comment", "comments"],
   doNotContact: ["donotcontact", "dnc"],
 };
@@ -122,11 +124,28 @@ export type ContactCsvFileError =
 export type ContactCsvPreviewResult =
   { ok: true; preview: ContactCsvPreview } | { ok: false; error: ContactCsvFileError };
 
+/**
+ * The column that holds contact priorities under the name "Priority". Address
+ * books have a column with that name too, often "Normal" in every row, so it
+ * counts only when every filled cell is an A, B or C. Otherwise it is ignored
+ * like any unknown column, instead of failing every row.
+ */
+function priorityColumn(headers: string[], records: readonly { cells: string[] }[]): number | null {
+  const keys = headers.map((header) => headerKey(normalizeSingleLineText(header)));
+  const index = keys.indexOf("priority");
+  if (index === -1 || keys.includes("tier") || keys.lastIndexOf("priority") !== index) return null;
+  const isPriority = ({ cells }: { cells: string[] }) => /^\s*[abc]?\s*$/i.test(cells[index] ?? "");
+  return records.every(isPriority) ? index : null;
+}
+
 function mapColumns(
   headers: string[],
+  records: readonly { cells: string[] }[],
 ): { ok: true; columns: CsvColumn[] } | { ok: false; error: ContactCsvFileError } {
-  const columns = headers.map((raw): CsvColumn => {
+  const priority = priorityColumn(headers, records);
+  const columns = headers.map((raw, index): CsvColumn => {
     const header = normalizeSingleLineText(raw);
+    if (index === priority) return { header, field: "tier" };
     return { header, field: fieldByHeaderKey.get(headerKey(header)) ?? null };
   });
 
@@ -227,7 +246,7 @@ export function previewContactCsv(
 
   const [header, ...records] = parsed.records;
   if (header === undefined) return { ok: false, error: { code: "empty_file" } };
-  const mapped = mapColumns(header.cells);
+  const mapped = mapColumns(header.cells, records);
   if (!mapped.ok) return mapped;
   const { columns } = mapped;
 

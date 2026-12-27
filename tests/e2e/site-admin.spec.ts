@@ -71,7 +71,7 @@ test("an admin suspends an artist, who is signed out and cannot come back", asyn
   await artistContext.close();
 
   await page.getByRole("link", { name: "Log", exact: true }).click();
-  await expect(page.getByText("Spam reports from labels")).toBeVisible();
+  await expect(page.getByText("Spam reports from labels", { exact: true })).toBeVisible();
 });
 
 test("the health page says whether backups leave the server", async ({ page }) => {

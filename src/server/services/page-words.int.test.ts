@@ -88,7 +88,7 @@ async function filesOf(workspaceId: string): Promise<string[]> {
   }
 }
 
-describe("saving on the Look page", () => {
+describe("saving the Listening page settings", () => {
   it("saves nothing at all on Basic, not a font, a picture or a word", async () => {
     const workspaceId = await createWorkspace();
     for (const input of [

@@ -226,7 +226,7 @@ test("an artist downloads the filtered contacts and imports the file again", asy
   const [header, row, ...rest] = csv.split("\r\n");
   expect(header).toBe(
     '"Name","Nickname","Role","Email","SoundCloud","Trackstack","Instagram","WhatsApp","Country",' +
-      '"Time zone","Genres","Lists","Tier","Preferred channel","Demo policy","Notes",' +
+      '"Time zone","Genres","Lists","Priority","Preferred channel","How they take demos","Notes",' +
       '"Do not contact","Opted out"',
   );
   expect(row).toBe(
@@ -338,10 +338,10 @@ test("an artist finds warm contacts and cleans up duplicates", async ({ page }) 
   // Error state: merging needs a choice and a confirmation.
   await kite.getByRole("button", { name: "Merge" }).click();
   await expect(kite.getByText("Pick the contact to keep.")).toBeVisible();
-  await kite.getByLabel("Keep Kite Runner", { exact: true }).check();
+  await kite.getByLabel("Keep Kite Runner (kite@example.com)", { exact: true }).check();
   await kite.getByRole("button", { name: "Merge" }).click();
   await expect(kite.getByText("Tick the box to confirm.")).toBeVisible();
-  await kite.getByLabel("Keep Kite Runner", { exact: true }).check();
+  await kite.getByLabel("Keep Kite Runner (kite@example.com)", { exact: true }).check();
   await kite.getByLabel("Merge them into one contact").check();
   await kite.getByRole("button", { name: "Merge" }).click();
 

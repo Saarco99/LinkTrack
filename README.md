@@ -96,6 +96,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 <table>
   <tr>
     <td align="center" valign="top"><img src="docs/screenshots/review-phone.png" alt="Reviewing a message with the Inbox check" width="160"><br><sub><strong>Review</strong></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/by-hand-phone.png" alt="Sending a WhatsApp message by hand, with the message ready to copy" width="160"><br><sub><strong>Send by hand</strong></sub></td>
     <td align="center" valign="top"><img src="docs/screenshots/listening-phone.png" alt="A recipient's private listening page" width="160"><br><sub><strong>Listening page</strong></sub></td>
     <td align="center" valign="top"><img src="docs/screenshots/sent-phone.png" alt="Sent messages and who listened" width="160"><br><sub><strong>Sent</strong></sub></td>
     <td align="center" valign="top"><img src="docs/screenshots/home-desktop.png" alt="Home dashboard on a desktop" width="320"><br><sub><strong>Home</strong></sub></td>

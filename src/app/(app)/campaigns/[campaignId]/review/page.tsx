@@ -777,6 +777,7 @@ async function MessageBody({
       recipient.notContactable === null ? (
         <FollowUpScheduleForm
           action={saveFollowUpScheduleAction.bind(null, recipient.messageId)}
+          name={name}
           sentAt={recipient.sentAt}
           scheduledAt={recipient.followUpAt}
           timeZone={timeZone}

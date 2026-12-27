@@ -10,6 +10,6 @@ export function disclosure(page: Page, heading: string): Locator {
 /** Opens the row unless it is open already, and returns it. */
 export async function openDisclosure(page: Page, heading: string): Promise<Locator> {
   const row = disclosure(page, heading);
-  if ((await row.getAttribute("open")) === null) await row.locator("summary").click();
+  if ((await row.getAttribute("open")) === null) await row.locator(":scope > summary").click();
   return row;
 }

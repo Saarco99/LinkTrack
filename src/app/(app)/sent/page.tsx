@@ -594,10 +594,7 @@ async function FailureReason({ code }: { code: string | null }) {
   return tReview("failure.generic", { reason: tResults(safeCode) });
 }
 
-function visibleState(state: MessageState): MessageState | "waiting_for_you" | "waiting_to_send" {
-  if (state === "draft" || state === "awaiting_manual") {
-    return "waiting_for_you";
-  }
+function visibleState(state: MessageState): MessageState | "waiting_to_send" {
   if (state === "approved" || state === "queued") return "waiting_to_send";
   return state;
 }

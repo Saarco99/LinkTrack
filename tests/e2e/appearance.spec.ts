@@ -88,7 +88,7 @@ test("a theme is kept for the account, shown before any script, and saved withou
     await choose(noScript, "Daylight");
     await noScript.getByRole("checkbox", { name: "Pixel font for titles and buttons" }).check();
     await noScript.getByRole("button", { name: "Save" }).click();
-    await expect(noScript.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible();
+    await expect(noScript.getByRole("heading", { level: 1, name: "App theme" })).toBeVisible();
     expect(await shownTheme(noScript)).toEqual({
       theme: "daylight",
       background: background("daylight"),

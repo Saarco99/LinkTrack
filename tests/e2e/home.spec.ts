@@ -37,7 +37,9 @@ test("the first-track guide has one next step and hides after the first sent mes
   await expect(guide.getByText("First: Upload a track")).toHaveCount(2);
   // Nothing was counted yet, so there are no dates or squares to pick.
   await expect(page.getByRole("list", { name: "Your numbers" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Start from today|Edit squares/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Start from today|Choose numbers/ })).toHaveCount(
+    0,
+  );
 
   // A track without audio keeps the first step open, and leads to the audio.
   await query(`insert into track (workspace_id, title) values ($1, 'Silent Tide')`, [workspaceId]);
@@ -84,17 +86,17 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
   await seedSentDashboard(workspaceId);
   await moveActivityBack(workspaceId, 20);
   await page.reload();
-  const listened = square(page, "listened");
+  const listened = square(page, "played it");
   const showing = page.getByLabel("Showing");
   await expect(listened).toContainText("1");
   await expect(listened).toContainText("All time");
-  await expect(square(page, "waiting for approval")).toContainText("Now");
+  await expect(square(page, "your approval")).toContainText("Now");
 
   await showing.selectOption("Last 7 days");
   await expect(listened).toContainText("0");
   await expect(listened).toContainText("Last 7 days");
   // What there is now has no dates.
-  await expect(square(page, "waiting for approval")).toContainText("Now");
+  await expect(square(page, "your approval")).toContainText("Now");
   await showing.selectOption("Last 30 days");
   await expect(listened).toContainText("1");
   await page.reload();
@@ -125,22 +127,22 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
   await expect(listened).toContainText("1");
 
   // Another square; one that already shows changes places instead.
-  await page.getByRole("button", { name: "Edit squares" }).click();
-  await page.getByLabel("Square 1").selectOption("Downloads");
-  await page.getByRole("button", { name: "Save squares" }).click();
+  await page.getByRole("button", { name: "Choose numbers" }).click();
+  await page.getByLabel("Box 1").selectOption("Downloads");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(square(page, "downloaded")).toContainText("1");
-  await page.getByLabel("Square 2").focus();
-  await page.getByLabel("Square 1").selectOption("Listened");
-  await expect(page.getByLabel("Square 2")).toHaveValue("downloaded");
-  await page.getByRole("button", { name: "Save squares" }).click();
+  await page.getByLabel("Box 2").focus();
+  await page.getByLabel("Box 1").selectOption("Played");
+  await expect(page.getByLabel("Box 2")).toHaveValue("downloaded");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   const squares = page.getByRole("list", { name: "Your numbers" }).getByRole("listitem");
   await expect(squares).toHaveCount(4);
-  await expect(squares.nth(0)).toContainText("listened");
+  await expect(squares.nth(0)).toContainText("played it");
   await expect(squares.nth(1)).toContainText("downloaded");
-  await page.getByRole("button", { name: "Edit squares" }).click();
+  await page.getByRole("button", { name: "Choose numbers" }).click();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -183,26 +185,26 @@ test("a save that fails says so, and the controls always match the squares", asy
   await page.unroute(isSave);
 
   // Arrow keys can pass other options on the way: only the last one counts.
-  await page.getByRole("button", { name: "Edit squares" }).click();
-  const firstSquare = page.getByLabel("Square 1");
+  await page.getByRole("button", { name: "Choose numbers" }).click();
+  const firstSquare = page.getByLabel("Box 1");
   await firstSquare.focus();
-  for (const option of ["Opened", "Listened", "Feedback"]) await firstSquare.selectOption(option);
-  await expect(page.getByLabel("Square 2")).toHaveValue("played");
-  await page.getByRole("button", { name: "Save squares" }).click();
+  for (const option of ["Opened", "Played", "Feedback"]) await firstSquare.selectOption(option);
+  await expect(page.getByLabel("Box 2")).toHaveValue("played");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(square(page, "feedback")).toBeVisible();
 
   // Another tab changes a square; opening the editor here shows the new one after a refresh.
   await page.getByRole("button", { name: "Close" }).click();
   const other = await page.context().newPage();
   await other.goto("/dashboard");
-  await other.getByRole("button", { name: "Edit squares" }).click();
-  await other.getByLabel("Square 4").selectOption("Tracks");
-  await other.getByRole("button", { name: "Save squares" }).click();
+  await other.getByRole("button", { name: "Choose numbers" }).click();
+  await other.getByLabel("Box 4").selectOption("Tracks");
+  await other.getByRole("button", { name: "Save", exact: true }).click();
   // The seeded artist has one track.
   await expect(square(other, "track")).toBeVisible();
   await other.close();
   await showing.selectOption("This year");
   await expect(square(page, "track")).toBeVisible();
-  await page.getByRole("button", { name: "Edit squares" }).click();
-  await expect(page.getByLabel("Square 4")).toHaveValue("tracks");
+  await page.getByRole("button", { name: "Choose numbers" }).click();
+  await expect(page.getByLabel("Box 4")).toHaveValue("tracks");
 });

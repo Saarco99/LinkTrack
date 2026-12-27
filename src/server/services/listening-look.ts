@@ -132,7 +132,7 @@ export type SaveLookResult =
       error: "plan_needed" | "logo_invalid" | "backdrop_invalid" | "not_found";
     };
 
-/** What one save of the Look page carries. Left out: the style or the words stay as they are. */
+/** What one save of the Listening page settings carries. Left out: the style or the words stay as they are. */
 export type LookSave = LookInput & { style?: StyleInput; words?: PageWords };
 
 /**

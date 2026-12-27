@@ -148,7 +148,7 @@ test("an artist on Pro gives their pages a look, recipients see it, and it goes 
   await expect(recipient.page.getByRole("heading", { level: 1 })).toContainText("Night Drive");
   expect(await backgroundOf(recipient.page)).toMatch(LINKTRACK_BACKGROUND);
 
-  await page.getByRole("link", { name: "Look", exact: true }).click();
+  await page.getByRole("link", { name: "Listening page", exact: true }).click();
   const preview = page.getByRole("group", { name: /Preview of your listening page/ });
   await expect(preview).toContainText("Nova Lights");
   await page.getByRole("button", { name: "Ice" }).click();

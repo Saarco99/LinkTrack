@@ -77,13 +77,6 @@ export function DeliverabilitySettingsForm({
 
       <form ref={form} action={saveAction} className="flex flex-col gap-4">
         <CheckboxField
-          id="listUnsubscribeHeader"
-          label={t("headerLabel")}
-          hint={t("headerHint")}
-          checked={headerEnabled}
-          onChange={(event) => setHeaderEnabled(event.currentTarget.checked)}
-        />
-        <CheckboxField
           id="optOutLineEnabled"
           label={t("footerEnabledLabel")}
           hint={t("footerEnabledHint")}
@@ -98,12 +91,38 @@ export function DeliverabilitySettingsForm({
         <TextareaField
           id="optOutLine"
           label={t("footerLabel")}
-          hint={t("footerHint", { linkField: UNSUBSCRIBE_URL_PLACEHOLDER })}
+          hint={t("footerHint")}
           rows={3}
           value={line}
           onChange={(event) => setLine(event.currentTarget.value)}
           error={lineError}
         />
+        {line.includes(UNSUBSCRIBE_URL_PLACEHOLDER) ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => setLine(`${line.trimEnd()}\n${UNSUBSCRIBE_URL_PLACEHOLDER}`)}
+          >
+            {t("putLinkBack")}
+          </Button>
+        )}
+        {/* Open when it is on, so a setting in use is never out of sight. */}
+        <details open={account.listUnsubscribeHeader} className="text-sm">
+          <summary className="tap-room cursor-pointer font-medium underline-offset-4 hover:underline">
+            {t("advanced")}
+          </summary>
+          <div className="pt-3">
+            <CheckboxField
+              id="listUnsubscribeHeader"
+              label={t("headerLabel")}
+              hint={t("headerHint")}
+              checked={headerEnabled}
+              onChange={(event) => setHeaderEnabled(event.currentTarget.checked)}
+            />
+          </div>
+        </details>
         {formError ? (
           <p role="alert" className="text-sm text-destructive">
             {formError}
@@ -119,18 +138,22 @@ export function DeliverabilitySettingsForm({
         </Button>
       </form>
 
-      <div className="flex flex-col gap-2 border-t border-border pt-4">
-        <h4 className="font-pixel text-sm">{t("domainHeading")}</h4>
-        <p className="text-sm text-muted-foreground">{t("domainDescription")}</p>
-        <form action={checkDnsAction} className="flex flex-col items-start gap-2">
-          <Button type="submit" variant="outline" size="sm" disabled={checkingDns}>
-            {checkingDns ? t("checkingDomain") : t("checkDomain")}
-          </Button>
-          <div role="status" aria-live="polite">
-            <DnsResult state={dns} />
-          </div>
-        </form>
-      </div>
+      <details className="border-t border-border pt-4">
+        <summary className="tap-room cursor-pointer text-sm font-medium underline-offset-4 hover:underline">
+          {t("domainHeading")}
+        </summary>
+        <div className="flex flex-col gap-2 pt-3">
+          <p className="text-sm text-muted-foreground">{t("domainDescription")}</p>
+          <form action={checkDnsAction} className="flex flex-col items-start gap-2">
+            <Button type="submit" variant="outline" size="sm" disabled={checkingDns}>
+              {checkingDns ? t("checkingDomain") : t("checkDomain")}
+            </Button>
+            <div role="status" aria-live="polite">
+              <DnsResult state={dns} />
+            </div>
+          </form>
+        </div>
+      </details>
     </section>
   );
 }

@@ -64,6 +64,36 @@ describe("previewContactCsv", () => {
     });
   });
 
+  it.each([
+    ["the headers of today's export", "Priority", "How they take demos"],
+    ["the headers of older exports", "Tier", "Demo policy"],
+  ])("reads %s", (_, priority, demos) => {
+    const file = csv(`Name,Email,${priority},${demos}\nKai Rivers,kai@example.com,A,\n`);
+    const preview = previewOf(previewContactCsv(file, noExisting));
+    expect(preview.columns.map((column) => column.field)).toEqual([
+      "name",
+      "email",
+      "tier",
+      "labelDemoPolicy",
+    ]);
+    expect(preview.rows[0]).toMatchObject({ status: "new", contact: { tier: "A" } });
+  });
+
+  it.each(["Normal", "High", "1"])("ignores an address book's Priority column (%s)", (value) => {
+    const file = csv(
+      `Name,Email,Priority\nKai Rivers,kai@example.com,${value}\nA,a@example.com,A\n`,
+    );
+    const preview = previewOf(previewContactCsv(file, noExisting));
+    expect(preview.columns[2]).toEqual({ header: "Priority", field: null });
+    expect(preview.counts).toMatchObject({ new: 2, invalid: 0 });
+  });
+
+  it("ignores Priority beside a Tier column", () => {
+    const file = csv("Name,Email,Tier,Priority\nKai Rivers,kai@example.com,B,A\n");
+    const preview = previewOf(previewContactCsv(file, noExisting));
+    expect(preview.rows[0]).toMatchObject({ status: "new", contact: { tier: "B" } });
+  });
+
   it("reads a semicolon-delimited Excel export", () => {
     const file = csv("Name;Email;Notes\nKai Rivers;kai@example.com;Plays 1,5 h sets\n");
     const preview = previewOf(previewContactCsv(file, noExisting));

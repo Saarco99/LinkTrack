@@ -89,6 +89,7 @@ export function CatalogEditor({
 }) {
   const t = useTranslations("catalog.editor");
   const tCatalog = useTranslations("catalog");
+  const tTags = useTranslations("campaigns.tags");
   const [state, formAction, pending] = useActionState(action, idle);
   const [tracks, setTracks] = useState<Row[]>(initial.tracks);
   const [inEmails, setInEmails] = useState(initial.inEmails);
@@ -206,7 +207,7 @@ export function CatalogEditor({
             <span className="flex flex-col gap-1">
               <span>{t("who.inEmails")}</span>
               <span className="text-sm text-muted-foreground">
-                {t("who.inEmailsHint", { field: "{{catalog_link}}" })}
+                {t("who.inEmailsHint", { field: tTags("catalog_link") })}
               </span>
             </span>
           </label>

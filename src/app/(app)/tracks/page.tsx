@@ -180,7 +180,9 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                       >
                         {t("audio.add")}
                       </Link>
-                      <span>{t("linkCount", { count: track.assetCount })}</span>
+                      {track.assetCount > 0 ? (
+                        <span>{t("linkCount", { count: track.assetCount })}</span>
+                      ) : null}
                     </div>
                   )}
                 </div>

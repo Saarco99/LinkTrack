@@ -301,7 +301,7 @@
           "Open Create a free account.",
           "Enter your name, your email address and a password of at least 12 characters, then press Create account.",
           "If LinkTrack emails you a link, press it to confirm your address.",
-          "For extra safety, turn on two-factor authentication under Account, then Security."
+          "For extra safety, turn on two-step sign-in under Account, then Security."
         ],
         "alt": "The sign-up page, with boxes for your name, email address and password.",
         "intro": "Your account comes with its own private space for your tracks, contacts and campaigns. Nobody else can see them.",
@@ -309,7 +309,7 @@
           "On the home page, press Create a free account. Enter your name, your email address and a password of at least 12 characters, then press Create account.",
           "If LinkTrack sends you an email to confirm your address, open it and press the link.",
           "If the sign-up page shows Continue with Google, you can use your Google account instead.",
-          "For extra safety, open Account, then Security, and turn on two-factor authentication. You then enter a code from an authenticator app on your phone each time you sign in. Keep the backup codes somewhere safe.",
+          "For extra safety, open Account, then Security, and turn on two-step sign-in. You then enter a code from an authenticator app on your phone each time you sign in. Keep the backup codes somewhere safe.",
           "After you sign in, Home shows a short checklist called Send your first track, with a button for the next step."
         ]
       },
@@ -365,15 +365,15 @@
       "look": {
         "title": "Give your listening pages your own look",
         "do": [
-          "Open Account, then Look.",
+          "Open Account, then Listening page.",
           "Press a ready-made look, or pick a background and your colour.",
           "Press Add a logo.",
           "Press Save my look."
         ],
-        "alt": "The Look page, with ready-made looks and a live preview of a listening page.",
+        "alt": "The Listening page settings, with ready-made looks and a live preview of a listening page.",
         "intro": "Your listening pages can have your colours and your logo. You see a live preview while you choose.",
         "steps": [
-          "Open Account, then Look.",
+          "Open Account, then Listening page.",
           "Press one of the ready-made looks, or choose a background and your colour. If your colour is hard to read on that background, LinkTrack uses a lighter or darker shade of it for text, and tells you.",
           "Press Add a logo. A PNG with a see-through background works best.",
           "Press Save my look. All your listening pages change at once, also the links you already sent.",
@@ -449,7 +449,7 @@
           "Open Contacts and press New contact.",
           "Enter a name and at least one way to reach them.",
           "Press Create contact.",
-          "Many people? Press Import a spreadsheet."
+          "Many people? Press Import contacts (CSV file)."
         ],
         "alt": "The contacts list, with each person’s name, role and how to reach them.",
         "intro": "Contacts are the DJs, producers and labels you send to. Each person needs at least one way to reach them: an email address, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
@@ -458,7 +458,7 @@
           "Paste a SoundCloud profile and press Check: LinkTrack shows their name and picture, so you can see it’s the right person.",
           "For WhatsApp, choose the country code next to the number and type the rest, or paste the full number: the country is filled in for you.",
           "Add more if you like: their role (DJ, producer, label or press), genres, country, time zone, nickname and private notes. The nickname can be used to greet them in your message.",
-          "Many at once: press Import a spreadsheet and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. You see what will be added before anything is saved. Rows with an email or a SoundCloud profile you already have are not added twice.",
+          "Many at once: press Import contacts (CSV file) and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. You see what will be added before anything is saved. Rows with an email or a SoundCloud profile you already have are not added twice.",
           "Press Lists to group people, like “Techno DJs” or “Labels”. A person can be on several lists, and you can pick a whole list when you send.",
           "If two contacts look like the same person, LinkTrack shows them under Possible duplicates so you can merge them.",
           "People who usually open your promos and listen far in get a Warm badge, so you can find them first next time."
@@ -574,7 +574,7 @@
           "To start with, LinkTrack sends one email every 30 to 90 seconds, and at most 50 in 24 hours. You can change both in Account, then Email.",
           "The campaign shows how many emails are sent and how many are waiting. If sending pauses, for example because your email password changed, it tells you why, and sending picks up again once you fix it.",
           "If an email comes back because the address does not exist, LinkTrack marks it and won’t email that address again until you change it on the contact.",
-          "Want to follow up? On a sent message, pick a date for a follow-up draft. LinkTrack waits at least a few days, then writes the draft for you to review and approve. It never sends a follow-up by itself, and drops it if the person already opened your track or replied."
+          "Want to follow up? On a sent message, find Follow up with, and pick a date. LinkTrack waits at least a few days, then writes the draft for you to review and approve. It never sends a follow-up by itself, and drops it if the person already opened your track or replied."
         ]
       },
       "byHand": {
@@ -632,9 +632,9 @@
         "intro": "Every person’s private link records what they did, so you know who really listened. LinkTrack only counts what it can see: when someone presses a SoundCloud link, it shows Went to SoundCloud, but never counts it as a play.",
         "steps": [
           "Home shows your numbers at a glance and the latest activity: who opened their link, played the track, left feedback or replied.",
-          "After your first message went out, pick next to Showing on Home which dates the numbers cover. Press Start from today to count from zero again: nothing is deleted, and All time brings every number back. Press Edit squares to choose what the four squares show.",
+          "After your first message went out, pick next to Showing on Home which dates the numbers cover. Press Start from today to count from zero again: nothing is deleted, and All time brings every number back. Press Choose numbers to pick what the four boxes show.",
           "Sent lists every message with its result: link opened, plays, how much of the track they heard, downloads, feedback and replies. Filter by campaign, track, state or result.",
-          "The squares at the top of Sent count things like People reached, Played, Listened to the end, Will play it and Replied. Press Choose squares to pick the ones you care about and put them in order.",
+          "The numbers at the top of Sent count things like People reached, Played, Listened to the end, Will play it and Replied. Press Choose numbers to pick the ones you care about and put them in order.",
           "Played means they listened for more than 5 seconds. Pressing play and stopping sooner only counts as opening the link.",
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
@@ -661,14 +661,14 @@
         ]
       },
       "support": {
-        "title": "Log who played it and share a report",
+        "title": "Write down who played it and share a report",
         "do": [
           "Open the track and press Where it was played.",
           "Fill in who played it, where and when, and press Add to the list.",
           "Press Share a report, then Make a link.",
           "Press Copy link right away: it is shown only once."
         ],
-        "alt": "A track’s Where it was played list, with the form to log a play.",
+        "alt": "A track’s Where it was played list, with the form to add a play.",
         "intro": "Keep a list of where your track was played, and show a label or the press how it is doing.",
         "steps": [
           "Open the track and press Where it was played. Fill in who played it, where and when, and press Add to the list.",
@@ -748,7 +748,7 @@
         "steps": [
           "There is nothing to turn on. WAV and MP3 files are downloaded in the format you uploaded. A FLAC or AIFF is downloaded as a WAV with the same sound quality. Listeners are told about the mark beside the download button.",
           "The mark sits in a few seconds of the quieter parts of the track, about 2 to 8 seconds in all. Everywhere else, the sound of a WAV download is your master exactly, to the last bit.",
-          "Found your track online? Download that file first. A whole track works best, and half of it sometimes does too. A short clip is often too short to hold the mark.",
+          "Found your track online? Download that file first. A whole track works best, and half of it usually does too. A short clip is often too short to hold the mark.",
           "Press Find the leak in the menu on the left. On a phone, it is on Home. The Tracks page has the button too.",
           "Drop the file there: WAV, MP3, FLAC, AIFF or OGG. The check can take a few minutes, and the file is deleted afterwards.",
           "If there is a match, you see whose copy it was, which track, and when it was first downloaded.",
@@ -771,24 +771,24 @@
           "Every email ends with a short line that has each person’s own opt-out link. You can change its wording, or turn it off, in Account, then Email.",
           "Every listening page has a Do not contact me again link, even when the line in the email is off.",
           "Once someone opts out, LinkTrack won’t send them anything again: not by email, not on SoundCloud, not on Trackstack, not on Instagram and not on WhatsApp.",
-          "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it erases their details, message text and plays for good, and keeps only what an opt-out needs."
+          "You can also mark a contact Do not contact yourself. To remove someone completely, press Delete contact on their page: it deletes their details, message text and plays for good, and keeps only what an opt-out needs."
         ]
       },
       "emailSettings": {
         "title": "Email settings and the inbox",
         "do": [
           "Open Account, then Email.",
-          "See your sending limits under Deliverability.",
+          "See your sending limits under Landing in the inbox.",
           "Change the opt-out line, or switch it off.",
-          "Own domain? Press Check domain records."
+          "Own domain? Open Sending from your own domain and press Check domain records."
         ],
         "alt": "The Email page of a connected account, with the sending limits.",
         "intro": "Account, then Email, has a few more tools that help your promos land in the inbox.",
         "steps": [
-          "Under Deliverability you see your current sending limits.",
+          "Under Landing in the inbox you see your current sending limits.",
           "End messages with an opt-out line is on to start with. You can change the wording (keep the link field in it), or switch the line off.",
-          "Add the one-click unsubscribe header is off to start with, because it can make a personal email look like a newsletter.",
-          "Sending from your own domain, like you@yourname.com? Press Check domain records to see whether its SPF, DKIM and DMARC records are found. Your email or domain provider can set them up for you.",
+          "Under Advanced, Let mail apps show an Unsubscribe button is off to start with, because it can make a personal email look like a newsletter.",
+          "Sending from your own domain, like you@yourname.com? Open that row and press Check domain records to see whether its SPF, DKIM and DMARC records are found. Your email or domain provider can set them up for you.",
           "The next part of this guide explains, in plain words, what decides whether an email lands in the inbox."
         ]
       },
@@ -804,7 +804,7 @@
         "steps": [
           "Open Account, then Plan. You see your plan and how much of your storage is used.",
           "Every account starts on Basic, with 1 GB. Pro has 10 GB and Max has 50 GB.",
-          "Pro and Max also include your own colours and logo on your listening pages, under Account, then Look. If a paid plan ends, your pages go back to the LinkTrack look. Your own look is kept and comes back with the plan.",
+          "Pro and Max also include your own colours and logo on your listening pages, under Account, then Listening page. If a paid plan ends, your pages go back to the LinkTrack look. Your own look is kept and comes back with the plan.",
           "Pro and Max are not on sale yet, so there is nothing to buy.",
           "Your audio files, your profile picture and your logo use storage. SoundCloud and Dropbox links don’t.",
           "If your storage is full, new uploads are refused, but everything you uploaded still plays. To make room, remove the audio from a track you no longer send."
@@ -940,7 +940,7 @@
         "title": "Your contacts stay yours",
         "points": [
           "No shared DJ pool: your contacts are never sold or reused.",
-          "Two-factor authentication keeps your account safe."
+          "Two-step sign-in keeps your account safe."
         ]
       }
     },
@@ -1015,7 +1015,7 @@
     "allHeading": "All plans",
     "yours": "Your plan",
     "renews": "{plan} renews on {date}.",
-    "ends": "{plan} is canceled. It lasts until {date}, then you go back to {basic}. Your tracks stay.",
+    "ends": "{plan} is cancelled. It lasts until {date}, then you go back to {basic}. Your tracks stay.",
     "paymentFailed": "The last payment for {plan} did not go through. Update your card before {date}, or you go back to {basic}. Your tracks stay.",
     "manage": "Manage billing",
     "manageHint": "Change your plan or card, cancel, or get your invoices. This opens our payment company’s page.",
@@ -1075,7 +1075,7 @@
       "forgotPassword": "Forgot password?"
     },
     "twoFactor": {
-      "title": "Two-factor authentication",
+      "title": "Two-step sign-in",
       "totpDescription": "Enter the 6-digit code from your authenticator app.",
       "backupDescription": "Enter one of your backup codes. Each code works once.",
       "codeLabel": "Authentication code",
@@ -1136,7 +1136,7 @@
     },
     "resetPassword": {
       "title": "Choose a new password",
-      "description": "This signs you out on every device. Two-factor sign-in stays on.",
+      "description": "This signs you out on every device. Two-step sign-in stays on.",
       "newPassword": "New password",
       "confirmPassword": "Repeat the new password",
       "mismatch": "The two passwords are not the same.",
@@ -1156,10 +1156,10 @@
     "contacts": "Contacts",
     "leaks": "Find the leak",
     "profile": "Profile",
-    "look": "Look",
+    "look": "Listening page",
     "email": "Email",
     "security": "Security",
-    "appearance": "Appearance",
+    "appearance": "App theme",
     "plan": "Plan",
     "signOut": "Sign out",
     "settings": "Account",
@@ -1195,13 +1195,13 @@
     "stats": {
       "sent": "{count, plural, one {message sent} other {messages sent}}",
       "opened": "{count, plural, one {person opened their link} other {people opened their link}}",
-      "played": "{count, plural, one {person listened} other {people listened}}",
+      "played": "{count, plural, one {person played it} other {people played it}}",
       "feedback": "{count, plural, one {person gave feedback} other {people gave feedback}}",
       "replied": "{count, plural, one {person replied} other {people replied}}",
       "downloaded": "{count, plural, one {person downloaded} other {people downloaded}}",
       "tracks": "{count, plural, one {track} other {tracks}}",
       "contacts": "{count, plural, one {contact} other {contacts}}",
-      "awaiting": "{count, plural, one {message waiting for approval} other {messages waiting for approval}}"
+      "awaiting": "{count, plural, one {message needs your approval} other {messages need your approval}}"
     },
     "squares": {
       "heading": "Your numbers",
@@ -1223,21 +1223,21 @@
       "from": "From",
       "to": "To (empty means until now)",
       "showDates": "Show these dates",
-      "edit": "Edit squares",
+      "edit": "Choose numbers",
       "close": "Close",
-      "save": "Save squares",
-      "editIntro": "Pick what each square shows. Tracks, Contacts and Waiting for approval always show the number right now. Only your view changes.",
-      "square": "Square {number, number}",
+      "save": "Save",
+      "editIntro": "Pick what each box shows. Tracks, Contacts and Needs your approval always show the number right now. Only your view changes.",
+      "square": "Box {number, number}",
       "names": {
         "sent": "Sent",
         "opened": "Opened",
-        "played": "Listened",
+        "played": "Played",
         "feedback": "Feedback",
         "replied": "Replies",
         "downloaded": "Downloads",
         "tracks": "Tracks",
         "contacts": "Contacts",
-        "awaiting": "Waiting for approval"
+        "awaiting": "Needs your approval"
       },
       "reset": "Back to default",
       "notices": {
@@ -1278,7 +1278,7 @@
     "activity": {
       "heading": "Latest activity",
       "viewAll": "View Sent",
-      "unknownContact": "A contact",
+      "unknownContact": "Deleted contact",
       "playedTrack": "played {track}",
       "types": {
         "opened": "opened their private link",
@@ -1304,21 +1304,20 @@
   },
   "sent": {
     "title": "Sent",
-    "unknownContact": "Contact removed",
+    "unknownContact": "Deleted contact",
     "notSent": "Not sent",
     "empty": "No messages match these filters.",
     "nothingYet": "Nothing sent yet. The messages of your campaigns show here, with who listened.",
     "start": "Start a campaign",
     "states": {
-      "draft": "Waiting for you",
-      "approved": "Waiting for you",
+      "draft": "Needs your approval",
+      "approved": "Waiting to send",
       "queued": "Waiting to send",
       "sending": "Sending",
       "sent": "Sent",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "awaiting_manual": "Waiting for you",
-      "waiting_for_you": "Waiting for you",
+      "awaiting_manual": "Send by hand",
       "waiting_to_send": "Waiting to send"
     },
     "channels": {
@@ -1330,21 +1329,21 @@
     },
     "filters": {
       "label": "Filter messages",
-      "lastCampaign": "Last campaign: {name}",
+      "lastCampaign": "Show only: {name}",
       "lastCampaignOff": "Only this campaign is shown. Press to show every campaign.",
       "toggle": "Filter",
       "active": "{count, plural, one {Filter, # on} other {Filter, # on}}",
       "state": "State",
       "allStates": "All states",
       "stateOptions": {
-        "draft": "Not approved yet",
-        "approved": "Approved, about to queue",
+        "draft": "Needs your approval",
+        "approved": "Approved, not in line yet",
         "queued": "Waiting to send",
         "sending": "Sending",
         "sent": "Sent",
         "failed": "Failed",
         "cancelled": "Cancelled",
-        "awaiting_manual": "Waiting for you to send by hand"
+        "awaiting_manual": "Send by hand"
       },
       "campaign": "Campaign",
       "allCampaigns": "All campaigns",
@@ -1369,12 +1368,12 @@
       "filteredBadge": "Filtered",
       "scopeAll": "Counting all your messages.",
       "scopeFiltered": "Counting only the messages that match these filters.",
-      "empty": "No squares chosen. Open “Choose squares” to add some.",
+      "empty": "No numbers chosen. Open “Choose numbers” to add some.",
       "share": "{percent, number}% of {total, plural, one {# person} other {# people}} reached",
       "nobodyReached": "Nobody reached yet",
       "notAPlay": "Not counted as a play",
       "notFiltered": "All campaigns, filters don’t apply",
-      "listLabel": "Your squares",
+      "listLabel": "Your numbers",
       "labels": {
         "sent": "Messages sent",
         "people": "People reached",
@@ -1394,7 +1393,7 @@
       },
       "hints": {
         "sent": "Messages that went out, follow-ups included.",
-        "people": "People with at least one sent message. The other squares count out of them.",
+        "people": "People with at least one sent message. The other numbers count out of them.",
         "sent7": "Messages that went out in the last 7 days.",
         "sent30": "Messages that went out in the last 30 days.",
         "opened": "Opened their private link, or pressed its SoundCloud link.",
@@ -1410,17 +1409,17 @@
         "emailsLeft": "How many more emails your accounts can send today. Filters don’t change it."
       },
       "editor": {
-        "open": "Choose squares",
-        "intro": "Tick the squares you want and use the arrows to put them in order. Only your view changes.",
-        "listLabel": "Squares to choose from",
+        "open": "Choose numbers",
+        "intro": "Tick the numbers you want and use the arrows to put them in order. Only your view changes.",
+        "listLabel": "Numbers to choose from",
         "moveUp": "Move {name} up",
         "moveDown": "Move {name} down",
         "moved": "{name} is now number {position, number}.",
-        "save": "Save squares",
+        "save": "Save",
         "reset": "Back to default",
-        "resetDone": "Default squares picked. Save to keep them.",
+        "resetDone": "Default numbers picked. Save to keep them.",
         "saved": "Saved.",
-        "error": "Those squares could not be saved. Reload the page and try again."
+        "error": "Your choice could not be saved. Reload the page and try again."
       }
     },
     "outcomes": {
@@ -1461,7 +1460,7 @@
     "forCampaign": "Showing only {campaign}.",
     "showAll": "Show everything waiting",
     "backToCampaign": "Back to the campaign",
-    "erased": "Erased contact",
+    "erased": "Deleted contact",
     "empty": "Nothing to send by hand right now.",
     "allDone": "All done. Nothing left to send by hand.",
     "channelDone": "{channel} is done. {count, plural, one {# message is} other {# messages are}} waiting on other channels.",
@@ -1557,7 +1556,7 @@
       "not_waiting": "This message is no longer waiting to be sent.",
       "opted_out": "They asked not to get messages, so this one was taken off the list.",
       "do_not_contact": "This person is marked do not contact, so this one was taken off the list.",
-      "contact_erased": "This contact was erased, so this one was taken off the list.",
+      "contact_erased": "You deleted this contact, so this one was taken off the list.",
       "contact_merged": "This contact was merged with another one in this campaign, so this one was taken off the list.",
       "follow_up_not_needed": "They listened or replied since, so this follow-up isn't needed. It was taken off the list.",
       "link_expired": "Their private link has expired, so this can't be sent. Remove it from the list.",
@@ -1584,12 +1583,12 @@
   "security": {
     "title": "Security",
     "twoFactor": {
-      "heading": "Two-factor authentication",
+      "heading": "Two-step sign-in",
       "description": "Ask for a code from an authenticator app every time you sign in.",
       "statusOn": "On",
       "statusOff": "Off",
       "passwordLabel": "Confirm your password",
-      "start": "Set up two-factor authentication",
+      "start": "Set up two-step sign-in",
       "starting": "Preparing…",
       "scan": "Scan this QR code with your authenticator app, or enter the setup key by hand.",
       "qrAlt": "QR code for your authenticator app",
@@ -1597,12 +1596,12 @@
       "backupCodesHeading": "Backup codes",
       "backupCodesHint": "Store these somewhere safe. Each one signs you in once if you lose your phone.",
       "verifyLabel": "Enter the 6-digit code to finish",
-      "verify": "Turn on two-factor authentication",
+      "verify": "Turn on two-step sign-in",
       "verifying": "Checking…",
-      "enabledMessage": "Two-factor authentication is on.",
-      "disable": "Turn off two-factor authentication",
+      "enabledMessage": "Two-step sign-in is on.",
+      "disable": "Turn off two-step sign-in",
       "disabling": "Turning off…",
-      "disabledMessage": "Two-factor authentication is off."
+      "disabledMessage": "Two-step sign-in is off."
     },
     "unknownPassword": {
       "prompt": "This is your LinkTrack password, not your Google one. Signed up with Google, or don't know it?",
@@ -1612,7 +1611,7 @@
     },
     "createPassword": {
       "heading": "Create a password first",
-      "description": "You signed up with Google, so your account has no password yet. Two-factor authentication needs one: once it is on, you sign in with {email}, this password and a code, not with the Google button.",
+      "description": "You signed up with Google, so your account has no password yet. Two-step sign-in needs one: once it is on, you sign in with {email}, this password and a code, not with the Google button.",
       "submit": "Create password",
       "pending": "Saving…",
       "errors": {
@@ -1638,7 +1637,7 @@
       "invalidUrl": "Enter a full link that starts with https://.",
       "wrongHost": "This link points to a different site than the field's name.",
       "invalidText": "Use plain text and line breaks only.",
-      "missingUnsubscribeLink": "Keep exactly one {{unsubscribe_url}} placeholder so every recipient can opt out.",
+      "missingUnsubscribeLink": "The opt-out link has to be in this line once.",
       "invalidDate": "Enter a valid date.",
       "invalidDuration": "Use minutes and seconds, like 6:30.",
       "highlightAfterEnd": "The highlight must be before the end of the track.",
@@ -1669,7 +1668,7 @@
       "scheduled": "Scheduled",
       "released": "Released"
     },
-    "linkCount": "{count, plural, =0 {None} one {# link} other {# links}}",
+    "linkCount": "{count, plural, one {# link} other {# links}}",
     "backToList": "All tracks",
     "form": {
       "createTitle": "New track",
@@ -1709,7 +1708,7 @@
     "assets": {
       "heading": "Audio links",
       "description": "Private SoundCloud or Dropbox links. They are stored encrypted and only ever shown shortened.",
-      "empty": "No links yet. Add the link recipients will listen to.",
+      "empty": "No links yet. Upload the track above, or add a link here.",
       "kind": {
         "soundcloud_secret": "SoundCloud, secret",
         "soundcloud_public": "SoundCloud, public",
@@ -1751,7 +1750,8 @@
         "soundcloud_not_found": "SoundCloud could not find this track. Check that the link is complete.",
         "soundcloud_unreachable": "SoundCloud did not answer. Try again in a moment.",
         "track_not_found": "This track no longer exists."
-      }
+      },
+      "emptyWithUpload": "No links. You don’t need one: people hear the file you uploaded."
     },
     "send": {
       "heading": "Send this track",
@@ -1830,11 +1830,11 @@
     "releaseUnknown": "Release date not set",
     "support": {
       "heading": "Where it was played",
-      "note": "{count, plural, =0 {Nothing logged yet} one {# play logged} other {# plays logged}}",
+      "note": "{count, plural, =0 {Nothing listed yet} one {# listed} other {# listed}}",
       "noteWaiting": "{count, plural, one {# person said they’ll play it} other {# people said they’ll play it}}",
       "description": "Keep a list of the radio shows, DJ sets, charts and playlists that played this track. It appears on the reports you share.",
       "privacyNote": "On a shared report, a name and its link appear only for contacts who ticked “Credit me in the artist's support list” on their listening page. Other plays show only where and when, and typed names never appear.",
-      "empty": "Nothing logged yet.",
+      "empty": "No radio shows, sets or playlists listed yet.",
       "nameRemoved": "Name removed",
       "kinds": {
         "radio": "Radio show",
@@ -1848,7 +1848,7 @@
       "delete": "Delete",
       "deleteLabel": "Delete the play by {who} on {date}",
       "form": {
-        "addHeading": "Log a play",
+        "addHeading": "Add a play",
         "editHeading": "Edit this play",
         "contact": "Who played it",
         "contactNone": "Not in my contacts: type a name",
@@ -2002,7 +2002,7 @@
     "back": "All tracks",
     "intro": "Found your unreleased track online? Drop the file here to see whose copy it was. Every WAV or MP3 downloaded from a listening page carries an inaudible mark that is unique to one person’s link.",
     "drop": "Choose the leaked file or drop it here",
-    "formats": "WAV, MP3, FLAC, AIFF or OGG, up to 300 MB. At least 30 seconds works best.",
+    "formats": "WAV, MP3, FLAC, AIFF or OGG, up to 300 MB. The whole track works best.",
     "uploading": "Upload progress",
     "progress": "Uploading… {percent}%",
     "checking": "Looking for a mark…",
@@ -2042,7 +2042,7 @@
       "heading": "What a mark can and can’t tell you",
       "downloadsOnly": "It is in downloads from listening pages, not in the stream. Someone who records the stream leaves no mark.",
       "copyNotPerson": "It names the copy, not the person who put it online. Links get forwarded and computers get shared.",
-      "shortClips": "It needs most of the track. A short clip often holds no part of the mark.",
+      "shortClips": "Half a track is usually enough. A short clip rarely is: it often holds no part of the mark.",
       "fileDeleted": "The file you drop here is deleted as soon as the check ends."
     }
   },
@@ -2108,7 +2108,7 @@
     }
   },
   "look": {
-    "title": "Your look",
+    "title": "Listening page",
     "description": "Choose the colours, logo, heading font, background and words for your listening pages. The preview shows what people see when they open your link.",
     "needsPlan": {
       "title": "Changing your look needs {pro} or {max}",
@@ -2251,7 +2251,7 @@
     }
   },
   "appearance": {
-    "title": "Appearance",
+    "title": "App theme",
     "description": "Choose how LinkTrack looks to you, on every device you sign in on. Your listening pages, catalog and shared reports keep your own look: the people you send music to never see this.",
     "theme": {
       "heading": "Theme"
@@ -2316,13 +2316,13 @@
   "contacts": {
     "title": "Contacts",
     "new": "New contact",
-    "importCsv": "Import a spreadsheet",
+    "importCsv": "Import contacts (CSV file)",
     "import": {
       "title": "Import contacts",
       "description": "Upload a CSV file from a spreadsheet or address book. You will see what will be added before anything is saved. Existing contacts are never changed.",
       "rules": "Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. Files can have up to {maxRows, number} rows and 1 MB.",
       "columnsHeading": "Recognised columns",
-      "columnsList": "Name (or First name and Last name), Nickname, Role, Email, SoundCloud, Trackstack, Instagram, WhatsApp, Country, Time zone, Genres, Lists (or Tags), Tier, Preferred channel, Demo policy, Notes, Do not contact. Other columns are ignored.",
+      "columnsList": "Name (or First name and Last name), Nickname, Role, Email, SoundCloud, Trackstack, Instagram, WhatsApp, Country, Time zone, Genres, Lists (or Tags), Priority, Preferred channel, How they take demos, Notes, Do not contact. Other columns are ignored.",
       "file": "CSV file",
       "check": "Check file",
       "checking": "Checking…",
@@ -2360,7 +2360,7 @@
       "fileErrors": {
         "no_file": "Choose a CSV file.",
         "file_too_large": "This file is larger than 1 MB.",
-        "spreadsheet_file": "This is a spreadsheet file. Save it as CSV (UTF-8) and upload that.",
+        "spreadsheet_file": "This is an Excel or Numbers file, and only CSV files can be read. Open it, choose Save as or Export, pick CSV (UTF-8), and upload that file. In Google Sheets: File, Download, Comma-separated values.",
         "invalid_encoding": "This file is not UTF-8 text. In your spreadsheet app, save it as “CSV UTF-8”.",
         "empty_file": "This file is empty.",
         "unterminated_quote": "Row {row} has a quote that is never closed.",
@@ -2370,9 +2370,9 @@
         "duplicate_column": "Two columns fill the same field ({field}). Remove one of them."
       }
     },
-    "empty": "No contacts yet. Add the DJs, producers and labels you send music to: one by one, or many at once from a spreadsheet.",
+    "empty": "No contacts yet. Add the DJs, producers and labels you send music to: one by one, or many at once from a CSV file.",
     "emptyAdd": "Add your first contact",
-    "emptyImport": "Bring them from a spreadsheet",
+    "emptyImport": "Import contacts (CSV file)",
     "emptyFiltered": "No contacts match these filters.",
     "emptyArchived": "No archived contacts.",
     "showArchived": "Show archived contacts",
@@ -2455,11 +2455,11 @@
       "fields": {
         "name": "Name",
         "alias": "Nickname",
-        "aliasHint": "What you call them, or their DJ name. Use {field} in a message to greet them by it.",
+        "aliasHint": "What you call them, or their DJ name. When you write a message, the button “{field}” greets them by it.",
         "role": "Role",
-        "tier": "Tier",
-        "tierHint": "Your own priority grouping.",
-        "tierNone": "No tier",
+        "tier": "Priority",
+        "tierHint": "Your own order: who matters most.",
+        "tierNone": "No priority",
         "email": "Email",
         "soundcloudUrl": "SoundCloud profile",
         "soundcloudUrlHint": "Their profile link, or the name after soundcloud.com/.",
@@ -2478,8 +2478,8 @@
         "genres": "Genres",
         "tags": "Lists",
         "listHint": "Separate with commas.",
-        "labelDemoPolicy": "Demo policy",
-        "labelDemoPolicyHint": "For labels: how they want to receive demos.",
+        "labelDemoPolicy": "How they take demos",
+        "labelDemoPolicyHint": "For labels, for example a form on their site or an address for demos.",
         "notes": "Notes",
         "notesHint": "Private. Recipients never see them.",
         "doNotContact": "Do not contact",
@@ -2521,7 +2521,7 @@
       "invalid_timezone": "Use a time zone name, like Europe/Berlin.",
       "no_channel": "Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
       "channel_address_missing": "Add the address for this channel first.",
-      "missingUnsubscribeLink": "Keep the required unsubscribe link placeholder in this line.",
+      "missingUnsubscribeLink": "The opt-out link has to be in this line once.",
       "too_many_cells": "This row has more cells than the header.",
       "duplicate_email": "Another contact already uses this email address.",
       "duplicate_soundcloud": "Another contact already uses this SoundCloud profile.",
@@ -2531,10 +2531,12 @@
     },
     "erase": {
       "heading": "Delete contact",
-      "description": "This permanently deletes the contact and their personal data: their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once. If they already got messages, one-way codes of its links are kept too, for the same reason.",
+      "description": "This deletes the person and what they sent you. It can’t be undone.",
       "confirm": "Yes, permanently delete {name}",
       "button": "Delete contact",
-      "deleting": "Deleting…"
+      "deleting": "Deleting…",
+      "detailsHeading": "What is deleted and what LinkTrack keeps",
+      "details": "Deleted for good: the contact and their personal data, which means their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once. If they already got messages, one-way codes of its links are kept too, for the same reason."
     },
     "listsButton": "Lists",
     "lists": {
@@ -2704,7 +2706,7 @@
       "lists": "Lists: {lists}",
       "campaigns": "In {count, plural, =0 {no campaigns} one {# campaign} other {# campaigns}}",
       "keepLegend": "Which one do you keep?",
-      "keep": "Keep {name}",
+      "keep": "{detail, select, none {Keep {name}} other {Keep {name} ({detail})}}",
       "pickOne": "Pick the contact to keep.",
       "confirm": "Merge them into one contact",
       "confirmHint": "The other contact's details fill the gaps, campaign history moves over, and an opt-out on either one applies to both. This cannot be undone.",
@@ -2780,7 +2782,7 @@
       "sent": "Sent",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "awaiting_manual": "Waiting for you",
+      "awaiting_manual": "Send by hand",
       "replied": "Replied"
     },
     "stateCount": "{state}: {count, number}",
@@ -2850,7 +2852,7 @@
       "clear": "Clear filters",
       "noMatches": "No contacts match these filters.",
       "noContacts": "You have no contacts yet. Add or import contacts first.",
-      "erased": "Erased contact",
+      "erased": "Deleted contact",
       "remove": "Remove",
       "removeNamed": "Remove {name} ({channel})",
       "selectAll": "Select all that can be added ({count, number})",
@@ -3077,7 +3079,7 @@
       },
       "notice": {
         "title": "This is a new copy. Nothing has been sent.",
-        "copied": "{count, plural, one {# message is waiting for you.} other {# messages are waiting for you.}} Check each one, then approve it when you are ready.",
+        "copied": "{count, plural, one {# message needs your approval.} other {# messages need your approval.}} Check each one first.",
         "pickPeople": "Pick who gets it. Then write or check the message, and approve each one before anything is sent."
       },
       "trackOrRelease": "Track or release",
@@ -3128,7 +3130,7 @@
         "back": "Go back",
         "inProgress": "Approving…"
       },
-      "erased": "Erased contact",
+      "erased": "Deleted contact",
       "sentAt": "Sent {date}",
       "subject": "Subject:",
       "approve": "Approve and send",
@@ -3200,9 +3202,8 @@
       "markReplied": "Mark as replied",
       "markRepliedNamed": "Mark {name} as replied",
       "followUp": {
-        "title": "Follow-up draft",
-        "formLabel": "Follow-up draft date and time",
-        "dateTime": "Create a draft on",
+        "title": "Follow up with {name}",
+        "dateTime": "LinkTrack writes a draft on",
         "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review, at the latest {maxDays} days after sending. It never sends a follow-up automatically.",
         "timeZone": "Times are in {timeZone}.",
         "save": "Save date and time",
@@ -3278,7 +3279,7 @@
           },
           "who": "Who listened to {track}, and where",
           "listener": {
-            "unknown": "Erased contact",
+            "unknown": "Deleted contact",
             "notPlayed": "Not played",
             "heard": "{plays, plural, one {# play} other {# plays}}, heard {percent}%",
             "completed": "{plays, plural, one {# play} other {# plays}}, listened to the end",
@@ -3509,7 +3510,7 @@
       "imapOff": "Replies (IMAP): not set up. You log replies by hand.",
       "sendTestEmail": "Send a test email",
       "sending": "Sending…",
-      "testEmailHint": "Goes to your own address, {address}, with a preview of your campaign footer and header setting.",
+      "testEmailHint": "Goes to your own address, {address}, with your opt-out line and your Unsubscribe button setting, as in a campaign.",
       "testEmailSent": "Test email sent to {address}. Check that inbox, and the spam folder if it is not there.",
       "testEmailFailed": "The test email was not sent. {reason}",
       "testEmailUnknown": "The connection broke after the test email went out, so it may still arrive. Check your inbox before you send another.",
@@ -3542,8 +3543,8 @@
       "footerPreview": "Campaign emails will end with this opt-out line:\n{line}",
       "footerOff": "Campaign emails will have no opt-out line. Turn it back on in Email settings.",
       "privateLinkPlaceholder": "[a private opt-out link for each recipient]",
-      "headerEnabled": "Campaign emails also carry a one-click unsubscribe header for mail apps. This test email does not.",
-      "headerDisabled": "The one-click unsubscribe header is off for campaign emails.",
+      "headerEnabled": "In campaign emails, mail apps can also show an Unsubscribe button. This test email has none.",
+      "headerDisabled": "Mail apps show no Unsubscribe button in your campaign emails.",
       "bodyGmail": "Hi {name},\n\nthis is a test email from LinkTrack. It was sent through your Gmail as {fromName} ({fromEmail}).\n\nThere is nothing else to do. You can delete this message."
     },
     "guided": {
@@ -3557,7 +3558,7 @@
         "icloud": "iCloud Mail",
         "yahoo": "Yahoo Mail"
       },
-      "outlookNotYet": "Outlook and Hotmail addresses can't be connected yet: Microsoft only allows it through “Sign in with Microsoft”, which is coming soon. Use a Gmail, iCloud or Yahoo address for now. Without one, you can still send by hand on SoundCloud, Trackstack, Instagram and WhatsApp.",
+      "outlookNotYet": "Outlook and Hotmail addresses can't be connected yet: Microsoft only allows it through “Sign in with Microsoft”, and LinkTrack does not have that. Use a Gmail, iCloud or Yahoo address for now. Without one, you can still send by hand on SoundCloud, Trackstack, Instagram and WhatsApp.",
       "appPasswordHeading": "Create an app password",
       "appPasswordWhy": "An app password lets LinkTrack send email for you without knowing your real password. You can delete it at any time to disconnect.",
       "steps": {
@@ -3611,22 +3612,22 @@
       "change": "Change email settings"
     },
     "deliverability": {
-      "title": "Deliverability",
+      "title": "Landing in the inbox",
       "description": "A checklist of known signals, not a prediction. Email providers keep their exact placement rules private.",
-      "help": "Inbox placement guide",
+      "help": "How emails land in the inbox",
       "paceSummary": "Current sending limits: up to {cap} emails a day, spaced {min}–{max} seconds apart.",
-      "headerLabel": "Add the one-click unsubscribe header",
+      "headerLabel": "Let mail apps show an Unsubscribe button",
       "headerHint": "Off by default, because you send personal amounts of email. It does not change the opt-out line below.",
       "footerEnabledLabel": "End messages with an opt-out line",
       "footerEnabledHint": "On by default. A short line with each person's own link to stop getting your tracks.",
       "footerOffWarning": "Messages will go out without the line. People can still stop your messages from their listening page, and LinkTrack still blocks anyone who opted out. In many countries promo emails must offer a way to opt out: you are responsible for following the rules where you and they are.",
       "footerLabel": "Opt-out line",
-      "footerHint": "Keep {linkField} in the text. LinkTrack replaces it with the recipient's own opt-out link.",
-      "save": "Save deliverability settings",
+      "footerHint": "Leave the part in curly brackets as it is. LinkTrack puts the person's own opt-out link there.",
+      "save": "Save these settings",
       "saving": "Saving…",
-      "saved": "Deliverability settings saved.",
+      "saved": "Settings saved.",
       "noAccount": "Save an email account before checking these settings.",
-      "domainHeading": "Sender domain records",
+      "domainHeading": "Sending from your own domain",
       "domainDescription": "For custom sender addresses, check public DNS for SPF, DKIM and DMARC. This sends no message text to any service.",
       "checkDomain": "Check domain records",
       "checkingDomain": "Checking…",
@@ -3640,7 +3641,9 @@
         "found": "found",
         "missing": "not found",
         "error": "could not check"
-      }
+      },
+      "advanced": "Advanced",
+      "putLinkBack": "Put the opt-out link back"
     },
     "dailyDigest": {
       "title": "Daily digest",
@@ -3818,8 +3821,8 @@
     "openSettings": "Open Email settings",
     "findings": {
       "unsubscribe_header": {
-        "title": "One-click unsubscribe header is on",
-        "why": "Mail apps may treat this header as a sign of a newsletter. Providers ask for it mainly from bulk senders."
+        "title": "Mail apps can show an Unsubscribe button",
+        "why": "Mail apps may treat this button as a sign of a newsletter. Providers ask for it mainly from bulk senders."
       },
       "footer_wording": {
         "title": "Opt-out wording sounds like a mailing list",
@@ -3911,7 +3914,7 @@
       }
     },
     "fixes": {
-      "turn_off_header": "Turn off this optional header in Email settings. The opt-out line in the message stays as you set it.",
+      "turn_off_header": "In Email settings, under Advanced, turn off “Let mail apps show an Unsubscribe button”. The opt-out line in the message stays as you set it.",
       "soften_footer": "Use softer wording in Email settings, for example \"Rather not get tracks from me? Tell me here:\".",
       "personal_subject": "Try a short subject that addresses the recipient by name.",
       "add_greeting": "Add a greeting with the recipient's name.",
@@ -4139,7 +4142,7 @@
     },
     "feedback": {
       "heading": "Your feedback",
-      "description": "Only the artist sees what you send here. You can change it later.",
+      "description": "Only the artist sees this, unless you tick the credit box below. You can change it later.",
       "rating": "Rating",
       "ratingOption": "{value} out of 5",
       "preferredVersion": "Preferred version",
@@ -4162,7 +4165,8 @@
       },
       "favoriteTrack": "Your favourite track",
       "favoriteTrackHint": "Optional.",
-      "noFavorite": "No favourite"
+      "noFavorite": "No favourite",
+      "descriptionRelease": "Only the artist sees this. You can change it later."
     },
     "notice": {
       "tracking": "This page records listening activity so the artist can see your feedback.",
@@ -4537,7 +4541,7 @@
       },
       "usedOf": "{used} of {limit}",
       "stillPaying": "This artist’s paid plan is still running. Cancel it in Polar, so they are not charged again.",
-      "stopsPaying": "Their paid plan is canceled and will not renew."
+      "stopsPaying": "Their paid plan is cancelled and will not renew."
     },
     "plan": {
       "heading": "Plan",
@@ -4831,12 +4835,12 @@
     "noRatings": "No ratings yet",
     "countsNote": "Counted on the artist's private listening pages, once per person. Plays on other sites are not included.",
     "supportHeading": "Where it was played",
-    "supportEmpty": "Nothing logged yet.",
+    "supportEmpty": "No radio shows, sets or playlists listed yet.",
     "playedBy": "Played by {name}",
     "openLink": "Open link",
     "supportersHeading": "What people said",
     "supportersEmpty": "No one has agreed to be quoted yet.",
-    "privateFeedback": "{count, plural, one {# more person} other {# more people}} gave feedback in private.",
+    "privateFeedback": "{quoted, select, true {{count, plural, one {# more person} other {# more people}}} other {{count, plural, one {# person} other {# people}}}} gave feedback in private.",
     "willPlay": {
       "yes": "Will play it",
       "maybe": "Might play it",
@@ -5134,13 +5138,13 @@
       "who": {
         "heading": "Who gets it",
         "everyone": "Everyone in your contacts",
-        "chosen": "Only some lists or tiers",
+        "chosen": "Only some lists or priorities",
         "lists": "Lists",
         "noLists": "You have no lists yet. Add lists on your contacts first.",
-        "tiers": "Tiers",
-        "tier": "Tier {tier}",
+        "tiers": "Priorities",
+        "tier": "Priority {tier}",
         "inEmails": "Add the catalog link to first messages",
-        "inEmailsHint": "Under the listening link, with the line below. You can also put {field} anywhere in a message yourself.",
+        "inEmailsHint": "Under the listening link, with the line below. You can also put it anywhere in a message yourself, with the button “{field}”.",
         "count": "{count, plural, =0 {Nobody gets it with the saved settings.} one {# person gets it with the saved settings.} other {# people get it with the saved settings.}}",
         "perPerson": "Turn it off for one person, or give it an end date, on their contact page."
       },
@@ -5152,8 +5156,8 @@
         "emailLine": "Line before the link in messages"
       },
       "look": {
-        "heading": "Look",
-        "hint": "The colours, logo, heading font, background and the words on the answer buttons come from Look, the same as on your listening pages.",
+        "heading": "Colours and logo",
+        "hint": "The colours, logo, heading font, background and the words on the answer buttons are the ones you picked under Listening page.",
         "link": "Change the look"
       },
       "preview": {

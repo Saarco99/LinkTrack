@@ -236,7 +236,7 @@ test("the guide has a table of contents whose links jump to each part", async ({
     ["Use a campaign again", "copy"],
     ["Send in their morning", "morning"],
     ["See which parts people heard", "heat-map"],
-    ["Log who played it and share a report", "support"],
+    ["Write down who played it and share a report", "support"],
     ["Find out whose copy leaked", "leaks"],
     ["Inbox placement, in plain words", "inbox-placement"],
   ] as const) {

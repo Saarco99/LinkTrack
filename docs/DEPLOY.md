@@ -676,7 +676,7 @@ Good to know:
 - After you change a price or the site's address, press **Send plans to Polar**
   again. Nobody can buy until you do. Artists who already pay keep their price.
 - Artists change plan, change card and cancel in Polar, through **Manage
-  billing** on their plan page. A canceled plan lasts until its paid time ends.
+  billing** on their plan page. A cancelled plan lasts until its paid time ends.
 - When a card fails, the plan stays for a few more days while Polar tries again.
 - Suspending an account also stops its plan from renewing. If that did not work,
   the account's page in **Admin → Users** says so: cancel it in Polar.

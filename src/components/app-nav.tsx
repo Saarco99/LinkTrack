@@ -336,14 +336,14 @@ export function AppNav({
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex min-h-11 items-center justify-center gap-2 pixel-box border py-2 font-pixel text-xs",
+                      "flex h-full min-h-11 items-center justify-center gap-2 pixel-box border px-2 py-1.5 font-pixel text-xs",
                       "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                       active
                         ? "bg-signal/15 text-signal"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <PixelIcon name={item.icon} />
+                    <PixelIcon name={item.icon} className="shrink-0" />
                     {t(item.key)}
                   </Link>
                 </li>

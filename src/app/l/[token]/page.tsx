@@ -152,7 +152,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
           <ListenSection
             id="feedback-heading"
             title={words.feedbackHeading ?? t("feedback.heading")}
-            description={t("feedback.description")}
+            description={t(release ? "feedback.descriptionRelease" : "feedback.description")}
           >
             <FeedbackForm
               action={submitFeedbackAction.bind(null, token)}

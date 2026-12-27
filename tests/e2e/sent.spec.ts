@@ -20,7 +20,7 @@ test("Sent shows campaign results, filters, failure actions and contact activity
 
   await page.goto("/sent");
   await expect(page.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
-  const squares = page.getByRole("list", { name: "Your squares" });
+  const squares = page.getByRole("list", { name: "Your numbers" });
   await expect(squares.getByRole("listitem").filter({ hasText: "Sent · 7 days" })).toContainText(
     "2",
   );
@@ -139,7 +139,7 @@ test("Sent squares follow the filters and each member chooses and orders them", 
   await page.goto("/sent");
   const filters = page.getByRole("form", { name: "Filter messages" });
   const overview = page.getByRole("region", { name: "Overview" });
-  const squares = page.getByRole("list", { name: "Your squares" });
+  const squares = page.getByRole("list", { name: "Your numbers" });
   const square = (label: string) =>
     squares.getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) });
   const labels = squares.locator(":scope > li > span:first-child");
@@ -167,7 +167,7 @@ test("Sent squares follow the filters and each member chooses and orders them", 
   await expect(square("Played")).toContainText("Nobody reached yet");
 
   await page.goto("/sent");
-  await overview.getByText("Choose squares").click();
+  await overview.getByText("Choose numbers").click();
   await page.getByRole("checkbox", { name: "Went to SoundCloud" }).check();
   await page.getByRole("checkbox", { name: "Downloaded" }).check();
   await page.getByRole("checkbox", { name: "Sent · 30 days" }).uncheck();
@@ -177,7 +177,7 @@ test("Sent squares follow the filters and each member chooses and orders them", 
   for (let step = 0; step < 7; step += 1) await page.keyboard.press("Enter");
   await expect(moveUp).toBeFocused();
   await expect(overview.getByText("Went to SoundCloud is now number 4.")).toBeAttached();
-  await page.getByRole("button", { name: "Save squares" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(overview.getByRole("status")).toHaveText("Saved.");
 
   await page.reload();
@@ -199,7 +199,7 @@ test("Sent squares follow the filters and each member chooses and orders them", 
   await expect(square("Played")).toContainText("1");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await overview.getByText("Choose squares").click();
+  await overview.getByText("Choose numbers").click();
   await expect(page.getByRole("button", { name: "Move Played down" })).toBeVisible();
   expect(
     await page.evaluate(
@@ -207,7 +207,7 @@ test("Sent squares follow the filters and each member chooses and orders them", 
     ),
   ).toBe(true);
   await page.getByRole("button", { name: "Back to default" }).click();
-  await page.getByRole("button", { name: "Save squares" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(overview.getByRole("status")).toHaveText("Saved.");
   await page.reload();
   await expect(labels).toHaveText([
@@ -229,7 +229,7 @@ test("Sent shows the last campaign with one press, and shows every campaign with
   await page.setViewportSize({ width: 390, height: 844 });
   // Nothing went out yet: no shortcut.
   await page.goto("/sent");
-  const shortcut = page.getByRole("link", { name: /^Last campaign:/ });
+  const shortcut = page.getByRole("link", { name: /^Show only:/ });
   await expect(page.getByText("Nothing sent yet.")).toBeVisible();
   await expect(
     page.getByRole("main").getByRole("link", { name: "Start a campaign" }),
@@ -243,7 +243,7 @@ test("Sent shows the last campaign with one press, and shows every campaign with
 
   await seedSentDashboard(workspaceId);
   await page.goto("/sent?result=played");
-  await expect(shortcut).toHaveText("Last campaign: Night Drive promo");
+  await expect(shortcut).toHaveText("Show only: Night Drive promo");
   await shortcut.click();
   await expect(page).toHaveURL(/\/sent\?campaign=[0-9a-f-]{36}&result=played$/);
   await expect(page.getByRole("button", { name: "Filter, 2 on" })).toBeVisible();

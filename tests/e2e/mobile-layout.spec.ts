@@ -266,10 +266,7 @@ test("small links and buttons are 44 px high to a finger", async ({ browser }) =
     await phone.goto("/contacts/duplicates");
     await check(phone.getByRole("link", { name: "All contacts" }), "duplicates, back link");
     await check(phone.getByRole("link", { name: "Mara Example", exact: true }), "duplicate name");
-    await check(
-      phone.getByRole("radio", { name: "Keep Mara Example", exact: true }),
-      "duplicate to keep",
-    );
+    await check(phone.getByRole("radio", { name: /^Keep Mara Example/ }), "duplicate to keep");
     for (const path of ["/contacts/import", "/contacts/lists"]) {
       await phone.goto(path);
       await check(phone.getByRole("link", { name: "All contacts" }), `${path}, back link`);
@@ -301,7 +298,7 @@ test("small links and buttons are 44 px high to a finger", async ({ browser }) =
   }
 });
 
-test("Appearance leaves the screen of a phone to the choices", async ({ page }) => {
+test("App theme leaves the screen of a phone to the choices", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await signInAsNewMember(page);
   await page.goto("/settings/appearance");
@@ -378,7 +375,9 @@ test("Contacts keeps its main button beside the title, and clears filters that m
 
   const title = await page.getByRole("heading", { name: "Contacts", exact: true }).boundingBox();
   const add = await page.getByRole("link", { name: "New contact" }).boundingBox();
-  const spreadsheet = await page.getByRole("link", { name: "Import a spreadsheet" }).boundingBox();
+  const spreadsheet = await page
+    .getByRole("link", { name: "Import contacts (CSV file)" })
+    .boundingBox();
   if (!title || !add || !spreadsheet) throw new Error("the header of Contacts is not visible");
   expect(add.x).toBeGreaterThanOrEqual(title.x + title.width);
   expect(spreadsheet.y).toBeGreaterThanOrEqual(add.y + add.height);

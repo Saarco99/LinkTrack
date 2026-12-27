@@ -18,11 +18,14 @@ const initialState: FollowUpScheduleState = { status: "idle" };
 
 export function FollowUpScheduleForm({
   action,
+  name,
   sentAt,
   scheduledAt,
   timeZone,
 }: {
   action: (state: FollowUpScheduleState, formData: FormData) => Promise<FollowUpScheduleState>;
+  /** Who the follow-up is for. */
+  name: string;
   sentAt: Date;
   scheduledAt: Date | null;
   timeZone: string;
@@ -54,9 +57,12 @@ export function FollowUpScheduleForm({
     <form
       ref={form}
       action={formAction}
-      aria-label={t("formLabel")}
+      aria-label={t("title", { name })}
       className="flex flex-col gap-2 pixel-box border border-signal/50 bg-signal/5 p-3"
     >
+      <p aria-hidden className="font-pixel text-base">
+        {t("title", { name })}
+      </p>
       <label htmlFor={id} className="font-pixel text-sm text-signal">
         {t("dateTime")}
       </label>

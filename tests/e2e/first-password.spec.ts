@@ -26,10 +26,10 @@ test("an artist who signed up with Google creates a password, then turns on two-
   await page.getByRole("button", { name: "Create password" }).click();
 
   await page.getByLabel("Confirm your password").fill("correct horse battery staple");
-  await page.getByRole("button", { name: "Set up two-factor authentication" }).click();
+  await page.getByRole("button", { name: "Set up two-step sign-in" }).click();
   const secret = (await page.getByTestId("totp-setup-key").textContent())?.trim() ?? "";
   const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
   await page.getByLabel("Enter the 6-digit code to finish").fill(totp.generate());
-  await page.getByRole("button", { name: "Turn on two-factor authentication" }).click();
-  await expect(page.getByText("Two-factor authentication is on.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await expect(page.getByText("Two-step sign-in is on.")).toBeVisible();
 });

@@ -92,7 +92,7 @@ describe("GET /api/contacts/export", () => {
     expect(all.rows[0]).toEqual(contactCsvHeaders);
     expect(all.rows.slice(1).map((row) => row[0])).toEqual(["Ada Example", "Zoe Example"]);
     expect(column(all.rows[1], "Lists")).toBe("techno, radio");
-    expect(column(all.rows[1], "Tier")).toBe("A");
+    expect(column(all.rows[1], "Priority")).toBe("A");
     expect(column(all.rows[2], "Do not contact")).toBe("yes");
     expect(await countContactsForExport(workspaceId, { archived: false })).toBe(2);
 
