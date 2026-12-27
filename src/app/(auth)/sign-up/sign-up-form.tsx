@@ -8,6 +8,7 @@ import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 import { sendByHand } from "@/lib/form";
 import { CheckInbox } from "../check-inbox";
 import { isRefusedEmailAction } from "./actions";
@@ -29,11 +30,14 @@ export function SignUpForm() {
       setPending(false);
       return;
     }
-    const { data, error } = await authClient.signUp.email({
+    const account = {
       name: String(form.get("name")),
       email,
       password: String(form.get("password")),
-    });
+      // The new account starts in the artist's own zone (signUpTimeZone).
+      timeZone: deviceTimeZone(),
+    };
+    const { data, error } = await authClient.signUp.email(account);
     if (error) {
       setErrorKey(authErrorKey(error));
       setPending(false);

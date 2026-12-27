@@ -1,0 +1,76 @@
+import { z } from "zod";
+import { normalizeTimezone } from "./contacts/normalize";
+
+/**
+ * `workspace.timezone` starts as this, and it means the artist has not chosen
+ * a zone yet. Someone who does pick UTC is treated the same, which only shows
+ * them the suggestion again.
+ */
+export const UNCHOSEN_TIME_ZONE = "UTC";
+
+/** A real IANA zone in this server's spelling; "EST" and "+02:00" are refused. */
+const timeZoneSchema = z
+  .string({ error: "required" })
+  .max(100, { error: "invalidChoice" })
+  .transform((value, ctx) => {
+    const zone = normalizeTimezone(value);
+    if (zone.ok) return zone.value;
+    ctx.addIssue({ code: "custom", message: "invalidChoice" });
+    return z.NEVER;
+  });
+
+/** The time zone form in Profile. */
+export const timeZoneInputSchema = z.object({ timeZone: timeZoneSchema });
+
+/**
+ * The zone a browser sent along with a sign-up, or undefined when it sent
+ * none or nonsense. An account is never refused over it: it then starts
+ * without a chosen zone.
+ */
+export function timeZoneFromSignUp(sent: unknown): string | undefined {
+  const parsed = timeZoneInputSchema.safeParse(sent);
+  return parsed.success ? parsed.data.timeZone : undefined;
+}
+
+/** The device's zone, when the artist has not chosen one and it says something new. */
+export function suggestedTimeZone(current: string, device: string | null): string | null {
+  if (current !== UNCHOSEN_TIME_ZONE || !device) return null;
+  const zone = timeZoneFromSignUp({ timeZone: device });
+  return zone && zone !== UNCHOSEN_TIME_ZONE ? zone : null;
+}
+
+export interface TimeZoneChoices {
+  /** Zones outside every area: UTC, and a stored one the server no longer lists. */
+  plain: { value: string; label: string }[];
+  /** "Europe" with "Berlin", "Dublin" and so on, as people look for their city. */
+  areas: { label: string; options: { value: string; label: string }[] }[];
+}
+
+/** Every zone in `zones` by area, with `current` always among them. */
+export function timeZoneChoices(zones: readonly string[], current: string): TimeZoneChoices {
+  const areas = new Map<string, { value: string; label: string }[]>();
+  for (const zone of [...zones].sort()) {
+    const [area, ...place] = zone.split("/");
+    if (!area || place.length === 0) continue;
+    const options = areas.get(area) ?? [];
+    // "America/Argentina/Salta" reads "Salta, Argentina".
+    options.push({ value: zone, label: place.reverse().join(", ").replaceAll("_", " ") });
+    areas.set(area, options);
+  }
+  for (const options of areas.values()) {
+    options.sort((a, b) => a.label.localeCompare(b.label, "en"));
+  }
+  const listed = current === UNCHOSEN_TIME_ZONE || zones.includes(current);
+  return {
+    plain: [UNCHOSEN_TIME_ZONE, ...(listed ? [] : [current])].map((zone) => ({
+      value: zone,
+      label: timeZoneLabel(zone),
+    })),
+    areas: [...areas].map(([label, options]) => ({ label, options })),
+  };
+}
+
+/** "America/New_York" as people read it. */
+export function timeZoneLabel(timeZone: string): string {
+  return timeZone.replaceAll("_", " ");
+}

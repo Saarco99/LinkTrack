@@ -360,7 +360,8 @@
           "Open Account, then Profile.",
           "Fill in your artist name, a short bio and a signature. The bio shows on listening pages, and the signature can go at the end of your messages.",
           "Add your links: SoundCloud, Instagram, Spotify, Beatport, Bandcamp and your website. They show on every listening page.",
-          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
+          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best.",
+          "Check Your time zone, pick another one if it is wrong, and press Save time zone. Your release days, follow-ups and daily digest use it."
         ]
       },
       "look": {
@@ -638,7 +639,7 @@
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
           "Each contact’s page starts with your history: the last message, what they opened and what they did last. Press Activity for every step.",
-          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each day."
+          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each morning, around 9:00 in your time zone."
         ]
       },
       "heatMap": {
@@ -1909,7 +1910,7 @@
       "form": {
         "intro": "Pick the day it comes out and add up to 4 links to stores, streaming services or a smart link. Today puts it out at once; a later date waits for that day.",
         "date": "Release date",
-        "dateHint": "In your time zone. The pages switch at the start of this day.",
+        "dateHint": "The pages switch at the start of this day in your time zone. You can change your time zone in Account, then Profile.",
         "linksLegend": "Where to find it",
         "linksHint": "The buttons show in this order. Leave a row empty if you need fewer.",
         "url": "Link {number}",
@@ -2016,6 +2017,14 @@
     },
     "save": "Save profile",
     "saving": "Saving…",
+    "timeZone": {
+      "heading": "Time zone",
+      "label": "Your time zone",
+      "hint": "Your release days, follow-ups, daily digest and the dates on Home use it. A release day you already set moves to the new time zone too.",
+      "suggestion": "You haven’t chosen a time zone yet, so LinkTrack uses UTC. This device is set to {zone}. If that is right, press Save time zone.",
+      "save": "Save time zone",
+      "saving": "Saving…"
+    },
     "picture": {
       "heading": "Profile picture",
       "hint": "Shown in LinkTrack and on your listening pages. A square photo works best.",
@@ -3113,7 +3122,7 @@
           "not_eligible": "This message can no longer receive a follow-up draft.",
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
-          "invalid_time_zone": "Your account's time zone is not valid. Ask the person who runs this site to fix it.",
+          "invalid_time_zone": "Your account's time zone is not valid. Choose it again in Account, then Profile.",
           "too_soon": "Choose a date at least seven days after the original message was sent.",
           "too_late": "Choose a date at most {days} days after the original message was sent."
         }
@@ -3543,7 +3552,7 @@
       "description": "A once-a-day plain-text email with yesterday's listening activity and replies.",
       "enabled": "Daily digest is on.",
       "disabled": "Daily digest is off.",
-      "deliveryNote": "It arrives around 9:00 UTC and covers the previous day in UTC, from midnight to midnight. No activity means you still get a digest with zero totals.",
+      "deliveryNote": "It arrives around 9:00 in the morning in your time zone ({zone}) and covers the day before, from midnight to midnight. You can change your time zone in <profile>Profile</profile>. If you turn the digest on after 9:00, the first one comes within the hour. No activity means you still get a digest with zero totals.",
       "turnOn": "Turn daily digest on",
       "turnOff": "Turn daily digest off",
       "ownerOnly": "Only the owner of this account can turn the daily digest on or off.",
@@ -4209,7 +4218,7 @@
     "intro": "LinkTrack helps artists send unreleased music privately and see who listened. This page explains what this LinkTrack keeps, and why. The person who runs this LinkTrack is responsible for the data on it.",
     "account": {
       "heading": "Your account",
-      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset."
+      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We also keep your time zone, which your browser tells us when you sign up and you can change in your profile, so that dates and times are right for you."
     },
     "google": {
       "heading": "Signing in with Google",

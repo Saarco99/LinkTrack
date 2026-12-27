@@ -67,3 +67,34 @@ test("a bio with text waits until the page is ready, so nothing typed is lost", 
   await page.reload();
   await expect(bio).toHaveValue("Deep house and disco from the coast.");
 });
+
+test.describe("the artist's time zone", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("is suggested from the browser and saved only when the artist presses save", async ({
+    page,
+  }) => {
+    await signInAsNewMember(page, { ownWorkspace: true });
+    await page.goto("/settings/profile");
+    const zone = page.getByLabel("Your time zone");
+    const suggestion = page.getByText("This device is set to America/New York.");
+    await expect(suggestion).toBeVisible();
+    await expect(zone).toHaveValue("America/New_York");
+
+    // Looking at it, and saving the rest of the profile, changes nothing.
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(suggestion).toBeVisible();
+
+    await zone.selectOption({ label: "Berlin" });
+    await page.getByRole("button", { name: "Save time zone" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await expect(zone).toHaveValue("Europe/Berlin");
+    await expect(suggestion).toHaveCount(0);
+
+    await page.reload();
+    await expect(zone).toHaveValue("Europe/Berlin");
+    await expect(suggestion).toHaveCount(0);
+  });
+});
