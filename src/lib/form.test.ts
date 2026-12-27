@@ -39,8 +39,16 @@ describe("FormAction", () => {
     source: readFileSync(path.join(root, file), "utf8"),
   }));
   // The directive may follow comments, in either kind of quotes.
-  const isClient = (source: string) =>
-    /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*(["'])use client\1/.test(source);
+  const isClient = (source: string) => {
+    let rest = source.trimStart();
+    for (;;) {
+      const end = rest.startsWith("//") ? "\n" : rest.startsWith("/*") ? "*/" : null;
+      if (end === null) return /^(["'])use client\1/.test(rest);
+      const at = rest.indexOf(end, 2);
+      if (at === -1) return false;
+      rest = rest.slice(at + end.length).trimStart();
+    }
+  };
   const usesActionState = (source: string) => /\buseActionState\b/.test(source);
 
   it("reads the real source files", () => {
@@ -51,6 +59,7 @@ describe("FormAction", () => {
   it("spots the directive however it is written", () => {
     expect(isClient('"use client";')).toBe(true);
     expect(isClient("// Notes\n/* more */\n'use client';")).toBe(true);
+    expect(isClient("/* never closed 'use client'")).toBe(false);
     expect(isClient('import x from "y";\n"use client";')).toBe(false);
   });
 
