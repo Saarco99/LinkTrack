@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { giveTracksAudio, query } from "./support/campaign-message";
 import { openMessage } from "./support/campaign-review";
+import { showFictionalAddress } from "./support/guide-pictures";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedContacts } from "./support/contacts";
 import { seedListenLink } from "./support/listening";
@@ -133,18 +134,14 @@ const phoneOptions = {
 } as const;
 
 test("capture fictional desktop and phone README screenshots", async ({ browser, page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 640 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signInAsNewMember(page, { ownWorkspace: true });
   await showSampleData(page);
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Latest activity" })).toBeVisible();
   await settleFonts(page);
-  await scrollToTop(
-    page,
-    page.getByRole("main").getByRole("link", { name: /\d+\s*contacts$/ }),
-    32,
-  );
+  await scrollToTop(page, page.getByRole("list", { name: "Your numbers" }), 88);
   await page.screenshot({ path: `${output}/home-desktop.png` });
 
   const phone = await browser.newPage(phoneOptions);
@@ -168,12 +165,14 @@ test("capture fictional desktop and phone README screenshots", async ({ browser,
     await prepareReview(reviewer, trackTitle);
     await reviewer.getByText("Inbox check:").first().scrollIntoViewIfNeeded();
     await settleFonts(reviewer);
+    await showFictionalAddress(reviewer);
     await reviewer.screenshot({ path: `${output}/review-phone.png` });
 
     await seedByHand(workspaceId, trackTitle);
     await reviewer.goto("/sent/queue");
     await expect(reviewer.getByRole("article").first()).toBeVisible();
     await settleFonts(reviewer);
+    await showFictionalAddress(reviewer);
     await reviewer.screenshot({ path: `${output}/by-hand-phone.png` });
   } finally {
     await reviewer.close();

@@ -266,10 +266,7 @@ test("small links and buttons are 44 px high to a finger", async ({ browser }) =
     await phone.goto("/contacts/duplicates");
     await check(phone.getByRole("link", { name: "All contacts" }), "duplicates, back link");
     await check(phone.getByRole("link", { name: "Mara Example", exact: true }), "duplicate name");
-    await check(
-      phone.getByRole("radio", { name: "Keep Mara Example (mara@example.com)", exact: true }),
-      "duplicate to keep",
-    );
+    await check(phone.getByRole("radio", { name: /^Keep Mara Example/ }), "duplicate to keep");
     for (const path of ["/contacts/import", "/contacts/lists"]) {
       await phone.goto(path);
       await check(phone.getByRole("link", { name: "All contacts" }), `${path}, back link`);
