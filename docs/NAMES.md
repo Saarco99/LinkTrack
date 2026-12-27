@@ -7,6 +7,8 @@ One thing has one name: in the menu, on its page, in the guide, in messages and 
 | Use | Not | What it is |
 |---|---|---|
 | Listening page | Look, Your look | The page a recipient opens, and the settings for its colours, logo and words. The address stays `/settings/look` |
+| Page version | Variant, template | A listening page with other words for contacts with a role. Say "page version", not only "version": a track has versions too |
+| Normal page | Default page, standard page | The listening page of everyone who has no page version |
 | App theme | Appearance | The theme and colour of LinkTrack itself. The address stays `/settings/appearance` |
 | Two-step sign-in | Two-factor authentication, 2FA | The code after the password. Apple's own setting keeps Apple's name |
 | Landing in the inbox | Deliverability | The email settings that help a message reach the inbox |
