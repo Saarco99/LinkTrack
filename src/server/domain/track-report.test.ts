@@ -99,6 +99,7 @@ const credit = (overrides: Partial<SupportCredit>): SupportCredit => ({
   contactId: "mara",
   creditName: "DJ Mara",
   comment: null,
+  commentQuestion: null,
   rating: null,
   willPlay: null,
   updatedAt: new Date("2026-12-10T10:00:00Z"),
@@ -184,6 +185,7 @@ describe("publicSupporters", () => {
           contactId: "mara",
           creditName: "DJ Mara",
           comment: "Big tune, playing it Saturday.",
+          commentQuestion: "Where would you play it?",
           rating: 5,
           willPlay: "yes",
           updatedAt: new Date("2026-12-09T00:00:00Z"),
@@ -195,13 +197,20 @@ describe("publicSupporters", () => {
         }),
       ]),
     ).toEqual([
-      { name: "DJ Mara", quote: "Big tune, playing it Saturday.", rating: 5, willPlay: "yes" },
-      { name: "Ines", quote: null, rating: null, willPlay: null },
+      {
+        name: "DJ Mara",
+        quote: "Big tune, playing it Saturday.",
+        question: "Where would you play it?",
+        rating: 5,
+        willPlay: "yes",
+      },
+      { name: "Ines", quote: null, question: null, rating: null, willPlay: null },
     ]);
   });
 
-  it("drops a blank comment", () => {
-    expect(publicSupporters([credit({ comment: "   " })])[0]?.quote).toBeNull();
+  it("drops a blank comment, and its question with it", () => {
+    const blank = credit({ comment: "   ", commentQuestion: "Sign it?" });
+    expect(publicSupporters([blank])[0]).toMatchObject({ quote: null, question: null });
   });
 });
 

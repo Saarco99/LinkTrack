@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { FeedbackWords } from "@/components/tracking/feedback-words";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { buttonVariants } from "@/components/ui/button";
 import { summarizeCampaignReport } from "@/server/domain/campaign-report";
@@ -37,6 +38,7 @@ export async function CampaignReportPanel({
 }) {
   const counts = summarizeCampaignReport(messages);
   if (counts.sent === 0 && counts.bounced === 0) return null;
+  const wrote = messages.filter(({ comment, preferredVersion }) => comment || preferredVersion);
   const [t, heatT] = await Promise.all([
     getTranslations("campaigns.review.report"),
     getTranslations("heatMap"),
@@ -109,6 +111,28 @@ export async function CampaignReportPanel({
         <p className="text-sm text-muted-foreground">
           {t("wentToSoundCloud", { count: counts.wentToSoundCloud })}
         </p>
+      ) : null}
+      {wrote.length > 0 ? (
+        <section aria-labelledby="campaign-words-heading" className="flex flex-col gap-2">
+          <div>
+            <h3 id="campaign-words-heading" className="font-pixel text-lg">
+              {t("words.title")}
+            </h3>
+            <p className="text-sm text-muted-foreground">{t("words.description")}</p>
+          </div>
+          <ul className="flex flex-col divide-y divide-border">
+            {wrote.map((message) => (
+              <li key={message.id} className="py-3">
+                <p className="font-medium wrap-anywhere">{message.recipientName}</p>
+                <FeedbackWords
+                  comment={message.comment}
+                  commentQuestion={message.commentQuestion}
+                  preferredVersion={message.preferredVersion}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {releaseTracks && counts.sent > 0 ? (
         <ReleaseTracksReport

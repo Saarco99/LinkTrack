@@ -15,11 +15,14 @@ import { MAX_PAGE_VERSIONS, type PageVersionInput } from "@/server/domain/page-v
 import type { PageWords } from "@/server/domain/page-words";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
+import { getContactTimeline } from "@/server/repositories/contact-timeline";
+import { getFeedback } from "@/server/repositories/listen-links";
 import { storeListeningWords } from "@/server/repositories/listening-words";
 import { deletePageVersion, listPageVersions } from "@/server/repositories/page-versions";
 import { submitFeedback, submitWillPlay } from "./listening";
 import { savePageVersion } from "./page-versions";
-import { wordsForLink, wordsOfListenToken } from "./page-words";
+import { wordsOfListenToken } from "./page-words";
+import { wordsForLink } from "./shown-words";
 import { buildTrackReport } from "./track-report";
 
 // Fictional data only (CLAUDE.md §9).
@@ -331,5 +334,85 @@ describe("the numbers", () => {
     await add(workspaceId, LABELS);
     expect(await stored()).toEqual(rows);
     expect(await getCampaignReport(workspaceId, campaignId)).toEqual(report);
+  });
+});
+
+describe("the question a comment answered", () => {
+  /** A label whose page asks its own question, and a way to send feedback from that page. */
+  async function labelPage() {
+    const label = await createListenFixture({});
+    await setRole(label.contactId, "label");
+    const id = await add(label.workspaceId, LABELS);
+    const send = (input: Record<string, string>, shownQuestion?: string) =>
+      submitFeedback({
+        token: label.token,
+        feedback: feedbackInputSchema.parse(input),
+        shownQuestion,
+        signedSessionId: null,
+        headers: browserHeaders(),
+      });
+    const ask = (known: PageVersionInput, comment: string) =>
+      savePageVersion(
+        label.workspaceId,
+        { id, known },
+        { ...LABELS, words: { comment } },
+        now,
+        false,
+      );
+    const saved = () => getFeedback(label.workspaceId, label.linkId);
+    return { ...label, send, ask, saved };
+  }
+  const SIGN = "Would you like to sign it?";
+  const REMIX = "Would you remix it?";
+
+  it("is the one on their page, also in their history after the words changed", async () => {
+    const { workspaceId, contactId, send, ask, saved } = await labelPage();
+    expect(await send({ comment: "Yes", preferredVersion: "Dub Mix" }, SIGN)).toMatchObject({
+      ok: true,
+    });
+    expect((await ask(LABELS, REMIX)).ok).toBe(true);
+    expect(
+      (await getContactTimeline(workspaceId, contactId)).find(({ kind }) => kind === "feedback"),
+    ).toMatchObject({ comment: "Yes", commentQuestion: SIGN, preferredVersion: "Dub Mix" });
+
+    // Their page still asks it, so changing the answer or the stars keeps the two together.
+    expect(await send({ comment: "Yes, call me", rating: "5" }, SIGN)).toMatchObject({ ok: true });
+    expect(await saved()).toMatchObject({ comment: "Yes, call me", commentQuestion: SIGN });
+    // Without the comment the question goes too, and the next one answers the new question.
+    expect(await send({ rating: "5" }, SIGN)).toMatchObject({ ok: true });
+    expect(await saved()).toMatchObject({ comment: null, commentQuestion: null });
+    expect(await send({ comment: "Sure" }, REMIX)).toMatchObject({ ok: true });
+    expect(await saved()).toMatchObject({ comment: "Sure", commentQuestion: REMIX });
+  });
+
+  it("is never what the browser says, and nothing is saved when the words changed", async () => {
+    const { send, ask, saved } = await labelPage();
+    const refused = { ok: false, error: "questionChanged" };
+    expect(await send({ comment: "Yes" }, "Can I have your money?")).toEqual(refused);
+    await ask(LABELS, REMIX);
+    expect(await send({ comment: "Yes" }, SIGN)).toEqual(refused);
+    expect(await saved()).toBeNull();
+    // Stars alone answer no comment question.
+    expect(await send({ rating: "4" }, SIGN)).toMatchObject({ ok: true });
+  });
+
+  it("is LinkTrack's own text on a page with no own words, and unknown for older feedback", async () => {
+    const plain = await createListenFixture({});
+    const send = (comment: string) =>
+      submitFeedback({
+        token: plain.token,
+        feedback: feedbackInputSchema.parse({ comment }),
+        shownQuestion: "Comment",
+        signedSessionId: null,
+        headers: browserHeaders(),
+      });
+    const saved = () => getFeedback(plain.workspaceId, plain.linkId);
+    await db()
+      .insert(feedback)
+      .values({ workspaceId: plain.workspaceId, listenLinkId: plain.linkId, comment: "Lovely" });
+    expect(await send("Lovely")).toMatchObject({ ok: true });
+    expect(await saved()).toMatchObject({ comment: "Lovely", commentQuestion: null });
+    expect(await send("Lovely, and loud")).toMatchObject({ ok: true });
+    expect(await saved()).toMatchObject({ commentQuestion: "Comment" });
   });
 });

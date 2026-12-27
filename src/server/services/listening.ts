@@ -74,6 +74,7 @@ import {
   prepareDownload,
   type MarkingDeps,
 } from "./marked-downloads";
+import { wordsForLink } from "./shown-words";
 import { isWorkspaceMember } from "./workspaces";
 
 const log = logger.child({ component: "listening" });
@@ -712,14 +713,24 @@ async function releaseTrackOf(link: OpenListenLink, trackId: unknown): Promise<s
   return (await getLinkTrack(link.workspaceId, link.id, id))?.trackId ?? null;
 }
 
-/** Saves the recipient's feedback; the artist previewing the page cannot. */
+/** LinkTrack's own words above the comment box. */
+const usualCommentQuestion = (): string =>
+  createTranslator({ locale: defaultLocale, messages, namespace: "listen.feedback" })("comment");
+
+/**
+ * Saves the recipient's feedback; the artist previewing the page cannot. The
+ * question a comment answers comes from the words the page has now. When they
+ * changed since it was opened, the person is asked to look again first.
+ */
 export async function submitFeedback(input: {
   token: string;
   feedback: FeedbackInput;
+  /** The question the browser says it showed: only compared, never saved. */
+  shownQuestion?: string | null;
   signedSessionId: string | null;
   headers: Headers;
   now?: Date;
-}): Promise<FeedbackResult> {
+}): Promise<FeedbackResult | { ok: false; error: "questionChanged" }> {
   const now = input.now ?? new Date();
   const link = await openListenLink(input.token, now);
   if (!link || (await outTrackOf(link))) return { ok: false, error: "unavailable" };
@@ -730,12 +741,18 @@ export async function submitFeedback(input: {
     input.signedSessionId === null
       ? null
       : verifyListenSession(input.signedSessionId, link.id, now);
+  const words = await wordsForLink(link, now);
   const saved = await saveFeedback(link.workspaceId, link.id, input.feedback, {
     sessionId: claim?.sessionId ?? null,
     now,
     // A favourite that left the release in the meantime is simply not kept.
     favoriteTrackId: await releaseTrackOf(link, input.feedback.favoriteTrack),
+    question: {
+      current: words.comment ?? usualCommentQuestion(),
+      shown: input.shownQuestion ?? null,
+    },
   });
+  if (saved === "questionChanged") return { ok: false, error: saved };
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }
 

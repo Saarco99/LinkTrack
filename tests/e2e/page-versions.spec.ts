@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_MAIL_DATABASE_URL } from "./config";
+import { openDisclosure } from "./support/disclosure";
 import { seedListenLinkForTrack } from "./support/listening";
 import { signInAsNewMember } from "./support/member";
 import { unreadableText } from "./support/readable";
@@ -188,6 +189,7 @@ test("a DJ and a label in one campaign get different words; both are asked “Wi
   // The label's wish to sign is a comment. Only the play question fills "will play".
   await recipient.page.goto(`/l/${label.token}`);
   await recipient.page.getByLabel("Would you like to sign it?").fill("Yes, let's talk");
+  await recipient.page.getByLabel("Which version would you release?").fill("Dub Mix");
   await recipient.page.getByRole("button", { name: "Send feedback" }).click();
   await expect(recipient.page.getByText("Thank you. Your feedback was saved.")).toBeVisible();
   expect(
@@ -195,6 +197,54 @@ test("a DJ and a label in one campaign get different words; both are asked “Wi
       label.linkId,
     ]),
   ).toEqual([{ will_play: null, comment: "Yes, let's talk" }]);
+
+  // The artist reads the answer with its question, also after asking something else.
+  await query(
+    `update page_version set words = words || '{"comment": "Any changes?"}'
+     where workspace_id = $1 and roles = '{label}'`,
+    [workspaceId],
+  );
+  const [person] = await query<{ id: string }>(
+    `select r.contact_id as id from listen_link l
+       join campaign_recipient r on r.id = l.campaign_recipient_id
+     where l.id = $1`,
+    [label.linkId],
+  );
+  const contactPage = await page.context().newPage();
+  await contactPage.setViewportSize(PHONE);
+  await contactPage.goto(`/contacts/${person?.id}`);
+  await openDisclosure(contactPage, "Activity");
+  const answered = contactPage.getByRole("listitem").filter({ hasText: "Yes, let's talk" });
+  await expect(answered).toContainText("Would you like to sign it?");
+  await expect(answered).toContainText("Preferred version: Dub Mix");
+  await shot(contactPage, "contact-history-phone");
+  await contactPage.close();
+  // Their own page keeps the answer under the question it was given to.
+  await recipient.page.reload();
+  await expect(recipient.page.getByLabel("Would you like to sign it?")).toHaveValue(
+    "Yes, let's talk",
+  );
+
+  // Words changed while someone writes: nothing is sent, and nothing typed is lost.
+  await recipient.page.goto(`/l/${dj.token}`);
+  await recipient.page.getByLabel("Where would you play it?").fill("At sunrise");
+  await query(
+    `update page_version set words = words || '{"comment": "Which set is it for?"}'
+     where workspace_id = $1 and roles = '{dj}'`,
+    [workspaceId],
+  );
+  await recipient.page.getByRole("button", { name: "Send feedback" }).click();
+  await expect(recipient.page.getByText(/The question above your comment changed/)).toBeVisible();
+  await expect(recipient.page.getByLabel("Which set is it for?")).toHaveValue("At sunrise");
+  const djAnswer = () =>
+    query(`select comment, comment_question from feedback where listen_link_id = $1`, [dj.linkId]);
+  expect(await djAnswer()).toEqual([]);
+  await shot(recipient.page, "question-changed-phone");
+  await recipient.page.getByRole("button", { name: "Send feedback" }).click();
+  await expect(recipient.page.getByText("Thank you. Your feedback was saved.")).toBeVisible();
+  expect(await djAnswer()).toEqual([
+    { comment: "At sunrise", comment_question: "Which set is it for?" },
+  ]);
 
   // The plan ends: the same links show LinkTrack's own page, and the versions are kept.
   await query(

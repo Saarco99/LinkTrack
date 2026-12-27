@@ -279,7 +279,13 @@ describe("eraseContact", () => {
       .where(eq(message.id, tree.messageId));
     await database
       .update(feedback)
-      .set({ comment: "Will play it", creditName: "Avery", publicCredit: true })
+      .set({
+        preferredVersion: "Dub Mix",
+        comment: "Will play it",
+        commentQuestion: "Where would you play it?",
+        creditName: "Avery",
+        publicCredit: true,
+      })
       .where(eq(feedback.listenLinkId, tree.linkId));
     await database.update(listenLink).set({ plays: 3 }).where(eq(listenLink.id, tree.linkId));
 
@@ -322,14 +328,25 @@ describe("eraseContact", () => {
     expect(
       await database
         .select({
+          preferredVersion: feedback.preferredVersion,
           comment: feedback.comment,
+          commentQuestion: feedback.commentQuestion,
           creditName: feedback.creditName,
           publicCredit: feedback.publicCredit,
           rating: feedback.rating,
         })
         .from(feedback)
         .where(eq(feedback.listenLinkId, tree.linkId)),
-    ).toEqual([{ comment: null, creditName: null, publicCredit: false, rating: 5 }]);
+    ).toEqual([
+      {
+        preferredVersion: null,
+        comment: null,
+        commentQuestion: null,
+        creditName: null,
+        publicCredit: false,
+        rating: 5,
+      },
+    ]);
     expect(await database.$count(listenSession, eq(listenSession.listenLinkId, tree.linkId))).toBe(
       0,
     );

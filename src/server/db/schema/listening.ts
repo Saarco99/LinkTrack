@@ -411,6 +411,11 @@ export const feedback = pgTable(
     favoriteTrackId: uuid(),
     preferredVersion: text(),
     comment: text(),
+    /**
+     * The question above the comment box when the comment was sent, usual text
+     * included. Null without a comment, and for feedback from before 2026-12-27.
+     */
+    commentQuestion: text(),
     /** Consent to appear on the artist's public support list. */
     publicCredit: boolean().notNull().default(false),
     creditName: text(),

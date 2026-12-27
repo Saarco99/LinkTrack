@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { findMember } from "@/server/auth/session";
 import { writeCsv } from "@/server/domain/csv";
+import { questionToShow } from "@/server/domain/listening/feedback";
 import { reportTrackName } from "@/server/domain/release-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 
@@ -23,11 +24,12 @@ export async function GET(
   const report = await getCampaignReport(member.membership.workspaceId, parsed.data);
   if (!report) return answer(404);
 
-  const [t, tStates, tChannels, tBounces] = await Promise.all([
+  const [t, tStates, tChannels, tBounces, tForm] = await Promise.all([
     getTranslations("campaigns.review.report.csv"),
     getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
     getTranslations("bounces.short"),
+    getTranslations("listen.feedback"),
   ]);
   // A release adds columns for each track, so there is still one row per message.
   const releaseTracks = report.releaseTracks ?? [];
@@ -49,6 +51,9 @@ export async function GET(
     t("wentToSoundCloud"),
     t("bounced"),
     t("downloads"),
+    t("preferredVersion"),
+    t("commentQuestion"),
+    t("comment"),
     ...releaseTracks.flatMap((track) => {
       const name = { track: reportTrackName(track) };
       return [
@@ -80,6 +85,9 @@ export async function GET(
     message.wentToSoundCloud ? t("yes") : t("no"),
     message.bounceReason ? tBounces(message.bounceReason) : "",
     String(message.downloads),
+    message.preferredVersion ?? "",
+    questionToShow(message.commentQuestion, tForm("comment")) ?? "",
+    message.comment ?? "",
     ...releaseTracks.flatMap((track) => {
       const heard = message.tracks.get(track.id);
       return [

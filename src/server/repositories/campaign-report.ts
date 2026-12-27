@@ -41,6 +41,10 @@ export interface CampaignReportMessage {
   gaveFeedback: boolean;
   feedbackRating: number | null;
   feedbackWillPlay: WillPlay | null;
+  preferredVersion: string | null;
+  comment: string | null;
+  /** The question the comment answered; null when it is not known. */
+  commentQuestion: string | null;
   /** What they did on each track of a release, for the tracks they touched. */
   tracks: ReadonlyMap<string, TrackListening>;
   favoriteTrackId: string | null;
@@ -192,6 +196,9 @@ export async function getCampaignReport(
       feedbackId: feedback.id,
       feedbackRating: feedback.rating,
       feedbackWillPlay: feedback.willPlay,
+      preferredVersion: feedback.preferredVersion,
+      comment: feedback.comment,
+      commentQuestion: feedback.commentQuestion,
       favoriteTrackId: feedback.favoriteTrackId,
       replied: hasReply,
       bounceReason: message.bounceReason,
@@ -266,6 +273,9 @@ export async function getCampaignReport(
       gaveFeedback: row.feedbackId !== null,
       feedbackRating: row.feedbackRating,
       feedbackWillPlay: row.feedbackWillPlay,
+      preferredVersion: row.preferredVersion,
+      comment: row.comment,
+      commentQuestion: row.commentQuestion,
       tracks: (row.listenLinkId && listening.get(row.listenLinkId)) || NO_TRACKS,
       favoriteTrackId: row.favoriteTrackId,
       replied: Boolean(row.replied),
