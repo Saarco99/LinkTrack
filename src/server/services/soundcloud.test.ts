@@ -180,6 +180,26 @@ describe("expandSoundCloudLink", () => {
     );
   });
 
+  it("follows one short link to another, but not without end", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(redirect("/DeF456"))
+      .mockResolvedValueOnce(redirect(SECRET_LINK));
+    expect(await expandSoundCloudLink("https://on.soundcloud.com/AbC123", fetchImpl)).toBe(
+      SECRET_LINK,
+    );
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      "https://on.soundcloud.com/AbC123",
+      "https://on.soundcloud.com/DeF456",
+    ]);
+
+    const loop = vi.fn<typeof fetch>().mockImplementation(async () => redirect("/AbC123"));
+    expect(await expandSoundCloudLink("https://on.soundcloud.com/AbC123", loop)).toBe(
+      "https://on.soundcloud.com/AbC123",
+    );
+    expect(loop).toHaveBeenCalledTimes(3);
+  });
+
   it("refuses a redirect that leaves SoundCloud, and keeps the input", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
@@ -190,6 +210,10 @@ describe("expandSoundCloudLink", () => {
   });
 
   it("keeps the input when SoundCloud does not redirect or cannot be reached", async () => {
+    const broken = vi.fn<typeof fetch>().mockResolvedValue(redirect("https://["));
+    expect(await expandSoundCloudLink("https://on.soundcloud.com/zz", broken)).toBe(
+      "https://on.soundcloud.com/zz",
+    );
     const notFound = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
     expect(await expandSoundCloudLink("https://on.soundcloud.com/zz", notFound)).toBe(
       "https://on.soundcloud.com/zz",

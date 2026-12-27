@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, type SelectOption } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -20,11 +20,14 @@ export function CampaignSettingsForm({
   list,
   tracks,
   releases,
+  silent,
   selected,
   accounts,
 }: {
   tracks: SelectOption[];
   releases: SelectOption[];
+  /** The options above that have nothing to play yet. */
+  silent: readonly string[];
   /** Picked on the release's own page. */
   selected: string | null;
   accounts: SelectOption[];
@@ -38,6 +41,8 @@ export function CampaignSettingsForm({
   const failed = state.status === "error" ? state : null;
   const value = (name: string, fallback: string) => failed?.values[name] ?? fallback;
   const error = (name: string) => errorText(failed?.fieldErrors[name]);
+  const firstSubject = value("trackId", selected ?? tracks[0]?.value ?? "");
+  const [subject, setSubject] = useState(firstSubject);
 
   return (
     <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>
@@ -71,7 +76,8 @@ export function CampaignSettingsForm({
           id="trackId"
           label={t(releases.length > 0 ? "trackOrRelease" : "track")}
           hint={releases.length > 0 ? t("trackOrReleaseHint") : undefined}
-          defaultValue={value("trackId", selected ?? tracks[0]?.value ?? "")}
+          defaultValue={firstSubject}
+          onChange={(event) => setSubject(event.target.value)}
           {...(releases.length > 0
             ? {
                 groups: [
@@ -82,6 +88,10 @@ export function CampaignSettingsForm({
             : { options: tracks })}
           error={error("trackId")}
         />
+        {/* A phone cuts the note in a long option off, so it is said here too. */}
+        <p role="status" className="-mt-3 text-sm text-signal empty:hidden">
+          {silent.includes(subject) ? t("nothingToPlay") : null}
+        </p>
         {accounts.length > 0 ? (
           <SelectField
             id="channelAccountId"

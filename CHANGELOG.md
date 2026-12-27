@@ -28,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **A track without audio cannot be approved any more.** It could be sent, and people read "The audio is not available right now". Now the message and Review say what is missing, with a button to add it, and nothing can be approved until the track, or every track of a release, has audio. Home ticks the first step only then. A track with an uploaded file no longer shows "no streaming link yet".
+- **Your artist name is on your pages from the first day.** Until you pressed Save in Profile, people saw a page and an unsubscribe question without any name. Now the name you signed up with is used, also for accounts that already exist. If you signed up with Google, that is the name on your Google account: change it in Settings → Profile if you use another name.
 - **A message you typed is never lost without a question.** On the steps of a campaign only the bar with the steps asked before you left. Now every link asks when something is not saved, signing out asks, your browser asks when you close the tab, and text you left with Back is there again when you return.
 - **A form shows you what is wrong.** On a phone, "Create contact" seemed to do nothing, because the reason was far above the button. Every form now moves to the first field that needs a change.
 - **"Connect email" is no longer grey without a reason.** It says "Pick who your email is with first." BPM no longer drops the letters you type: it says which numbers are allowed.

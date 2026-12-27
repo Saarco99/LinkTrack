@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   createChannelAccount,
   createPlayableTrack,
+  createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
 import { encrypt } from "@/server/crypto/encryption";
@@ -78,17 +79,14 @@ async function setup(options: { profile?: boolean } = {}) {
       links: {},
     });
   }
-  const [trackRow] = await db()
-    .insert(track)
-    .values({ workspaceId, title: "Night Drive", version: "Extended Mix", bpm: 124 })
-    .returning({ id: track.id });
-  if (!trackRow) throw new Error("no track");
+  const trackId = await createPlayableTrack(workspaceId);
+  await db().update(track).set({ version: "Extended Mix", bpm: 124 }).where(eq(track.id, trackId));
   const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
   const created = await createCampaign(
     workspaceId,
     {
       name: "Night Drive promo",
-      trackId: trackRow.id,
+      trackId,
       channelAccountId: accountId,
       linkExpiryDays: 30,
       allowDownload: false,
@@ -96,7 +94,7 @@ async function setup(options: { profile?: boolean } = {}) {
     owner.id,
   );
   if (!created.ok) throw new Error(created.field);
-  return { workspaceId, userId: owner.id, trackId: trackRow.id, accountId, campaignId: created.id };
+  return { workspaceId, userId: owner.id, trackId, accountId, campaignId: created.id };
 }
 
 describe("campaigns", () => {
@@ -135,16 +133,12 @@ describe("campaigns", () => {
     // The first workspace has an account, which never counts for the second.
     const { userId } = await setup();
     const workspaceId = await createWorkspace();
-    const [trackRow] = await db()
-      .insert(track)
-      .values({ workspaceId, title: "Night Drive" })
-      .returning({ id: track.id });
-    if (!trackRow) throw new Error("no track");
+    const trackId = await createTrack(workspaceId);
     const created = await createCampaign(
       workspaceId,
       {
         name: "By hand",
-        trackId: trackRow.id,
+        trackId,
         channelAccountId: null,
         linkExpiryDays: 30,
         allowDownload: false,
@@ -393,7 +387,6 @@ describe("campaigns", () => {
         purpose: "stream",
         urlEncrypted: encrypt("asset-url", "https://soundcloud.com/nova-lights/night-drive/s-Ab12"),
         urlDisplay: "soundcloud.com/nova-lights/night-drive/s-•••••",
-        isPrimary: true,
       });
     expect(await getCampaign(workspaceId, campaignId)).toMatchObject({
       trackHasSoundCloudLink: true,

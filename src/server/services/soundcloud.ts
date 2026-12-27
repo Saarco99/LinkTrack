@@ -15,8 +15,8 @@ import {
 
 import {
   isAllowedSoundCloudRedirect,
-  isSoundCloudShortLink,
   pickSoundCloudLink,
+  shortLinkAddress,
 } from "@/server/domain/soundcloud-share";
 
 const log = logger.child({ component: "soundcloud" });
@@ -163,9 +163,8 @@ export async function expandSoundCloudLink(
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
   const picked = pickSoundCloudLink(input);
-  if (!isSoundCloudShortLink(picked) || !isAllowedSoundCloudRedirect(picked)) return picked;
-  let current = picked;
-  for (let hop = 0; hop < SHORT_LINK_HOPS; hop += 1) {
+  let current = shortLinkAddress(picked);
+  for (let hop = 0; current !== null && hop < SHORT_LINK_HOPS; hop += 1) {
     let response: Response;
     try {
       response = await fetchImpl(current, {
@@ -179,13 +178,14 @@ export async function expandSoundCloudLink(
     }
     const location = response.headers.get("location");
     if (response.status < 300 || response.status >= 400 || !location) return picked;
+    if (!URL.canParse(location, current)) return picked;
     const next = new URL(location, current).toString();
     if (!isAllowedSoundCloudRedirect(next)) {
       log.warn("short link redirected off SoundCloud");
       return picked;
     }
-    if (!isSoundCloudShortLink(next)) return next;
-    current = next;
+    current = shortLinkAddress(next);
+    if (current === null) return next;
   }
   return picked;
 }

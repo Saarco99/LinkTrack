@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
+import {
+  createChannelAccount,
+  createPlayableTrack,
+  createWorkspace,
+} from "@tests/integration/fixtures";
 import {
   deliverRawToGreenMail,
   deliverToGreenMail,
@@ -10,7 +14,7 @@ import {
 } from "@tests/support/greenmail";
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import { channelAccount, contact, message, reply, track, user } from "@/server/db/schema";
+import { channelAccount, contact, message, reply, user } from "@/server/db/schema";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
 import {
   addRecipients,
@@ -41,11 +45,7 @@ async function setup() {
     signature: undefined,
     links: {},
   });
-  const [trackRow] = await db()
-    .insert(track)
-    .values({ workspaceId, title: "Night Drive" })
-    .returning({ id: track.id });
-  if (!trackRow) throw new Error("no track");
+  const trackId = await createPlayableTrack(workspaceId);
   const accountId = await createChannelAccount(
     workspaceId,
     encrypt("credentials", JSON.stringify({ smtpPassword: "x", imapPassword: "any" })),
@@ -64,7 +64,7 @@ async function setup() {
     workspaceId,
     {
       name: "Night Drive promo",
-      trackId: trackRow.id,
+      trackId: trackId,
       channelAccountId: accountId,
       linkExpiryDays: 30,
       allowDownload: false,

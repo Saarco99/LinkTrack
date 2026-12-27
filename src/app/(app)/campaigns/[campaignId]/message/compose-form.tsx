@@ -48,6 +48,7 @@ export function ComposeForm({
   previewSettings,
   inboxCheckSettings,
   templates,
+  nothingToPlay,
 }: {
   campaignId: string;
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
@@ -59,6 +60,8 @@ export function ComposeForm({
   inboxCheckSettings: InboxCheckSettings;
   /** The workspace's saved templates, to start from or add to. */
   templates: readonly TemplateChoice[];
+  /** The track, or one on the release, has no audio yet. */
+  nothingToPlay: boolean;
 }) {
   const t = useTranslations("campaigns.message");
   const tStarts = useTranslations("campaigns.message.starts");
@@ -223,7 +226,11 @@ export function ComposeForm({
             settings={previewSettings}
             recipientsHref={recipientsHref}
           />
-          <CheckLine values={values} trackTitle={preview.track.title} />
+          <CheckLine
+            values={values}
+            trackTitle={preview.track.title}
+            nothingToPlay={nothingToPlay}
+          />
         </div>
       </div>
 
@@ -282,11 +289,22 @@ export function ComposeForm({
 }
 
 /** One line that says whether the message has what it needs, or what is missing. */
-function CheckLine({ values, trackTitle }: { values: MessageValues; trackTitle: string }) {
+function CheckLine({
+  values,
+  trackTitle,
+  nothingToPlay,
+}: {
+  values: MessageValues;
+  trackTitle: string;
+  nothingToPlay: boolean;
+}) {
   const t = useTranslations("campaigns.message.check");
   const format = useFormatter();
   const parts = messageParts(values, trackTitle);
-  const missing = (["name", "track", "listenLink"] as const).filter((part) => !parts[part]);
+  const missing: ("name" | "track" | "listenLink" | "audio")[] = (
+    ["name", "track", "listenLink"] as const
+  ).filter((part) => !parts[part]);
+  if (nothingToPlay) missing.push("audio");
   const complete = missing.length === 0;
   return (
     <p

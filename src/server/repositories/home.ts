@@ -40,6 +40,7 @@ import { isFirstPlayOfVisit } from "./first-play";
 import { findThanksCampaign } from "./release-day";
 import { messageInSample, notSampleMessage } from "./sample-data";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+import { trackIsReady } from "./releases";
 
 export interface HomeSummary {
   /**
@@ -60,6 +61,8 @@ export interface HomeSummary {
    * a sample message does not mean the artist did that step.
    */
   realTracks: number;
+  /** Those of them that people can listen to (see `trackIsReady`). */
+  readyTracks: number;
   realContacts: number;
   hasWrittenMessage: boolean;
   hasSentMessage: boolean;
@@ -230,63 +233,80 @@ export async function countActivity(
 /** The counts on the home page, each scoped to the workspace. */
 export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> {
   const database = db();
-  const [real, sample, awaitingManual, accounts, writtenMessages, sentMessages, latestCampaign] =
-    await Promise.all([
-      countCurrent(workspaceId, false),
-      countCurrent(workspaceId, true),
-      // Only assisted channels ever reach this state (ADR-0003 §4).
-      database.$count(
-        message,
+  const [
+    real,
+    sample,
+    readyTracks,
+    awaitingManual,
+    accounts,
+    writtenMessages,
+    sentMessages,
+    latestCampaign,
+  ] = await Promise.all([
+    countCurrent(workspaceId, false),
+    countCurrent(workspaceId, true),
+    database.$count(
+      track,
+      and(
+        eq(track.workspaceId, workspaceId),
+        isNull(track.archivedAt),
+        eq(track.isSample, false),
+        trackIsReady,
+      ),
+    ),
+    // Only assisted channels ever reach this state (ADR-0003 §4).
+    database.$count(
+      message,
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.state, "awaiting_manual"),
+        notSampleMessage(message.campaignRecipientId),
+      ),
+    ),
+    database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
+    database.$count(
+      message,
+      and(
+        eq(message.workspaceId, workspaceId),
+        isNotNull(message.body),
+        notSampleMessage(message.campaignRecipientId),
+      ),
+    ),
+    database.$count(
+      message,
+      and(
+        eq(message.workspaceId, workspaceId),
+        isNotNull(message.sentAt),
+        notSampleMessage(message.campaignRecipientId),
+      ),
+    ),
+    database
+      .select({ id: campaign.id })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .where(
         and(
           eq(message.workspaceId, workspaceId),
-          eq(message.state, "awaiting_manual"),
-          notSampleMessage(message.campaignRecipientId),
+          isNull(campaign.archivedAt),
+          eq(campaign.isSample, false),
         ),
-      ),
-      database.$count(channelAccount, eq(channelAccount.workspaceId, workspaceId)),
-      database.$count(
-        message,
-        and(
-          eq(message.workspaceId, workspaceId),
-          isNotNull(message.body),
-          notSampleMessage(message.campaignRecipientId),
-        ),
-      ),
-      database.$count(
-        message,
-        and(
-          eq(message.workspaceId, workspaceId),
-          isNotNull(message.sentAt),
-          notSampleMessage(message.campaignRecipientId),
-        ),
-      ),
-      database
-        .select({ id: campaign.id })
-        .from(message)
-        .innerJoin(
-          campaignRecipient,
-          and(
-            eq(campaignRecipient.workspaceId, message.workspaceId),
-            eq(campaignRecipient.id, message.campaignRecipientId),
-          ),
-        )
-        .innerJoin(
-          campaign,
-          and(
-            eq(campaign.workspaceId, campaignRecipient.workspaceId),
-            eq(campaign.id, campaignRecipient.campaignId),
-          ),
-        )
-        .where(
-          and(
-            eq(message.workspaceId, workspaceId),
-            isNull(campaign.archivedAt),
-            eq(campaign.isSample, false),
-          ),
-        )
-        .orderBy(desc(message.updatedAt), desc(message.id))
-        .limit(1),
-    ]);
+      )
+      .orderBy(desc(message.updatedAt), desc(message.id))
+      .limit(1),
+  ]);
   const hasOwn = real.tracks + real.contacts + real.campaigns > 0;
   const isSample = !hasOwn && sample.tracks + sample.contacts + sample.campaigns > 0;
   return {
@@ -294,6 +314,7 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     ...(isSample ? sample : real),
     awaitingManual,
     realTracks: real.tracks,
+    readyTracks,
     realContacts: real.contacts,
     hasWrittenMessage: writtenMessages > 0,
     hasSentMessage: sentMessages > 0,

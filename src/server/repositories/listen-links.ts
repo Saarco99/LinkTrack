@@ -25,7 +25,7 @@ import type { FeedbackInput, WillPlay } from "@/server/domain/listening/feedback
 import { listenLinkExpiresAt } from "@/server/domain/listening/links";
 import { bestWillPlay } from "@/server/domain/listening/release";
 import type { TrackAssetKind } from "@/server/domain/track-assets";
-import { releaseOfCampaign } from "./campaign-subject";
+import { releaseOfCampaign, releaseTrackOfCampaign, tracksOfCampaign } from "./campaign-subject";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 /** The app's database, or a transaction a caller already holds. */
@@ -39,15 +39,6 @@ const recipientOfLink = and(
 const campaignOfRecipient = and(
   eq(campaign.workspaceId, campaignRecipient.workspaceId),
   eq(campaign.id, campaignRecipient.campaignId),
-);
-/** The campaign's tracks: its one track, or every track of its release. */
-const releaseTrackOfCampaign = and(
-  eq(releaseTrack.workspaceId, campaign.workspaceId),
-  eq(releaseTrack.releaseId, campaign.releaseId),
-);
-const tracksOfCampaign = and(
-  eq(track.workspaceId, campaign.workspaceId),
-  eq(track.id, sql`coalesce(${campaign.trackId}, ${releaseTrack.trackId})`),
 );
 
 /**

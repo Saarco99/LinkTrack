@@ -3,6 +3,7 @@ import {
   isAllowedSoundCloudRedirect,
   isSoundCloudShortLink,
   pickSoundCloudLink,
+  shortLinkAddress,
 } from "./soundcloud-share";
 
 describe("pickSoundCloudLink", () => {
@@ -31,12 +32,37 @@ describe("short links and redirects", () => {
     expect(isSoundCloudShortLink("https://soundcloud.com/nova/night-drive")).toBe(false);
   });
 
+  it("opens a short link only at SoundCloud's own address", () => {
+    expect(shortLinkAddress("https://on.soundcloud.com/AbC123?si=1#x")).toBe(
+      "https://on.soundcloud.com/AbC123",
+    );
+    expect(shortLinkAddress("https://ON.soundcloud.com/a_B-9/")).toBe(
+      "https://on.soundcloud.com/a_B-9",
+    );
+    for (const refused of [
+      "https://on.soundcloud.com/",
+      "https://on.soundcloud.com//evil.example/x",
+      "https://on.soundcloud.com/AbC123/more",
+      "https://on.soundcloud.com/%2e%2e%2fx",
+      "http://on.soundcloud.com/AbC123",
+      "https://on.soundcloud.com:8443/AbC123",
+      "https://nova:pw@on.soundcloud.com/AbC123",
+      "https://on.soundcloud.com.evil.example/AbC123",
+      "https://evil.example/on.soundcloud.com/AbC123",
+      "https://soundcloud.com/nova/night-drive",
+      "not a link",
+    ]) {
+      expect(shortLinkAddress(refused), refused).toBeNull();
+    }
+  });
+
   it("follows redirects only to SoundCloud over https", () => {
     expect(isAllowedSoundCloudRedirect("https://soundcloud.com/nova/night-drive?si=1")).toBe(true);
     expect(isAllowedSoundCloudRedirect("https://m.soundcloud.com/nova/night-drive")).toBe(true);
     expect(isAllowedSoundCloudRedirect("http://soundcloud.com/nova")).toBe(false);
     expect(isAllowedSoundCloudRedirect("https://soundcloud.com.evil.example/x")).toBe(false);
     expect(isAllowedSoundCloudRedirect("https://user:pw@soundcloud.com/x")).toBe(false);
+    expect(isAllowedSoundCloudRedirect("https://soundcloud.com:8443/x")).toBe(false);
     expect(isAllowedSoundCloudRedirect("https://169.254.169.254/latest")).toBe(false);
   });
 });
