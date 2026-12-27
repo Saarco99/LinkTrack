@@ -178,6 +178,7 @@ export async function expandSoundCloudLink(
     }
     const location = response.headers.get("location");
     if (response.status < 300 || response.status >= 400 || !location) return picked;
+    if (!URL.canParse(location, current)) return picked;
     const next = new URL(location, current).toString();
     if (!isAllowedSoundCloudRedirect(next)) {
       log.warn("short link redirected off SoundCloud");

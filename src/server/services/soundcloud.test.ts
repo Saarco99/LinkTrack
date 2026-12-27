@@ -210,6 +210,10 @@ describe("expandSoundCloudLink", () => {
   });
 
   it("keeps the input when SoundCloud does not redirect or cannot be reached", async () => {
+    const broken = vi.fn<typeof fetch>().mockResolvedValue(redirect("https://["));
+    expect(await expandSoundCloudLink("https://on.soundcloud.com/zz", broken)).toBe(
+      "https://on.soundcloud.com/zz",
+    );
     const notFound = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
     expect(await expandSoundCloudLink("https://on.soundcloud.com/zz", notFound)).toBe(
       "https://on.soundcloud.com/zz",
