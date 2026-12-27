@@ -25,10 +25,17 @@ const MORE_FIELDS = MERGE_FIELDS.filter((field) => !MAIN_FIELDS.includes(field))
 
 /** Whether the text can be saved: no template issue, and neither part too long. */
 export function messageIsValid(values: MessageValues, options: TemplateOptions = {}): boolean {
-  return (["subject", "body"] as const).every(
-    (part) =>
-      parseTemplate(values[part], part, options).issues.length === 0 &&
-      textOverLimit(values[part], campaignLimits[part]) === 0,
+  return (["subject", "body"] as const).every((part) => partIsValid(part, values[part], options));
+}
+
+export function partIsValid(
+  part: "subject" | "body",
+  text: string,
+  options: TemplateOptions = {},
+): boolean {
+  return (
+    parseTemplate(text, part, options).issues.length === 0 &&
+    textOverLimit(text, campaignLimits[part]) === 0
   );
 }
 

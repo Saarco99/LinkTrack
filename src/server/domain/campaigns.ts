@@ -311,7 +311,6 @@ type CampaignStatus = "draft" | "active" | "completed" | "cancelled";
 export type CampaignDisplayStatus = CampaignStatus | "waiting" | "partly";
 
 const GOING_OUT_STATES = ["approved", "queued", "sending"] as const;
-const DONE_STATES = ["sent", "failed"] as const;
 
 /**
  * The status the artist sees, from where the campaign's first messages are.
@@ -327,7 +326,9 @@ export function campaignDisplayStatus(
     list.reduce((sum, state) => sum + (states[state] ?? 0), 0);
   // LinkTrack is at work: that comes before what waits for the artist.
   if (total(GOING_OUT_STATES) > 0) return "active";
-  const done = total(DONE_STATES);
-  if (done > 0) return total(["awaiting_manual", "draft"]) > 0 ? "partly" : "completed";
-  return total(["awaiting_manual"]) > 0 ? "waiting" : "draft";
+  const left = total(["awaiting_manual", "draft"]);
+  if (total(["sent"]) > 0) return left > 0 ? "partly" : "completed";
+  if (total(["awaiting_manual"]) > 0) return "waiting";
+  // Every message failed: nothing is left to do, and Sent shows what went wrong.
+  return left === 0 && total(["failed"]) > 0 ? "completed" : "draft";
 }

@@ -645,8 +645,14 @@ function QueueItem({
   const copiedNow = status.copiedText !== null;
   const mayBeSent = item.copied || copiedNow;
   const nextLine = next ? t("nextUp", { name: next.name, channel: tChannels(next.channel) }) : null;
+  const copyIsMain = !copiedNow && (next === undefined || gone);
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
+  const morePanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The panel opens above its button, so the keyboard goes to it.
+    if (more) morePanel.current?.querySelector<HTMLElement>("button:enabled, a")?.focus();
+  }, [more]);
   const closeMore = () => {
     setMore(false);
     moreButton.current?.focus();
@@ -803,10 +809,12 @@ function QueueItem({
 
       {/* In the same place for every person, so nobody has to look for it after a chat. */}
       <StepBar
+        spacer={false}
         note={next && !gone ? <span id={nextId}>{nextLine}</span> : null}
         message={
           more ? (
             <div
+              ref={morePanel}
               id={moreId}
               role="group"
               aria-label={t("more")}
@@ -816,7 +824,7 @@ function QueueItem({
               }}
               onClick={closeMore}
             >
-              {copiedNow ? copyButton() : null}
+              {copyIsMain ? null : copyButton()}
               {item.profileUrl ? (
                 <Button
                   type="button"
@@ -867,9 +875,9 @@ function QueueItem({
             <span className="sr-only"> {t("opensInNewTab")}</span>
             <Key>N</Key>
           </Button>
-        ) : copiedNow ? null : (
+        ) : copyIsMain ? (
           copyButton(mainButton)
-        )}
+        ) : null}
         <Button
           ref={next && !gone ? undefined : sentRef}
           type="button"

@@ -73,7 +73,7 @@ export interface AssistedQueueItem {
    */
   opened: boolean;
   /** Set when the contact must not get it; the page leaves these out of the list. */
-  notContactable: NotContactableReason | null;
+  notContactable: TakenOffReason | null;
 }
 
 const recipientOfMessage = and(
@@ -139,7 +139,7 @@ const copied = (executor: Executor, when?: SQL) =>
       ),
   );
 
-/** The recipient's page was used after this message was last copied. */
+/** The recipient's page was used after this message was copied. */
 const openedSinceCopy = (executor: Executor) =>
   and(
     eq(message.kind, "initial"),
@@ -166,9 +166,13 @@ const openedSinceCopy = (executor: Executor) =>
     ),
   );
 
+/** Why a waiting message can no longer be sent. A merged contact has another message or entry. */
+export type TakenOffReason = NotContactableReason | "contact_gone";
+
 /**
- * Why each of these messages must not go out, by message id: the contact may
- * not be messaged, or the address written on the message may not.
+ * Why each of these messages must not go out, by message id: the contact was
+ * deleted or merged away, may not be messaged, or the address written on the
+ * message may not.
  */
 async function whyNot(
   workspaceId: string,
@@ -178,7 +182,7 @@ async function whyNot(
     channel: DeliveryChannel;
     toAddress: string | null;
   }[],
-): Promise<Map<string, NotContactableReason>> {
+): Promise<Map<string, TakenOffReason>> {
   const [contacts, addresses] = await Promise.all([
     findNotContactable(
       workspaceId,
@@ -190,7 +194,7 @@ async function whyNot(
     rows.flatMap(({ messageId, contactId }) => {
       const block = addresses.get(messageId);
       const reason =
-        (contactId === null ? undefined : contacts.get(contactId)) ??
+        (contactId === null ? "contact_gone" : contacts.get(contactId)) ??
         (block === undefined
           ? undefined
           : block === "address_opted_out"
@@ -330,7 +334,7 @@ export async function countAssistedByChannel(
  */
 export async function clearNotContactable(
   workspaceId: string,
-  filter: { campaignId?: string } = {},
+  filter: { campaignId?: string; channel?: AssistedChannel } = {},
   now: Date = new Date(),
 ): Promise<number> {
   const waiting = await listAssistedQueue(workspaceId, filter);

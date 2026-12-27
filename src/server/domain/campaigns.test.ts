@@ -458,6 +458,11 @@ describe("campaignDisplayStatus", () => {
     expect(campaignDisplayStatus("draft", { sent: 1, failed: 1, draft: 2 })).toBe("partly");
   });
 
+  it("does not say partly sent while nothing went out", () => {
+    expect(campaignDisplayStatus("draft", { failed: 1, awaiting_manual: 2 })).toBe("waiting");
+    expect(campaignDisplayStatus("draft", { failed: 1, draft: 2 })).toBe("draft");
+  });
+
   it("is sent once every approved message went out or failed", () => {
     expect(campaignDisplayStatus("draft", { sent: 1 })).toBe("completed");
     expect(campaignDisplayStatus("draft", { sent: 1, failed: 1, cancelled: 2 })).toBe("completed");

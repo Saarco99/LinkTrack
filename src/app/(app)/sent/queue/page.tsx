@@ -10,7 +10,11 @@ import { Button } from "@/components/ui/button";
 import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
 import { requireMember } from "@/server/auth/session";
-import { ASSISTED_CHANNELS, instagramChatOpens } from "@/server/domain/assisted-queue";
+import {
+  ASSISTED_CHANNELS,
+  instagramChatOpens,
+  type AssistedChannel,
+} from "@/server/domain/assisted-queue";
 import { LISTEN_LINK_MASK, renderPreview } from "@/server/domain/merge-fields";
 import { appendOptOutFooter, optOutPageUrl } from "@/server/domain/unsubscribe";
 import {
@@ -130,7 +134,9 @@ async function QueueContent({ searchParams }: Pick<PageProps<"/sent/queue">, "se
         campaignId={campaignId ?? null}
         knowsHow={knowsHow}
       />
-      <TakenOff items={takenOff} campaignId={campaignId ?? null} />
+      <TakenOff items={takenOff} campaignId={campaignId ?? null} channel={channel} />
+      {/* The list's bar is fixed to the bottom; this keeps the last lines above it. */}
+      {items.length > 0 ? <div aria-hidden className="h-32 shrink-0 sm:h-20" /> : null}
     </div>
   );
 }
@@ -142,13 +148,15 @@ const NAMES_SHOWN = 5;
 async function TakenOff({
   items,
   campaignId,
+  channel,
 }: {
   items: readonly AssistedQueueItem[];
   campaignId: string | null;
+  channel: AssistedChannel | null;
 }) {
   if (items.length === 0) return null;
   const [t, format] = await Promise.all([getTranslations("queue"), getFormatter()]);
-  const lines = (["opted_out", "do_not_contact"] as const).flatMap((reason) => {
+  const lines = (["opted_out", "do_not_contact", "contact_gone"] as const).flatMap((reason) => {
     const own = items.filter((item) => item.notContactable === reason);
     if (own.length === 0) return [];
     const names = [...new Set(own.map((item) => item.name || t("erased")))];
@@ -164,7 +172,7 @@ async function TakenOff({
   });
   return (
     <form
-      action={clearTakenOffAction.bind(null, campaignId)}
+      action={clearTakenOffAction.bind(null, campaignId, channel)}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"
     >
       <div className="flex min-w-0 flex-col gap-1">

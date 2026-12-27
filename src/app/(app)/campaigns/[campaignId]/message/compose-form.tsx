@@ -11,7 +11,7 @@ import { messageParts, type MessageValues } from "@/server/domain/message-compos
 import { openingText } from "@/server/domain/message-templates";
 import type { PreviewSettings } from "@/server/domain/message-preview";
 import type { PreviewData } from "@/server/services/campaign-preview";
-import { MessageFields, messageIsValid } from "../../message-fields";
+import { MessageFields, messageIsValid, partIsValid } from "../../message-fields";
 import { startTexts } from "../../start-texts";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { useStepGuard, type LeaveAnswer } from "../../step-guard";
@@ -68,12 +68,20 @@ export function ComposeForm({
       ? preview.recipients.some((recipient) => recipient.channel === "email")
       : inboxCheckSettings.sender.fromEmail !== "";
   const isRelease = preview.track.isRelease === true;
-  const valid = messageIsValid(values, { soundcloudLink, release: isRelease });
+  const failed = state.status === "error" ? state : null;
+  const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
+  const options = { soundcloudLink, release: isRelease };
+  const valid = messageIsValid(values, options);
+  // It is saved with the message, so one with a problem has to be in sight,
+  // and stays there while it is being fixed.
+  const [showsSubject, setShowsSubject] = useState(usesEmail);
+  if (!showsSubject && (usesEmail || !partIsValid("subject", values.subject, options))) {
+    setShowsSubject(true);
+  }
+  const withSubject = showsSubject || fieldError("subject") !== undefined;
   // What a reload would bring back. The text offered at first is not a change.
   const kept = opening;
   const changed = values.subject !== kept.subject || values.body !== kept.body;
-  const failed = state.status === "error" ? state : null;
-  const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
   function applyFix(fix: DeliverabilityFix) {
     setValues((current) => {
       switch (fix) {
@@ -139,7 +147,7 @@ export function ComposeForm({
             errors={{ subject: fieldError("subject"), body: fieldError("body") }}
             soundcloudLink={soundcloudLink}
             isRelease={isRelease}
-            withSubject={usesEmail || fieldError("subject") !== undefined}
+            withSubject={withSubject}
           />
         </div>
 
@@ -151,7 +159,8 @@ export function ComposeForm({
             recipientsHref={recipientsHref}
           />
           <CheckLine
-            values={values}
+            // Only what people get counts as a greeting.
+            values={usesEmail ? values : { ...values, subject: "" }}
             trackTitle={preview.track.title}
             nothingToPlay={nothingToPlay}
           />

@@ -789,12 +789,26 @@ describe("assisted queue", () => {
     await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, mara));
     expect(await clearNotContactable(await createWorkspace())).toBe(0);
     expect(await clearNotContactable(workspaceId, { campaignId: randomUUID() })).toBe(0);
-    expect(await clearNotContactable(workspaceId)).toBe(1);
+    // The line names the people of the channel that is shown, so Clear stays there too.
+    expect(await clearNotContactable(workspaceId, { channel: "whatsapp" })).toBe(0);
+    expect(await clearNotContactable(workspaceId, { channel: "soundcloud" })).toBe(1);
     expect(await stateOf(soundcloud.messageId)).toMatchObject({
       state: "cancelled",
       errorCode: "do_not_contact",
     });
     expect(await listAssistedQueue(workspaceId)).toEqual([]);
+  });
+
+  it("counts and lists nothing for a contact who was deleted", async () => {
+    const { workspaceId, userId, mara, soundcloud } = await setup();
+    await eraseContact(workspaceId, mara, userId);
+    expect(await countAssistedByChannel(workspaceId)).toEqual(new Map());
+    const [left] = await listAssistedQueue(workspaceId);
+    // Deleting may already have cancelled it; when it still waits, it says why.
+    if (left) expect(left.notContactable).toBe("contact_gone");
+    await clearNotContactable(workspaceId);
+    expect(await listAssistedQueue(workspaceId)).toEqual([]);
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "cancelled" });
   });
 
   it("removes a message from the list without sending it", async () => {

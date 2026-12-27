@@ -822,6 +822,7 @@ test("the list leaves out who may not be messaged, and asks about a link that wa
       await page.goto(path);
       await expect(page.getByText("2 WhatsApp messages: you send them yourself.")).toBeVisible();
     }
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/sent/queue");
     await expect(page.getByText("2 messages to send")).toBeVisible();
     await expect(page.getByRole("list", { name: "Messages to send by hand" })).not.toContainText(
@@ -846,8 +847,14 @@ test("the list leaves out who may not be messaged, and asks about a link that wa
       [workspaceId],
     );
     await page.reload();
+    // Copied before, so the next one can be opened, and it can be copied again.
+    await expect(item.getByRole("button", { name: "Sent, open the next one" })).toBeVisible();
+    await expect(await more(item, /Copy & open WhatsApp/)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(item.getByRole("group", { name: "More" })).toHaveCount(0);
+    await expect(item.getByRole("button", { name: "More" })).toBeFocused();
     await expect(
-      item.getByText(`${ana} opened the link. Did you send this message?`),
+      item.getByText(`${ana}’s link was opened. Did you send this message?`),
     ).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("opened-question.png") });
     expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("awaiting_manual");
@@ -859,7 +866,7 @@ test("the list leaves out who may not be messaged, and asks about a link that wa
     );
     await page.goto(`/contacts/${rows[0]?.id}`);
     await expect(
-      page.getByText(`${ana} opened the link. Did you send this message?`),
+      page.getByText(`${ana}’s link was opened. Did you send this message?`),
     ).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("opened-on-contact.png") });
     await page.getByRole("button", { name: "Yes, mark as sent" }).click();

@@ -585,7 +585,7 @@
           "Press Copy & open SoundCloud. It copies the message and opens their profile.",
           "Paste the message there and send it.",
           "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On the last one, press Mark as sent.",
-          "No profile link? Press Copy message instead. More has the rest: only copy, only open, or take the message off the list."
+          "No profile link? Press Copy message instead. Under More you find Copy only and Open SoundCloud profile, which do one part each, and Remove from list."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
         "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
@@ -1538,7 +1538,7 @@
     "remove": "Remove from list",
     "more": "More",
     "opened": {
-      "question": "{name} opened the link. Did you send this message?",
+      "question": "{name}’s link was opened. Did you send this message?",
       "yes": "Yes, mark as sent",
       "notYet": "No, open the list"
     },
@@ -1546,7 +1546,8 @@
       "opted_out": "{count, plural, one {# message was} other {# messages were}} taken off because of an opt-out: {names}.",
       "do_not_contact": "{count, plural, one {# message was} other {# messages were}} taken off because you marked them do not contact: {names}.",
       "others": "{count, plural, one {# other} other {# others}}",
-      "clear": "Clear"
+      "clear": "Clear",
+      "contact_gone": "{count, plural, one {# message was} other {# messages were}} taken off because the contact was deleted or merged: {names}."
     },
     "errors": {
       "not_found": "This message is gone. It may have been sent or removed.",

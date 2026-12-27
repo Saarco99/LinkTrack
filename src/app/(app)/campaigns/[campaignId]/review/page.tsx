@@ -314,10 +314,13 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     subject: normalizeLineBreaks(campaign.subjectTemplate ?? ""),
     body: normalizeLineBreaks(campaign.bodyTemplate),
   };
-  // Someone who may not be messaged any more is not on the send-by-hand list either.
+  // Someone who is gone or may not be messaged any more is not on the send-by-hand list either.
   const byHand = recipients.filter(
     (recipient) =>
-      recipient.state === "awaiting_manual" && !recipient.notContactable && !recipient.addressBlock,
+      recipient.state === "awaiting_manual" &&
+      recipient.contactId !== null &&
+      !recipient.notContactable &&
+      !recipient.addressBlock,
   );
   const waitingByHand = byHand.length;
   const [tCampaigns, tStates, tChannels] = await Promise.all([
