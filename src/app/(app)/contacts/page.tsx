@@ -417,7 +417,10 @@ async function ContactName({
       ) : null}
       <ContactAvatar url={contact.soundcloudAvatarUrl} />
       <div className="min-w-0 break-words">
-        <Link href={`/contacts/${contact.id}`} className="tap-room font-medium hover:underline">
+        <Link
+          href={`/contacts/${contact.id}`}
+          className="tap-room inline-block max-w-full font-medium hover:underline"
+        >
           {contact.name}
         </Link>
         {contact.alias ? <span className="text-muted-foreground"> · {contact.alias}</span> : null}
