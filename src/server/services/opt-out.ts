@@ -8,6 +8,7 @@ import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
 import { openCatalogLink } from "./catalog";
 import { findErasedCatalogLink } from "./erased-addresses";
 import {
+  checkRecipientContactable,
   recordErasedCatalogOptOut,
   recordOptOut,
   recordRecipientOptOut,
@@ -67,6 +68,20 @@ export async function optOutSenderName(token: string, now = new Date()): Promise
     return null;
   }
   return (await getArtistProfile(link.workspaceId))?.displayName ?? null;
+}
+
+/**
+ * Whether the person this link belongs to asked not to be contacted, so their
+ * page can say that it worked. Only for a page that is already open to them.
+ */
+export async function hasOptedOut(token: string): Promise<boolean> {
+  const link = await findLinkByToken(token);
+  if (!link) return false;
+  const check = await checkRecipientContactable(link.workspaceId, link.campaignRecipientId);
+  return (
+    !check.contactable &&
+    (check.reason === "opted_out" || check.addressBlock === "address_opted_out")
+  );
 }
 
 /**

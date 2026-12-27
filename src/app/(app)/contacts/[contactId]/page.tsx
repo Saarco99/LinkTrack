@@ -22,6 +22,7 @@ import { lowestPlanWith } from "@/server/domain/plans";
 import { catalogStatusOf } from "@/server/services/catalog";
 import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
+import { contactOptedOutAt } from "@/server/services/suppression";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
 import {
   copyCatalogLinkAction,
@@ -90,11 +91,12 @@ async function ContactDetail({
     getFormatter(),
   ]);
   if (!z.uuid().safeParse(contactId).success) notFound();
-  const [contact, warmth, timeline, catalogTimeline] = await Promise.all([
+  const [contact, warmth, timeline, catalogTimeline, optedOutAt] = await Promise.all([
     getContact(membership.workspaceId, contactId),
     contactWarmth(membership.workspaceId, [contactId]),
     getContactTimeline(membership.workspaceId, contactId),
     getCatalogTimeline(membership.workspaceId, contactId),
+    contactOptedOutAt(membership.workspaceId, contactId),
   ]);
   if (!contact) notFound();
   const archived = contact.archivedAt !== null;
@@ -111,13 +113,15 @@ async function ContactDetail({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <ContactAvatar url={contact.soundcloudAvatarUrl} size="lg" />
-            <PageTitle tagline="contact">
+            <PageTitle tagline={optedOutAt || contact.doNotContact ? "contactOff" : "contact"}>
               {contact.name}
               {contact.alias ? (
                 <span className="text-muted-foreground"> · {contact.alias}</span>
               ) : null}
             </PageTitle>
-            {contact.doNotContact ? (
+            {optedOutAt ? (
+              <Badge variant="destructive">{t("optedOutBadge")}</Badge>
+            ) : contact.doNotContact ? (
               <Badge variant="destructive">{t("doNotContactBadge")}</Badge>
             ) : null}
             {contact.isSample ? <SampleBadge /> : null}
@@ -143,6 +147,13 @@ async function ContactDetail({
           <AlertDescription>{t("archivedNotice")}</AlertDescription>
         </Alert>
       ) : null}
+      {optedOutAt ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t("optedOutNotice", { date: format.dateTime(optedOutAt, { dateStyle: "medium" }) })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {contact.emailBouncedAt && contact.email ? (
         <Alert variant="destructive">
           <AlertDescription>
@@ -158,6 +169,7 @@ async function ContactDetail({
         warmth={warmth.get(contact.id) ?? NO_WARMTH}
         campaignItems={timeline}
         catalogItems={catalogTimeline}
+        optedOutAt={optedOutAt}
       />
       {/* Read-only: a real person typed over a sample one would go with the sample data. */}
       {contact.isSample ? null : (

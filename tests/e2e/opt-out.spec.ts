@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { E2E_DATABASE_URL } from "./config";
-import { canReachDatabase } from "./support/member";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
   !canReachDatabase,
@@ -21,7 +21,11 @@ interface Seeded {
  * A recipient as the send job will leave them: a delivered message and a
  * listening link whose token only the email holds.
  */
-async function seedRecipient(options: { expired: boolean }): Promise<Seeded> {
+async function seedRecipient(options: {
+  expired: boolean;
+  /** Of the artist who is signed in; a new one otherwise. */
+  workspaceId?: string;
+}): Promise<Seeded> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const id = randomUUID().slice(0, 8);
   const email = `avery-${id}@example.com`;
@@ -32,14 +36,16 @@ async function seedRecipient(options: { expired: boolean }): Promise<Seeded> {
       if (!rows[0]) throw new Error("seed insert returned no row");
       return rows[0].id;
     };
-    const workspaceId = await first(
-      "insert into workspace (name) values ('E2E opt-out workspace') returning id",
-      [],
+    const workspaceId =
+      options.workspaceId ??
+      (await first(
+        "insert into workspace (name) values ('E2E opt-out workspace') returning id",
+        [],
+      ));
+    await pool.query(
+      "insert into artist_profile (workspace_id, display_name) values ($1, $2) on conflict (workspace_id) do update set display_name = excluded.display_name",
+      [workspaceId, "Nova Lights"],
     );
-    await pool.query("insert into artist_profile (workspace_id, display_name) values ($1, $2)", [
-      workspaceId,
-      "Nova Lights",
-    ]);
     const contactId = await first(
       `insert into contact (workspace_id, name, email, email_normalized, soundcloud_url, soundcloud_url_normalized)
        values ($1, 'Avery Example', $2, $2, $3, $3) returning id`,
@@ -137,6 +143,45 @@ test("a recipient opts out from the confirmation page linked in the email", asyn
     { channel: "soundcloud", source: "listening_page" },
   ]);
   for (const row of rows) expect(row.value).not.toContain("avery");
+});
+
+test("an opt-out shows to the artist and to the person", async ({ page, browser, baseURL }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { token } = await seedRecipient({ expired: false, workspaceId });
+  await page.goto("/contacts");
+  const person = page.getByRole("link", { name: "Avery Example" }).filter({ visible: true });
+  await expect(person).toBeVisible();
+  await expect(page.getByText("Opted out", { exact: true })).toHaveCount(0);
+
+  // The person opts out, goes back, and their page says so.
+  const visitor = await browser.newContext({ baseURL });
+  const theirs = await visitor.newPage();
+  await theirs.goto(`/l/${token}`);
+  await theirs.getByRole("link", { name: "Do not contact me again" }).click();
+  await theirs.getByRole("button", { name: "Stop messages" }).click();
+  await theirs.getByRole("link", { name: "Back to the page" }).click();
+  await expect(theirs.getByText("You asked not to be contacted by Nova Lights.")).toBeVisible();
+  await expect(theirs.getByRole("link", { name: "Do not contact me again" })).toHaveCount(0);
+  await visitor.close();
+
+  await page.reload();
+  await expect(
+    page.getByText("Opted out", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("list.png") });
+  await person.click();
+  await expect(page.getByText(/^They asked not to get messages on /)).toBeVisible();
+  await expect(
+    page.getByText("Opted out", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await expect(page.getByText("on the guest list..")).toHaveCount(0);
+  await page.getByText("Activity", { exact: true }).click();
+  await expect(
+    page
+      .getByRole("list", { name: "Activity" })
+      .getByText("Asked not to get messages", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("contact.png"), fullPage: true });
 });
 
 test("an expired link still opts out, and looks like an unknown one", async ({ page }) => {

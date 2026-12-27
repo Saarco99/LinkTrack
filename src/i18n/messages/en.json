@@ -2385,6 +2385,8 @@
       "other": "Other"
     },
     "doNotContactBadge": "Do not contact",
+    "optedOutBadge": "Opted out",
+    "optedOutNotice": "They asked not to get messages on {date}. LinkTrack won’t send to them. Only they can change that.",
     "never": "Never",
     "listLabel": "Your contacts",
     "cardMeta": "{role} · Last contacted: {lastContacted}",
@@ -2586,7 +2588,17 @@
       "noResponse": "Nothing yet",
       "activity": "Activity",
       "entries": "{count, plural, one {# entry} other {# entries}}",
-      "messageState": "Message status: {state}",
+      "optedOut": "Asked not to get messages",
+      "states": {
+        "draft": "Message written",
+        "approved": "You approved the message",
+        "queued": "Email waiting to go out",
+        "sending": "Email on its way",
+        "sent": "Message sent",
+        "failed": "The message did not go out",
+        "cancelled": "You took the message back",
+        "awaiting_manual": "Ready for you to send"
+      },
       "opened": "Opened the private link",
       "played": "Played (listened for more than 5 seconds)",
       "listenDepth": "Heard {percent}% of the track",
@@ -3367,6 +3379,7 @@
     "privacy": "They keep a protected note of your contact details only to respect this choice.",
     "confirm": "Stop messages",
     "pending": "Saving…",
+    "back": "Back to the page",
     "doneTitle": "You will not receive more messages",
     "doneDescription": "Your choice is saved for email, SoundCloud, Trackstack, Instagram and WhatsApp. You can close this page.",
     "error": "Your choice could not be saved. Please try again.",
@@ -4092,6 +4105,8 @@
       "tracking": "This page records listening activity so the artist can see your feedback.",
       "privacyLink": "Privacy notice",
       "optOut": "Do not contact me again",
+      "optedOut": "You asked not to be contacted by {artist}.",
+      "optedOutNoName": "You asked this artist not to contact you.",
       "trackingOutNow": "This page records your visit and which store button you press, so the artist can see it."
     },
     "privacy": {
@@ -4178,6 +4193,7 @@
     "contacts": "your crew..",
     "contactNew": "new name on the guest list..",
     "contact": "on the guest list..",
+    "contactOff": "off the guest list..",
     "contactImport": "bring the whole crew..",
     "lists": "your guest lists..",
     "listNew": "start a new guest list..",

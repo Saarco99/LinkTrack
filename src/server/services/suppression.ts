@@ -128,14 +128,14 @@ async function identifierIndexer(
 }
 
 /**
- * The stored indexes among the candidates. An index covers the workspace and
+ * The stored rows among the candidates. An index covers the workspace and
  * channel, so a match always belongs to the identifier it was computed for.
  */
-async function matchingIndexes(
+async function matchingRows(
   reader: SuppressionReader,
   workspaceId: string,
   identifiers: readonly IndexedIdentifier[],
-): Promise<Set<string>> {
+): Promise<{ hmac: string; createdAt: Date }[]> {
   const byChannel = new Map<SuppressionChannel, string[]>();
   for (const identifier of identifiers) {
     byChannel.set(identifier.channel, [
@@ -143,9 +143,9 @@ async function matchingIndexes(
       ...identifier.candidates,
     ]);
   }
-  if (byChannel.size === 0) return new Set();
-  const rows = await reader
-    .select({ hmac: suppression.valueHmac })
+  if (byChannel.size === 0) return [];
+  return reader
+    .select({ hmac: suppression.valueHmac, createdAt: suppression.createdAt })
     .from(suppression)
     .where(
       and(
@@ -157,7 +157,14 @@ async function matchingIndexes(
         ),
       ),
     );
-  return new Set(rows.map((row) => row.hmac));
+}
+
+async function matchingIndexes(
+  reader: SuppressionReader,
+  workspaceId: string,
+  identifiers: readonly IndexedIdentifier[],
+): Promise<Set<string>> {
+  return new Set((await matchingRows(reader, workspaceId, identifiers)).map((row) => row.hmac));
 }
 
 interface Subject {
@@ -725,6 +732,29 @@ export async function findNotContactable(
     for (const [id, reason] of batch) reasons.set(id, reason);
   }
   return reasons;
+}
+
+/**
+ * Since when the contact is opted out, by the same rule as
+ * `findNotContactable`: the first opt-out of any of their addresses. Null
+ * when they did not opt out, also when the artist marked them do not contact.
+ */
+export async function contactOptedOutAt(
+  workspaceId: string,
+  contactId: string,
+  { tx = db(), ring = keyring() }: LookupOptions = {},
+): Promise<Date | null> {
+  const [row] = await tx
+    .select(identifierColumns)
+    .from(contact)
+    .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, contactId)));
+  if (!row) return null;
+  const index = await identifierIndexer(tx, workspaceId, ring);
+  const rows = await matchingRows(tx, workspaceId, contactSuppressionIdentifiers(row).map(index));
+  return rows.reduce<Date | null>(
+    (first, { createdAt }) => (first === null || createdAt < first ? createdAt : first),
+    null,
+  );
 }
 
 /**
