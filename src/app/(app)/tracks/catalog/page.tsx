@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { NeedsPlanBox } from "@/components/needs-plan-box";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
@@ -64,22 +65,39 @@ async function CatalogContent() {
       shownLook(workspaceId),
       shownWords(workspaceId),
     ]);
-  const audienceCount = await countCatalogAudience(workspaceId, stored);
+  const [audienceCount, t, copyNote] = await Promise.all([
+    countCatalogAudience(workspaceId, stored),
+    getTranslations("catalog.editor"),
+    getTranslations("personalCopy"),
+  ]);
+  const planName = names[lowestPlanWith("catalog")];
   return (
-    <CatalogEditor
-      action={saveCatalogAction}
-      initial={stored}
-      library={library}
-      lists={lists}
-      audienceCount={audienceCount}
-      included={included}
-      planName={names[lowestPlanWith("catalog")]}
-      personalCopy={isPersonalCopy()}
-      // The page's own name, not the account's: without a profile the page has none.
-      artist={{ name: profile?.displayName ?? null, pictureId }}
-      look={look}
-      logo={shownLogoOf(look)}
-      pageWords={pageWords}
-    />
+    <>
+      {included ? null : isPersonalCopy() ? (
+        <p className="pixel-box border bg-card p-5 text-sm">{copyNote("catalogTryItOut")}</p>
+      ) : (
+        <NeedsPlanBox
+          id="catalog-needs-plan"
+          title={t("needsPlan", { plan: planName })}
+          link={t("plan.link")}
+        >
+          {t(stored.tracks.length > 0 ? "keptWithoutPlan" : "tryItOut", { plan: planName })}
+        </NeedsPlanBox>
+      )}
+      <CatalogEditor
+        action={saveCatalogAction}
+        initial={stored}
+        library={library}
+        lists={lists}
+        audienceCount={audienceCount}
+        planName={planName}
+        personalCopy={isPersonalCopy()}
+        // The page's own name, not the account's: without a profile the page has none.
+        artist={{ name: profile?.displayName ?? null, pictureId }}
+        look={look}
+        logo={shownLogoOf(look)}
+        pageWords={pageWords}
+      />
+    </>
   );
 }

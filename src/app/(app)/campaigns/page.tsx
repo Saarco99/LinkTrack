@@ -46,7 +46,19 @@ async function CampaignList() {
     getFormatter(),
   ]);
   const campaigns = await listCampaigns(membership.workspaceId);
-  if (campaigns.length === 0) return <EmptyState>{t("empty")}</EmptyState>;
+  if (campaigns.length === 0) {
+    return (
+      <EmptyState
+        action={
+          <Link href="/campaigns/new" className={buttonVariants()}>
+            {t("emptyAdd")}
+          </Link>
+        }
+      >
+        {t("empty")}
+      </EmptyState>
+    );
+  }
 
   return (
     <>

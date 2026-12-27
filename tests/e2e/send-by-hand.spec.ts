@@ -486,6 +486,12 @@ test("an artist without a connected email makes a campaign and sends it by hand"
   await page.screenshot({ path: test.info().outputPath("no-email-review.png"), fullPage: true });
   await approveAll(page, 1, { byHand: true });
   expect(await stateOf(workspaceId, kai, "instagram")).toBe("awaiting_manual");
+  // Home leads to the waiting message, and the checklist has no next step beside it.
+  await page.goto("/dashboard");
+  const checklist = page.getByRole("region", { name: "Send your first track" });
+  await expect(checklist).toBeVisible();
+  await expect(checklist.locator('[aria-current="step"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open the list" })).toBeVisible();
   await page.goto("/sent/queue");
   await expect(page.getByRole("article", { name: kai })).toBeVisible();
 

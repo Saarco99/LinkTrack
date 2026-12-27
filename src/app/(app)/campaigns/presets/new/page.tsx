@@ -35,17 +35,6 @@ async function NewPreset() {
     getTranslations("campaigns.message"),
   ]);
   const options = await presetFormOptions(membership.workspaceId);
-  if (options.accounts.length === 0) {
-    const tPresets = await getTranslations("campaigns.presets");
-    return (
-      <p className="text-muted-foreground">
-        {tPresets("needsAccount")}{" "}
-        <Link href="/settings/email" className="underline">
-          {tPresets("connectEmail")}
-        </Link>
-      </p>
-    );
-  }
   return (
     <PresetForm
       action={savePresetAction.bind(null, null)}

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
 import { sendByHand } from "@/lib/form";
-import { CheckInbox } from "../check-inbox";
+import { useAskToConfirm } from "../check-inbox";
 import { isRefusedEmailAction } from "./actions";
 
 export function SignUpForm() {
@@ -17,7 +17,7 @@ export function SignUpForm() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
-  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const askToConfirm = useAskToConfirm();
 
   async function send(form: FormData) {
     const email = String(form.get("email"));
@@ -43,13 +43,11 @@ export function SignUpForm() {
     // gets this same answer, so the form never tells who has an account.
     if (!data.token) {
       setPending(false);
-      setAwaiting(email);
+      askToConfirm({ email });
       return;
     }
     router.push("/dashboard");
   }
-
-  if (awaiting) return <CheckInbox email={awaiting} onBack={() => setAwaiting(null)} />;
 
   return (
     <form

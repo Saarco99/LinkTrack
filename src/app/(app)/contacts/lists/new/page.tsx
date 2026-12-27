@@ -3,6 +3,8 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { EmptyState } from "@/components/pixel/empty-state";
+import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { listContacts } from "@/server/repositories/contacts";
 import { NewListForm } from "./new-list-form";
@@ -28,14 +30,27 @@ export default async function NewListPage() {
 }
 
 async function NewList() {
-  const { membership } = await requireMember();
+  const [{ membership }, t] = await Promise.all([
+    requireMember(),
+    getTranslations("contacts.lists"),
+  ]);
   const { contacts } = await listContacts(membership.workspaceId, { archived: false });
-  return (
-    <NewListForm
-      // Sample people are made up and never messaged, so a list has no use for them.
-      people={contacts
-        .filter((contact) => !contact.isSample)
-        .map(({ id, name, alias, email }) => ({ id, name, alias, email }))}
-    />
-  );
+  // Sample people are made up and never messaged, so a list has no use for them.
+  const people = contacts
+    .filter((contact) => !contact.isSample)
+    .map(({ id, name, alias, email }) => ({ id, name, alias, email }));
+  if (people.length === 0) {
+    return (
+      <EmptyState
+        action={
+          <Link href="/contacts/new" className={buttonVariants()}>
+            {t("addContact")}
+          </Link>
+        }
+      >
+        {t("noContacts")}
+      </EmptyState>
+    );
+  }
+  return <NewListForm people={people} />;
 }

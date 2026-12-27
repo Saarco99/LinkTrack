@@ -165,6 +165,16 @@ function messageConditions(
   return conditions;
 }
 
+/** Whether there is any message at all: an empty page without one is a first visit. */
+export async function hasMessages(workspaceId: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ id: message.id })
+    .from(message)
+    .where(eq(message.workspaceId, workspaceId))
+    .limit(1);
+  return row !== undefined;
+}
+
 /** Sent messages and their first-party outcomes, always scoped to one workspace. */
 export async function listSentMessages(
   workspaceId: string,
