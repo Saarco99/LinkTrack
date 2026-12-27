@@ -693,8 +693,9 @@ test("a message about a track that came out meanwhile is edited, approved and se
          values ($1, $3, '+447700900123') returning id
        ), promo as (
          insert into campaign (workspace_id, track_id, name, link_expiry_days, status,
-           body_template)
-         select $1, id, 'Promo ' || $4, 30, 'active', 'Hi {{first_name}}: {{listen_link}}'
+           subject_template, body_template)
+         select $1, id, 'Promo ' || $4, 30, 'active', 'New track',
+           'Hi {{first_name}}: {{listen_link}}'
          from out_now returning id
        ), place as (
          insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
@@ -730,6 +731,7 @@ test("a message about a track that came out meanwhile is edited, approved and se
 
   // Straight to this message, as a draft that needs a new approval.
   await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/review#`));
+  await page.getByText("Edit this message").click();
   await expect(page.getByRole("textbox", { name: "Message" })).toContainText("released yet");
   expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("draft");
   await approveAll(page, 1, { byHand: true });
