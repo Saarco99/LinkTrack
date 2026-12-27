@@ -77,7 +77,7 @@ test("an artist connects Gmail with one button, tests it and disconnects", async
 
   // The app-password setup is still one tap away.
   await page.getByRole("link", { name: /Other ways to connect/ }).click();
-  await expect(page.getByText("Your email is with")).toBeVisible();
+  await expect(page.getByText("Your email is with", { exact: true })).toBeVisible();
 });
 
 test("stopping on Google's page connects nothing and says so", async ({ page }) => {

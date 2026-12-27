@@ -25,7 +25,6 @@ const CAPABILITIES = [
 
 const LEARN = [
   { key: "guide", href: "/guide", icon: "help" },
-  { key: "features", href: "/features", icon: "disc" },
   { key: "plans", href: "/plans", icon: "upload" },
 ] as const satisfies readonly { key: string; href: string; icon: PixelIconName }[];
 
@@ -46,12 +45,15 @@ export default async function HomePage() {
             {t("title")}
           </PageTitle>
           <p className="text-lg text-muted-foreground">{t("tagline")}</p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/sign-in" className={buttonVariants({ size: "lg" })}>
-              {t("signIn")}
-            </Link>
-            <Link href="/sign-up" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link href="/sign-up" className={buttonVariants({ size: "lg" })}>
               {t("signUp")}
+            </Link>
+            <Link
+              href="/sign-in"
+              className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {t("signIn")}
             </Link>
           </div>
         </div>
@@ -83,13 +85,19 @@ export default async function HomePage() {
             </li>
           ))}
         </ul>
+        <Link
+          href="/features"
+          className={buttonVariants({ variant: "outline", className: "self-start" })}
+        >
+          {landing("allFeatures")}
+        </Link>
       </section>
 
       <section aria-labelledby="learn-title" className="flex flex-col gap-5">
         <h2 id="learn-title" className="font-pixel text-3xl text-balance">
           {landing("learnHeading")}
         </h2>
-        <ul className="grid gap-4 md:grid-cols-3">
+        <ul className="grid gap-4 md:grid-cols-2">
           {LEARN.map(({ key, href, icon }) => {
             const item = (
               <li key={key} className="flex">

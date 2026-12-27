@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormAction } from "@/lib/form";
 
 const KNOWN_ERRORS = [
@@ -32,12 +33,13 @@ export function GrantForm({
 }) {
   const t = useTranslations("admin.plan");
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
     code === undefined ? undefined : t(isKnown(code) ? `errors.${code}` : "errors.unknown");
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
           id="plan"

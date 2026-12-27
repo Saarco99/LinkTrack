@@ -42,6 +42,7 @@ describe("daily digest repository", () => {
       userId: owner.id,
       name: "Nova Lights",
       email: owner.email,
+      timeZone: "UTC",
     });
 
     const trackId = await createTrack(workspaceId, "Night Drive");

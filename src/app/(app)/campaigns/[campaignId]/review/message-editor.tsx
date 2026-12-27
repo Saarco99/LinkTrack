@@ -79,7 +79,9 @@ export function MessageEditor({
   const saveText = async () => {
     await save();
   };
-  useMarkUnsaved(messageId, values.subject !== saved.subject || values.body !== saved.body, save);
+  const reset = useCallback(() => setValues(saved), [saved]);
+  const unsaved = values.subject !== saved.subject || values.body !== saved.body;
+  useMarkUnsaved(messageId, unsaved, save, reset);
   const failed = state.status === "error" ? state : null;
   const code = failed?.formError;
   const formError =

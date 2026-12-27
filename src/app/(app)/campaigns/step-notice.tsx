@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { confirmSaved } from "@/lib/unsaved-work";
 import { STEP_NOTICE_PARAMS, type StepNotice } from "@/server/domain/campaign-steps";
 
 /**
@@ -10,15 +11,26 @@ import { STEP_NOTICE_PARAMS, type StepNotice } from "@/server/domain/campaign-st
  * and the keyboard starts at the top of the new step. The address is cleaned
  * afterwards: reloading the page must not claim that something was saved again.
  */
-export function StepNoticeBox({ notice, children }: { notice: StepNotice; children?: ReactNode }) {
+export function StepNoticeBox({
+  campaignId,
+  notice,
+  children,
+}: {
+  campaignId: string;
+  notice: StepNotice;
+  children?: ReactNode;
+}) {
   const t = useTranslations("campaigns.notice");
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
     const url = new URL(window.location.href);
+    // The message step was left before it could learn that its text is saved.
+    // The address says so once: a page that comes back later confirms nothing.
+    if (url.searchParams.get("saved") === "message") confirmSaved(campaignId);
     for (const name of STEP_NOTICE_PARAMS) url.searchParams.delete(name);
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-  }, []);
+  }, [campaignId]);
   const text = () => {
     switch (notice.kind) {
       case "created":

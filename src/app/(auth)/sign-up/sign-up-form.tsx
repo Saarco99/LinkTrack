@@ -8,8 +8,9 @@ import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 import { sendByHand } from "@/lib/form";
-import { CheckInbox } from "../check-inbox";
+import { useAskToConfirm } from "../check-inbox";
 import { isRefusedEmailAction } from "./actions";
 
 export function SignUpForm() {
@@ -17,7 +18,7 @@ export function SignUpForm() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
-  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const askToConfirm = useAskToConfirm();
 
   async function send(form: FormData) {
     const email = String(form.get("email"));
@@ -29,11 +30,14 @@ export function SignUpForm() {
       setPending(false);
       return;
     }
-    const { data, error } = await authClient.signUp.email({
+    const account = {
       name: String(form.get("name")),
       email,
       password: String(form.get("password")),
-    });
+      // The new account starts in the artist's own zone (signUpTimeZone).
+      timeZone: deviceTimeZone(),
+    };
+    const { data, error } = await authClient.signUp.email(account);
     if (error) {
       setErrorKey(authErrorKey(error));
       setPending(false);
@@ -43,13 +47,11 @@ export function SignUpForm() {
     // gets this same answer, so the form never tells who has an account.
     if (!data.token) {
       setPending(false);
-      setAwaiting(email);
+      askToConfirm({ email });
       return;
     }
     router.push("/dashboard");
   }
-
-  if (awaiting) return <CheckInbox email={awaiting} onBack={() => setAwaiting(null)} />;
 
   return (
     <form

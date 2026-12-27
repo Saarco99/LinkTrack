@@ -12,15 +12,23 @@ export function PageTitle({
   children,
   tagline,
   size = "md",
+  focusable = false,
 }: {
   children: ReactNode;
   tagline: Tagline;
   size?: keyof typeof SIZES;
+  /** For a title that takes the focus when it replaces what somebody was using. */
+  focusable?: boolean;
 }) {
   const t = useTranslations("taglines");
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <h1 className={cn("font-pixel text-balance", SIZES[size])}>{children}</h1>
+      <h1
+        tabIndex={focusable ? -1 : undefined}
+        className={cn("font-pixel text-balance", focusable && "outline-none", SIZES[size])}
+      >
+        {children}
+      </h1>
       <p className="neon-text font-pixel text-base text-success sm:text-lg">
         {t(tagline)}
         <span aria-hidden className="animate-cursor">

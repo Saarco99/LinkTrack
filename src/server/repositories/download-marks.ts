@@ -12,7 +12,6 @@ import {
   markPlan,
   track,
   watermarkKey,
-  workspace,
 } from "@/server/db/schema";
 import { packOutline, unpackOutline, type Outline } from "@/server/domain/leaks/alignment";
 import { SHORT_MARK_BITS, shortMarkOf } from "@/server/domain/leaks/marking";
@@ -275,13 +274,4 @@ export async function listMarkPlans(workspaceId: string): Promise<StoredMarkPlan
     .where(eq(markPlan.workspaceId, workspaceId))
     .orderBy(desc(markPlan.createdAt));
   return rows.map((row) => ({ ...row, outline: unpackOutline(row.outline) }));
-}
-
-/** The artist's time zone, to show when a copy was first downloaded. */
-export async function getWorkspaceTimeZone(workspaceId: string): Promise<string> {
-  const [row] = await db()
-    .select({ timeZone: workspace.timezone })
-    .from(workspace)
-    .where(eq(workspace.id, workspaceId));
-  return row?.timeZone ?? "UTC";
 }

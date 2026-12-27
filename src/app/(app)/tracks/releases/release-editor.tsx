@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import { moveItem, releaseTrackBounds } from "@/server/domain/release-order";
@@ -52,6 +53,7 @@ export function ReleaseEditor({
   const errorText = useErrorText();
   const pickId = useId();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   // Controlled, so React's reset after the action keeps the title.
   const [title, setTitle] = useState(initial.title);
   const [tracks, setTracks] = useState(initial.tracks);
@@ -120,7 +122,7 @@ export function ReleaseEditor({
   }
 
   return (
-    <form action={formAction} className="flex max-w-3xl flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} className="flex max-w-3xl flex-col gap-6" noValidate>
       <FormError
         message={
           failed?.formError === "trackUnavailable"

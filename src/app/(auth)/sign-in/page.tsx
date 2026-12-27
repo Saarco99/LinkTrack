@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CheckInboxInstead } from "../check-inbox";
 import { GoogleSignInSection } from "../google-sign-in-section";
 import { ForgotPasswordLink } from "./forgot-password-link";
 import { SignInForm } from "./sign-in-form";
@@ -17,28 +18,39 @@ import { SignInForm } from "./sign-in-form";
 export const instant = false;
 
 export default async function SignInPage() {
-  const t = await getTranslations("auth.signIn");
+  const [t, tInbox] = await Promise.all([
+    getTranslations("auth.signIn"),
+    getTranslations("auth.checkInbox"),
+  ]);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <PageTitle tagline="signIn" size="sm">
-            {t("title")}
-          </PageTitle>
-        </CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <GoogleSignInSection />
-        <SignInForm />
-        <ForgotPasswordLink />
-      </CardContent>
-      <CardFooter className="gap-1 text-sm text-muted-foreground">
-        {t("noAccount")}
-        <Link href="/sign-up" className="py-3 text-foreground underline underline-offset-4">
-          {t("signUpLink")}
-        </Link>
-      </CardFooter>
-    </Card>
+    <CheckInboxInstead
+      title={
+        <PageTitle tagline="checkInbox" size="sm" focusable>
+          {tInbox("title")}
+        </PageTitle>
+      }
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <PageTitle tagline="signIn" size="sm">
+              {t("title")}
+            </PageTitle>
+          </CardTitle>
+          <CardDescription>{t("description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <GoogleSignInSection />
+          <SignInForm />
+          <ForgotPasswordLink />
+        </CardContent>
+        <CardFooter className="gap-1 text-sm text-muted-foreground">
+          {t("noAccount")}
+          <Link href="/sign-up" className="py-3 text-foreground underline underline-offset-4">
+            {t("signUpLink")}
+          </Link>
+        </CardFooter>
+      </Card>
+    </CheckInboxInstead>
   );
 }

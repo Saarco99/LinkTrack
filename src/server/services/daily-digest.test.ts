@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  canClaimDailyDigest,
   claimDailyDigest,
   finishDailyDigest,
   getDailyDigestActivity,
@@ -9,6 +10,7 @@ import { sendSystemEmail, systemMailEnabled } from "@/server/services/system-mai
 import { sendDailyDigests } from "./daily-digest";
 
 vi.mock("@/server/repositories/daily-digest", () => ({
+  canClaimDailyDigest: vi.fn(),
   claimDailyDigest: vi.fn(),
   finishDailyDigest: vi.fn(),
   getDailyDigestActivity: vi.fn(),
@@ -32,12 +34,20 @@ describe("sendDailyDigests", () => {
     vi.mocked(listDailyDigestRecipients).mockReset();
     vi.mocked(getDailyDigestActivity).mockReset();
     vi.mocked(claimDailyDigest).mockReset();
+    vi.mocked(canClaimDailyDigest).mockReset();
+    vi.mocked(canClaimDailyDigest).mockResolvedValue(true);
     vi.mocked(finishDailyDigest).mockReset();
     vi.mocked(sendSystemEmail).mockReset();
     vi.mocked(systemMailEnabled).mockReset();
     vi.mocked(systemMailEnabled).mockReturnValue(true);
     vi.mocked(listDailyDigestRecipients).mockResolvedValue([
-      { workspaceId: "workspace-1", userId: "user-1", name: "Nova", email: "nova@example.com" },
+      {
+        workspaceId: "workspace-1",
+        userId: "user-1",
+        name: "Nova",
+        email: "nova@example.com",
+        timeZone: "UTC",
+      },
     ]);
     vi.mocked(getDailyDigestActivity).mockResolvedValue({
       opens: 3,
@@ -62,7 +72,7 @@ describe("sendDailyDigests", () => {
     expect(sendSystemEmail).not.toHaveBeenCalled();
   });
 
-  it("claims, sends and records the previous UTC day's digest", async () => {
+  it("claims, sends and records the previous day's digest", async () => {
     vi.mocked(sendSystemEmail).mockResolvedValue({ kind: "sent" });
 
     await expect(sendDailyDigests(NOW)).resolves.toEqual({
@@ -83,6 +93,39 @@ describe("sendDailyDigests", () => {
       "dailyDigest",
     );
     expect(finishDailyDigest).toHaveBeenCalledWith(KEY, { status: "sent" });
+  });
+
+  it("sends to each owner at 9:00 in their own zone, about their own day", async () => {
+    const owner = (id: string, timeZone: string) => ({
+      workspaceId: `workspace-${id}`,
+      userId: `user-${id}`,
+      name: "Nova",
+      email: `${id}@example.com`,
+      timeZone,
+    });
+    vi.mocked(listDailyDigestRecipients).mockResolvedValue([
+      owner("york", "America/New_York"),
+      owner("berlin", "Europe/Berlin"),
+      owner("angeles", "America/Los_Angeles"),
+    ]);
+    vi.mocked(canClaimDailyDigest).mockImplementation(
+      async ({ workspaceId }) => workspaceId !== "workspace-berlin",
+    );
+    vi.mocked(sendSystemEmail).mockResolvedValue({ kind: "sent" });
+
+    // 9:00 in New York, 15:00 in Berlin (sent this morning), 6:00 in Los Angeles.
+    await expect(sendDailyDigests(new Date("2026-12-16T14:00:00Z"))).resolves.toEqual({
+      sent: 1,
+      skipped: 1,
+      failed: 0,
+      retryable: 0,
+    });
+    expect(getDailyDigestActivity).toHaveBeenCalledExactlyOnceWith(
+      "workspace-york",
+      new Date("2026-12-15T05:00:00Z"),
+      new Date("2026-12-16T05:00:00Z"),
+    );
+    expect(sendSystemEmail).toHaveBeenCalledOnce();
   });
 
   it("sends nothing for a digest another run already claimed", async () => {

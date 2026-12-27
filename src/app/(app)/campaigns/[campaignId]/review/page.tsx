@@ -383,7 +383,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   return (
     <UnsavedEditsProvider campaignId={campaignId}>
       <div className="flex flex-col gap-6">
-        {notice ? <StepNoticeBox notice={notice} /> : null}
+        {notice ? <StepNoticeBox campaignId={campaignId} notice={notice} /> : null}
         {rerunNotice ? <RerunNoticeBox notice={rerunNotice} /> : null}
         {/* The sample campaign is finished and fictional: nothing to approve or send. */}
         {campaign.isSample ? null : (

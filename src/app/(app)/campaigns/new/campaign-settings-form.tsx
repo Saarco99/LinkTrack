@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, type SelectOption } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState } from "@/lib/form";
 import { campaignLimits } from "@/server/domain/campaigns";
 import { createCampaignAction } from "../actions";
@@ -36,20 +37,12 @@ export function CampaignSettingsForm({
   const t = useTranslations("campaigns.settings");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(createCampaignAction, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const value = (name: string, fallback: string) => failed?.values[name] ?? fallback;
   const error = (name: string) => errorText(failed?.fieldErrors[name]);
   const firstSubject = value("trackId", selected ?? tracks[0]?.value ?? "");
   const [subject, setSubject] = useState(firstSubject);
-
-  // The button stays in view while the form scrolls, so the field that needs
-  // a change is brought into view.
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state.status === "error") {
-      form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-    }
-  }, [state]);
 
   return (
     <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>

@@ -16,7 +16,7 @@
     "title": "Send unreleased tracks. See who really listened.",
     "tagline": "LinkTrack gives every DJ, producer and label you pick a private link of their own. You see who listened, how far they got and what they thought.",
     "signIn": "Sign in",
-    "signUp": "Create account",
+    "signUp": "Create a free account",
     "video": {
       "label": "LinkTrack in 37 seconds. Music, no voice.",
       "caption": "See it in 37 seconds",
@@ -28,11 +28,12 @@
   "publicSite": {
     "navLabel": "Main",
     "homeLink": "LinkTrack home",
-    "features": "What it does",
+    "features": "Features",
     "guide": "How to use it",
     "plans": "Plans",
     "signIn": "Sign in",
-    "signUp": "Create account",
+    "signUp": "Create a free account",
+    "signUpShort": "Sign up",
     "footerLabel": "More about LinkTrack",
     "privacy": "Privacy policy"
   },
@@ -240,15 +241,12 @@
         "line": "Share the sets that played your track."
       }
     },
+    "allFeatures": "See every feature",
     "learnHeading": "Find out more",
     "learn": {
       "guide": {
         "title": "How to use LinkTrack",
         "body": "A step-by-step guide, from your first track to your first reply."
-      },
-      "features": {
-        "title": "Everything it can do",
-        "body": "Every feature, and what makes LinkTrack different from a promo service."
       },
       "plans": {
         "title": "Plans",
@@ -300,7 +298,7 @@
       "account": {
         "title": "Create your account",
         "do": [
-          "Open Create account.",
+          "Open Create a free account.",
           "Enter your name, your email address and a password of at least 12 characters, then press Create account.",
           "If LinkTrack emails you a link, press it to confirm your address.",
           "For extra safety, turn on two-factor authentication under Account, then Security."
@@ -308,11 +306,11 @@
         "alt": "The sign-up page, with boxes for your name, email address and password.",
         "intro": "Your account comes with its own private space for your tracks, contacts and campaigns. Nobody else can see them.",
         "steps": [
-          "Press Create account and enter your name, your email address and a password of at least 12 characters.",
+          "On the home page, press Create a free account. Enter your name, your email address and a password of at least 12 characters, then press Create account.",
           "If LinkTrack sends you an email to confirm your address, open it and press the link.",
           "If the sign-up page shows Continue with Google, you can use your Google account instead.",
           "For extra safety, open Account, then Security, and turn on two-factor authentication. You then enter a code from an authenticator app on your phone each time you sign in. Keep the backup codes somewhere safe.",
-          "After you sign in, Home shows a short checklist called Send your first track, with a button for each of the next steps."
+          "After you sign in, Home shows a short checklist called Send your first track, with a button for the next step."
         ]
       },
       "phone": {
@@ -360,7 +358,8 @@
           "Open Account, then Profile.",
           "Fill in your artist name, a short bio and a signature. The bio shows on listening pages, and the signature can go at the end of your messages.",
           "Add your links: SoundCloud, Instagram, Spotify, Beatport, Bandcamp and your website. They show on every listening page.",
-          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
+          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best.",
+          "Check Your time zone, pick another one if it is wrong, and press Save time zone. Your release days, follow-ups and daily digest use it."
         ]
       },
       "look": {
@@ -633,14 +632,14 @@
         "intro": "Every person’s private link records what they did, so you know who really listened. LinkTrack only counts what it can see: when someone presses a SoundCloud link, it shows Went to SoundCloud, but never counts it as a play.",
         "steps": [
           "Home shows your numbers at a glance and the latest activity: who opened their link, played the track, left feedback or replied.",
-          "Next to Showing on Home, pick which dates the numbers cover. Press Start from today to count from zero again: nothing is deleted, and All time brings every number back. Press Edit squares to choose what the four squares show.",
+          "After your first message went out, pick next to Showing on Home which dates the numbers cover. Press Start from today to count from zero again: nothing is deleted, and All time brings every number back. Press Edit squares to choose what the four squares show.",
           "Sent lists every message with its result: link opened, plays, how much of the track they heard, downloads, feedback and replies. Filter by campaign, track, state or result.",
           "The squares at the top of Sent count things like People reached, Played, Listened to the end, Will play it and Replied. Press Choose squares to pick the ones you care about and put them in order.",
           "Played means they listened for more than 5 seconds. Pressing play and stopping sooner only counts as opening the link.",
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
           "Each contact’s page starts with your history: the last message, what they opened and what they did last. Press Activity for every step.",
-          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each day."
+          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each morning, around 9:00 in your time zone."
         ]
       },
       "heatMap": {
@@ -1257,6 +1256,8 @@
       "progress": "{done} of {total} steps done",
       "done": "done",
       "todo": "to do",
+      "next": "next step",
+      "waitsFor": "First: {step}",
       "steps": {
         "track": "Upload a track",
         "audio": "Add the audio to your track",
@@ -1306,6 +1307,8 @@
     "unknownContact": "Contact removed",
     "notSent": "Not sent",
     "empty": "No messages match these filters.",
+    "nothingYet": "Nothing sent yet. The messages of your campaigns show here, with who listened.",
+    "start": "Start a campaign",
     "states": {
       "draft": "Waiting for you",
       "approved": "Waiting for you",
@@ -1642,6 +1645,7 @@
       "invalidChoice": "Choose one of the options.",
       "generic": "Something went wrong. Please try again.",
       "notFound": "This item no longer exists.",
+      "notOwner": "Only the owner of this account can change this.",
       "tooFewTracks": "Add at least 2 tracks.",
       "tooManyTracks": "A release can have up to 20 tracks.",
       "duplicateTrack": "Each track can be on the release once.",
@@ -1655,6 +1659,7 @@
     "new": "New track",
     "findLeak": "Find the leak",
     "empty": "No tracks yet. Add one to start a campaign.",
+    "emptyAdd": "Add your first track",
     "emptyArchived": "No archived tracks.",
     "showArchived": "Show archived tracks",
     "showActive": "Show active tracks",
@@ -1678,6 +1683,7 @@
         "status": "Status",
         "releaseDate": "Release date",
         "bpm": "BPM",
+        "bpmHint": "A whole number from 40 to 250.",
         "musicalKey": "Key",
         "musicalKeyHint": "For example: 8A or F minor.",
         "genre": "Genre",
@@ -1936,7 +1942,7 @@
       "form": {
         "intro": "Pick the day it comes out and add up to 4 links to stores, streaming services or a smart link. Today or an earlier date puts it out now; a later date waits for that day.",
         "date": "Release date",
-        "dateHint": "In your time zone. The pages switch at the start of this day.",
+        "dateHint": "The pages switch at the start of this day in your time zone. You can change your time zone in Account, then Profile.",
         "linksLegend": "Where to find it",
         "linksHint": "The buttons show in this order. Leave a row empty if you need fewer.",
         "url": "Link {number}",
@@ -2051,6 +2057,21 @@
     },
     "save": "Save profile",
     "saving": "Saving…",
+    "timeZone": {
+      "heading": "Time zone",
+      "label": "Your time zone",
+      "hint": "Your release days, follow-ups, daily digest and the dates on Home use it. A release day you already set moves to the new time zone too.",
+      "suggestion": "You haven’t chosen a time zone yet, so LinkTrack uses UTC. This device is set to {zone}. If that is right, press Save time zone.",
+      "save": "Save time zone",
+      "saving": "Saving…",
+      "ask": {
+        "question": "{count, plural, one {This puts {tracks} out now, because {date} has already begun in {zone}.} other {This puts {tracks} out now, because their release days have already begun in {zone}.}}",
+        "more": "{count, plural, one {# more track} other {# more tracks}}",
+        "what": "Private pages lose the player and show your store buttons.",
+        "yes": "Yes, change it",
+        "no": "Not yet"
+      }
+    },
     "picture": {
       "heading": "Profile picture",
       "hint": "Shown in LinkTrack and on your listening pages. A square photo works best.",
@@ -2514,6 +2535,7 @@
       "backToLists": "All lists",
       "new": "New list",
       "empty": "No lists yet. Create one, or add lists to contacts when you edit or import them.",
+      "emptyAdd": "Make your first list",
       "deleted": "List deleted. The people on it are still in your contacts.",
       "ended": "Everyone was taken off that list, so the list is gone. The people are still in your contacts.",
       "members": "{count, plural, one {# person} other {# people}}",
@@ -2542,7 +2564,8 @@
       "addCancel": "Back to the list",
       "name": "List name",
       "nameHint": "Lists are saved in lowercase.",
-      "noContacts": "Add some contacts first.",
+      "noContacts": "A list is made of people in your contacts, so add somebody first.",
+      "addContact": "Add a contact",
       "pickPeople": "Who is on this list?",
       "create": "Create list",
       "rename": "Name",
@@ -2720,6 +2743,7 @@
     "new": "New campaign",
     "backToList": "All campaigns",
     "empty": "No campaigns yet. Create one to send a track to hand-picked contacts.",
+    "emptyAdd": "Start your first campaign",
     "noRecipients": "No recipients yet",
     "listLabel": "Your campaigns",
     "cardMeta": "{track} · {date}",
@@ -2752,7 +2776,7 @@
     },
     "stateCount": "{state}: {count, number}",
     "settings": {
-      "needsSetup": "Before you create a campaign:",
+      "needsSetup": "A campaign sends one of your tracks, so add a track first.",
       "addTrack": "Add a track",
       "addAccount": "Connect email",
       "noAccount": "Your email is not connected yet. You can already send this campaign by hand, on SoundCloud, Trackstack, Instagram and WhatsApp. Connect your email whenever you want LinkTrack to send emails too.",
@@ -2947,7 +2971,13 @@
       "nextPeople": "Next: pick people",
       "saveAndStay": "Save",
       "nobodyYet": "Nobody is in this campaign yet. Pick people first, then review.",
-      "fixFirst": "Fix the problem shown under your text first."
+      "fixFirst": "Fix the problem shown under your text first.",
+      "putBack": {
+        "text": "This is the text you had not saved yet.",
+        "moved": "The saved message changed since you typed this text. Press Save to replace the saved message with this text, or use the saved one.",
+        "useSaved": "Use the saved message",
+        "startOver": "Start over"
+      }
     },
     "tags": {
       "first_name": "Name",
@@ -3173,7 +3203,7 @@
           "not_eligible": "This message can no longer receive a follow-up draft.",
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
-          "invalid_time_zone": "Your account's time zone is not valid. Ask the person who runs this site to fix it.",
+          "invalid_time_zone": "Your account's time zone is not valid. Choose it again in Account, then Profile.",
           "too_soon": "Choose a date at least seven days after the original message was sent.",
           "too_late": "Choose a date at most {days} days after the original message was sent."
         }
@@ -3293,22 +3323,24 @@
       "new": "New preset",
       "backToList": "All presets",
       "empty": "No presets yet. Create one for the people you send most of your tracks to.",
+      "emptyAdd": "Make your first preset",
       "saved": "Preset saved.",
       "toList": "Sends to “{list}”",
       "pickEachTime": "Pick people each time",
       "autoBadge": "Drafts for every new track",
       "delete": "Delete preset",
-      "needsAccount": "Connect your email first, so the preset knows where to send from.",
-      "connectEmail": "Connect email",
       "form": {
         "name": "Preset name",
         "nameHint": "For example “Techno DJs” or “Labels”.",
         "list": "Send to",
         "pickEachTime": "Pick people each time",
         "account": "Send from",
+        "noAccount": "Your email is not connected yet. You can use this preset to send by hand, on SoundCloud, Trackstack, Instagram and WhatsApp. Once you connect your email, it can send emails too.",
+        "connectEmail": "Connect email",
         "linkExpiryDays": "Links expire after (days)",
         "allowDownload": "Allow downloads",
         "autoDraft": "Draft a campaign automatically for every new track",
+        "fixFirst": "Fix the problem shown under your text first.",
         "autoDraftHint": "When you add a track, LinkTrack writes every message from this preset. Nothing is sent until you review and approve them.",
         "save": "Save preset"
       }
@@ -3318,6 +3350,7 @@
       "title": "Templates",
       "description": "A template keeps a subject and a message, with its fields, so a new campaign's message can start from it. Save one from the message step of any campaign.",
       "empty": "No templates yet. Write a message in a campaign, then choose “Save as template”.",
+      "emptyAction": "Open your campaigns",
       "listLabel": "Your templates",
       "subject": "Subject:",
       "rename": "Rename",
@@ -3509,7 +3542,7 @@
       "fromNameHint": "People see this next to your address, so use your artist name.",
       "fromEmail": "Your email address",
       "provider": "Your email is with",
-      "pickProvider": "Pick your email provider.",
+      "pickProvider": "Pick who your email is with first.",
       "providers": {
         "gmail": "Gmail",
         "icloud": "iCloud Mail",
@@ -3605,7 +3638,7 @@
       "description": "A once-a-day plain-text email with yesterday's listening activity and replies.",
       "enabled": "Daily digest is on.",
       "disabled": "Daily digest is off.",
-      "deliveryNote": "It arrives around 9:00 UTC and covers the previous day in UTC, from midnight to midnight. No activity means you still get a digest with zero totals.",
+      "deliveryNote": "It arrives around 9:00 in the morning in your time zone ({zone}) and covers the day before, from midnight to midnight. You can change your time zone in <profile>Profile</profile>. If you turn the digest on after 9:00, the first one comes within the hour. No activity means you still get a digest with zero totals.",
       "turnOn": "Turn daily digest on",
       "turnOff": "Turn daily digest off",
       "ownerOnly": "Only the owner of this account can turn the daily digest on or off.",
@@ -4240,7 +4273,9 @@
     "landing": "press start..",
     "noWorkspace": "no booth here yet..",
     "duplicates": "two of a kind..",
-    "emailVerified": "you’re in..",
+    "emailVerified": "the door is open..",
+    "emailNotVerified": "that one’s spent..",
+    "checkInbox": "one link to go..",
     "inboxPlacement": "keep it personal..",
     "emailSetup": "plug in your mailbox..",
     "forgotPassword": "lost the key?..",
@@ -4276,7 +4311,7 @@
     "intro": "LinkTrack helps artists send unreleased music privately and see who listened. This page explains what this LinkTrack keeps, and why. The person who runs this LinkTrack is responsible for the data on it.",
     "account": {
       "heading": "Your account",
-      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset."
+      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We also keep your time zone, which your browser tells us when you sign up and you can change in your profile, so that dates and times are right for you."
     },
     "google": {
       "heading": "Signing in with Google",
@@ -4853,6 +4888,7 @@
     "description": "A release is an EP or album: 2 to 20 of your tracks, sent as one private link. Your tracks stay as they are in your library.",
     "new": "New release",
     "empty": "No releases yet. Put tracks together to send an EP or album with one link.",
+    "emptyAdd": "Make your first release",
     "emptyArchived": "No archived releases.",
     "showArchived": "Show archived releases",
     "showActive": "Show active releases",
@@ -5049,11 +5085,15 @@
     "editor": {
       "title": "Catalog",
       "description": "One private page per person with more of your music. They can listen, say if they'd play each track, and download the ones you allow.",
+      "needsPlan": "A catalog needs {plan}",
       "tryItOut": "Set up your catalog and see the preview here. Saving it needs {plan}.",
       "keptWithoutPlan": "Your catalog is kept, but nobody can open it until you have {plan} again. Saving changes needs {plan} too.",
       "tracks": {
         "heading": "Tracks ({count}/{max})",
         "none": "No tracks yet. Add the tracks you want people to hear.",
+        "nonePlays": "You have no track with audio yet.",
+        "newTrack": "Add a track",
+        "openTracks": "Add audio to a track",
         "pick": "Add a track",
         "choose": "Choose a track",
         "add": "Add",

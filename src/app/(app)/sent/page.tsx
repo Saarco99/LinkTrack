@@ -11,6 +11,7 @@ import { ContactAvatar } from "@/components/contact-avatar";
 import { FilterPanel } from "@/components/filter-panel";
 import { ByHandLine } from "@/components/by-hand-line";
 import { PageTitle } from "@/components/page-title";
+import { EmptyState } from "@/components/pixel/empty-state";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import {
   getLastStartedCampaign,
   getSentFilterOptions,
   getSentTileCounts,
+  hasMessages,
   listSentMessages,
   SENT_PAGE_SIZE,
   type SentFilters,
@@ -144,6 +146,20 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     getSentFilterOptions(membership.workspaceId),
     getLastStartedCampaign(membership.workspaceId),
   ]);
+  // Squares and filters over nothing at all would only say zero.
+  if (page.rows.length === 0 && !(await hasMessages(membership.workspaceId))) {
+    return (
+      <EmptyState
+        action={
+          <Link href="/campaigns/new" className={buttonVariants()}>
+            {t("start")}
+          </Link>
+        }
+      >
+        {t("nothingYet")}
+      </EmptyState>
+    );
+  }
   const activeFilters = [filters.state, filters.campaignId, subject, filters.result].filter(
     Boolean,
   ).length;

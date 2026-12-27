@@ -6,6 +6,9 @@ import { deleteMessages, waitForMessage, type CaughtMessage } from "../support/m
 // at Mailpit and whose sign-up is open. One story, in order.
 test.describe.configure({ mode: "serial" });
 
+// A new account starts in the zone of the browser that signed up.
+test.use({ timezoneId: "Asia/Tokyo" });
+
 const artist = {
   name: "Echo Harbor",
   email: `echo-${Date.now()}@example.com`,
@@ -66,7 +69,10 @@ test("a throwaway address is refused at once, and can be corrected", async ({ pa
 
 test("a new artist confirms their address before getting in", async ({ page }) => {
   await signUp(page, artist);
-  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Check your inbox" })).toBeFocused();
+  // The form's own title and question are gone with the form.
+  await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
+  await expect(page.getByText("Already have an account?")).toHaveCount(0);
   await expect(page.getByText(`We sent a link to ${artist.email}.`)).toBeVisible();
   // The address never goes into the URL.
   expect(page.url()).not.toContain("echo-");
@@ -79,6 +85,7 @@ test("a new artist confirms their address before getting in", async ({ page }) =
     page.getByText("Confirm your email address first. We sent you a new link."),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByText("No account yet?")).toHaveCount(0);
 
   const message = await catchMessage(artist.email, "Confirm your email for LinkTrack");
   expect(message.headers.From).toEqual(["LinkTrack <accounts@example.com>"]);
@@ -172,6 +179,7 @@ test("a forgotten password is reset through the emailed link", async ({ page }) 
   await page.goto("/settings/email");
   await expect(page.getByRole("heading", { name: "Daily digest" })).toBeVisible();
   await expect(page.getByText("Daily digest is off.")).toBeVisible();
+  await expect(page.getByText("in your time zone (Asia/Tokyo)")).toBeVisible();
   await page.getByRole("button", { name: "Turn daily digest on" }).click();
   await expect(page.getByText("Daily digest is on.")).toBeVisible();
   await page.getByRole("button", { name: "Turn daily digest off" }).click();

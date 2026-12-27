@@ -81,11 +81,16 @@ export function refusesDisposableEmail(email: string): boolean {
   return plansEnabled() && isDisposableEmail(email);
 }
 
-export async function createOwnedWorkspace(input: { userId: string; userName: string }) {
+export async function createOwnedWorkspace(input: {
+  userId: string;
+  userName: string;
+  /** Checked already; without one the workspace starts as "not chosen" (UTC). */
+  timeZone?: string;
+}) {
   return db().transaction(async (tx) => {
     const [created] = await tx
       .insert(workspace)
-      .values({ name: defaultWorkspaceName(input.userName) })
+      .values({ name: defaultWorkspaceName(input.userName), timezone: input.timeZone })
       .returning({ id: workspace.id });
     if (!created) throw new Error("workspace insert returned no row");
     await tx

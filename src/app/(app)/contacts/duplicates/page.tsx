@@ -26,7 +26,6 @@ export default async function DuplicatesPage() {
           ← {t("contacts.backToList")}
         </Link>
         <PageTitle tagline="duplicates">{t("contacts.duplicates.title")}</PageTitle>
-        <p className="max-w-2xl text-muted-foreground">{t("contacts.duplicates.description")}</p>
       </div>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
         <PairList />
@@ -48,13 +47,16 @@ async function PairList() {
   });
   if (complete.length === 0) return <EmptyState>{t("none")}</EmptyState>;
   return (
-    <ul className="flex flex-col gap-6">
-      {complete.map(({ pair, a, b }) => (
-        <li key={`${pair.a}:${pair.b}`}>
-          <PairCard pair={pair} a={a} b={b} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="max-w-2xl text-muted-foreground">{t("description")}</p>
+      <ul className="flex flex-col gap-6">
+        {complete.map(({ pair, a, b }) => (
+          <li key={`${pair.a}:${pair.b}`}>
+            <PairCard pair={pair} a={a} b={b} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

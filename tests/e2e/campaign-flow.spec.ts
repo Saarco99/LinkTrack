@@ -174,6 +174,191 @@ test("the step bar keeps what was picked and written", async ({ page }) => {
   await expect(page).toHaveURL(/\/recipients$/);
 });
 
+test("a typed message is never lost without a question", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  const putBack = page.getByText("This is the text you had not saved yet.");
+
+  // Every link out of the step asks, not only the step bar.
+  await page.goto(`/campaigns/${campaignId}/message`);
+  // The server's page has empty fields: the opening text says the page is ready.
+  await expect(subject).toHaveText(/\S/);
+  const opening = (await subject.textContent()) ?? "";
+  await subject.fill("Made for your set");
+  await page.getByRole("link", { name: "Contacts" }).first().click();
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await expect(subject).toHaveText("Made for your set");
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Stay here" }).click();
+
+  // The browser's own ways out: it asks, and the text is there again after.
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(subject).toHaveText("Made for your set");
+  await expect(putBack).toBeVisible();
+
+  await page.getByRole("button", { name: /^(Use the saved message|Start over)$/ }).click();
+  await expect(subject).toHaveText(opening);
+  await expect(putBack).toHaveCount(0);
+
+  // Leaving on purpose forgets it, and nothing typed means no question.
+  await subject.fill("Never mind");
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await leave.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+  // Back through the app, where the page was only hidden, and with a new load.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/message$/);
+  await expect(subject).toHaveText(opening);
+  await page.reload();
+  await expect(subject).toHaveText(opening);
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+
+  // Signing out asks as well, before the session ends.
+  await page.goBack();
+  await subject.fill("Not sent yet");
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await expect(subject).toHaveText("Not sent yet");
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await leave.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("Back brings the typed message back", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const subject = page.getByRole("textbox", { name: "Subject" });
+
+  await page.goto(`/campaigns/${campaignId}/recipients`);
+  await page
+    .getByRole("navigation", { name: "Campaign steps" })
+    .getByRole("link", { name: "Message" })
+    .click();
+  await subject.fill("Typed before going back");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recipients$/);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await expect(subject).toHaveText("Typed before going back");
+
+  // Once saved it is the message, not something put back.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await page.reload();
+  await expect(subject).toHaveText("Typed before going back");
+  await expect(page.getByText("This is the text you had not saved yet.")).toHaveCount(0);
+
+  // Saved elsewhere since: what this tab saved before does not come back over it.
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await query("update campaign set subject_template = 'From another tab' where id = $1", [
+    campaignId,
+  ]);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await expect(subject).toHaveText("From another tab");
+});
+
+test("put-back text saved with Next does not come back over a newer message", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const message = `/campaigns/${campaignId}/message`;
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const next = page.getByRole("button", { name: /^Next: review/ });
+  const saved = page.getByRole("status").filter({ hasText: "Message saved." });
+  const putBack = page.getByText("This is the text you had not saved yet.");
+  const moved = page.getByText("The saved message changed since you typed this text.");
+  const saveElsewhere = (text: string) =>
+    query("update campaign set subject_template = $2 where id = $1", [campaignId, text]);
+
+  await page.goto(message);
+  await subject.fill("Typed before leaving");
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed before leaving");
+  await next.click();
+  await expect(saved).toBeVisible();
+  await saveElsewhere("From another tab");
+  await page.goto(message);
+  await expect(subject).toHaveText("From another tab");
+  await expect(putBack).toHaveCount(0);
+  await expect(moved).toHaveCount(0);
+
+  // Text that was never saved is still there, but says that it is older.
+  await subject.fill("Never saved");
+  await saveElsewhere("Newer in another tab");
+  await page.goto(message);
+  await expect(subject).toHaveText("Never saved");
+  await expect(moved).toBeVisible();
+  // The step bar does not save it over the newer message by itself.
+  await page
+    .getByRole("navigation", { name: "Campaign steps" })
+    .getByRole("link", { name: "Review" })
+    .click();
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await page.getByRole("button", { name: "Use the saved message" }).click();
+  await expect(subject).toHaveText("Newer in another tab");
+  await expect(moved).toHaveCount(0);
+
+  // The artist's own press does.
+  await subject.fill("Mine after all");
+  await saveElsewhere("Newer once more");
+  await page.goto(message);
+  await expect(moved).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saved).toBeVisible();
+  await expect(moved).toHaveCount(0);
+  await page.goto(message);
+  await expect(subject).toHaveText("Mine after all");
+  await expect(putBack).toHaveCount(0);
+});
+
+test("a save that fails keeps the typed message", async ({ page }) => {
+  const { workspaceId, userId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Maya Stone" }]);
+  const message = `/campaigns/${campaignId}/message`;
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  const next = page.getByRole("button", { name: /^Next: review/ });
+  const putBack = page.getByText("This is the text you had not saved yet.");
+
+  // Offline: the request never reaches the server.
+  await page.goto(message);
+  await subject.fill("Typed while offline");
+  await page.route("**/message", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  const failed = page.waitForEvent("requestfailed", (request) => request.method() === "POST");
+  await save.click();
+  await failed;
+  await page.unroute("**/message");
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed while offline");
+  await expect(putBack).toBeVisible();
+
+  // Signed out in the meantime: the save leads to the sign-in page.
+  await subject.fill("Typed after the session ended");
+  const cookies = await page.context().cookies();
+  await query("update session set token = 'ended-' || token where user_id = $1", [userId]);
+  await next.click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  // Signed in again, in the same tab.
+  await query("update session set token = substr(token, 7) where user_id = $1", [userId]);
+  await page.context().addCookies(cookies);
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed after the session ended");
+  await expect(putBack).toBeVisible();
+
+  // Saved at last: it is the message now, and nothing is put back.
+  await next.click();
+  await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+  await page.goto(message);
+  await expect(subject).toHaveText("Typed after the session ended");
+  await expect(putBack).toHaveCount(0);
+});
+
 async function seedHundred(workspaceId: string): Promise<string> {
   const campaignId = await seedCampaign(workspaceId, []);
   await query(
@@ -300,6 +485,23 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await expect(page.getByTestId("message-preview")).toHaveCount(99);
   await page.getByRole("button", { name: "Close all" }).click();
   await expect(page.getByTestId("message-preview").first()).toBeHidden();
+});
+
+test("showing only what needs a look keeps a message with unsaved edits", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedHundred(workspaceId);
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const fifth = await openMessage(page, "Person 005");
+  await fifth.getByText("Edit this message").click();
+  const text = fifth.getByRole("textbox", { name: "Message" });
+  await text.fill("Only for you:\n{{listen_link}}");
+  const filter = page.getByRole("button", { name: "2 need a look" });
+  await filter.click();
+  await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(text).toContainText("Only for you:");
+  await filter.click();
+  await expect(page.getByRole("article")).toHaveCount(100);
+  await expect(text).toContainText("Only for you:");
 });
 
 test("a link to one message opens its row", async ({ page }) => {

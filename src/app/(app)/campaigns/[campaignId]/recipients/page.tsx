@@ -86,7 +86,7 @@ async function RecipientsStep({
         </Alert>
       ) : null}
       {/* Keyed, so a second round of picks is told, and read out, again. */}
-      {notice ? <StepNoticeBox key={resetKey} notice={notice} /> : null}
+      {notice ? <StepNoticeBox key={resetKey} campaignId={campaignId} notice={notice} /> : null}
 
       <section aria-labelledby="add-heading" className="flex flex-col gap-4">
         <h2 id="add-heading" className="font-pixel text-xl">
