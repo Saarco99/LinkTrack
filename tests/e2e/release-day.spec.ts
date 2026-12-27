@@ -7,6 +7,7 @@ import {
   seedListenLinkForRelease,
   seedListenLinkForTrack,
 } from "./support/listening";
+import { openDisclosure } from "./support/disclosure";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedRelease } from "./support/releases";
 import { giveTracksAudio } from "./support/campaign-message";
@@ -66,7 +67,8 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
   const { token, linkId } = await seedListenLinkForTrack(workspaceId, track.id, { plays: 1 });
 
   await page.goto(`/tracks/${track.id}`);
-  await page.getByRole("link", { name: "Release day", exact: true }).click();
+  await openDisclosure(page, "Release day");
+  await page.getByRole("link", { name: "Set release day" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Release day" })).toBeVisible();
 
   // Error state: an address that is not https is refused.
@@ -167,6 +169,7 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
 
   // The artist sees the press on the track page.
   await page.goto(`/tracks/${track.id}`);
+  await openDisclosure(page, "Release day");
   await expect(page.getByText("1 press")).toBeVisible();
 
   // Not out yet: the thank-you note stays, but it can't be approved until the track is out again.

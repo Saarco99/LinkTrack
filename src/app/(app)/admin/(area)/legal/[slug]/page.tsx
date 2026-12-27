@@ -25,7 +25,7 @@ export default async function AdminLegalEditorPage({ params }: PageProps<"/admin
     <section aria-labelledby="legal-page-heading" className="flex flex-col gap-4">
       <Link
         href="/admin/legal"
-        className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline"
+        className="tap-room self-start text-sm text-muted-foreground underline-offset-4 hover:underline"
       >
         {t("back")}
       </Link>

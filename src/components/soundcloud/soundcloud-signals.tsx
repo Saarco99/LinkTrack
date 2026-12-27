@@ -87,7 +87,10 @@ export async function ContactSoundCloudSignals({
     return (
       <Frame>
         <p className="text-sm text-muted-foreground">{t("noProfile")}</p>
-        <a href="#soundcloudUrl" className="self-start text-sm underline underline-offset-4">
+        <a
+          href="#soundcloudUrl"
+          className="tap-room self-start text-sm underline underline-offset-4"
+        >
           {t("addProfile")}
         </a>
       </Frame>

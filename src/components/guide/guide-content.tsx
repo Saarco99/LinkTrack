@@ -203,7 +203,7 @@ export async function GuideContent({
                 </a>
               </figure>
               <details className="group min-w-0 self-start">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-2 pixel-box border px-3 py-1.5 text-sm hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-2 pixel-box border px-3 py-1.5 text-sm pointer-coarse:min-h-11 hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                   <PixelIcon name="down" className="size-3 group-open:rotate-180" />
                   {t("more")}
                   <span className="sr-only"> {t("moreAbout", { part })}</span>
@@ -219,7 +219,7 @@ export async function GuideContent({
             </div>
             <a
               href={`#${CONTENTS_ID}`}
-              className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="tap-room self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               {t("backToContents")}
             </a>

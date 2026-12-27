@@ -69,7 +69,7 @@ async function CampaignList() {
             <div className="flex items-start justify-between gap-3">
               <Link
                 href={`/campaigns/${campaign.id}`}
-                className="min-w-0 font-medium break-words hover:underline"
+                className="tap-room min-w-0 font-medium break-words hover:underline"
               >
                 {campaign.name}
               </Link>

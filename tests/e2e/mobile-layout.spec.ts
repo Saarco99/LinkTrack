@@ -1,6 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
+import { paletteOf } from "@/server/domain/app-theme";
 import { E2E_DATABASE_URL } from "./config";
+import { query } from "./support/campaign-message";
+import { disclosure, openDisclosure } from "./support/disclosure";
+import { seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentDashboard } from "./support/sent";
 
@@ -97,4 +101,236 @@ test("lists fit an iPhone screen without sideways scrolling", async ({ page }) =
     await page.evaluate(() => document.fonts.ready);
     expect.soft(await sidewaysOverflow(page), path).toEqual([]);
   }
+});
+
+const SMALL_PHONE = { width: 360, height: 740 };
+// No spaces or hyphens to break at: the hardest case for a narrow screen.
+const LONG_NAME = "Maximiliana".repeat(6).slice(0, 60);
+/** The sections of a track page that start closed. */
+const FOLDED = ["Release day", "Where it was played", "Share a report", "Details"];
+const LONG_EMAIL = `${"maximiliana".repeat(5).slice(0, 48)}@example.com`;
+
+test("a name and an address of 60 characters fit a small phone", async ({ page }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  const { contactId } = await seedLongNames(workspaceId);
+  await query(
+    `update contact set name = $2, email = $3, email_normalized = $3, tags = $4
+     where workspace_id = $1 and id = $5`,
+    [workspaceId, LONG_NAME, LONG_EMAIL, [LONG_NAME.toLowerCase()], contactId],
+  );
+  // One who is on the campaign already, so their name is in its lists and on Sent.
+  await query(`update contact set name = $2 where workspace_id = $1 and name = 'Mara Example'`, [
+    workspaceId,
+    LONG_NAME,
+  ]);
+  const [track] = await query<{ id: string }>(
+    `update track set title = $2 where workspace_id = $1 returning id`,
+    [workspaceId, LONG_NAME],
+  );
+  const [campaign] = await query<{ id: string }>(
+    `update campaign set name = $2 where workspace_id = $1 returning id`,
+    [workspaceId, LONG_NAME],
+  );
+  if (!track || !campaign) throw new Error("the seeded track or campaign is missing");
+  await query("insert into artist_profile (workspace_id, display_name) values ($1, $2)", [
+    workspaceId,
+    LONG_NAME,
+  ]);
+  await query("insert into release (workspace_id, title) values ($1, $2)", [
+    workspaceId,
+    LONG_NAME,
+  ]);
+  // One message to send by hand, so that page has a card.
+  await query(
+    `update contact set soundcloud_url = $2, soundcloud_url_normalized = $2 where id = $1`,
+    [contactId, `https://soundcloud.com/${LONG_NAME.toLowerCase()}`],
+  );
+  await query(
+    `with recipient as (
+       insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel,
+         display_name_snapshot)
+       values ($1, $2, $3, 'soundcloud', $4) returning id
+     )
+     insert into message (workspace_id, campaign_recipient_id, to_address, body, state, approved_at)
+     select $1, id, $5, 'Hi {{listen_link}}', 'awaiting_manual', now() from recipient`,
+    [
+      workspaceId,
+      campaign.id,
+      contactId,
+      LONG_NAME,
+      `https://soundcloud.com/${LONG_NAME.toLowerCase()}`,
+    ],
+  );
+  const { token } = await seedListenLinkForTrack(workspaceId, track.id, { allowDownload: true });
+
+  const pages = [
+    "/dashboard",
+    "/tracks",
+    `/tracks/${track.id}`,
+    "/tracks/releases",
+    "/campaigns",
+    "/campaigns/new",
+    `/campaigns/${campaign.id}/recipients`,
+    `/campaigns/${campaign.id}/message`,
+    `/campaigns/${campaign.id}/review`,
+    "/sent",
+    "/sent/queue",
+    "/contacts",
+    `/contacts/${contactId}`,
+    "/contacts/lists",
+    "/contacts/lists/new",
+    "/settings/profile",
+    "/settings/look",
+    "/settings/email",
+    "/settings/security",
+    "/settings/appearance",
+    `/l/${token}`,
+  ];
+  for (const path of pages) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    if (path === `/tracks/${track.id}`) {
+      for (const section of FOLDED) await openDisclosure(page, section);
+    }
+    await page.evaluate(() => document.fonts.ready);
+    expect.soft(await sidewaysOverflow(page), path).toEqual([]);
+  }
+});
+
+/** How far up and down from its middle a finger still presses this, in pixels. */
+async function pressHeight(target: Locator): Promise<number> {
+  await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  return target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    // A tick box counts with the words beside it, which press it too.
+    const parts = [element, ...((element as HTMLInputElement).labels ?? [])];
+    const x = box.left + Math.min(box.width / 2, 40);
+    const middle = box.top + box.height / 2;
+    const presses = (y: number) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit !== null && parts.some((part) => part.contains(hit));
+    };
+    let height = 0;
+    for (let y = middle; presses(y); y -= 0.5) height += 0.5;
+    for (let y = middle + 0.5; presses(y); y += 0.5) height += 0.5;
+    return height;
+  });
+}
+
+test("small links and buttons are 44 px high to a finger", async ({ browser }) => {
+  const phone = await browser.newPage({ viewport: PHONE, isMobile: true, hasTouch: true });
+  // Half a pixel at each end is lost to rounding.
+  const enough = 43;
+  const check = async (target: Locator, name: string) =>
+    expect.soft(await pressHeight(target), name).toBeGreaterThanOrEqual(enough);
+  try {
+    await phone.goto("/sign-in");
+    await check(phone.getByRole("link", { name: "Privacy" }).first(), "sign-in, Privacy");
+
+    const { workspaceId } = await signInAsNewMember(phone, { ownWorkspace: true });
+    await seedSentDashboard(workspaceId);
+    const [track] = await query<{ id: string }>("select id from track where workspace_id = $1", [
+      workspaceId,
+    ]);
+    if (!track) throw new Error("the seeded track is missing");
+
+    await phone.goto("/tracks");
+    await check(phone.getByRole("link", { name: "Show archived tracks" }), "Show archived tracks");
+    await check(phone.getByRole("main").getByRole("link", { name: /^Night Drive/ }), "track name");
+    await check(phone.getByRole("link", { name: "Add audio" }), "Add audio, under the track name");
+    const bar = phone.getByRole("navigation", { name: "Main" });
+    await check(bar.getByRole("link", { name: "Tracks" }), "tab bar");
+
+    await phone.goto(`/tracks/${track.id}`);
+    await check(phone.getByRole("link", { name: "All tracks" }), "back link");
+    await check(phone.getByRole("link", { name: "Send this track" }), "Send this track");
+
+    await phone.goto("/campaigns");
+    await check(phone.getByRole("button", { name: /^Use again/ }).first(), "Use again");
+
+    await phone.goto("/settings/appearance");
+    const settings = phone.getByRole("navigation", { name: "Account" });
+    await check(settings.getByRole("link", { name: "Email" }), "settings menu");
+    await check(
+      phone.getByRole("checkbox", { name: "Pixel font for titles and buttons" }),
+      "tick box",
+    );
+
+    // As the recipient: signed in as the artist, the form is off.
+    await phone.context().clearCookies();
+    const { token } = await seedListenLinkForTrack(workspaceId, track.id);
+    await phone.goto(`/l/${token}`);
+    // The answers are labels: their radio buttons are for screen readers only.
+    const rating = phone.getByRole("group", { name: "Rating" });
+    await check(rating.locator("label").first(), "listening page, a rating");
+    const credit = phone.getByRole("checkbox", { name: "Credit me in the artist's support list" });
+    await check(credit, "listening page, Credit me");
+    await check(phone.getByRole("button", { name: "Send feedback" }), "listening page, Send");
+  } finally {
+    await phone.close();
+  }
+});
+
+test("Appearance leaves the screen of a phone to the choices", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await signInAsNewMember(page);
+  await page.goto("/settings/appearance");
+  const gold = page.locator("label").filter({ hasText: "Gold" });
+  await gold.evaluate((element) => element.scrollIntoView({ block: "center" }));
+
+  // What stays in place while the choices scroll: the header and the tab bar.
+  const held = await page.evaluate(() => {
+    const middle = window.innerWidth / 2;
+    let height = 0;
+    for (let y = 0; y < window.innerHeight; y += 1) {
+      let at = document.elementFromPoint(middle, y);
+      while (at && !["fixed", "sticky"].includes(getComputedStyle(at).position)) {
+        at = at.parentElement;
+      }
+      if (at) height += 1;
+    }
+    return height;
+  });
+  expect(PHONE.height - held).toBeGreaterThan(PHONE.height / 2);
+  await expect(page.getByRole("navigation", { name: "Account" })).not.toBeInViewport();
+
+  await gold.click();
+  await expect(page.getByRole("radio", { name: "Gold" })).toBeChecked();
+});
+
+test("the track page starts with its one main button, and folds what is used now and then", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  const [track] = await query<{ id: string }>("select id from track where workspace_id = $1", [
+    workspaceId,
+  ]);
+  if (!track) throw new Error("the seeded track is missing");
+  await page.goto(`/tracks/${track.id}`);
+
+  const send = page.getByRole("link", { name: "Send this track" });
+  await expect(send).toBeInViewport();
+  const orange = paletteOf({ theme: "studio", accent: null }).primary;
+  await expect(send).toHaveCSS("background-color", orange);
+  const mainButtons = await page.getByRole("main").evaluate(
+    (main, color) =>
+      [...main.querySelectorAll<HTMLElement>("a, button")]
+        .filter((element) => element.checkVisibility())
+        .filter((element) => getComputedStyle(element).backgroundColor === color)
+        .map((element) => element.textContent),
+    orange,
+  );
+  expect(mainButtons).toEqual(["Send this track"]);
+  for (const name of FOLDED) {
+    await expect(disclosure(page, name), name).not.toHaveAttribute("open");
+  }
+
+  // The campaign starts with this track picked.
+  await send.click();
+  await expect(page).toHaveURL(new RegExp(`/campaigns/new\\?send=${track.id}$`));
+  await expect(page.getByRole("combobox", { name: "Track" })).toHaveValue(track.id);
 });

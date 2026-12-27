@@ -37,12 +37,12 @@ test("copy a campaign: two confirmations, then a draft copy to review", async ({
     )[0]?.total;
 
   await page.goto(`/campaigns/${campaignId}/review`);
-  const copy = page.getByRole("button", { name: "Copy", exact: true });
+  const copy = page.getByRole("button", { name: "Use again", exact: true });
   const dialog = page.getByRole("alertdialog");
 
   // Step one says what happens; Escape closes it and nothing is made.
   await copy.click();
-  await expect(dialog.getByRole("heading", { name: "Copy this campaign?" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Use this campaign again?" })).toBeVisible();
   // The same track and the same people, unless the artist picks otherwise.
   await expect(dialog.getByRole("combobox", { name: "Track" })).toHaveValue(/.+/);
   await expect(
@@ -60,7 +60,7 @@ test("copy a campaign: two confirmations, then a draft copy to review", async ({
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("combobox", { name: "Track" })).toBeVisible();
   // The loading text gave way to the choices; focus moved along with it.
-  await expect(dialog.getByRole("heading", { name: "Copy this campaign?" })).toBeFocused();
+  await expect(dialog.getByRole("heading", { name: "Use this campaign again?" })).toBeFocused();
   for (let press = 0; press < 4; press += 1) {
     await page.keyboard.press("Tab");
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
@@ -113,7 +113,7 @@ test("copy from the list onto another track, picking people anew", async ({ page
   await giveTracksAudio(workspaceId);
 
   await page.goto("/campaigns");
-  await page.getByRole("button", { name: "Copy “Night Drive promo”" }).first().click();
+  await page.getByRole("button", { name: "Use again: “Night Drive promo”" }).first().click();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByRole("combobox", { name: "Track" }).selectOption({ label: "Morning Fog" });
   await expect(dialog).toContainText("On another track, everyone gets your shared message.");
@@ -151,14 +151,14 @@ test("keyboard focus stays in the dialog when its choices arrive late", async ({
     if (route.request().method() === "POST") await release.promise;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Copy", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Use again", exact: true }).press("Enter");
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Getting the copy ready…");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   release.resolve();
 
   await expect(dialog.getByRole("combobox", { name: "Track" })).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "Copy this campaign?" })).toBeFocused();
+  await expect(dialog.getByRole("heading", { name: "Use this campaign again?" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("combobox", { name: "Track" })).toBeFocused();
 });

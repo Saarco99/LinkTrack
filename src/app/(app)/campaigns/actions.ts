@@ -341,7 +341,7 @@ export async function markRepliedAction(messageId: string): Promise<void> {
   refresh();
 }
 
-/** What the "Copy" dialog needs: who would be copied and the tracks to pick from. */
+/** What the "Use again" dialog needs: who would be copied and the tracks to pick from. */
 export async function copyDialogDataAction(campaignId: string): Promise<CopyDialogData | null> {
   const { membership } = await requireMember();
   if (!idSchema.safeParse(campaignId).success) return null;
@@ -364,7 +364,7 @@ const copyFormSchema = z.object({
 });
 
 /**
- * "Copy", after the artist confirmed twice: makes a new draft copy and opens
+ * "Use again", after the artist confirmed twice: makes a new draft copy and opens
  * its review step, or its people step when they pick people anew. Nothing is
  * sent; every message needs approval.
  */

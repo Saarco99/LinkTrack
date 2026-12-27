@@ -18,7 +18,7 @@ export default async function PresetPage({ params }: PageProps<"/campaigns/prese
     <>
       <Link
         href="/campaigns/presets"
-        className="text-sm text-muted-foreground hover:text-foreground"
+        className="tap-room text-sm text-muted-foreground hover:text-foreground"
       >
         ← {t("campaigns.presets.backToList")}
       </Link>

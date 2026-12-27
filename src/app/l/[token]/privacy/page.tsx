@@ -45,7 +45,7 @@ async function PrivacyNotice({ params }: Pick<PageProps<"/l/[token]/privacy">, "
     <ListenShell>
       <a
         href={`/l/${token}`}
-        className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="tap-room text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         ← {t("back")}
       </a>

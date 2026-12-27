@@ -18,7 +18,7 @@ export default async function NewReleasePage() {
       <div className="flex flex-col gap-2">
         <Link
           href="/tracks/releases"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
         >
           ← {t("releases.backToList")}
         </Link>

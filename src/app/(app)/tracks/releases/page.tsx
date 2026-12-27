@@ -13,7 +13,10 @@ export default async function ReleasesPage({ searchParams }: PageProps<"/tracks/
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/tracks" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/tracks"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("releases.backToTracks")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -83,7 +86,7 @@ async function ReleaseList({ searchParams }: Pick<PageProps<"/tracks/releases">,
       )}
       <Link
         href={showArchived ? "/tracks/releases" : "/tracks/releases?archived=1"}
-        className="self-start text-sm text-muted-foreground hover:text-foreground"
+        className="tap-room self-start text-sm text-muted-foreground hover:text-foreground"
       >
         {showArchived ? t("showActive") : t("showArchived")}
       </Link>

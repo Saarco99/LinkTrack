@@ -768,7 +768,7 @@ async function MessageBody({
   );
 }
 
-/** Shown on the review step of a campaign that "Copy" just made. */
+/** Shown on the review step of a campaign that "Use again" just made. */
 async function RerunNoticeBox({ notice }: { notice: RerunNotice }) {
   const t = await getTranslations("campaigns.runAgain");
   const skipped = RERUN_SKIP_REASONS.filter((reason) => notice.skipped[reason] > 0);

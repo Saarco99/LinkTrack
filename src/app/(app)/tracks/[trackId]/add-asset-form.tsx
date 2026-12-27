@@ -57,7 +57,7 @@ export function AddAssetForm({
         />
       </div>
       <div className="flex items-center gap-4">
-        <Button type="submit" pending={pending}>
+        <Button type="submit" variant="secondary" pending={pending}>
           {pending ? t("add.pending") : t("add.submit")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">

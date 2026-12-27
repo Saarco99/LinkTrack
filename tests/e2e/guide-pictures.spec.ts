@@ -225,9 +225,12 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await visit(page, "/campaigns/templates");
   await shot("templates", heading(page), { from: backLink(page), height: 360 });
   await visit(page, "/campaigns");
-  await page.getByRole("button", { name: "Copy “Harbour Lights — DJ promo”" }).first().click();
+  await page
+    .getByRole("button", { name: "Use again: “Harbour Lights — DJ promo”" })
+    .first()
+    .click();
   const copyDialog = page.getByRole("alertdialog");
-  await expect(copyDialog.getByRole("heading", { name: "Copy this campaign?" })).toBeVisible();
+  await expect(copyDialog.getByRole("heading", { name: "Use this campaign again?" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await shot("copy", copyDialog, { tight: true, pad: 0 });
   await page.keyboard.press("Escape");
@@ -247,6 +250,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
     height: 600,
   });
   await visit(page, `/tracks/${trackId}`);
+  await openDisclosure(page, "Where it was played");
   await shot("support", page.getByRole("heading", { name: "Where it was played" }), {
     height: 560,
   });

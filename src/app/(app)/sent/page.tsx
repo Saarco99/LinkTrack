@@ -14,6 +14,11 @@ import { EmptyState } from "@/components/pixel/empty-state";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import type { DeliveryFailureCode } from "@/server/channels/types";
@@ -184,76 +189,68 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
         >
           <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
             <span>{t("filters.state")}</span>
-            <select
-              name="state"
-              defaultValue={filters.state ?? ""}
-              className="h-10 border bg-background px-2"
-            >
-              <option value="">{t("filters.allStates")}</option>
+            <NativeSelect name="state" defaultValue={filters.state ?? ""} className="w-full">
+              <NativeSelectOption value="">{t("filters.allStates")}</NativeSelectOption>
               {MESSAGE_STATES.map((state) => (
-                <option key={state} value={state}>
+                <NativeSelectOption key={state} value={state}>
                   {t(`filters.stateOptions.${state}`)}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
             <span>{t("filters.campaign")}</span>
-            <select
+            <NativeSelect
               name="campaign"
               defaultValue={filters.campaignId ?? ""}
-              className="h-10 border bg-background px-2"
+              className="w-full"
             >
-              <option value="">{t("filters.allCampaigns")}</option>
+              <NativeSelectOption value="">{t("filters.allCampaigns")}</NativeSelectOption>
               {options.campaigns.map((item) => (
-                <option key={item.id} value={item.id}>
+                <NativeSelectOption key={item.id} value={item.id}>
                   {item.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
             <span>
               {t(options.releases.length > 0 ? "filters.trackOrRelease" : "filters.track")}
             </span>
-            <select
+            <NativeSelect
               name="track"
               defaultValue={subject ? subjectValue(subject) : ""}
-              className="h-10 border bg-background px-2"
+              className="w-full"
             >
-              <option value="">{t("filters.allTracks")}</option>
+              <NativeSelectOption value="">{t("filters.allTracks")}</NativeSelectOption>
               {options.tracks.map((item) => (
-                <option key={item.id} value={item.id}>
+                <NativeSelectOption key={item.id} value={item.id}>
                   {item.title}
-                </option>
+                </NativeSelectOption>
               ))}
               {options.releases.length > 0 ? (
-                <optgroup label={t("filters.releases")}>
+                <NativeSelectOptGroup label={t("filters.releases")}>
                   {options.releases.map((item) => (
-                    <option key={item.id} value={subjectValue({ releaseId: item.id })}>
+                    <NativeSelectOption key={item.id} value={subjectValue({ releaseId: item.id })}>
                       {item.title}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </optgroup>
+                </NativeSelectOptGroup>
               ) : null}
-            </select>
+            </NativeSelect>
           </label>
           <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
             <span>{t("filters.result")}</span>
-            <select
-              name="result"
-              defaultValue={filters.result ?? ""}
-              className="h-10 border bg-background px-2"
-            >
-              <option value="">{t("filters.allResults")}</option>
+            <NativeSelect name="result" defaultValue={filters.result ?? ""} className="w-full">
+              <NativeSelectOption value="">{t("filters.allResults")}</NativeSelectOption>
               {(["not_opened", "played", "replied", "needs_attention", "bounced"] as const).map(
                 (result) => (
-                  <option key={result} value={result}>
+                  <NativeSelectOption key={result} value={result}>
                     {t(`results.${result}`)}
-                  </option>
+                  </NativeSelectOption>
                 ),
               )}
-            </select>
+            </NativeSelect>
           </label>
           <input type="hidden" name="page" value="1" />
           <Button type="submit">{t("filters.apply")}</Button>
@@ -415,7 +412,10 @@ async function SentMessageCard({
             instead of squeezing these lines to one word each. */}
         <div className="min-w-0 flex-1 basis-48">
           {row.contactId ? (
-            <Link href={`/contacts/${row.contactId}`} className="font-medium hover:underline">
+            <Link
+              href={`/contacts/${row.contactId}`}
+              className="font-medium hover:underline pointer-coarse:inline-block pointer-coarse:py-2.5"
+            >
               {name}
             </Link>
           ) : (
@@ -473,7 +473,12 @@ async function SentMessageCard({
         </Result>
         <Result label={t("outcomes.plays")}>{row.plays}</Result>
         <Result label={t("outcomes.depth")}>
-          {row.maxDepthPercent === 100 ? t("outcomes.toTheEnd") : `${row.maxDepthPercent}%`}
+          {/* Nothing was played: "0%" would read as if they had listened. */}
+          {row.plays === 0 && row.maxDepthPercent === 0
+            ? t("outcomes.no")
+            : row.maxDepthPercent === 100
+              ? t("outcomes.toTheEnd")
+              : `${row.maxDepthPercent}%`}
         </Result>
         {showDownloads ? <Result label={t("outcomes.downloads")}>{row.downloads}</Result> : null}
         <Result label={t("outcomes.feedback")}>{feedbackResult || t("outcomes.no")}</Result>

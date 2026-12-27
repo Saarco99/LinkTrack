@@ -63,7 +63,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
       <div className="flex flex-col gap-2">
         <Link
           href="/admin/users"
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          className="tap-room text-sm text-muted-foreground underline-offset-4 hover:underline"
         >
           {t("back")}
         </Link>
@@ -146,7 +146,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
 
       <Link
         href={`/admin/audit?target=${target.id}`}
-        className="text-sm underline-offset-4 hover:underline"
+        className="tap-room text-sm underline-offset-4 hover:underline"
       >
         {t("history")}
       </Link>

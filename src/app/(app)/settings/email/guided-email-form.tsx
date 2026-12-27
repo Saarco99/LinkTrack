@@ -168,7 +168,7 @@ export function GuidedEmailForm({
         ) : null}
         <Link
           href="/settings/email?setup=advanced"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
         >
           {t("advanced")}
         </Link>

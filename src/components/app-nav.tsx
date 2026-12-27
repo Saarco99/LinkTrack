@@ -194,6 +194,10 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
   );
 }
 
+/** Pages without a tab of their own light the one they are opened from: Find the leak is under Tracks. */
+const isUnderTab = (key: (typeof TABS)[number]["key"], isActive: (href: string) => boolean) =>
+  key === "tracks" && isActive(LEAKS.href);
+
 /** The left sidebar on wide screens; on phones, a top bar and a bottom tab bar. */
 export function AppNav({
   userId,
@@ -276,15 +280,15 @@ export function AppNav({
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex flex-col border-b border-sidebar-border bg-sidebar/95 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 border-b border-sidebar-border bg-sidebar/95 backdrop-blur md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <Link
             href="/dashboard"
-            className="focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="tap-room focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <Logo />
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 pointer-coarse:*:size-11">
             <Link
               href={helpHref}
               aria-label={t("help")}
@@ -316,39 +320,38 @@ export function AppNav({
             </button>
           </div>
         </div>
-        {inSettings ? (
-          <nav aria-label={t("settings")} className="px-4 pb-3">
-            <ul
-              className={cn(
-                "grid gap-2",
-                settingsItems.length === 4 ? "grid-cols-4" : "grid-cols-3",
-              )}
-            >
-              {settingsItems.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex items-center justify-center gap-2 pixel-box border py-2 font-pixel text-xs",
-                        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                        active
-                          ? "bg-signal/15 text-signal"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <PixelIcon name={item.icon} />
-                      {t(item.key)}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        ) : null}
       </header>
+
+      {/* Phones: it scrolls away with the page, so the choices under it get the screen. */}
+      {inSettings ? (
+        <nav aria-label={t("settings")} className="px-5 pt-4 md:hidden">
+          <ul
+            className={cn("grid gap-2", settingsItems.length === 4 ? "grid-cols-4" : "grid-cols-3")}
+          >
+            {settingsItems.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <li key={item.key}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center justify-center gap-2 pixel-box border py-2 font-pixel text-xs",
+                      "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                      active
+                        ? "bg-signal/15 text-signal"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <PixelIcon name={item.icon} />
+                    {t(item.key)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      ) : null}
 
       {/* Phones: a tab bar within thumb reach, like a native app. */}
       <nav
@@ -357,14 +360,15 @@ export function AppNav({
       >
         <ul className="grid grid-cols-6">
           {TABS.map((item) => {
-            const active = item.key === "settings" ? inSettings : isActive(item.href);
+            const here = item.key === "settings" ? inSettings : isActive(item.href);
+            const active = here || isUnderTab(item.key, isActive);
             return (
               <li key={item.key}>
                 <Link
                   href={item.href}
-                  aria-current={active ? "page" : undefined}
+                  aria-current={here ? "page" : active ? "true" : undefined}
                   className={cn(
-                    "group relative flex flex-col items-center gap-1.5 py-2.5 font-pixel text-[0.65rem] leading-none [-webkit-tap-highlight-color:transparent] active:bg-sidebar-accent",
+                    "group relative flex min-h-11 flex-col items-center gap-1.5 py-2.5 font-pixel text-[0.65rem] leading-none [-webkit-tap-highlight-color:transparent] active:bg-sidebar-accent",
                     "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset",
                     active
                       ? "text-primary before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-primary"

@@ -29,7 +29,7 @@ function focusTitle(title: HTMLHeadingElement | null) {
 }
 
 /**
- * "Copy" with two separate confirmations (maintainer requests, 2026-12-17 and
+ * "Use again" with two separate confirmations (maintainer requests, 2026-12-17 and
  * 2026-12-19). The first says what happens and lets the artist pick the track
  * and whether the same people get it; the second makes the copy. The copy is
  * a draft: nothing is sent until the artist approves each message.
