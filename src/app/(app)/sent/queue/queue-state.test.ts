@@ -74,6 +74,28 @@ describe("queueReducer", () => {
   });
 });
 
+describe("queueReducer with a new list from the server", () => {
+  it("takes back a message that was edited, and keeps what happened to the others", () => {
+    let state = initialQueueState(["a", "b", "c"]);
+    state = queueReducer(state, { type: "started", id: "a", busy: "edit" });
+    state = queueReducer(state, { type: "done", id: "a" });
+    state = queueReducer(state, { type: "copied", id: "b", text: "Hi", clipboardWorked: true });
+    state = queueReducer(state, { type: "loaded", ids: ["b", "c", "a"] });
+    expect(state.order).toEqual(["b", "c", "a"]);
+    expect(state.current).toBe(0);
+    expect(state.statuses.a?.busy).toBeNull();
+    expect(state.statuses.b?.copiedText).toBe("Hi");
+  });
+
+  it("stays on the message with focus, and starts at the top when that one left", () => {
+    const state = queueReducer(initialQueueState(["a", "b", "c"]), { type: "focus", id: "c" });
+    expect(queueReducer(state, { type: "loaded", ids: ["c", "d"] }).current).toBe(0);
+    expect(queueReducer(state, { type: "loaded", ids: ["a", "b", "c"] }).current).toBe(2);
+    expect(queueReducer(state, { type: "loaded", ids: ["a", "b"] }).current).toBe(0);
+    expect(queueReducer(state, { type: "loaded", ids: [] }).order).toEqual([]);
+  });
+});
+
 describe("sendableAfter", () => {
   const everyone = () => true;
 

@@ -258,6 +258,30 @@ export function releaseIsDue(
   );
 }
 
+const SAYS_UNRELEASED =
+  /\bunreleased\b|\b(?:isn['’]t|not|hasn['’]t been)(?: yet)? (?:released|out)\b/i;
+
+/**
+ * Whether a message that has not gone out may still tell people that the track
+ * is unreleased, though it is out by now: it says so in words LinkTrack's own
+ * texts use, or it was approved before the track came out. The thank-you is
+ * written for the release, and a release (EP or album) stays private when one
+ * of its tracks comes out.
+ */
+export function mayStillSayUnreleased(message: {
+  releaseThanks: boolean;
+  releaseId: string | null;
+  trackReleasedAt: Date | null;
+  body: string | null;
+  /** Null while it is a draft. A later try to send leaves it as it was. */
+  approvedAt: Date | null;
+}): boolean {
+  const { trackReleasedAt, body, approvedAt } = message;
+  if (message.releaseThanks || message.releaseId !== null) return false;
+  if (trackReleasedAt === null || body === null) return false;
+  return SAYS_UNRELEASED.test(body) || (approvedAt !== null && approvedAt < trackReleasedAt);
+}
+
 /**
  * Whether a campaign's messages may be approved or delivered now. The
  * "It's out" thank-you tells people the track is out, so it waits while

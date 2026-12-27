@@ -36,7 +36,7 @@ import {
   type ReviewMessage,
 } from "@/server/domain/campaign-review";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
-import { thanksMayGo } from "@/server/domain/release-day";
+import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { isKnownTimeZone } from "@/server/domain/morning-delivery";
@@ -107,6 +107,8 @@ interface ReviewItem {
   received: ReceivedWarning | null;
   /** The links the email will show as buttons (Pro); null when it goes out as plain text. */
   buttons: EmailButton[] | null;
+  /** The track is out by now, and the message may still say that it is not. */
+  outdated: boolean;
 }
 
 // A message in these states has not gone out yet, so today's settings decide its look.
@@ -117,7 +119,15 @@ const NOT_SENT_YET: ReadonlySet<CampaignRecipientView["state"]> = new Set([
   "sending",
 ]);
 
-function reviewFacts({ recipient, preview, received }: ReviewItem): ReviewMessage {
+/** Its text can still be changed, or the message taken back. */
+const WAITS: ReadonlySet<CampaignRecipientView["state"]> = new Set([
+  "draft",
+  "approved",
+  "queued",
+  "awaiting_manual",
+]);
+
+function reviewFacts({ recipient, preview, received, outdated }: ReviewItem): ReviewMessage {
   return {
     kind: recipient.kind,
     channel: recipient.channel,
@@ -131,6 +141,7 @@ function reviewFacts({ recipient, preview, received }: ReviewItem): ReviewMessag
     bounced: recipient.bounce !== null,
     stopCode: recipient.errorCode,
     alreadyReceived: received !== null,
+    outdated,
     tooLong: preview !== null && tooLongForChannel(recipient.channel, preview),
   };
 }
@@ -241,6 +252,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           problem,
           received: receivedBy(recipient),
           buttons: null,
+          outdated: false,
         };
       }
       return {
@@ -255,6 +267,14 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
         problem: null,
         received: receivedBy(recipient),
         buttons: buttonsOf(recipient),
+        outdated:
+          WAITS.has(recipient.state) &&
+          !campaign.isSample &&
+          mayStillSayUnreleased({
+            ...campaign,
+            body: recipient.body,
+            approvedAt: recipient.approvedAt,
+          }),
       };
     }),
   );
@@ -444,6 +464,7 @@ async function RowWarnings({ item }: { item: ReviewItem }) {
       {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
         <Warning serious>{t(`notContactable.${recipient.notContactable}`)}</Warning>
       ) : null}
+      {item.outdated ? <Warning>{t(isDraft ? "outdated" : "outdatedWaiting")}</Warning> : null}
       {recipient.addressBlock && isDraft ? (
         <Warning serious>
           <span>{t(`addressBlock.${recipient.addressBlock}`)}</span>

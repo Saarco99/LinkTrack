@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, exists, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
@@ -24,7 +24,7 @@ import {
 } from "@/server/domain/assisted-queue";
 import type { MessageKind } from "@/server/db/schema/campaigns";
 import { notContactableCode } from "@/server/domain/campaign-review";
-import { thanksMayGo } from "@/server/domain/release-day";
+import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import { workspaceOptOutLine } from "@/server/services/opt-out-line";
 import {
   checkRecipientContactable,
@@ -62,6 +62,8 @@ export interface AssistedQueueItem {
   instagramProfileUrl: string | null;
   /** The artist copied it before; another copy adds a token and keeps the old one working. */
   copied: boolean;
+  /** The track is out by now, and the message may still say that it is not. */
+  outdated: boolean;
   /** Set when the contact must not get it; copying takes it off the list. */
   notContactable: NotContactableReason | null;
 }
@@ -95,7 +97,19 @@ function waitingIn(workspaceId: string, campaignId?: string, channel?: AssistedC
  * channels, the artist copied it. Looked up through the recipient's link,
  * which is indexed; the token's message is not.
  */
-export const copiedBefore = (executor: Executor) =>
+export const copiedBefore = (executor: Executor) => copied(executor);
+
+/**
+ * The same for the text as it was last approved: a copy from before the artist
+ * took the message back to edit it says nothing about the new text.
+ */
+const copiedSinceApproval = (executor: Executor) =>
+  copied(
+    executor,
+    or(isNull(message.approvedAt), gte(listenLinkToken.issuedAt, message.approvedAt)),
+  );
+
+const copied = (executor: Executor, when?: SQL) =>
   exists(
     executor
       .select({ one: sql`1` })
@@ -112,6 +126,7 @@ export const copiedBefore = (executor: Executor) =>
           eq(listenLink.workspaceId, message.workspaceId),
           eq(listenLink.campaignRecipientId, message.campaignRecipientId),
           eq(listenLinkToken.messageId, message.id),
+          when,
         ),
       ),
   );
@@ -139,7 +154,11 @@ export async function listAssistedQueue(
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
       whatsappNumber: contact.whatsappNumber,
-      copied: copiedBefore(database),
+      copied: copiedSinceApproval(database),
+      approvedAt: message.approvedAt,
+      releaseThanks: campaign.releaseThanks,
+      releaseId: campaign.releaseId,
+      trackReleasedAt: track.releasedAt,
     })
     .from(message)
     .innerJoin(campaignRecipient, recipientOfMessage)
@@ -162,6 +181,10 @@ export async function listAssistedQueue(
       instagramHandle,
       whatsappNumber,
       channel,
+      approvedAt,
+      releaseThanks,
+      releaseId,
+      trackReleasedAt,
       ...row
     }) => {
       if (!isAssistedChannel(channel)) return [];
@@ -176,6 +199,13 @@ export async function listAssistedQueue(
           ...row,
           channel,
           copied: Boolean(row.copied),
+          outdated: mayStillSayUnreleased({
+            body: row.body,
+            approvedAt,
+            releaseThanks,
+            releaseId,
+            trackReleasedAt,
+          }),
           profileUrl: assistedProfileUrl(channel, { current, written: toAddress }),
           instagramProfileUrl:
             channel === "instagram"
@@ -352,16 +382,19 @@ async function rememberOpenedAddress(
     .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
 }
 
-/** The artist copied the message: a listening token was issued for it. */
+/** The artist copied the message as it was last approved: a listening token was issued for it. */
 async function wasCopied(executor: Executor, workspaceId: string, messageId: string) {
-  const [token] = await executor
-    .select({ id: listenLinkToken.id })
-    .from(listenLinkToken)
+  const [row] = await executor
+    .select({ id: message.id })
+    .from(message)
     .where(
-      and(eq(listenLinkToken.workspaceId, workspaceId), eq(listenLinkToken.messageId, messageId)),
-    )
-    .limit(1);
-  return token !== undefined;
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.id, messageId),
+        copiedSinceApproval(executor),
+      ),
+    );
+  return row !== undefined;
 }
 
 /**
@@ -494,6 +527,44 @@ export async function markAssistedSent(
     await rememberOpenedAddress(tx, workspaceId, messageId, locked.row);
     await markContacted(tx, workspaceId, messageId, now);
     return { ok: true };
+  });
+}
+
+export type AssistedEditResult =
+  { ok: true; campaignId: string } | { ok: false; error: AssistedQueueError };
+
+/**
+ * Takes a waiting message back to a draft, so its text can be changed. It
+ * needs a new approval, like any draft.
+ */
+export async function takeBackToEdit(
+  workspaceId: string,
+  messageId: string,
+  actorUserId: string,
+): Promise<AssistedEditResult> {
+  return db().transaction(async (tx) => {
+    const locked = await lockWaiting(tx, workspaceId, messageId);
+    if (!locked.ok) return locked;
+    for (const event of ["cancel", "reopen"] as const) {
+      const result = await applyMessageTransition(tx, {
+        workspaceId,
+        messageId,
+        event,
+        actor: "user",
+        actorUserId,
+      });
+      if (!result.ok) return { ok: false, error: "not_waiting" };
+    }
+    const [row] = await tx
+      .select({ campaignId: campaignRecipient.campaignId })
+      .from(campaignRecipient)
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.id, locked.row.campaignRecipientId),
+        ),
+      );
+    return row ? { ok: true, campaignId: row.campaignId } : { ok: false, error: "not_found" };
   });
 }
 
