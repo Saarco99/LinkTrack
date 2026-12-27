@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { pulseWav } from "./support/audio";
 import { query } from "./support/campaign-message";
 import { approveAll, openMessage } from "./support/campaign-review";
+import { openDisclosure } from "./support/disclosure";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSender, shot } from "./support/releases";
 
@@ -316,7 +317,8 @@ test("a release campaign, from making the release to its results", async ({
   await test.step("Low Sun comes out: Theo is thanked, and his page shows the store", async () => {
     await page.getByRole("link", { name: "Tracks" }).first().click();
     await page.getByRole("link", { name: "Low Sun" }).click();
-    await page.getByRole("link", { name: "Release day", exact: true }).click();
+    await openDisclosure(page, "Release day");
+    await page.getByRole("link", { name: "Set release day" }).click();
     await page.getByLabel("Link 1").fill(BEATPORT);
     await page.getByRole("button", { name: "Save release day" }).click();
     await expect(page.getByText("Your thank-you note is ready to review.")).toBeVisible();
@@ -363,7 +365,7 @@ test("a release campaign, from making the release to its results", async ({
 
   await test.step("copy the campaign to the EP", async () => {
     await page.goto("/campaigns");
-    await page.getByRole("button", { name: "Copy “Album promo”" }).click();
+    await page.getByRole("button", { name: "Use again: “Album promo”" }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog
       .getByRole("combobox", { name: "Track or release" })

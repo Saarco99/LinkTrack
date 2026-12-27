@@ -104,7 +104,7 @@ export function SupportEntryForm({
         />
       </div>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" pending={pending}>
+        <Button type="submit" variant="secondary" pending={pending}>
           {mode === "add"
             ? pending
               ? t("form.adding")
@@ -114,7 +114,10 @@ export function SupportEntryForm({
               : t("form.save")}
         </Button>
         {cancelHref ? (
-          <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
+          <Link
+            href={cancelHref}
+            className="tap-room text-sm text-muted-foreground hover:text-foreground"
+          >
             {t("form.cancel")}
           </Link>
         ) : null}

@@ -102,12 +102,12 @@ export function ListenGreeting({
 export function ListenFooter({ basePath, outNow = false }: { basePath: string; outNow?: boolean }) {
   const t = useTranslations("listen.notice");
   return (
-    <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground">
+    <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground pointer-coarse:gap-8">
       <p>
         {t(outNow ? "trackingOutNow" : "tracking")}{" "}
         <a
           href={`${basePath}/privacy`}
-          className="underline underline-offset-4 hover:text-foreground"
+          className="tap-room underline underline-offset-4 hover:text-foreground"
         >
           {t("privacyLink")}
         </a>
@@ -115,7 +115,7 @@ export function ListenFooter({ basePath, outNow = false }: { basePath: string; o
       <p>
         <a
           href={`${basePath}/opt-out`}
-          className="underline underline-offset-4 hover:text-foreground"
+          className="tap-room underline underline-offset-4 hover:text-foreground"
         >
           {t("optOut")}
         </a>

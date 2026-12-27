@@ -160,7 +160,7 @@ export async function SoundCloudSection({
           <p className="text-sm text-muted-foreground">{t("never")}</p>
           <Link
             href="/privacy"
-            className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            className="tap-room self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
           >
             {t("privacy")}
           </Link>

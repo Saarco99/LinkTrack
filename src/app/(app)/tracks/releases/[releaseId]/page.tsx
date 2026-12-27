@@ -58,7 +58,7 @@ async function ReleaseDetail({
       <div className="flex flex-col gap-2">
         <Link
           href="/tracks/releases"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
         >
           ← {t("backToList")}
         </Link>
@@ -97,8 +97,8 @@ async function ReleaseDetail({
               <form key={preset.id} action={draftFromPresetAction}>
                 <input type="hidden" name="presetId" value={preset.id} />
                 <input type="hidden" name="trackId" value={subject} />
-                <Button type="submit" variant="secondary">
-                  {t("send.withPreset", { preset: preset.name })}
+                <Button type="submit" variant="secondary" className="max-w-full">
+                  <span className="truncate">{t("send.withPreset", { preset: preset.name })}</span>
                 </Button>
               </form>
             ))}

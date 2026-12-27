@@ -16,6 +16,22 @@ async function choose(page: Page, name: string) {
   await page.locator("label").filter({ hasText: name }).click();
 }
 
+test("the browser draws its own parts, such as the calendar, light or dark like the theme", async ({
+  page,
+}) => {
+  const { userId } = await signInAsNewMember(page);
+  const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  const glow = () => page.locator("p.neon-text").first();
+  for (const theme of ["studio", "daylight", "midnight", "contrast"]) {
+    await setTheme(userId, theme);
+    await page.goto("/settings/appearance");
+    expect(await scheme(), theme).toBe(theme === "daylight" ? "light" : "dark");
+    // The neon glow looks like a smudge on a light page.
+    if (theme === "daylight") await expect(glow()).toHaveCSS("text-shadow", "none");
+    else await expect(glow()).not.toHaveCSS("text-shadow", "none");
+  }
+});
+
 /** The theme's name (`--app-theme`, empty without one) and the page's colour as the browser has it. */
 function shownTheme(page: Page) {
   return page.evaluate(() => ({

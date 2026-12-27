@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { lookOf, lookStyle, type LookColors } from "@/server/domain/listening-look";
+import { colorSchemeOf, lookOf, lookStyle, type LookColors } from "@/server/domain/listening-look";
 import {
   backdropLookOf,
   headingFontValue,
@@ -35,7 +35,10 @@ export function LookPart({
   if (style && style.font !== "pixel") variables["--heading-font"] = headingFontValue(style.font);
   if (tint !== null) variables["--backdrop-tint"] = String(tint);
   return (
-    <div className={cn(SCOPE, className)} style={variables as CSSProperties}>
+    <div
+      className={cn(SCOPE, className)}
+      style={{ ...variables, colorScheme: colorSchemeOf(palette) } as CSSProperties}
+    >
       {children}
     </div>
   );

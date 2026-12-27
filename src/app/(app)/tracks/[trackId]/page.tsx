@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { Disclosure } from "@/components/disclosure";
 import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { io } from "next/cache";
@@ -10,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { TrackSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { playbackOf } from "@/server/domain/stream-copy";
 import { isAiffLink } from "@/server/domain/track-assets";
@@ -100,7 +101,10 @@ async function TrackDetail({
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/tracks" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/tracks"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -137,6 +141,44 @@ async function TrackDetail({
           </AlertDescription>
         </Alert>
       ) : null}
+
+      {archived ? null : (
+        <section aria-labelledby="send-heading" className="flex flex-col items-start gap-3">
+          <h2 id="send-heading" className="sr-only">
+            {t("send.heading")}
+          </h2>
+          <Link
+            href={`/campaigns/new?${new URLSearchParams({ send: track.id })}`}
+            className={buttonVariants({ size: "lg" })}
+          >
+            {t("send.heading")}
+          </Link>
+          {presets.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("send.noPresets")}{" "}
+              <Link href="/campaigns/presets/new" className="tap-room underline">
+                {t("send.createPreset")}
+              </Link>
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {presets.map((preset) => (
+                <li key={preset.id}>
+                  <form action={draftFromPresetAction}>
+                    <input type="hidden" name="presetId" value={preset.id} />
+                    <input type="hidden" name="trackId" value={track.id} />
+                    <Button type="submit" variant="outline" className="max-w-full">
+                      <span className="truncate">
+                        {t("send.withPreset", { preset: preset.name })}
+                      </span>
+                    </Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="audio-heading" className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
@@ -211,40 +253,6 @@ async function TrackDetail({
         />
       ) : null}
 
-      <section aria-labelledby="send-heading" className="flex flex-col gap-3">
-        <h2 id="send-heading" className="font-pixel text-xl">
-          {t("send.heading")}
-        </h2>
-        {presets.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("send.noPresets")}{" "}
-            <Link href="/campaigns/presets/new" className="underline">
-              {t("send.createPreset")}
-            </Link>
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {presets.map((preset) => (
-              <li key={preset.id}>
-                <form action={draftFromPresetAction}>
-                  <input type="hidden" name="presetId" value={preset.id} />
-                  <input type="hidden" name="trackId" value={track.id} />
-                  <Button type="submit" variant="secondary">
-                    {t("send.withPreset", { preset: preset.name })}
-                  </Button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Link
-          href="/campaigns/new"
-          className="self-start text-sm text-muted-foreground hover:text-foreground"
-        >
-          {t("send.custom")}
-        </Link>
-      </section>
-
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 id="assets-heading" className="font-pixel text-xl">
@@ -271,16 +279,22 @@ async function TrackDetail({
 
       <ReportLinksSection workspaceId={membership.workspaceId} trackId={track.id} now={now} />
 
-      <section aria-labelledby="details-heading" className="flex flex-col gap-4">
-        <h2 id="details-heading" className="font-pixel text-xl">
-          {t("form.detailsHeading")}
-        </h2>
-        <TrackForm
-          action={updateTrackAction.bind(null, track.id)}
-          initial={formValues(track)}
-          mode="edit"
-          releaseDaySet={track.releaseDaySetAt !== null}
-        />
+      <section aria-labelledby="details-heading">
+        <Disclosure
+          heading={
+            <h2 id="details-heading" className="font-pixel text-xl">
+              {t("form.detailsHeading")}
+            </h2>
+          }
+          note={t("form.detailsNote")}
+        >
+          <TrackForm
+            action={updateTrackAction.bind(null, track.id)}
+            initial={formValues(track)}
+            mode="edit"
+            releaseDaySet={track.releaseDaySetAt !== null}
+          />
+        </Disclosure>
       </section>
     </>
   );
@@ -301,7 +315,10 @@ async function SampleTrack({ track }: { track: TrackDetails }) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/tracks" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/tracks"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
@@ -328,7 +345,7 @@ async function SampleTrack({ track }: { track: TrackDetails }) {
           ),
         )}
       </dl>
-      <Link href="/tracks/new" className="self-start text-sm text-primary hover:underline">
+      <Link href="/tracks/new" className="tap-room self-start text-sm text-primary hover:underline">
         {t("new")}
       </Link>
     </>

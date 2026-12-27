@@ -35,7 +35,7 @@ async function Leaks() {
       <div className="flex flex-col gap-4">
         <Link
           href="/tracks"
-          className="self-start text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room self-start text-sm text-muted-foreground hover:text-foreground"
         >
           ← {t("back")}
         </Link>

@@ -14,6 +14,9 @@ const PAGES = [
   { key: "plans", href: "/plans" },
 ] as const;
 
+/** Rows of links wrap on a phone, so on touch screens each is really 44px high. */
+const ROW = "flex flex-wrap gap-x-5 gap-y-2 pointer-coarse:gap-y-0";
+const ROW_LINK = "pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
 const FOCUS = "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 
 /** Header, footer and page width shared by the signed-out pages. */
@@ -30,7 +33,7 @@ export async function PublicShell({
     <div className="flex flex-1 flex-col">
       <header className="border-b border-border">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 md:px-10">
-          <Link href="/" aria-label={t("homeLink")} className={cn("rounded-lg", FOCUS)}>
+          <Link href="/" aria-label={t("homeLink")} className={cn("tap-room rounded-lg", FOCUS)}>
             <Logo />
           </Link>
           <Link
@@ -40,7 +43,7 @@ export async function PublicShell({
             {t("signIn")}
           </Link>
           <nav aria-label={t("navLabel")} className="w-full md:ms-auto md:w-auto">
-            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            <ul className={ROW}>
               {PAGES.map((page) => {
                 const item = (
                   <li key={page.key}>
@@ -49,6 +52,7 @@ export async function PublicShell({
                       aria-current={current === page.key ? "page" : undefined}
                       className={cn(
                         "font-pixel text-sm",
+                        ROW_LINK,
                         FOCUS,
                         current === page.key
                           ? "text-primary"
@@ -75,13 +79,13 @@ export async function PublicShell({
       <footer className="border-t border-border">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-5 py-8 md:px-10">
           <nav aria-label={t("footerLabel")}>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <ul className={cn(ROW, "text-sm")}>
               {PAGES.map((page) => {
                 const item = (
                   <li key={page.key}>
                     <Link
                       href={page.href}
-                      className={cn("text-muted-foreground hover:text-foreground", FOCUS)}
+                      className={cn("text-muted-foreground hover:text-foreground", ROW_LINK, FOCUS)}
                     >
                       {t(page.key)}
                     </Link>
@@ -96,7 +100,7 @@ export async function PublicShell({
               <li>
                 <Link
                   href="/privacy"
-                  className={cn("text-muted-foreground hover:text-foreground", FOCUS)}
+                  className={cn("text-muted-foreground hover:text-foreground", ROW_LINK, FOCUS)}
                 >
                   {t("privacy")}
                 </Link>

@@ -12,6 +12,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { TrackArtwork } from "@/components/track-artwork";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import { listTrackAudio } from "@/server/repositories/track-audio";
 import { listTracks } from "@/server/repositories/tracks";
@@ -24,7 +25,11 @@ export default async function TracksPage({ searchParams }: PageProps<"/tracks">)
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="tracks">{t("tracks.title")}</PageTitle>
-        <div className="flex flex-wrap gap-3">
+        {/* On a phone the main button sits beside the title, not alone under the others. */}
+        <Link href="/tracks/new" className={cn(buttonVariants(), "sm:order-last")}>
+          {t("tracks.new")}
+        </Link>
+        <div className="flex flex-wrap gap-3 max-sm:basis-full sm:ms-auto">
           <Suspense fallback={null}>
             <FindLeakLink />
           </Suspense>
@@ -33,9 +38,6 @@ export default async function TracksPage({ searchParams }: PageProps<"/tracks">)
           </Link>
           <Link href="/tracks/catalog" className={buttonVariants({ variant: "outline" })}>
             {t("tracks.catalog")}
-          </Link>
-          <Link href="/tracks/new" className={buttonVariants()}>
-            {t("tracks.new")}
           </Link>
         </div>
       </div>
@@ -114,7 +116,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Link
                       href={`/tracks/${track.id}`}
-                      className="min-w-0 truncate text-base font-semibold hover:underline"
+                      className="tap-room min-w-0 truncate text-base font-semibold hover:underline"
                     >
                       {track.title}
                       {track.version ? (
@@ -144,7 +146,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                   ) : audio && playback === "failed" ? (
                     <Link
                       href={`/tracks/${track.id}#audio-heading`}
-                      className="self-start text-sm text-destructive underline-offset-4 hover:underline"
+                      className="tap-room self-start text-sm text-destructive underline-offset-4 hover:underline"
                     >
                       {t("audio.copyFailedShort")}
                     </Link>
@@ -163,7 +165,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <Link
                         href={`/tracks/${track.id}#audio-heading`}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
+                        className="tap-room font-medium text-primary underline-offset-4 hover:underline"
                       >
                         {t("audio.add")}
                       </Link>
@@ -178,7 +180,7 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
       )}
       <Link
         href={showArchived ? "/tracks" : "/tracks?archived=1"}
-        className="self-start text-sm text-muted-foreground hover:text-foreground"
+        className="tap-room self-start text-sm text-muted-foreground hover:text-foreground"
       >
         {showArchived ? t("showActive") : t("showArchived")}
       </Link>

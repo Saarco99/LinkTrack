@@ -3,7 +3,7 @@ import { campaignLimits, type RecipientChannel } from "./campaigns";
 import type { MessageState } from "./message-state";
 
 /*
- * "Copy" (first "Run again") makes a new draft campaign from another one:
+ * "Use again" (first "Run again") makes a new draft campaign from another one:
  * the same message, link settings and, if the artist wants, the same
  * recipients on the same channels. The track may be changed. Nothing in it is
  * approved: every message waits for the artist again (CLAUDE.md §2.1).

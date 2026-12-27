@@ -28,7 +28,7 @@ import type { Executor } from "@/server/repositories/messages";
 import { findNotContactable } from "./suppression";
 
 /*
- * "Copy" (maintainer requests, 2026-12-17 as "Run again" and 2026-12-19).
+ * "Use again" (maintainer requests, 2026-12-17 as "Run again" and 2026-12-19).
  * The copy is a plain draft campaign: its messages are drafts that the artist
  * reviews and approves one more time, so nothing leaves without explicit
  * approval (CLAUDE.md §2.1). Each recipient gets a new listening link; no
@@ -186,7 +186,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
   return { source, recipients };
 }
 
-/** What "Copy" would do with the same people, for the dialog; null when there is no campaign. */
+/** What "Use again" would do with the same people, for the dialog; null when there is no campaign. */
 export async function previewCampaignRerun(
   workspaceId: string,
   campaignId: string,

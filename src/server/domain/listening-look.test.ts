@@ -4,6 +4,7 @@ import {
   CHOSEN_TINT,
   LINKTRACK_LOOK,
   logoPlate,
+  isLightBackground,
   LOOK_BACKGROUNDS,
   LOOK_VARIABLES,
   lookCss,
@@ -114,8 +115,16 @@ describe("lookCss", () => {
 
   it("writes one rule with nothing but colours in it", () => {
     const css = lookCss(palette);
-    expect(css).toMatch(/^html\.dark\{(?:--[a-z-]+:#[0-9a-f]{6};?)+\}$/);
+    expect(css).toMatch(/^html\.dark\{color-scheme:dark;(?:--[a-z-]+:#[0-9a-f]{6};?)+\}$/);
     for (const name of LOOK_VARIABLES) expect(css).toContain(`--${name}:${palette[name]}`);
+  });
+
+  it("tells the browser whether the page is light or dark", () => {
+    for (const background of LOOK_BACKGROUNDS) {
+      const css = lookCss(lookOf({ ...LINKTRACK_LOOK, background }).palette);
+      const scheme = isLightBackground(background) ? "light" : "dark";
+      expect(css, background).toContain(`{color-scheme:${scheme};`);
+    }
   });
 
   it("refuses anything that is not a colour", () => {

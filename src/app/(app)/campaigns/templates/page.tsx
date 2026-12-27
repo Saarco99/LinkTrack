@@ -14,7 +14,10 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/campai
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/campaigns"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("campaigns.backToList")}
         </Link>
         <PageTitle tagline="templates">{t("campaigns.templates.title")}</PageTitle>

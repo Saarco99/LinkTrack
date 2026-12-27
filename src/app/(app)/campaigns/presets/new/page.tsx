@@ -16,7 +16,7 @@ export default async function NewPresetPage() {
       <div className="flex flex-col gap-2">
         <Link
           href="/campaigns/presets"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
         >
           ← {t("campaigns.presets.backToList")}
         </Link>

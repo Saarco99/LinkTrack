@@ -11,6 +11,7 @@ import {
   APP_THEME_STYLESHEET,
   APP_THEMES,
   appearanceVariables,
+  colorSchemeOf,
   lookOf,
   type AppAccent,
   type Appearance,
@@ -70,9 +71,8 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
   const ids = useId();
 
   return (
-    // Below the wide layout, a flex column: the preview stays in view at the
-    // bottom of the screen while the choices above it scroll (a grid row would
-    // hold it in place).
+    // On a phone the screen belongs to the choices: the preview is small and scrolls
+    // along, between the last choice and Save. Every theme card shows its own colours.
     <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="flex min-w-0 flex-col gap-8">
         <fieldset className="flex min-w-0 flex-col gap-3">
@@ -91,7 +91,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
                   onChange={() => setTheme(id)}
                   aria-labelledby={`${ids}-${id}-name`}
                   aria-describedby={`${ids}-${id}-description`}
-                  className={cn("sr-only", CLEAR_OF_PREVIEW)}
+                  className="sr-only"
                 />
                 <ThemeSwatch theme={id} />
                 <span className="flex items-center justify-between gap-2 px-3 pt-3 font-pixel text-base">
@@ -120,7 +120,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
             {[null, ...APP_ACCENTS].map((id) => (
               <label
                 key={id ?? "theme"}
-                className="flex cursor-pointer items-center gap-2 pixel-box border px-3 py-2 text-sm has-checked:pixel-box-match has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                className="flex cursor-pointer items-center gap-2 pixel-box border px-3 py-2 text-sm pointer-coarse:min-h-11 has-checked:pixel-box-match has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
               >
                 <input
                   type="radio"
@@ -128,7 +128,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
                   value={id ?? "theme"}
                   defaultChecked={saved.accent === id}
                   onChange={() => setAccent(id)}
-                  className={cn("sr-only", CLEAR_OF_PREVIEW)}
+                  className="sr-only"
                 />
                 <span
                   aria-hidden
@@ -160,7 +160,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
               defaultChecked={saved.pixelFont}
               onChange={(event) => setPixelFont(event.currentTarget.checked)}
               aria-describedby="pixel-font-hint"
-              className={cn("mt-0.5 size-4 shrink-0 accent-primary", CLEAR_OF_PREVIEW)}
+              className="mt-0.5 size-4 shrink-0 accent-primary"
             />
             <span className="flex flex-col gap-1">
               <span>{t("font.pixel")}</span>
@@ -174,7 +174,7 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
 
       <section
         aria-labelledby="appearance-preview"
-        className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--dock-space))] z-10 flex flex-col gap-2 border-t border-border bg-background pt-3 pb-2 md:bottom-(--dock-space) lg:top-6 lg:bottom-auto lg:gap-3 lg:border-t-0 lg:bg-transparent lg:pt-0 lg:pb-0"
+        className="flex flex-col gap-2 lg:sticky lg:top-6 lg:gap-3"
       >
         <h2 id="appearance-preview" className="font-pixel text-xl">
           {t("preview.heading")}
@@ -185,10 +185,11 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
   );
 }
 
-/** A choice that gets focus scrolls clear of the preview held at the bottom of the screen. */
-const CLEAR_OF_PREVIEW = "max-lg:scroll-mb-[calc(26rem+var(--dock-space))]";
-
-const styleOf = (appearance: Appearance) => appearanceVariables(appearance) as CSSProperties;
+const styleOf = (appearance: Appearance) =>
+  ({
+    ...appearanceVariables(appearance),
+    colorScheme: colorSchemeOf(appearance.theme),
+  }) as CSSProperties;
 
 /** Five squares in the theme's own colours: page, card, accent, second colour and good news. */
 function ThemeSwatch({ theme }: { theme: AppTheme }) {
@@ -231,7 +232,7 @@ function ThemePreview({ appearance }: { appearance: Appearance }) {
       className="look-scope flex overflow-hidden pixel-box border bg-background text-foreground dot-grid"
       style={styleOf(appearance)}
     >
-      <div className="flex w-24 shrink-0 flex-col gap-1 border-e border-sidebar-border bg-sidebar py-3 font-pixel text-xs">
+      <div className="hidden w-24 shrink-0 flex-col gap-1 border-e border-sidebar-border bg-sidebar py-3 font-pixel text-xs sm:flex">
         <span className="relative bg-sidebar-accent px-3 py-1.5 text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:start-0 before:w-0.5 before:bg-primary">
           {tNav("dashboard")}
         </span>
@@ -249,7 +250,7 @@ function ThemePreview({ appearance }: { appearance: Appearance }) {
             <span className="text-muted-foreground">{t("stats")}</span>
             <Badge>{t("badge")}</Badge>
           </div>
-          <div aria-hidden className="flex h-10 items-end gap-px">
+          <div aria-hidden className="flex h-6 items-end gap-px sm:h-10">
             {BARS.map((height, index) => (
               <span
                 key={index}
@@ -276,7 +277,7 @@ function ThemePreview({ appearance }: { appearance: Appearance }) {
           <span className={buttonVariants({ size: "sm" })}>{t("send")}</span>
           <span className={buttonVariants({ size: "sm", variant: "secondary" })}>{t("edit")}</span>
         </div>
-        <p className="text-xs text-destructive">{t("problem")}</p>
+        <p className="text-xs text-destructive max-sm:hidden">{t("problem")}</p>
       </div>
     </div>
   );

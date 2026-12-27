@@ -42,7 +42,7 @@ export default async function AdminTicketPage({ params }: PageProps<"/admin/tick
     <section aria-labelledby="ticket-heading" className="flex max-w-2xl flex-col gap-4">
       <Link
         href="/admin/tickets"
-        className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="tap-room self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         {t("back")}
       </Link>

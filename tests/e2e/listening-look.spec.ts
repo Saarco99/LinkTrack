@@ -334,7 +334,7 @@ test("light pages and difficult colours stay readable, also for a release", asyn
   await shot(page, "report-preview-phone");
 });
 
-test("on Basic everything can be tried, and saving says kindly that it is available on Pro", async ({
+test("on Basic everything can be tried, and a note says that saving is available on Pro", async ({
   page,
   browser,
 }) => {
@@ -348,10 +348,10 @@ test("on Basic everything can be tried, and saving says kindly that it is availa
     .setInputFiles(await drawnLogo(page, { width: 1200, height: 300, color: "#ff7a59" }));
   // Their own logo, in their own browser: nothing was sent.
   await expect(preview.locator("img")).toHaveAttribute("src", /^blob:/);
-  await page.getByRole("button", { name: "Save my look" }).click();
+  // No button that would only refuse: a note in its place says what saving needs.
+  await expect(page.getByRole("button", { name: "Save my look" })).toHaveCount(0);
   const note = page.getByRole("group", { name: "Available on Pro and Max" });
-  await expect(note).toBeFocused();
-  await expect(note).toContainText("Nothing was saved");
+  await expect(note).toContainText("What you change here is only a preview.");
   await expect(page.getByRole("button", { name: "Sunset" })).toHaveAttribute(
     "aria-pressed",
     "true",

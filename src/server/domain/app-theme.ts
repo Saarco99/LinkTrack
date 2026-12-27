@@ -471,6 +471,13 @@ export function lookOf(theme: AppTheme): AppLook {
   return THEMES[theme].look;
 }
 
+export type ColorScheme = "light" | "dark";
+
+/** What the browser draws itself (calendars, tick boxes, menus) follows this. */
+export function colorSchemeOf(theme: AppTheme): ColorScheme {
+  return lightnessOf(THEMES[theme].palette.background) > 0.5 ? "light" : "dark";
+}
+
 type LogoVariable = "--logo-center" | "--logo-middle" | "--logo-edge" | "--logo-ink";
 
 /** `initial` lets the brand's own colours in, which the logo has as its fallback. */
@@ -577,8 +584,14 @@ export const APP_THEME_STYLESHEET = "/theme.css";
 /** Display text in the plain font, or back to the pixel font (`initial` lets the fallback in). */
 const DISPLAY_FONTS = { pixel: "initial", plain: "var(--font-geist-sans)" } as const;
 
+/** The neon glow behind short display text (neon-text), which only works on dark. */
+const TEXT_GLOWS: Readonly<Record<ColorScheme, string>> = { light: "none", dark: "initial" };
+
 export type AppearanceVariables = Readonly<
-  Record<`--${ThemeVariable}` | "--display-font" | LookVariable | LogoVariable, string>
+  Record<
+    `--${ThemeVariable}` | "--display-font" | "--text-glow" | LookVariable | LogoVariable,
+    string
+  >
 >;
 
 /**
@@ -597,6 +610,7 @@ export function appearanceVariables(appearance: Appearance): AppearanceVariables
   return {
     ...variables,
     "--display-font": pixelFont ? DISPLAY_FONTS.pixel : DISPLAY_FONTS.plain,
+    "--text-glow": TEXT_GLOWS[colorSchemeOf(appearance.theme)],
     ...LOOK_VARIABLES[look],
     ...logoVariables(appearance),
   };
@@ -615,11 +629,13 @@ export function appearanceCss(appearance: Appearance): string {
     const known =
       parseOklch(value) !== null ||
       (Object.values(DISPLAY_FONTS) as string[]).includes(value) ||
+      Object.values(TEXT_GLOWS).includes(value) ||
       look[name] === value ||
       brandLogo[name] === value;
     if (!known) throw new Error(`not a theme value: ${name}`);
     return `${name}:${value}`;
   });
+  declarations.push(`color-scheme:${colorSchemeOf(appearance.theme)}`);
   declarations.push(`--app-theme:${appearance.theme}`);
   return `:root:not(:has([${OWN_LOOK_ATTRIBUTE}])){${declarations.join(";")}}\n`;
 }

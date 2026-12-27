@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **A shorter track page that starts with Send this track.** Sending is now the one orange button at the top, and it opens a new campaign with this track already picked. Release day, Where it was played, Share a report and Details are folded: each row says in a few words what is in it, and opens when you press it. On an archived track there is no send button.
+- **“Copy” on a campaign is now “Use again”.** The old word did not say what the button does. It works as before: a new draft for the same people or for others, and nothing is sent until you approve it.
+- **Appearance gives a phone's screen to the choices.** The menu of your account and the preview stayed in place and left about a third of the screen. Now only the top bar and the tabs stay, and a smaller preview comes after the choices, right above Save.
+- **The Look page has no Save button that only says no.** When your plan does not include your own look, you can still try everything, and where the button was it says which plans can save it.
 - **The logo follows your theme.** In Settings → Appearance only the word Track took the colour you picked, and the logo stayed orange. Now its tile glows in the same colour. In Studio with its own orange it looks as before, and so do the icon in the browser tab and every page your recipients see.
 - **You see at once what LinkTrack sends and what you send yourself.** When you pick people, email is now under "Sent for you" and SoundCloud, Trackstack, Instagram and WhatsApp are under "You send by hand". The campaign and Review mark those messages By hand until you have sent them, and their button says Approve, not Approve and send. Before, only the last window said so, and it could look as if Instagram did nothing.
 - **A contact's page starts with your history.** It now says at once when you last wrote to someone, how many promos they got, opened and heard to the end, and the latest thing they did. The full list is behind Activity, which opens and closes. The edit form, the catalog and Delete contact open and close too, and the ways to reach the person are under their name. The contacts list shows how many promos each person got and opened.
@@ -28,6 +32,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Long names and addresses no longer widen the page on a phone.** A long name or email address made a contact's page, New list, the people step and others scroll sideways. Long words now break inside their card.
+- **Small links and buttons are easier to press on a phone.** Most back links, “Forgot password?”, “Show archived tracks”, the links at the bottom of the public pages, tick boxes, the player's buttons and others were 18 to 40 pixels high. They now have room for a finger, 44 pixels, on touch screens.
+- **Calendars and tick boxes fit the dark themes.** The browser was not told that the page is dark: the calendar icon was black on black, and empty tick boxes were bright white. Listening pages in your own colours tell it too.
+- **Smaller things to look at.** In Daylight the green line under a title no longer has a glow that looked like a smudge. On a phone, New track stands beside the title of Tracks, and Find the leak lights the Tracks tab. In Look, the choice for the blurred artwork is as large as the others. In Sent, the filter's menus look like all others, and someone who played nothing shows a dash instead of “0%” heard.
 - **The send button stays put when you hold it again.** After letting go too early, the button slid down as you held it a second time and could leave the mouse, so the hold did not count. It now stays where it is.
 - **Copy & open Instagram goes to the right place on a computer.** It opened Instagram's chat link, which Instagram does not support on its website. On a computer it now opens the person's profile, where you press Message. On a phone it still opens the chat in the Instagram app.
 - **A message that never went out no longer counts as sent to someone.** An email that failed, or a message you copied and never marked as sent, was counted among the promos a contact got, which could also hide that they are Warm. Now a promo counts once it is sent, or once they open it.

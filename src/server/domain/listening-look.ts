@@ -215,6 +215,11 @@ export function lookOf({ accent, background }: LookColors): Look {
   };
 }
 
+/** What the browser draws itself (tick boxes, menus, scroll bars) follows this. */
+export function colorSchemeOf(palette: LookPalette): "light" | "dark" {
+  return lightness(palette.background) > 0.5 ? "light" : "dark";
+}
+
 /**
  * The look as one CSS rule for the whole page. It wins over `.dark` in
  * globals.css. Every value is checked again here: this text goes into a
@@ -226,7 +231,7 @@ export function lookCss(palette: LookPalette): string {
     if (!isHexColor(value)) throw new Error(`not a colour: --${name}`);
     return `--${name}:${value}`;
   });
-  return `html.dark{${declarations.join(";")}}`;
+  return `html.dark{color-scheme:${colorSchemeOf(palette)};${declarations.join(";")}}`;
 }
 
 /** The look for one part of a page, as React's `style` takes it. */

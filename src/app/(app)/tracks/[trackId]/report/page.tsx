@@ -42,7 +42,7 @@ async function Preview({ params }: Pick<PageProps<"/tracks/[trackId]/report">, "
       <div className="flex flex-col gap-2 print:hidden">
         <Link
           href={`/tracks/${trackId}`}
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
         >
           ← {t("back")}
         </Link>

@@ -272,6 +272,8 @@ function PlayerButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
+        // Phones have no width to spare, so the room for a finger reaches past the square.
+        "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-0.5 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-['']",
         "grid size-7 shrink-0 place-items-center border border-transparent bg-secondary text-muted-foreground hover:border-signal hover:text-signal focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 sm:size-8",
         className,
       )}

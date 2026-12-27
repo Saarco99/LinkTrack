@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedCampaignReport, seedReportFeedback } from "./support/campaign-report";
+import { openDisclosure } from "./support/disclosure";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -17,6 +18,10 @@ test("a play is logged from feedback, edited, deleted, and shown on a shared rep
   await seedReportFeedback(workspaceId);
   await page.goto(`/tracks/${trackId}`);
   const log = page.getByRole("region", { name: "Where it was played" });
+
+  // It is folded, and its row says who said they'll play it.
+  await expect(log.getByText("2 people said they’ll play it")).toBeVisible();
+  await openDisclosure(page, "Where it was played");
 
   // Nobody picked and no name: the form says what is missing.
   await log.getByRole("button", { name: "Add to the list" }).click();
@@ -58,6 +63,7 @@ test("a play is logged from feedback, edited, deleted, and shown on a shared rep
   await expect(log.getByText("Typed Example")).toHaveCount(0);
 
   const reports = page.getByRole("region", { name: "Share a report" });
+  await openDisclosure(page, "Share a report");
   await reports.getByLabel("Who is it for?").fill("Example Records");
   await reports.getByRole("button", { name: "Make a link" }).click();
   const url = await reports.getByLabel("Your new report link").inputValue();
