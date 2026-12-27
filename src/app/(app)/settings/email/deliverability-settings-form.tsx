@@ -8,6 +8,7 @@ import { idleFormState } from "@/lib/form";
 import { UNSUBSCRIBE_URL_PLACEHOLDER } from "@/server/domain/deliverability-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import type { EmailAccountView } from "@/server/repositories/channel-accounts";
 import {
   checkSenderDnsAction,
@@ -32,6 +33,7 @@ export function DeliverabilitySettingsForm({
     saveDeliverabilitySettingsAction,
     idleFormState,
   );
+  const form = useFirstError(values);
   const [dns, checkDnsAction, checkingDns] = useActionState(checkSenderDnsAction, idleDnsState);
   const [line, setLine] = useState(optOutLine);
   const [headerEnabled, setHeaderEnabled] = useState(account.listUnsubscribeHeader);
@@ -73,7 +75,7 @@ export function DeliverabilitySettingsForm({
         })}
       </p>
 
-      <form action={saveAction} className="flex flex-col gap-4">
+      <form ref={form} action={saveAction} className="flex flex-col gap-4">
         <CheckboxField
           id="listUnsubscribeHeader"
           label={t("headerLabel")}

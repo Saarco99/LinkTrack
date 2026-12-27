@@ -29,13 +29,19 @@ test("a refused form moves to the first field that is wrong", async ({ page }) =
 
   await page.goto("/tracks/new");
   const bpm = page.getByLabel("BPM", { exact: true });
-  await bpm.pressSequentially("fast 12");
-  await expect(bpm).toHaveValue("12");
   await expect(page.getByText("A whole number from 40 to 250.")).toBeVisible();
   await page.getByRole("button", { name: "Create track" }).click();
   const title = page.getByLabel("Title", { exact: true });
   await expect(title).toBeFocused();
   await expectClear(title);
+
+  // Nothing typed is dropped: the reason comes instead.
+  await title.fill("Night Drive");
+  await bpm.fill("fast");
+  await page.getByRole("button", { name: "Create track" }).click();
+  await expect(bpm).toBeFocused();
+  await expect(bpm).toHaveValue("fast");
+  await expectClear(page.locator("#bpm-error"));
 });
 
 test("connecting email says that a provider is needed", async ({ page }) => {

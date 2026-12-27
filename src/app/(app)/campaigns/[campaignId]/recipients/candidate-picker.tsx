@@ -164,7 +164,8 @@ export function CandidatePicker({
     },
     [chosen, formAction, selected],
   );
-  useStepGuard({ guard, unsaved: chosen > 0 && !pending });
+  const discard = useCallback(() => setSelected(new Map()), []);
+  useStepGuard({ guard, unsaved: chosen > 0 && !pending, discard });
 
   return (
     <div className="flex flex-col gap-8">

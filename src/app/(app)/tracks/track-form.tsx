@@ -117,12 +117,7 @@ export function TrackForm({
           label={label("bpm")}
           hint={label("bpmHint")}
           inputMode="numeric"
-          maxLength={3}
-          onInput={(event) => {
-            const input = event.currentTarget;
-            const digits = input.value.replace(/\D/g, "");
-            if (digits !== input.value) input.value = digits;
-          }}
+          maxLength={20}
         />
         <FormField
           {...field("musicalKey")}

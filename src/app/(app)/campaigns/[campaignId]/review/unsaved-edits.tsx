@@ -16,11 +16,16 @@ import { useStepGuard, type LeaveAnswer } from "../../step-guard";
 
 /** Saves one editor's text; true when it is saved. */
 export type SaveEdit = () => Promise<boolean>;
+interface Editor {
+  save: SaveEdit;
+  /** Goes back to the saved text. */
+  reset: () => void;
+}
 
 interface UnsavedEdits {
   ids: ReadonlySet<string>;
   mark: (messageId: string, unsaved: boolean) => void;
-  register: (messageId: string, save: SaveEdit) => () => void;
+  register: (messageId: string, editor: Editor) => () => void;
   /** Saves one message's edits, when it has any. */
   save: (messageId: string) => Promise<boolean>;
   /** Saves every message with edits; true when all of them are saved. */
@@ -43,7 +48,7 @@ export function UnsavedEditsProvider({
 }) {
   const router = useRouter();
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
-  const savers = useRef(new Map<string, SaveEdit>());
+  const editors = useRef(new Map<string, Editor>());
   const mark = useCallback((messageId: string, unsaved: boolean) => {
     setIds((previous) => {
       if (previous.has(messageId) === unsaved) return previous;
@@ -53,15 +58,15 @@ export function UnsavedEditsProvider({
       return next;
     });
   }, []);
-  const register = useCallback((messageId: string, save: SaveEdit) => {
-    savers.current.set(messageId, save);
+  const register = useCallback((messageId: string, editor: Editor) => {
+    editors.current.set(messageId, editor);
     return () => {
-      if (savers.current.get(messageId) === save) savers.current.delete(messageId);
+      if (editors.current.get(messageId) === editor) editors.current.delete(messageId);
     };
   }, []);
   const save = useCallback(
     async (messageId: string) =>
-      ids.has(messageId) ? ((await savers.current.get(messageId)?.()) ?? false) : true,
+      ids.has(messageId) ? ((await editors.current.get(messageId)?.save()) ?? false) : true,
     [ids],
   );
   const saveAll = useCallback(async () => {
@@ -83,7 +88,10 @@ export function UnsavedEditsProvider({
     },
     [campaignId, ids, router, saveAll],
   );
-  useStepGuard({ guard, unsaved: ids.size > 0 });
+  const discard = useCallback(() => {
+    for (const messageId of ids) editors.current.get(messageId)?.reset();
+  }, [ids]);
+  useStepGuard({ guard, unsaved: ids.size > 0, discard });
   return <UnsavedEditsContext value={value}>{children}</UnsavedEditsContext>;
 }
 
@@ -94,11 +102,16 @@ export function useUnsavedEdits(): UnsavedEdits {
 }
 
 /** Reports one editor's state and how to save it, and forgets both when the editor goes away. */
-export function useMarkUnsaved(messageId: string, unsaved: boolean, save: SaveEdit): void {
+export function useMarkUnsaved(
+  messageId: string,
+  unsaved: boolean,
+  save: SaveEdit,
+  reset: () => void,
+): void {
   const { mark, register } = useUnsavedEdits();
   useEffect(() => {
     mark(messageId, unsaved);
     return () => mark(messageId, false);
   }, [mark, messageId, unsaved]);
-  useEffect(() => register(messageId, save), [register, messageId, save]);
+  useEffect(() => register(messageId, { save, reset }), [register, messageId, save, reset]);
 }

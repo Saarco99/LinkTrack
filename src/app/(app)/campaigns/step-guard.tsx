@@ -14,6 +14,12 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  discardUnsavedWork,
+  hasUnsavedWork,
+  holdUnsavedWork,
+  type UnsavedWork,
+} from "@/lib/unsaved-work";
 import type { OpenStep } from "@/server/domain/campaign-steps";
 
 /**
@@ -23,16 +29,12 @@ import type { OpenStep } from "@/server/domain/campaign-steps";
  */
 export type LeaveAnswer = "go" | "saving" | "ask";
 type Guard = (to: OpenStep) => LeaveAnswer;
-interface Unsaved {
+interface StepWork extends UnsavedWork {
   guard: Guard;
-  /** True while leaving would lose something. */
-  unsaved: boolean;
-  /** Runs when the artist chose to leave without saving. */
-  onLeave?: () => void;
 }
 
 const StepGuardContext = createContext<{
-  register: (page: Unsaved) => () => void;
+  register: (guard: Guard) => () => void;
   /** True when the link may simply open. */
   mayLeave: (to: OpenStep, href: string) => boolean;
 } | null>(null);
@@ -60,18 +62,18 @@ function pageOpenedBy(event: MouseEvent): string | null {
 export function StepGuardProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("campaigns.leave");
   const router = useRouter();
-  const page = useRef<Unsaved | null>(null);
+  const guard = useRef<Guard | null>(null);
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState("");
 
-  const register = useCallback((next: Unsaved) => {
-    page.current = next;
+  const register = useCallback((next: Guard) => {
+    guard.current = next;
     return () => {
-      if (page.current === next) page.current = null;
+      if (guard.current === next) guard.current = null;
     };
   }, []);
   const mayLeave = useCallback((to: OpenStep, href: string) => {
-    const answer = page.current?.guard(to) ?? "go";
+    const answer = guard.current?.(to) ?? "go";
     if (answer === "ask") {
       setTarget(href);
       setOpen(true);
@@ -83,7 +85,7 @@ export function StepGuardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // On the window, so it runs before the link opens its page.
     const onClick = (event: MouseEvent) => {
-      if (!page.current?.unsaved) return;
+      if (!hasUnsavedWork()) return;
       const href = pageOpenedBy(event);
       if (href === null) return;
       event.preventDefault();
@@ -93,7 +95,7 @@ export function StepGuardProvider({ children }: { children: ReactNode }) {
     };
     // Closing the tab or typing another address: the browser asks in its own words.
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (page.current?.unsaved) event.preventDefault();
+      if (hasUnsavedWork()) event.preventDefault();
     };
     window.addEventListener("click", onClick, { capture: true });
     window.addEventListener("beforeunload", onUnload);
@@ -121,7 +123,7 @@ export function StepGuardProvider({ children }: { children: ReactNode }) {
               <AlertDialog.Close
                 render={<Button />}
                 onClick={() => {
-                  page.current?.onLeave?.();
+                  discardUnsavedWork();
                   router.push(target);
                 }}
               >
@@ -142,12 +144,10 @@ export const dialogClass =
  * Asks `guard` before the step bar opens another step. While `unsaved`, any
  * other way out asks the artist first.
  */
-export function useStepGuard({ guard, unsaved, onLeave }: Unsaved): void {
+export function useStepGuard({ guard, unsaved, discard }: StepWork): void {
   const context = use(StepGuardContext);
-  useEffect(
-    () => context?.register({ guard, unsaved, onLeave }),
-    [context, guard, unsaved, onLeave],
-  );
+  useEffect(() => context?.register(guard), [context, guard]);
+  useEffect(() => holdUnsavedWork({ unsaved, discard }), [unsaved, discard]);
 }
 
 /** Outside a campaign there is nothing to guard. */

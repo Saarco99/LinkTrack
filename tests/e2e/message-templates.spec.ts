@@ -78,6 +78,10 @@ test("save a message as a template, use it again and manage it", async ({ page }
 
   // The list: rename, then delete after a confirmation.
   await page.getByRole("link", { name: "Manage templates" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Leave without saving?" })
+    .getByRole("button", { name: "Leave without saving" })
+    .click();
   await expect(page).toHaveURL(/\/campaigns\/templates$/);
   const list = page.getByRole("list", { name: "Your templates" });
   await expect(list).toContainText("DJs I know");

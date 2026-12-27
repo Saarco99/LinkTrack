@@ -206,10 +206,24 @@ test("a typed message is never lost without a question", async ({ page }) => {
   await page.getByRole("link", { name: "← All campaigns" }).click();
   await leave.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page).toHaveURL(/\/campaigns$/);
-  await page.goto(`/campaigns/${campaignId}/message`);
+  // Back through the app, where the page was only hidden, and with a new load.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/message$/);
+  await expect(subject).not.toHaveText("Never mind");
+  await page.reload();
   await expect(subject).not.toHaveText("Never mind");
   await page.getByRole("link", { name: "← All campaigns" }).click();
   await expect(page).toHaveURL(/\/campaigns$/);
+
+  // Signing out asks as well, before the session ends.
+  await page.goBack();
+  await subject.fill("Not sent yet");
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await leave.getByRole("button", { name: "Stay here" }).click();
+  await expect(subject).toHaveText("Not sent yet");
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await leave.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
 });
 
 test("Back brings the typed message back", async ({ page }) => {
@@ -234,6 +248,14 @@ test("Back brings the typed message back", async ({ page }) => {
   await page.reload();
   await expect(subject).toHaveText("Typed before going back");
   await expect(page.getByText("This is the text you had not saved yet.")).toHaveCount(0);
+
+  // Saved elsewhere since: what this tab saved before does not come back over it.
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await query("update campaign set subject_template = 'From another tab' where id = $1", [
+    campaignId,
+  ]);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await expect(subject).toHaveText("From another tab");
 });
 
 async function seedHundred(workspaceId: string): Promise<string> {

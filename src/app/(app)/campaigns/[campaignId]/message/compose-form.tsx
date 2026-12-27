@@ -13,7 +13,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
-import { forgetTyped, keepTyped, readTyped, typedSince } from "@/lib/unsaved-message";
+import { forgetTyped, keepTyped, parseTyped, readTyped } from "@/lib/unsaved-work";
 import { cn } from "@/lib/utils";
 import type { OpenStep } from "@/server/domain/campaign-steps";
 import { messageParts, type MessageValues } from "@/server/domain/message-compose";
@@ -37,6 +37,8 @@ import { SavedTemplates, type TemplateChoice } from "./saved-templates";
 import { StartFrom } from "./start-from";
 
 const neverChanges = () => () => {};
+const sameText = (a: MessageValues, b: MessageValues) =>
+  a.subject === b.subject && a.body === b.body;
 
 export function ComposeForm({
   campaignId,
@@ -75,11 +77,23 @@ export function ComposeForm({
     () => readTyped(campaignId),
     () => null,
   );
-  const [typed, setTyped] = useState<MessageValues | null>(null);
-  const values = typed ?? typedSince(stored, saved) ?? opening;
-  const putBack = typed === null && values !== opening;
+  const fromBefore = useMemo(() => parseTyped(stored), [stored]);
+  /** `putBack`: this began as text from an earlier visit, which the page says. */
+  const [typed, setTyped] = useState<{ text: MessageValues; putBack: boolean } | null>(null);
+  /** What was last sent to be saved: once it is, the saved message counts, not this. */
+  const [sent, setSent] = useState<MessageValues | null>(null);
+  const [seenSaved, setSeenSaved] = useState(saved);
+  if (saved !== null && (seenSaved === null || !sameText(saved, seenSaved))) {
+    setSeenSaved(saved);
+    // Saved here, or in another tab since: only text that was never saved stays.
+    if (typed !== null) {
+      setTyped(sent !== null && sameText(typed.text, sent) ? null : { ...typed, putBack: true });
+    }
+  }
+  const values = typed?.text ?? fromBefore ?? opening;
+  const putBack = typed?.putBack ?? fromBefore !== null;
   const setValues = (next: MessageValues | ((current: MessageValues) => MessageValues)) =>
-    setTyped(typeof next === "function" ? next(values) : next);
+    setTyped({ text: typeof next === "function" ? next(values) : next, putBack });
   /** Which of the two buttons was pressed, so only that one looks busy. */
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
@@ -87,8 +101,7 @@ export function ComposeForm({
   const isRelease = preview.track.isRelease === true;
   const valid = messageIsValid(values, { soundcloudLink, release: isRelease });
   // What a reload would bring back. The text offered at first is not a change.
-  const kept = opening;
-  const changed = values.subject !== kept.subject || values.body !== kept.body;
+  const changed = !sameText(values, opening);
   const failed = state.status === "error" ? state : null;
   const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
   function applyFix(fix: DeliverabilityFix) {
@@ -131,25 +144,37 @@ export function ComposeForm({
       data.set("subject", values.subject);
       data.set("body", values.body);
       data.set("then", to);
+      setSent(values);
       startTransition(() => formAction(data));
       return "saving";
     },
     [changed, formAction, valid, values],
   );
-  const forget = useCallback(() => forgetTyped(campaignId), [campaignId]);
-  useStepGuard({ guard, unsaved: changed && !pending, onLeave: forget });
+  const discard = useCallback(() => {
+    forgetTyped(campaignId);
+    setTyped(null);
+  }, [campaignId]);
+  useStepGuard({ guard, unsaved: changed && !pending, discard });
 
+  // Text on its way to be saved is not kept: it is the saved message from then on.
+  const isSent = sent !== null && typed !== null && sameText(typed.text, sent) && failed === null;
   useEffect(() => {
     if (typed === null) return;
-    if (changed) keepTyped(campaignId, saved, typed);
+    if (changed && !isSent) keepTyped(campaignId, typed.text);
     else forgetTyped(campaignId);
-  }, [campaignId, changed, saved, typed]);
+  }, [campaignId, changed, isSent, typed]);
 
   return (
-    <form ref={form} action={formAction} className="flex flex-col gap-8" noValidate>
+    <form
+      ref={form}
+      action={formAction}
+      onSubmit={() => setSent(values)}
+      className="flex flex-col gap-8"
+      noValidate
+    >
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          {putBack ? (
+          {putBack && changed ? (
             <div
               role="status"
               className="flex flex-wrap items-center gap-x-4 gap-y-2 border-s-2 border-signal ps-3 text-sm"
@@ -160,8 +185,9 @@ export function ComposeForm({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  forget();
-                  setTyped(opening);
+                  discard();
+                  // This button goes away with the text.
+                  form.current?.querySelector<HTMLElement>("[role=textbox]")?.focus();
                 }}
               >
                 {t(saved === null ? "putBack.startOver" : "putBack.useSaved")}
