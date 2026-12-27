@@ -28,7 +28,10 @@ export default async function ListPage({ searchParams }: PageProps<"/contacts/li
   const t = await getTranslations();
   return (
     <>
-      <Link href="/contacts/lists" className="text-sm text-muted-foreground hover:text-foreground">
+      <Link
+        href="/contacts/lists"
+        className="tap-room text-sm text-muted-foreground hover:text-foreground"
+      >
         ← {t("contacts.lists.backToLists")}
       </Link>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>

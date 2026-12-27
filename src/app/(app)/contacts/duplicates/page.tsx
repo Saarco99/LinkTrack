@@ -22,7 +22,10 @@ export default async function DuplicatesPage() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/contacts" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/contacts"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("contacts.backToList")}
         </Link>
         <PageTitle tagline="duplicates">{t("contacts.duplicates.title")}</PageTitle>
@@ -118,7 +121,7 @@ async function Side({ contact }: { contact: DuplicateContactView }) {
     <div className="flex gap-3">
       <ContactAvatar url={contact.soundcloudAvatarUrl} size="md" />
       <div className="flex min-w-0 flex-col gap-1 text-sm">
-        <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
+        <Link href={`/contacts/${contact.id}`} className="tap-room font-medium hover:underline">
           {contact.name}
           {contact.alias ? (
             <span className="font-normal text-muted-foreground"> · {contact.alias}</span>

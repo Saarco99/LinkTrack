@@ -16,7 +16,10 @@ export default async function ContactListsPage({ searchParams }: PageProps<"/con
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/contacts" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/contacts"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("contacts.lists.backToContacts")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
