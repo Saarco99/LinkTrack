@@ -120,7 +120,7 @@ test("the steps lead on, and the main button stays in one place", async ({ page 
     page.getByRole("status").filter({ hasText: "Message saved. 3 drafts updated." }),
   ).toBeFocused();
   await expect(steps.getByText("Message, done")).toBeVisible();
-  expect(await buttonPlace(page, /^Approve and send all 3 messages$/)).toEqual(place);
+  expect(await buttonPlace(page, /^Approve and send 3 messages$/)).toEqual(place);
   await shot(page, "05-review");
 
   // Nothing was approved on the way here.
@@ -249,7 +249,7 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await fourth.getByText("Edit this message").click();
   const fourthText = fourth.getByRole("textbox", { name: "Message" });
   await fourthText.fill("Only for you: {{nope}}\n{{listen_link}}");
-  await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
+  await page.getByRole("button", { name: "Approve and send 97 messages" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "could not be saved" })).toBeVisible();
   const question = page.getByRole("alertdialog", { name: "Approve and send 97 messages?" });
   await expect(question).toBeHidden();
@@ -260,14 +260,14 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await expect(fourthText).toContainText("Only for you: {{nope}}");
   // A change that can be saved is saved by the main button, then it asks.
   await fourthText.fill("Only for you:\n{{listen_link}}");
-  await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
+  await page.getByRole("button", { name: "Approve and send 97 messages" }).click();
   await expect(question).toContainText("97 emails go out from nova@example.com, one at a time");
   await expect(question).toContainText("2 drafts are not included");
   await expect(question.getByRole("button", { name: "Hold to send 97 messages" })).toBeEnabled();
   await question.getByRole("button", { name: "Go back" }).click();
   await expect(fourth.getByTestId("message-preview")).toContainText("Only for you:");
 
-  await page.getByRole("button", { name: "Approve and send all 97 messages" }).click();
+  await page.getByRole("button", { name: "Approve and send 97 messages" }).click();
   await shot(page, "08-approve-all");
   await page.setViewportSize(DESKTOP);
   // A quick press, or letting go too soon, sends nothing and says to keep holding.

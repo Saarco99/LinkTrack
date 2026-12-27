@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   useEffect,
   useEffectEvent,
@@ -12,11 +12,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { Disclosure } from "@/components/disclosure";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AssistedChannel } from "@/server/domain/assisted-queue";
-import type { NotContactableReason } from "@/server/services/suppression";
+import { StepBar, stepButtonClass } from "../../campaigns/step-bar";
 import {
   copyAssistedMessageAction,
   editAssistedAction,
@@ -55,7 +56,8 @@ export interface QueueItemView {
   copied: boolean;
   /** The track is out by now, and the text may still say that it is not. */
   outdated: boolean;
-  notContactable: NotContactableReason | null;
+  /** Their page was opened since the copy: it was most likely sent. */
+  opened: boolean;
 }
 
 /**
@@ -124,12 +126,15 @@ function Key({ children }: { children: ReactNode }) {
   return (
     <kbd
       aria-hidden
-      className="ms-1 hidden rounded border border-current/40 px-1 font-sans text-[0.7rem] leading-4 opacity-80 sm:inline-block"
+      className="ms-1 hidden rounded border border-current/40 px-1 font-sans text-[0.7rem] leading-4 opacity-80 sm:inline-block pointer-coarse:hidden"
     >
       {children}
     </kbd>
   );
 }
+
+/** The button to press now: the whole width of a phone, the others below it. */
+const mainButton = "max-sm:w-full";
 
 /** Holding Enter down must not mark one person after the other as sent. */
 function ignoreHeldKey(event: ReactKeyboardEvent) {
@@ -140,10 +145,7 @@ function ignoreHeldKey(event: ReactKeyboardEvent) {
 const now = () => Date.now();
 
 const canGetIt = (item: QueueItemView | undefined): boolean =>
-  item !== undefined &&
-  item.notContactable === null &&
-  item.profileUrl !== null &&
-  item.preview !== null;
+  item !== undefined && item.profileUrl !== null && item.preview !== null;
 
 /**
  * The send-by-hand list. One message has focus at a time; every action has a
@@ -154,6 +156,7 @@ export function AssistedQueue({
   channels,
   channel,
   campaignId,
+  knowsHow,
 }: {
   items: QueueItemView[];
   /** How many wait on each channel, also on those not shown. */
@@ -161,9 +164,12 @@ export function AssistedQueue({
   /** The one channel shown, or null for all. */
   channel: AssistedChannel | null;
   campaignId: string | null;
+  /** They sent something by hand before: the explanation starts folded. */
+  knowsHow: boolean;
 }) {
   const t = useTranslations("queue");
   const tChannels = useTranslations("sent.channels");
+  const format = useFormatter();
   const router = useRouter();
   const [state, dispatch] = useReducer(queueReducer, items, (initial) =>
     initialQueueState(initial.map((item) => item.messageId)),
@@ -378,7 +384,7 @@ export function AssistedQueue({
       case "sent":
         return void finish(item, "send");
       case "sentAndNext":
-        return nextAfter(item) && item.notContactable === null ? void sentAndNext(item) : undefined;
+        return nextAfter(item) ? void sentAndNext(item) : undefined;
       case "next":
       case "previous":
         return navigate(shortcut);
@@ -408,11 +414,31 @@ export function AssistedQueue({
       ? 0
       : channels.reduce((sum, one) => sum + (one.channel === channel ? 0 : one.count), 0);
 
+  const used = channels.filter((one) => channel === null || one.channel === channel);
+  const intro = (
+    <p className="max-w-2xl text-muted-foreground">
+      {t("intro", {
+        count: used.length,
+        channels: format.list(
+          used.map((one) => tChannels(one.channel)),
+          { type: "conjunction" },
+        ),
+      })}
+    </p>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
+      {finished ? null : knowsHow || sentCount > 0 ? (
+        <Disclosure heading={<h2 className="font-pixel text-base">{t("introHeading")}</h2>}>
+          {intro}
+        </Disclosure>
+      ) : (
+        intro
+      )}
       {channels.length > 1 || channel !== null ? (
         <nav aria-label={t("channelsLabel")} className="flex flex-wrap gap-2">
           {[{ channel: null, count: 0 }, ...channels].map((one) => {
@@ -482,7 +508,7 @@ export function AssistedQueue({
                 ? t("progress", { sent: sentCount, count: left.length })
                 : t("count", { count: left.length })}
             </p>
-            <p className="hidden text-muted-foreground sm:block">
+            <p className="hidden text-muted-foreground sm:block pointer-coarse:hidden">
               {t.rich("keysHint", { key: (chunks) => <kbd className="font-pixel">{chunks}</kbd> })}
             </p>
           </div>
@@ -600,12 +626,70 @@ function QueueItem({
   const headingId = `queue-${item.messageId}`;
   const copiedId = `queue-copied-${item.messageId}`;
   const nextId = `queue-next-${item.messageId}`;
+  const moreId = `queue-more-${item.messageId}`;
   const gone = isGone(status);
-  const blocked = gone || item.notContactable !== null;
   const busy = status.busy !== null;
+  const copiedAndOpened = (
+    <>
+      <span className="pointer-coarse:hidden">{t(`copiedAndOpened.${item.opens}`)}</span>
+      <span className="hidden pointer-coarse:inline">
+        {t(`copiedOnTouch.${item.opens}`, {
+          name: item.name,
+          button: t(next ? "sentAndNext" : "markSent"),
+        })}
+      </span>
+    </>
+  );
   // A copied message may be with them already: sending the edited one too would be twice.
   const [asksSent, setAsksSent] = useState(false);
-  const mayBeSent = item.copied || status.copiedText !== null;
+  const copiedNow = status.copiedText !== null;
+  const mayBeSent = item.copied || copiedNow;
+  const nextLine = next ? t("nextUp", { name: next.name, channel: tChannels(next.channel) }) : null;
+  const [more, setMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const closeMore = () => {
+    setMore(false);
+    moreButton.current?.focus();
+  };
+  // The browser stopped the new tab: opening the chat is the next thing to do.
+  const opensFirst = status.tab === "blocked" && item.profileUrl !== null;
+  const openLink = (className: string) => (
+    <a
+      ref={openRef}
+      onClick={status.tab === "blocked" ? onOpened : undefined}
+      href={item.profileUrl ?? undefined}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-keyshortcuts="O"
+      className={className}
+    >
+      {t(`open.${item.opens}`)}
+      <span className="sr-only"> {t("opensInNewTab")}</span>
+      <Key>O</Key>
+    </a>
+  );
+  const copyLabel =
+    status.busy === "copy"
+      ? t("copying")
+      : item.profileUrl
+        ? t(`copyAndOpen.${item.channel}`)
+        : t("copy");
+  const copyButton = (className?: string) => (
+    <Button
+      type="button"
+      size={className ? "lg" : undefined}
+      variant={className ? "default" : "outline"}
+      className={className}
+      onClick={() => onCopy(true)}
+      disabled={gone || busy}
+      pending={status.busy === "copy"}
+      aria-keyshortcuts="C"
+    >
+      {copyLabel}
+      {item.profileUrl ? <span className="sr-only"> {t("opensInNewTab")}</span> : null}
+      <Key>C</Key>
+    </Button>
+  );
 
   return (
     <article
@@ -626,10 +710,15 @@ function QueueItem({
         {t("campaignLine", { track: item.trackTitle, campaign: item.campaignName })}
       </p>
 
-      {item.notContactable && !gone ? (
-        <p className="text-sm text-destructive">{t(`notContactable.${item.notContactable}`)}</p>
+      {item.opened && !gone ? (
+        <div className="flex flex-col items-start gap-2 border-s-2 border-signal ps-3 text-sm">
+          <p>{t("opened.question", { name: item.name })}</p>
+          <Button type="button" variant="outline" onClick={onSent} disabled={busy}>
+            {t("opened.yes")}
+          </Button>
+        </div>
       ) : null}
-      {item.outdated && !blocked ? (
+      {item.outdated && !gone ? (
         <div className="flex flex-col items-start gap-2 border-s-2 border-signal ps-3 text-sm">
           <p>{t("outdated")}</p>
           {asksSent ? (
@@ -682,7 +771,7 @@ function QueueItem({
             {!status.clipboardWorked
               ? t("copyManually")
               : status.tab === "opened"
-                ? t(`copiedAndOpened.${item.opens}`)
+                ? copiedAndOpened
                 : status.tab === "blocked"
                   ? t("tabBlocked", { button: t(`open.${item.opens}`) })
                   : t(`copied.${item.channel}`)}
@@ -708,13 +797,65 @@ function QueueItem({
           </p>
         </div>
       ) : null}
+      {item.profileUrl ? null : (
+        <p className="text-sm text-muted-foreground">{t(`noProfile.${item.channel}`)}</p>
+      )}
 
-      {next && !blocked ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {/* In the same place for every person, so nobody has to look for it after a chat. */}
+      <StepBar
+        note={next && !gone ? <span id={nextId}>{nextLine}</span> : null}
+        message={
+          more ? (
+            <div
+              id={moreId}
+              role="group"
+              aria-label={t("more")}
+              className="flex flex-wrap items-center gap-2 border-b border-border pb-2.5"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") closeMore();
+              }}
+              onClick={closeMore}
+            >
+              {copiedNow ? copyButton() : null}
+              {item.profileUrl ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onCopy(false)}
+                  disabled={gone || busy}
+                >
+                  {t("copyOnly")}
+                </Button>
+              ) : null}
+              {item.profileUrl && !opensFirst
+                ? openLink(buttonVariants({ variant: "outline" }))
+                : null}
+              {item.instagramProfileUrl ? (
+                <a
+                  href={item.instagramProfileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  {t("open.instagram_profile")}
+                  <span className="sr-only"> {t("opensInNewTab")}</span>
+                </a>
+              ) : null}
+              <Button type="button" variant="outline" onClick={onRemove} disabled={gone || busy}>
+                {t("remove")}
+              </Button>
+            </div>
+          ) : null
+        }
+      >
+        {opensFirst ? openLink(buttonVariants({ size: "lg", className: mainButton })) : null}
+        {next && !gone ? (
           <Button
             ref={sentRef}
             type="button"
-            className="w-full sm:w-auto"
+            size="lg"
+            variant={opensFirst ? "outline" : "default"}
+            className={mainButton}
             onKeyDown={ignoreHeldKey}
             onClick={onSentAndNext}
             disabled={busy}
@@ -726,93 +867,41 @@ function QueueItem({
             <span className="sr-only"> {t("opensInNewTab")}</span>
             <Key>N</Key>
           </Button>
-          <p id={nextId} className="text-sm text-muted-foreground">
-            {t("nextUp", { name: next.name, channel: tChannels(next.channel) })}
-          </p>
-        </div>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant={next && !blocked ? "outline" : "default"}
-          onClick={() => onCopy(true)}
-          disabled={blocked || busy}
-          pending={status.busy === "copy"}
-          aria-keyshortcuts="C"
-        >
-          {status.busy === "copy"
-            ? t("copying")
-            : item.profileUrl
-              ? t(`copyAndOpen.${item.channel}`)
-              : t("copy")}
-          {item.profileUrl ? <span className="sr-only"> {t("opensInNewTab")}</span> : null}
-          <Key>C</Key>
-        </Button>
-        {item.profileUrl ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onCopy(false)}
-              disabled={blocked || busy}
-            >
-              {t("copyOnly")}
-            </Button>
-            <a
-              ref={openRef}
-              onClick={status.tab === "blocked" ? onOpened : undefined}
-              href={item.profileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-keyshortcuts="O"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t(`open.${item.opens}`)}
-              <span className="sr-only"> {t("opensInNewTab")}</span>
-              <Key>O</Key>
-            </a>
-            {item.instagramProfileUrl ? (
-              <a
-                href={item.instagramProfileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({ variant: "ghost" })}
-              >
-                {t("open.instagram_profile")}
-                <span className="sr-only"> {t("opensInNewTab")}</span>
-              </a>
-            ) : null}
-          </>
-        ) : (
-          <span className="text-sm text-muted-foreground">{t(`noProfile.${item.channel}`)}</span>
+        ) : copiedNow ? null : (
+          copyButton(mainButton)
         )}
         <Button
-          ref={next && !blocked ? undefined : sentRef}
+          ref={next && !gone ? undefined : sentRef}
           type="button"
-          variant={status.tab === "opened" && !next ? "default" : "secondary"}
+          size="lg"
+          variant={copiedNow && !next && !opensFirst ? "default" : "outline"}
+          className={copiedNow && !next ? mainButton : stepButtonClass}
           onKeyDown={ignoreHeldKey}
           onClick={onSent}
-          disabled={blocked || busy}
+          disabled={gone || busy}
           aria-keyshortcuts="S"
         >
           {status.busy === "send" ? t("saving") : t("markSent")}
           <Key>S</Key>
         </Button>
-        <Button type="button" variant="outline" onClick={onSkip} aria-keyshortcuts="J">
-          {t("skip")}
-          <Key>J</Key>
-        </Button>
+        {position.total > 1 ? (
+          <Button type="button" size="lg" variant="outline" onClick={onSkip} aria-keyshortcuts="J">
+            {t("skip")}
+            <Key>J</Key>
+          </Button>
+        ) : null}
         <Button
+          ref={moreButton}
           type="button"
+          size="lg"
           variant="ghost"
-          size="sm"
-          onClick={onRemove}
-          disabled={gone || busy}
-          className="ms-auto"
+          aria-expanded={more}
+          aria-controls={more ? moreId : undefined}
+          onClick={() => setMore((shown) => !shown)}
         >
-          {t("remove")}
+          {t("more")}
         </Button>
-      </div>
+      </StepBar>
     </article>
   );
 }

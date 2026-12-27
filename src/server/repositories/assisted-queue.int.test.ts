@@ -45,7 +45,7 @@ import {
 import { saveArtistProfile } from "./artist-profile";
 import {
   countAssistedByChannel,
-  countAssistedQueue,
+  clearNotContactable,
   listAssistedQueue,
   markAssistedSent,
   removeFromAssistedQueue,
@@ -273,6 +273,29 @@ describe("removing someone from the campaign", () => {
     expect(await takeBackToEdit(workspaceId, messageId, userId)).toMatchObject({ ok: false });
   });
 
+  it("notices that the link was opened, and marks nothing by itself", async () => {
+    const { workspaceId, userId, soundcloud } = await setup();
+    const { messageId, recipientId } = soundcloud;
+    const opened = async () => (await listAssistedQueue(workspaceId))[0]?.opened;
+    const visit = (lastActivityAt: Date) =>
+      db()
+        .update(listenLink)
+        .set({ firstViewedAt: lastActivityAt, lastActivityAt })
+        .where(eq(listenLink.campaignRecipientId, recipientId));
+    expect(await opened()).toBe(false);
+    await copyAssistedMessage(workspaceId, messageId, { appUrl: APP_URL });
+    expect(await opened()).toBe(false);
+    // Before this copy, so it says nothing about this message.
+    await visit(new Date(Date.now() - DAY_MS));
+    expect(await opened()).toBe(false);
+    await visit(new Date(Date.now() + 1000));
+    expect(await opened()).toBe(true);
+    expect(await stateOf(messageId)).toMatchObject({ state: "awaiting_manual" });
+
+    expect(await markAssistedSent(workspaceId, messageId, userId)).toEqual({ ok: true });
+    expect(await listAssistedQueue(workspaceId)).toEqual([]);
+  });
+
   it("asks for a new copy after a copied message was edited and approved again", async () => {
     const { workspaceId, userId, campaignId, soundcloud } = await setup();
     const { messageId } = soundcloud;
@@ -381,18 +404,24 @@ describe("assisted queue", () => {
       }),
     ]);
     expect((await listAssistedQueue(workspaceId))[0]?.body).toContain("{{listen_link}}");
-    expect(await countAssistedQueue(workspaceId)).toBe(1);
-    expect(await countAssistedQueue(workspaceId, { campaignId })).toBe(1);
-    expect(await countAssistedByChannel(workspaceId)).toEqual(new Map([["soundcloud", 1]]));
+    const one = new Map([["soundcloud", 1]]);
+    expect(await countAssistedByChannel(workspaceId)).toEqual(one);
+    expect(await countAssistedByChannel(workspaceId, { campaignId })).toEqual(one);
+    expect(await listAssistedQueue(workspaceId, { contactId: mara })).toHaveLength(1);
+    expect(await listAssistedQueue(workspaceId, { contactId: randomUUID() })).toEqual([]);
     expect(await listAssistedQueue(workspaceId, { channel: "soundcloud" })).toHaveLength(1);
     expect(await listAssistedQueue(workspaceId, { channel: "whatsapp" })).toEqual([]);
-    expect((await getHomeSummary(workspaceId)).awaitingManual).toBe(1);
-    expect(await countAssistedQueue(workspaceId, { campaignId: randomUUID() })).toBe(0);
+    expect(await getHomeSummary(workspaceId)).toMatchObject({
+      awaitingManual: 1,
+      awaitingChannels: ["soundcloud"],
+    });
+    expect(await countAssistedByChannel(workspaceId, { campaignId: randomUUID() })).toEqual(
+      new Map(),
+    );
 
     const other = await createWorkspace();
     expect(await listAssistedQueue(other)).toEqual([]);
     expect(await countAssistedByChannel(other)).toEqual(new Map());
-    expect(await countAssistedQueue(other)).toBe(0);
     expect(await copyAssistedMessage(other, soundcloud.messageId, { appUrl: APP_URL })).toEqual({
       ok: false,
       error: "not_found",
@@ -498,7 +527,7 @@ describe("assisted queue", () => {
       .from(contact)
       .where(eq(contact.id, mara));
     expect(contacted?.lastContactedAt).toBeInstanceOf(Date);
-    expect(await countAssistedQueue(workspaceId)).toBe(0);
+    expect(await countAssistedByChannel(workspaceId)).toEqual(new Map());
     expect(await markAssistedSent(workspaceId, soundcloud.messageId, userId)).toEqual({
       ok: false,
       error: "not_waiting",
@@ -556,6 +585,9 @@ describe("assisted queue", () => {
     await recordOptOut(workspaceId, mara, { source: "manual", actor: { kind: "user", userId } });
 
     expect((await listAssistedQueue(workspaceId))[0]?.notContactable).toBe("opted_out");
+    // The artist cannot send it, so it counts nowhere.
+    expect(await countAssistedByChannel(workspaceId)).toEqual(new Map());
+    expect((await getHomeSummary(workspaceId)).awaitingManual).toBe(0);
     expect(
       await copyAssistedMessage(workspaceId, soundcloud.messageId, { appUrl: APP_URL }),
     ).toEqual({ ok: false, error: "opted_out" });
@@ -749,6 +781,22 @@ describe("assisted queue", () => {
     expect((await findNotContactable(workspaceId, [again])).get(again)).toBe("opted_out");
   });
 
+  it("clears only messages to people who may not get one, with the reason", async () => {
+    const { workspaceId, mara, soundcloud } = await setup();
+    expect(await clearNotContactable(workspaceId)).toBe(0);
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "awaiting_manual" });
+
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, mara));
+    expect(await clearNotContactable(await createWorkspace())).toBe(0);
+    expect(await clearNotContactable(workspaceId, { campaignId: randomUUID() })).toBe(0);
+    expect(await clearNotContactable(workspaceId)).toBe(1);
+    expect(await stateOf(soundcloud.messageId)).toMatchObject({
+      state: "cancelled",
+      errorCode: "do_not_contact",
+    });
+    expect(await listAssistedQueue(workspaceId)).toEqual([]);
+  });
+
   it("removes a message from the list without sending it", async () => {
     const { workspaceId, userId, soundcloud } = await setup();
     expect(
@@ -758,7 +806,7 @@ describe("assisted queue", () => {
       ok: true,
     });
     expect(await stateOf(soundcloud.messageId)).toMatchObject({ state: "cancelled" });
-    expect(await countAssistedQueue(workspaceId)).toBe(0);
+    expect(await countAssistedByChannel(workspaceId)).toEqual(new Map());
   });
 });
 

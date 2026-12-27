@@ -530,7 +530,7 @@
           "Press a message to read it.",
           "Look at the Inbox check.",
           "Press Send this message to myself to see it in your inbox.",
-          "Press Approve and send, or Approve and send all."
+          "Press Approve and send on one message, or the button at the bottom for all of them."
         ],
         "alt": "The review step, with one message open and its Inbox check.",
         "intro": "Nothing is ever sent until you approve it. The review step shows every message exactly as each person will get it.",
@@ -539,7 +539,7 @@
           "To change the message for one person, press Edit this message, then Save this message. Use the shared message puts the shared one back.",
           "Look at the Inbox check. It rates your message as Looks personal, Might land in Promotions or Risk of spam, explains why, and offers fixes. It is a checklist of known signals, not a promise.",
           "Press Send this message to myself to see the exact email in your own inbox first.",
-          "Press Approve and send on one message, or Approve and send all for every message that is ready. LinkTrack first says how many go out and what happens next, and asks you to confirm. For messages you send by hand the button says Approve: they go to your Send by hand list."
+          "Press Approve and send on one message, or the button at the bottom for every message that is ready. LinkTrack first says how many go out and what happens next, and asks you to confirm. When some of them are messages you send by hand, the button says Approve: those go to your Send by hand list."
         ]
       },
       "morning": {
@@ -585,15 +585,17 @@
           "Press Copy & open SoundCloud. It copies the message and opens their profile.",
           "Paste the message there and send it.",
           "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On the last one, press Mark as sent.",
-          "No profile link? Press Copy message instead. Copy only and Open SoundCloud profile do one part each."
+          "No profile link? Press Copy message instead. More has the rest: only copy, only open, or take the message off the list."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
         "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
         "steps": [
           "After you approve them, SoundCloud, Trackstack, Instagram and WhatsApp messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
-          "For each person, press Copy message. The copied text includes their own private link.",
-          "Press Open SoundCloud profile, Open Trackstack inbox, Open Instagram chat (on a computer, Open Instagram profile and then Message) or Open WhatsApp chat, paste the message there and send it.",
+          "For each person, press Copy & open. It copies the message, with their own private link in it, and opens their SoundCloud profile, Trackstack inbox, Instagram chat (on a computer, their profile: press Message there) or WhatsApp chat.",
+          "Paste the message there and send it. If your browser stops the new tab, press the Open button that comes up. Copy only, opening without copying and Remove from list are under More.",
           "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. Want to stop? Press Mark as sent instead.",
+          "Did you forget to mark one? When they open their link, LinkTrack asks if you sent it. It never marks a message by itself.",
+          "Someone who opted out, or whom you marked do not contact, is not on the list. A line below it says who was taken off.",
           "With messages on more than one channel, press WhatsApp, Instagram or another one above the list to do them in one go.",
           "On WhatsApp, write only to people who know you or gave you their number: its rules forbid bulk messages. A contact needs a WhatsApp number with its country code.",
           "On a computer it’s even faster with the keyboard: C copies, O opens the profile, N says it’s sent and opens the next one, S only marks as sent, J goes to the next person and K goes back."
@@ -1287,7 +1289,6 @@
     },
     "queue": {
       "heading": "Send by hand",
-      "count": "{count, plural, one {# message waits for you} other {# messages wait for you}} on SoundCloud, Trackstack, Instagram or WhatsApp.",
       "open": "Open the list"
     },
     "releaseDay": {
@@ -1443,7 +1444,6 @@
       "previous": "Previous",
       "next": "Next"
     },
-    "queueBanner": "{count, plural, one {# SoundCloud, Trackstack, Instagram or WhatsApp message waits for you to send it.} other {# SoundCloud, Trackstack, Instagram or WhatsApp messages wait for you to send them.}}",
     "queueOpen": "Open the send-by-hand list",
     "willPlayRelease": {
       "yes": "Will play at least one",
@@ -1453,7 +1453,8 @@
   },
   "queue": {
     "title": "Send by hand",
-    "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don't let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and press “Sent, open the next one”.",
+    "intro": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and press “Sent, open the next one”.",
+    "introHeading": "How this works",
     "forCampaign": "Showing only {campaign}.",
     "showAll": "Show everything waiting",
     "backToCampaign": "Back to the campaign",
@@ -1500,9 +1501,16 @@
     "copiedAndOpened": {
       "soundcloud": "Copied, and their SoundCloud profile opened in a new tab. Start a message to them there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to say it is sent.",
       "trackstack": "Copied, and their Trackstack inbox opened in a new tab. Paste the message there (⌘V or Ctrl+V) and send it. Then come back and press Enter to say it is sent.",
-      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and say it is sent. If the chat doesn’t open, use Open Instagram profile and press Message.",
+      "instagram": "Copied, and your Instagram chat with them opened. Paste the message there and send it. Then come back and say it is sent. If the chat doesn’t open, use Open Instagram profile under More, and press Message.",
       "instagram_profile": "Copied, and their Instagram profile opened in a new tab. Press Message there, paste (⌘V or Ctrl+V) and send. Then come back and press Enter to say it is sent.",
       "whatsapp": "Copied, and your WhatsApp chat with them opened. Paste the message there and send it. Then come back and press Enter to say it is sent. On a computer, WhatsApp first asks whether to use the app or WhatsApp Web."
+    },
+    "copiedOnTouch": {
+      "soundcloud": "Copied. {name}’s SoundCloud profile is open. Start a message there, paste and send, then come back and press “{button}”.",
+      "trackstack": "Copied. {name}’s Trackstack inbox is open. Paste and send, then come back and press “{button}”.",
+      "instagram": "Copied. Your Instagram chat with {name} is open. Paste and send, then come back and press “{button}”. If the chat doesn’t open, use Open Instagram profile under More, and press Message there.",
+      "instagram_profile": "Copied. {name}’s Instagram profile is open. Press Message there, paste and send, then come back and press “{button}”.",
+      "whatsapp": "Copied. Your WhatsApp chat with {name} is open. Paste and send, then come back and press “{button}”."
     },
     "tabBlocked": "Copied, but your browser stopped the new tab. Press “{button}”, paste the message and send it.",
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
@@ -1528,9 +1536,17 @@
     "saving": "Saving…",
     "skip": "Skip",
     "remove": "Remove from list",
-    "notContactable": {
-      "opted_out": "They asked not to get messages. This one can't be sent.",
-      "do_not_contact": "This person is marked do not contact. This one can't be sent."
+    "more": "More",
+    "opened": {
+      "question": "{name} opened the link. Did you send this message?",
+      "yes": "Yes, mark as sent",
+      "notYet": "No, open the list"
+    },
+    "takenOff": {
+      "opted_out": "{count, plural, one {# message was} other {# messages were}} taken off because of an opt-out: {names}.",
+      "do_not_contact": "{count, plural, one {# message was} other {# messages were}} taken off because you marked them do not contact: {names}.",
+      "others": "{count, plural, one {# other} other {# others}}",
+      "clear": "Clear"
     },
     "errors": {
       "not_found": "This message is gone. It may have been sent or removed.",
@@ -1558,7 +1574,8 @@
         "instagram_profile": "Message for {name} copied. Their Instagram profile opened in a new tab.",
         "whatsapp": "Message for {name} copied. Your WhatsApp chat with them opened."
       }
-    }
+    },
+    "byHand": "{count, plural, one {# {channels} message: you send it yourself. LinkTrack gets it ready.} other {# {channels} messages: you send them yourself. LinkTrack gets them ready.}}"
   },
   "security": {
     "title": "Security",
@@ -2712,7 +2729,9 @@
     },
     "status": {
       "draft": "Draft",
+      "waiting": "Waiting for you to send",
       "active": "Sending",
+      "partly": "Partly sent",
       "completed": "Sent",
       "cancelled": "Cancelled"
     },
@@ -3034,15 +3053,15 @@
       "waitsForRelease": "This thank-you waits until the track is out again. Press Release day on the track, then approve it here. Your changes are kept.",
       "approveAll": {
         "sending": {
-          "button": "{count, plural, one {Approve and send # message} other {Approve and send all # messages}}",
+          "button": "{count, plural, one {Approve and send # message} other {Approve and send # messages}}",
           "title": "{count, plural, one {Approve and send # message?} other {Approve and send # messages?}}",
           "confirm": "{count, plural, one {Hold to send # message} other {Hold to send # messages}}",
           "holdHint": "Press and hold for 2 seconds. Letting go early sends nothing.",
           "keepHolding": "Keep holding to send. The bar fills in 2 seconds.",
           "holdQuestion": "{count, plural, one {Send # message now?} other {Send # messages now?}}"
         },
-        "byHandOnly": {
-          "button": "{count, plural, one {Approve # message} other {Approve all # messages}}",
+        "approving": {
+          "button": "{count, plural, one {Approve # message} other {Approve # messages}}",
           "title": "{count, plural, one {Approve # message?} other {Approve # messages?}}",
           "confirm": "{count, plural, one {Hold to approve # message} other {Hold to approve # messages}}",
           "holdHint": "Press and hold for 2 seconds. Letting go early approves nothing.",
@@ -3059,13 +3078,13 @@
         "emailsMorning": "{count, plural, one {# email goes out from {from}, in that person’s morning when their time zone is known.} other {# emails go out from {from}, one at a time, in each person’s morning when their time zone is known.}}",
         "canCancel": "You can cancel an email until it goes out.",
         "sendingPaused": "Sending is paused now, because your email account has a problem. Approved emails wait until you fix it in your email settings.",
-        "byHand": "{count, plural, one {# SoundCloud, Trackstack, Instagram or WhatsApp message is not sent for you. It goes to your send-by-hand list.} other {# SoundCloud, Trackstack, Instagram or WhatsApp messages are not sent for you. They go to your send-by-hand list.}}",
+        "byHand": "{count, plural, one {# {channels} message you send by hand. LinkTrack gets it ready on your list.} other {# {channels} messages you send by hand. LinkTrack gets them ready on your list.}}",
         "alreadyReceived": "{count, plural, one {# of them goes to someone who already got this music.} other {# of them go to people who already got this music.}}",
         "leftOut": "{count, plural, one {# draft is not included: it can’t be sent yet, or it is a follow-up you approve by itself.} other {# drafts are not included: they can’t be sent yet, or they are follow-ups you approve one by one.}}",
         "notSaved": "A change to a message could not be saved. The message shows what to fix; nothing was approved.",
         "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
         "back": "Go back",
-        "approving": "Approving…"
+        "inProgress": "Approving…"
       },
       "erased": "Erased contact",
       "sentAt": "Sent {date}",
@@ -3233,7 +3252,6 @@
       },
       "assisted": {
         "heading": "Send by hand",
-        "waiting": "{count, plural, one {# SoundCloud, Trackstack, Instagram or WhatsApp message is approved and waits for you to send it.} other {# SoundCloud, Trackstack, Instagram or WhatsApp messages are approved and wait for you to send them.}}",
         "open": "Open the send-by-hand list"
       },
       "sendByHand": "Send by hand",
@@ -4202,6 +4220,7 @@
     "sent": "your paper trail..",
     "campaignNew": "get the record out..",
     "campaign": "promo in progress..",
+    "campaignDone": "promo delivered..",
     "presets": "one-click sends..",
     "presetNew": "save your send..",
     "preset": "one-click send..",

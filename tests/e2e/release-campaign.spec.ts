@@ -150,7 +150,7 @@ test("a release campaign, from making the release to its results", async ({
     await expect(mara).toContainText("Night Ferry by Nova Lights:");
     const theo = await openMessage(page, "Theo Example · SoundCloud");
     await expect(theo).toContainText("Hi DJ Theo,");
-    await approveAll(page, 2);
+    await approveAll(page, 2, { byHand: true });
   });
   // The email waits for the worker, with its text as approved.
   expect(
@@ -169,6 +169,7 @@ test("a release campaign, from making the release to its results", async ({
     );
     await page.goto("/sent/queue");
     const item = page.getByRole("article", { name: "Theo Example" });
+    await item.getByRole("button", { name: "More" }).click();
     await item.getByRole("button", { name: "Copy only" }).click();
     const markSent = item.getByRole("button", { name: "Mark as sent" });
     await expect(markSent).toBeEnabled();
@@ -375,8 +376,6 @@ test("a release campaign, from making the release to its results", async ({
     await expect(page.getByRole("heading", { name: "Album promo (copy)" })).toBeVisible();
     const mara = await openMessage(page, "Mara Example · Email");
     await expect(mara).toContainText("Harbour Lights EP for Mara");
-    await expect(
-      page.getByRole("button", { name: "Approve and send all 2 messages" }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve 2 messages" })).toBeVisible();
   });
 });

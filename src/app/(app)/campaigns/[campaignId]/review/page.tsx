@@ -42,6 +42,8 @@ import { followUpSentAfter } from "@/server/domain/follow-ups";
 import { isKnownTimeZone } from "@/server/domain/morning-delivery";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import {
+  ASSISTED_CHANNELS,
+  type AssistedChannel,
   goesByHand,
   INSTAGRAM_MESSAGE_LIMIT,
   tooLongForChannel,
@@ -51,6 +53,7 @@ import {
   InboxCheckPanel,
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
+import { ByHandLine } from "@/components/by-hand-line";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { GMAIL_DISCONNECTED } from "@/server/repositories/channel-accounts";
 import { getCampaignReport, type CampaignReport } from "@/server/repositories/campaign-report";
@@ -311,9 +314,12 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     subject: normalizeLineBreaks(campaign.subjectTemplate ?? ""),
     body: normalizeLineBreaks(campaign.bodyTemplate),
   };
-  const waitingByHand = recipients.filter(
-    (recipient) => recipient.state === "awaiting_manual",
-  ).length;
+  // Someone who may not be messaged any more is not on the send-by-hand list either.
+  const byHand = recipients.filter(
+    (recipient) =>
+      recipient.state === "awaiting_manual" && !recipient.notContactable && !recipient.addressBlock,
+  );
+  const waitingByHand = byHand.length;
   const [tCampaigns, tStates, tChannels] = await Promise.all([
     getTranslations("campaigns"),
     getTranslations("campaigns.states"),
@@ -397,7 +403,13 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
               />
             ) : null}
             <SendingStatus campaign={campaign} recipients={recipients} />
-            <SendByHandStatus campaignId={campaignId} waiting={waitingByHand} />
+            <SendByHandStatus
+              campaignId={campaignId}
+              waiting={waitingByHand}
+              channels={ASSISTED_CHANNELS.filter((channel) =>
+                byHand.some((recipient) => recipient.channel === channel),
+              )}
+            />
           </>
         )}
         <CampaignReportPanel
@@ -647,7 +659,10 @@ async function MessageBody({
           />
         ) : null}
         {recipient.state === "awaiting_manual" ? (
-          <Link href={`/sent/queue?campaign=${campaignId}`} className={buttonVariants()}>
+          <Link
+            href={`/sent/queue?campaign=${campaignId}`}
+            className={buttonVariants({ variant: "outline" })}
+          >
             {t("sendByHand")}
           </Link>
         ) : null}
@@ -909,8 +924,19 @@ async function SendingStatus({
   );
 }
 
-/** Approved SoundCloud, Trackstack, Instagram and WhatsApp messages that wait for the artist. */
-async function SendByHandStatus({ campaignId, waiting }: { campaignId: string; waiting: number }) {
+/**
+ * Approved messages that wait for the artist. The bar below has the main
+ * button to the list, so this one stays quiet.
+ */
+async function SendByHandStatus({
+  campaignId,
+  waiting,
+  channels,
+}: {
+  campaignId: string;
+  waiting: number;
+  channels: readonly AssistedChannel[];
+}) {
   if (waiting === 0) return null;
   const t = await getTranslations("campaigns.review.assisted");
   return (
@@ -922,9 +948,14 @@ async function SendByHandStatus({ campaignId, waiting }: { campaignId: string; w
         <h2 id="send-by-hand-heading" className="font-pixel text-xl">
           {t("heading")}
         </h2>
-        <p className="text-sm text-muted-foreground">{t("waiting", { count: waiting })}</p>
+        <p className="text-sm text-muted-foreground">
+          <ByHandLine count={waiting} channels={channels} />
+        </p>
       </div>
-      <Link href={`/sent/queue?campaign=${campaignId}`} className={buttonVariants()}>
+      <Link
+        href={`/sent/queue?campaign=${campaignId}`}
+        className={buttonVariants({ variant: "outline" })}
+      >
         {t("open")}
       </Link>
     </section>

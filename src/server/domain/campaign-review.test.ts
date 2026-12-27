@@ -136,5 +136,12 @@ it("says what approving all will do", () => {
       message({ kind: "follow_up" }),
       message({ state: "sent" }),
     ]),
-  ).toEqual({ total: 3, emails: 2, byHand: 1, leftOut: 2, alreadyReceived: 1 });
+  ).toEqual({
+    total: 3,
+    emails: 2,
+    byHand: 1,
+    byHandChannels: ["trackstack"],
+    leftOut: 2,
+    alreadyReceived: 1,
+  });
 });

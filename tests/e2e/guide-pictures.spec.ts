@@ -215,7 +215,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await shot("morning", page.getByLabel("Deliver in each person’s morning"), { height: 310 });
   await page.getByLabel("Deliver in each person’s morning").uncheck();
-  await approveAll(page, 3);
+  await approveAll(page, 3, { byHand: true });
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot("sending", heading(page), { from: backLink(page), height: 560 });
   await visit(page, "/sent/queue");

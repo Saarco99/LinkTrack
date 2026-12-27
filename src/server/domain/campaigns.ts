@@ -304,7 +304,13 @@ export type CampaignPresetInput = z.infer<typeof campaignPresetSchema>;
 
 type CampaignStatus = "draft" | "active" | "completed" | "cancelled";
 
-const IN_FLIGHT_STATES = ["approved", "queued", "sending", "awaiting_manual"] as const;
+/**
+ * What the artist reads: `waiting` is for messages they send themselves, and
+ * `partly` for a campaign with more to send or approve after the first went out.
+ */
+export type CampaignDisplayStatus = CampaignStatus | "waiting" | "partly";
+
+const GOING_OUT_STATES = ["approved", "queued", "sending"] as const;
 const DONE_STATES = ["sent", "failed"] as const;
 
 /**
@@ -315,11 +321,13 @@ const DONE_STATES = ["sent", "failed"] as const;
 export function campaignDisplayStatus(
   stored: CampaignStatus,
   states: Partial<Record<string, number>>,
-): CampaignStatus {
+): CampaignDisplayStatus {
   if (stored === "cancelled") return "cancelled";
   const total = (list: readonly string[]) =>
     list.reduce((sum, state) => sum + (states[state] ?? 0), 0);
-  if (total(IN_FLIGHT_STATES) > 0) return "active";
-  if (total(DONE_STATES) > 0) return "completed";
-  return "draft";
+  // LinkTrack is at work: that comes before what waits for the artist.
+  if (total(GOING_OUT_STATES) > 0) return "active";
+  const done = total(DONE_STATES);
+  if (done > 0) return total(["awaiting_manual", "draft"]) > 0 ? "partly" : "completed";
+  return total(["awaiting_manual"]) > 0 ? "waiting" : "draft";
 }

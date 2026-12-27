@@ -40,6 +40,7 @@ import { CatalogBox } from "./catalog-box";
 import { ContactHistory } from "./contact-history";
 import { ContactWays } from "./contact-ways";
 import { EraseContactForm } from "./erase-contact-form";
+import { OpenedQuestion } from "./opened-question";
 
 export default async function ContactPage({
   params,
@@ -164,6 +165,11 @@ async function ContactDetail({
           </AlertDescription>
         </Alert>
       ) : null}
+      <OpenedQuestion
+        workspaceId={membership.workspaceId}
+        contactId={contact.id}
+        name={contact.name}
+      />
       <ContactHistory
         lastContactedAt={contact.lastContactedAt}
         warmth={warmth.get(contact.id) ?? NO_WARMTH}

@@ -59,7 +59,9 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <PageTitle tagline="campaign">{campaign.name}</PageTitle>
+        <PageTitle tagline={progress.status === "completed" ? "campaignDone" : "campaign"}>
+          {campaign.name}
+        </PageTitle>
         <Badge variant="outline">{t(`status.${progress.status}`)}</Badge>
         {campaign.isSample ? (
           <SampleBadge />

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AddToHomeCard } from "@/components/add-to-home/add-to-home";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { ByHandLine } from "@/components/by-hand-line";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
@@ -173,7 +174,7 @@ async function Home() {
                 {t("queue.heading")}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {t("queue.count", { count: summary.awaitingManual })}
+                <ByHandLine count={summary.awaitingManual} channels={summary.awaitingChannels} />
               </p>
             </div>
           </div>

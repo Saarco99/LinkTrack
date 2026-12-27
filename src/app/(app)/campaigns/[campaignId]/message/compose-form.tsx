@@ -62,6 +62,11 @@ export function ComposeForm({
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
   const recipientCount = preview.recipients.length;
+  // Without an email there is no subject to write, and no inbox to land in.
+  const usesEmail =
+    recipientCount > 0
+      ? preview.recipients.some((recipient) => recipient.channel === "email")
+      : inboxCheckSettings.sender.fromEmail !== "";
   const isRelease = preview.track.isRelease === true;
   const valid = messageIsValid(values, { soundcloudLink, release: isRelease });
   // What a reload would bring back. The text offered at first is not a change.
@@ -134,6 +139,7 @@ export function ComposeForm({
             errors={{ subject: fieldError("subject"), body: fieldError("body") }}
             soundcloudLink={soundcloudLink}
             isRelease={isRelease}
+            withSubject={usesEmail || fieldError("subject") !== undefined}
           />
         </div>
 
@@ -152,13 +158,15 @@ export function ComposeForm({
         </div>
       </div>
 
-      <InboxCheckPanel
-        subject={values.subject}
-        body={values.body}
-        template={values}
-        settings={inboxCheckSettings}
-        onApplyFix={applyFix}
-      />
+      {usesEmail ? (
+        <InboxCheckPanel
+          subject={values.subject}
+          body={values.body}
+          template={values}
+          settings={inboxCheckSettings}
+          onApplyFix={applyFix}
+        />
+      ) : null}
 
       <StepBar
         note={valid ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet") : t("fixFirst")}

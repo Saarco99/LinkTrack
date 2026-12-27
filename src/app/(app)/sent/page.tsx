@@ -9,6 +9,7 @@ import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { FilterPanel } from "@/components/filter-panel";
+import { ByHandLine } from "@/components/by-hand-line";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +24,8 @@ import {
 } from "@/server/domain/campaign-subject";
 import { MESSAGE_STATES, type MessageState } from "@/server/domain/message-state";
 import { computeSentTiles, type SentTile, type SentTileKey } from "@/server/domain/sent-tiles";
-import { countAssistedQueue } from "@/server/repositories/assisted-queue";
+import { ASSISTED_CHANNELS } from "@/server/domain/assisted-queue";
+import { countAssistedByChannel } from "@/server/repositories/assisted-queue";
 import { listDownloadEnabledMessages } from "@/server/repositories/listen-links";
 import { getSentTilesChoice } from "@/server/repositories/member-preferences";
 import {
@@ -146,7 +148,8 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
     Boolean,
   ).length;
   const filtered = activeFilters > 0;
-  const waitingByHand = await countAssistedQueue(membership.workspaceId);
+  const byHand = await countAssistedByChannel(membership.workspaceId);
+  const waitingByHand = [...byHand.values()].reduce((sum, count) => sum + count, 0);
   const downloadsOn = await listDownloadEnabledMessages(
     membership.workspaceId,
     page.rows.map((row) => row.id),
@@ -256,7 +259,12 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
       />
       {waitingByHand > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 pixel-box border border-signal bg-card p-4">
-          <p className="text-sm">{t("queueBanner", { count: waitingByHand })}</p>
+          <p className="text-sm">
+            <ByHandLine
+              count={waitingByHand}
+              channels={ASSISTED_CHANNELS.filter((channel) => byHand.has(channel))}
+            />
+          </p>
           <Link href="/sent/queue" className={buttonVariants({ size: "sm" })}>
             {t("queueOpen")}
           </Link>

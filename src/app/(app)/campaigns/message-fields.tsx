@@ -53,7 +53,10 @@ export function MessageFields({
   soundcloudLink?: boolean;
   /** A release has a title only, so the buttons for a single track's details are left out. */
   isRelease?: boolean;
-  /** False for SoundCloud, Trackstack, Instagram and WhatsApp messages, which have no subject line. */
+  /**
+   * False for SoundCloud, Trackstack, Instagram and WhatsApp messages, which
+   * have no subject line. The subject then goes along unchanged.
+   */
   withSubject?: boolean;
 }) {
   const t = useTranslations("campaigns.message");
@@ -99,7 +102,7 @@ export function MessageFields({
           singleLine
         />
       ) : (
-        <input type="hidden" name="subject" value="" />
+        <input type="hidden" name="subject" value={values.subject} />
       )}
       <TagField
         ref={bodyRef}

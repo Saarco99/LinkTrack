@@ -176,7 +176,7 @@ test("the morning choice is hidden when nobody has a time zone", async ({ page }
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { campaignId } = await seed(workspaceId, null);
   await page.goto(`/campaigns/${campaignId}/review`);
-  await expect(page.getByRole("button", { name: "Approve and send all 2 messages" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve and send 2 messages" })).toBeVisible();
   await expect(page.getByLabel("Deliver in each person’s morning")).toHaveCount(0);
 });
 
