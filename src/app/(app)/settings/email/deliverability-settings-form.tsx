@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { CheckboxField, TextareaField } from "@/components/form-field";
 import { idleFormState } from "@/lib/form";
-import { UNSUBSCRIBE_URL_PLACEHOLDER } from "@/server/domain/deliverability-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
@@ -98,7 +97,7 @@ export function DeliverabilitySettingsForm({
         <TextareaField
           id="optOutLine"
           label={t("footerLabel")}
-          hint={t("footerHint", { linkField: UNSUBSCRIBE_URL_PLACEHOLDER })}
+          hint={t("footerHint")}
           rows={3}
           value={line}
           onChange={(event) => setLine(event.currentTarget.value)}

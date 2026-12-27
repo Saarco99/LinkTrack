@@ -165,7 +165,10 @@ export async function TrackReportView({
         )}
         {report.privateFeedback > 0 ? (
           <p className="text-sm text-muted-foreground">
-            {t("privateFeedback", { count: report.privateFeedback })}
+            {t("privateFeedback", {
+              count: report.privateFeedback,
+              quoted: String(supporters.length > 0),
+            })}
           </p>
         ) : null}
       </section>

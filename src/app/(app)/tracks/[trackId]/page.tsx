@@ -263,7 +263,7 @@ async function TrackDetail({
           </h2>
           <p className="text-sm text-muted-foreground">{t("assets.description")}</p>
         </div>
-        <AssetList assets={assets} aiffNote={aiffNoteFor(track, audio)} />
+        <AssetList assets={assets} uploaded={audio !== null} aiffNote={aiffNoteFor(track, audio)} />
         <AddAssetForm action={addTrackAssetAction.bind(null, track.id)} />
         <ul className="flex list-disc flex-col gap-1 ps-5 text-xs text-muted-foreground">
           <li>{t("assets.soundcloudNote")}</li>
@@ -380,13 +380,20 @@ function aiffNoteFor(
 
 async function AssetList({
   assets,
+  uploaded,
   aiffNote,
 }: {
   assets: TrackAssetView[];
+  /** The track has an uploaded file, so no link is needed. */
+  uploaded: boolean;
   aiffNote: AiffNote | null;
 }) {
   const t = await getTranslations("tracks.assets");
-  if (assets.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
+  if (assets.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">{t(uploaded ? "emptyWithUpload" : "empty")}</p>
+    );
+  }
   return (
     <ul className="flex flex-col divide-y divide-border pixel-box border">
       {assets.map((asset) => (

@@ -91,8 +91,8 @@ async function PairCard({
         <MergeForm
           action={mergeContactsAction.bind(null, a.id, b.id)}
           sides={[
-            { id: a.id, name: a.name },
-            { id: b.id, name: b.name },
+            { id: a.id, name: a.name, detail: reachedAt(a)[0] ?? null },
+            { id: b.id, name: b.name, detail: reachedAt(b)[0] ?? null },
           ]}
           pairId={pairId}
         />
@@ -106,14 +106,19 @@ async function PairCard({
   );
 }
 
-async function Side({ contact }: { contact: DuplicateContactView }) {
-  const t = await getTranslations("contacts.duplicates");
-  const details = [
+/** Where the contact can be reached: it tells two people with one name apart. */
+function reachedAt(contact: DuplicateContactView): string[] {
+  return [
     contact.email,
     contact.soundcloudUrl,
     contact.instagramHandle,
     contact.whatsappNumber && formatWhatsAppNumber(contact.whatsappNumber),
   ].filter((value): value is string => value !== null);
+}
+
+async function Side({ contact }: { contact: DuplicateContactView }) {
+  const t = await getTranslations("contacts.duplicates");
+  const details = reachedAt(contact);
   return (
     <div className="flex gap-3">
       <ContactAvatar url={contact.soundcloudAvatarUrl} size="md" />

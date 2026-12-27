@@ -208,11 +208,11 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await page.reload();
   await page.setViewportSize({ width: 390, height: 844 });
   await openMessage(page, `Juno Sample ${suffix}`);
-  const schedule = juno.getByRole("form", { name: "Follow-up draft date and time" });
+  const schedule = juno.getByRole("form", { name: /^Follow up with/ });
   await expect(schedule).toBeVisible();
   const scheduleBounds = await schedule.boundingBox();
   expect(scheduleBounds?.width).toBeLessThanOrEqual(390);
-  const dateTime = schedule.getByLabel("Create a draft on");
+  const dateTime = schedule.getByLabel("Write a draft on");
   const minimum = await dateTime.getAttribute("min");
   if (!minimum) throw new Error("follow-up date picker did not set a minimum");
   const later = new Date(`${minimum}:00Z`);
@@ -225,18 +225,16 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   );
 
   await page.goto("/settings/email");
-  const unsubscribeHeader = page.getByLabel("Add the one-click unsubscribe header");
+  const unsubscribeHeader = page.getByLabel("Let mail apps show an Unsubscribe button");
   await expect(unsubscribeHeader).not.toBeChecked();
   await unsubscribeHeader.check();
   await page
     .getByLabel("Opt-out line", { exact: true })
     .fill("If you would rather not hear from me:\n{{unsubscribe_url}}");
-  await page.getByRole("button", { name: "Save deliverability settings" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Deliverability settings saved." }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Save these settings" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Settings saved." })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Add the one-click unsubscribe header")).toBeChecked();
+  await expect(page.getByLabel("Let mail apps show an Unsubscribe button")).toBeChecked();
   await expect(page.getByLabel("Opt-out line", { exact: true })).toHaveValue(
     "If you would rather not hear from me:\n{{unsubscribe_url}}",
   );
@@ -246,10 +244,8 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(lineSwitch).toBeChecked();
   await lineSwitch.uncheck();
   await expect(page.getByRole("note")).toContainText("People can still stop your messages");
-  await page.getByRole("button", { name: "Save deliverability settings" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Deliverability settings saved." }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Save these settings" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Settings saved." })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("End messages with an opt-out line")).not.toBeChecked();
   // The wording is kept for turning the line back on.

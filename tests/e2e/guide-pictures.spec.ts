@@ -235,7 +235,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await shot("copy", copyDialog, { tight: true, pad: 0 });
   await page.keyboard.press("Escape");
   await visit(page, "/settings/email");
-  const deliverability = page.getByRole("heading", { name: "Deliverability" });
+  const deliverability = page.getByRole("heading", { name: "Landing in the inbox" });
   await shot("email-settings", deliverability.locator("xpath=ancestor::section[1]"), {
     from: deliverability,
     tight: true,

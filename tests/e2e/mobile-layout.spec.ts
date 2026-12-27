@@ -273,7 +273,7 @@ test("small links and buttons are 44 px high to a finger", async ({ browser }) =
   }
 });
 
-test("Appearance leaves the screen of a phone to the choices", async ({ page }) => {
+test("App theme leaves the screen of a phone to the choices", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await signInAsNewMember(page);
   await page.goto("/settings/appearance");

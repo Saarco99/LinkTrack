@@ -85,6 +85,7 @@ export function ContactForm({
   initialAvatarUrl?: string | null;
 }) {
   const t = useTranslations("contacts");
+  const tTags = useTranslations("campaigns.tags");
   const errorText = useContactErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
   const formRef = useFirstError(state);
@@ -114,7 +115,7 @@ export function ContactForm({
         <FormField
           {...field("alias")}
           label={label("alias")}
-          hint={t("form.fields.aliasHint", { field: "{{nickname}}" })}
+          hint={t("form.fields.aliasHint", { field: tTags("nickname") })}
           maxLength={contactLimits.alias}
           autoComplete="off"
         />

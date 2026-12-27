@@ -1,0 +1,40 @@
+# Names in the app
+
+One thing has one name: in the menu, on its page, in the guide, in messages and in the changelog. Check this list before you write or change a text in [`en.json`](../src/i18n/messages/en.json), and add a line when a new thing gets a name.
+
+## Pages and settings
+
+| Use | Not | What it is |
+|---|---|---|
+| Listening page | Look, Your look | The page a recipient opens, and the settings for its colours, logo and words. The address stays `/settings/look` |
+| App theme | Appearance | The theme and colour of LinkTrack itself. The address stays `/settings/appearance` |
+| Two-step sign-in | Two-factor authentication, 2FA | The code after the password. Apple's own setting keeps Apple's name |
+| Landing in the inbox | Deliverability | The email settings that help a message reach the inbox |
+| Choose numbers | Edit squares, Choose squares | Picking what Home and Sent count |
+
+## Messages
+
+| Use | Not | What it is |
+|---|---|---|
+| Needs your approval | Waiting for you | A draft the artist has not approved |
+| Send by hand | Waiting for you | An approved message the artist sends in another app |
+| Waiting to send | Queued | An approved email that LinkTrack will send |
+| Played | Listened | More than 5 seconds of listening. A press on a store or SoundCloud link is never a play |
+| Follow up with {name} | Follow-up draft | Planning a second message. LinkTrack writes a draft and sends nothing |
+| Cancelled | Canceled | British spelling in every text |
+
+## People
+
+| Use | Not | What it is |
+|---|---|---|
+| Priority | Tier | How important a contact is: A, B or C |
+| How they take demos | Demo policy | What a label says about demos |
+| Deleted contact | Erased contact, Contact removed | A person whose details were deleted |
+| Import contacts (CSV file) | Import a spreadsheet | Excel files have to be saved as CSV first |
+
+## Two rules
+
+- No code in a text for artists: name the button ("the Nickname button"), not what it writes (`{{nickname}}`).
+- Say what a person can do next, not what the software did inside.
+
+Names in the code, in the database and in page addresses may differ. They stay as they are, so links and exports made earlier keep working: the CSV import reads the old column names too.

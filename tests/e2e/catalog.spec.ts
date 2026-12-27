@@ -515,7 +515,7 @@ test("on Max, who gets it is kept, and first messages to those people carry the 
   await buildCatalog(page);
   await page.getByLabel("Only some lists or tiers").check();
   await page.getByLabel("Radio").check();
-  await page.getByLabel("Tier A").check();
+  await page.getByLabel("Priority A").check();
   await page.getByLabel("Line before the link in messages").fill("Also new from me:");
   await page.getByRole("button", { name: "Save catalog" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
@@ -525,8 +525,8 @@ test("on Max, who gets it is kept, and first messages to those people carry the 
     await expect(page.getByLabel("Only some lists or tiers")).toBeChecked();
     await expect(page.getByLabel("Radio")).toBeChecked();
     await expect(page.getByLabel("Clubs")).not.toBeChecked();
-    await expect(page.getByLabel("Tier A")).toBeChecked();
-    await expect(page.getByLabel("Tier C")).not.toBeChecked();
+    await expect(page.getByLabel("Priority A")).toBeChecked();
+    await expect(page.getByLabel("Priority C")).not.toBeChecked();
     await expect(page.getByLabel("Add the catalog link to first messages")).toBeChecked();
     await expect(page.getByLabel("Downloads for Harbour Lights")).toHaveValue("after_answer");
   };
@@ -612,7 +612,7 @@ test("on Basic, every part can be tried and stays on screen, and nothing is save
   ).toBeVisible();
   await page.getByLabel("Page heading").fill("Fresh from the studio");
   await page.getByLabel("Only some lists or tiers").check();
-  await page.getByLabel("Tier B").check();
+  await page.getByLabel("Priority B").check();
   await expect(editorPreview(page).getByRole("heading", { level: 1 })).toHaveText(
     "Fresh from the studio",
   );
@@ -625,7 +625,7 @@ test("on Basic, every part can be tried and stays on screen, and nothing is save
     ],
     words: { "Page heading": "Fresh from the studio" },
   });
-  await expect(page.getByLabel("Tier B")).toBeChecked();
+  await expect(page.getByLabel("Priority B")).toBeChecked();
   expect(await savedCatalog(workspaceId)).toEqual({ settings: [], tracks: [] });
 });
 

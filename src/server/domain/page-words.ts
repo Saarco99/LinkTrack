@@ -95,7 +95,7 @@ export const isEmptyPageWords = (words: PageWords): boolean => Object.keys(words
 export const shownWordsOf = (saved: PageWords, included: boolean): PageWords =>
   included ? saved : {};
 
-/** The plan benefits one save of the Look page needs. */
+/** The plan benefits one save of the Listening page settings needs. */
 export function benefitsUsedBy(
   style: { font: HeadingFont; backdrop: BackdropKind },
   words: PageWords,

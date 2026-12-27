@@ -115,14 +115,14 @@ test("a sign-in pressed before the page is ready waits for it and keeps the pass
   expect(page.url()).toMatch(/\/sign-in$/);
 });
 
-test("the artist turns on two-factor authentication", async ({ page }) => {
+test("the artist turns on two-step sign-in", async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.getByRole("link", { name: "Security", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Two-factor authentication: Off" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Two-step sign-in: Off" })).toBeVisible();
   await page.getByLabel("Confirm your password").fill(artist.password);
-  await page.getByRole("button", { name: "Set up two-factor authentication" }).click();
+  await page.getByRole("button", { name: "Set up two-step sign-in" }).click();
 
   await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
   const setupKey = (await page.getByTestId("totp-setup-key").textContent())?.trim() ?? "";
@@ -134,10 +134,10 @@ test("the artist turns on two-factor authentication", async ({ page }) => {
   backupCode = codes[0]!.trim();
 
   await page.getByLabel("Enter the 6-digit code to finish").fill(freshCode());
-  await page.getByRole("button", { name: "Turn on two-factor authentication" }).click();
+  await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
 
-  await expect(page.getByRole("status")).toHaveText("Two-factor authentication is on.");
-  await expect(page.getByRole("heading", { name: "Two-factor authentication: On" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Two-step sign-in is on.");
+  await expect(page.getByRole("heading", { name: "Two-step sign-in: On" })).toBeVisible();
 });
 
 test("sign-in asks for an authenticator code and rejects a wrong one", async ({ page }) => {

@@ -52,9 +52,10 @@ export const csvColumnAliases: Readonly<Record<CsvColumnField, readonly string[]
   timezone: ["timezone", "tz"],
   genres: ["genre", "genres", "style", "styles"],
   tags: ["tag", "tags", "list", "lists"],
-  tier: ["tier"],
+  // Older exports say "Tier" and "Demo policy".
+  tier: ["priority", "tier"],
   preferredChannel: ["preferredchannel", "channel"],
-  labelDemoPolicy: ["demopolicy", "labeldemopolicy", "submissionpolicy"],
+  labelDemoPolicy: ["howtheytakedemos", "demopolicy", "labeldemopolicy", "submissionpolicy"],
   notes: ["note", "notes", "comment", "comments"],
   doNotContact: ["donotcontact", "dnc"],
 };

@@ -16,7 +16,8 @@ export function MergeForm({
   pairId,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
-  sides: { id: string; name: string }[];
+  /** `detail`: an address or handle, since both may have the same name. */
+  sides: { id: string; name: string; detail: string | null }[];
   /** Makes the field ids unique when several pairs are on the page. */
   pairId: string;
 }) {
@@ -46,7 +47,7 @@ export function MergeForm({
                 data-invalid={failed?.fieldErrors.keep ? "" : undefined}
                 aria-describedby={failed?.fieldErrors.keep ? `pick-one-${pairId}` : undefined}
               />
-              {t("keep", { name: side.name })}
+              {t("keep", { name: side.name, detail: side.detail ?? "none" })}
             </label>
           ))}
         </div>

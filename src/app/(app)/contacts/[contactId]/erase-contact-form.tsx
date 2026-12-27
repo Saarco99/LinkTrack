@@ -25,7 +25,13 @@ export function EraseContactForm({
   return (
     <Disclosure heading={<h2 className="font-pixel text-xl">{t("heading")}</h2>}>
       <form ref={form} action={formAction} className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{t("description")}</p>
+        <p className="text-sm">{t("description")}</p>
+        <details className="text-sm text-muted-foreground">
+          <summary className="tap-room cursor-pointer underline-offset-4 hover:underline">
+            {t("detailsHeading")}
+          </summary>
+          <p className="pt-2">{t("details")}</p>
+        </details>
         <FormError
           message={state.status === "error" ? (errorText(state.formError) ?? null) : null}
         />

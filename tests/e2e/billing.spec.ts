@@ -132,7 +132,7 @@ test("an admin opens the sale, and an artist buys, changes and ends a plan", asy
   await expect(artistPage.getByText("Pro renews on Jan 31, 2099.")).toBeVisible();
   expect(await polar.report(workspaceId)).toBe(202);
   await artistPage.reload();
-  await expect(artistPage.getByText("Pro is canceled. It lasts until Jan 31, 2099")).toBeVisible();
+  await expect(artistPage.getByText("Pro is cancelled. It lasts until Jan 31, 2099")).toBeVisible();
 
   polar.change(workspaceId, { status: "canceled" });
   expect(await polar.report(workspaceId)).toBe(202);

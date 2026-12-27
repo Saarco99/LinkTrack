@@ -64,6 +64,21 @@ describe("previewContactCsv", () => {
     });
   });
 
+  it.each([
+    ["the headers of today's export", "Priority", "How they take demos"],
+    ["the headers of older exports", "Tier", "Demo policy"],
+  ])("reads %s", (_, priority, demos) => {
+    const file = csv(`Name,Email,${priority},${demos}\nKai Rivers,kai@example.com,A,\n`);
+    const preview = previewOf(previewContactCsv(file, noExisting));
+    expect(preview.columns.map((column) => column.field)).toEqual([
+      "name",
+      "email",
+      "tier",
+      "labelDemoPolicy",
+    ]);
+    expect(preview.rows[0]).toMatchObject({ status: "new", contact: { tier: "A" } });
+  });
+
   it("reads a semicolon-delimited Excel export", () => {
     const file = csv("Name;Email;Notes\nKai Rivers;kai@example.com;Plays 1,5 h sets\n");
     const preview = previewOf(previewContactCsv(file, noExisting));
