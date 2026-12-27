@@ -2023,7 +2023,14 @@
       "hint": "Your release days, follow-ups, daily digest and the dates on Home use it. A release day you already set moves to the new time zone too.",
       "suggestion": "You haven’t chosen a time zone yet, so LinkTrack uses UTC. This device is set to {zone}. If that is right, press Save time zone.",
       "save": "Save time zone",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "ask": {
+        "question": "{count, plural, one {This puts {tracks} out now, because {date} has already begun in {zone}.} other {This puts {tracks} out now, because their release days have already begun in {zone}.}}",
+        "more": "{count, plural, one {# more track} other {# more tracks}}",
+        "what": "Private pages lose the player and show your store buttons.",
+        "yes": "Yes, change it",
+        "no": "Not yet"
+      }
     },
     "picture": {
       "heading": "Profile picture",

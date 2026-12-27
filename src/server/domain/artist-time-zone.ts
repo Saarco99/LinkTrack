@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeTimezone } from "./contacts/normalize";
+import { releaseIsDue } from "./release-day";
 
 /**
  * `workspace.timezone` starts as this, and it means the artist has not chosen
@@ -37,6 +38,40 @@ export function suggestedTimeZone(current: string, device: string | null): strin
   if (current !== UNCHOSEN_TIME_ZONE || !device) return null;
   const zone = timeZoneFromSignUp({ timeZone: device });
   return zone && zone !== UNCHOSEN_TIME_ZONE ? zone : null;
+}
+
+/**
+ * The tracks a change of zone would put out: set ahead for a day that has
+ * begun in the new zone and not yet in the one in use.
+ */
+export function tracksPutOutByZone<Track extends Parameters<typeof releaseIsDue>[0]>(
+  tracks: readonly Track[],
+  zones: { current: string; next: string },
+  now: Date,
+): Track[] {
+  return tracks.filter(
+    (track) => releaseIsDue(track, zones.next, now) && !releaseIsDue(track, zones.current, now),
+  );
+}
+
+/** What the artist said yes to: these tracks, in this zone. */
+export interface TimeZoneAnswer {
+  timeZone: string;
+  trackIds: readonly string[];
+}
+
+/**
+ * Whether the answer covers the change. One about another zone does not, nor
+ * one given before the day of a further track began.
+ */
+export function answerCovers(
+  answer: TimeZoneAnswer | null,
+  timeZone: string,
+  tracks: readonly { trackId: string }[],
+): boolean {
+  if (tracks.length === 0) return true;
+  if (answer?.timeZone !== timeZone) return false;
+  return tracks.every((track) => answer.trackIds.includes(track.trackId));
 }
 
 export interface TimeZoneChoices {
