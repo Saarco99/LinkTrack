@@ -915,7 +915,9 @@
         "title": "SoundCloud, Trackstack, Instagram and WhatsApp, the honest way",
         "points": [
           "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, so LinkTrack never uses bots or tricks.",
-          "Instead, a send-by-hand list gets each message ready with its private link: copy, open their profile, paste, mark as sent."
+          "Instead, a send-by-hand list gets each message ready with its private link: copy, open the chat or profile, paste and send.",
+          "One press then marks it as sent, copies the next person’s message and opens it.",
+          "You can send this way without connecting an email account."
         ]
       },
       "artists": {
@@ -927,7 +929,8 @@
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
           "Upload WAV, MP3, FLAC or AIFF files. Listeners hear a 320 kbps MP3 copy of the large ones, and downloads keep the full quality.",
           "Import contacts from a CSV file, group them in lists and merge duplicates.",
-          "Warm contacts: people who listen to the end show up first next time.",
+          "Each contact’s page starts with your history: when you last wrote, and how many promos they got, opened and heard to the end.",
+          "Warm contacts: a badge for people who usually listen far in, and a “Warmest first” order in Contacts.",
           "Presets for one-click sends to the people you send to most.",
           "Works on your phone."
         ]
