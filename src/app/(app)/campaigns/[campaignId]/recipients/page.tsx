@@ -91,13 +91,13 @@ async function RecipientsStep({
 
       {/* On a phone the campaign's own list is under everyone who can be added. */}
       {recipients.length > 0 ? (
-        <a
+        <Link
           href="#current-heading"
           className="flex min-h-11 items-center gap-3 pixel-box border bg-card px-4 py-2 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden"
         >
           <PixelIcon name="down" className="size-3 shrink-0" />
           {t("current", { count: recipients.length })}
-        </a>
+        </Link>
       ) : null}
 
       <section aria-labelledby="add-heading" className="flex flex-col gap-4">

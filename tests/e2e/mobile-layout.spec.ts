@@ -389,6 +389,12 @@ test("Contacts keeps its main button beside the title, and clears filters that m
   await clear.click();
   await expect(page).toHaveURL(/\/contacts$/);
   await expect(page.getByRole("link", { name: "Maximiliana Longname-Example" })).toBeVisible();
+
+  // Sent does the same when its filters match nothing.
+  await page.goto("/sent?q=nobody");
+  await expect(page.getByText("No messages match these filters.")).toBeVisible();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/sent$/);
 });
 
 /** Everyday words in the tables that go on in the next line, such as "requ ired". */
@@ -474,4 +480,13 @@ test("the people step leads to who is in the campaign, above everyone who can be
   await expect(list).toBeInViewport();
   const people = page.getByRole("region", { name: "In this campaign (3)" });
   await expect(people.getByText("Ines Example")).toBeInViewport();
+
+  // Back still works after the jump, also from the next step.
+  await page.goto(`/campaigns/${campaign.id}/recipients`);
+  await jump.click();
+  await expect(page).toHaveURL(/#current-heading$/);
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await expect(page).toHaveURL(/\/message$/);
+  await page.goBack();
+  await expect(list).toBeVisible();
 });

@@ -42,11 +42,11 @@ export function MergeForm({
                 name="keep"
                 value={side.id}
                 defaultChecked={failed?.values.keep === side.id}
-                className="accent-primary"
+                className="shrink-0 accent-primary"
                 data-invalid={failed?.fieldErrors.keep ? "" : undefined}
                 aria-describedby={failed?.fieldErrors.keep ? `pick-one-${pairId}` : undefined}
               />
-              {t("keep", { name: side.name })}
+              <span className="min-w-0">{t("keep", { name: side.name })}</span>
             </label>
           ))}
         </div>

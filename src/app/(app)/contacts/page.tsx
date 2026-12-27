@@ -48,11 +48,11 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="contacts">{t("contacts.title")}</PageTitle>
-        {/* On a phone the main button sits beside the title, not alone under the others. */}
-        <Link href="/contacts/new" className={cn(buttonVariants(), "sm:order-last")}>
+        {/* Where the three don't fit in one row, the main button sits beside the title, not alone under the others. */}
+        <Link href="/contacts/new" className={cn(buttonVariants(), "lg:order-last")}>
           {t("contacts.new")}
         </Link>
-        <div className="flex flex-wrap gap-2 max-sm:basis-full sm:ms-auto">
+        <div className="flex flex-wrap gap-2 max-lg:basis-full lg:ms-auto">
           <Link href="/contacts/lists" className={buttonVariants({ variant: "outline" })}>
             {t("contacts.listsButton")}
           </Link>
