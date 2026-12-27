@@ -38,6 +38,7 @@ import {
   type ListeningTrack,
   type OutNowPage,
 } from "@/server/services/listening";
+import { hasOptedOut } from "@/server/services/opt-out";
 import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
 import { backdropOf } from "@/server/domain/listening-style";
 import { catalogOfListenToken } from "@/server/services/catalog-page";
@@ -77,14 +78,19 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
-  const [page, outNow, look, words, hearMore] = await Promise.all([
+  const [page, outNow, look, words, hearMore, optedOut] = await Promise.all([
     loadListeningPage(token, requestHeaders),
     loadOutNowPage(token, requestHeaders),
     lookOfListenToken(token),
     wordsOfListenToken(token),
     catalogOfListenToken(token),
+    hasOptedOut(token),
   ]);
-  if (outNow) return <OutNow page={outNow} token={token} look={look} hearMore={hearMore} />;
+  if (outNow) {
+    return (
+      <OutNow page={outNow} token={token} look={look} hearMore={hearMore} optedOut={optedOut} />
+    );
+  }
   if (!page) return <LinkUnavailable />;
   const t = await getTranslations("listen");
   const { release, artistName, profileName, artistPictureId } = page.content;
@@ -171,7 +177,10 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         </a>
       ) : null}
       <ArtistAbout {...page.content} />
-      <ListenFooter basePath={`/l/${token}`} />
+      <ListenFooter
+        basePath={`/l/${token}`}
+        optedOutOf={optedOut ? { artist: artistName } : null}
+      />
     </ListenShell>
   );
 }
@@ -187,11 +196,13 @@ async function OutNow({
   token,
   look,
   hearMore,
+  optedOut,
 }: {
   page: OutNowPage;
   token: string;
   look: SavedLook | null;
   hearMore: boolean;
+  optedOut: boolean;
 }) {
   const t = await getTranslations("listen");
   const { track, content } = page;
@@ -249,7 +260,11 @@ async function OutNow({
         </a>
       ) : null}
       <ArtistAbout {...content} />
-      <ListenFooter basePath={`/l/${token}`} outNow />
+      <ListenFooter
+        basePath={`/l/${token}`}
+        outNow
+        optedOutOf={optedOut ? { artist: content.artistName } : null}
+      />
     </ListenShell>
   );
 }

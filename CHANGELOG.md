@@ -28,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **You see who opted out.** Someone who asked not to get messages now has a red "Opted out" next to their name in Contacts and on their own page, with the date, and it is in their activity. Before, nothing told you, so you could write to them outside LinkTrack without knowing. It is not the same as "Do not contact", which is your own mark.
+- **The person sees it too.** After opting out, their page now tells them it worked, with your name.
 - **The send button stays put when you hold it again.** After letting go too early, the button slid down as you held it a second time and could leave the mouse, so the hold did not count. It now stays where it is.
 - **Copy & open Instagram goes to the right place on a computer.** It opened Instagram's chat link, which Instagram does not support on its website. On a computer it now opens the person's profile, where you press Message. On a phone it still opens the chat in the Instagram app.
 - **A message that never went out no longer counts as sent to someone.** An email that failed, or a message you copied and never marked as sent, was counted among the promos a contact got, which could also hide that they are Warm. Now a promo counts once it is sent, or once they open it.

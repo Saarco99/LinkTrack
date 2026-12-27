@@ -25,6 +25,7 @@ import {
 import type { Warmth } from "@/server/domain/contacts/warmth";
 import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
+import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { AddToListForm } from "./lists/add-to-list-form";
 import { listHref } from "./lists/add-to-list-state";
@@ -87,6 +88,11 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
     listContacts(membership.workspaceId, { ...filter, page: Number(first(params.page) ?? 1) }),
     countContactsForExport(membership.workspaceId, filter),
   ]);
+
+  const reasons = await findNotContactable(
+    membership.workspaceId,
+    contacts.map((contact) => contact.id),
+  );
 
   // The same filters on every page; a filter change starts again at page 1.
   const hrefFor = (page: number) => {
@@ -154,7 +160,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           {filtered ? t("emptyFiltered") : showArchived ? t("emptyArchived") : t("empty")}
         </EmptyState>
       ) : showArchived ? (
-        <ContactTable contacts={contacts} warmth={warmth} selectable={false} />
+        <ContactTable contacts={contacts} warmth={warmth} reasons={reasons} selectable={false} />
       ) : (
         <AddToListForm
           // Another page or filter: start with nobody ticked.
@@ -162,7 +168,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           lists={tags}
           people={contacts.filter((contact) => !contact.isSample).length}
         >
-          <ContactTable contacts={contacts} warmth={warmth} selectable />
+          <ContactTable contacts={contacts} warmth={warmth} reasons={reasons} selectable />
         </AddToListForm>
       )}
       <ListPager window={pages} hrefFor={hrefFor} />
@@ -349,10 +355,13 @@ async function Filters({
 async function ContactName({
   contact,
   warm,
+  optedOut,
   selectable,
 }: {
   contact: ContactSummary;
   warm: boolean;
+  /** Asked not to get messages; `doNotContact` is the artist's own mark. */
+  optedOut: boolean;
   selectable: boolean;
 }) {
   const t = await getTranslations("contacts");
@@ -380,9 +389,9 @@ async function ContactName({
           </Badge>
         ) : null}
         {warm ? <WarmBadge className="ms-2" /> : null}
-        {contact.doNotContact ? (
+        {optedOut || contact.doNotContact ? (
           <Badge variant="destructive" className="ms-2">
-            {t("doNotContactBadge")}
+            {t(optedOut ? "optedOutBadge" : "doNotContactBadge")}
           </Badge>
         ) : null}
         {contact.isSample ? (
@@ -446,10 +455,13 @@ async function PromosGot({ warmth }: { warmth: Warmth | undefined }) {
 async function ContactTable({
   contacts,
   warmth,
+  reasons,
   selectable,
 }: {
   contacts: ContactSummary[];
   warmth: ReadonlyMap<string, Warmth>;
+  /** Why someone must not be messaged. */
+  reasons: ReadonlyMap<string, NotContactableReason>;
   /** Ticks for "Add to list"; archived contacts are on no list. */
   selectable: boolean;
 }) {
@@ -467,6 +479,7 @@ async function ContactTable({
             <ContactName
               contact={contact}
               warm={warmth.get(contact.id)?.warm ?? false}
+              optedOut={reasons.get(contact.id) === "opted_out"}
               selectable={selectable}
             />
             <p className="text-sm text-muted-foreground">
@@ -509,6 +522,7 @@ async function ContactTable({
                   <ContactName
                     contact={contact}
                     warm={warmth.get(contact.id)?.warm ?? false}
+                    optedOut={reasons.get(contact.id) === "opted_out"}
                     selectable={selectable}
                   />
                 </td>

@@ -7,7 +7,8 @@ import type { ContactTimelineEntry } from "@/server/repositories/contact-timelin
 
 type ShownEntry =
   | { source: "campaign"; entry: ContactTimelineEntry }
-  | { source: "catalog"; entry: CatalogTimelineEntry };
+  | { source: "catalog"; entry: CatalogTimelineEntry }
+  | { source: "optOut"; entry: { happenedAt: Date } };
 
 /**
  * Whether there is history with this person and what happened last, readable at
@@ -18,19 +19,22 @@ export async function ContactHistory({
   warmth,
   campaignItems,
   catalogItems,
+  optedOutAt,
 }: {
   lastContactedAt: Date | null;
   warmth: Warmth;
   campaignItems: readonly ContactTimelineEntry[];
   catalogItems: readonly CatalogTimelineEntry[];
+  /** When they asked not to get messages. */
+  optedOutAt: Date | null;
 }) {
   const items: ShownEntry[] = [
     ...campaignItems.map((entry) => ({ source: "campaign" as const, entry })),
     ...catalogItems.map((entry) => ({ source: "catalog" as const, entry })),
+    ...(optedOutAt ? [{ source: "optOut" as const, entry: { happenedAt: optedOutAt } }] : []),
   ].sort((a, b) => b.entry.happenedAt.getTime() - a.entry.happenedAt.getTime());
-  const [t, tStates, tChannels, tBounces, format] = await Promise.all([
+  const [t, tChannels, tBounces, format] = await Promise.all([
     getTranslations("contacts.history"),
-    getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
     getTranslations("bounces.short"),
     getFormatter(),
@@ -52,7 +56,7 @@ export async function ContactHistory({
   const timelineLabel = (item: ContactTimelineEntry): string => {
     switch (item.kind) {
       case "message_state":
-        return t("messageState", { state: tStates(item.state) });
+        return t(`states.${item.state}`);
       case "opened":
       case "played":
       case "downloaded":
@@ -74,8 +78,27 @@ export async function ContactHistory({
           : t("feedbackWithRating", { rating: item.rating });
     }
   };
-  const labelOf = (shown: ShownEntry) =>
-    shown.source === "catalog" ? catalogLabel(shown.entry) : timelineLabel(shown.entry);
+  const labelOf = (shown: ShownEntry) => {
+    switch (shown.source) {
+      case "campaign":
+        return timelineLabel(shown.entry);
+      case "catalog":
+        return catalogLabel(shown.entry);
+      case "optOut":
+        return t("optedOut");
+    }
+  };
+  const optOutEntry = (happenedAt: Date) => (
+    <li
+      key="opt-out"
+      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
+    >
+      <p className="min-w-0 flex-1 font-medium text-destructive">{t("optedOut")}</p>
+      <time className="text-xs text-muted-foreground">
+        {format.dateTime(happenedAt, { dateStyle: "medium", timeStyle: "short" })}
+      </time>
+    </li>
+  );
   const catalogEntry = (item: CatalogTimelineEntry) => (
     <li
       key={item.id}
@@ -200,7 +223,9 @@ export async function ContactHistory({
                 {items.map((shown) =>
                   shown.source === "catalog"
                     ? catalogEntry(shown.entry)
-                    : campaignEntry(shown.entry),
+                    : shown.source === "campaign"
+                      ? campaignEntry(shown.entry)
+                      : optOutEntry(shown.entry.happenedAt),
                 )}
               </ol>
             </Disclosure>
@@ -226,12 +251,21 @@ function lastEmailBounce(items: readonly ContactTimelineEntry[]) {
   return sent.channel === "email" && sent.happenedAt <= bounce.happenedAt ? bounce : null;
 }
 
-/** What the person did, not what LinkTrack or the artist did with a message. */
-function isFromThem({ source, entry }: ShownEntry): boolean {
-  return source === "catalog" || (entry.kind !== "message_state" && entry.kind !== "bounced");
+type HeardEntry = Exclude<ShownEntry, { source: "optOut" }>;
+
+/**
+ * What the person did with the music, not what LinkTrack or the artist did
+ * with a message. An opt-out has its own line at the top of the page.
+ */
+function isFromThem(shown: ShownEntry): shown is HeardEntry {
+  if (shown.source === "optOut") return false;
+  return (
+    shown.source === "catalog" ||
+    (shown.entry.kind !== "message_state" && shown.entry.kind !== "bounced")
+  );
 }
 
-function sourceOf({ source, entry }: ShownEntry, catalogName: string): string {
+function sourceOf({ source, entry }: HeardEntry, catalogName: string): string {
   if (source === "catalog") return entry.trackName ?? catalogName;
   return entry.releaseTrackTitle ?? entry.trackTitle;
 }

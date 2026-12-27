@@ -18,6 +18,7 @@ import { eraseContact, updateContact } from "@/server/repositories/contacts";
 import { rotateEncryptionKey } from "./key-rotation";
 import {
   checkRecipientContactable,
+  contactOptedOutAt,
   findNotContactable,
   markContactOptedOut,
   recordOptOut,
@@ -412,6 +413,41 @@ describe("findNotContactable", () => {
     expect(await findNotContactable(workspaceId, [reimported])).toEqual(
       new Map([[reimported, "opted_out"]]),
     );
+  });
+});
+
+describe("contactOptedOutAt", () => {
+  it("gives the first opt-out of any address, for whoever has that address", async () => {
+    const workspaceId = await createWorkspace();
+    const shared = newIdentifiers();
+    const contactId = await createContactWith(workspaceId, shared);
+    expect(await contactOptedOutAt(workspaceId, contactId)).toBeNull();
+
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    const first = new Date("2026-11-03T10:00:00Z");
+    await db()
+      .update(suppression)
+      .set({ createdAt: first })
+      .where(and(eq(suppression.workspaceId, workspaceId), eq(suppression.channel, "instagram")));
+    expect(await contactOptedOutAt(workspaceId, contactId)).toEqual(first);
+
+    // Several addresses, of which one is blocked.
+    const other = await createContactWith(workspaceId, {
+      ...newIdentifiers(),
+      instagram: shared.instagram,
+    });
+    expect(await contactOptedOutAt(workspaceId, other)).toEqual(first);
+    expect((await findNotContactable(workspaceId, [other])).get(other)).toBe("opted_out");
+  });
+
+  it("is not the artist's own mark, and stays within the workspace", async () => {
+    const workspaceId = await createWorkspace();
+    const contactId = await createContactWith(workspaceId, newIdentifiers());
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, contactId));
+    expect(await contactOptedOutAt(workspaceId, contactId)).toBeNull();
+
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    expect(await contactOptedOutAt(await createWorkspace(), contactId)).toBeNull();
   });
 });
 
