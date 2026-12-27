@@ -50,7 +50,15 @@ async function Lists({ searchParams }: Pick<PageProps<"/contacts/lists">, "searc
         </Alert>
       ) : null}
       {lists.length === 0 ? (
-        <EmptyState>{t("empty")}</EmptyState>
+        <EmptyState
+          action={
+            <Link href="/contacts/lists/new" className={buttonVariants()}>
+              {t("emptyAdd")}
+            </Link>
+          }
+        >
+          {t("empty")}
+        </EmptyState>
       ) : (
         <ul aria-label={t("title")} className="grid gap-3 sm:grid-cols-2">
           {lists.map((list) => (

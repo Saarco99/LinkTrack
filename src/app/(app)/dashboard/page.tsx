@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import { isNowSquare, type HomeSquareKey } from "@/server/domain/home-squares";
+import { setupStepStates } from "@/server/domain/setup-steps";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import {
@@ -75,6 +76,7 @@ async function Home() {
     },
   ] as const;
   const doneCount = steps.filter((step) => step.done).length;
+  const stepStates = setupStepStates(steps);
 
   return (
     <>
@@ -93,7 +95,13 @@ async function Home() {
             <PixelIcon name="plus" />
             {t("newTrack")}
           </Link>
-          <Link href="/campaigns/new" className={buttonVariants()}>
+          {/* Until something was sent, the checklist below has the orange button. */}
+          <Link
+            href="/campaigns/new"
+            className={buttonVariants({
+              variant: summary.hasSentMessage ? "default" : "secondary",
+            })}
+          >
             <PixelIcon name="send" />
             {t("sendTrack")}
           </Link>
@@ -116,8 +124,12 @@ async function Home() {
           </div>
           <LedMeter value={doneCount} max={steps.length} />
           <ol className="flex flex-col divide-y divide-border">
-            {steps.map((step) => (
-              <li key={step.key} className="flex items-center gap-3 py-3">
+            {stepStates.map((step) => (
+              <li
+                key={step.key}
+                aria-current={step.state === "next" ? "step" : undefined}
+                className="flex items-center gap-3 py-3"
+              >
                 <span
                   className={cn(
                     "grid size-6 shrink-0 place-items-center rounded-md border",
@@ -128,17 +140,39 @@ async function Home() {
                 >
                   <PixelIcon name="check" />
                 </span>
-                <span className={cn("flex-1", step.done && "text-muted-foreground line-through")}>
+                <span
+                  className={cn(
+                    "flex-1",
+                    step.state !== "next" && "text-muted-foreground",
+                    step.done && "line-through",
+                  )}
+                >
                   {t(`setup.steps.${step.key}`)}
                   <span className="sr-only">
                     {" "}
-                    ({step.done ? t("setup.done") : t("setup.todo")})
+                    (
+                    {t(
+                      step.done
+                        ? "setup.done"
+                        : step.state === "next"
+                          ? "setup.next"
+                          : "setup.todo",
+                    )}
+                    )
                   </span>
                 </span>
-                {step.done ? null : (
+                {step.done ? null : step.waitsFor ? (
+                  <span className="inline-flex min-h-11 max-w-[45%] items-center text-end text-sm text-muted-foreground">
+                    {t("setup.waitsFor", { step: t(`setup.steps.${step.waitsFor}`) })}
+                  </span>
+                ) : (
                   <Link
                     href={step.href}
-                    className="inline-flex min-h-11 items-center text-end text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    className={
+                      step.state === "next"
+                        ? buttonVariants()
+                        : "inline-flex min-h-11 items-center text-end text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                    }
                   >
                     {t(`setup.actions.${step.key}`)}
                   </Link>
@@ -311,13 +345,16 @@ async function Squares({
       <h2 id="squares-heading" className="sr-only">
         {t("squares.heading")}
       </h2>
-      <SquareControls
-        squares={choice.squares}
-        period={period.kind}
-        sinceLabel={since}
-        from={choice.from}
-        to={choice.to}
-      />
+      {/* Before there is any number, there is nothing to pick dates or squares for. */}
+      {summary.hasSentMessage || summary.isSample ? (
+        <SquareControls
+          squares={choice.squares}
+          period={period.kind}
+          sinceLabel={since}
+          from={choice.from}
+          to={choice.to}
+        />
+      ) : null}
       <ul aria-labelledby="squares-heading" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {values.map(({ key, value }) => {
           const { href, icon, tone } = SQUARE_LOOK[key];

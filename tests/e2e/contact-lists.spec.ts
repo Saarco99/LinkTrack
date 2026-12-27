@@ -206,3 +206,32 @@ test("lists fit a small phone screen", async ({ page }) => {
   await page.getByLabel("Add to list").selectOption({ label: "New list…" });
   await shot(page, "phone-contacts-add-bar", false);
 });
+
+test("without contacts, the lists lead to adding somebody first", async ({ page }) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/contacts/lists");
+  await page.getByRole("link", { name: "Make your first list" }).click();
+  await expect(page.getByText("so add somebody first")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create list" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Add a contact" }).click();
+  await expect(page).toHaveURL(/\/contacts\/new$/);
+
+  await page.goto("/contacts/duplicates");
+  await expect(page.getByText("No possible duplicates.")).toBeVisible();
+  await expect(page.getByText("These contacts look like the same person")).toHaveCount(0);
+});
+
+test("every empty list has one button to start with", async ({ page }) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  for (const [path, name, href] of [
+    ["/tracks", "Add your first track", "/tracks/new"],
+    ["/campaigns", "Start your first campaign", "/campaigns/new"],
+    ["/tracks/releases", "Make your first release", "/tracks/releases/new"],
+    ["/campaigns/presets", "Make your first preset", "/campaigns/presets/new"],
+    ["/campaigns/templates", "Open your campaigns", "/campaigns"],
+    ["/campaigns/new", "Add a track", "/tracks/new"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("main").getByRole("link", { name })).toHaveAttribute("href", href);
+  }
+});

@@ -83,3 +83,37 @@ test("a preset drafts a whole campaign for every new track", async ({ page }) =>
   await expect(page.getByRole("article", { name: "Theo Example" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Approve and send all 2 messages" })).toBeEnabled();
 });
+
+test("an artist without a connected email makes a preset and uses it by hand", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  let trackId: string | undefined;
+  try {
+    const { rows } = await pool.query<{ id: string }>(
+      `insert into track (workspace_id, title) values ($1, 'Harbour Lights') returning id`,
+      [workspaceId],
+    );
+    trackId = rows[0]?.id;
+    await pool.query(
+      `insert into contact (workspace_id, name, instagram_handle, tags)
+       values ($1, 'Kai Example', 'kai.example', '{techno djs}')`,
+      [workspaceId],
+    );
+  } finally {
+    await pool.end();
+  }
+
+  await page.goto("/campaigns/presets");
+  await page.getByRole("link", { name: "Make your first preset" }).click();
+  await expect(page.getByText("Your email is not connected yet.")).toBeVisible();
+  await expect(page.getByLabel("Send from")).toHaveCount(0);
+  await page.getByLabel("Preset name").fill("Techno DJs");
+  await page.getByLabel("Send to").selectOption("techno djs");
+  await page.getByRole("button", { name: "Save preset" }).click();
+  await expect(page.getByText("Preset saved.")).toBeVisible();
+
+  await page.goto(`/tracks/${trackId}`);
+  await page.getByRole("button", { name: "Send to Techno DJs" }).click();
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/review$/);
+  await expect(page.getByRole("article", { name: "Kai Example" })).toBeVisible();
+});

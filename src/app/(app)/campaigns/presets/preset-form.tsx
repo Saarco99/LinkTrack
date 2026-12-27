@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { FormError } from "@/components/form-error";
@@ -49,6 +50,15 @@ export function PresetForm({
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
       <FormError message={errorText(failed?.formError) ?? null} />
+      {/* First, so following the link loses nothing typed below. */}
+      {accounts.length === 0 ? (
+        <div className="flex max-w-xl flex-col items-start gap-1 border-s-2 border-signal ps-3 text-sm">
+          <p>{t("noAccount")}</p>
+          <Link href="/settings/email" className="underline underline-offset-4">
+            {t("connectEmail")}
+          </Link>
+        </div>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         <FormField
           id="name"
@@ -65,13 +75,16 @@ export function PresetForm({
           options={[{ value: "", label: t("pickEachTime") }, ...lists]}
           error={error("listName")}
         />
-        <SelectField
-          id="channelAccountId"
-          label={t("account")}
-          defaultValue={value("channelAccountId")}
-          options={accounts}
-          error={error("channelAccountId")}
-        />
+        {accounts.length > 0 ? (
+          <SelectField
+            id="channelAccountId"
+            label={t("account")}
+            // Saved before an email was connected, it sends from the first account.
+            defaultValue={value("channelAccountId") || accounts[0]?.value}
+            options={accounts}
+            error={error("channelAccountId")}
+          />
+        ) : null}
         <FormField
           id="linkExpiryDays"
           type="number"

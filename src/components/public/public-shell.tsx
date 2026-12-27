@@ -33,12 +33,22 @@ export async function PublicShell({
           <Link href="/" aria-label={t("homeLink")} className={cn("rounded-lg", FOCUS)}>
             <Logo />
           </Link>
-          <Link
-            href="/sign-in"
-            className={cn(buttonVariants({ variant: "secondary" }), "md:order-last")}
-          >
-            {t("signIn")}
-          </Link>
+          <div className="flex items-center gap-4 md:order-last">
+            <Link
+              href="/sign-in"
+              className={cn(
+                "inline-flex min-h-11 items-center rounded-sm text-sm underline-offset-4 hover:underline",
+                FOCUS,
+              )}
+            >
+              {t("signIn")}
+            </Link>
+            {/* The whole sentence would push the header onto two lines on a phone. */}
+            <Link href="/sign-up" className={buttonVariants()}>
+              <span className="lg:hidden">{t("signUpShort")}</span>
+              <span className="max-lg:hidden">{t("signUp")}</span>
+            </Link>
+          </div>
           <nav aria-label={t("navLabel")} className="w-full md:ms-auto md:w-auto">
             <ul className="flex flex-wrap gap-x-5 gap-y-2">
               {PAGES.map((page) => {

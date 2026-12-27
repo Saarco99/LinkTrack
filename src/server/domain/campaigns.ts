@@ -288,12 +288,13 @@ const checkbox = z
 
 /**
  * A campaign preset: everything a campaign needs except the track. Without a
- * list, the artist picks recipients each time.
+ * list, the artist picks recipients each time; without a mail account, its
+ * campaigns use the workspace's first one, or go out by hand while there is none.
  */
 export const campaignPresetSchema = z.object({
   name: requiredText(campaignLimits.name),
   listName: z.string().max(50, { error: "tooLong" }).optional(),
-  channelAccountId: z.uuid({ error: "invalidChoice" }),
+  channelAccountId: campaignSettingsSchema.shape.channelAccountId,
   subject: requiredText(campaignLimits.subject),
   body: requiredText(campaignLimits.body),
   linkExpiryDays: campaignSettingsSchema.shape.linkExpiryDays,

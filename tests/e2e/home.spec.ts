@@ -9,33 +9,34 @@ test.skip(
   "needs the suite's isolated database to verify first-send progress",
 );
 
-test("the first-track guide links to each step and hides after the first sent message", async ({
+test("the first-track guide has one next step and hides after the first sent message", async ({
   page,
 }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
 
-  await expect(page.getByRole("heading", { name: "Send your first track" })).toBeVisible();
-  await expect(page.getByText("0 of 5 steps done")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Add track" })).toHaveAttribute(
+  const guide = page.getByRole("region", { name: "Send your first track" });
+  const nextStep = guide.locator('li[aria-current="step"]');
+  await expect(guide).toBeVisible();
+  await expect(guide.getByText("0 of 5 steps done")).toBeVisible();
+  await expect(nextStep).toHaveCount(1);
+  await expect(nextStep.getByRole("link", { name: "Add track" })).toHaveAttribute(
     "href",
     "/tracks/new",
   );
-  await expect(page.getByRole("link", { name: "Connect email" })).toHaveAttribute(
+  await expect(guide.getByRole("link", { name: "Connect email" })).toHaveAttribute(
     "href",
     "/settings/email",
   );
-  await expect(page.getByRole("link", { name: "Add a person" })).toHaveAttribute(
+  await expect(guide.getByRole("link", { name: "Add a person" })).toHaveAttribute(
     "href",
     "/contacts/new",
   );
-  await expect(page.getByRole("link", { name: "Write message" })).toHaveAttribute(
-    "href",
-    "/campaigns/new",
-  );
-  await expect(page.getByRole("link", { name: "Review and send" })).toHaveAttribute(
-    "href",
-    "/campaigns/new",
-  );
+  // A message needs a track first, so these two say so instead of opening a dead end.
+  await expect(guide.getByRole("link", { name: /Write message|Review and send/ })).toHaveCount(0);
+  await expect(guide.getByText("First: Upload a track")).toHaveCount(2);
+  // Nothing was counted yet, so there are no dates or squares to pick.
+  await expect(page.getByRole("list", { name: "Your numbers" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Start from today|Edit squares/ })).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("heading", { name: "Send your first track" }).scrollIntoViewIfNeeded();
@@ -140,7 +141,9 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
 });
 
 test("a save that fails says so, and the controls always match the squares", async ({ page }) => {
-  await signInAsNewMember(page, { ownWorkspace: true });
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  await page.reload();
   const showing = page.getByLabel("Showing");
   const sent = square(page, "sent");
 
