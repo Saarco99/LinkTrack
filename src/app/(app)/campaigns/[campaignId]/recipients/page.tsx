@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { FormField, SelectField } from "@/components/form-field";
+import { PixelIcon } from "@/components/pixel/icons";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +89,17 @@ async function RecipientsStep({
       {/* Keyed, so a second round of picks is told, and read out, again. */}
       {notice ? <StepNoticeBox key={resetKey} campaignId={campaignId} notice={notice} /> : null}
 
+      {/* On a phone the campaign's own list is under everyone who can be added. */}
+      {recipients.length > 0 ? (
+        <Link
+          href="#current-heading"
+          className="flex min-h-11 items-center gap-3 pixel-box border bg-card px-4 py-2 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden"
+        >
+          <PixelIcon name="down" className="size-3 shrink-0" />
+          {t("current", { count: recipients.length })}
+        </Link>
+      ) : null}
+
       <section aria-labelledby="add-heading" className="flex flex-col gap-4">
         <h2 id="add-heading" className="font-pixel text-xl">
           {t("add")}
@@ -136,7 +148,10 @@ async function RecipientsStep({
               {t("apply")}
             </Button>
             {filtered ? (
-              <Link href={base} className="text-sm text-muted-foreground hover:text-foreground">
+              <Link
+                href={base}
+                className="tap-room text-sm text-muted-foreground hover:text-foreground"
+              >
                 {t("clear")}
               </Link>
             ) : null}
@@ -183,7 +198,11 @@ async function RecipientsStep({
           ) : null}
           {recipients.length > 0 ? (
             <section aria-labelledby="current-heading" className="flex flex-col gap-3">
-              <h2 id="current-heading" className="font-pixel text-xl">
+              <h2
+                id="current-heading"
+                tabIndex={-1}
+                className="scroll-mt-20 font-pixel text-xl outline-none"
+              >
                 {t("current", { count: recipients.length })}
               </h2>
               <RecipientList recipients={recipients} />

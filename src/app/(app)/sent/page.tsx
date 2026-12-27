@@ -285,7 +285,15 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
       ) : null}
 
       {page.rows.length === 0 ? (
-        <p className="pixel-box border p-6 text-muted-foreground">{t("empty")}</p>
+        <div className="flex flex-col items-start gap-3 pixel-box border p-6">
+          <p className="text-muted-foreground">{t("empty")}</p>
+          {filtered ? (
+            // The filters are folded away on a phone, and their own link with them.
+            <Link href="/sent" className={cn(buttonVariants({ variant: "outline" }), "sm:hidden")}>
+              {t("filters.clear")}
+            </Link>
+          ) : null}
+        </div>
       ) : (
         <ol className="flex flex-col gap-3">
           {page.rows.map((row) => (

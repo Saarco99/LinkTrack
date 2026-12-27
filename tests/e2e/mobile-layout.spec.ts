@@ -169,6 +169,7 @@ test("a name and an address of 60 characters fit a small phone", async ({ page }
     "/dashboard",
     "/tracks",
     `/tracks/${track.id}`,
+    `/tracks/${track.id}/release-day`,
     "/tracks/releases",
     "/campaigns",
     "/campaigns/new",
@@ -179,6 +180,8 @@ test("a name and an address of 60 characters fit a small phone", async ({ page }
     "/sent/queue",
     "/contacts",
     `/contacts/${contactId}`,
+    "/contacts/duplicates",
+    "/contacts/import",
     "/contacts/lists",
     "/contacts/lists/new",
     "/settings/profile",
@@ -246,6 +249,28 @@ test("small links and buttons are 44 px high to a finger", async ({ browser }) =
     await phone.goto(`/tracks/${track.id}`);
     await check(phone.getByRole("link", { name: "All tracks" }), "back link");
     await check(phone.getByRole("link", { name: "Send this track" }), "Send this track");
+
+    await phone.goto(`/tracks/${track.id}/release-day`);
+    await check(phone.getByRole("link", { name: "← Night Drive" }), "release day, back link");
+
+    // The same name in other letters: a possible duplicate of the seeded Mara Example.
+    await query("insert into contact (workspace_id, name) values ($1, 'mara example')", [
+      workspaceId,
+    ]);
+    await phone.goto("/contacts");
+    await check(
+      phone.getByRole("link", { name: "Show archived contacts" }),
+      "Show archived contacts",
+    );
+    await check(phone.getByRole("link", { name: "Ines Example" }), "contact name");
+    await phone.goto("/contacts/duplicates");
+    await check(phone.getByRole("link", { name: "All contacts" }), "duplicates, back link");
+    await check(phone.getByRole("link", { name: "Mara Example", exact: true }), "duplicate name");
+    await check(phone.getByRole("radio", { name: /^Keep Mara Example/ }), "duplicate to keep");
+    for (const path of ["/contacts/import", "/contacts/lists"]) {
+      await phone.goto(path);
+      await check(phone.getByRole("link", { name: "All contacts" }), `${path}, back link`);
+    }
 
     await phone.goto("/campaigns");
     await check(phone.getByRole("button", { name: /^Use again/ }).first(), "Use again");
@@ -316,21 +341,151 @@ test("the track page starts with its one main button, and folds what is used now
   await expect(send).toBeInViewport();
   const orange = paletteOf({ theme: "studio", accent: null }).primary;
   await expect(send).toHaveCSS("background-color", orange);
-  const mainButtons = await page.getByRole("main").evaluate(
-    (main, color) =>
-      [...main.querySelectorAll<HTMLElement>("a, button")]
-        .filter((element) => element.checkVisibility())
-        .filter((element) => getComputedStyle(element).backgroundColor === color)
-        .map((element) => element.textContent),
-    orange,
-  );
-  expect(mainButtons).toEqual(["Send this track"]);
+  const mainButtons = () =>
+    page.getByRole("main").evaluate(
+      (main, color) =>
+        [...main.querySelectorAll<HTMLElement>("a, button")]
+          .filter((element) => element.checkVisibility())
+          .filter((element) => getComputedStyle(element).backgroundColor === color)
+          .map((element) => element.textContent),
+      orange,
+    );
+  expect(await mainButtons()).toEqual(["Send this track"]);
   for (const name of FOLDED) {
     await expect(disclosure(page, name), name).not.toHaveAttribute("open");
   }
+  // Nor does an open section bring a second one, such as "Save changes".
+  for (const name of FOLDED) await openDisclosure(page, name);
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+  expect(await mainButtons()).toEqual(["Send this track"]);
 
   // The campaign starts with this track picked.
   await send.click();
   await expect(page).toHaveURL(new RegExp(`/campaigns/new\\?send=${track.id}$`));
   await expect(page.getByRole("combobox", { name: "Track" })).toHaveValue(track.id);
+});
+
+test("Contacts keeps its main button beside the title, and clears filters that match nobody", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedLongNames(workspaceId);
+  await page.goto("/contacts?q=nobody");
+
+  const title = await page.getByRole("heading", { name: "Contacts", exact: true }).boundingBox();
+  const add = await page.getByRole("link", { name: "New contact" }).boundingBox();
+  const spreadsheet = await page
+    .getByRole("link", { name: "Import contacts (CSV file)" })
+    .boundingBox();
+  if (!title || !add || !spreadsheet) throw new Error("the header of Contacts is not visible");
+  expect(add.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(spreadsheet.y).toBeGreaterThanOrEqual(add.y + add.height);
+
+  await expect(page.getByText("No contacts match these filters.")).toBeVisible();
+  const clear = page.getByRole("link", { name: "Clear filters" });
+  await expect(clear).toBeInViewport();
+  await clear.click();
+  await expect(page).toHaveURL(/\/contacts$/);
+  await expect(page.getByRole("link", { name: "Maximiliana Longname-Example" })).toBeVisible();
+});
+
+/** Everyday words in the tables that go on in the next line, such as "requ ired". */
+async function brokenWords(page: Page): Promise<string[]> {
+  return page.getByRole("table").evaluateAll((tables) => {
+    const broken: string[] = [];
+    for (const table of tables) {
+      const texts = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const text = texts.currentNode;
+        for (const { 0: word, index } of (text.textContent ?? "").matchAll(/\S+/g)) {
+          // A longer word, or an address, may not fit any other way.
+          if (word.length > 12 || word.includes("@")) continue;
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + word.length);
+          if (new Set([...range.getClientRects()].map((box) => box.top)).size > 1) {
+            broken.push(word);
+          }
+        }
+      }
+    }
+    return broken;
+  });
+}
+
+test("the preview of an import breaks between words on a small phone", async ({ page }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/contacts/import");
+  await page.getByLabel("CSV file").setInputFiles({
+    name: "promo-list.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Name,Email",
+        "Ines Example,ines@example.com",
+        `${LONG_NAME},${LONG_EMAIL}`,
+        "Kai Example,not an address",
+        "Nobody Example,",
+        ",theo@example.com",
+      ].join("\n"),
+    ),
+  });
+  await page.getByRole("button", { name: "Check file" }).click();
+  await expect(page.getByRole("table", { name: "To be added" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Not added" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await brokenWords(page)).toEqual([]);
+  expect(await sidewaysOverflow(page)).toEqual([]);
+});
+
+test("the people step leads to who is in the campaign, above everyone who can be added", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  await query(
+    `insert into contact (workspace_id, name, email, email_normalized)
+     select $1, 'Guest ' || n || ' Example', 'guest' || n || '@example.com',
+       'guest' || n || '@example.com'
+     from generate_series(1, 15) n`,
+    [workspaceId],
+  );
+  const [campaign] = await query<{ id: string }>(
+    "select id from campaign where workspace_id = $1",
+    [workspaceId],
+  );
+  if (!campaign) throw new Error("the seeded campaign is missing");
+  await page.goto(`/campaigns/${campaign.id}/recipients`);
+
+  const jump = page.getByRole("link", { name: "In this campaign (3)" });
+  const list = page.getByRole("heading", { name: "In this campaign (3)" });
+  const add = await page.getByRole("heading", { name: "Add contacts" }).boundingBox();
+  const line = await jump.boundingBox();
+  if (!add || !line) throw new Error("the top of the people step is not visible");
+  expect(line.y + line.height).toBeLessThanOrEqual(add.y);
+  expect(line.height).toBeGreaterThanOrEqual(44);
+  await expect(list).not.toBeInViewport();
+
+  await jump.click();
+  await expect(list).toBeInViewport();
+  const people = page.getByRole("region", { name: "In this campaign (3)" });
+  await expect(people.getByText("Ines Example")).toBeInViewport();
+
+  // Back still works after the jump, also from the next step.
+  await page.goto(`/campaigns/${campaign.id}/recipients`);
+  await jump.click();
+  await expect(page).toHaveURL(/#current-heading$/);
+  await page.getByRole("button", { name: "Next: check the message" }).click();
+  await expect(page).toHaveURL(/\/message$/);
+  await page.goBack();
+  await expect(list).toBeVisible();
+
+  // Sent offers the way out when its filters match nothing, as Contacts does.
+  await page.goto("/sent?state=cancelled");
+  await expect(page.getByText("No messages match these filters.")).toBeVisible();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/sent$/);
 });

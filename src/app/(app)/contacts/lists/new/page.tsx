@@ -16,7 +16,7 @@ export default async function NewListPage() {
       <div className="flex flex-col gap-2">
         <Link
           href="/contacts/lists"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
         >
           ← {t("contacts.lists.backToLists")}
         </Link>

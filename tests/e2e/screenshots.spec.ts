@@ -1,7 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { giveTracksAudio, query } from "./support/campaign-message";
 import { openMessage } from "./support/campaign-review";
+import { showFictionalAddress } from "./support/guide-pictures";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedContacts } from "./support/contacts";
 import { seedListenLink } from "./support/listening";
@@ -41,12 +43,41 @@ async function seedLibrary(workspaceId: string): Promise<{ trackTitle: string }>
   } finally {
     await pool.end();
   }
+  await giveTracksAudio(workspaceId);
   await seedContacts(workspaceId, [
     { name: "Mara Example", email: "mara@example.com", genres: ["Melodic house"] },
     { name: "Ines Example", email: "ines@example.com", genres: ["Deep house"] },
     { name: "Theo Example", email: "theo@example.com", genres: ["Techno"] },
   ]);
   return { trackTitle };
+}
+
+/** Three approved messages that wait to be sent by hand on WhatsApp. */
+async function seedByHand(workspaceId: string, trackTitle: string): Promise<void> {
+  await query(
+    `with person as (
+       insert into contact (workspace_id, name, whatsapp_number)
+       values ($1, 'Lena Example', '+447700900123'), ($1, 'Kai Example', '+447700900124'),
+         ($1, 'Noor Example', '+447700900125')
+       returning id, name, whatsapp_number
+     ), promo as (
+       insert into campaign (workspace_id, track_id, name, link_expiry_days, status,
+         subject_template, body_template)
+       select $1, id, 'Harbour Lights: friends first', 30, 'active', 'New track',
+         'Hi {{first_name}}, a new one for your sets: {{listen_link}}'
+       from track where workspace_id = $1 and title = $2 returning id
+     ), place as (
+       insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
+       select $1, promo.id, person.id, 'whatsapp' from promo, person returning id, contact_id
+     )
+     insert into message (workspace_id, campaign_recipient_id, to_address, body, state,
+       approved_at, queued_at)
+     select $1, place.id, person.whatsapp_number,
+       'Hi ' || split_part(person.name, ' ', 1) || ', a new one for your sets: {{listen_link}}',
+       'awaiting_manual', now(), now()
+     from place join person on person.id = place.contact_id`,
+    [workspaceId, trackTitle],
+  );
 }
 
 async function prepareReview(page: Page, trackTitle: string): Promise<void> {
@@ -103,18 +134,14 @@ const phoneOptions = {
 } as const;
 
 test("capture fictional desktop and phone README screenshots", async ({ browser, page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 640 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signInAsNewMember(page, { ownWorkspace: true });
   await showSampleData(page);
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Latest activity" })).toBeVisible();
   await settleFonts(page);
-  await scrollToTop(
-    page,
-    page.getByRole("main").getByRole("link", { name: /\d+\s*contacts$/ }),
-    32,
-  );
+  await scrollToTop(page, page.getByRole("list", { name: "Your numbers" }), 88);
   await page.screenshot({ path: `${output}/home-desktop.png` });
 
   const phone = await browser.newPage(phoneOptions);
@@ -138,7 +165,15 @@ test("capture fictional desktop and phone README screenshots", async ({ browser,
     await prepareReview(reviewer, trackTitle);
     await reviewer.getByText("Inbox check:").first().scrollIntoViewIfNeeded();
     await settleFonts(reviewer);
+    await showFictionalAddress(reviewer);
     await reviewer.screenshot({ path: `${output}/review-phone.png` });
+
+    await seedByHand(workspaceId, trackTitle);
+    await reviewer.goto("/sent/queue");
+    await expect(reviewer.getByRole("article").first()).toBeVisible();
+    await settleFonts(reviewer);
+    await showFictionalAddress(reviewer);
+    await reviewer.screenshot({ path: `${output}/by-hand-phone.png` });
   } finally {
     await reviewer.close();
   }

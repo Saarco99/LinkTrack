@@ -169,7 +169,7 @@ async function toWebp(page: Page, png: Buffer): Promise<Buffer> {
  * The test server runs on localhost. Artists see their own web address, so the
  * pictures show a made-up one in its place.
  */
-async function showFictionalAddress(page: Page): Promise<void> {
+export async function showFictionalAddress(page: Page): Promise<void> {
   await page.evaluate(() => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
