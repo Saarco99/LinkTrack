@@ -53,7 +53,7 @@ async function ReleaseDay({ params }: Pick<PageProps<"/tracks/[trackId]/release-
       <div className="flex flex-col gap-2">
         <Link
           href={`/tracks/${track.id}`}
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
         >
           ← {track.title}
         </Link>
