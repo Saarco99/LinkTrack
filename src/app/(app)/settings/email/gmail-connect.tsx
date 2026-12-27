@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import { PROVIDER_PRESETS } from "@/server/domain/email-providers";
@@ -26,6 +27,7 @@ const gmailError = (code: string | undefined): GmailErrorCode | undefined =>
 export function GmailConnectCard({ defaultName }: { defaultName: string }) {
   const t = useTranslations("emailAccount.gmail");
   const [state, formAction, pending] = useActionState(startGmailConnectAction, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const nameError = gmailError(failed?.fieldErrors.fromName);
   const formError = gmailError(failed?.formError);
@@ -45,7 +47,7 @@ export function GmailConnectCard({ defaultName }: { defaultName: string }) {
       </div>
       <p className="text-sm">{t("intro")}</p>
       <p className="text-sm text-muted-foreground">{t("promise")}</p>
-      <form action={formAction} className="flex flex-col gap-4" noValidate>
+      <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
         <FormError message={formError ? t(`errors.${formError}`) : null} />
         <FormField
           id="gmailFromName"
@@ -103,6 +105,7 @@ const repliesError = (code: string | undefined): RepliesErrorCode | undefined =>
 export function GmailRepliesForm({ repliesOn }: { repliesOn: boolean }) {
   const t = useTranslations("emailAccount.gmail.replies");
   const [state, formAction, pending] = useActionState(saveGmailRepliesAction, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const fieldError = repliesError(failed?.fieldErrors.appPassword);
   const formError = repliesError(failed?.formError);
@@ -138,7 +141,7 @@ export function GmailRepliesForm({ repliesOn }: { repliesOn: boolean }) {
       >
         {t("openPage")}
       </a>
-      <form action={formAction} className="flex flex-col gap-3" noValidate>
+      <form ref={form} action={formAction} className="flex flex-col gap-3" noValidate>
         <FormError message={formError ? t(`errors.${formError}`) : null} />
         <FormField
           id="gmailAppPassword"

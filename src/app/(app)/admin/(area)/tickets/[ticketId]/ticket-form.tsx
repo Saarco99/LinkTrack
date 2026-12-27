@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormAction } from "@/lib/form";
 import {
   TICKET_REPLY_MAX,
@@ -32,6 +33,7 @@ export function TicketForm({
   const t = useTranslations("admin.tickets");
   const statusLabel = useTranslations("tickets.status");
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
     code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : undefined;
@@ -39,7 +41,7 @@ export function TicketForm({
   const suggested: TicketStatus = status === "open" ? "answered" : status;
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       <TextareaField
         id="reply"
         label={t("reply")}

@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { useContactErrorText } from "../use-contact-error-text";
 
@@ -22,10 +23,11 @@ export function MergeForm({
   const t = useTranslations("contacts.duplicates");
   const errorText = useContactErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form ref={form} action={formAction} className="flex flex-col gap-3">
       <FormError message={errorText(failed?.formError) ?? null} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t("keepLegend")}</legend>
@@ -41,13 +43,17 @@ export function MergeForm({
                 value={side.id}
                 defaultChecked={failed?.values.keep === side.id}
                 className="accent-primary"
+                data-invalid={failed?.fieldErrors.keep ? "" : undefined}
+                aria-describedby={failed?.fieldErrors.keep ? `pick-one-${pairId}` : undefined}
               />
               {t("keep", { name: side.name })}
             </label>
           ))}
         </div>
         {failed?.fieldErrors.keep ? (
-          <p className="text-xs text-destructive">{t("pickOne")}</p>
+          <p id={`pick-one-${pairId}`} className="text-xs text-destructive">
+            {t("pickOne")}
+          </p>
         ) : null}
       </fieldset>
       <CheckboxField

@@ -2,9 +2,26 @@
 
 import { Check, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { startTransition, useActionState, useCallback, useMemo, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import {
+  forgetTyped,
+  keepTyped,
+  parseTyped,
+  readTyped,
+  sameText,
+  typedStanding,
+  watchTyped,
+  type TypedMessage,
+} from "@/lib/unsaved-work";
 import { cn } from "@/lib/utils";
 import type { OpenStep } from "@/server/domain/campaign-steps";
 import { messageParts, type MessageValues } from "@/server/domain/message-compose";
@@ -21,12 +38,14 @@ import {
   InboxCheckPanel,
   type InboxCheckSettings,
 } from "@/components/deliverability/inbox-check-panel";
+import { useFirstError } from "@/components/use-first-error";
 import type { DeliverabilityFix } from "@/server/domain/deliverability";
 import { MessagePreviewPanel } from "./message-preview";
 import { SavedTemplates, type TemplateChoice } from "./saved-templates";
 import { StartFrom } from "./start-from";
 
 export function ComposeForm({
+  campaignId,
   action,
   saved,
   recipientsHref,
@@ -36,6 +55,7 @@ export function ComposeForm({
   templates,
   nothingToPlay,
 }: {
+  campaignId: string;
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   /** The saved message with LF line breaks; null when nothing is saved yet. */
   saved: MessageValues | null;
@@ -54,19 +74,58 @@ export function ComposeForm({
   const text = useTemplateText();
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
   const [state, formAction, pending] = useActionState(action, idleTemplateState);
+  const form = useFirstError(state);
   // Controlled, so React's reset after the action leaves the text in place.
   const defaultTemplate = templates.find((template) => template.isDefault) ?? null;
   const opening = openingText(saved, defaultTemplate, starts);
-  const [values, setValues] = useState<MessageValues>(opening);
+  // Text typed here that the server is not known to have, also from before
+  // pressing Back or from a save that never got an answer.
+  const stored = useSyncExternalStore(
+    watchTyped,
+    () => readTyped(campaignId),
+    () => null,
+  );
+  const fromBefore = useMemo(() => parseTyped(stored), [stored]);
+  /** `putBack`: this began as text from an earlier visit, which the page says. */
+  const [typed, setTyped] = useState<(TypedMessage & { putBack: boolean }) | null>(null);
+  const [seenSaved, setSeenSaved] = useState(saved);
+  if (!sameText(saved, seenSaved)) {
+    setSeenSaved(saved);
+    if (typed !== null) {
+      const standing = typedStanding(typed, saved);
+      // Nothing stored: it was saved, or never differed from the saved message.
+      if (standing === "saved" || stored === null) setTyped(null);
+      else if (standing === "unsaved") setTyped({ ...typed, base: saved });
+    }
+  }
+  const held = typed ?? (fromBefore === null ? null : { ...fromBefore, putBack: true });
+  const values = held?.text ?? opening;
+  /** The saved message became another one since: only the artist's press may replace it. */
+  const moved = held !== null && typedStanding(held, saved) === "moved";
+  /** The same text on the same ground, for the next edit or save. */
+  const current: TypedMessage & { putBack: boolean } = {
+    text: values,
+    base: moved ? held.base : saved,
+    sent: held?.sent ?? null,
+    putBack: held?.putBack ?? false,
+  };
+  const setValues = (next: MessageValues | ((current: MessageValues) => MessageValues)) => {
+    const text = typeof next === "function" ? next(values) : next;
+    // Text edited back to what was sent is an edit too, until it is sent again.
+    const editedBack = sameText(text, current.sent) && !sameText(text, values);
+    setTyped({ ...current, text, sent: editedBack ? null : current.sent });
+  };
   /** Which of the two buttons was pressed, so only that one looks busy. */
   const [pressed, setPressed] = useState<"next" | "stay">("next");
   const soundcloudLink = preview.track.hasSoundCloudLink === true;
   const recipientCount = preview.recipients.length;
   const isRelease = preview.track.isRelease === true;
   const valid = messageIsValid(values, { soundcloudLink, release: isRelease });
-  // What a reload would bring back. The text offered at first is not a change.
-  const kept = opening;
-  const changed = values.subject !== kept.subject || values.body !== kept.body;
+  // The text offered at first is not a change.
+  const changed = !sameText(values, opening);
+  // Sent and no longer stored: another page showed that it was saved.
+  const confirmed = typed !== null && stored === null && sameText(typed.text, typed.sent);
+  const unsaved = changed && !confirmed;
   const failed = state.status === "error" ? state : null;
   const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
   function applyFix(fix: DeliverabilityFix) {
@@ -100,26 +159,75 @@ export function ComposeForm({
     });
   }
 
+  /** The text stays stored until its save is confirmed: the answer may never come. */
+  const markSent = () => {
+    const next = { ...current, sent: values };
+    if (changed) keepTyped(campaignId, next);
+    setTyped(next);
+  };
   // Another step in the step bar saves the text first, like the button.
-  const guard = useCallback(
-    (to: OpenStep): LeaveAnswer => {
-      if (!changed) return "go";
-      if (!valid) return "ask";
-      const data = new FormData();
-      data.set("subject", values.subject);
-      data.set("body", values.body);
-      data.set("then", to);
-      startTransition(() => formAction(data));
-      return "saving";
-    },
-    [changed, formAction, valid, values],
-  );
-  useStepGuard(guard);
+  const guard = (to: OpenStep): LeaveAnswer => {
+    if (!unsaved) return "go";
+    // A second save beside one on its way could be taken for the first one.
+    if (!valid || moved || pending) return "ask";
+    const data = new FormData();
+    data.set("subject", values.subject);
+    data.set("body", values.body);
+    data.set("then", to);
+    markSent();
+    startTransition(() => formAction(data));
+    return "saving";
+  };
+  const discard = () => {
+    forgetTyped(campaignId);
+    setTyped(null);
+  };
+  useStepGuard({ guard, unsaved, discard });
+
+  useEffect(() => {
+    if (!changed) {
+      // The same as the saved message by now: nothing to put back. While the
+      // page starts, `stored` is still null and the text is not read yet.
+      if (stored !== null) forgetTyped(campaignId);
+      return;
+    }
+    if (typed === null) return;
+    // Next.js runs this again when a hidden page comes back. Sent text that is
+    // no longer stored was confirmed in between, and must not return.
+    if (sameText(typed.text, typed.sent) && readTyped(campaignId) === null) return;
+    keepTyped(campaignId, typed);
+  }, [campaignId, changed, stored, typed]);
 
   return (
-    <form action={formAction} className="flex flex-col gap-8" noValidate>
+    <form
+      ref={form}
+      action={formAction}
+      onSubmit={markSent}
+      className="flex flex-col gap-8"
+      noValidate
+    >
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
+          {unsaved && (moved || current.putBack) ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-s-2 border-signal ps-3 text-sm"
+            >
+              <p>{t(moved ? "putBack.moved" : "putBack.text")}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  discard();
+                  // This button goes away with the text.
+                  form.current?.querySelector<HTMLElement>("[role=textbox]")?.focus();
+                }}
+              >
+                {t(saved === null ? "putBack.startOver" : "putBack.useSaved")}
+              </Button>
+            </div>
+          ) : null}
           <StartFrom values={values} starts={starts} templates={templates} onPick={setValues} />
           <SavedTemplates
             values={values}

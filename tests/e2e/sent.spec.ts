@@ -228,7 +228,16 @@ test("Sent shows the last campaign with one press, and shows every campaign with
   // Nothing went out yet: no shortcut.
   await page.goto("/sent");
   const shortcut = page.getByRole("link", { name: /^Last campaign:/ });
+  await expect(page.getByText("Nothing sent yet.")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Start a campaign" }),
+  ).toHaveAttribute("href", "/campaigns/new");
   await expect(shortcut).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Overview" })).toHaveCount(0);
+  // A square on Home opens Sent with a filter: the page still says the same.
+  await page.goto("/sent?state=sent");
+  await expect(page.getByText("Nothing sent yet.")).toBeVisible();
+  await expect(page.getByText("No messages match these filters.")).toHaveCount(0);
 
   await seedSentDashboard(workspaceId);
   await page.goto("/sent?result=played");

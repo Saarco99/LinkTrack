@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState } from "@/lib/form";
 import { TICKET_MESSAGE_MAX, TICKET_PAGE_MAX } from "@/server/domain/support-tickets";
 import { submitTicketAction } from "./actions";
@@ -19,12 +20,13 @@ function isKnown(code: string): code is KnownError {
 export function ReportForm({ page }: { page: string }) {
   const t = useTranslations("tickets");
   const [state, formAction, pending] = useActionState(submitTicketAction, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
     code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : undefined;
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       <TextareaField
         id="message"
         label={t("message")}

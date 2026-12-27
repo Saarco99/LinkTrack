@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { useListErrorText } from "../use-list-error-text";
 
@@ -18,9 +19,10 @@ export function RenameListForm({
   const t = useTranslations("contacts.lists");
   const errorText = useListErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   return (
-    <form action={formAction} className="flex flex-wrap items-end gap-3" noValidate>
+    <form ref={form} action={formAction} className="flex flex-wrap items-end gap-3" noValidate>
       <FormError message={errorText(failed?.formError) ?? null} />
       <div className="w-full max-w-sm">
         <FormField

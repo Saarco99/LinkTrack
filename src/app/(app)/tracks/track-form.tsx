@@ -1,12 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useState, type Ref } from "react";
+import { useActionState, useState, type RefObject } from "react";
 import { useImageFailure } from "@/components/use-image-failure";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { TRACK_STATUSES } from "@/server/domain/tracks";
 
@@ -52,7 +53,7 @@ export function TrackForm({
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: TrackFormValues;
   mode: "create" | "edit";
-  formRef?: Ref<HTMLFormElement>;
+  formRef?: RefObject<HTMLFormElement | null>;
   /** Saved as the track's stream link when the track is created. */
   soundcloudUrl?: string;
   /** Release day owns the status and date: they show here but change there. */
@@ -61,6 +62,7 @@ export function TrackForm({
   const t = useTranslations();
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state, formRef);
 
   // React resets a form after its action. Feeding the typed values back as
   // defaults keeps them when validation fails.
@@ -76,7 +78,7 @@ export function TrackForm({
   const label = (key: string) => t(`tracks.form.fields.${key}` as "tracks.form.fields.title");
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       {soundcloudUrl ? <input type="hidden" name="soundcloudUrl" value={soundcloudUrl} /> : null}
       <FormError message={state.status === "error" ? (errorText(state.formError) ?? null) : null} />
       <FormField {...field("title")} label={label("title")} required maxLength={200} />
@@ -110,7 +112,13 @@ export function TrackForm({
           disabled={releaseDaySet}
           type="date"
         />
-        <FormField {...field("bpm")} label={label("bpm")} inputMode="numeric" maxLength={3} />
+        <FormField
+          {...field("bpm")}
+          label={label("bpm")}
+          hint={label("bpmHint")}
+          inputMode="numeric"
+          maxLength={20}
+        />
         <FormField
           {...field("musicalKey")}
           label={label("musicalKey")}

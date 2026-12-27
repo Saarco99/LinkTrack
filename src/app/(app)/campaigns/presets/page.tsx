@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/page-title";
+import { EmptyState } from "@/components/pixel/empty-state";
 import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -47,7 +48,15 @@ async function Presets({ searchParams }: Pick<PageProps<"/campaigns/presets">, "
         </Alert>
       ) : null}
       {presets.length === 0 ? (
-        <p className="text-muted-foreground">{t("empty")}</p>
+        <EmptyState
+          action={
+            <Link href="/campaigns/presets/new" className={buttonVariants()}>
+              {t("emptyAdd")}
+            </Link>
+          }
+        >
+          {t("empty")}
+        </EmptyState>
       ) : (
         <ul className="divide-y divide-border pixel-box border">
           {presets.map((preset) => (

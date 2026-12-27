@@ -65,7 +65,6 @@ export function CatalogEditor({
   library,
   lists,
   audienceCount,
-  included,
   planName,
   personalCopy,
   artist,
@@ -78,7 +77,6 @@ export function CatalogEditor({
   library: CatalogCandidate[];
   lists: string[];
   audienceCount: number;
-  included: boolean;
   planName: string;
   /** No plans on this copy: the extras are on linktrack.app (ADR 0005). */
   personalCopy: boolean;
@@ -90,7 +88,6 @@ export function CatalogEditor({
   pageWords: PageWords;
 }) {
   const t = useTranslations("catalog.editor");
-  const copyNote = useTranslations("personalCopy");
   const tCatalog = useTranslations("catalog");
   const [state, formAction, pending] = useActionState(action, idle);
   const [tracks, setTracks] = useState<Row[]>(initial.tracks);
@@ -140,15 +137,6 @@ export function CatalogEditor({
         className="flex min-w-0 flex-col gap-8"
       >
         <input type="hidden" name="settings" value={JSON.stringify(settings)} />
-        {included ? null : (
-          <p className="text-sm text-muted-foreground">
-            {personalCopy
-              ? copyNote("catalogTryItOut")
-              : initial.tracks.length > 0
-                ? t("keptWithoutPlan", { plan: planName })
-                : t("tryItOut", { plan: planName })}
-          </p>
-        )}
         <TrackList tracks={tracks} setTracks={setTracks} library={library} />
 
         <fieldset className="flex flex-col gap-3">
@@ -394,6 +382,8 @@ function TrackList({
     (choice) => !tracks.some((track) => track.trackId === choice.trackId),
   );
   const full = tracks.length >= MAX_CATALOG_TRACKS;
+  // Nothing in the catalog and nothing that could go in: the next step is a track.
+  const nonePlays = tracks.length === 0 && !library.some((track) => track.hasAudio);
   const name = (track: CatalogCandidate) => trackLabel(track.title, track.version);
   // The page offers a download only with a file to give (catalog-page.ts).
   const noFile = (track: Row) => track.download !== "off" && !track.hasDownloadFile;
@@ -449,7 +439,17 @@ function TrackList({
       <legend className="mb-2 font-pixel text-xl">
         {t("tracks.heading", { count: tracks.length, max: MAX_CATALOG_TRACKS })}
       </legend>
-      {tracks.length === 0 ? (
+      {nonePlays ? (
+        <>
+          <p className="text-sm text-muted-foreground">{t("tracks.nonePlays")}</p>
+          <Link
+            href={library.length === 0 ? "/tracks/new" : "/tracks"}
+            className={buttonVariants({ className: "self-start" })}
+          >
+            {t(library.length === 0 ? "tracks.newTrack" : "tracks.openTracks")}
+          </Link>
+        </>
+      ) : tracks.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("tracks.none")}</p>
       ) : (
         <ol ref={listRef} className="flex flex-col gap-2">
@@ -545,7 +545,7 @@ function TrackList({
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {full ? (
+      {nonePlays ? null : full ? (
         <p className="text-sm text-muted-foreground">{t("tracks.full")}</p>
       ) : available.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("tracks.noneLeft")}</p>

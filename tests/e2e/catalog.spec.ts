@@ -838,8 +838,33 @@ test("a site admin's own catalog follows their plan like anyone's", async ({ pag
   // A plan given to their own account, as from Admin, Users.
   await givePlan(workspaceId, "max");
   await buildCatalog(page);
-  await expect(page.getByText(/Saving it needs Pro/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "A catalog needs Pro" })).toHaveCount(0);
   await page.getByRole("button", { name: "Save catalog" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect((await savedCatalog(workspaceId)).tracks).toHaveLength(2);
+});
+
+test("a catalog without a track that plays leads to adding one, and says first what it needs", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true, ...second });
+  await page.goto("/tracks/catalog");
+  await expect(
+    page
+      .getByRole("region", { name: "A catalog needs Pro" })
+      .getByRole("link", { name: "See the plans" }),
+  ).toHaveAttribute("href", "/settings/plan");
+  await expect(page.getByText("You have no track with audio yet.")).toBeVisible();
+  await expect(page.getByText("All your tracks are in the catalog.")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "Add a track" })).toHaveAttribute(
+    "href",
+    "/tracks/new",
+  );
+
+  await query(`insert into track (workspace_id, title) values ($1, 'Silent Tide')`, [workspaceId]);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Add audio to a track" })).toHaveAttribute(
+    "href",
+    "/tracks",
+  );
 });

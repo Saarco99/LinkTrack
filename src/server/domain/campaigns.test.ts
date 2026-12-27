@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   campaignDisplayStatus,
   campaignLimits,
+  campaignPresetSchema,
   campaignSettingsSchema,
   campaignTemplateSchema,
   channelStatuses,
@@ -119,6 +120,23 @@ describe("campaignSettingsSchema", () => {
         campaignSettingsSchema.safeParse({ ...base, name: "x".repeat(121), linkExpiryDays: "1" }),
       ),
     ).toEqual([["name", "tooLong"]]);
+  });
+});
+
+describe("campaignPresetSchema", () => {
+  const preset = { name: "Techno DJs", subject: "New one", body: "Hey", linkExpiryDays: "30" };
+
+  it("takes a preset without an email account, for sending by hand", () => {
+    expect(campaignPresetSchema.parse(preset).channelAccountId).toBeNull();
+    expect(campaignPresetSchema.parse({ ...preset, channelAccountId }).channelAccountId).toBe(
+      channelAccountId,
+    );
+  });
+
+  it("refuses something that is not an account", () => {
+    expect(
+      issuesOf(campaignPresetSchema.safeParse({ ...preset, channelAccountId: "studio" })),
+    ).toEqual([["channelAccountId", "invalidChoice"]]);
   });
 });
 

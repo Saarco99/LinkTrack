@@ -101,7 +101,17 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
         active={[...audioByTrack.values()].some((audio) => playbackOf(audio) === "preparing")}
       />
       {tracks.length === 0 ? (
-        <EmptyState>{showArchived ? t("emptyArchived") : t("empty")}</EmptyState>
+        <EmptyState
+          action={
+            showArchived ? undefined : (
+              <Link href="/tracks/new" className={buttonVariants()}>
+                {t("emptyAdd")}
+              </Link>
+            )
+          }
+        >
+          {showArchived ? t("emptyArchived") : t("empty")}
+        </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
           {tracks.map((track) => {

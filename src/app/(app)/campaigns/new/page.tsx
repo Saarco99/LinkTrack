@@ -3,7 +3,8 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmptyState } from "@/components/pixel/empty-state";
+import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { subjectValue } from "@/server/domain/campaign-subject";
 import { normalizeListName } from "@/server/domain/contacts/lists";
@@ -48,18 +49,15 @@ async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "
 
   if (tracks.length === 0) {
     return (
-      <Alert>
-        <AlertDescription className="flex flex-col gap-2">
-          <span>{t("settings.needsSetup")}</span>
-          <ul className="list-disc ps-5">
-            <li>
-              <Link href="/tracks/new" className="underline">
-                {t("settings.addTrack")}
-              </Link>
-            </li>
-          </ul>
-        </AlertDescription>
-      </Alert>
+      <EmptyState
+        action={
+          <Link href="/tracks/new" className={buttonVariants()}>
+            {t("settings.addTrack")}
+          </Link>
+        }
+      >
+        {t("settings.needsSetup")}
+      </EmptyState>
     );
   }
 

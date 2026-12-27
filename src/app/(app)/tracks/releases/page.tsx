@@ -50,7 +50,17 @@ async function ReleaseList({ searchParams }: Pick<PageProps<"/tracks/releases">,
         </h2>
       ) : null}
       {releases.length === 0 ? (
-        <EmptyState>{showArchived ? t("emptyArchived") : t("empty")}</EmptyState>
+        <EmptyState
+          action={
+            showArchived ? undefined : (
+              <Link href="/tracks/releases/new" className={buttonVariants()}>
+                {t("emptyAdd")}
+              </Link>
+            )
+          }
+        >
+          {showArchived ? t("emptyArchived") : t("empty")}
+        </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
           {releases.map((release) => (

@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { currentSignUpDecision } from "@/server/services/workspaces";
+import { CheckInboxInstead } from "../check-inbox";
 import { GoogleSignInSection } from "../google-sign-in-section";
 import { SignUpForm } from "./sign-up-form";
 
@@ -18,27 +19,38 @@ import { SignUpForm } from "./sign-up-form";
 export const instant = false;
 
 export default async function SignUpPage() {
-  const t = await getTranslations("auth.signUp");
+  const [t, tInbox] = await Promise.all([
+    getTranslations("auth.signUp"),
+    getTranslations("auth.checkInbox"),
+  ]);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <PageTitle tagline="signUp" size="sm">
-            {t("title")}
-          </PageTitle>
-        </CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <SignUpOrClosed />
-      </CardContent>
-      <CardFooter className="gap-1 text-sm text-muted-foreground">
-        {t("haveAccount")}
-        <Link href="/sign-in" className="py-3 text-foreground underline underline-offset-4">
-          {t("signInLink")}
-        </Link>
-      </CardFooter>
-    </Card>
+    <CheckInboxInstead
+      title={
+        <PageTitle tagline="checkInbox" size="sm" focusable>
+          {tInbox("title")}
+        </PageTitle>
+      }
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <PageTitle tagline="signUp" size="sm">
+              {t("title")}
+            </PageTitle>
+          </CardTitle>
+          <CardDescription>{t("description")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SignUpOrClosed />
+        </CardContent>
+        <CardFooter className="gap-1 text-sm text-muted-foreground">
+          {t("haveAccount")}
+          <Link href="/sign-in" className="py-3 text-foreground underline underline-offset-4">
+            {t("signInLink")}
+          </Link>
+        </CardFooter>
+      </Card>
+    </CheckInboxInstead>
   );
 }
 
