@@ -9,13 +9,13 @@ import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
 import { sendByHand } from "@/lib/form";
-import { CheckInbox } from "../check-inbox";
+import { useAskToConfirm } from "../check-inbox";
 
 export function SignInForm() {
   const t = useTranslations("auth");
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
-  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
+  const askToConfirm = useAskToConfirm();
 
   async function send(form: FormData) {
     const email = String(form.get("email"));
@@ -31,7 +31,7 @@ export function SignInForm() {
       // sent a fresh confirmation link.
       if (key === "emailNotVerified") {
         setPending(false);
-        setUnconfirmed(email);
+        askToConfirm({ email, notice: t("errors.emailNotVerified") });
         return;
       }
       setErrorKey(key);
@@ -41,16 +41,6 @@ export function SignInForm() {
     const needsSecondFactor =
       data !== null && "twoFactorRedirect" in data && data.twoFactorRedirect;
     loadPage(needsSecondFactor ? "/two-factor" : "/dashboard");
-  }
-
-  if (unconfirmed) {
-    return (
-      <CheckInbox
-        email={unconfirmed}
-        notice={t("errors.emailNotVerified")}
-        onBack={() => setUnconfirmed(null)}
-      />
-    );
   }
 
   return (

@@ -66,7 +66,10 @@ test("a throwaway address is refused at once, and can be corrected", async ({ pa
 
 test("a new artist confirms their address before getting in", async ({ page }) => {
   await signUp(page, artist);
-  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Check your inbox" })).toBeFocused();
+  // The form's own title and question are gone with the form.
+  await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
+  await expect(page.getByText("Already have an account?")).toHaveCount(0);
   await expect(page.getByText(`We sent a link to ${artist.email}.`)).toBeVisible();
   // The address never goes into the URL.
   expect(page.url()).not.toContain("echo-");
@@ -79,6 +82,7 @@ test("a new artist confirms their address before getting in", async ({ page }) =
     page.getByText("Confirm your email address first. We sent you a new link."),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByText("No account yet?")).toHaveCount(0);
 
   const message = await catchMessage(artist.email, "Confirm your email for LinkTrack");
   expect(message.headers.From).toEqual(["LinkTrack <accounts@example.com>"]);

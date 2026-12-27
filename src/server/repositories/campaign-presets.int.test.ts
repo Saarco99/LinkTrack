@@ -18,7 +18,7 @@ import { createContact } from "./contacts";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
 
-async function setup() {
+async function setup({ connected = true } = {}) {
   const workspaceId = await createWorkspace();
   const [owner] = await db()
     .insert(user)
@@ -36,7 +36,9 @@ async function setup() {
     .values({ workspaceId, title: "Night Drive", version: "Extended Mix" })
     .returning({ id: track.id });
   if (!trackRow) throw new Error("no track");
-  const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
+  const accountId = connected
+    ? await createChannelAccount(workspaceId, "unused-in-these-tests")
+    : null;
   for (const [name, tags] of [
     ["Mara Example", ["techno djs"]],
     ["Ines Example", ["techno djs", "labels"]],
@@ -53,7 +55,7 @@ async function setup() {
   return { workspaceId, userId: owner.id, trackId: trackRow.id, accountId };
 }
 
-const preset = (accountId: string, overrides: object = {}) => ({
+const preset = (accountId: string | null, overrides: object = {}) => ({
   name: "Techno DJs",
   listName: "techno djs",
   channelAccountId: accountId,
@@ -97,6 +99,35 @@ describe("campaign presets", () => {
     const drafted = await draftCampaignsForNewTrack(workspaceId, trackId, userId);
     expect(drafted).toHaveLength(1);
     expect((await getCampaign(workspaceId, drafted[0] ?? ""))?.name).toContain("Techno DJs");
+  });
+
+  it("works without an email account, and takes the account connected later", async () => {
+    const { workspaceId, userId, trackId } = await setup({ connected: false });
+    const parsed = parseContactInput({
+      name: "Kai Example",
+      instagramHandle: "kai.example",
+      tags: ["techno djs"],
+    });
+    if (!parsed.ok) throw new Error("bad contact");
+    await createContact(workspaceId, parsed.contact);
+    const saved = await savePreset(workspaceId, null, preset(null));
+    if (!saved.ok) throw new Error(saved.error);
+
+    // The two people who only have an email address cannot be reached yet.
+    const byHand = await draftCampaignFromPreset(workspaceId, saved.id, { trackId }, userId);
+    if (!byHand.ok) throw new Error(byHand.error);
+    expect(byHand).toMatchObject({ added: 1, skipped: 2 });
+    expect(await getCampaign(workspaceId, byHand.campaignId)).toMatchObject({
+      channelAccountId: null,
+    });
+
+    const accountId = await createChannelAccount(workspaceId, "unused-in-these-tests");
+    const later = await draftCampaignFromPreset(workspaceId, saved.id, { trackId }, userId);
+    if (!later.ok) throw new Error(later.error);
+    expect(later).toMatchObject({ added: 3, skipped: 0 });
+    expect(await getCampaign(workspaceId, later.campaignId)).toMatchObject({
+      channelAccountId: accountId,
+    });
   });
 
   it("keeps presets inside their workspace", async () => {

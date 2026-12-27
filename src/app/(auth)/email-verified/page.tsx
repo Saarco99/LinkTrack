@@ -25,7 +25,7 @@ async function Outcome({ searchParams }: Pick<PageProps<"/email-verified">, "sea
     <Card>
       <CardHeader>
         <CardTitle>
-          <PageTitle tagline="emailVerified" size="sm">
+          <PageTitle tagline={failed ? "emailNotVerified" : "emailVerified"} size="sm">
             {failed ? t("failedTitle") : t("title")}
           </PageTitle>
         </CardTitle>

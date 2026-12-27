@@ -26,17 +26,13 @@ export function NewListForm({ people }: { people: Person[] }) {
         className="max-w-sm"
         error={errorText(failed?.fieldErrors.name)}
       />
-      {people.length === 0 ? (
-        <p className="text-muted-foreground">{t("noContacts")}</p>
-      ) : (
-        <PeoplePicker people={people} label={t("pickPeople")} />
-      )}
+      <PeoplePicker people={people} label={t("pickPeople")} />
       {pickError ? (
         <p role="alert" className="text-sm text-destructive">
           {pickError}
         </p>
       ) : null}
-      <Button type="submit" pending={pending} disabled={people.length === 0} className="self-start">
+      <Button type="submit" pending={pending} className="self-start">
         {t("create")}
       </Button>
     </form>

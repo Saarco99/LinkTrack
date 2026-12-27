@@ -8,6 +8,7 @@ import { ArtistLogo } from "@/components/listen/artist-logo";
 import { LookPart } from "@/components/listen/look-part";
 import { PixelIcon } from "@/components/pixel/icons";
 import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
+import { NeedsPlanBox } from "@/components/needs-plan-box";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -208,30 +209,19 @@ export function LookEditor({
 
   return (
     <div className="flex flex-col gap-8">
-      {included ? null : (
-        <section
-          aria-labelledby={personalCopy ? undefined : "look-needs-plan"}
-          className="flex flex-col items-start gap-3 pixel-box border bg-card p-5"
+      {included ? null : personalCopy ? (
+        <p className="pixel-box border bg-card p-5 text-sm">{copyNote("tryItOut")}</p>
+      ) : (
+        <NeedsPlanBox
+          id="look-needs-plan"
+          title={t("needsPlan.title", { pro: plans.pro, max: plans.max })}
+          link={t("plan.link")}
         >
-          {personalCopy ? (
-            <p className="text-sm">{copyNote("tryItOut")}</p>
-          ) : (
-            <>
-              <h2 id="look-needs-plan" className="font-pixel text-xl">
-                {t("needsPlan.title", { pro: plans.pro, max: plans.max })}
-              </h2>
-              <p className="max-w-prose text-sm">
-                {t(saved || !isEmptyPageWords(savedWords) ? "needsPlan.kept" : "needsPlan.tryIt", {
-                  pro: plans.pro,
-                  max: plans.max,
-                })}
-              </p>
-              <Link href="/settings/plan" className={buttonVariants({ variant: "outline" })}>
-                {t("plan.link")}
-              </Link>
-            </>
-          )}
-        </section>
+          {t(saved || !isEmptyPageWords(savedWords) ? "needsPlan.kept" : "needsPlan.tryIt", {
+            pro: plans.pro,
+            max: plans.max,
+          })}
+        </NeedsPlanBox>
       )}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
         <section

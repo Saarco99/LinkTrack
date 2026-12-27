@@ -10,6 +10,7 @@ import {
   keepRefusedTemplate,
   saveCampaignTemplate,
 } from "./campaigns";
+import { firstAccountId } from "./channel-accounts";
 
 export interface PresetSummary {
   id: string;
@@ -79,16 +80,18 @@ export async function savePreset(
   input: CampaignPresetInput,
 ): Promise<SavePresetResult> {
   const database = db();
-  const [account] = await database
-    .select({ id: channelAccount.id })
-    .from(channelAccount)
-    .where(
-      and(
-        eq(channelAccount.workspaceId, workspaceId),
-        eq(channelAccount.id, input.channelAccountId),
-      ),
-    );
-  if (!account) return { ok: false, error: "channelAccountId" };
+  if (input.channelAccountId !== null) {
+    const [account] = await database
+      .select({ id: channelAccount.id })
+      .from(channelAccount)
+      .where(
+        and(
+          eq(channelAccount.workspaceId, workspaceId),
+          eq(channelAccount.id, input.channelAccountId),
+        ),
+      );
+    if (!account) return { ok: false, error: "channelAccountId" };
+  }
   const values = {
     name: input.name,
     listName: input.listName?.trim().toLowerCase() || null,
@@ -164,7 +167,6 @@ export async function draftCampaignFromPreset(
 ): Promise<DraftFromPresetResult> {
   const preset = await getPreset(workspaceId, presetId);
   if (!preset) return { ok: false, error: "not_found" };
-  if (!preset.channelAccountId) return { ok: false, error: "no_account" };
   const title = await subjectName(workspaceId, subject);
   if (title === null) return { ok: false, error: "not_found" };
   const created = await createCampaign(
@@ -172,7 +174,8 @@ export async function draftCampaignFromPreset(
     {
       name: `${title}: ${preset.name}`.slice(0, 120),
       ...subject,
-      channelAccountId: preset.channelAccountId,
+      // Saved before the artist connected email: it sends from the account they have now.
+      channelAccountId: preset.channelAccountId ?? (await firstAccountId(db(), workspaceId)),
       linkExpiryDays: preset.linkExpiryDays,
       allowDownload: preset.allowDownload,
     },

@@ -54,17 +54,27 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
 
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-  await expect(main.getByRole("link", { name: "Create account" })).toHaveAttribute(
+  await expect(main.getByRole("link", { name: "Create a free account" })).toHaveAttribute(
     "href",
     "/sign-up",
   );
+  // Both in the header too, where a phone has room for the short name only.
+  const banner = page.getByRole("banner");
+  await expect(banner.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+  await expect(banner.getByRole("link", { name: "Create a free account" })).toHaveAttribute(
+    "href",
+    "/sign-up",
+  );
+  await page.setViewportSize(PHONE);
+  await expect(banner.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/sign-up");
+  await page.setViewportSize(DESKTOP);
 
   await main.getByRole("link", { name: /How to use LinkTrack/ }).click();
   await expect(page).toHaveURL(/\/guide$/);
   await expect(page.getByRole("heading", { level: 1, name: "How to use LinkTrack" })).toBeVisible();
 
   await page.goBack();
-  await main.getByRole("link", { name: /Everything it can do/ }).click();
+  await main.getByRole("link", { name: "See every feature" }).click();
   await expect(page).toHaveURL(/\/features$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "What LinkTrack can do" }),
@@ -80,7 +90,7 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
   await header.getByRole("link", { name: "How to use it" }).click();
   await expect(page).toHaveURL(/\/guide$/);
   const footer = page.getByRole("navigation", { name: "More about LinkTrack" });
-  await footer.getByRole("link", { name: "What it does" }).click();
+  await footer.getByRole("link", { name: "Features" }).click();
   await expect(page).toHaveURL(/\/features$/);
 });
 
@@ -115,7 +125,7 @@ test("the home page says what LinkTrack does and leads to answers artists look f
     "It names the copy, not the person who leaked it.",
   );
   await expect(
-    page.getByRole("main").getByRole("link", { name: "Create account" }),
+    page.getByRole("main").getByRole("link", { name: "Create a free account" }),
   ).toHaveAttribute("href", "/sign-up");
 });
 
@@ -168,9 +178,9 @@ test.describe("launch video", () => {
       version: expect.stringMatching(/^\?v=\d+$/),
     });
 
-    // Before it plays, Tab goes from the buttons above straight to Play.
-    const createAccount = main.getByRole("link", { name: "Create account" });
-    await createAccount.focus();
+    // Before it plays, Tab goes from the links above straight to Play.
+    const signIn = main.getByRole("link", { name: "Sign in" });
+    await signIn.focus();
     await page.keyboard.press("Tab");
     await expect(play).toBeFocused();
 
@@ -183,7 +193,7 @@ test.describe("launch video", () => {
     await expect(video).toBeFocused();
 
     // Once it plays, its controls are in the tab order.
-    await createAccount.focus();
+    await signIn.focus();
     await page.keyboard.press("Tab");
     await expect(video).toBeFocused();
 
