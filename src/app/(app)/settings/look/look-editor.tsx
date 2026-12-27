@@ -408,9 +408,12 @@ export function LookEditor({
 
           <div className="flex flex-col gap-4 border-t border-border pt-6">
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" size="lg" pending={saving} disabled={busy} onClick={save}>
-                {saving ? t("saving") : t("save")}
-              </Button>
+              {/* Without the plan nothing can be saved, so no button says it can. */}
+              {included ? (
+                <Button type="button" size="lg" pending={saving} disabled={busy} onClick={save}>
+                  {saving ? t("saving") : t("save")}
+                </Button>
+              ) : null}
               {saved ? (
                 <HoldButton
                   variant="ghost"
@@ -453,7 +456,7 @@ export function LookEditor({
                 t("back.hint")
               ) : null}
             </p>
-            {planNeeded ? (
+            {planNeeded || !included ? (
               <div
                 ref={planNote}
                 tabIndex={-1}
@@ -471,7 +474,12 @@ export function LookEditor({
                     <h2 id="look-plan-title" className="font-pixel text-xl">
                       {t("plan.title", { pro: plans.pro, max: plans.max })}
                     </h2>
-                    <p className="text-sm">{t("plan.body", { pro: plans.pro, max: plans.max })}</p>
+                    <p className="text-sm">
+                      {t(planNeeded ? "plan.body" : "plan.tryOut", {
+                        pro: plans.pro,
+                        max: plans.max,
+                      })}
+                    </p>
                     <Link
                       href="/settings/plan"
                       className={buttonVariants({ variant: "outline", className: "self-start" })}

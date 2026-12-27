@@ -15,7 +15,8 @@ export function ListenShell({
   children: ReactNode;
 }) {
   return (
-    <Column className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-10">
+    // Names are written by people: one without a space must not widen the page.
+    <Column className="mx-auto flex w-full max-w-2xl min-w-0 flex-1 flex-col gap-8 px-6 py-10 wrap-anywhere">
       {children}
     </Column>
   );
@@ -111,12 +112,12 @@ export function ListenFooter({
 }) {
   const t = useTranslations("listen.notice");
   return (
-    <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground">
+    <footer className="mt-auto flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground pointer-coarse:gap-8">
       <p>
         {t(outNow ? "trackingOutNow" : "tracking")}{" "}
         <a
           href={`${basePath}/privacy`}
-          className="underline underline-offset-4 hover:text-foreground"
+          className="tap-room underline underline-offset-4 hover:text-foreground"
         >
           {t("privacyLink")}
         </a>
@@ -125,7 +126,7 @@ export function ListenFooter({
         <p>
           <a
             href={`${basePath}/opt-out`}
-            className="underline underline-offset-4 hover:text-foreground"
+            className="tap-room underline underline-offset-4 hover:text-foreground"
           >
             {t("optOut")}
           </a>

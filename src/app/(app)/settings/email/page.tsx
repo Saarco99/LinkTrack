@@ -49,7 +49,7 @@ export default async function EmailSettingsPage({ searchParams }: PageProps<"/se
         <p className="text-muted-foreground">{t("emailAccount.description")}</p>
         <Link
           href="/help/email"
-          className="self-start text-sm text-primary underline underline-offset-4"
+          className="tap-room self-start text-sm text-primary underline underline-offset-4"
         >
           {t("emailAccount.setupHelp")}
         </Link>
@@ -145,7 +145,7 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
         <GmailConnectCard defaultName={account?.fromName ?? user.name} />
         <Link
           href="/settings/email?setup=guided"
-          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="tap-room text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           {t("otherWays")}
         </Link>
@@ -172,7 +172,7 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
           ) : null}
           <Link
             href="/settings/email?setup=guided"
-            className="text-sm text-muted-foreground hover:text-foreground"
+            className="tap-room text-sm text-muted-foreground hover:text-foreground"
           >
             {t("backToGuided")}
           </Link>
@@ -196,7 +196,7 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
       {gmailOn ? (
         <Link
           href="/settings/email"
-          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="tap-room text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           {t("backToGmail")}
         </Link>
@@ -312,7 +312,7 @@ async function ConnectedEmail({
       {gmail ? <GmailDisconnectButton /> : null}
       <Link
         href={gmail ? "/settings/email?setup=guided" : "/settings/email?setup=edit"}
-        className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="tap-room self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         {gmail ? t("gmail.useAppPassword") : t("connected.change")}
       </Link>

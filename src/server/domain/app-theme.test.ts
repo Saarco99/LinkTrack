@@ -6,6 +6,7 @@ import {
   appearanceCss,
   appearanceInputSchema,
   appearanceVariables,
+  colorSchemeOf,
   contrastChecks,
   DEFAULT_APPEARANCE,
   lookOf,
@@ -131,11 +132,41 @@ describe("appearanceCss", () => {
         expect(body).toBeDefined();
         for (const declaration of body?.split(";") ?? []) {
           if (look.includes(declaration)) continue;
+          if (declaration === `color-scheme:${colorSchemeOf(theme)}`) continue;
           expect(declaration).toMatch(
             /^--[a-z0-9-]+:(oklch\([0-9. /%]+\)|initial|var\(--font-geist-sans\)|[a-z]+)$/,
           );
         }
       }
+    }
+  });
+});
+
+describe("the browser's own parts", () => {
+  it("are light in Daylight and dark in every other theme", () => {
+    for (const theme of APP_THEMES) {
+      const scheme = theme === "daylight" ? "light" : "dark";
+      expect(colorSchemeOf(theme), theme).toBe(scheme);
+      expect(appearanceCss({ theme, accent: null, pixelFont: true })).toContain(
+        `;color-scheme:${scheme};`,
+      );
+    }
+  });
+
+  it("are dark on recipient parts of a page (.studio-scope)", () => {
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    const block = /\.dark,\s*\.studio-scope\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(block).toContain("color-scheme: dark;");
+    expect(block).toContain("--text-glow: initial;");
+  });
+});
+
+describe("the glow of the green line", () => {
+  it("is left out in light themes, where it looks like a smudge", () => {
+    for (const theme of APP_THEMES) {
+      expect(appearanceVariables({ theme, accent: null, pixelFont: true })["--text-glow"]).toBe(
+        theme === "daylight" ? "none" : "initial",
+      );
     }
   });
 });

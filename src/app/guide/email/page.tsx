@@ -19,7 +19,7 @@ export default async function GuideEmailPage() {
       <div className="flex flex-col gap-4">
         <Link
           href="/guide"
-          className="self-start text-sm text-muted-foreground hover:text-foreground"
+          className="tap-room self-start text-sm text-muted-foreground hover:text-foreground"
         >
           ← {t("backToGuide")}
         </Link>

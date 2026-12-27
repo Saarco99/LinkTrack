@@ -84,6 +84,10 @@ export function UploadWidget({ userId }: { userId: string }) {
   );
 }
 
+/** The buttons stay small, the place to press is 44px high on a phone. */
+const FINGER_ROOM =
+  "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']";
+
 function UploadRow({ upload }: { upload: Upload }) {
   const t = useTranslations("uploads");
   const tAudio = useTranslations("tracks.audio");
@@ -104,7 +108,7 @@ function UploadRow({ upload }: { upload: Upload }) {
             <Link
               href={trackHref(upload.trackId)}
               dir="auto"
-              className="min-w-0 flex-1 truncate font-pixel text-xs hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="tap-room min-w-0 flex-1 truncate font-pixel text-xs hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               {track}
             </Link>
@@ -128,7 +132,7 @@ function UploadRow({ upload }: { upload: Upload }) {
           <Button
             variant="outline"
             size="xs"
-            className="max-md:h-8"
+            className={cn("max-md:h-8", FINGER_ROOM)}
             aria-label={t("cancelLabel", { track })}
             onClick={() => uploads.remove(id)}
           >
@@ -139,7 +143,7 @@ function UploadRow({ upload }: { upload: Upload }) {
           <Button
             variant="ghost"
             size="icon-xs"
-            className="max-md:size-8"
+            className={cn("max-md:size-8", FINGER_ROOM)}
             aria-label={t("closeLabel", { track })}
             title={t("close")}
             onClick={() => uploads.remove(id)}
@@ -160,7 +164,7 @@ function UploadRow({ upload }: { upload: Upload }) {
             <Button
               variant="outline"
               size="xs"
-              className="self-start max-md:h-8"
+              className={cn("self-start max-md:h-8", FINGER_ROOM)}
               aria-label={t("retryLabel", { track })}
               onClick={() => uploads.retry(id)}
             >

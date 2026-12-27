@@ -80,7 +80,7 @@ export function InboxCheckPanel({
   if (folded) {
     return (
       <details className="border border-border">
-        <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        <summary className="cursor-pointer px-3 py-2 text-sm pointer-coarse:py-3 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           {t("title")}: <span className={levelClass}>{t(`levels.${report.level}`)}</span>
         </summary>
         <div className="flex flex-col gap-3 p-3">

@@ -360,7 +360,7 @@ function StandaloneWaveformPlayer({
           <button
             type="button"
             onClick={() => seekTo(highlightSeconds * 1000, true)}
-            className="rounded-full border px-3 py-1 text-sm hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             {t("bestMoment", { time: highlightLabel })}
           </button>

@@ -27,7 +27,10 @@ export default async function CampaignLayout({
   return (
     <StepGuardProvider>
       <div className="flex flex-col gap-2">
-        <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/campaigns"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("campaigns.backToList")}
         </Link>
         <Suspense fallback={loading}>
@@ -78,19 +81,19 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
         <div className="flex gap-1">
           <dt>{t(campaign.releaseId === null ? "header.track" : "header.release")}</dt>
-          <dd className="text-foreground">
+          <dd className="min-w-0 text-foreground">
             {trackLabel(campaign.trackTitle, campaign.trackVersion)}
           </dd>
         </div>
         {campaign.accountFromEmail === null ? null : (
           <div className="flex gap-1">
             <dt>{t("header.from")}</dt>
-            <dd className="text-foreground">{campaign.accountFromEmail}</dd>
+            <dd className="min-w-0 text-foreground">{campaign.accountFromEmail}</dd>
           </div>
         )}
         <div className="flex gap-1">
           <dt>{t("header.links")}</dt>
-          <dd className="text-foreground">
+          <dd className="min-w-0 text-foreground">
             {t("header.linkTerms", {
               days: campaign.linkExpiryDays,
               download: !campaign.allowDownload
@@ -103,7 +106,7 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
         </div>
         <div className="flex gap-1">
           <dt>{t("header.plays")}</dt>
-          <dd className="text-foreground">
+          <dd className="min-w-0 text-foreground">
             {campaign.playLimit === null
               ? t("header.noPlayLimit")
               : t("header.playLimit", { count: campaign.playLimit })}

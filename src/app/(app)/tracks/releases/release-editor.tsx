@@ -186,7 +186,7 @@ export function ReleaseEditor({
                   {track.hasAudio ? null : (
                     <Link
                       href={`/tracks/${track.trackId}`}
-                      className="text-xs text-signal underline underline-offset-4"
+                      className="tap-room text-xs text-signal underline underline-offset-4"
                     >
                       {t("noAudio")}
                     </Link>

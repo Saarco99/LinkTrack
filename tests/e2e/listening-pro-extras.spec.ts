@@ -286,7 +286,7 @@ test("an artist on Pro adds a font, a picture and their own words; recipients se
   });
 });
 
-test("on Basic the words can be tried, saving says it is available on Pro, and a replayed request saves nothing", async ({
+test("on Basic the words can be tried, a note says that saving is available on Pro, and a replayed request saves nothing", async ({
   page,
   browser,
 }) => {
@@ -296,10 +296,10 @@ test("on Basic the words can be tried, saving says it is available on Pro, and a
   await page.getByLabel("The “no” button").fill("Pass");
   const preview = page.getByRole("group", { name: /Preview of your listening page/ });
   await expect(preview.getByRole("button", { name: "Pass" })).toBeVisible();
-  await page.getByRole("button", { name: "Save my look" }).click();
+  // No button that would only refuse: a note in its place says what saving needs.
+  await expect(page.getByRole("button", { name: "Save my look" })).toHaveCount(0);
   const note = page.getByRole("group", { name: "Available on Pro and Max" });
-  await expect(note).toBeFocused();
-  await expect(note).toContainText("Nothing was saved");
+  await expect(note).toContainText("What you change here is only a preview.");
   await expectNoSidewaysScroll(page);
   await shot(page, "editor-basic-phone");
   expect(await savedWords(workspaceId)).toEqual([]);

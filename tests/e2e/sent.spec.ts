@@ -41,6 +41,8 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   const ines = page.getByRole("article").filter({ hasText: "Ines Example" });
   await expect(ines.getByText("Opened the link")).toBeVisible();
   await expect(ines.getByText("Downloads")).toHaveCount(0);
+  // Never opened: no "0%", which would read as if they had listened.
+  await expect(ines.getByText("0%", { exact: true })).toHaveCount(0);
   await mara.getByRole("link", { name: "Mara Example" }).click();
   // What happened last is readable at once; every step is behind Activity,
   // which opens and closes from the keyboard.

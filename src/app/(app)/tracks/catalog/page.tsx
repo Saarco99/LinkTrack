@@ -34,7 +34,10 @@ export default async function CatalogPage() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/tracks" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/tracks"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("tracks.backToList")}
         </Link>
         <PageTitle tagline="catalog">{t("catalog.editor.title")}</PageTitle>

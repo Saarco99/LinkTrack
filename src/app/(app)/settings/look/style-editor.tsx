@@ -109,9 +109,9 @@ export function BackdropChoice({
                 checked={value === kind}
                 onChange={() => onChoose(kind)}
                 aria-describedby={`${id}-hint`}
-                className="mt-1 size-4 accent-primary-ink"
+                className="mt-1 size-4 shrink-0 accent-primary-ink"
               />
-              <label htmlFor={id} className="flex flex-col text-sm">
+              <label htmlFor={id} className="flex flex-col text-sm pointer-coarse:min-h-11">
                 <span className="font-medium">{t(`kinds.${kind}`)}</span>
                 <span id={`${id}-hint`} className="text-muted-foreground">
                   {t(`hints.${kind}`)}

@@ -15,7 +15,10 @@ export default async function PresetsPage({ searchParams }: PageProps<"/campaign
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/campaigns"
+          className="tap-room text-sm text-muted-foreground hover:text-foreground"
+        >
           ← {t("campaigns.backToList")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">

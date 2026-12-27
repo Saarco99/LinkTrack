@@ -329,9 +329,26 @@ html:has([data-step-bar]) {
 }
 /* A soft neon glow for short display text, never for body copy. */
 @utility neon-text {
-  text-shadow:
+  /* On a light page a glow is a smudge: light themes turn it off (domain/app-theme.ts). */
+  text-shadow: var(
+    --text-glow,
     0 0 6px color-mix(in oklch, currentColor 55%, transparent),
-    0 0 18px color-mix(in oklch, currentColor 30%, transparent);
+    0 0 18px color-mix(in oklch, currentColor 30%, transparent)
+  );
+}
+/*
+ * Room for a finger around a small link: 44px high on touch screens, while
+ * everything around it stays where it was. Not for links right above each
+ * other, whose room would overlap: give those a real height.
+ */
+@utility tap-room {
+  @media (pointer: coarse) {
+    --tap-room: max(0px, (2.75rem - 1lh) / 2);
+    padding-block: var(--tap-room);
+    margin-block: calc(-1 * var(--tap-room));
+    /* Above the plain text that follows, which would take a part of the room. */
+    position: relative;
+  }
 }
 @utility animate-cursor {
   animation: cursor-blink 1.1s steps(1, end) infinite;
@@ -363,6 +380,7 @@ html:has([data-step-bar]) {
 
 :root {
   @apply look-scope;
+  color-scheme: light;
   --pixel-edge: oklch(0 0 0 / 18%);
   --signal: oklch(0.55 0.22 305);
   --success: oklch(0.55 0.17 145);
@@ -426,6 +444,8 @@ html:has([data-step-bar]) {
  */
 .dark,
 .studio-scope {
+  /* So the browser draws its own parts dark too: calendars, tick boxes, menus, scroll bars. */
+  color-scheme: dark;
   /* Studio dark, retro: warm near-black surfaces, orange plus a neon purple second colour. */
   --signal: oklch(0.66 0.29 302);
   /* Neon green for good news: done, sent, listened. */
@@ -492,6 +512,7 @@ html:has([data-step-bar]) {
   --logo-middle: initial;
   --logo-edge: initial;
   --logo-ink: initial;
+  --text-glow: initial;
   --button-drop: initial;
   --pixel-icon: initial;
   --line-icon: initial;
@@ -505,6 +526,26 @@ html:has([data-step-bar]) {
   }
   body {
     @apply bg-background text-foreground dot-grid;
+    /* A long name or address breaks inside its card instead of widening the page. */
+    overflow-wrap: break-word;
+  }
+  /*
+   * Text in a row that wraps is as wide as its longest word, so a long address
+   * would still stick out: nothing in such a row gets wider than the row.
+   */
+  :where(.flex-wrap > *) {
+    max-width: 100%;
+  }
+  /* Browsers keep a fieldset as wide as its longest word. */
+  :where(fieldset) {
+    min-inline-size: 0;
+  }
+  /*
+   * An embedded player that names no scheme would get a white background from
+   * the browser if this one passed its dark scheme on.
+   */
+  iframe {
+    color-scheme: normal;
   }
   html {
     @apply font-sans;
@@ -529,6 +570,10 @@ html:has([data-step-bar]) {
  * browsers leave backgrounds out by default, and light text would vanish.
  */
 @media print {
+  :root:has(.report-print) {
+    /* A theme's own scheme (/theme.css) would win otherwise, and print a dark page. */
+    color-scheme: light !important;
+  }
   .report-print {
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -554,5 +599,12 @@ html:has([data-step-bar]) {
   input:is([type="checkbox"], [type="radio"]):not(.sr-only) {
     width: 1.375rem;
     height: 1.375rem;
+  }
+  /* The words beside it count too: together they are 44px high. */
+  label:has(> input:is([type="checkbox"], [type="radio"]):not(.sr-only)) {
+    min-height: 2.75rem;
+  }
+  .items-center > input:is([type="checkbox"], [type="radio"]):not(.sr-only) ~ label {
+    padding-block: max(0px, (2.75rem - 1lh) / 2);
   }
 }

@@ -304,7 +304,7 @@ export function CatalogEditor({
             ) : null}
             <Link
               href="/tracks/catalog/results"
-              className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="tap-room text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
               {t("results")}
             </Link>

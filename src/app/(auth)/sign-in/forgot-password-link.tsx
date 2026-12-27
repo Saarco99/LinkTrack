@@ -14,7 +14,7 @@ export async function ForgotPasswordLink() {
   return (
     <Link
       href="/forgot-password"
-      className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      className="tap-room self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
     >
       {t("forgotPassword")}
     </Link>

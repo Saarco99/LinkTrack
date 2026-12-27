@@ -63,7 +63,7 @@ export function ReportLinkForm({
             }))}
           />
         </div>
-        <Button type="submit" pending={pending} className="self-start">
+        <Button type="submit" variant="secondary" pending={pending} className="self-start">
           {pending ? t("creating") : t("create")}
         </Button>
       </form>
@@ -83,6 +83,7 @@ export function ReportLinkForm({
           <div className="flex flex-wrap items-center gap-3">
             <Button
               type="button"
+              variant="secondary"
               onClick={async () => {
                 setCopy({ url: state.url, worked: await writeClipboard(state.url) });
               }}
@@ -93,7 +94,7 @@ export function ReportLinkForm({
               href={state.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm underline underline-offset-4"
+              className="tap-room text-sm underline underline-offset-4"
             >
               {t("open")}
             </a>
