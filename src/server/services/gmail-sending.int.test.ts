@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createWorkspace } from "@tests/integration/fixtures";
+import { createPlayableTrack, createWorkspace } from "@tests/integration/fixtures";
 import {
   FAKE_GOOGLE_CLIENT_ID,
   FAKE_GOOGLE_CLIENT_SECRET,
@@ -10,7 +10,7 @@ import {
 } from "@tests/support/fake-google";
 import { googleEndpoints, type GoogleClient } from "@/server/channels/gmail-api";
 import { db } from "@/server/db/client";
-import { channelAccount, message, track, user, workspaceMember } from "@/server/db/schema";
+import { channelAccount, message, user, workspaceMember } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
 import {
@@ -59,11 +59,7 @@ async function setup(options: { dailyCap?: number; people?: number } = {}) {
     signature: undefined,
     links: {},
   });
-  const [trackRow] = await db()
-    .insert(track)
-    .values({ workspaceId, title: "Night Drive" })
-    .returning({ id: track.id });
-  if (!trackRow) throw new Error("no track");
+  const trackId = await createPlayableTrack(workspaceId);
 
   const who = { workspaceId, userId: owner.id };
   const start = beginGmailConnect(client, {
@@ -92,7 +88,7 @@ async function setup(options: { dailyCap?: number; people?: number } = {}) {
     workspaceId,
     {
       name: "Night Drive promo",
-      trackId: trackRow.id,
+      trackId: trackId,
       channelAccountId: account.id,
       linkExpiryDays: 30,
       allowDownload: false,
@@ -165,7 +161,7 @@ describe("sending through a connected Gmail", () => {
     expect(raw).toContain("From: Nova Lights <nova@example.com>");
     expect(raw).toContain("Subject: New track for Mara: Night Drive");
     expect(raw).toContain(`Message-ID: <${recipient?.messageId}@example.com>`);
-    expect(raw).toMatch(new RegExp(`${APP_URL}/l/[A-Za-z0-9_-]{22}/opt-out`));
+    expect(raw).toMatch(/https:\/\/linktrack\.example\.com\/l\/[A-Za-z0-9_-]{22}\/opt-out/);
     expect(raw).toContain("Content-Type: text/plain");
 
     const row = await messageRow(recipient?.messageId ?? "");

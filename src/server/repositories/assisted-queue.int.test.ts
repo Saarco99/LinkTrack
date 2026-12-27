@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   createChannelAccount,
   createPlayableTrack,
+  createTrack,
   createWorkspace,
 } from "@tests/integration/fixtures";
 import {
@@ -105,17 +106,15 @@ async function setup(
     signature: undefined,
     links: {},
   });
-  const [trackRow] = await db()
-    .insert(track)
-    .values({ workspaceId, title: "Night Drive" })
-    .returning({ id: track.id });
-  if (!trackRow) throw new Error("no track");
+  const trackId = options.soundcloudLink
+    ? await createTrack(workspaceId)
+    : await createPlayableTrack(workspaceId);
   if (options.soundcloudLink) {
     await db()
       .insert(trackAsset)
       .values({
         workspaceId,
-        trackId: trackRow.id,
+        trackId: trackId,
         kind: "soundcloud_secret",
         purpose: "stream",
         urlEncrypted: encrypt("asset-url", "https://soundcloud.com/nova-lights/night-drive/s-Ab12"),
@@ -131,7 +130,7 @@ async function setup(
     workspaceId,
     {
       name: "Night Drive promo",
-      trackId: trackRow.id,
+      trackId: trackId,
       channelAccountId: accountId,
       linkExpiryDays: 30,
       allowDownload: false,

@@ -105,7 +105,7 @@ describe("releases", () => {
     const { workspaceId, trackIds } = await workspaceWithTracks("One", "Two");
     const releaseId = await releaseFixture(workspaceId, trackIds, "Tides");
     expect(await listReleaseChoices(workspaceId)).toEqual([
-      { id: releaseId, title: "Tides", tracks: 2 },
+      { id: releaseId, title: "Tides", tracks: 2, ready: false },
     ]);
     await setReleaseArchived(workspaceId, releaseId, true);
     expect(await listReleaseChoices(workspaceId)).toEqual([]);

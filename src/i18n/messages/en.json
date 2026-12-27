@@ -915,7 +915,9 @@
         "title": "SoundCloud, Trackstack, Instagram and WhatsApp, the honest way",
         "points": [
           "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, so LinkTrack never uses bots or tricks.",
-          "Instead, a send-by-hand list gets each message ready with its private link: copy, open their profile, paste, mark as sent."
+          "Instead, a send-by-hand list gets each message ready with its private link: copy, open the chat or profile, paste and send.",
+          "One press then marks it as sent, copies the next person’s message and opens it.",
+          "You can send this way without connecting an email account."
         ]
       },
       "artists": {
@@ -927,7 +929,8 @@
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
           "Upload WAV, MP3, FLAC or AIFF files. Listeners hear a 320 kbps MP3 copy of the large ones, and downloads keep the full quality.",
           "Import contacts from a CSV file, group them in lists and merge duplicates.",
-          "Warm contacts: people who listen to the end show up first next time.",
+          "Each contact’s page starts with your history: when you last wrote, and how many promos they got, opened and heard to the end.",
+          "Warm contacts: a badge for people who usually listen far in, and a “Warmest first” order in Contacts.",
           "Presets for one-click sends to the people you send to most.",
           "Works on your phone."
         ]
@@ -1254,6 +1257,7 @@
       "todo": "to do",
       "steps": {
         "track": "Upload a track",
+        "audio": "Add the audio to your track",
         "email": "Connect your sending email (not needed to send by hand)",
         "contacts": "Add a person to send to",
         "write": "Write your message",
@@ -1262,6 +1266,7 @@
       "actions": {
         "email": "Connect email",
         "track": "Add track",
+        "audio": "Add audio",
         "contacts": "Add a person",
         "write": "Write message",
         "send": "Review and send"
@@ -2668,6 +2673,13 @@
   },
   "campaigns": {
     "title": "Campaigns",
+    "nothingToPlay": {
+      "track": "This track has nothing to play yet",
+      "release": "{count, plural, one {A track on this release has} other {# tracks on this release have}} nothing to play yet",
+      "why": "Add the audio first. Until then nothing can be approved, so nobody gets an empty page.",
+      "add": "Add audio",
+      "addTo": "Add audio to {track}"
+    },
     "new": "New campaign",
     "backToList": "All campaigns",
     "empty": "No campaigns yet. Create one to send a track to hand-picked contacts.",
@@ -2705,7 +2717,8 @@
       "addTrack": "Add a track",
       "addAccount": "Connect email",
       "noAccount": "Your email is not connected yet. You can already send this campaign by hand, on SoundCloud, Trackstack, Instagram and WhatsApp. Connect your email whenever you want LinkTrack to send emails too.",
-      "trackWithoutStream": "{track} (no streaming link yet)",
+      "trackWithoutAudio": "{track} (no audio yet)",
+      "nothingToPlay": "This has nothing to play yet. Add the audio before you send it.",
       "name": "Campaign name",
       "nameHint": "Only you see this name.",
       "track": "Track",
@@ -2852,6 +2865,7 @@
       "noListenLink": "This message has no listening link. People will have no way to listen to the track.",
       "untrackedLink": "Plays from this link can't be tracked. Remove it and add the SoundCloud link from the buttons instead.",
       "check": {
+        "audio": "the audio",
         "complete": "Has a name, a track and a listening link",
         "missing": "Still missing: {parts}",
         "name": "a name",
@@ -4809,6 +4823,7 @@
     "unarchive": "Restore release",
     "archivedNotice": "This release is archived. It cannot be used in new campaigns. Links you already sent keep working.",
     "created": "Your release is saved. You can send it now.",
+    "createdWithoutAudio": "Your release is saved. Before you send it, add the audio of {tracks}: {count, plural, one {it has} other {they have}} nothing to play yet.",
     "send": {
       "heading": "Send this release",
       "start": "Start a campaign",

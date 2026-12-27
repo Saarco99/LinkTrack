@@ -1,5 +1,18 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -11,6 +24,7 @@ import {
   trackAsset,
   trackAudio,
 } from "@/server/db/schema";
+import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import type { ReleaseInput } from "@/server/domain/releases";
 import type { Executor } from "./listen-links";
 
@@ -31,6 +45,8 @@ export interface ReleaseTrackView {
   isArchived: boolean;
   /** A file or a stream link, so the listening page has something to play. */
   hasAudio: boolean;
+  /** See `trackIsReady`. */
+  ready: boolean;
 }
 
 export interface ReleaseDetails {
@@ -51,17 +67,36 @@ const trackOfRelease = and(
 export const trackColumn = (name: string) =>
   sql`${sql.identifier("track")}.${sql.identifier(name)}`;
 
-export const trackHasAudio = sql<boolean>`(
-  exists (
-    select 1 from ${trackAudio}
-    where ${trackAudio.workspaceId} = ${trackColumn("workspace_id")}
-      and ${trackAudio.trackId} = ${trackColumn("id")}
-  ) or exists (
-    select 1 from ${trackAsset}
-    where ${trackAsset.workspaceId} = ${trackColumn("workspace_id")}
-      and ${trackAsset.trackId} = ${trackColumn("id")}
-      and ${trackAsset.purpose} = 'stream' and ${trackAsset.isPrimary}
-  )
+const hasUpload = (which: SQL = sql`true`) => sql`exists (
+  select 1 from ${trackAudio}
+  where ${trackAudio.workspaceId} = ${trackColumn("workspace_id")}
+    and ${trackAudio.trackId} = ${trackColumn("id")}
+    and ${which}
+)`;
+
+const hasStreamLink = sql`exists (
+  select 1 from ${trackAsset}
+  where ${trackAsset.workspaceId} = ${trackColumn("workspace_id")}
+    and ${trackAsset.trackId} = ${trackColumn("id")}
+    and ${trackAsset.purpose} = 'stream' and ${trackAsset.isPrimary}
+)`;
+
+export const trackHasAudio = sql<boolean>`(${hasUpload()} or ${hasStreamLink})`;
+
+// Nobody is sent an AIFF itself (domain/stream-copy.ts), so one whose copy
+// could not be made never plays. While the copy is being made it counts.
+const canBeHeard = sql`(
+  ${trackAudio.contentType} <> ${AUDIO_CONTENT_TYPES.aiff}
+  or ${trackAudio.streamKey} is not null
+  or ${trackAudio.streamFailedAt} is null
+)`;
+
+/**
+ * Whether people a campaign sends the track to get something from it: it
+ * plays, or it is out and its page leads to where it can be heard.
+ */
+export const trackIsReady = sql<boolean>`(
+  ${trackColumn("released_at")} is not null or ${hasUpload(canBeHeard)} or ${hasStreamLink}
 )`;
 
 const trackColumns = {
@@ -72,6 +107,7 @@ const trackColumns = {
   durationSeconds: track.durationSeconds,
   isArchived: sql<boolean>`${track.archivedAt} is not null`,
   hasAudio: trackHasAudio,
+  ready: trackIsReady,
 };
 
 export async function listReleases(
@@ -288,12 +324,22 @@ export interface ReleaseChoice {
   id: string;
   title: string;
   tracks: number;
+  /** Every track on it is ready to be sent. */
+  ready: boolean;
 }
 
 /** Releases a new campaign can send. */
 export async function listReleaseChoices(workspaceId: string): Promise<ReleaseChoice[]> {
-  const rows = await listReleases(workspaceId, { archived: false });
+  const [rows, silent] = await Promise.all([
+    listReleases(workspaceId, { archived: false }),
+    db()
+      .selectDistinct({ releaseId: releaseTrack.releaseId })
+      .from(releaseTrack)
+      .innerJoin(track, trackOfRelease)
+      .where(and(eq(releaseTrack.workspaceId, workspaceId), not(trackIsReady))),
+  ]);
+  const notReady = new Set(silent.map(({ releaseId }) => releaseId));
   return rows
-    .map(({ id, title, tracks }) => ({ id, title, tracks }))
+    .map(({ id, title, tracks }) => ({ id, title, tracks, ready: !notReady.has(id) }))
     .sort((a, b) => a.title.localeCompare(b.title));
 }

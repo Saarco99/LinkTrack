@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { giveTracksAudio } from "./support/campaign-message";
 
 test.skip(
   !canReachDatabase,
@@ -29,13 +30,14 @@ async function seedLibrary(workspaceId: string): Promise<Library> {
   try {
     await pool.query(
       `insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')
-       on conflict do nothing`,
+       on conflict (workspace_id) do update set display_name = excluded.display_name`,
       [workspaceId],
     );
     await pool.query(
       `insert into track (workspace_id, title, version, bpm) values ($1, $2, 'Extended Mix', 124)`,
       [workspaceId, trackTitle],
     );
+    await giveTracksAudio(workspaceId);
     await pool.query(
       `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host,
          smtp_port, smtp_security, smtp_username, credentials_encrypted)
@@ -71,7 +73,7 @@ async function createCampaign(page: Page, { suffix, trackTitle }: Library) {
   await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
   await page
     .getByLabel("Track", { exact: true })
-    .selectOption({ label: `${trackTitle} (Extended Mix) (no streaming link yet)` });
+    .selectOption({ label: `${trackTitle} (Extended Mix)` });
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
   await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
   await page.getByRole("button", { name: "Next: pick people" }).click();
