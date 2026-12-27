@@ -6,6 +6,7 @@ import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { MAX_RELEASE_LINKS, RELEASE_LABEL_MAX, storeNameOf } from "@/server/domain/release-day";
 
@@ -25,13 +26,14 @@ export function ReleaseDayForm({
   const t = useTranslations("tracks.releaseDay.form");
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFormState);
+  const form = useFirstError(state);
   const value = (name: string) =>
     state.status === "error" ? (state.values[name] ?? "") : (initial[name] ?? "");
   const error = (name: string) =>
     state.status === "error" ? errorText(state.fieldErrors[name]) : undefined;
 
   return (
-    <form action={formAction} className="flex flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
       <FormError message={state.status === "error" ? (errorText(state.formError) ?? null) : null} />
       <FormField
         id="releaseDate"

@@ -7,6 +7,7 @@ import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
 import type messages from "@/i18n/messages/en.json";
 import type { FormValues } from "@/lib/form";
 import { useListenVisit } from "./listen-visit";
@@ -107,6 +108,7 @@ export function FeedbackForm({
   const word = usePageWord();
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFeedbackState);
+  const form = useFirstError(state);
 
   const values = state.status === "idle" ? (initial ?? {}) : state.values;
   const fieldErrors = state.status === "error" ? state.fieldErrors : {};
@@ -125,7 +127,7 @@ export function FeedbackForm({
   const hasFeedback = initial !== null || state.status === "saved";
 
   return (
-    <form action={formAction} className="flex flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
       <input type="hidden" name="sid" value={visit} />
       <fieldset disabled={disabled || pending} className="flex flex-col gap-6">
         <ChoiceGroup

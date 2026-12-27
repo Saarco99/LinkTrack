@@ -6,6 +6,7 @@ import { startTransition, useActionState, useEffect, useState, type ReactNode } 
 import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { cn } from "@/lib/utils";
 import { contactLimits } from "@/server/domain/contacts/contact-options";
 import { NEW_LIST } from "@/server/domain/contacts/lists";
@@ -33,6 +34,7 @@ export function AddToListForm({
   const errorText = useListErrorText();
   const [state, formAction, pending] = useActionState(addContactsToListAction, idleAddToListState);
   const { ref, picked, allPicked, recount, setAll, tickAll, resetCount } = useSelection(people);
+  useFirstError(state, ref);
   const failed = state.status === "error" ? state : null;
   const [choice, setChoice] = useState("");
 

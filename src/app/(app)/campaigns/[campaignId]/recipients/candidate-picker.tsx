@@ -1,14 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import {
-  startTransition,
-  useActionState,
-  useCallback,
-  useId,
-  useState,
-  type ReactNode,
-} from "react";
+import { startTransition, useActionState, useId, useState, type ReactNode } from "react";
 import { ListPager } from "@/components/list-pager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -151,20 +144,18 @@ export function CandidatePicker({
     );
 
   // Another step in the step bar adds what is picked first, like the button.
-  const guard = useCallback(
-    (to: OpenStep): LeaveAnswer => {
-      if (chosen === 0) return "go";
-      const picks = new FormData();
-      for (const [contactId, channels] of selected) {
-        for (const channel of channels) picks.append("recipient", `${contactId}:${channel}`);
-      }
-      picks.set("then", to);
-      startTransition(() => formAction(picks));
-      return "saving";
-    },
-    [chosen, formAction, selected],
-  );
-  useStepGuard(guard);
+  const guard = (to: OpenStep): LeaveAnswer => {
+    if (chosen === 0) return "go";
+    const picks = new FormData();
+    for (const [contactId, channels] of selected) {
+      for (const channel of channels) picks.append("recipient", `${contactId}:${channel}`);
+    }
+    picks.set("then", to);
+    startTransition(() => formAction(picks));
+    return "saving";
+  };
+  const discard = () => setSelected(new Map());
+  useStepGuard({ guard, unsaved: chosen > 0 && !pending, discard });
 
   return (
     <div className="flex flex-col gap-8">

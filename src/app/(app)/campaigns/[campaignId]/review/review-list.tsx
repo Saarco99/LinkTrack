@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useUnsavedEdits } from "./unsaved-edits";
 
 export interface ReviewRow {
   id: string;
@@ -35,10 +36,16 @@ export function ReviewList({ rows }: { rows: readonly ReviewRow[] }) {
   );
   const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [onlyAttention, setOnlyAttention] = useState(false);
+  const { ids: edited } = useUnsavedEdits();
+  /** Edited when the filter was put on: they stay after a save, so nothing jumps away. */
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const isOpen = (id: string) => choices.get(id) ?? id === hash;
   const attention = rows.filter((row) => row.attention).length;
   const filtered = onlyAttention && attention > 0;
-  const shown = filtered ? rows.filter((row) => row.attention) : rows;
+  // A row that leaves the page loses what was typed in it, so edited ones stay.
+  const shown = filtered
+    ? rows.filter((row) => row.attention || edited.has(row.id) || kept.has(row.id))
+    : rows;
   const allOpen = shown.length > 0 && shown.every((row) => isOpen(row.id));
 
   // Approving or saving removes the button that was pressed. The focus then
@@ -77,7 +84,10 @@ export function ReviewList({ rows }: { rows: readonly ReviewRow[] }) {
               variant="outline"
               aria-pressed={filtered}
               className={filtered ? "border-signal" : undefined}
-              onClick={() => setOnlyAttention(!filtered)}
+              onClick={() => {
+                setKept(edited);
+                setOnlyAttention(!filtered);
+              }}
             >
               <TriangleAlert aria-hidden className="text-signal" />
               {t("attention", { count: attention })}

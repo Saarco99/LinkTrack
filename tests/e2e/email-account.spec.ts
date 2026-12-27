@@ -33,7 +33,7 @@ test("an artist connects an email account and sends a test email", async ({ page
   await expect(
     page.getByText(/Outlook and Hotmail addresses can't be connected yet/),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect email" })).toBeDisabled();
+  await expect(page.getByText("Pick who your email is with first.")).toBeVisible();
   await address.fill("nova@gmail.com");
   await expect(page.getByRole("radio", { name: "Gmail" })).toBeChecked();
   await expect(page.getByRole("link", { name: "Open Google's app password page" })).toHaveAttribute(

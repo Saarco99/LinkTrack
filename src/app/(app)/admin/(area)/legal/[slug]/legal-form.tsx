@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormAction } from "@/lib/form";
 import { LEGAL_BODY_MAX } from "@/server/domain/legal-pages";
 import type { LegalFormState } from "../actions";
@@ -29,11 +30,12 @@ export function LegalForm({
     action,
     idleFormState,
   );
+  const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const code = failed?.fieldErrors.body ?? failed?.formError ?? null;
   const message = code ? t(isKnown(code) ? `errors.${code}` : "errors.unknown") : null;
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form ref={form} action={formAction} className="flex flex-col gap-4" noValidate>
       <TextareaField
         id="body"
         label={t("text")}
