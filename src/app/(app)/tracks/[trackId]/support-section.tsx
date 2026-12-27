@@ -35,6 +35,7 @@ export async function SupportSection({
   editId,
   fromContactId,
   saved,
+  answered,
   today,
 }: {
   workspaceId: string;
@@ -42,6 +43,8 @@ export async function SupportSection({
   editId: string | null;
   fromContactId: string | null;
   saved: boolean;
+  /** The page answers a form, whose errors must not be folded away. */
+  answered: boolean;
   /** The artist's "today" as YYYY-MM-DD, the default date of a new entry. */
   today: string;
 }) {
@@ -93,7 +96,7 @@ export async function SupportSection({
             ? t("noteWaiting", { count: suggestions.length })
             : t("note", { count: entries.length })
         }
-        defaultOpen={saved || editing !== null || fromContactId !== null}
+        defaultOpen={answered || saved || editing !== null || fromContactId !== null}
       >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t("description")}</p>
@@ -204,10 +207,13 @@ export async function ReportLinksSection({
   workspaceId,
   trackId,
   now,
+  answered,
 }: {
   workspaceId: string;
   trackId: string;
   now: Date;
+  /** The page answers a form: a new link shows only this once, so not folded away. */
+  answered: boolean;
 }) {
   const [t, format, links] = await Promise.all([
     getTranslations("tracks.reports"),
@@ -225,6 +231,7 @@ export async function ReportLinksSection({
           </h2>
         }
         note={t("note", { count: links.length })}
+        defaultOpen={answered}
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">

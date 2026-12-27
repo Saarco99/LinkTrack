@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedCampaignReport, seedReportFeedback } from "./support/campaign-report";
-import { openDisclosure } from "./support/disclosure";
+import { disclosure, openDisclosure } from "./support/disclosure";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -122,4 +122,30 @@ test("a play is logged from feedback, edited, deleted, and shown on a shared rep
   expect(violations).toEqual([]);
   expect(foreign).toEqual([]);
   await visitor.close();
+});
+
+test("before the page's scripts load, a folded form still shows its answer", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { trackId } = await seedCampaignReport(workspaceId);
+  // A slow phone: the browser sends the form by itself and draws the page anew.
+  await page.route(/\/_next\/static\/.+\.js(?:\?|$)/, (route) => route.abort());
+  const path = `/tracks/${trackId}`;
+
+  await page.goto(path);
+  await expect(disclosure(page, "Share a report")).not.toHaveAttribute("open");
+  await openDisclosure(page, "Share a report");
+  await page.getByRole("button", { name: "Make a link" }).click();
+  // Shown only this once.
+  await expect(page.getByLabel("Your new report link")).toBeVisible();
+
+  await page.goto(path);
+  await openDisclosure(page, "Where it was played");
+  await page.getByRole("button", { name: "Add to the list" }).click();
+  await expect(page.getByText("Pick a contact or type a name.")).toBeVisible();
+
+  await page.goto(path);
+  const details = await openDisclosure(page, "Details");
+  await details.getByLabel("Title", { exact: true }).fill("");
+  await details.getByRole("button", { name: "Save changes" }).click();
+  await expect(details.getByText("This field is required.")).toBeVisible();
 });

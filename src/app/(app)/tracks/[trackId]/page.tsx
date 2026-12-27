@@ -3,6 +3,7 @@ import { Disclosure } from "@/components/disclosure";
 import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { io } from "next/cache";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -12,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { TrackSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { answersPlainPost } from "@/lib/plain-post";
 import { requireMember } from "@/server/auth/session";
 import { playbackOf } from "@/server/domain/stream-copy";
 import { isAiffLink } from "@/server/domain/track-assets";
@@ -97,6 +99,7 @@ async function TrackDetail({
   // "Today" for a new support entry and whether report links have expired.
   await io();
   const now = new Date();
+  const answered = answersPlainPost(await headers());
 
   return (
     <>
@@ -274,10 +277,16 @@ async function TrackDetail({
         editId={queryId(query.editSupport)}
         fromContactId={queryId(query.supportFrom)}
         saved={query.support === "saved"}
+        answered={answered}
         today={now.toISOString().slice(0, 10)}
       />
 
-      <ReportLinksSection workspaceId={membership.workspaceId} trackId={track.id} now={now} />
+      <ReportLinksSection
+        workspaceId={membership.workspaceId}
+        trackId={track.id}
+        now={now}
+        answered={answered}
+      />
 
       <section aria-labelledby="details-heading">
         <Disclosure
@@ -287,6 +296,7 @@ async function TrackDetail({
             </h2>
           }
           note={t("form.detailsNote")}
+          defaultOpen={answered}
         >
           <TrackForm
             action={updateTrackAction.bind(null, track.id)}
