@@ -487,6 +487,23 @@ test("a hundred messages stay readable, and a row opens the whole message", asyn
   await expect(page.getByTestId("message-preview").first()).toBeHidden();
 });
 
+test("showing only what needs a look keeps a message with unsaved edits", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedHundred(workspaceId);
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const fifth = await openMessage(page, "Person 005");
+  await fifth.getByText("Edit this message").click();
+  const text = fifth.getByRole("textbox", { name: "Message" });
+  await text.fill("Only for you:\n{{listen_link}}");
+  const filter = page.getByRole("button", { name: "2 need a look" });
+  await filter.click();
+  await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(text).toContainText("Only for you:");
+  await filter.click();
+  await expect(page.getByRole("article")).toHaveCount(100);
+  await expect(text).toContainText("Only for you:");
+});
+
 test("a link to one message opens its row", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const campaignId = await seedHundred(workspaceId);
