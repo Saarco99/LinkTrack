@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
+import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import { contactRoles } from "@/server/domain/contacts/contact-options";
 import {
@@ -47,15 +48,16 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="contacts">{t("contacts.title")}</PageTitle>
-        <div className="flex flex-wrap gap-2">
+        {/* Where the three don't fit in one row, the main button sits beside the title, not alone under the others. */}
+        <Link href="/contacts/new" className={cn(buttonVariants(), "lg:order-last")}>
+          {t("contacts.new")}
+        </Link>
+        <div className="flex flex-wrap gap-2 max-lg:basis-full lg:ms-auto">
           <Link href="/contacts/lists" className={buttonVariants({ variant: "outline" })}>
             {t("contacts.listsButton")}
           </Link>
           <Link href="/contacts/import" className={buttonVariants({ variant: "outline" })}>
             {t("contacts.importCsv")}
-          </Link>
-          <Link href="/contacts/new" className={buttonVariants()}>
-            {t("contacts.new")}
           </Link>
         </div>
       </div>
@@ -112,6 +114,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
     return `/contacts?${search}`;
   };
   const exportSearch = contactListSearch(params).toString();
+  const clearHref = showArchived ? "/contacts?archived=1" : "/contacts";
 
   return (
     <section
@@ -150,13 +153,22 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           warmOnly={warmOnly}
           warmestFirst={warmestFirst}
           showArchived={showArchived}
+          clearHref={clearHref}
           activeCount={applied.length + (warmestFirst ? 1 : 0)}
         />
       )}
       {contacts.length === 0 ? (
         <EmptyState
           action={
-            filtered || showArchived ? undefined : (
+            filtered ? (
+              // The filters are folded away on a phone, and their own link with them.
+              <Link
+                href={clearHref}
+                className={cn(buttonVariants({ variant: "outline" }), "sm:hidden")}
+              >
+                {t("filters.clear")}
+              </Link>
+            ) : showArchived ? undefined : (
               <div className="flex flex-wrap justify-center gap-2">
                 <Link href="/contacts/new" className={buttonVariants()}>
                   {t("emptyAdd")}
@@ -192,7 +204,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
       ) : null}
       <Link
         href={showArchived ? "/contacts" : "/contacts?archived=1"}
-        className="self-start text-sm text-muted-foreground hover:text-foreground"
+        className="tap-room self-start text-sm text-muted-foreground hover:text-foreground"
       >
         {showArchived ? t("showActive") : t("showArchived")}
       </Link>
@@ -256,6 +268,7 @@ async function Filters({
   warmOnly,
   warmestFirst,
   showArchived,
+  clearHref,
   activeCount,
 }: {
   query: string;
@@ -267,6 +280,8 @@ async function Filters({
   warmOnly: boolean;
   warmestFirst: boolean;
   showArchived: boolean;
+  /** The same list without filters. */
+  clearHref: string;
   /** Filters and a changed order, for the phone's Filter button and Clear filters. */
   activeCount: number;
 }) {
@@ -350,8 +365,8 @@ async function Filters({
           </Button>
           {activeCount > 0 ? (
             <Link
-              href={showArchived ? "/contacts?archived=1" : "/contacts"}
-              className="text-sm text-muted-foreground hover:text-foreground"
+              href={clearHref}
+              className="tap-room text-sm text-muted-foreground hover:text-foreground"
             >
               {t("filters.clear")}
             </Link>
@@ -402,7 +417,10 @@ async function ContactName({
       ) : null}
       <ContactAvatar url={contact.soundcloudAvatarUrl} />
       <div className="min-w-0 break-words">
-        <Link href={`/contacts/${contact.id}`} className="font-medium hover:underline">
+        <Link
+          href={`/contacts/${contact.id}`}
+          className="tap-room inline-block max-w-full font-medium hover:underline"
+        >
           {contact.name}
         </Link>
         {contact.alias ? <span className="text-muted-foreground"> · {contact.alias}</span> : null}

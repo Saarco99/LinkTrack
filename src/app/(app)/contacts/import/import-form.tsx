@@ -258,13 +258,13 @@ function RowTable({
           <caption className="px-4 py-2 text-start font-medium">{caption}</caption>
           <thead className="bg-muted/40 text-muted-foreground">
             <tr>
-              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+              <th scope="col" className="px-2 py-2 text-start font-pixel font-normal sm:px-4">
                 {t("row")}
               </th>
-              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+              <th scope="col" className="px-2 py-2 text-start font-pixel font-normal sm:px-4">
                 {t("contact")}
               </th>
-              <th scope="col" className="px-4 py-2 text-start font-pixel font-normal">
+              <th scope="col" className="px-2 py-2 text-start font-pixel font-normal sm:px-4">
                 {detailHeader}
               </th>
             </tr>
@@ -272,9 +272,10 @@ function RowTable({
           <tbody>
             {rows.map((row) => (
               <tr key={row.row} className="border-t border-border align-top">
-                <td className="px-4 py-2 tabular-nums">{row.row}</td>
-                <td className="px-4 py-2">{row.name}</td>
-                <td className="px-4 py-2 break-all">{row.detail}</td>
+                <td className="px-2 py-2 tabular-nums sm:px-4">{row.row}</td>
+                {/* Room for a normal word, so only a longer value, such as an address, breaks. */}
+                <td className="min-w-28 px-2 py-2 wrap-anywhere sm:px-4">{row.name}</td>
+                <td className="min-w-36 px-2 py-2 wrap-anywhere sm:px-4">{row.detail}</td>
               </tr>
             ))}
           </tbody>

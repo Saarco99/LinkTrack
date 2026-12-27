@@ -112,7 +112,7 @@ export function CatalogBox({
       </form>
       <Link
         href="/tracks/catalog"
-        className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="tap-room self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         {t("edit")}
       </Link>
