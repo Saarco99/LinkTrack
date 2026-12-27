@@ -5,7 +5,6 @@ import { useFormatter, useTranslations } from "next-intl";
 import {
   startTransition,
   useActionState,
-  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -135,40 +134,46 @@ export function ComposeForm({
     });
   }
 
+  /** Text that was put back counts as typed here from now on, so it is forgotten once saved. */
+  const markSent = () => {
+    setSent(values);
+    setTyped({ text: values, putBack });
+  };
   // Another step in the step bar saves the text first, like the button.
-  const guard = useCallback(
-    (to: OpenStep): LeaveAnswer => {
-      if (!changed) return "go";
-      if (!valid) return "ask";
-      const data = new FormData();
-      data.set("subject", values.subject);
-      data.set("body", values.body);
-      data.set("then", to);
-      setSent(values);
-      startTransition(() => formAction(data));
-      return "saving";
-    },
-    [changed, formAction, valid, values],
-  );
-  const discard = useCallback(() => {
+  const guard = (to: OpenStep): LeaveAnswer => {
+    if (!changed) return "go";
+    if (!valid) return "ask";
+    const data = new FormData();
+    data.set("subject", values.subject);
+    data.set("body", values.body);
+    data.set("then", to);
+    markSent();
+    startTransition(() => formAction(data));
+    return "saving";
+  };
+  const discard = () => {
     forgetTyped(campaignId);
     setTyped(null);
-  }, [campaignId]);
+  };
   useStepGuard({ guard, unsaved: changed && !pending, discard });
 
   // Text on its way to be saved is not kept: it is the saved message from then on.
   const isSent = sent !== null && typed !== null && sameText(typed.text, sent) && failed === null;
   useEffect(() => {
-    if (typed === null) return;
+    if (typed === null) {
+      // The same as the saved message by now: nothing to put back.
+      if (fromBefore !== null && !changed) forgetTyped(campaignId);
+      return;
+    }
     if (changed && !isSent) keepTyped(campaignId, typed.text);
     else forgetTyped(campaignId);
-  }, [campaignId, changed, isSent, typed]);
+  }, [campaignId, changed, fromBefore, isSent, typed]);
 
   return (
     <form
       ref={form}
       action={formAction}
-      onSubmit={() => setSent(values)}
+      onSubmit={markSent}
       className="flex flex-col gap-8"
       noValidate
     >

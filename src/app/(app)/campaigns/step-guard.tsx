@@ -8,6 +8,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -146,8 +147,11 @@ export const dialogClass =
  */
 export function useStepGuard({ guard, unsaved, discard }: StepWork): void {
   const context = use(StepGuardContext);
-  useEffect(() => context?.register(guard), [context, guard]);
-  useEffect(() => holdUnsavedWork({ unsaved, discard }), [unsaved, discard]);
+  // The page as it is at the press, without registering again on every key.
+  const onLeave = useEffectEvent(guard);
+  const onDiscard = useEffectEvent(() => discard?.());
+  useEffect(() => context?.register((to) => onLeave(to)), [context]);
+  useEffect(() => holdUnsavedWork({ unsaved, discard: () => onDiscard() }), [unsaved]);
 }
 
 /** Outside a campaign there is nothing to guard. */

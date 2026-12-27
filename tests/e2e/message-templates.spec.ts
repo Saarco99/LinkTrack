@@ -151,6 +151,9 @@ test("one template can be where every new campaign's message starts", async ({ p
   await djs.getByRole("button", { name: "Stop using for new campaigns: “DJs I know”" }).click();
   await expect(djs).toContainText("New campaigns start with LinkTrack’s own text again.");
   await openMessageStep();
+  // What was picked before and never saved is still there, until the artist starts over.
+  await expect(subject).toContainText("a demo from");
+  await page.getByRole("button", { name: "Start over" }).click();
   await expect(subject).toContainText("before it's out");
 
   // Deleting the default clears it too.

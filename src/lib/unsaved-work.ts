@@ -39,9 +39,9 @@ const PREFIX = "linktrack:message:";
 const typedMessage = z.object({ subject: z.string(), body: z.string() });
 
 /** Private windows and full storage may refuse; the text is then only on screen. */
-function withStorage<Result>(use: (storage: Storage) => Result): Result | null {
+function withStorage<Result>(work: (storage: Storage) => Result): Result | null {
   try {
-    return use(window.sessionStorage);
+    return work(window.sessionStorage);
   } catch {
     return null;
   }
