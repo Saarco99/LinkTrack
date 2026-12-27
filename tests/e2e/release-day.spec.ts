@@ -87,6 +87,7 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
   await page.getByRole("button", { name: "Put it out now" }).click();
   const question = page.getByRole("group", { name: "Put Night Drive out now?" });
   await expect(question).toContainText("lose the player");
+  await expect(question.getByRole("button", { name: "Not yet" })).toBeInViewport({ ratio: 1 });
   await shot(page, "release-day-question");
   await question.getByRole("button", { name: "Not yet" }).click();
   await expect(question).toHaveCount(0);

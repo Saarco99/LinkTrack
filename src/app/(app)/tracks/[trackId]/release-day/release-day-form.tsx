@@ -53,7 +53,10 @@ export function ReleaseDayForm({
   const putsOut = !isOut && date !== "" && date <= today;
   const question = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (asked) question.current?.focus();
+    if (!asked) return;
+    question.current?.focus({ preventScroll: true });
+    // The whole question with its two buttons, not only its first line.
+    question.current?.parentElement?.scrollIntoView({ block: "center" });
   }, [asked]);
   const error = (name: string) =>
     state.status === "error" ? errorText(state.fieldErrors[name]) : undefined;
