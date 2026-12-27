@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { PageTitle } from "@/components/page-title";
@@ -35,11 +35,12 @@ async function ReleaseDetail({
   params,
   searchParams,
 }: Pick<PageProps<"/tracks/releases/[releaseId]">, "params" | "searchParams">) {
-  const [{ releaseId }, { created }, { membership }, t] = await Promise.all([
+  const [{ releaseId }, { created }, { membership }, t, format] = await Promise.all([
     params,
     searchParams,
     requireMember(),
     getTranslations("releases"),
+    getFormatter(),
   ]);
   if (!z.uuid().safeParse(releaseId).success) notFound();
   const { workspaceId } = membership;
@@ -51,6 +52,7 @@ async function ReleaseDetail({
   ]);
   if (!release) notFound();
   const archived = release.archivedAt !== null;
+  const silent = release.tracks.filter((track) => !track.ready);
   const subject = subjectValue({ releaseId: release.id });
 
   return (
@@ -73,7 +75,14 @@ async function ReleaseDetail({
       </div>
       {created === "1" && !archived ? (
         <Alert role="status">
-          <AlertDescription>{t("created")}</AlertDescription>
+          <AlertDescription>
+            {silent.length === 0
+              ? t("created")
+              : t("createdWithoutAudio", {
+                  tracks: format.list(silent.map(({ title }) => title)),
+                  count: silent.length,
+                })}
+          </AlertDescription>
         </Alert>
       ) : null}
       {archived ? (
