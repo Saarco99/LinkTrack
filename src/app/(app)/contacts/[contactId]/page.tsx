@@ -22,7 +22,7 @@ import { lowestPlanWith } from "@/server/domain/plans";
 import { catalogStatusOf } from "@/server/services/catalog";
 import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
-import { contactOptedOutAt } from "@/server/services/suppression";
+import { contactOptedOutAt, findNotContactable } from "@/server/services/suppression";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
 import {
   copyCatalogLinkAction,
@@ -92,15 +92,18 @@ async function ContactDetail({
     getFormatter(),
   ]);
   if (!z.uuid().safeParse(contactId).success) notFound();
-  const [contact, warmth, timeline, catalogTimeline, optedOutAt] = await Promise.all([
+  const [contact, warmth, timeline, catalogTimeline, optedOutAt, reasons] = await Promise.all([
     getContact(membership.workspaceId, contactId),
     contactWarmth(membership.workspaceId, [contactId]),
     getContactTimeline(membership.workspaceId, contactId),
     getCatalogTimeline(membership.workspaceId, contactId),
     contactOptedOutAt(membership.workspaceId, contactId),
+    findNotContactable(membership.workspaceId, [contactId]),
   ]);
   if (!contact) notFound();
   const archived = contact.archivedAt !== null;
+  // Not their own choice: someone they share an address with opted out.
+  const sharedOptOut = optedOutAt === null && reasons.get(contact.id) === "opted_out";
   // "Now" for the SoundCloud results, which last 12 hours.
   await io();
   const now = new Date();
@@ -114,7 +117,11 @@ async function ContactDetail({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <ContactAvatar url={contact.soundcloudAvatarUrl} size="lg" />
-            <PageTitle tagline={optedOutAt || contact.doNotContact ? "contactOff" : "contact"}>
+            <PageTitle
+              tagline={
+                optedOutAt || sharedOptOut || contact.doNotContact ? "contactOff" : "contact"
+              }
+            >
               {contact.name}
               {contact.alias ? (
                 <span className="text-muted-foreground"> · {contact.alias}</span>
@@ -122,6 +129,8 @@ async function ContactDetail({
             </PageTitle>
             {optedOutAt ? (
               <Badge variant="destructive">{t("optedOutBadge")}</Badge>
+            ) : sharedOptOut ? (
+              <Badge variant="destructive">{t("sharedOptOutBadge")}</Badge>
             ) : contact.doNotContact ? (
               <Badge variant="destructive">{t("doNotContactBadge")}</Badge>
             ) : null}
@@ -153,6 +162,11 @@ async function ContactDetail({
           <AlertDescription>
             {t("optedOutNotice", { date: format.dateTime(optedOutAt, { dateStyle: "medium" }) })}
           </AlertDescription>
+        </Alert>
+      ) : null}
+      {sharedOptOut ? (
+        <Alert variant="destructive">
+          <AlertDescription>{t("sharedOptOutNotice")}</AlertDescription>
         </Alert>
       ) : null}
       {contact.emailBouncedAt && contact.email ? (

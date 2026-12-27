@@ -12,14 +12,23 @@ import {
 import { decrypt } from "@/server/crypto/encryption";
 import { createKeyring, keyring } from "@/server/crypto/keyring";
 import { db } from "@/server/db/client";
-import { contact, erasedAddress, listenLink, message, suppression } from "@/server/db/schema";
+import {
+  auditLog,
+  contact,
+  erasedAddress,
+  listenLink,
+  message,
+  suppression,
+} from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { eraseContact, updateContact } from "@/server/repositories/contacts";
+import { mergeContacts } from "./contact-merge";
 import { rotateEncryptionKey } from "./key-rotation";
 import {
   checkRecipientContactable,
   contactOptedOutAt,
   findNotContactable,
+  findOwnOptOuts,
   markContactOptedOut,
   recordOptOut,
   recordRecipientOptOut,
@@ -417,27 +426,84 @@ describe("findNotContactable", () => {
 });
 
 describe("contactOptedOutAt", () => {
-  it("gives the first opt-out of any address, for whoever has that address", async () => {
+  const january = new Date("2026-01-12T10:00:00Z");
+
+  /** As if every opt-out so far in this workspace was made then. */
+  async function backdateOptOuts(workspaceId: string, createdAt: Date) {
+    await db()
+      .update(suppression)
+      .set({ createdAt })
+      .where(eq(suppression.workspaceId, workspaceId));
+    await db()
+      .update(auditLog)
+      .set({ createdAt })
+      .where(and(eq(auditLog.workspaceId, workspaceId), eq(auditLog.action, "contact.opted_out")));
+  }
+
+  it("gives the first time they opted out", async () => {
     const workspaceId = await createWorkspace();
-    const shared = newIdentifiers();
-    const contactId = await createContactWith(workspaceId, shared);
+    const contactId = await createContactWith(workspaceId, newIdentifiers());
     expect(await contactOptedOutAt(workspaceId, contactId)).toBeNull();
 
     await recordOptOut(workspaceId, contactId, byRecipient);
-    const first = new Date("2026-11-03T10:00:00Z");
-    await db()
-      .update(suppression)
-      .set({ createdAt: first })
-      .where(and(eq(suppression.workspaceId, workspaceId), eq(suppression.channel, "instagram")));
-    expect(await contactOptedOutAt(workspaceId, contactId)).toEqual(first);
+    await backdateOptOuts(workspaceId, january);
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    expect(await contactOptedOutAt(workspaceId, contactId)).toEqual(january);
+  });
 
-    // Several addresses, of which one is blocked.
+  it("leaves out someone who is only blocked by an address they share", async () => {
+    const workspaceId = await createWorkspace();
+    const label = newIdentifiers();
+    const optedOut = await createContactWith(workspaceId, label);
     const other = await createContactWith(workspaceId, {
       ...newIdentifiers(),
-      instagram: shared.instagram,
+      instagram: label.instagram,
     });
-    expect(await contactOptedOutAt(workspaceId, other)).toEqual(first);
+    await recordOptOut(workspaceId, optedOut, byRecipient);
+    await backdateOptOuts(workspaceId, january);
+
     expect((await findNotContactable(workspaceId, [other])).get(other)).toBe("opted_out");
+    expect(await contactOptedOutAt(workspaceId, other)).toBeNull();
+    expect(await findOwnOptOuts(workspaceId, [optedOut, other])).toEqual(
+      new Map([[optedOut, january]]),
+    );
+
+    // Their own opt-out has its own date, not that of the shared address.
+    await recordOptOut(workspaceId, other, byRecipient);
+    expect((await contactOptedOutAt(workspaceId, other))?.getTime()).toBeGreaterThan(
+      january.getTime(),
+    );
+  });
+
+  it("keeps the date when the artist corrects the email later", async () => {
+    const workspaceId = await createWorkspace();
+    const contactId = await createContactWith(workspaceId, { email: newIdentifiers().email });
+    await recordOptOut(workspaceId, contactId, byRecipient);
+    await backdateOptOuts(workspaceId, january);
+
+    const parsed = parseContactInput({ name: "Avery Example", email: newIdentifiers().email! });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    expect(
+      await updateContact(workspaceId, contactId, parsed.contact, await createUser()),
+    ).toMatchObject({ ok: true });
+    expect(await contactOptedOutAt(workspaceId, contactId)).toEqual(january);
+  });
+
+  it("keeps the date through merges", async () => {
+    const workspaceId = await createWorkspace();
+    const userId = await createUser();
+    const [optedOut, second, third] = [
+      await createContactWith(workspaceId, { email: newIdentifiers().email }),
+      await createContactWith(workspaceId, { email: newIdentifiers().email }),
+      await createContactWith(workspaceId, { email: newIdentifiers().email }),
+    ];
+    await recordOptOut(workspaceId, optedOut, byRecipient);
+    await backdateOptOuts(workspaceId, january);
+
+    expect(await mergeContacts(workspaceId, second, optedOut, userId)).toMatchObject({ ok: true });
+    expect(await contactOptedOutAt(workspaceId, second)).toEqual(january);
+    expect(await mergeContacts(workspaceId, third, second, userId)).toMatchObject({ ok: true });
+    expect(await contactOptedOutAt(workspaceId, third)).toEqual(january);
   });
 
   it("is not the artist's own mark, and stays within the workspace", async () => {

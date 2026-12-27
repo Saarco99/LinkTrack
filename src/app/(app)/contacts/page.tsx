@@ -25,7 +25,7 @@ import {
 import type { Warmth } from "@/server/domain/contacts/warmth";
 import { countContactDuplicates } from "@/server/repositories/contact-duplicates";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
-import { findNotContactable, type NotContactableReason } from "@/server/services/suppression";
+import { findNotContactable, findOwnOptOuts } from "@/server/services/suppression";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { AddToListForm } from "./lists/add-to-list-form";
 import { listHref } from "./lists/add-to-list-state";
@@ -89,9 +89,20 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
     countContactsForExport(membership.workspaceId, filter),
   ]);
 
-  const reasons = await findNotContactable(
-    membership.workspaceId,
-    contacts.map((contact) => contact.id),
+  const contactIds = contacts.map((contact) => contact.id);
+  const [reasons, ownOptOuts] = await Promise.all([
+    findNotContactable(membership.workspaceId, contactIds),
+    findOwnOptOuts(membership.workspaceId, contactIds),
+  ]);
+  const badges = new Map(
+    contacts.flatMap((contact) => {
+      const badge = offLimitsBadge(
+        contact,
+        ownOptOuts.has(contact.id),
+        reasons.get(contact.id) === "opted_out",
+      );
+      return badge ? [[contact.id, badge] as const] : [];
+    }),
   );
 
   // The same filters on every page; a filter change starts again at page 1.
@@ -160,7 +171,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           {filtered ? t("emptyFiltered") : showArchived ? t("emptyArchived") : t("empty")}
         </EmptyState>
       ) : showArchived ? (
-        <ContactTable contacts={contacts} warmth={warmth} reasons={reasons} selectable={false} />
+        <ContactTable contacts={contacts} warmth={warmth} badges={badges} selectable={false} />
       ) : (
         <AddToListForm
           // Another page or filter: start with nobody ticked.
@@ -168,7 +179,7 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
           lists={tags}
           people={contacts.filter((contact) => !contact.isSample).length}
         >
-          <ContactTable contacts={contacts} warmth={warmth} reasons={reasons} selectable />
+          <ContactTable contacts={contacts} warmth={warmth} badges={badges} selectable />
         </AddToListForm>
       )}
       <ListPager window={pages} hrefFor={hrefFor} />
@@ -351,17 +362,29 @@ async function Filters({
   );
 }
 
+type OffLimitsBadge = "optedOutBadge" | "sharedOptOutBadge" | "doNotContactBadge";
+
+/** Why someone gets no messages: their choice, that of someone at the same address, or the artist's. */
+function offLimitsBadge(
+  contact: ContactSummary,
+  optedOut: boolean,
+  addressOptedOut: boolean,
+): OffLimitsBadge | null {
+  if (optedOut) return "optedOutBadge";
+  if (addressOptedOut) return "sharedOptOutBadge";
+  return contact.doNotContact ? "doNotContactBadge" : null;
+}
+
 /** Name, nickname and the badges next to it, shared by the phone cards and the table. */
 async function ContactName({
   contact,
   warm,
-  optedOut,
+  offLimits,
   selectable,
 }: {
   contact: ContactSummary;
   warm: boolean;
-  /** Asked not to get messages; `doNotContact` is the artist's own mark. */
-  optedOut: boolean;
+  offLimits: OffLimitsBadge | null;
   selectable: boolean;
 }) {
   const t = await getTranslations("contacts");
@@ -389,9 +412,9 @@ async function ContactName({
           </Badge>
         ) : null}
         {warm ? <WarmBadge className="ms-2" /> : null}
-        {optedOut || contact.doNotContact ? (
+        {offLimits ? (
           <Badge variant="destructive" className="ms-2">
-            {t(optedOut ? "optedOutBadge" : "doNotContactBadge")}
+            {t(offLimits)}
           </Badge>
         ) : null}
         {contact.isSample ? (
@@ -455,13 +478,13 @@ async function PromosGot({ warmth }: { warmth: Warmth | undefined }) {
 async function ContactTable({
   contacts,
   warmth,
-  reasons,
+  badges,
   selectable,
 }: {
   contacts: ContactSummary[];
   warmth: ReadonlyMap<string, Warmth>;
-  /** Why someone must not be messaged. */
-  reasons: ReadonlyMap<string, NotContactableReason>;
+  /** For the people who must not be messaged, by contact id. */
+  badges: ReadonlyMap<string, OffLimitsBadge>;
   /** Ticks for "Add to list"; archived contacts are on no list. */
   selectable: boolean;
 }) {
@@ -479,7 +502,7 @@ async function ContactTable({
             <ContactName
               contact={contact}
               warm={warmth.get(contact.id)?.warm ?? false}
-              optedOut={reasons.get(contact.id) === "opted_out"}
+              offLimits={badges.get(contact.id) ?? null}
               selectable={selectable}
             />
             <p className="text-sm text-muted-foreground">
@@ -522,7 +545,7 @@ async function ContactTable({
                   <ContactName
                     contact={contact}
                     warm={warmth.get(contact.id)?.warm ?? false}
-                    optedOut={reasons.get(contact.id) === "opted_out"}
+                    offLimits={badges.get(contact.id) ?? null}
                     selectable={selectable}
                   />
                 </td>
