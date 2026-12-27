@@ -674,3 +674,77 @@ test("an artist sends to several people with one press between two chats", async
     await pool.end();
   }
 });
+
+test("a message about a track that came out meanwhile is edited, approved and sent once", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle } = await seed(workspaceId);
+  const lena = `Lena Sample ${suffix}`;
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  let campaignId: string | undefined;
+  try {
+    const { rows } = await pool.query<{ campaign_id: string }>(
+      `with out_now as (
+         update track set status = 'released', released_at = now(), release_day_set_at = now()
+          where workspace_id = $1 and title = $2 returning id
+       ), person as (
+         insert into contact (workspace_id, name, whatsapp_number)
+         values ($1, $3, '+447700900123') returning id
+       ), promo as (
+         insert into campaign (workspace_id, track_id, name, link_expiry_days, status,
+           body_template)
+         select $1, id, 'Promo ' || $4, 30, 'active', 'Hi {{first_name}}: {{listen_link}}'
+         from out_now returning id
+       ), place as (
+         insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
+         select $1, promo.id, person.id, 'whatsapp' from promo, person returning id, campaign_id
+       )
+       insert into message (workspace_id, campaign_recipient_id, to_address, body, state,
+         approved_at, queued_at)
+       select $1, id, '+447700900123', 'Hi Lena, this isn''t released yet: {{listen_link}}',
+         'awaiting_manual', now() - interval '1 day', now() - interval '1 day'
+       from place returning (select campaign_id from place)`,
+      [workspaceId, trackTitle, lena, suffix],
+    );
+    campaignId = rows[0]?.campaign_id;
+  } finally {
+    await pool.end();
+  }
+
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const row = await openMessage(page, lena);
+  await expect(row).toContainText("To change it, press Cancel, then Back to draft.");
+  await row.getByRole("link", { name: "Send by hand" }).click();
+  const item = page.getByRole("article", { name: lena });
+  await expect(item).toContainText("This track is out now.");
+  await item.getByRole("button", { name: "Copy only" }).click();
+  await expect(item.getByRole("button", { name: "Copy only" })).toBeEnabled();
+
+  // It was copied, so it may be with Lena already.
+  await item.getByRole("button", { name: "Edit" }).click();
+  const question = item.getByRole("group", { name: /Did you already send it\?$/ });
+  await expect(question.getByRole("button", { name: "Yes, mark as sent" })).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath("edit-question.png") });
+  await question.getByRole("button", { name: "No, edit it" }).click();
+
+  // Straight to this message, as a draft that needs a new approval.
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/review#`));
+  await expect(page.getByRole("textbox", { name: "Message" })).toContainText("released yet");
+  expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("draft");
+  await approveAll(page, 1, { byHand: true });
+  await page
+    .getByRole("link", { name: /Send by hand/ })
+    .first()
+    .click();
+
+  // Back on the list, ready to copy; the earlier copy does not count as this one.
+  await expect(item.getByRole("button", { name: "Copy only" })).toBeEnabled();
+  await item.getByRole("button", { name: "Mark as sent" }).click();
+  await expect(item).toContainText("Copy the message first");
+  await item.getByRole("button", { name: "Copy only" }).click();
+  await expect(item).toContainText("The message to send");
+  await item.getByRole("button", { name: "Mark as sent" }).click();
+  await expect(page.getByText("All done. Nothing left to send by hand.")).toBeVisible();
+  expect(await stateOf(workspaceId, lena, "whatsapp")).toBe("sent");
+});

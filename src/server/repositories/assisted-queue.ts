@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, exists, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import {
@@ -97,7 +97,19 @@ function waitingIn(workspaceId: string, campaignId?: string, channel?: AssistedC
  * channels, the artist copied it. Looked up through the recipient's link,
  * which is indexed; the token's message is not.
  */
-export const copiedBefore = (executor: Executor) =>
+export const copiedBefore = (executor: Executor) => copied(executor);
+
+/**
+ * The same for the text as it was last approved: a copy from before the artist
+ * took the message back to edit it says nothing about the new text.
+ */
+const copiedSinceApproval = (executor: Executor) =>
+  copied(
+    executor,
+    or(isNull(message.approvedAt), gte(listenLinkToken.issuedAt, message.approvedAt)),
+  );
+
+const copied = (executor: Executor, when?: SQL) =>
   exists(
     executor
       .select({ one: sql`1` })
@@ -114,6 +126,7 @@ export const copiedBefore = (executor: Executor) =>
           eq(listenLink.workspaceId, message.workspaceId),
           eq(listenLink.campaignRecipientId, message.campaignRecipientId),
           eq(listenLinkToken.messageId, message.id),
+          when,
         ),
       ),
   );
@@ -141,8 +154,8 @@ export async function listAssistedQueue(
       trackstackInboxUrl: contact.trackstackInboxUrl,
       instagramHandle: contact.instagramHandle,
       whatsappNumber: contact.whatsappNumber,
-      copied: copiedBefore(database),
-      queuedAt: message.queuedAt,
+      copied: copiedSinceApproval(database),
+      approvedAt: message.approvedAt,
       releaseThanks: campaign.releaseThanks,
       releaseId: campaign.releaseId,
       trackReleasedAt: track.releasedAt,
@@ -168,7 +181,7 @@ export async function listAssistedQueue(
       instagramHandle,
       whatsappNumber,
       channel,
-      queuedAt,
+      approvedAt,
       releaseThanks,
       releaseId,
       trackReleasedAt,
@@ -188,7 +201,7 @@ export async function listAssistedQueue(
           copied: Boolean(row.copied),
           outdated: mayStillSayUnreleased({
             body: row.body,
-            queuedAt,
+            approvedAt,
             releaseThanks,
             releaseId,
             trackReleasedAt,
@@ -369,16 +382,19 @@ async function rememberOpenedAddress(
     .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
 }
 
-/** The artist copied the message: a listening token was issued for it. */
+/** The artist copied the message as it was last approved: a listening token was issued for it. */
 async function wasCopied(executor: Executor, workspaceId: string, messageId: string) {
-  const [token] = await executor
-    .select({ id: listenLinkToken.id })
-    .from(listenLinkToken)
+  const [row] = await executor
+    .select({ id: message.id })
+    .from(message)
     .where(
-      and(eq(listenLinkToken.workspaceId, workspaceId), eq(listenLinkToken.messageId, messageId)),
-    )
-    .limit(1);
-  return token !== undefined;
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.id, messageId),
+        copiedSinceApproval(executor),
+      ),
+    );
+  return row !== undefined;
 }
 
 /**

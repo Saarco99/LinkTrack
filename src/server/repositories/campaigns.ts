@@ -190,7 +190,7 @@ export interface CampaignRecipientView {
   sentAt: Date | null;
   /** A queued email waits until then: the recipient's morning. */
   sendAfter: Date | null;
-  queuedAt: Date | null;
+  approvedAt: Date | null;
   /** The contact's IANA time zone, as stored; null when unknown or erased. */
   timeZone: string | null;
   followUpAt: Date | null;
@@ -1086,7 +1086,7 @@ export async function listCampaignRecipients(
       errorCode: message.errorCode,
       sentAt: message.sentAt,
       sendAfter: message.sendAfter,
-      queuedAt: message.queuedAt,
+      approvedAt: message.approvedAt,
       timeZone: contact.timezone,
       followUpAt: campaignRecipient.followUpAt,
       firstViewedAt: listenLink.firstViewedAt,

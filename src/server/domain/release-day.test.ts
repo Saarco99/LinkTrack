@@ -201,7 +201,7 @@ describe("mayStillSayUnreleased", () => {
     releaseId: null,
     trackReleasedAt: OUT,
     body: "Hi Mara, here is Night Drive: {{listen_link}}",
-    queuedAt: null,
+    approvedAt: null,
     ...changes,
   });
 
@@ -224,10 +224,10 @@ describe("mayStillSayUnreleased", () => {
   it("warns about a message approved before the track came out, whatever its language", () => {
     const body = "Hallo Mara, das kommt erst im Januar.";
     expect(
-      mayStillSayUnreleased(message({ body, queuedAt: new Date("2026-12-21T09:00:00Z") })),
+      mayStillSayUnreleased(message({ body, approvedAt: new Date("2026-12-21T09:00:00Z") })),
     ).toBe(true);
     expect(
-      mayStillSayUnreleased(message({ body, queuedAt: new Date("2026-12-23T09:00:00Z") })),
+      mayStillSayUnreleased(message({ body, approvedAt: new Date("2026-12-23T09:00:00Z") })),
     ).toBe(false);
   });
 

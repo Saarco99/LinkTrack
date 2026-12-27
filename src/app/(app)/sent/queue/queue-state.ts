@@ -46,8 +46,13 @@ export type QueueAction =
   | { type: "copied"; id: string; text: string; clipboardWorked: boolean }
   | { type: "tab"; id: string; opened: boolean }
   | { type: "failed"; id: string; error: QueueItemError }
-  /** Sent or removed: it leaves the list and the next message gets focus. */
-  | { type: "done"; id: string };
+  /** Sent, removed or taken back: it leaves the list and the next message gets focus. */
+  | { type: "done"; id: string }
+  /**
+   * The server's list again, for instance when the artist comes back to this
+   * page: a message that was edited and approved is on it once more.
+   */
+  | { type: "loaded"; ids: readonly string[] };
 
 const IDLE: QueueItemStatus = {
   busy: null,
@@ -159,6 +164,14 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
       // The message after the one that left takes its place.
       const current = order.length === 0 ? 0 : Math.min(state.current, order.length - 1);
       return { order, current, statuses };
+    }
+    case "loaded": {
+      const fresh = initialQueueState(action.ids);
+      const statuses = Object.fromEntries(
+        fresh.order.map((id) => [id, state.statuses[id] ?? IDLE]),
+      );
+      const focused = fresh.order.indexOf(state.order[state.current] ?? "");
+      return { order: fresh.order, current: Math.max(focused, 0), statuses };
     }
   }
 }

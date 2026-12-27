@@ -273,7 +273,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           mayStillSayUnreleased({
             ...campaign,
             body: recipient.body,
-            queuedAt: recipient.state === "draft" ? null : recipient.queuedAt,
+            approvedAt: recipient.approvedAt,
           }),
       };
     }),
@@ -464,7 +464,7 @@ async function RowWarnings({ item }: { item: ReviewItem }) {
       {recipient.notContactable && (isDraft || recipient.state === "approved") ? (
         <Warning serious>{t(`notContactable.${recipient.notContactable}`)}</Warning>
       ) : null}
-      {item.outdated ? <Warning>{t("outdated")}</Warning> : null}
+      {item.outdated ? <Warning>{t(isDraft ? "outdated" : "outdatedWaiting")}</Warning> : null}
       {recipient.addressBlock && isDraft ? (
         <Warning serious>
           <span>{t(`addressBlock.${recipient.addressBlock}`)}</span>

@@ -1475,6 +1475,11 @@
     "campaignLine": "{track} · {campaign}",
     "outdated": "This track is out now. This message may still say it is unreleased.",
     "edit": "Edit",
+    "editAsk": {
+      "question": "You copied this message before. Did you already send it?",
+      "sent": "Yes, mark as sent",
+      "notSent": "No, edit it"
+    },
     "linkOnCopy": "Their private link is added when you copy the message.",
     "copiedBefore": "You copied this before. Copying again gives a fresh link; the old one keeps working.",
     "copy": "Copy message",
@@ -3235,6 +3240,7 @@
       },
       "addressBounced": "An earlier email to this address came back because it does not exist, so this one cannot be approved. Change the address on the contact page.",
       "outdated": "This track is out now. This message may still say it is unreleased.",
+      "outdatedWaiting": "This track is out now. This message may still say it is unreleased. To change it, press Cancel, then Back to draft.",
       "tooLongForInstagram": "This message is longer than Instagram usually takes in one message (about {limit, number} characters), so it may be cut. Shorten it, or send it in two parts.",
       "list": {
         "heading": "{count, plural, one {# message} other {# messages}}",

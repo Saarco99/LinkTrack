@@ -43,7 +43,7 @@ export function ReleaseDayForm({
     state.status === "error" || state.status === "confirm"
       ? (state.values[name] ?? "")
       : (initial[name] ?? "");
-  const [date, setDate] = useState(initial.releaseDate ?? "");
+  const [date, setDate] = useState(value("releaseDate"));
   const [declined, setDeclined] = useState<ReleaseDayFormState | null>(null);
   // Another date, or "Not yet", takes the question away.
   const asked =
@@ -52,6 +52,11 @@ export function ReleaseDayForm({
       : null;
   const putsOut = !isOut && date !== "" && date <= today;
   const question = useRef<HTMLParagraphElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  // "Not yet" goes away with the question.
+  useEffect(() => {
+    if (declined) saveButton.current?.focus();
+  }, [declined]);
   useEffect(() => {
     if (!asked) return;
     question.current?.focus({ preventScroll: true });
@@ -90,6 +95,7 @@ export function ReleaseDayForm({
       </fieldset>
       {/* Off while the question is open, so Enter in a field never answers it. */}
       <Button
+        ref={saveButton}
         type="submit"
         pending={pending && !asked}
         disabled={pending || asked !== null}
@@ -101,20 +107,24 @@ export function ReleaseDayForm({
         <div
           role="group"
           aria-labelledby="put-out-question"
+          aria-describedby="put-out-what"
           className="flex flex-col gap-3 pixel-box border border-signal bg-card p-4"
         >
           <p
             id="put-out-question"
             ref={question}
             tabIndex={-1}
+            aria-describedby="put-out-what"
             className="font-medium outline-none"
           >
             {t("ask.question", { track })}
           </p>
-          <p className="text-sm">{t("ask.what")}</p>
-          {asked.waiting > 0 ? (
-            <p className="text-sm text-signal">{t("ask.waiting", { count: asked.waiting })}</p>
-          ) : null}
+          <div id="put-out-what" className="flex flex-col gap-3 text-sm">
+            <p>{t("ask.what")}</p>
+            {asked.waiting > 0 ? (
+              <p className="text-signal">{t("ask.waiting", { count: asked.waiting })}</p>
+            ) : null}
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" name="confirmed" value={date} pending={pending}>
               {t("ask.yes")}

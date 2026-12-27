@@ -273,13 +273,13 @@ export function mayStillSayUnreleased(message: {
   releaseId: string | null;
   trackReleasedAt: Date | null;
   body: string | null;
-  /** When it joined the list or the sending queue; null while it is a draft. */
-  queuedAt: Date | null;
+  /** Null while it is a draft. A later try to send leaves it as it was. */
+  approvedAt: Date | null;
 }): boolean {
-  const { trackReleasedAt, body, queuedAt } = message;
+  const { trackReleasedAt, body, approvedAt } = message;
   if (message.releaseThanks || message.releaseId !== null) return false;
   if (trackReleasedAt === null || body === null) return false;
-  return SAYS_UNRELEASED.test(body) || (queuedAt !== null && queuedAt < trackReleasedAt);
+  return SAYS_UNRELEASED.test(body) || (approvedAt !== null && approvedAt < trackReleasedAt);
 }
 
 /**

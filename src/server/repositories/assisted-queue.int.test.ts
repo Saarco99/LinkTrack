@@ -273,6 +273,32 @@ describe("removing someone from the campaign", () => {
     expect(await takeBackToEdit(workspaceId, messageId, userId)).toMatchObject({ ok: false });
   });
 
+  it("asks for a new copy after a copied message was edited and approved again", async () => {
+    const { workspaceId, userId, campaignId, soundcloud } = await setup();
+    const { messageId } = soundcloud;
+    const copied = async () =>
+      (await listAssistedQueue(workspaceId)).find((item) => item.messageId === messageId)?.copied;
+    expect(await copyAssistedMessage(workspaceId, messageId, { appUrl: APP_URL })).toMatchObject({
+      ok: true,
+    });
+    expect(await copied()).toBe(true);
+
+    expect(await takeBackToEdit(workspaceId, messageId, userId)).toMatchObject({ ok: true });
+    expect(await approveMessages(workspaceId, campaignId, [messageId], userId)).toMatchObject({
+      approved: 1,
+    });
+    expect(await copied()).toBe(false);
+    expect(await markAssistedSent(workspaceId, messageId, userId)).toEqual({
+      ok: false,
+      error: "not_copied",
+    });
+
+    expect(await copyAssistedMessage(workspaceId, messageId, { appUrl: APP_URL })).toMatchObject({
+      ok: true,
+    });
+    expect(await markAssistedSent(workspaceId, messageId, userId)).toEqual({ ok: true });
+  });
+
   it("works for a message that was never copied", async () => {
     const { workspaceId, userId, campaignId, soundcloud } = await setup();
     const { recipientId, messageId } = soundcloud;

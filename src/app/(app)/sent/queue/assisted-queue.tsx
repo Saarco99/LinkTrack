@@ -168,6 +168,11 @@ export function AssistedQueue({
   const [state, dispatch] = useReducer(queueReducer, items, (initial) =>
     initialQueueState(initial.map((item) => item.messageId)),
   );
+  const [seenItems, setSeenItems] = useState(items);
+  if (items !== seenItems) {
+    setSeenItems(items);
+    dispatch({ type: "loaded", ids: items.map((item) => item.messageId) });
+  }
   const [announcement, setAnnouncement] = useState("");
   const [sentCount, setSentCount] = useState(0);
   const itemRefs = useRef(new Map<string, HTMLElement>());
@@ -358,7 +363,8 @@ export function AssistedQueue({
     const result = await editAssistedAction(item.messageId).catch(() => null);
     if (result === null) return fail(item.messageId, "unexpected");
     if (!result.ok) return fail(item.messageId, result.error);
-    router.push(`/campaigns/${result.campaignId}/review`);
+    dispatch({ type: "done", id: item.messageId });
+    router.push(`/campaigns/${result.campaignId}/review#${item.messageId}`);
   };
 
   const onShortcut = useEffectEvent((shortcut: QueueShortcut) => {
@@ -597,6 +603,9 @@ function QueueItem({
   const gone = isGone(status);
   const blocked = gone || item.notContactable !== null;
   const busy = status.busy !== null;
+  // A copied message may be with them already: sending the edited one too would be twice.
+  const [asksSent, setAsksSent] = useState(false);
+  const mayBeSent = item.copied || status.copiedText !== null;
 
   return (
     <article
@@ -623,15 +632,39 @@ function QueueItem({
       {item.outdated && !blocked ? (
         <div className="flex flex-col items-start gap-2 border-s-2 border-signal ps-3 text-sm">
           <p>{t("outdated")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onEdit}
-            disabled={busy}
-            pending={status.busy === "edit"}
-          >
-            {t("edit")}
-          </Button>
+          {asksSent ? (
+            <div
+              role="group"
+              aria-label={t("editAsk.question")}
+              className="flex flex-col items-start gap-2"
+            >
+              <p className="font-medium">{t("editAsk.question")}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={onSent} disabled={busy} autoFocus>
+                  {t("editAsk.sent")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onEdit}
+                  disabled={busy}
+                  pending={status.busy === "edit"}
+                >
+                  {t("editAsk.notSent")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={mayBeSent ? () => setAsksSent(true) : onEdit}
+              disabled={busy}
+              pending={status.busy === "edit"}
+            >
+              {t("edit")}
+            </Button>
+          )}
         </div>
       ) : null}
       {status.error ? (

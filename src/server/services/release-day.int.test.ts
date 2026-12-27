@@ -19,7 +19,11 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { issueAssistedCopy, markAssistedSent } from "@/server/repositories/assisted-queue";
-import { approveMessages, saveMessageText } from "@/server/repositories/campaigns";
+import {
+  approveMessages,
+  listReceivedTrack,
+  saveMessageText,
+} from "@/server/repositories/campaigns";
 import {
   clearReleaseDay,
   holdThanksForRelease,
@@ -172,6 +176,8 @@ describe("saveReleaseDay", () => {
     });
     if (!saved.ok || !thanks) throw new Error("no draft");
     expect(saved.thanksCampaignId).toBe(thanks.id);
+    // They all got the track before, and that is no reason to warn here.
+    expect((await listReceivedTrack(workspaceId, thanks.id)).size).toBe(0);
 
     const drafts = await draftOf(workspaceId, thanks.id);
     expect(drafts.map((row) => row.contactId).sort()).toEqual([...supporters].sort());
