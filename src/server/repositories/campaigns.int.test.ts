@@ -399,6 +399,25 @@ describe("campaigns", () => {
     expect(recipient?.body).toBe("{{listen_link}}\n{{soundcloud_link}}");
   });
 
+  it("replaces only a saved message the artist knows of", async () => {
+    const { workspaceId, campaignId } = await setup();
+    const other = { ...TEMPLATE, subject: "From another tab" };
+    const mine = { ...TEMPLATE, subject: "Mine" };
+    const save = (template: typeof TEMPLATE, known: (typeof TEMPLATE | null)[]) =>
+      saveCampaignTemplate(workspaceId, campaignId, template, known);
+    const subject = async () => (await getCampaign(workspaceId, campaignId))?.subjectTemplate;
+
+    expect(await save(other, [null])).toMatchObject({ ok: true });
+    // The first tab still believes that nothing is saved.
+    expect(await save(mine, [null])).toEqual({ ok: false, error: "changed_elsewhere" });
+    expect(await subject()).toBe("From another tab");
+    // The same text once more is no loss, such as a save sent twice.
+    expect(await save(other, [null])).toMatchObject({ ok: true });
+    // Told of the newer one, the artist's press replaces it.
+    expect(await save(mine, [other])).toMatchObject({ ok: true });
+    expect(await subject()).toBe("Mine");
+  });
+
   it("renders drafts from the template and keeps personal texts", async () => {
     const { workspaceId, userId, campaignId } = await setup();
     const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });

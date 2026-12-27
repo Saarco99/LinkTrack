@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { uploads } from "@/components/uploads/uploads";
 import { authClient } from "@/lib/auth-client";
-import { forgetEverythingUnsaved } from "@/lib/unsaved-work";
+import { claimTyped, forgetEverythingUnsaved } from "@/lib/unsaved-work";
 
 const CHANNEL = "linktrack-account";
 
@@ -23,6 +23,7 @@ export function tellTabsSignedOut(): void {
  */
 export function useOneAccount(userId: string): void {
   useEffect(() => {
+    claimTyped(userId);
     const channel = new BroadcastChannel(CHANNEL);
     let asking = false;
     let gone = false;

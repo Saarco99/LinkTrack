@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Signing up says where you are.** "Check your inbox" has its own title, without "Create your account" above it and "Already have an account?" below. After you confirm your address, the page no longer says "you're in" before you have signed in.
 - **The heat map no longer mixes two versions of a track.** When people first heard another edit, through your SoundCloud or Dropbox link or a file you replaced later, their listening was drawn on the waveform of the file you have now. Visits that heard a clearly longer or shorter version are now left out, and the page says how many. Visits from before this update are left out only when they heard past the end of your file (migration `0061_heat_map_versions`).
 - **Send by hand counts only who you can write to.** Someone who opted out, or whom you marked do not contact, was still counted on Home and shown on the list until you pressed Copy. Now they are left out, and one line below the list says who was taken off and why.
+- **Typed messages are safer in three rare cases.** Signing out asks first when a message you typed is still waiting in the tab, also after you pressed Back. A step you press while a message is being saved opens once it is saved. When you changed the message in another tab, saving here no longer replaces it: LinkTrack asks which of the two to keep.
 
 ## [1.5.0] - 2026-12-25
 

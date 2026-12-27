@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { parseTemplate, type MergeField } from "./merge-fields";
 
 export interface MessageValues {
@@ -8,6 +9,39 @@ export interface MessageValues {
 /** Saved texts hold CRLF, because forms submit it; the editor works with LF only. */
 export function normalizeLineBreaks(text: string): string {
   return text.replace(/\r\n?/g, "\n");
+}
+
+const knownMessages = z
+  .array(z.object({ subject: z.string(), body: z.string() }).nullable())
+  .min(1)
+  .max(3);
+
+/**
+ * What a save says it may replace, as the form sends it: the saved message the
+ * page shows (null for none), and one it sent earlier without hearing back.
+ * Null when it cannot be read, so a save never passes without saying it.
+ */
+export function parseKnownMessages(raw: unknown): (MessageValues | null)[] | null {
+  if (typeof raw !== "string") return null;
+  try {
+    return knownMessages.safeParse(JSON.parse(raw)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the saved message is one of these, however their line breaks are written. */
+export function isOneOf(
+  saved: MessageValues | null,
+  known: readonly (MessageValues | null)[],
+): boolean {
+  return known.some((text) => {
+    if (text === null || saved === null) return text === saved;
+    return (
+      normalizeLineBreaks(text.subject) === normalizeLineBreaks(saved.subject) &&
+      normalizeLineBreaks(text.body) === normalizeLineBreaks(saved.body)
+    );
+  });
 }
 
 /**

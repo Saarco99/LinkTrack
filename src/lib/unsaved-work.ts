@@ -10,6 +10,8 @@ import type { MessageValues } from "@/server/domain/message-compose";
 export interface UnsavedWork {
   /** True while leaving would lose something. */
   unsaved: boolean;
+  /** Runs when a question about leaving opens: nothing opens by itself behind it. */
+  onAsk?: () => void;
   /** Runs when the artist chose to leave without saving. */
   discard?: () => void;
 }
@@ -28,6 +30,11 @@ export function hasUnsavedWork(): boolean {
   return page?.unsaved ?? false;
 }
 
+/** Says that a question about leaving opens. */
+export function askAboutUnsavedWork(): void {
+  page?.onAsk?.();
+}
+
 /** The artist chose to leave: drops the work, and nothing asks again. */
 export function discardUnsavedWork(): void {
   const left = page;
@@ -36,6 +43,8 @@ export function discardUnsavedWork(): void {
 }
 
 const PREFIX = "linktrack:message:";
+/** Whose text this tab keeps. */
+const OWNER = "linktrack:typed-by";
 const messageText = z.object({ subject: z.string(), body: z.string() });
 const typedMessage = z.object({
   text: messageText,
@@ -128,6 +137,16 @@ export function confirmSaved(campaignId: string): void {
   else keepTyped(campaignId, { text: typed.text, base: typed.sent, sent: null });
 }
 
+/** True while this tab keeps a typed message, also of a page that is not on screen. */
+export function keepsTypedText(): boolean {
+  if (refused.size > 0) return true;
+  try {
+    return Object.keys(window.sessionStorage).some((key) => key.startsWith(PREFIX));
+  } catch {
+    return false;
+  }
+}
+
 /** As stored, so React can compare it between renders. */
 export function readTyped(campaignId: string): string | null {
   return read(PREFIX + campaignId);
@@ -139,6 +158,21 @@ export function parseTyped(raw: string | null): TypedMessage | null {
     return typedMessage.safeParse(JSON.parse(raw)).data ?? null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Says who uses this tab now. Text of someone else goes: after a session that
+ * ended by itself, nobody pressed Sign out to remove it.
+ */
+export function claimTyped(userId: string): void {
+  try {
+    const owner = window.sessionStorage.getItem(OWNER);
+    if (owner === userId) return;
+    if (owner !== null) forgetEverythingUnsaved();
+    window.sessionStorage.setItem(OWNER, userId);
+  } catch {
+    // Nothing is stored in this tab, so nothing outlives the page either.
   }
 }
 
