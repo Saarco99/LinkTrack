@@ -11,14 +11,17 @@ const idle: OptOutState = { status: "idle" };
 export function OptOutForm({
   artistName,
   action,
+  backHref,
 }: {
   artistName: string | null;
   action: (state: OptOutState) => Promise<OptOutState>;
+  /** The page they came from; null when it is closed. */
+  backHref: string | null;
 }) {
   const t = useTranslations("optOut");
   const [state, formAction, pending] = useActionState(action, idle);
 
-  if (state.status === "done") return <Done />;
+  if (state.status === "done") return <Done backHref={backHref} />;
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -35,7 +38,7 @@ export function OptOutForm({
   );
 }
 
-function Done() {
+function Done({ backHref }: { backHref: string | null }) {
   const t = useTranslations("optOut");
   const heading = useRef<HTMLHeadingElement>(null);
   // The button that had focus is gone; moving focus here also makes screen
@@ -47,6 +50,11 @@ function Done() {
         {t("doneTitle")}
       </h1>
       <p>{t("doneDescription")}</p>
+      {backHref ? (
+        <a href={backHref} className="self-start underline underline-offset-4">
+          {t("back")}
+        </a>
+      ) : null}
     </div>
   );
 }

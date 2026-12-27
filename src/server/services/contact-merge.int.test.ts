@@ -19,7 +19,7 @@ import {
 } from "@/server/db/schema";
 import { eraseContact } from "@/server/repositories/contacts";
 import { mergeContacts } from "./contact-merge";
-import { optOutByListenToken } from "./opt-out";
+import { hasOptedOut, optOutByListenToken } from "./opt-out";
 import { checkRecipientContactable, findNotContactable, markContactOptedOut } from "./suppression";
 
 // Fictional data only (CLAUDE.md §9).
@@ -259,6 +259,19 @@ describe("mergeContacts", () => {
       );
     });
 
+    it("confirms the opt-out on the page of the link that stayed behind", async () => {
+      const { workspaceId, behind } = await bothInOneCampaign();
+      const stranger = await createDeliveredRecipient(
+        workspaceId,
+        await createContactWith(workspaceId, newIdentifiers()),
+      );
+      expect(await hasOptedOut(behind.token)).toBe(false);
+
+      await optOutByListenToken(behind.token, "listening_page");
+      expect(await hasOptedOut(behind.token)).toBe(true);
+      expect(await hasOptedOut(stranger.token)).toBe(false);
+    });
+
     it("still finds the person after they were merged once more", async () => {
       const { workspaceId, userId, keepId, behind } = await bothInOneCampaign();
       const finalId = await createContactWith(workspaceId, { email: newIdentifiers().email });
@@ -278,6 +291,7 @@ describe("mergeContacts", () => {
       for (let press = 0; press < 2; press += 1) {
         await optOutByListenToken(behind.token, "unsubscribe_link");
       }
+      expect(await hasOptedOut(behind.token)).toBe(true);
 
       const again = await createContactWith(workspaceId, { email: otherEmail });
       expect(await findNotContactable(workspaceId, [again, keepId])).toEqual(
