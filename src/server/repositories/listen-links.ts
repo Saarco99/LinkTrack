@@ -21,7 +21,11 @@ import {
   workspace,
   type ArtistLinks,
 } from "@/server/db/schema";
-import type { FeedbackInput, WillPlay } from "@/server/domain/listening/feedback";
+import {
+  answeredQuestion,
+  type FeedbackInput,
+  type WillPlay,
+} from "@/server/domain/listening/feedback";
 import { listenLinkExpiresAt } from "@/server/domain/listening/links";
 import { bestWillPlay } from "@/server/domain/listening/release";
 import type { TrackAssetKind } from "@/server/domain/track-assets";
@@ -498,6 +502,8 @@ export interface FeedbackView {
   favoriteTrackId: string | null;
   preferredVersion: string | null;
   comment: string | null;
+  /** The question the comment answered; null when it is not known. */
+  commentQuestion: string | null;
   publicCredit: boolean;
   creditName: string | null;
   updatedAt: Date;
@@ -514,6 +520,7 @@ export async function getFeedback(
       favoriteTrackId: feedback.favoriteTrackId,
       preferredVersion: feedback.preferredVersion,
       comment: feedback.comment,
+      commentQuestion: feedback.commentQuestion,
       publicCredit: feedback.publicCredit,
       creditName: feedback.creditName,
       updatedAt: feedback.updatedAt,
@@ -525,14 +532,21 @@ export async function getFeedback(
 
 /**
  * One feedback per link: a second submission replaces the first. Returns
- * null when the link is not in the workspace.
+ * null when the link is not in the workspace, and saves nothing when the
+ * comment answers another question than the page asks by now.
  */
 export async function saveFeedback(
   workspaceId: string,
   listenLinkId: string,
   input: FeedbackInput,
-  options: { sessionId: string | null; now: Date; favoriteTrackId?: string | null },
-): Promise<{ created: boolean } | null> {
+  options: {
+    sessionId: string | null;
+    now: Date;
+    favoriteTrackId?: string | null;
+    /** What the page asks for a comment now, and what the browser says it showed. */
+    question?: { current: string; shown: string | null };
+  },
+): Promise<{ created: boolean } | "questionChanged" | null> {
   return db().transaction(async (tx) => {
     const [link] = await tx
       .select({ id: listenLink.id })
@@ -541,11 +555,22 @@ export async function saveFeedback(
       .for("update");
     if (!link) return null;
 
+    const comment = input.comment ?? null;
+    const [saved] = await tx
+      .select({ comment: feedback.comment, commentQuestion: feedback.commentQuestion })
+      .from(feedback)
+      .where(and(eq(feedback.workspaceId, workspaceId), eq(feedback.listenLinkId, listenLinkId)));
+    const commentQuestion = options.question
+      ? answeredQuestion(comment, saved ?? null, options.question)
+      : null;
+    if (commentQuestion === false) return "questionChanged";
+
     const values = {
       rating: input.rating ?? null,
       preferredVersion: input.preferredVersion ?? null,
       favoriteTrackId: options.favoriteTrackId ?? null,
-      comment: input.comment ?? null,
+      comment,
+      commentQuestion,
       publicCredit: input.publicCredit,
       creditName: input.creditName ?? null,
       // The form's one tick asks for both (publicCreditHint).
@@ -554,7 +579,7 @@ export async function saveFeedback(
     // The "Will you play it?" answer has its own one-tap buttons, so a form
     // without it keeps the answer given there.
     const willPlay = input.willPlay === undefined ? {} : { willPlay: input.willPlay };
-    const [saved] = await tx
+    const [written] = await tx
       .insert(feedback)
       .values({ workspaceId, listenLinkId, ...values, ...willPlay })
       .onConflictDoUpdate({ target: feedback.listenLinkId, set: { ...values, ...willPlay } })
@@ -562,7 +587,7 @@ export async function saveFeedback(
       .returning({ created: sql<boolean>`(xmax = 0)` });
 
     await recordFeedbackEvent(tx, workspaceId, listenLinkId, options);
-    return { created: saved?.created ?? false };
+    return { created: written?.created ?? false };
   });
 }
 

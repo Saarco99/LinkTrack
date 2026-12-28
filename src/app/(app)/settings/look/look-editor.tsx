@@ -33,6 +33,7 @@ import {
   isEmptyPageWords,
   PAGE_WORD_KEYS,
   pageWordsSchema,
+  passingWords,
   wordErrorsOf,
   type PageWordError,
   type PageWordKey,
@@ -55,17 +56,6 @@ const KEEP: LogoDraft = { change: "keep" };
 
 const draftOf = (words: PageWords): DraftWords =>
   Object.fromEntries(PAGE_WORD_KEYS.map((key) => [key, words[key] ?? ""])) as DraftWords;
-
-/** What the preview can show of words still being typed: the ones that pass. */
-function previewWords(draft: DraftWords): PageWords {
-  return Object.fromEntries(
-    PAGE_WORD_KEYS.flatMap((key) => {
-      const parsed = pageWordsSchema.safeParse({ [key]: draft[key] });
-      const word = parsed.success ? parsed.data[key] : undefined;
-      return word ? [[key, word]] : [];
-    }),
-  );
-}
 
 export function LookEditor({
   saved,
@@ -223,6 +213,18 @@ export function LookEditor({
           })}
         </NeedsPlanBox>
       )}
+      <section
+        aria-labelledby="look-versions"
+        className="flex flex-col items-start gap-3 pixel-box border bg-card p-5"
+      >
+        <h2 id="look-versions" className="font-pixel text-xl">
+          {t("versions.entry.heading")}
+        </h2>
+        <p className="max-w-prose text-sm">{t("versions.entry.body")}</p>
+        <Link href="/settings/look/versions" className={buttonVariants({ variant: "outline" })}>
+          {t("versions.title")}
+        </Link>
+      </section>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
         <section
           aria-labelledby="look-preview"
@@ -239,7 +241,8 @@ export function LookEditor({
               font,
               backdrop,
               pictureSrc,
-              words: previewWords(words),
+              // Of words still being typed, the ones that pass.
+              words: passingWords(pageWordsSchema, PAGE_WORD_KEYS, words),
             }}
           />
         </section>

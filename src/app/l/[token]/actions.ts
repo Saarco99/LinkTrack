@@ -38,13 +38,19 @@ export async function submitFeedbackAction(
     };
   }
   const sid = formData.get("sid");
+  const question = formData.get("question");
   const result = await submitFeedback({
     token,
     feedback: parsed.data,
+    shownQuestion: typeof question === "string" ? question : null,
     signedSessionId: typeof sid === "string" ? sid : null,
     headers: await headers(),
   });
-  if (!result.ok) return { status: "error", values, fieldErrors: {}, formError: result.error };
+  if (!result.ok) {
+    // The page shows the question as it is now, with what was typed under it.
+    if (result.error === "questionChanged") refresh();
+    return { status: "error", values, fieldErrors: {}, formError: result.error };
+  }
   // Feedback can unlock the download, so the page renders again.
   refresh();
   return { status: "saved", values };
