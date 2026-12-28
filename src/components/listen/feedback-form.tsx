@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { FormField, SelectField, TextareaField } from "@/components/form-field";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -10,18 +10,29 @@ import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import type messages from "@/i18n/messages/en.json";
 import type { FormValues } from "@/lib/form";
+import { SHORT_ANSWER_MAX } from "@/server/domain/listening/feedback";
+import type { SentAnswer } from "@/server/domain/page-questions";
 import { useListenVisit } from "./listen-visit";
 import { usePageWord } from "./page-words";
+import { writtenFields } from "./question-fields";
 
 type FeedbackErrorKey = keyof (typeof messages)["listen"]["feedback"]["errors"];
+
+/** A question of the artist that is answered in writing. */
+export interface WrittenQuestion {
+  text: string;
+  /** What this person wrote before. */
+  answer: string | null;
+}
 
 export type FeedbackFormState =
   | { status: "idle" }
   /** Carries what was saved, so the form shows it again after React resets it. */
-  | { status: "saved"; values: FormValues }
+  | { status: "saved"; values: FormValues; written: readonly SentAnswer[] }
   | {
       status: "error";
       values: FormValues;
+      written: readonly SentAnswer[];
       fieldErrors: Record<string, string>;
       formError?: string;
     };
@@ -89,15 +100,55 @@ function Choice({
   );
 }
 
+interface Asked {
+  comment: string;
+  written: readonly WrittenQuestion[];
+}
+
+const sameAsked = (one: Asked, other: Asked) =>
+  one.comment === other.comment &&
+  one.written.length === other.written.length &&
+  one.written.every(({ text }, index) => text === other.written[index]?.text);
+
+/**
+ * What the form asks. The page can come back with other questions while
+ * somebody is typing, for example after a press under the player. The form
+ * then keeps what they are answering until they send it, so no words end up
+ * under a question they never read; the server says when it has changed.
+ */
+function useAsked(now: Asked, state: FeedbackFormState) {
+  const [kept, setKept] = useState(now);
+  const [follows, setFollows] = useState(true);
+  const [settled, setSettled] = useState(state);
+  const changed = state.status === "error" && state.formError === "questionChanged";
+  if (state !== settled) {
+    setSettled(state);
+    if (state.status === "saved" || changed) setFollows(true);
+  }
+  const same = sameAsked(now, kept);
+  if (follows && !same) {
+    setKept(now);
+    // The words they typed are under the new questions now, and still not sent.
+    if (changed) setFollows(false);
+  }
+  return { asked: same ? now : kept, keep: () => setFollows(false) };
+}
+
 export function FeedbackForm({
   action,
   initial,
+  commentQuestion,
+  questions: questionsNow = [],
   disabled,
   tracks = null,
 }: {
   action: (state: FeedbackFormState, formData: FormData) => Promise<FeedbackFormState>;
   /** The feedback already saved for this link, as form values. */
   initial: FormValues | null;
+  /** What the comment box asks. Left out in the artist's preview: the words being typed. */
+  commentQuestion?: string;
+  /** The artist's own questions that are answered in writing. */
+  questions?: readonly WrittenQuestion[];
   /** The artist is previewing the page. */
   disabled: boolean;
   /** A release's tracks, to pick a favourite from; null for a single track. */
@@ -109,8 +160,25 @@ export function FeedbackForm({
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFeedbackState);
   const form = useFirstError(state);
+  const { asked: shown, keep } = useAsked(
+    { comment: commentQuestion ?? word("comment", t("comment")), written: questionsNow },
+    state,
+  );
+  const { comment: question, written: questions } = shown;
 
   const values = state.status === "idle" ? (initial ?? {}) : state.values;
+  const typed = state.status === "idle" ? [] : state.written;
+  const [savedBefore] = useState(questionsNow);
+  // Typed under a question that is gone: shown, so nobody's words are lost.
+  const homeless =
+    state.status === "error"
+      ? typed.filter(
+          ({ question: asked, answer }) =>
+            answer.trim() !== "" &&
+            !questions.some(({ text }) => text === asked) &&
+            !savedBefore.some((own) => own.text === asked && own.answer === answer.trim()),
+        )
+      : [];
   const fieldErrors = state.status === "error" ? state.fieldErrors : {};
   const fieldError = (name: string) => {
     const code = fieldErrors[name];
@@ -124,11 +192,16 @@ export function FeedbackForm({
       ? t(`errors.${formErrorCode as FeedbackErrorKey}`)
       : (errorText(formErrorCode) ?? null)
     : null;
-  const hasFeedback = initial !== null || state.status === "saved";
+  // An answer pressed under the player is saved without this form, so it is not "update" yet.
+  const hasFeedback =
+    state.status === "saved" ||
+    Object.values(initial ?? {}).some((value) => value !== "") ||
+    questions.some(({ answer }) => answer !== null);
 
   return (
-    <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} onInput={keep} className="flex flex-col gap-6" noValidate>
       <input type="hidden" name="sid" value={visit} />
+      <input type="hidden" name="question" value={question} />
       <fieldset disabled={disabled || pending} className="flex flex-col gap-6">
         <ChoiceGroup
           legend={word("rating", t("rating"))}
@@ -146,6 +219,24 @@ export function FeedbackForm({
             />
           ))}
         </ChoiceGroup>
+        {questions.map(({ text, answer }, index) => {
+          const fields = writtenFields(index);
+          const value = typed.find((own) => own.question === text)?.answer ?? answer ?? "";
+          return (
+            <div key={text} className="wrap-anywhere">
+              <input type="hidden" name={fields.question} value={text} />
+              <TextareaField
+                id={fields.answer}
+                label={text}
+                hint={t("ownAnswerHint", { max: SHORT_ANSWER_MAX })}
+                error={value.length > SHORT_ANSWER_MAX ? fieldError("ownAnswers") : undefined}
+                defaultValue={value}
+                maxLength={SHORT_ANSWER_MAX}
+                rows={2}
+              />
+            </div>
+          );
+        })}
         {tracks ? (
           <SelectField
             // React keeps a select's first choice after a form reset, so a new one is drawn.
@@ -173,7 +264,7 @@ export function FeedbackForm({
         )}
         <TextareaField
           id="comment"
-          label={word("comment", t("comment"))}
+          label={question}
           hint={t("commentHint")}
           error={fieldError("comment")}
           defaultValue={values.comment ?? ""}
@@ -214,6 +305,12 @@ export function FeedbackForm({
         )}
       </fieldset>
       <FormError message={formError} />
+      {homeless.map(({ question: asked, answer }) => (
+        <div key={asked} className="text-sm wrap-anywhere">
+          <p>{t("notSent", { question: asked })}</p>
+          <blockquote className="whitespace-pre-line text-muted-foreground">“{answer}”</blockquote>
+        </div>
+      ))}
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" disabled={disabled || pending}>
           {pending ? t("pending") : hasFeedback ? t("update") : t("submit")}

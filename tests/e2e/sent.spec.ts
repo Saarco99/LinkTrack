@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { Pool } from "pg";
+import { E2E_DATABASE_URL } from "./config";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { seedSentDashboard, seedSoundCloudPress } from "./support/sent";
 import { disclosure } from "./support/disclosure";
@@ -127,6 +129,40 @@ test("Sent shows campaign results, filters, failure actions and contact activity
     });
   expect(tilePaints).toBe(true);
   await page.screenshot({ path: test.info().outputPath("sent-phone.png") });
+});
+
+test("a sent message says what the person did with it", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  const label = (name: string) =>
+    page.getByRole("article").filter({ hasText: name }).locator("header [data-slot=badge]");
+  try {
+    await page.goto("/sent");
+    await expect(label("Mara Example")).toHaveText("Replied");
+    await expect(label("Ines Example")).toHaveText("Sent");
+
+    await pool.query("delete from reply where workspace_id = $1", [workspaceId]);
+    await page.reload();
+    await expect(label("Mara Example")).toHaveText("Played");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: test.info().outputPath("sent-labels-phone.png") });
+
+    // The campaign's own page uses the same word.
+    await page
+      .getByRole("article")
+      .filter({ hasText: "Mara Example" })
+      .getByRole("link", { name: "Night Drive promo" })
+      .click();
+    const row = page.getByRole("listitem").filter({ hasText: "Mara Example" });
+    await expect(row.locator("[data-slot=badge]").first()).toHaveText("Played");
+
+    await pool.query("update listen_link set plays = 0 where workspace_id = $1", [workspaceId]);
+    await page.goto("/sent");
+    await expect(label("Mara Example")).toHaveText("Opened");
+  } finally {
+    await pool.end();
+  }
 });
 
 test("Sent squares follow the filters and each member chooses and orders them", async ({

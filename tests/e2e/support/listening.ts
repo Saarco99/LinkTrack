@@ -20,6 +20,10 @@ export interface LinkAccess {
   feedbackBeforeDownload?: boolean;
   playLimit?: number | null;
   plays?: number;
+  /** The person's role; "other" when left out, as for a new contact. */
+  role?: "dj" | "producer" | "label" | "press" | "other";
+  /** Adds the person to the campaign of this link instead of a new one. */
+  sameCampaignAs?: string;
 }
 
 /** Which of the suite's two servers the link is for. */
@@ -103,21 +107,28 @@ async function insertLink(
   };
   const email = `avery-${randomUUID()}@example.com`;
   const contactId = await one(
-    `insert into contact (workspace_id, name, email, email_normalized)
-       values ($1, 'Avery Quinn', $2, $2) returning id`,
-    [workspaceId, email],
+    `insert into contact (workspace_id, name, email, email_normalized, role)
+       values ($1, 'Avery Quinn', $2, $2, $3) returning id`,
+    [workspaceId, email, access.role ?? "other"],
   );
-  const campaignId = await one(
-    `insert into campaign
-         (workspace_id, track_id, release_id, name, link_expiry_days, feedback_before_download)
-       values ($1, $2, $3, 'Night Drive promo', 30, $4) returning id`,
-    [
-      workspaceId,
-      "trackId" in subject ? subject.trackId : null,
-      "releaseId" in subject ? subject.releaseId : null,
-      access.feedbackBeforeDownload ?? false,
-    ],
-  );
+  const campaignId = access.sameCampaignAs
+    ? await one(
+        `select r.campaign_id as id from listen_link l
+           join campaign_recipient r on r.id = l.campaign_recipient_id
+         where l.id = $1 and l.workspace_id = $2`,
+        [access.sameCampaignAs, workspaceId],
+      )
+    : await one(
+        `insert into campaign
+           (workspace_id, track_id, release_id, name, link_expiry_days, feedback_before_download)
+         values ($1, $2, $3, 'Night Drive promo', 30, $4) returning id`,
+        [
+          workspaceId,
+          "trackId" in subject ? subject.trackId : null,
+          "releaseId" in subject ? subject.releaseId : null,
+          access.feedbackBeforeDownload ?? false,
+        ],
+      );
   const recipientId = await one(
     `insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
        values ($1, $2, $3, 'email') returning id`,

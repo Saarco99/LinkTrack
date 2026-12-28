@@ -21,7 +21,7 @@ Your tracks, links, contacts, messages and settings. They belong to your workspa
 
 ## People you send music to
 
-For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off. An artist's catalog page, a private page with more of their music for one person, records the same kind of activity for that person: visits, plays, how much was heard, downloads and answers. It has the same notice and opt-out link.
+For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback, answers to the artist's questions and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off. An artist's catalog page, a private page with more of their music for one person, records the same kind of activity for that person: visits, plays, how much was heard, downloads and answers. It has the same notice and opt-out link.
 
 ## Marks in downloads
 

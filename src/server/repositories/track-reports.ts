@@ -245,6 +245,7 @@ export async function listSupportCredits(
       contactId: campaignRecipient.contactId,
       creditName: feedback.creditName,
       comment: feedback.comment,
+      commentQuestion: feedback.commentQuestion,
       rating: feedback.rating,
       willPlay: feedback.willPlay,
       publicQuote: feedback.publicQuote,
@@ -283,7 +284,9 @@ export async function listSupportCredits(
   return rows.flatMap(({ publicQuote, ...row }) => {
     const creditName = row.creditName?.trim() ?? "";
     if (creditName === "" || row.contactId === null) return [];
-    const words = publicQuote ? {} : { comment: null, rating: null, willPlay: null };
+    const words = publicQuote
+      ? {}
+      : { comment: null, commentQuestion: null, rating: null, willPlay: null };
     return [{ ...row, ...words, contactId: row.contactId, creditName }];
   });
 }

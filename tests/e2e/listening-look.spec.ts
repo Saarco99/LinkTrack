@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { E2E_MAIL_DATABASE_URL } from "./config";
 import { seedListenLinkForRelease, seedListenLinkForTrack } from "./support/listening";
+import { hidePreview, showPreview } from "./support/phone-preview";
 import { signInAsNewMember } from "./support/member";
 import { unreadableText } from "./support/readable";
 
@@ -365,7 +366,11 @@ test("on Basic everything can be tried, and a note says that saving is available
     .getByLabel("Choose a logo")
     .setInputFiles(await drawnLogo(page, { width: 1200, height: 300, color: "#ff7a59" }));
   // Their own logo, in their own browser: nothing was sent.
+  await showPreview(page);
   await expect(preview.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(preview).toBeInViewport({ ratio: 0.9 });
+  await shot(page, "preview-open-phone");
+  await hidePreview(page);
   // No button that would only refuse: a note in its place says what saving needs.
   await expect(page.getByRole("button", { name: "Save my look" })).toHaveCount(0);
   const note = page.getByRole("group", { name: "Available on Pro and Max" });
@@ -443,10 +448,11 @@ for (const [device, viewport] of [
       if (!box) throw new Error("not on the page");
       return box.y + box.height;
     };
-    const topOf = async (name: string) =>
-      (await page.getByRole("heading", { name, exact: true }).boundingBox())?.y ?? 0;
+    // On a phone the preview opens with a button, so the first choice is next.
+    const choices = page.getByRole("group", { name: "Pick a look" });
+    const choicesStart = (await choices.boundingBox())?.y ?? 0;
     const noteEnds = await bottomOf(note);
-    expect(await topOf("Preview")).toBeGreaterThan(noteEnds);
+    expect(choicesStart).toBeGreaterThan(noteEnds);
     expect(noteEnds).toBeLessThan(viewport.height);
     await expectNoSidewaysScroll(page);
     await shot(page, `look-note-${device}`);

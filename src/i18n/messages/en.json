@@ -378,7 +378,10 @@
           "Press Add a logo. A PNG with a see-through background works best.",
           "Press Save my look. All your listening pages change at once, also the links you already sent.",
           "To undo it, hold Back to the LinkTrack look.",
-          "Try any look here. Your listeners see it on Pro and Max."
+          "To show DJs, labels, producers or press their own words and questions, press Page versions. There is a ready-made start for DJs, labels and producers, or start empty. The role on a contact decides which page they get, and everyone else gets your normal page. Releases and your catalog always show the normal page.",
+          "Each page version can ask up to three questions of your own, such as “Would you like to sign it?”. People answer with a button or in their own words. You read the answers in the campaign results and on their contact page.",
+          "Choose if the page asks “Will you play it?”. Only a “yes” to that question counts as “will play”. The stars are the same on every page version.",
+          "Try any look and any page version here. Your listeners see them on Pro and Max."
         ]
       },
       "email": {
@@ -581,18 +584,18 @@
         "title": "Send by hand on SoundCloud, Trackstack, Instagram and WhatsApp",
         "do": [
           "Open Send by hand from Home, the campaign or Sent.",
-          "Press Copy & open SoundCloud. It copies the message and opens their profile.",
+          "Press Copy & open SoundCloud. It copies the message and opens their profile. On an iPhone, press Copy message, then the button that opens it.",
           "Paste the message there and send it.",
-          "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On the last one, press Mark as sent.",
+          "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On an iPhone the button says “Sent, copy the next one”, and you open the chat yourself. On the last one, press Mark as sent.",
           "No profile link? Press Copy message instead. Under More you find Copy only and Open SoundCloud profile, which do one part each, and Remove from list."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
         "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
         "steps": [
           "After you approve them, SoundCloud, Trackstack, Instagram and WhatsApp messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
-          "For each person, press Copy & open. It copies the message, with their own private link in it, and opens their SoundCloud profile, Trackstack inbox, Instagram chat (on a computer, their profile: press Message there) or WhatsApp chat.",
+          "For each person, press Copy & open. It copies the message, with their own private link in it, and opens their SoundCloud profile, Trackstack inbox, Instagram chat (on a computer, their profile: press Message there) or WhatsApp chat. On an iPhone these are two presses: Copy message, then the button that opens the chat.",
           "Paste the message there and send it. If your browser stops the new tab, press the Open button that comes up. Copy only, opening without copying and Remove from list are under More.",
-          "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. Want to stop? Press Mark as sent instead.",
+          "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. On an iPhone the button says “Sent, copy the next one”, and you open the chat with one more tap. Want to stop? Press Mark as sent instead.",
           "Did you forget to mark one? When they open their link, LinkTrack asks if you sent it. It never marks a message by itself.",
           "Someone who opted out, or whom you marked do not contact, is not on the list. A line below it says who was taken off.",
           "With messages on more than one channel, press WhatsApp, Instagram or another one above the list to do them in one go.",
@@ -805,6 +808,7 @@
           "Open Account, then Plan. You see your plan and how much of your storage is used.",
           "Every account starts on Basic, with 1 GB. Pro has 10 GB and Max has 50 GB.",
           "Pro and Max also include your own colours and logo on your listening pages, under Account, then Listening page. If a paid plan ends, your pages go back to the LinkTrack look. Your own look is kept and comes back with the plan.",
+          "Page versions, with other words and your own questions for DJs, labels, producers and press, are on Pro and Max too, as many on both. They are also kept if your plan ends, and people see your normal page until it is back.",
           "Pro and Max are not on sale yet, so there is nothing to buy.",
           "Your audio files, your profile picture and your logo use storage. SoundCloud and Dropbox links don’t.",
           "If your storage is full, new uploads are refused, but everything you uploaded still plays. To make room, remove the audio from a track you no longer send."
@@ -926,6 +930,7 @@
         "points": [
           "Look around with sample data before you add anything of your own.",
           "Your own colours and logo on your listening pages, with a live preview. Available on the paid plans.",
+          "Page versions: other words and your own questions on your listening page for DJs, labels, producers and press. Available on the paid plans.",
           "Send an EP or album: 2 to 20 tracks behind one private link, with results for every track.",
           "Fill in a track from its SoundCloud link, even one shared from the SoundCloud phone app.",
           "Upload WAV, MP3, FLAC or AIFF files. Listeners hear a 320 kbps MP3 copy of the large ones, and downloads keep the full quality.",
@@ -965,6 +970,7 @@
       "ownLook": "Your own colours and logo on your listening pages",
       "pageStyle": "A heading font and a background picture of your choice on your listening pages",
       "pageWords": "Your own words for the question, the buttons and the feedback labels on your listening pages",
+      "pageVersions": "Page versions: other words and your own questions for DJs, labels, producers and press on your listening pages",
       "catalog": "A private catalog page for each contact, with more of your music",
       "emailButtons": "Links in your emails as buttons, if you want them"
     },
@@ -1318,7 +1324,9 @@
       "failed": "Failed",
       "cancelled": "Cancelled",
       "awaiting_manual": "Send by hand",
-      "waiting_to_send": "Waiting to send"
+      "opened": "Opened",
+      "played": "Played",
+      "replied": "Replied"
     },
     "channels": {
       "email": "Email",
@@ -1456,6 +1464,8 @@
   "queue": {
     "title": "Send by hand",
     "intro": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and press “Sent, open the next one”.",
+    "introTapToOpen": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy message, then the button that opens the chat. Paste the message there and send it, then come back and press “Sent, copy the next one”.",
+    "introTrackstack": "On Trackstack, copying opens the inbox too.",
     "introHeading": "How this works",
     "forCampaign": "Showing only {campaign}.",
     "showAll": "Show everything waiting",
@@ -1517,6 +1527,7 @@
       "whatsapp": "Copied. Your WhatsApp chat with {name} is open. Paste and send, then come back and press “{button}”."
     },
     "tabBlocked": "Copied, but your browser stopped the new tab. Press “{button}”, paste the message and send it.",
+    "copiedThenOpen": "Copied. Now press “{button}”, paste the message there and send it.",
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
     "copiedLabel": "The message to send, with their private link",
     "open": {
@@ -1534,7 +1545,9 @@
       "whatsapp": "No WhatsApp number saved for this person."
     },
     "sentAndNext": "Sent, open the next one",
+    "sentAndCopyNext": "Sent, copy the next one",
     "openingNext": "Opening the next one…",
+    "copyingNext": "Copying the next one…",
     "nextUp": "Next: {name}, {channel}",
     "markSent": "Mark as sent",
     "saving": "Saving…",
@@ -2262,6 +2275,151 @@
         "tooLong": "This is too long.",
         "invalidCharacters": "Use plain words on one line, without < or >."
       }
+    },
+    "versions": {
+      "title": "Page versions",
+      "back": "Back to Listening page",
+      "description": "Show DJs, labels, producers and press their own words and questions. The role on a contact decides which page they get. Everyone else gets your normal page.",
+      "entry": {
+        "heading": "Other words and questions for DJs, labels and producers",
+        "body": "A label listens for other things than a DJ. With page versions, each of them reads words written for them and answers your own questions."
+      },
+      "needsPlan": {
+        "title": "Page versions need {pro} or {max}",
+        "tryIt": "You can try everything here for free. To save a page version and show it to people, you need {pro} or {max}.",
+        "kept": "Your page versions are kept, but everyone gets your normal page now. They come back when you are on {pro} or {max} again.",
+        "link": "See the plans"
+      },
+      "choices": {
+        "heading": "Your pages",
+        "normal": "Normal page",
+        "everyoneElse": "Everyone else",
+        "nobody": "Nobody yet",
+        "new": "New page version",
+        "notSaved": "Not saved yet",
+        "changed": "Changes not saved yet"
+      },
+      "starts": {
+        "heading": "Add a page version. You can change all the words and questions.",
+        "full": "You have {max} page versions, and that is the most you can have. Delete one to add another.",
+        "empty": "Start empty",
+        "djs": {
+          "button": "For DJs",
+          "name": "DJs",
+          "opening": "Thanks for listening. I would love to know if this works in your sets.",
+          "preferredVersion": "Which version do you prefer?",
+          "questions": {
+            "where": "Where will you play it?"
+          }
+        },
+        "labels": {
+          "button": "For labels",
+          "name": "Labels",
+          "opening": "Thanks for listening. I would love to know if this fits your label.",
+          "preferredVersion": "Which version would you release?",
+          "questions": {
+            "sign": "Would you like to sign it?",
+            "change": "What would you change?",
+            "when": "When could you release it?"
+          }
+        },
+        "producers": {
+          "button": "For producers",
+          "name": "Producers",
+          "opening": "Thanks for listening. I would love to hear what you think of the production.",
+          "preferredVersion": "Which version works best?",
+          "questions": {
+            "remix": "Would you like to remix it?",
+            "mix": "How is the mix?"
+          }
+        }
+      },
+      "name": {
+        "label": "Name",
+        "hint": "Only you see this name."
+      },
+      "roles": {
+        "heading": "Who gets this page",
+        "hint": "The role is on each contact’s page. A role can be on one page version only.",
+        "taken": "Already on “{name}”",
+        "nobody": "Nobody gets this page until you choose a role."
+      },
+      "words": {
+        "heading": "Words on this page",
+        "hint": "Leave a box empty to use the words of your normal page. Single tracks only: releases and your catalog always use the normal page.",
+        "limit": "Up to {max} characters.",
+        "openingHint": "Under the greeting. Leave it empty to show no line.",
+        "fields": {
+          "opening": "Opening line",
+          "preferredVersion": "The preferred version label",
+          "comment": "The comment label"
+        },
+        "stars": "The stars and the heading above them are as on your normal page, so your average is always about one question."
+      },
+      "questions": {
+        "heading": "Questions on this page",
+        "hint": "Up to {max} questions of your own. People can skip every one, and only you see the answers.",
+        "willPlay": "Ask “Will you play it?”",
+        "willPlayHint": "Only a “yes” to this question counts as “will play”, so its words and buttons are always the same. Turn it off for people who do not play tracks, such as labels. Answers you already have stay.",
+        "legend": "Question {number}",
+        "text": "Your question",
+        "limit": "Up to {max} characters.",
+        "kind": "How people answer",
+        "kinds": {
+          "yes_maybe_no": "Yes, maybe or no",
+          "choose_one": "Choose one of your answers",
+          "short_text": "In their own words"
+        },
+        "kindHints": {
+          "yes_maybe_no": "Three buttons under the player.",
+          "choose_one": "Your own buttons under the player, {min} to {max} of them.",
+          "short_text": "A small text box with the feedback, under the stars."
+        },
+        "choice": "Answer {number}",
+        "removeChoice": "Remove answer {number}",
+        "addChoice": "Add an answer",
+        "remove": "Remove this question",
+        "add": "Add a question",
+        "kept": "If you change or remove a question, the answers you already have stay in your results. New words make a new question, which people have not answered yet.",
+        "errors": {
+          "question": "Write your question, or remove it.",
+          "choice": "Write this answer, or choose another way to answer.",
+          "choiceOrRemove": "Write this answer, or remove it."
+        }
+      },
+      "normal": {
+        "body": "Everyone without a page version gets this page. Releases and your catalog use it too.",
+        "link": "Change the normal page"
+      },
+      "preview": "Preview",
+      "save": "Save this page",
+      "saving": "Saving…",
+      "saved": "Saved. Links you already sent show it too.",
+      "savedForNobody": "Saved. Nobody gets this page until you choose a role.",
+      "discard": "Don’t add it",
+      "deleted": "The page version is deleted. These people get your normal page again.",
+      "delete": {
+        "button": "Delete this page version",
+        "hint": "Hold the button to delete it.{seen, select, true { These people then get your normal page again.} other {}}",
+        "confirm": "Delete this page version?{seen, select, true { These people then get your normal page again.} other {}}"
+      },
+      "onlyPreview": "What you change here is only a preview.",
+      "errors": {
+        "required": "Give it a name.",
+        "tooLong": "This is too long.",
+        "repeated": "You already have this one. Use other words.",
+        "invalidCharacters": "Use plain words on one line, without < or >.",
+        "check": "Some fields need fixing. Nothing was saved yet.",
+        "role_taken": "Another page version has one of these roles now. Take it off here, or change the other one first. Nothing was saved.",
+        "too_many": "You already have the most page versions you can have. Nothing was saved.",
+        "not_found": "This page version was deleted in another window. Press Save this page to add it again.",
+        "plan_needed": "Your plan does not include page versions. Nothing was saved.",
+        "failed": "It was not saved. Please try again.",
+        "changed_elsewhere": "This page version was changed somewhere else, so yours is not saved yet. Press Save this page to replace it with yours, or use the saved one.",
+        "notDeleted": "It was not deleted. Please try again."
+      },
+      "deletedForNobody": "The page version is deleted.",
+      "useSaved": "Use the saved one"
     }
   },
   "appearance": {
@@ -2550,7 +2708,7 @@
       "button": "Delete contact",
       "deleting": "Deleting…",
       "detailsHeading": "What is deleted and what LinkTrack keeps",
-      "details": "Deleted for good: the contact and their personal data, which means their name and address in past campaigns, message text, replies, feedback comments and listening sessions. Campaign totals stay the same. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once. If they already got messages, one-way codes of its links are kept too, for the same reason."
+      "details": "Deleted for good: the contact and their personal data, which means their name and address in past campaigns, message text, replies, feedback comments, answers and listening sessions. Campaign totals stay the same, except the counts of answers to your own questions. If they opted out, the opt-out is kept, so they are never contacted again. If they already got messages, LinkTrack keeps protected codes of the addresses those went to, only so that they can still opt out with the links in them. A code cannot be read back as the address, and blocks nobody unless they opt out. Their catalog page closes at once. If they already got messages, one-way codes of its links are kept too, for the same reason."
     },
     "listsButton": "Lists",
     "lists": {
@@ -2798,7 +2956,9 @@
       "failed": "Failed",
       "cancelled": "Cancelled",
       "awaiting_manual": "Send by hand",
-      "replied": "Replied"
+      "replied": "Replied",
+      "opened": "Opened",
+      "played": "Played"
     },
     "stateCount": "{state}: {count, number}",
     "settings": {
@@ -2818,7 +2978,7 @@
       "allowDownload": "Allow downloads",
       "allowDownloadHint": "Off by default. Recipients can only stream the track.",
       "feedbackBeforeDownload": "Ask for feedback before a download",
-      "feedbackBeforeDownloadHint": "With downloads on, recipients rate the track and leave a comment before the file unlocks.",
+      "feedbackBeforeDownloadHint": "With downloads on, recipients rate the track and leave a comment before the file unlocks. On a page version, an answer to one of your own questions counts like a comment.",
       "playLimit": "Plays per recipient",
       "playLimitHint": "Each visit where they listen for more than 5 seconds counts as one play. You can change it per recipient later.",
       "noPlayLimit": "No limit",
@@ -3006,6 +3166,7 @@
         "listenLink": "a listening link"
       },
       "preview": {
+        "window": "Preview of your message",
         "title": "What {name} gets",
         "sampleTitle": "Example of what people get",
         "sampleName": "Sam Example",
@@ -3317,12 +3478,24 @@
           "wentToSoundCloud": "Went to SoundCloud",
           "bounced": "Bounced",
           "downloads": "Downloads",
+          "preferredVersion": "Preferred version",
+          "commentQuestion": "Question above the comment",
+          "comment": "Comment",
+          "ownAnswers": "Answers to your own questions",
           "trackPlays": "{track}: plays",
           "trackHeard": "{track}: heard (%)",
           "trackCompleted": "{track}: listened to the end",
           "trackDownloads": "{track}: downloads",
           "trackWillPlay": "{track}: will play",
           "favorite": "Favourite track"
+        },
+        "answers": {
+          "title": "Answers to your questions",
+          "description": "How many people gave each answer. Every question is counted by itself, and only you see this."
+        },
+        "words": {
+          "title": "What people said",
+          "description": "Their feedback on this campaign. Only you see this list."
         },
         "wentToSoundCloud": "Went to SoundCloud: {count}",
         "bounced": "{count, plural, one {# email came back undelivered.} other {# emails came back undelivered.}}",
@@ -4182,6 +4355,7 @@
       "hint": "The artist allows you to download this track.",
       "hintWithFormat": "The artist allows you to download this track. You get {format, select, mp3 {an MP3} flac {a FLAC} aiff {an AIFF} other {a WAV}} file.",
       "locked": "Rate the track and leave a comment to unlock the download.",
+      "lockedQuestions": "Rate the track, and answer a question or leave a comment, to unlock the download.",
       "lockedLink": "Go to feedback",
       "tagComment": "Unreleased promo. Please do not share.",
       "marked": "Your download carries an inaudible mark that is unique to you. Getting your copy ready can take up to a minute.",
@@ -4210,8 +4384,10 @@
       "preferredVersionHint": "Optional, for example Extended Mix or Dub.",
       "comment": "Comment",
       "commentHint": "Up to 2,000 characters.",
+      "ownAnswerHint": "Optional. Up to {max} characters.",
+      "notSent": "Not sent, because the page no longer asks “{question}”. You wrote:",
       "publicCredit": "Credit me in the artist's support list",
-      "publicCreditHint": "Your name, your comment, your rating and whether you will play it may be shown publicly next to this track, for example on a report the artist shares. Leave this unticked to stay private.",
+      "publicCreditHint": "Your name, your comment, your rating and, if the page asks it, whether you will play it may be shown publicly next to this track, for example on a report the artist shares. Answers to other questions are never shown. Leave this unticked to stay private.",
       "creditName": "Name to credit",
       "creditNameHint": "Needed only when you tick the box above.",
       "submit": "Send feedback",
@@ -4219,8 +4395,9 @@
       "pending": "Sending…",
       "saved": "Thank you. Your feedback was saved.",
       "errors": {
-        "emptyFeedback": "Add a rating or a comment before sending.",
+        "emptyFeedback": "Add a rating or write something before sending.",
         "creditNameRequired": "Enter the name to credit, or untick the box.",
+        "questionChanged": "The questions on this page changed while it was open, so nothing was sent yet. Please read them, then send again.",
         "unavailable": "This link is no longer available, so your feedback was not saved.",
         "preview": "Feedback is off while you are signed in as the artist."
       },
@@ -4241,7 +4418,7 @@
       "title": "Privacy notice",
       "back": "Back to the listening page",
       "defaultIntro": "This page was sent to you by the artist named on it, using LinkTrack. The artist is responsible for the data described here.",
-      "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads, the feedback you send and, once the music is out, which store button you pressed. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
+      "defaultRecorded": "When you open the page and play a track, it records when you visited, which tracks you played, how far you listened and which parts you heard or replayed, downloads, the feedback and answers you send and, once the music is out, which store button you pressed. The artist can share a report with the totals; it shows your name, words or rating only if you ticked the box to be credited. It also keeps a coarse device type (desktop, mobile or tablet) and a one-way code derived from your IP address that changes every day. Your IP address itself is not stored.",
       "defaultNoThirdParties": "No analytics or advertising services are used. Tracks hosted on SoundCloud play in SoundCloud's own player, which SoundCloud's privacy policy covers.",
       "marks": "Downloads of audio files can carry an inaudible mark that is unique to you, so that the artist can see whose copy a leaked file is. The track page tells you beside the download button. LinkTrack keeps the mark with your listening link, and when you first and last downloaded the track. The mark itself is random and holds no name, and it is deleted when your link or your contact details are deleted.",
       "defaultOptOut": "You can ask not to be contacted again with the link at the bottom of the track page, or by replying to the artist's message.",
@@ -4260,6 +4437,14 @@
       "errors": {
         "unavailable": "This link is no longer available, so your answer was not saved.",
         "preview": "Answers are off while you are signed in as the artist."
+      }
+    },
+    "ownQuestions": {
+      "saved": "Thanks, the artist will see your answer.",
+      "errors": {
+        "unavailable": "This link is no longer available, so your answer was not saved.",
+        "preview": "Answers are off while you are signed in as the artist.",
+        "changed": "The questions on this page changed while it was open, so your last answer was not saved. Please look at them again."
       }
     },
     "release": {
@@ -4364,7 +4549,8 @@
     "releaseNew": "press the record..",
     "report": "tell us what broke..",
     "catalog": "more from the vault..",
-    "notFound": "lost the signal.."
+    "notFound": "lost the signal..",
+    "pageVersions": "right words for each ear.."
   },
   "accountEmails": {
     "verify": {
@@ -4397,7 +4583,7 @@
     },
     "recipients": {
       "heading": "People you send music to",
-      "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off."
+      "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback, answers to the artist’s questions and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off."
     },
     "marks": {
       "heading": "Marks in downloads",
@@ -5275,6 +5461,9 @@
       }
     }
   },
+  "feedbackWords": {
+    "preferredVersion": "Preferred version: {version}"
+  },
   "emailButtons": {
     "listen": "Listen",
     "catalog": "Hear more"
@@ -5282,9 +5471,22 @@
   "personalCopy": {
     "tryItOut": "Try any look here. On your own server, your listeners see the LinkTrack look. Your own look is available on linktrack.app.",
     "catalogTryItOut": "Set up your catalog and see the preview here. Saving it is available on linktrack.app.",
+    "versionsTryItOut": "Try page versions here. On your own server, everyone sees your normal page. Page versions are available on linktrack.app.",
     "title": "Available on linktrack.app",
     "body": "LinkTrack on your own server has everything in Basic. This extra is available on linktrack.app.",
     "link": "Go to linktrack.app",
     "catalog": "Catalog pages are available on linktrack.app. LinkTrack on your own server has everything in Basic."
+  },
+  "ownAnswers": {
+    "answers": {
+      "yes": "Yes",
+      "maybe": "Maybe",
+      "no": "No"
+    },
+    "total": "{count, plural, one {# person answered} other {# people answered}}"
+  },
+  "phonePreview": {
+    "show": "Show preview",
+    "hide": "Hide preview"
   }
 }

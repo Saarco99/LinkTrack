@@ -60,16 +60,29 @@ describe("downloads", () => {
   it("asks for a rating and a comment first when the campaign wants feedback", () => {
     const gated = { ...ready, feedbackBeforeDownload: true };
     expect(downloadState(gated)).toBe("needs_feedback");
-    expect(downloadState({ ...gated, feedback: { rating: 4, comment: null } })).toBe(
+    expect(
+      downloadState({ ...gated, feedback: { rating: 4, comment: null, ownAnswers: [] } }),
+    ).toBe("needs_feedback");
+    expect(
+      downloadState({ ...gated, feedback: { rating: null, comment: "Big tune", ownAnswers: [] } }),
+    ).toBe("needs_feedback");
+    expect(
+      downloadState({ ...gated, feedback: { rating: 4, comment: "  ", ownAnswers: [] } }),
+    ).toBe("needs_feedback");
+    expect(
+      downloadState({ ...gated, feedback: { rating: 4, comment: "Big tune", ownAnswers: [] } }),
+    ).toBe("ready");
+  });
+
+  it("takes an answer to an own question for a comment, but still wants the stars", () => {
+    const gated = { ...ready, feedbackBeforeDownload: true };
+    const ownAnswers = [{ kind: "yes_maybe_no", question: "Sign it?", answer: "no" }];
+    expect(downloadState({ ...gated, feedback: { rating: 2, comment: null, ownAnswers } })).toBe(
+      "ready",
+    );
+    expect(downloadState({ ...gated, feedback: { rating: null, comment: null, ownAnswers } })).toBe(
       "needs_feedback",
     );
-    expect(downloadState({ ...gated, feedback: { rating: null, comment: "Big tune" } })).toBe(
-      "needs_feedback",
-    );
-    expect(downloadState({ ...gated, feedback: { rating: 4, comment: "  " } })).toBe(
-      "needs_feedback",
-    );
-    expect(downloadState({ ...gated, feedback: { rating: 4, comment: "Big tune" } })).toBe("ready");
   });
 
   it("never asks for feedback when the gate is off", () => {
@@ -83,7 +96,7 @@ describe("downloads", () => {
         ...ready,
         allowDownload: false,
         feedbackBeforeDownload: true,
-        feedback: { rating: 5, comment: "Yes" },
+        feedback: { rating: 5, comment: "Yes", ownAnswers: [] },
       }),
     ).toBe("off");
   });

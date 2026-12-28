@@ -4,6 +4,7 @@ import { hashPassword } from "@/server/auth/password";
 import { accentSwatch, paletteOf } from "@/server/domain/app-theme";
 import { E2E_DATABASE_URL } from "./config";
 import { seedListenLink } from "./support/listening";
+import { hidePreview, showPreview } from "./support/phone-preview";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(!canReachDatabase, "the recipient-page check sets a theme in the e2e database");
@@ -97,6 +98,26 @@ test("a theme is kept for the account, shown before any script, and saved withou
   } finally {
     await context.close();
   }
+});
+
+test("on a phone the preview of a theme is one tap away from every choice", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAsNewMember(page);
+  await page.goto("/settings/appearance");
+  const show = page.getByRole("button", { name: "Show preview" });
+  await expect(show).toBeInViewport();
+  await choose(page, "High contrast");
+  await expect(show).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath("themes-phone.png") });
+  await showPreview(page);
+  const preview = page.getByRole("group", { name: /^Preview of LinkTrack/ });
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  await expect(preview).toHaveCSS("background-color", background("contrast"));
+  await page.screenshot({ path: test.info().outputPath("theme-preview-phone.png") });
+  await hidePreview(page);
+  await choose(page, "Gold");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 });
 
 test("pages recipients see keep their own look, whatever the artist's theme", async ({

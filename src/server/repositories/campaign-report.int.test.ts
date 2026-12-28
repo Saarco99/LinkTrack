@@ -62,6 +62,9 @@ describe("campaign report repository", () => {
       listenLinkId: link.id,
       rating: 5,
       willPlay: "yes",
+      preferredVersion: "Dub Mix",
+      comment: "Yes",
+      commentQuestion: "Would you like to sign it?",
     });
     await db().insert(reply).values({
       workspaceId,
@@ -89,6 +92,9 @@ describe("campaign report repository", () => {
           gaveFeedback: true,
           feedbackRating: 5,
           feedbackWillPlay: "yes",
+          preferredVersion: "Dub Mix",
+          comment: "Yes",
+          commentQuestion: "Would you like to sign it?",
           replied: true,
           bounceReason: null,
         },

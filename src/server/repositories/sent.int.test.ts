@@ -12,6 +12,7 @@ import {
   message,
   reply,
 } from "@/server/db/schema";
+import { listCampaignRecipients } from "./campaigns";
 import { getContactTimeline } from "./contact-timeline";
 import { listLatestActivity } from "./home";
 import { getLastStartedCampaign, getSentTileCounts, listSentMessages } from "./sent";
@@ -206,6 +207,18 @@ describe("sent repository", () => {
       "Sounds great",
       "Will play it Friday",
     ]);
+
+    // The campaign's own steps call the same messages replied as this page does.
+    const listed = (await listSentMessages(workspaceId, { page: 1 })).rows;
+    const inCampaign = await listCampaignRecipients(workspaceId, tree.campaignId);
+    const repliedHere = inCampaign.filter((row) => row.replied).map((row) => row.messageId);
+    expect(repliedHere).toContain(idOf(jules.id, "initial"));
+    expect(repliedHere.sort()).toEqual(
+      listed
+        .filter((row) => row.campaignId === tree.campaignId && row.replyReceivedAt !== null)
+        .map((row) => row.id)
+        .sort(),
+    );
 
     expect(await getSentTileCounts(workspaceId, {})).toMatchObject({
       sentMessages: 5,

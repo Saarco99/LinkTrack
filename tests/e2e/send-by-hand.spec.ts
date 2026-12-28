@@ -337,8 +337,18 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   await phone.route("https://ig.me/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" }),
   );
+  // An iPhone opens the app only from a tapped link, so copying opens nothing yet.
+  await expect(phonePage.getByText(/press Copy message, then the button/)).toBeVisible();
+  await phoneItem.getByRole("button", { name: "Copy message" }).click();
+  await expect(
+    phoneItem.getByText("Copied. Now press “Open Instagram chat”, paste the message"),
+  ).toBeVisible();
+  const openChat = phoneItem.getByRole("link", { name: /Open Instagram chat/ });
+  await expect(openChat).toBeFocused();
+  await phonePage.screenshot({ path: test.info().outputPath("instagram-copied-phone.png") });
+  expect(phone.pages()).toHaveLength(1);
   const chatTab = phone.waitForEvent("page");
-  await phoneItem.getByRole("button", { name: /Copy & open Instagram/ }).click();
+  await openChat.tap();
   // On a phone the text names the button to come back to, not a key.
   await expect(
     phoneItem.getByText(`Copied. Your Instagram chat with ${kai} is open.`),
@@ -689,6 +699,8 @@ test("an artist sends to several people with one press between two chats", async
     await expect(item.getByRole("button", { name: "Mark as sent" })).toBeFocused();
     await expect(oneMore).toHaveCount(0);
     await backFromChat();
+    // Nobody is back this soon: the sent button stays quiet for a second.
+    await page.waitForTimeout(1100);
     await page.keyboard.press("Enter");
     await expect(
       page.getByText("WhatsApp is done. 1 message is waiting on other channels."),
@@ -711,6 +723,129 @@ test("an artist sends to several people with one press between two chats", async
   } finally {
     await pool.end();
   }
+});
+
+test("an iPhone opens every chat from a tapped link, an Android phone with the copy", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle } = await seed(workspaceId);
+  const names = ["Ana", "Ben", "Cleo"].map((name) => `${name} Hand ${suffix}`);
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    for (const [index, name] of names.entries()) {
+      await pool.query(
+        `insert into contact (workspace_id, name, instagram_handle) values ($1, $2, $3)`,
+        [workspaceId, name, `hand${index}_${suffix}`],
+      );
+    }
+  } finally {
+    await pool.end();
+  }
+  await page.goto("/campaigns/new");
+  await page.getByLabel("Campaign name").fill(`Promo ${suffix}`);
+  await page.getByLabel("Track", { exact: true }).selectOption({ label: trackTitle });
+  await page.getByRole("button", { name: "Next: pick people" }).click();
+  await page.getByLabel("Search").fill(`Hand ${suffix}`);
+  await page.getByRole("button", { name: "Apply" }).click();
+  for (const name of names) await page.getByLabel(name, { exact: true }).check();
+  await page.getByRole("button", { name: "Add 3 and pick more" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await page.getByRole("button", { name: "Next: review 3 messages" }).click();
+  await approveAll(page, 3, { byHand: true });
+
+  const phoneWith = async (device: "iPhone 15" | "iPhone 15 landscape" | "Pixel 7") => {
+    const phone = await browser.newContext({
+      ...devices[device],
+      baseURL: new URL(page.url()).origin,
+      storageState: await context.storageState(),
+    });
+    await phone.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Instagram itself is never loaded.
+    await phone.route("https://ig.me/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" }),
+    );
+    const phonePage = await phone.newPage();
+    await phonePage.goto("/sent/queue");
+    return { phone, phonePage, item: phonePage.getByRole("article") };
+  };
+
+  const { phone, phonePage, item } = await phoneWith("iPhone 15");
+  const openChat = item.getByRole("link", { name: /Open Instagram chat/ });
+  const nameNow = async () => (await item.getByRole("heading").textContent()) ?? "";
+  const tapChat = async () => {
+    const tab = phone.waitForEvent("page");
+    await openChat.tap();
+    await (await tab).close();
+    await phonePage.bringToFront();
+    // Nobody is back sooner: the sent button stays quiet for a second.
+    await phonePage.waitForTimeout(1100);
+  };
+  const first = await nameNow();
+  await item.getByRole("button", { name: "Copy message" }).tap();
+  await tapChat();
+  expect(await stateOf(workspaceId, first, "instagram")).toBe("awaiting_manual");
+  const next = item.getByRole("button", { name: "Sent, copy the next one" });
+  await expect(item.getByText(/then come back and press “Sent, copy the next one”/)).toBeVisible();
+  await next.tap();
+  await expect(phonePage.getByText("1 sent, 2 to go")).toBeVisible();
+  const second = await nameNow();
+  expect(second).not.toBe(first);
+  expect(await stateOf(workspaceId, first, "instagram")).toBe("sent");
+  // The next chat waits for its own tap, and nobody was marked as sent for it.
+  await expect(openChat).toBeVisible();
+  await expect(openChat).toBeFocused();
+  expect(phone.pages()).toHaveLength(1);
+  expect(await stateOf(workspaceId, second, "instagram")).toBe("awaiting_manual");
+  expect(
+    await phonePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  await phonePage.screenshot({ path: test.info().outputPath("iphone-next.png") });
+  // Skipped, and then somebody else was copied: the clipboard holds that one's link,
+  // so going back asks to copy again and never to paste.
+  await item.getByRole("button", { name: "Skip" }).tap();
+  const third = await nameNow();
+  await item.getByRole("button", { name: "Copy message" }).tap();
+  await expect(openChat).toBeVisible();
+  await item.getByRole("button", { name: "Skip" }).tap();
+  expect(await nameNow()).toBe(second);
+  await expect(openChat).toHaveCount(0);
+  await expect(item.getByText(/Now press/)).toHaveCount(0);
+  await expect(item.getByText("You copied this before.")).toBeVisible();
+  await phonePage.screenshot({ path: test.info().outputPath("iphone-copied-before.png") });
+  await item.getByRole("button", { name: "Copy message" }).tap();
+  await tapChat();
+  await phone.close();
+
+  // Held sideways the buttons stand in one row: a double tap on the chat must not
+  // reach the button that takes the link's place.
+  const tablet = await phoneWith("iPhone 15 landscape");
+  // Both were copied on the other phone, so copying again is under "More".
+  await (await more(tablet.item, "Copy message")).tap();
+  const link = tablet.item.getByRole("link", { name: /Open Instagram chat/ });
+  const box = await link.boundingBox();
+  const at = [(box?.x ?? 0) + 30, (box?.y ?? 0) + (box?.height ?? 0) / 2] as const;
+  await tablet.phonePage.mouse.click(...at);
+  const mark = tablet.item.getByRole("button", { name: "Sent, copy the next one" });
+  await expect(mark).toBeFocused();
+  await tablet.phonePage.mouse.click(...at);
+  await expect(tablet.phonePage.getByText(/1 sent/)).toHaveCount(0);
+  for (const name of [second, third]) {
+    expect(await stateOf(workspaceId, name, "instagram")).toBe("awaiting_manual");
+  }
+  await tablet.phone.close();
+
+  // Android hands the address over from a page too: one press.
+  const android = await phoneWith("Pixel 7");
+  await android.item.getByRole("button", { name: "Skip" }).tap();
+  const tab = android.phone.waitForEvent("page");
+  await (await more(android.item, /Copy & open Instagram/)).tap();
+  await (await tab).waitForURL(/^https:\/\/ig\.me\/m\/hand\d_/);
+  await expect(android.item.getByRole("button", { name: "Sent, open the next one" })).toBeVisible();
+  await android.phone.close();
 });
 
 test("a message about a track that came out meanwhile is edited, approved and sent once", async ({

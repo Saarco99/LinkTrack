@@ -36,6 +36,7 @@ import {
   updateRecipientAccessAction,
 } from "../../actions";
 import { StepNoticeBox } from "../../step-notice";
+import { ResultBadge } from "../result-badge";
 import { CandidatePicker } from "./candidate-picker";
 import { RecipientAccess } from "./recipient-access";
 import type { LoadedPeople } from "./use-people";
@@ -187,9 +188,7 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
             <span className="font-medium">{recipient.name || t("recipients.erased")}</span>
             <Badge variant="outline">{tChannels(recipient.channel)}</Badge>
             <span className="text-sm text-muted-foreground">{recipient.toAddress}</span>
-            <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
-              {t(`states.${recipient.state}`)}
-            </Badge>
+            <ResultBadge recipient={recipient} />
             {goesByHand(recipient.channel, recipient.state) ? (
               <Badge variant="outline">{t("byHand")}</Badge>
             ) : null}

@@ -50,6 +50,14 @@ export const ASSISTED_CHANNELS = (Object.keys(CHANNEL_ORDER) as AssistedChannel[
   (a, b) => CHANNEL_ORDER[a] - CHANNEL_ORDER[b],
 );
 
+/**
+ * iPhones and iPads hand a web address to an app only when a link is tapped,
+ * not when a page opens it (PROJECT_CONTEXT §3.6). Trackstack is a website.
+ */
+export function opensByTap(channel: AssistedChannel): boolean {
+  return channel !== "trackstack";
+}
+
 /** The contact's current address on a channel sent by hand, as stored. */
 export function contactAddressOn(
   channel: AssistedChannel,

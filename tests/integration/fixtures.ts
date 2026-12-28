@@ -28,6 +28,7 @@ import {
   erasedAddress,
   erasedAddressKey,
   feedback,
+  feedbackAnswer,
   listenEvent,
   listeningLook,
   listeningWords,
@@ -41,6 +42,7 @@ import {
   message,
   messageTemplate,
   messageTransition,
+  pageVersion,
   release,
   releaseClick,
   releaseTrack,
@@ -361,10 +363,27 @@ export async function createFullTree(workspaceId: string) {
     trackId,
     store: "Listen",
   });
-  await database
-    .insert(feedback)
-    .values({ workspaceId, listenLinkId: linkId, rating: 5, favoriteTrackId: trackId });
+  const feedbackId = one(
+    await database
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId: linkId, rating: 5, favoriteTrackId: trackId })
+      .returning({ id: feedback.id }),
+  ).id;
+  await database.insert(feedbackAnswer).values({
+    workspaceId,
+    feedbackId,
+    kind: "yes_maybe_no",
+    question: "Would you like to sign it?",
+    answer: "yes",
+  });
   await database.insert(listeningWords).values({ workspaceId, words: { yes: "Spinning it" } });
+  await database.insert(pageVersion).values({
+    workspaceId,
+    name: "Labels",
+    roles: ["label"],
+    words: { opening: "For your label" },
+    position: 1,
+  });
   await database.insert(catalog).values({ workspaceId, inEmails: true });
   await database.insert(catalogTrack).values({ workspaceId, trackId, position: 1, download: "on" });
   const catalogToken = generateListenToken();

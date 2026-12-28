@@ -22,6 +22,7 @@ import { ListenBackdrop } from "@/components/listen/listen-backdrop";
 import { ListenVisit, VisitLink } from "@/components/listen/listen-visit";
 import { ListeningPlayer } from "@/components/listen/listening-player";
 import { OutNowButtons } from "@/components/listen/out-now";
+import { OwnQuestions } from "@/components/listen/own-questions";
 import { PageWordsProvider } from "@/components/listen/page-words";
 import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
@@ -29,6 +30,9 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import type { FormValues } from "@/lib/form";
+import { askedQuestion } from "@/server/domain/listening/feedback";
+import { buttonQuestionsOf, isWritten, savedAnswer } from "@/server/domain/page-questions";
+import type { ShownPage } from "@/server/domain/page-versions";
 import { formatDuration } from "@/server/domain/tracks";
 import type { FeedbackView } from "@/server/repositories/listen-links";
 import {
@@ -43,8 +47,8 @@ import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
 import { backdropOf } from "@/server/domain/listening-style";
 import { catalogOfListenToken } from "@/server/services/catalog-page";
 import { lookOfListenToken } from "@/server/services/listening-look";
-import { wordsOfListenToken } from "@/server/services/page-words";
-import { submitFeedbackAction, submitWillPlayAction } from "./actions";
+import { pageOfListenToken } from "@/server/services/page-words";
+import { submitFeedbackAction, submitOwnAnswerAction, submitWillPlayAction } from "./actions";
 
 /** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
 export const instant = false;
@@ -78,11 +82,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
-  const [page, outNow, look, words, hearMore, optedOut] = await Promise.all([
+  const [page, outNow, look, shown, hearMore, optedOut] = await Promise.all([
     loadListeningPage(token, requestHeaders),
     loadOutNowPage(token, requestHeaders),
     lookOfListenToken(token),
-    wordsOfListenToken(token),
+    pageOfListenToken(token),
     catalogOfListenToken(token),
     hasOptedOut(token),
   ]);
@@ -92,6 +96,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
     );
   }
   if (!page) return <LinkUnavailable />;
+  const { words, questions } = shown;
   const t = await getTranslations("listen");
   const { release, artistName, profileName, artistPictureId } = page.content;
   const [firstTrack] = page.tracks;
@@ -133,7 +138,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             />
           )}
 
-          <ListenGreeting firstName={page.firstName} isRelease={release !== null} />
+          <ListenGreeting
+            firstName={page.firstName}
+            isRelease={release !== null}
+            opening={words.opening}
+          />
 
           {page.artistPreview ? (
             <Alert>
@@ -145,7 +154,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             {release ? (
               <ReleaseListening page={page} token={token} />
             ) : (
-              <TrackListening page={page} token={token} />
+              <TrackListening page={page} shown={shown} token={token} />
             )}
           </ListenSection>
 
@@ -157,6 +166,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             <FeedbackForm
               action={submitFeedbackAction.bind(null, token)}
               initial={feedbackValues(page.feedback)}
+              commentQuestion={askedQuestion(page.feedback, words.comment ?? t("feedback.comment"))}
+              questions={questions.filter(isWritten).map((question) => ({
+                text: question.text,
+                answer: savedAnswer(question, page.feedback?.ownAnswers ?? []),
+              }))}
               disabled={page.artistPreview}
               tracks={
                 release
@@ -288,7 +302,15 @@ function highlightOf({ highlightSeconds }: ListeningTrack) {
 }
 
 /** A single track: its player, its download and its one-tap answer. */
-async function TrackListening({ page, token }: { page: ListeningPage; token: string }) {
+async function TrackListening({
+  page,
+  shown,
+  token,
+}: {
+  page: ListeningPage;
+  shown: ShownPage;
+  token: string;
+}) {
   const t = await getTranslations("listen");
   const [track] = page.tracks;
   return (
@@ -330,10 +352,21 @@ async function TrackListening({ page, token }: { page: ListeningPage; token: str
           <p className="text-xs text-muted-foreground">{t("openInSoundCloud.hint")}</p>
         </div>
       ) : null}
-      {track.download === "needs_feedback" ? <DownloadLocked text={t("download.locked")} /> : null}
-      <WillPlay
-        action={submitWillPlayAction.bind(null, token)}
-        initial={track.willPlay}
+      {track.download === "needs_feedback" ? (
+        <DownloadLocked
+          text={t(shown.questions.length > 0 ? "download.lockedQuestions" : "download.locked")}
+        />
+      ) : null}
+      {shown.asksWillPlay ? (
+        <WillPlay
+          action={submitWillPlayAction.bind(null, token)}
+          initial={track.willPlay}
+          disabled={page.artistPreview}
+        />
+      ) : null}
+      <OwnQuestions
+        action={submitOwnAnswerAction.bind(null, token)}
+        questions={buttonQuestionsOf(shown.questions, page.feedback?.ownAnswers ?? [])}
         disabled={page.artistPreview}
       />
     </>

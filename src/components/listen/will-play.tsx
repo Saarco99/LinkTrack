@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useId } from "react";
 import { cn } from "@/lib/utils";
+import { AnswerButton } from "./answer-button";
 import { useListenVisit } from "./listen-visit";
 import { usePageWord } from "./page-words";
 
@@ -49,28 +50,18 @@ export function WillPlay({
       </p>
       <div role="group" aria-labelledby={labelId} className="flex flex-wrap gap-2">
         {ANSWERS.map((answer) => {
-          const chosen = state.answer === answer;
           return (
-            <button
+            <AnswerButton
               key={answer}
-              type="submit"
               name="willPlay"
               value={answer}
-              aria-pressed={chosen}
+              // Only the words change: the answer sent stays yes, maybe or no.
+              label={word(answer, t(`answers.${answer}`))}
+              chosen={state.answer === answer}
+              good={answer === "yes"}
+              compact={compact}
               disabled={disabled || pending}
-              className={cn(
-                "pixel-box min-h-11 border py-2 font-pixel text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60",
-                compact ? "px-3" : "px-4",
-                chosen
-                  ? answer === "yes"
-                    ? "border-success bg-success/15 text-success"
-                    : "border-primary-ink bg-primary/15 text-primary-ink"
-                  : "bg-card hover:bg-muted",
-              )}
-            >
-              {/* Only the words change: the answer sent stays yes, maybe or no. */}
-              {word(answer, t(`answers.${answer}`))}
-            </button>
+            />
           );
         })}
       </div>
