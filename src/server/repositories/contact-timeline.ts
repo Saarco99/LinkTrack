@@ -21,7 +21,9 @@ import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
 import type { WillPlay } from "@/server/domain/listening/feedback";
 import type { MessageState } from "@/server/domain/message-state";
+import type { OwnAnswer } from "@/server/domain/page-questions";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+import { listOwnAnswers } from "./own-answers";
 
 const eventTrack = alias(track, "event_track");
 
@@ -53,6 +55,8 @@ export type ContactTimelineEntry = TimelineBase &
         comment: string | null;
         /** The question the comment answered; null when it is not known. */
         commentQuestion: string | null;
+        /** To the artist's own questions, each with the question as it was asked. */
+        ownAnswers: OwnAnswer[];
       }
     | { kind: "replied"; snippet: string | null }
     | { kind: "bounced"; reason: BounceReason }
@@ -371,10 +375,16 @@ export async function getContactTimeline(
         ),
     ]);
 
-  const answers = await listTrackAnswers(
-    workspaceId,
-    feedbackRows.map((row) => row.listenLinkId),
-  );
+  const [answers, ownAnswers] = await Promise.all([
+    listTrackAnswers(
+      workspaceId,
+      feedbackRows.map((row) => row.listenLinkId),
+    ),
+    listOwnAnswers(
+      workspaceId,
+      feedbackRows.map((row) => row.id),
+    ),
+  ]);
 
   const entries: ContactTimelineEntry[] = [
     ...transitions.map((row) => ({
@@ -416,6 +426,7 @@ export async function getContactTimeline(
       preferredVersion: row.preferredVersion,
       comment: row.comment,
       commentQuestion: row.commentQuestion,
+      ownAnswers: ownAnswers.get(row.id) ?? [],
     })),
     ...replies.map((row) => ({
       id: `reply-${row.id}`,

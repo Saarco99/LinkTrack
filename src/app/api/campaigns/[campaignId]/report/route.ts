@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { findMember } from "@/server/auth/session";
 import { writeCsv } from "@/server/domain/csv";
-import { questionToShow } from "@/server/domain/listening/feedback";
+import { questionToShow, type WillPlay } from "@/server/domain/listening/feedback";
 import { reportTrackName } from "@/server/domain/release-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 
@@ -24,12 +24,13 @@ export async function GET(
   const report = await getCampaignReport(member.membership.workspaceId, parsed.data);
   if (!report) return answer(404);
 
-  const [t, tStates, tChannels, tBounces, tForm] = await Promise.all([
+  const [t, tStates, tChannels, tBounces, tForm, tAnswers] = await Promise.all([
     getTranslations("campaigns.review.report.csv"),
     getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
     getTranslations("bounces.short"),
     getTranslations("listen.feedback"),
+    getTranslations("ownAnswers.answers"),
   ]);
   // A release adds columns for each track, so there is still one row per message.
   const releaseTracks = report.releaseTracks ?? [];
@@ -66,6 +67,9 @@ export async function GET(
     t("preferredVersion"),
     t("commentQuestion"),
     t("comment"),
+    // One column for all: the questions differ by person and change over time,
+    // so a column for each would leave a sheet that is mostly empty.
+    t("ownAnswers"),
   ];
   const favorites = new Map(releaseTracks.map((track) => [track.id, reportTrackName(track)]));
   const rows = report.messages.map((message) => [
@@ -100,6 +104,13 @@ export async function GET(
     message.preferredVersion ?? "",
     questionToShow(message.commentQuestion, tForm("comment")) ?? "",
     message.comment ?? "",
+    message.ownAnswers
+      .map(({ kind, question, answer }) => {
+        const said = kind === "yes_maybe_no" ? tAnswers(answer as WillPlay) : answer;
+        return `${question} ${said.replace(/\s+/g, " ")}`;
+      })
+      // On one line, so a row of the sheet stays one row high and easy to filter.
+      .join(" | "),
   ]);
   const csv = writeCsv(headers, rows);
   return new Response(csv, {
