@@ -779,7 +779,8 @@ async function tryEraseContact(
             ),
           )
           // Waits for an answer that is being saved right now, so it is erased too.
-          .for("update")
+          // Not "update": an open of the link has it and then needs the messages.
+          .for("key share")
       ).map((row) => row.id);
       if (linkIds.length > 0) {
         await tx
