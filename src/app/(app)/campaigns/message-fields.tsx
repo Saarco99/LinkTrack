@@ -256,6 +256,7 @@ function TagField({
 /** The page keeps its height while the row is above the phone's keyboard. */
 function FieldBar({ typing, ...props }: { typing: boolean } & Omit<FieldRowProps, "pinned">) {
   const t = useTranslations("campaigns.message");
+  const labels = useFieldLabels();
   const pinned = useKeyboardOpen() && typing;
   return (
     <div
@@ -266,8 +267,11 @@ function FieldBar({ typing, ...props }: { typing: boolean } & Omit<FieldRowProps
       <p aria-hidden className="font-pixel text-sm text-muted-foreground">
         {t("addTo", { part: props.target })}
       </p>
+      <p aria-live="polite" className="sr-only">
+        {props.picked === null ? null : t("tag.picked", { field: labels[props.picked] })}
+      </p>
       <div className={pinned ? "invisible" : undefined}>
-        <FieldRow {...props} pinned={false} />
+        <FieldRow {...props} picked={pinned ? null : props.picked} pinned={false} />
       </div>
       {pinned ? (
         <AboveKeyboard>
@@ -342,20 +346,30 @@ function FieldRow({
           (field) => field !== picked && !(target === "subject" && isBodyOnlyField(field)),
         );
 
-  const fieldButton = (field: MergeField) => (
+  const row = cn(
+    "col-start-1 row-start-1 flex min-w-0 items-center gap-2",
+    pinned ? "overflow-x-auto" : "flex-wrap",
+  );
+  const addButton = (field: MergeField) => (
     <RowButton
-      aria-label={
-        picked === null
-          ? t("addNamed", { field: labels[field] })
-          : t("tag.changeTo", { field: labels[field] })
-      }
+      aria-label={t("addNamed", { field: labels[field] })}
       onClick={() => {
         setOpen(false);
-        if (picked === null) onAdd(field);
-        else onChange(field);
+        onAdd(field);
       }}
     >
-      {picked === null ? <span aria-hidden>+</span> : null} {labels[field]}
+      <span aria-hidden>+</span> {labels[field]}
+    </RowButton>
+  );
+  const changeButton = (field: MergeField) => (
+    <RowButton
+      aria-label={t("tag.changeTo", { field: labels[field] })}
+      onClick={() => {
+        setOpen(false);
+        onChange(field);
+      }}
+    >
+      {labels[field]}
     </RowButton>
   );
   const listButton = (label: string) => (
@@ -371,25 +385,36 @@ function FieldRow({
 
   return (
     <div className={cn("flex min-w-0 gap-3", pinned ? "flex-col-reverse" : "flex-col")}>
-      <div className={cn("flex items-center gap-2", pinned ? "overflow-x-auto" : "flex-wrap")}>
-        {picked === null ? (
-          <>
+      <div className="grid min-w-0">
+        {pinned && picked !== null ? null : (
+          // Keeps its room while a tag is picked, so the text below stays where it is.
+          <div className={cn(row, picked === null ? undefined : "invisible")}>
             {MAIN_FIELDS.map((field) => (
               <span key={field} className="contents">
-                {fieldButton(field)}
+                {addButton(field)}
               </span>
             ))}
             {listButton(t("more"))}
-          </>
-        ) : (
-          <>
+          </div>
+        )}
+        {picked === null ? null : (
+          <div className={row}>
             <span className={cn(fieldTagClass(picked), "text-sm")}>{labels[picked]}</span>
-            <RowButton onClick={onRemove}>{t("tag.remove")}</RowButton>
+            <RowButton
+              onClick={onRemove}
+              aria-label={t("tag.removeNamed", { field: labels[picked] })}
+            >
+              {t("tag.remove")}
+            </RowButton>
             {listButton(t("tag.change"))}
-            <RowButton className="text-muted-foreground" onClick={onKeep}>
+            <RowButton
+              className="text-muted-foreground"
+              onClick={onKeep}
+              aria-label={t("tag.keepNamed", { field: labels[picked] })}
+            >
               {t("tag.keep")}
             </RowButton>
-          </>
+          </div>
         )}
       </div>
       <ul
@@ -397,12 +422,12 @@ function FieldRow({
         hidden={!open}
         className={cn(
           "grid grid-cols-2 gap-x-4 gap-y-3 border-s-2 border-signal ps-3",
-          pinned && "max-h-40 overflow-y-auto",
+          pinned && "max-h-[min(10rem,var(--room))] overflow-y-auto",
         )}
       >
         {listed.map((field) => (
           <li key={field} className="flex min-w-0 flex-col items-start gap-1">
-            {fieldButton(field)}
+            {picked === null ? addButton(field) : changeButton(field)}
             <span className="text-xs text-muted-foreground">{tFields(field)}</span>
           </li>
         ))}

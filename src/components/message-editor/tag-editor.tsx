@@ -6,6 +6,7 @@ import {
   $addUpdateTag,
   $getNearestNodeFromDOMNode,
   $getSelection,
+  $isElementNode,
   $isRangeSelection,
   $selectAll,
   $setSelection,
@@ -117,6 +118,43 @@ function registerStillDeletes(editor: LexicalEditor): () => void {
   );
 }
 
+/**
+ * While a tag is picked, deleting takes the tag, on whichever side of it the
+ * caret is. Phones say so with `beforeinput`, keyboards through a command.
+ */
+function registerPickedDelete(
+  editor: LexicalEditor,
+  root: HTMLElement,
+  removePicked: () => boolean,
+): () => void {
+  const onBeforeInput = (event: InputEvent) => {
+    if (!event.inputType.startsWith("delete") || !removePicked()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  root.addEventListener("beforeinput", onBeforeInput, { capture: true });
+  return mergeRegister(
+    () => root.removeEventListener("beforeinput", onBeforeInput, { capture: true }),
+    ...[DELETE_CHARACTER_COMMAND, DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map((command) =>
+      editor.registerCommand(command, removePicked, COMMAND_PRIORITY_CRITICAL),
+    ),
+  );
+}
+
+/** The tag right before the caret, where nothing is selected. */
+function $tagBeforeCaret(): FieldNode | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+  const { anchor } = selection;
+  const node = anchor.getNode();
+  const before = $isElementNode(node)
+    ? node.getChildAtIndex(anchor.offset - 1)
+    : anchor.offset === 0
+      ? node.getPreviousSibling()
+      : null;
+  return $isFieldNode(before) ? before : null;
+}
+
 /** Marks the update that puts the caret beside a tag that was just picked. */
 const PICK_TAG = "pick-tag";
 
@@ -190,7 +228,7 @@ export function TagEditor({
   ref?: Ref<TagEditorHandle>;
   value: string;
   onChange: (value: string) => void;
-  /** A tag was clicked, or null once the artist goes on with something else. */
+  /** A tag was clicked or stepped over with the arrow keys, or null once the artist goes on with something else. */
   onPick?: (field: MergeField | null) => void;
   singleLine?: boolean;
 } & Omit<ComponentProps<"div">, "ref" | "onChange" | "children" | "contentEditable">) {
@@ -241,7 +279,21 @@ export function TagEditor({
       markTag(editor, key, true);
       onPickRef.current?.(field);
     };
+    const removePicked = () => {
+      const key = picked.current?.key;
+      if (key === undefined) return false;
+      editor.update(() => $removeField(key), { tag: HISTORY_PUSH_TAG });
+      return true;
+    };
+    // Without a mouse, stepping over a tag with the arrow keys picks it.
+    let stepped = false;
+    const onKeyDown = (event: KeyboardEvent) => {
+      stepped = !event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight");
+    };
+    root.addEventListener("keydown", onKeyDown, { capture: true });
     const initial = last();
+    // Before the editor's own listeners, so a picked tag goes first.
+    const unregisterDelete = registerPickedDelete(editor, root, removePicked);
     editor.setRootElement(root);
     const unregister = mergeRegister(
       registerPlainText(editor),
@@ -259,7 +311,12 @@ export function TagEditor({
       editor.registerUpdateListener(({ editorState, tags }) => {
         const text = editorState.read($readTemplate);
         const moved = picked.current?.caret !== editorState.read($caret);
-        if (!tags.has(PICK_TAG) && (moved || text !== last())) unpick();
+        if (!tags.has(PICK_TAG) && (moved || text !== last())) {
+          unpick();
+          const tag = stepped && text === last() ? editorState.read($tagBeforeCaret) : null;
+          stepped = false;
+          if (tag) editorState.read(() => pick(tag.getKey(), tag.getField()));
+        }
         if (text === last()) return;
         ownValues.current.push(text);
         onChangeRef.current(text);
@@ -271,6 +328,8 @@ export function TagEditor({
     });
     return () => {
       unregister();
+      unregisterDelete();
+      root.removeEventListener("keydown", onKeyDown, { capture: true });
       editor.setRootElement(null);
       editorRef.current = null;
     };

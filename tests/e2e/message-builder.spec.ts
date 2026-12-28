@@ -211,6 +211,37 @@ test("a tag is picked with a click, then removed or changed", async ({ page }) =
   await bar.getByRole("button", { name: "Change to Genre" }).click();
   await expect(saved).toHaveValue("Hear {{genre}}, {{first_name}}.");
 
+  // Deleting takes the picked tag, on whichever side of it the press was.
+  const genre = body.locator("[data-field=genre]");
+  const wide = (await genre.boundingBox())?.width ?? 0;
+  for (const x of [3, wide - 3]) {
+    for (const key of ["Backspace", "Delete"]) {
+      await genre.click({ position: { x, y: 8 } });
+      await expect(genre).toHaveAttribute("data-picked");
+      await page.keyboard.press(key);
+      await expect(saved).toHaveValue("Hear, {{first_name}}.");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(saved).toHaveValue("Hear {{genre}}, {{first_name}}.");
+    }
+  }
+
+  // The arrow keys pick a tag too, and a screen reader hears it. The text stays in place.
+  const above = async () => (await body.boundingBox())?.y;
+  const before = await above();
+  // Not with Home: on a Mac it moves the page and not the caret.
+  await genre.click({ position: { x: 3, y: 8 } });
+  await bar.getByRole("button", { name: "Keep" }).click();
+  await expect(genre).not.toHaveAttribute("data-picked");
+  await page.keyboard.press("ArrowRight");
+  await expect(genre).toHaveAttribute("data-picked");
+  await expect(page.getByText(/^Genre is selected\./)).toBeAttached();
+  expect(await above()).toBe(before);
+  await page.keyboard.press("Shift+Tab");
+  await expect(bar.getByRole("button", { name: "Keep Genre" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(body).toBeFocused();
+  await expect(genre).not.toHaveAttribute("data-picked");
+
   // Typing, "Keep" and the other text all let go of a tag.
   const name = body.locator("[data-field=first_name]");
   await name.click();
@@ -271,22 +302,26 @@ test("with a phone's keyboard open the tags stay in sight, and deleting keeps th
   const box = await barAbove.boundingBox();
   expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(330);
 
+  // The caret stands near the bar, where the page used to make room for bars that
+  // the keyboard covers. The very first delete must not move it, nor 50 of them.
   await expect(body).toBeFocused();
-  await phonePage.keyboard.press("End");
-  await phonePage.keyboard.press("Backspace");
+  await phonePage.keyboard.type("!");
+  const caretBottom = () =>
+    phonePage.evaluate(
+      () => document.getSelection()?.getRangeAt(0).getBoundingClientRect().bottom ?? 0,
+    );
+  const barTop = (await barAbove.boundingBox())?.y ?? 0;
+  await phonePage.evaluate((by) => window.scrollBy(0, by), (await caretBottom()) - barTop + 25);
   const place = () => phonePage.evaluate(() => window.scrollY);
   const start = await place();
-  for (let count = 0; count < 25; count++) {
+  for (let count = 0; count < 50; count++) {
     await phonePage.keyboard.press("Backspace");
     expect(await place()).toBe(start);
   }
   await phonePage.screenshot({ path: test.info().outputPath("keyboard-open.png") });
 
   // The caret is above the bar, where it can be seen.
-  const caret = await phonePage.evaluate(
-    () => document.getSelection()?.getRangeAt(0).getBoundingClientRect().bottom ?? 0,
-  );
-  expect(caret).toBeLessThan(box?.y ?? 0);
+  expect(await caretBottom()).toBeLessThan(barTop);
   await barAbove.getByRole("button", { name: "Add Track" }).tap();
   await expect(body).toBeFocused();
   await expect(body.locator("[data-field=track]")).toHaveCount(1);
@@ -297,6 +332,18 @@ test("with a phone's keyboard open the tags stay in sight, and deleting keeps th
   await barAbove.getByRole("button", { name: "More…" }).tap();
   await phonePage.screenshot({ path: test.info().outputPath("more-open.png") });
   await expect(barAbove.getByRole("button", { name: "Add Nickname" })).toBeInViewport();
+
+  // A preset has no bar of steps, and its text stays above the tag buttons too.
+  await phonePage.goto("/campaigns/presets/new");
+  await expect(body).toHaveAttribute("data-lexical-editor", "true");
+  await body.fill("A line of the preset.\n".repeat(30));
+  await phonePage.evaluate(() => window.dispatchEvent(new Event("test-keyboard")));
+  await expect(barAbove).toBeVisible();
+  await phonePage.keyboard.type("The last line");
+  await expect
+    .poll(async () => (await caretBottom()) - ((await barAbove.boundingBox())?.y ?? 0))
+    .toBeLessThan(0);
+  await phonePage.screenshot({ path: test.info().outputPath("preset-keyboard-open.png") });
   await phone.close();
 });
 

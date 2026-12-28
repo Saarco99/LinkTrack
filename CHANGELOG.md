@@ -21,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **Tags in a message are easier to add, swap and remove.** Press a tag and choose Remove or Change to…. The buttons that add one are now above the message, and on a phone they stay right above the keyboard while you write.
+- **Tags in a message are easier to add, swap and remove.** Press a tag, or step over it with the arrow keys, and choose Remove or Change to…. The delete key takes the whole tag. The buttons that add one are now above the message, and on a phone they stay right above the keyboard while you write.
 - **The logo follows your theme.** In Settings → App theme only the word Track took the colour you picked, and the logo stayed orange. Now its tile glows in the same colour. In Studio with its own orange it looks as before, and so do the icon in the browser tab and every page your recipients see.
 - **You see at once what LinkTrack sends and what you send yourself.** When you pick people, email is now under "Sent for you" and SoundCloud, Trackstack, Instagram and WhatsApp are under "You send by hand". The campaign and Review mark those messages By hand until you have sent them, and their button says Approve, not Approve and send. Before, only the last window said so, and it could look as if Instagram did nothing.
 - **A contact's page starts with your history.** It now says at once when you last wrote to someone, how many promos they got, opened and heard to the end, and the latest thing they did. The full list is behind Activity, which opens and closes. The edit form, the catalog and Delete contact open and close too, and the ways to reach the person are under their name. The contacts list shows how many promos each person got and opened.
@@ -47,7 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **The page no longer jumps while you delete text in a message on a phone.** The message box kept room at the bottom for buttons that the keyboard covers, and moved the page again with every letter you deleted.
+- **The page no longer jumps while you delete text in a message on a phone.** The page kept room at the bottom for buttons that the keyboard covers, so deleting text near the keyboard moved it.
 - **A track without audio cannot be approved any more.** It could be sent, and people read "The audio is not available right now". Now the message and Review say what is missing, with a button to add it, and nothing can be approved until the track, or every track of a release, has audio. Home ticks the first step only then. A track with an uploaded file no longer shows "no streaming link yet".
 - **Release day asks before it puts a track out.** The date was filled in with today, so saving only a store link could turn every private page into Out now. The date now starts empty. With today or an earlier date the button says "Put it out now", and LinkTrack asks first and tells you how many messages still wait to be sent.
 - **No more "it isn't released yet" about a track that is out.** A message that still waits when its track comes out now has a warning, in Send by hand and on the review step, and says how to change it. If you copied it before, LinkTrack first asks if you sent it, so nobody gets it twice. A changed message needs your approval again.

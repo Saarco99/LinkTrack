@@ -3063,10 +3063,13 @@
       "addTo": "{part, select, subject {Add to the subject} other {Add to the message}}",
       "addNamed": "Add {field}",
       "tag": {
+        "picked": "{field} is selected. Remove it, change it, or keep it with the buttons before the text.",
         "remove": "Remove",
+        "removeNamed": "Remove {field}",
         "change": "Change to…",
         "changeTo": "Change to {field}",
-        "keep": "Keep"
+        "keep": "Keep",
+        "keepNamed": "Keep {field}"
       },
       "more": "More…",
       "overLimit": "This is {count, plural, one {# character} other {# characters}} too long. Make it shorter to save it.",

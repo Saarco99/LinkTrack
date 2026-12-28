@@ -27,6 +27,9 @@ export function useKeyboardOpen(): boolean {
   return useSyncExternalStore(watchViewport, keyboardCoversPage, () => false);
 }
 
+/** The row of buttons with the space around it, in pixels. */
+const ROW = 80;
+
 /**
  * Keeps a `fixed top-0` element right above the phone's keyboard. The keyboard
  * covers the page without making it smaller, so `bottom: 0` is behind it.
@@ -39,14 +42,21 @@ export function usePinToKeyboard(ref: RefObject<HTMLElement | null>): void {
       if (!viewport || !element) return;
       const edge = viewport.offsetTop + viewport.height;
       element.style.transform = `translateY(calc(${edge}px - 100%))`;
+      // On a phone held sideways little is left: a list in it must fit there.
+      element.style.setProperty("--room", `${viewport.height - ROW}px`);
     };
     place();
     return watchViewport(place);
   }, [ref]);
 }
 
-/** Room for one line of text and the bar above the keyboard. */
-const EDGE = 72;
+/** Below the top of the screen, where the page's own header is. */
+const TOP_EDGE = 72;
+
+/** What the page keeps free at the bottom for the bar that stands there now. */
+function bottomEdge(): number {
+  return parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+}
 
 /** Whether the caret can be seen, so that nothing has to scroll for it. */
 export function caretInSight(): boolean {
@@ -64,5 +74,5 @@ export function caretInSight(): boolean {
   if (!box) return false;
   const top = window.visualViewport?.offsetTop ?? 0;
   const bottom = top + (window.visualViewport?.height ?? window.innerHeight);
-  return box.top >= top + EDGE && box.bottom <= bottom - EDGE;
+  return box.top >= top + TOP_EDGE && box.bottom <= bottom - bottomEdge();
 }
