@@ -43,9 +43,9 @@ describe("queueReducer", () => {
 
   it("records whether their profile opened after the copy, until the next copy", () => {
     const copy = { type: "copied", id: "a", text: "Hi", clipboardWorked: true } as const;
-    let state = queueReducer(queueReducer(start(), copy), { type: "tab", id: "a", opened: true });
+    let state = queueReducer(queueReducer(start(), copy), { type: "tab", id: "a", tab: "opened" });
     expect(state.statuses.a?.tab).toBe("opened");
-    state = queueReducer(state, { type: "tab", id: "a", opened: false });
+    state = queueReducer(state, { type: "tab", id: "a", tab: "blocked" });
     expect(state.statuses.a?.tab).toBe("blocked");
     expect(queueReducer(state, copy).statuses.a?.tab).toBe("none");
   });

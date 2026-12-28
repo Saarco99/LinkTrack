@@ -16,7 +16,8 @@ import { Disclosure } from "@/components/disclosure";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { AssistedChannel } from "@/server/domain/assisted-queue";
+import { useIos } from "@/components/use-ios";
+import { opensByTap, type AssistedChannel } from "@/server/domain/assisted-queue";
 import { StepBar, stepButtonClass } from "../../campaigns/step-bar";
 import {
   copyAssistedMessageAction,
@@ -172,6 +173,10 @@ export function AssistedQueue({
   const tChannels = useTranslations("sent.channels");
   const format = useFormatter();
   const router = useRouter();
+  const ios = useIos();
+  /** The artist opens this chat with a real link: their phone opens the app only then. */
+  const needsTap = (item: QueueItemView) =>
+    ios && item.profileUrl !== null && opensByTap(item.channel);
   const [state, dispatch] = useReducer(queueReducer, items, (initial) =>
     initialQueueState(initial.map((item) => item.messageId)),
   );
@@ -250,7 +255,7 @@ export function AssistedQueue({
   const open = (item: QueueItemView) => {
     if (!item.profileUrl) return;
     const opened = openTab(item.profileUrl);
-    dispatch({ type: "tab", id: item.messageId, opened });
+    dispatch({ type: "tab", id: item.messageId, tab: opened ? "opened" : "blocked" });
     if (opened && statusOf(item.messageId)?.copiedText) focusRequest.current = "sent";
   };
 
@@ -284,9 +289,16 @@ export function AssistedQueue({
     andOpen: boolean,
   ): string => {
     dispatch({ type: "copied", id: item.messageId, text, clipboardWorked });
+    if (andOpen && needsTap(item)) {
+      dispatch({ type: "tab", id: item.messageId, tab: "toOpen" });
+      if (clipboardWorked) {
+        focusRequest.current = "open";
+        return t("copiedThenOpen", { button: t(`open.${item.opens}`) });
+      }
+    }
     if (clipboardWorked && andOpen && item.profileUrl !== null) {
       const opened = openTab(item.profileUrl);
-      dispatch({ type: "tab", id: item.messageId, opened });
+      dispatch({ type: "tab", id: item.messageId, tab: opened ? "opened" : "blocked" });
       if (!opened) {
         focusRequest.current = "open";
         return tabBlocked(item);
@@ -421,7 +433,7 @@ export function AssistedQueue({
   const used = channels.filter((one) => channel === null || one.channel === channel);
   const intro = (
     <p className="max-w-2xl text-muted-foreground">
-      {t("intro", {
+      {t(used.some((one) => ios && opensByTap(one.channel)) ? "introTapToOpen" : "intro", {
         count: used.length,
         channels: format.list(
           used.map((one) => tChannels(one.channel)),
@@ -573,12 +585,13 @@ export function AssistedQueue({
                       else openRefs.current.delete(id);
                     }}
                     onOpened={() => {
-                      dispatch({ type: "tab", id, opened: true });
+                      dispatch({ type: "tab", id, tab: "opened" });
                       focusRequest.current = "sent";
                     }}
                     onCopy={(andOpen) => void copy(item, andOpen)}
                     onSent={() => void finish(item, "send")}
                     next={nextAfter(item)}
+                    needsTap={needsTap}
                     onSentAndNext={() => void sentAndNext(item)}
                     onRemove={() => void finish(item, "remove")}
                     onEdit={() => void edit(item)}
@@ -620,6 +633,7 @@ function QueueItem({
   onCopy,
   onSent,
   next,
+  needsTap,
   onSentAndNext,
   onRemove,
   onEdit,
@@ -632,12 +646,14 @@ function QueueItem({
   copiedRef: (element: HTMLTextAreaElement | null) => void;
   sentRef: (element: HTMLButtonElement | null) => void;
   openRef: (element: HTMLAnchorElement | null) => void;
-  /** The artist opened the chat with the link, after the browser stopped the tab. */
+  /** The artist opened the chat with the link that was the main button. */
   onOpened: () => void;
   onCopy: (andOpen: boolean) => void;
   onSent: () => void;
   /** Who comes after this one, once this message was copied. */
   next: QueueItemView | undefined;
+  /** This phone opens the chat only from a tapped link, so copying opens nothing. */
+  needsTap: (item: QueueItemView) => boolean;
   onSentAndNext: () => void;
   onRemove: () => void;
   onEdit: () => void;
@@ -651,13 +667,16 @@ function QueueItem({
   const moreId = `queue-more-${item.messageId}`;
   const gone = isGone(status);
   const busy = status.busy !== null;
+  const copyOnly = needsTap(item);
+  const nextOnlyCopied = next !== undefined && needsTap(next);
+  const nextLabel = t(nextOnlyCopied ? "sentAndCopyNext" : "sentAndNext");
   const copiedAndOpened = (
     <>
       <span className="pointer-coarse:hidden">{t(`copiedAndOpened.${item.opens}`)}</span>
       <span className="hidden pointer-coarse:inline">
         {t(`copiedOnTouch.${item.opens}`, {
           name: item.name,
-          button: t(next ? "sentAndNext" : "markSent"),
+          button: next ? nextLabel : t("markSent"),
         })}
       </span>
     </>
@@ -679,12 +698,15 @@ function QueueItem({
     setMore(false);
     moreButton.current?.focus();
   };
-  // The browser stopped the new tab: opening the chat is the next thing to do.
-  const opensFirst = status.tab === "blocked" && item.profileUrl !== null;
+  // Nothing opened with the copy: opening the chat is the next thing to do.
+  const opensFirst =
+    (status.tab === "blocked" || status.tab === "toOpen") && item.profileUrl !== null;
   const openLink = (className: string) => (
     <a
       ref={openRef}
-      onClick={status.tab === "blocked" ? onOpened : undefined}
+      // Later, because the link goes away with it, and must still be there
+      // while the browser follows it.
+      onClick={opensFirst ? () => setTimeout(onOpened) : undefined}
       href={item.profileUrl ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
@@ -699,7 +721,7 @@ function QueueItem({
   const copyLabel =
     status.busy === "copy"
       ? t("copying")
-      : item.profileUrl
+      : item.profileUrl && !copyOnly
         ? t(`copyAndOpen.${item.channel}`)
         : t("copy");
   const copyButton = (className?: string) => (
@@ -714,7 +736,7 @@ function QueueItem({
       aria-keyshortcuts="C"
     >
       {copyLabel}
-      {item.profileUrl ? <span className="sr-only"> {t("opensInNewTab")}</span> : null}
+      {item.profileUrl && !copyOnly ? <span className="sr-only"> {t("opensInNewTab")}</span> : null}
       <Key>C</Key>
     </Button>
   );
@@ -805,7 +827,9 @@ function QueueItem({
                 ? copiedAndOpened
                 : status.tab === "blocked"
                   ? t("tabBlocked", { button: t(`open.${item.opens}`) })
-                  : t(`copied.${item.channel}`)}
+                  : status.tab === "toOpen"
+                    ? t("copiedThenOpen", { button: t(`open.${item.opens}`) })
+                    : t(`copied.${item.channel}`)}
           </p>
           <label htmlFor={copiedId} className="text-sm font-medium">
             {t("copiedLabel")}
@@ -850,7 +874,7 @@ function QueueItem({
               onClick={closeMore}
             >
               {copyIsMain ? null : copyButton()}
-              {item.profileUrl ? (
+              {item.profileUrl && !copyOnly ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -896,8 +920,10 @@ function QueueItem({
             aria-describedby={`${headingId} ${nextId}`}
             aria-keyshortcuts="N"
           >
-            {status.busy === "sendAndNext" ? t("openingNext") : t("sentAndNext")}
-            <span className="sr-only"> {t("opensInNewTab")}</span>
+            {status.busy === "sendAndNext"
+              ? t(nextOnlyCopied ? "copyingNext" : "openingNext")
+              : nextLabel}
+            {nextOnlyCopied ? null : <span className="sr-only"> {t("opensInNewTab")}</span>}
             <Key>N</Key>
           </Button>
         ) : copyIsMain ? (

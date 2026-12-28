@@ -27,8 +27,12 @@ export interface QueueItemStatus {
   copiedText: string | null;
   /** False when the clipboard refused and the artist has to copy the text themselves. */
   clipboardWorked: boolean;
-  /** Whether their profile, inbox or chat opened after the copy, or the browser stopped the tab. */
-  tab: "none" | "opened" | "blocked";
+  /**
+   * Whether their profile, inbox or chat opened after the copy. `blocked`: the
+   * browser stopped the tab. `toOpen`: the artist opens it with the link, the
+   * only way an iPhone hands it to the app.
+   */
+  tab: "none" | "opened" | "blocked" | "toOpen";
   error: QueueItemError | null;
 }
 
@@ -46,7 +50,7 @@ export type QueueAction =
   | { type: "focus"; id: string }
   | { type: "started"; id: string; busy: NonNullable<QueueItemStatus["busy"]> }
   | { type: "copied"; id: string; text: string; clipboardWorked: boolean }
-  | { type: "tab"; id: string; opened: boolean }
+  | { type: "tab"; id: string; tab: "opened" | "blocked" | "toOpen" }
   | { type: "failed"; id: string; error: QueueItemError }
   /** Sent, removed or taken back: it leaves the list and the next message gets focus. */
   | { type: "done"; id: string }
@@ -158,7 +162,7 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
         error: null,
       });
     case "tab":
-      return update(state, action.id, { tab: action.opened ? "opened" : "blocked" });
+      return update(state, action.id, { tab: action.tab });
     case "failed":
       return update(state, action.id, { busy: null, error: action.error });
     case "done": {
