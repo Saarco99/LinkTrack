@@ -250,6 +250,12 @@
 html:has([data-step-bar]) {
   scroll-padding-bottom: 12rem;
 }
+/* A phone's keyboard covers those bars; only the tag buttons stand above it. */
+@media (pointer: coarse) {
+  html:has([data-step-bar]):has(:is([contenteditable="true"], textarea):focus) {
+    scroll-padding-bottom: 4.5rem;
+  }
+}
 /*
  * The 8-bit box: a 2px edge drawn with four offset shadows, which leaves the
  * corners notched. It composes with Tailwind's focus rings. A smooth app theme

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { query, seedCampaign, type Person, type SeedOptions } from "./support/campaign-message";
 import { openMessage as openRow } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
@@ -165,8 +165,7 @@ test("tags are added, deleted, copied and undone as one piece", async ({ page })
 
   // Everything works from the keyboard, the fields behind "More" included.
   await page.keyboard.press("End");
-  await page.keyboard.press("Tab");
-  for (let step = 0; step < 3; step++) await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   const more = page.getByRole("button", { name: "More…" });
   await expect(more).toBeFocused();
   await expect(page.getByRole("button", { name: "Add Nickname" })).toBeHidden();
@@ -186,6 +185,119 @@ test("tags are added, deleted, copied and undone as one piece", async ({ page })
   await page.getByRole("button", { name: "Add Listening link" }).click();
   await expect(body.locator("[data-field=listen_link]")).toHaveCount(1);
   await expect(subject.locator("[data-field=listen_link]")).toHaveCount(0);
+});
+
+test("a tag is picked with a click, then removed or changed", async ({ page }) => {
+  const { subject, body } = await openMessage(page, [{ name: "Maya Stone" }]);
+  await body.click();
+  await selectAll(body);
+  await page.keyboard.type("Hear {{track}}, {{first_name}}.");
+  const bar = page.getByRole("group", { name: "Add to the message" });
+  const track = body.locator("[data-field=track]");
+  const saved = page.locator("input[name=body]");
+
+  await track.click();
+  await expect(track).toHaveAttribute("data-picked");
+  await expect(bar.getByRole("button", { name: "Add Name" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Remove" }).click();
+  await expect(saved).toHaveValue("Hear, {{first_name}}.");
+  await expect(body).toBeFocused();
+  await expect(bar.getByRole("button", { name: "Add Name" })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(saved).toHaveValue("Hear {{track}}, {{first_name}}.");
+
+  await track.click();
+  await bar.getByRole("button", { name: "Change to…" }).click();
+  await bar.getByRole("button", { name: "Change to Genre" }).click();
+  await expect(saved).toHaveValue("Hear {{genre}}, {{first_name}}.");
+
+  // Typing, "Keep" and the other text all let go of a tag.
+  const name = body.locator("[data-field=first_name]");
+  await name.click();
+  await expect(name).toHaveAttribute("data-picked");
+  await page.keyboard.type("x");
+  await expect(name).not.toHaveAttribute("data-picked");
+  await name.click();
+  await bar.getByRole("button", { name: "Keep" }).click();
+  await expect(name).not.toHaveAttribute("data-picked");
+  await expect(body).toBeFocused();
+  await name.click();
+  const inSubject = subject.locator("[data-field=first_name]");
+  await inSubject.click();
+  await expect(name).not.toHaveAttribute("data-picked");
+  await expect(inSubject).toHaveAttribute("data-picked");
+  const subjectBar = page.getByRole("group", { name: "Add to the subject" });
+  await subjectBar.getByRole("button", { name: "Change to…" }).click();
+  // A field the subject cannot hold is not offered there.
+  await expect(subjectBar.getByRole("button", { name: "Change to Listening link" })).toHaveCount(0);
+});
+
+test("with a phone's keyboard open the tags stay in sight, and deleting keeps the page still", async ({
+  page,
+  browser,
+  context,
+}) => {
+  const { campaignId } = await openMessage(page, [{ name: "Maya Stone" }]);
+  const phone = await browser.newContext({
+    ...devices["iPhone 15"],
+    baseURL: new URL(page.url()).origin,
+    storageState: await context.storageState(),
+  });
+  const phonePage = await phone.newPage();
+  // No emulator opens a keyboard: the part of the page above it is told by hand.
+  await phonePage.addInitScript(() => {
+    const viewport = new EventTarget();
+    const state = { height: 659, offsetTop: 0, scale: 1 };
+    for (const key of ["height", "offsetTop", "scale"] as const) {
+      Object.defineProperty(viewport, key, { get: () => state[key] });
+    }
+    Object.defineProperty(window, "visualViewport", { value: viewport });
+    window.addEventListener("test-keyboard", () => {
+      state.height = 330;
+      viewport.dispatchEvent(new Event("resize"));
+    });
+  });
+  await phonePage.goto(`/campaigns/${campaignId}/message`);
+  const body = phonePage.getByRole("textbox", { name: "Message" });
+  // Text that a tool fills in while the editor starts is lost.
+  await expect(body).toHaveAttribute("data-lexical-editor", "true");
+  await body.fill(`${"A line of the message.\n".repeat(30)}The very last line of the message`);
+  await expect(body).toContainText("The very last line of the message");
+  await expect(body).toBeFocused();
+  const barAbove = phonePage.locator("[data-above-keyboard]");
+  await expect(barAbove).toHaveCount(0);
+  await phonePage.evaluate(() => window.dispatchEvent(new Event("test-keyboard")));
+  await expect(barAbove).toBeVisible();
+  const box = await barAbove.boundingBox();
+  expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(330);
+
+  await expect(body).toBeFocused();
+  await phonePage.keyboard.press("End");
+  await phonePage.keyboard.press("Backspace");
+  const place = () => phonePage.evaluate(() => window.scrollY);
+  const start = await place();
+  for (let count = 0; count < 25; count++) {
+    await phonePage.keyboard.press("Backspace");
+    expect(await place()).toBe(start);
+  }
+  await phonePage.screenshot({ path: test.info().outputPath("keyboard-open.png") });
+
+  // The caret is above the bar, where it can be seen.
+  const caret = await phonePage.evaluate(
+    () => document.getSelection()?.getRangeAt(0).getBoundingClientRect().bottom ?? 0,
+  );
+  expect(caret).toBeLessThan(box?.y ?? 0);
+  await barAbove.getByRole("button", { name: "Add Track" }).tap();
+  await expect(body).toBeFocused();
+  await expect(body.locator("[data-field=track]")).toHaveCount(1);
+  await body.locator("[data-field=track]").tap();
+  await phonePage.screenshot({ path: test.info().outputPath("tag-picked.png") });
+  await barAbove.getByRole("button", { name: "Remove" }).tap();
+  await expect(body.locator("[data-field=track]")).toHaveCount(0);
+  await barAbove.getByRole("button", { name: "More…" }).tap();
+  await phonePage.screenshot({ path: test.info().outputPath("more-open.png") });
+  await expect(barAbove.getByRole("button", { name: "Add Nickname" })).toBeInViewport();
+  await phone.close();
 });
 
 test("text put in by another tool replaces all of the old text", async ({ page }) => {

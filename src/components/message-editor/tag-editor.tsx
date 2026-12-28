@@ -3,18 +3,27 @@
 import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import { registerPlainText } from "@lexical/plain-text";
 import {
+  $addUpdateTag,
   $getNearestNodeFromDOMNode,
+  $getSelection,
+  $isRangeSelection,
   $selectAll,
   $setSelection,
+  COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   createEditor,
+  DELETE_CHARACTER_COMMAND,
+  DELETE_LINE_COMMAND,
+  DELETE_WORD_COMMAND,
   HISTORY_MERGE_TAG,
   HISTORY_PUSH_TAG,
   INSERT_LINE_BREAK_COMMAND,
   INSERT_PARAGRAPH_COMMAND,
   mergeRegister,
   SKIP_DOM_SELECTION_TAG,
+  SKIP_SCROLL_INTO_VIEW_TAG,
   type LexicalEditor,
+  type NodeKey,
 } from "lexical";
 import {
   useEffect,
@@ -26,10 +35,13 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import type { MergeField } from "@/server/domain/merge-fields";
+import { caretInSight } from "./keyboard-viewport";
 import {
+  $changeField,
   $insertField,
   $isFieldNode,
   $readTemplate,
+  $removeField,
   $writeTemplate,
   FieldNode,
   registerFieldTags,
@@ -40,6 +52,12 @@ export interface TagEditorHandle {
   focus(): void;
   /** Adds a field as a tag at the caret and returns there. */
   insert(field: MergeField): void;
+  /** Takes the picked tag out. */
+  removePicked(): void;
+  /** Puts another field in the picked tag's place. */
+  changePicked(field: MergeField): void;
+  /** Leaves the picked tag as it is. */
+  unpick(): void;
 }
 
 const noSubscription = () => () => {};
@@ -83,10 +101,55 @@ function registerNativeSelectAll(editor: LexicalEditor, root: HTMLElement): () =
 }
 
 /**
- * A tag is one piece, so browsers put no caret anywhere when it is clicked.
- * The caret goes to the nearest side of the tag instead.
+ * Deleting on a phone moved the page with every letter: the editor scrolled to
+ * the caret by its own rule and the browser by another. A caret that is in
+ * sight needs no scrolling.
  */
-function registerTagClicks(editor: LexicalEditor, root: HTMLElement): () => void {
+function registerStillDeletes(editor: LexicalEditor): () => void {
+  const stay = () => {
+    if (caretInSight()) $addUpdateTag(SKIP_SCROLL_INTO_VIEW_TAG);
+    return false;
+  };
+  return mergeRegister(
+    editor.registerCommand(DELETE_CHARACTER_COMMAND, stay, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(DELETE_WORD_COMMAND, stay, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(DELETE_LINE_COMMAND, stay, COMMAND_PRIORITY_CRITICAL),
+  );
+}
+
+/** Marks the update that puts the caret beside a tag that was just picked. */
+const PICK_TAG = "pick-tag";
+
+interface PickedTag {
+  key: NodeKey;
+  /** Where the caret was put; once it is elsewhere, the artist went on. */
+  caret: string;
+}
+
+function markTag(editor: LexicalEditor, key: NodeKey, on: boolean): void {
+  const element = editor.getElementByKey(key);
+  if (!element) return;
+  if (on) element.dataset.picked = "";
+  else delete element.dataset.picked;
+}
+
+/** The caret as one text, to see whether it moved. */
+function $caret(): string {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return "";
+  const { anchor, focus } = selection;
+  return `${anchor.key}:${anchor.offset}-${focus.key}:${focus.offset}`;
+}
+
+/**
+ * A tag is one piece, so browsers put no caret anywhere when it is clicked.
+ * The caret goes to the nearest side of the tag instead, and the tag is picked.
+ */
+function registerTagClicks(
+  editor: LexicalEditor,
+  root: HTMLElement,
+  pick: (key: NodeKey, field: MergeField) => void,
+): () => void {
   const onMouseDown = (event: MouseEvent) => {
     const tag = event.target instanceof Element ? event.target.closest("[data-field]") : null;
     if (tag === null || event.button !== 0) return;
@@ -100,8 +163,9 @@ function registerTagClicks(editor: LexicalEditor, root: HTMLElement): () => void
         if (!$isFieldNode(node)) return;
         if (leftHalf !== rtl) node.selectPrevious();
         else node.selectNext(0, 0);
+        pick(node.getKey(), node.getField());
       },
-      { onUpdate: () => editor.focus() },
+      { tag: PICK_TAG, onUpdate: () => editor.focus() },
     );
   };
   root.addEventListener("mousedown", onMouseDown);
@@ -118,6 +182,7 @@ export function TagEditor({
   ref,
   value,
   onChange,
+  onPick,
   singleLine = false,
   className,
   ...props
@@ -125,12 +190,16 @@ export function TagEditor({
   ref?: Ref<TagEditorHandle>;
   value: string;
   onChange: (value: string) => void;
+  /** A tag was clicked, or null once the artist goes on with something else. */
+  onPick?: (field: MergeField | null) => void;
   singleLine?: boolean;
 } & Omit<ComponentProps<"div">, "ref" | "onChange" | "children" | "contentEditable">) {
   const labels = useFieldLabels();
   const rootRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<LexicalEditor | null>(null);
   const onChangeRef = useRef(onChange);
+  const onPickRef = useRef(onPick);
+  const picked = useRef<PickedTag | null>(null);
   // What the parent has, or will have once it renders the last changes. A
   // `value` that is not in here came from somewhere else, such as a button.
   const ownValues = useRef([value]);
@@ -144,7 +213,8 @@ export function TagEditor({
 
   useEffect(() => {
     onChangeRef.current = onChange;
-  }, [onChange]);
+    onPickRef.current = onPick;
+  }, [onChange, onPick]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -159,12 +229,25 @@ export function TagEditor({
     });
     editorRef.current = editor;
     const last = () => ownValues.current.at(-1) ?? "";
+    const unpick = () => {
+      if (picked.current === null) return;
+      markTag(editor, picked.current.key, false);
+      picked.current = null;
+      onPickRef.current?.(null);
+    };
+    const pick = (key: NodeKey, field: MergeField) => {
+      if (picked.current) markTag(editor, picked.current.key, false);
+      picked.current = { key, caret: $caret() };
+      markTag(editor, key, true);
+      onPickRef.current?.(field);
+    };
     const initial = last();
     editor.setRootElement(root);
     const unregister = mergeRegister(
       registerPlainText(editor),
       registerNativeSelectAll(editor, root),
-      registerTagClicks(editor, root),
+      registerStillDeletes(editor),
+      registerTagClicks(editor, root, pick),
       registerFieldTags(editor, { singleLine }),
       registerHistory(editor, createEmptyHistoryState(), UNDO_STEP_MS),
       ...(singleLine
@@ -173,8 +256,10 @@ export function TagEditor({
             editor.registerCommand(INSERT_PARAGRAPH_COMMAND, () => true, COMMAND_PRIORITY_LOW),
           ]
         : []),
-      editor.registerUpdateListener(({ editorState }) => {
+      editor.registerUpdateListener(({ editorState, tags }) => {
         const text = editorState.read($readTemplate);
+        const moved = picked.current?.caret !== editorState.read($caret);
+        if (!tags.has(PICK_TAG) && (moved || text !== last())) unpick();
         if (text === last()) return;
         ownValues.current.push(text);
         onChangeRef.current(text);
@@ -207,9 +292,17 @@ export function TagEditor({
     );
   }, [value]);
 
-  useImperativeHandle(
-    ref,
-    () => ({
+  useImperativeHandle(ref, () => {
+    const changePick = ($change: (key: NodeKey) => void) => {
+      const editor = editorRef.current;
+      const key = picked.current?.key;
+      if (!editor || key === undefined) return;
+      editor.update(() => $change(key), {
+        tag: HISTORY_PUSH_TAG,
+        onUpdate: () => editor.focus(),
+      });
+    };
+    return {
       focus: () => editorRef.current?.focus(),
       insert: (field) => {
         const editor = editorRef.current;
@@ -218,9 +311,17 @@ export function TagEditor({
           onUpdate: () => editor.focus(),
         });
       },
-    }),
-    [],
-  );
+      removePicked: () => changePick((key) => $removeField(key)),
+      changePicked: (field) => changePick((key) => $changeField(key, field)),
+      unpick: () => {
+        const editor = editorRef.current;
+        if (!editor || picked.current === null) return;
+        markTag(editor, picked.current.key, false);
+        picked.current = null;
+        onPickRef.current?.(null);
+      },
+    };
+  }, []);
 
   return (
     <div

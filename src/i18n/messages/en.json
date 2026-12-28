@@ -497,7 +497,7 @@
         "steps": [
           "Pick a starting text under Start from: A friend, A DJ I don’t know or A label. You can change every word.",
           "The coloured tags are the parts LinkTrack fills in: the name, the track and the link. Every person gets their own.",
-          "To add a tag, press a button under the message: Name, Track or Listening link. More… has the rest, like Nickname, BPM, Key, Best moment and My signature.",
+          "To add a tag, press a button above the message: Name, Track or Listening link. More… has the rest, like Nickname, BPM, Key, Best moment and My signature. To take a tag out or swap it, press the tag, then Remove or Change to….",
           "Keep the Listening link tag in your message. It gives each person their own private link, and that is how you see who listened. Don’t paste a listening link by hand.",
           "The preview shows the message as each person gets it. Use the arrows to go from person to person.",
           "If something is missing for someone, such as the BPM, the preview says so.",
@@ -2949,6 +2949,12 @@
       },
       "addTo": "{part, select, subject {Add to the subject} other {Add to the message}}",
       "addNamed": "Add {field}",
+      "tag": {
+        "remove": "Remove",
+        "change": "Change to…",
+        "changeTo": "Change to {field}",
+        "keep": "Keep"
+      },
       "more": "More…",
       "overLimit": "This is {count, plural, one {# character} other {# characters}} too long. Make it shorter to save it.",
       "noListenLink": "This message has no listening link. People will have no way to listen to the track.",
