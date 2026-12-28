@@ -125,7 +125,7 @@ describe("a campaign on a release", () => {
       trackVersion: null,
       trackHasSoundCloudLink: false,
     });
-    expect(await listCampaigns(workspaceId)).toMatchObject([
+    expect((await listCampaigns(workspaceId)).campaigns).toMatchObject([
       { trackTitle: "Harbour Lights EP", isRelease: true },
     ]);
 

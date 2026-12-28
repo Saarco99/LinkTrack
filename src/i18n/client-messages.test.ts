@@ -169,14 +169,18 @@ describe("client messages", () => {
     const code = await appTextsLoader.call({
       resourcePath: path.join(SRC, "i18n", "app-texts", `${locale}.ts`),
       addDependency: (file: string) => dependencies.push(file),
+      addBuildDependency: (file: string) => dependencies.push(file),
     });
     const built = (await import(`data:text/javascript,${encodeURIComponent(code)}`)) as {
       default: unknown;
     };
     const written = (await import(`./app-texts/${locale}.ts`)) as { default: unknown };
     expect(built.default).toEqual(written.default);
-    // So a changed text shows at once in development.
-    expect(dependencies).toEqual([path.join(SRC, "i18n", "messages", `${locale}.json`)]);
+    // So a changed text or list shows at once in development, and never an old one.
+    expect(dependencies).toEqual([
+      path.join(SRC, "i18n", "messages", `${locale}.json`),
+      path.join(SRC, "i18n", "client-messages.ts"),
+    ]);
   });
 
   it("follows imports to the components it is about", () => {
