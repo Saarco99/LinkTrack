@@ -151,7 +151,7 @@ test("send a release: pick it, write the message, and see it exactly as it goes 
   await page.getByRole("button", { name: "Next: pick people" }).click();
 
   await expect(page.getByText("Release:")).toBeVisible();
-  await page.getByRole("checkbox", { name: "Email for Mara Example" }).check();
+  await page.getByRole("checkbox", { name: "Mara Example" }).check();
   await page.getByRole("button", { name: "Next: write the message" }).click();
 
   // The message has the release's title, and no button for one track's BPM or key.

@@ -471,14 +471,14 @@
           "Give it a name and pick the track.",
           "Choose the link settings, like downloads and plays.",
           "Press Next: pick people and tick who gets it.",
-          "For each person, choose Email, SoundCloud, Trackstack, Instagram or WhatsApp."
+          "Press Change next to a person to send another way, like SoundCloud or WhatsApp."
         ],
         "alt": "The New campaign page, with the name, the track and the link settings.",
         "intro": "A campaign sends one track, or one release, to the people you pick.",
         "steps": [
           "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from. No email connected? You can still make a campaign and send it by hand.",
           "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
-          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
+          "Press Next: pick people. Press one of your lists to pick everyone on it, or search and tap the people you want. Your picks stay when you search for someone else. LinkTrack uses each person's usual way to get the track; press Change to choose another: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
           "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it."
         ]
@@ -2859,34 +2859,93 @@
     "recipients": {
       "current": "In this campaign ({count, number})",
       "add": "Add contacts",
-      "filters": "Filter contacts",
-      "search": "Search",
+      "search": "Search by name, email or number",
+      "filter": "Filter",
+      "filterOn": "Filter, {count, number} on",
       "tag": "List",
       "allTags": "All lists",
-      "apply": "Apply",
+      "genre": "Genre",
+      "allGenres": "All genres",
+      "onlyList": "Only people on “{list}”",
+      "onlyGenre": "Only {genre}",
       "clear": "Clear filters",
       "noMatches": "No contacts match these filters.",
       "noContacts": "You have no contacts yet. Add or import contacts first.",
-      "erased": "Deleted contact",
-      "remove": "Remove",
-      "removeNamed": "Remove {name} ({channel})",
-      "selectAll": "Select all that can be added ({count, number})",
-      "firstOnly": "Only the first {count, number} contacts are listed here. Search or choose a list to find the others.",
-      "channelsHint": "Tick how each person gets the track. LinkTrack sends the emails for you. For the other ways it gets each message ready, and you paste and send it yourself. You can pick more than one: each way gets its own private link, so you see where they listened.",
-      "sendBy": {
-        "auto": "Sent for you:",
-        "byHand": "You send by hand:"
+      "openContacts": "Open Contacts",
+      "found": "{count, plural, one {# person} other {# people}}",
+      "foundFirst": "First {count, number} people",
+      "foundStatus": "{count, plural, =0 {Nobody found} one {# person found} other {# people found}}",
+      "searching": "Searching…",
+      "searchFailed": "The search did not work. Check your connection.",
+      "tryAgain": "Try again",
+      "firstOnly": "Only the first {count, number} contacts are listed here. Search or use Filter to find the others.",
+      "pickAll": "Pick all {count, number}",
+      "lists": {
+        "title": "Pick a whole list",
+        "button": "<name>{list}</name> {count, number}<unit> {count, plural, one {person} other {people}}</unit>",
+        "showAll": "Show all {count, number} lists",
+        "picked": "{picked, plural, =0 {Nobody picked from “{list}”.} one {# person picked from “{list}”.} other {# people picked from “{list}”.}}{received, plural, =0 {} one { # of them already got it before.} other { # of them already got it before.}}{inCampaign, plural, =0 {} one { # is in this campaign already.} other { # are in this campaign already.}}{blocked, plural, =0 {} other { # cannot be picked.}}{notLoaded, plural, =0 {} one { The list is too long to pick at once: # more person on it is not picked.} other { The list is too long to pick at once: # more people on it are not picked.}}",
+        "off": "“{list}” is not picked any more.",
+        "failed": "“{list}” could not be loaded. Check your connection and press it again."
       },
-      "channelFor": "{channel} for {name}",
-      "channelAdded": "{channel} (added)",
+      "byHand": "{channel}, by hand",
+      "change": "Change",
+      "changeFor": "Change how {name} gets it",
+      "ways": {
+        "title": "How {name} gets it",
+        "hint": "You can tick more than one. Each way gets its own private link, so you see where they listened.",
+        "channelFor": "{channel}<who> for {name}</who>",
+        "auto": "LinkTrack sends it for you",
+        "byHand": "You send it by hand",
+        "added": "Already in this campaign"
+      },
+      "channelBounced": "{channel} (address does not exist)",
+      "channelNoAccount": "{channel} (not connected yet)",
       "blocks": {
-        "no_channel": "No email, SoundCloud, Trackstack, Instagram or WhatsApp yet",
+        "no_channel": "No email or other way to reach them yet",
         "opted_out": "Opted out",
         "do_not_contact": "Do not contact",
         "already_added": "Already in this campaign",
         "email_bounced": "Email address does not exist",
         "no_email_account": "Connect your email to send to them"
       },
+      "notes": {
+        "track": {
+          "sent": "Already got this track on {date}",
+          "onItsWay": "This track is already on its way"
+        },
+        "release": {
+          "sent": "Already got this release on {date}",
+          "onItsWay": "This release is already on its way"
+        },
+        "release_track": {
+          "sent": "Already got a track of it on {date}",
+          "onItsWay": "A track of it is already on its way"
+        },
+        "inCampaign": "Already in this campaign by {channels}"
+      },
+      "emailOff": "Your email is not connected yet, so you can send by hand only: SoundCloud, Trackstack, Instagram and WhatsApp.",
+      "connectEmail": "Connect email",
+      "bar": {
+        "nextWrite": "Next: write the message",
+        "nextCheck": "Next: check the message",
+        "addAndStay": "Add {count, number}<stay> and pick more</stay>",
+        "picked": "{count, number} picked",
+        "pickedHint": "Next adds them.",
+        "tooMany": "You can add {max, number} at most at once. Take some off first.",
+        "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
+        "pickFirst": "Pick at least one person first."
+      },
+      "picks": {
+        "title": "People you picked",
+        "remove": "Remove",
+        "removeNamed": "Remove {name}",
+        "removed": "{name} is not picked any more.",
+        "clear": "Take everyone off"
+      },
+      "erased": "Deleted contact",
+      "remove": "Remove",
+      "removeNamed": "Remove {name} ({channel})",
       "access": {
         "label": "Listening link for {name} by {channel}",
         "download": "Download",
@@ -2896,23 +2955,6 @@
         "playsUsed": "{plays, plural, =0 {Not played yet} one {Played once} other {Played # times}}",
         "playsUsedOf": "{plays, number} of {limit, number} plays used",
         "saved": "Saved"
-      },
-      "genre": "Genre",
-      "allGenres": "All genres",
-      "channelBounced": "{channel} (address does not exist)",
-      "channelNoAccount": "{channel} (not connected yet)",
-      "emailOff": "Your email is not connected yet, so you can send by hand only: SoundCloud, Trackstack, Instagram and WhatsApp.",
-      "connectEmail": "Connect email",
-      "openContacts": "Open Contacts",
-      "pickedElsewhere": "{count, plural, one {# person you picked is not on this list. They are still picked.} other {# people you picked are not on this list. They are still picked.}}",
-      "clearPicks": "Clear all picks",
-      "bar": {
-        "nextWrite": "Next: write the message",
-        "nextCheck": "Next: check the message",
-        "addAndStay": "Add {count, number}<stay> and pick more</stay>",
-        "picked": "{count, plural, one {# person picked. Next adds them.} other {# people picked. Next adds them.}}",
-        "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
-        "pickFirst": "Pick at least one person first."
       }
     },
     "message": {
@@ -3431,8 +3473,7 @@
       "release_track": {
         "sent": "Already got a track of this release by {channel} on {date}.",
         "onItsWay": "A track of this release is already on its way to them by {channel}."
-      },
-      "canStillAdd": "{warning} You can still add them."
+      }
     },
     "releaseBadge": "Release",
     "notice": {

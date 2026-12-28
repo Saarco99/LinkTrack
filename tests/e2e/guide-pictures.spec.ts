@@ -186,6 +186,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/recipients$/);
   await page.getByLabel("Mara Example", { exact: true }).check();
+  await page.getByRole("button", { name: "Change how Mara Example gets it" }).click();
   await page.getByLabel("SoundCloud for Mara Example").check();
   await page.getByLabel("Ines Example", { exact: true }).check();
   await page.getByRole("button", { name: "Next: write the message" }).click();

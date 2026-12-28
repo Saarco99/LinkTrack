@@ -1,303 +1,374 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { startTransition, useActionState, useId, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ListPager } from "@/components/list-pager";
-import { Badge } from "@/components/ui/badge";
+import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
-import { WarmBadge } from "@/components/warm-badge";
 import { pageWindow } from "@/lib/pages";
-import { RECIPIENT_CHANNELS, type RecipientChannel } from "@/server/domain/campaigns";
+import {
+  canBePickedWithOthers,
+  dropList,
+  dropPeople,
+  isFiltered,
+  listIsPicked,
+  listResult,
+  MAX_PICKS,
+  NO_FILTERS,
+  pickChannel,
+  pickKeys,
+  pickPeople,
+  pickPerson,
+  sameNameIds,
+  stillPicked,
+  type PeopleFilters,
+  type Picks,
+} from "@/server/domain/campaign-recipients";
 import type { OpenStep } from "@/server/domain/campaign-steps";
-import { ReceivedWarningText } from "../../received-warning";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { useStepGuard, type LeaveAnswer } from "../../step-guard";
-import type { RecipientCandidate } from "@/server/repositories/campaigns";
+import { ListButtons, type PeopleList } from "./list-buttons";
+import { PeopleSearch, QuietStatus } from "./people-search";
+import { PersonRow } from "./person-row";
+import { PickedPeople } from "./picked-people";
+import { loadPeople, usePeople, type LoadedPeople } from "./use-people";
 
 const PAGE_SIZE = 20;
-
-type Selection = ReadonlyMap<string, ReadonlySet<RecipientChannel>>;
-
-function withChannels(
-  selection: Selection,
-  contactId: string,
-  channels: ReadonlySet<RecipientChannel>,
-): Selection {
-  const next = new Map(selection);
-  if (channels.size === 0) next.delete(contactId);
-  else next.set(contactId, channels);
-  return next;
-}
+const NOBODY: Picks = new Map();
 
 /**
  * The people step: pick, then go on or stay to pick more. Picks outlive a
- * change of the filters, so people can be gathered from several lists.
+ * search, a filter and a change of page, so people can be gathered from
+ * several places; the bar at the bottom always says how many there are.
  */
 export function CandidatePicker({
+  campaignId,
   action,
-  candidates,
+  people: all,
+  opened,
+  lists,
+  genres,
   warmIds,
-  filters,
   addedKeys,
   resetKey,
   inCampaign,
   messageWritten,
-  empty,
+  noContacts,
   children,
 }: {
+  campaignId: string;
   action: (formData: FormData) => Promise<void>;
-  candidates: RecipientCandidate[];
+  /** The artist's contacts, without a filter. */
+  people: LoadedPeople;
+  /** The filters in the address, such as the list the campaign was started from. */
+  opened: { filters: PeopleFilters; loaded: LoadedPeople | null };
+  lists: readonly PeopleList[];
+  genres: readonly string[];
   /** Contacts who usually listen all the way through, to pick first. */
   warmIds: readonly string[];
-  /** The filters in use, kept when the artist adds people and stays. */
-  filters: Record<"q" | "tag" | "genre", string>;
   /** "contact:channel" for everything already in the campaign. */
   addedKeys: readonly string[];
   /** Changes when picks were just added, which clears them here. */
   resetKey: string | null;
   inCampaign: number;
   messageWritten: boolean;
-  /** Shown when no contact matches. */
-  empty: ReactNode;
+  /** Shown when there is nobody to pick from at all. */
+  noContacts: ReactNode;
   /** The people already in the campaign, between the list and the bar. */
   children: ReactNode;
 }) {
   const t = useTranslations("campaigns.recipients");
-  const addable = candidates.filter(
-    (candidate) => candidate.block === null && candidate.defaultChannel !== null,
-  );
   const formId = useId();
+  const pickedId = useId();
   const [, formAction, pending] = useActionState(
     (_previous: void, formData: FormData) => action(formData),
     undefined,
   );
-  const [selected, setSelected] = useState<Selection>(new Map());
+  const [filters, setFilters] = useState(opened.filters);
+  const { known, remember, people, complete, searching, failed, retry } = usePeople({
+    campaignId,
+    all,
+    opened: opened.loaded && { filters: opened.filters, loaded: opened.loaded },
+    filters,
+  });
+  const [picks, setPicks] = useState<Picks>(NOBODY);
+  const [page, setPage] = useState(1);
+  /** The person whose other channels are open. */
+  const [changing, setChanging] = useState<string | null>(null);
+  const [showPicked, setShowPicked] = useState(false);
+  const [loadingList, setLoadingList] = useState<string | null>(null);
+  /** What pressing a list did. */
+  const [listSaid, setListSaid] = useState("");
   /** Which of the two buttons was pressed, so only that one looks busy. */
   const [pressed, setPressed] = useState<"next" | "stay">("next");
-  const [seenReset, setSeenReset] = useState(resetKey);
-  if (resetKey !== seenReset) {
-    setSeenReset(resetKey);
-    if (resetKey !== null) setSelected(new Map());
-  }
-  // The selection outlives a submit, so only channels still free count.
-  const picksOf = (candidate: RecipientCandidate) =>
-    candidate.block === null
-      ? RECIPIENT_CHANNELS.filter(
-          (channel) =>
-            candidate.channels[channel] === "available" &&
-            selected.get(candidate.contactId)?.has(channel),
-        )
-      : [];
-  const chosenHere = addable.filter((candidate) => picksOf(candidate).length > 0).length;
-  // Picked under other filters: not on this list, and still picked.
-  const listed = new Set(candidates.map((candidate) => candidate.contactId));
-  const added = new Set(addedKeys);
-  const elsewhere = [...selected]
-    .filter(([contactId]) => !listed.has(contactId))
-    .map(([contactId, channels]) =>
-      [...channels].map((channel) => `${contactId}:${channel}`).filter((key) => !added.has(key)),
-    )
-    .filter((keys) => keys.length > 0);
-  const chosen = chosenHere + elsewhere.length;
-  // Every pick that has no ticked box on this page of the list.
-  const unseen = () => [
-    ...elsewhere.flat(),
-    ...candidates
-      .filter((candidate) => !onPageIds.has(candidate.contactId))
-      .flatMap((candidate) =>
-        picksOf(candidate).map((channel) => `${candidate.contactId}:${channel}`),
-      ),
-  ];
-  const [page, setPage] = useState(1);
-  const pages = pageWindow(candidates.length, page, PAGE_SIZE);
-  const onPage = candidates.slice(pages.offset, pages.offset + PAGE_SIZE);
-  const onPageIds = new Set(onPage.map((candidate) => candidate.contactId));
-  const allSelected = addable.length > 0 && chosenHere === addable.length;
+  const pickedToggle = useRef<HTMLButtonElement>(null);
+  const pickedPanel = useRef<HTMLElement>(null);
+  const top = useRef<HTMLDivElement>(null);
 
-  const toggleContact = (candidate: RecipientCandidate, checked: boolean) =>
-    setSelected((previous) =>
-      withChannels(
-        previous,
-        candidate.contactId,
-        new Set(checked && candidate.defaultChannel ? [candidate.defaultChannel] : []),
-      ),
+  // The page came again from the server: what was added is no longer a pick,
+  // and neither is somebody who opted out in the meantime.
+  const [seen, setSeen] = useState({ all, resetKey });
+  if (seen.all !== all || seen.resetKey !== resetKey) {
+    setSeen({ all, resetKey });
+    if (resetKey !== null && resetKey !== seen.resetKey) {
+      setPicks(NOBODY);
+      setListSaid("");
+      setShowPicked(false);
+      setChanging(null);
+    } else {
+      setPicks(stillPicked(picks, all.people, addedKeys));
+    }
+  }
+
+  const keys = pickKeys(picks);
+  const tooMany = keys.length > MAX_PICKS;
+  const filtered = isFiltered(filters);
+  const pages = pageWindow(people.length, page, PAGE_SIZE);
+  const onPage = people.slice(pages.offset, pages.offset + PAGE_SIZE);
+  const sameName = sameNameIds(people);
+  const pickable = people.filter(canBePickedWithOthers);
+  const allPicked = pickable.length > 0 && pickable.every((person) => picks.has(person.contactId));
+
+  const changeFilters = (next: PeopleFilters) => {
+    setFilters(next);
+    setPage(1);
+    setChanging(null);
+  };
+
+  const pressList = async (list: PeopleList) => {
+    if (loadingList !== null) return;
+    if (listIsPicked(picks, list.name)) {
+      setPicks(dropList(picks, list.name));
+      setListSaid(t("lists.off", { list: list.name }));
+      return;
+    }
+    let loaded: LoadedPeople | null = {
+      people: all.people.filter((person) => person.tags.includes(list.name)),
+      complete: all.complete,
+    };
+    if (!all.complete) {
+      setLoadingList(list.name);
+      loaded = await loadPeople(campaignId, { ...NO_FILTERS, tag: list.name });
+      setLoadingList(null);
+      if (loaded === null) {
+        setListSaid(t("lists.failed", { list: list.name }));
+        return;
+      }
+      remember(loaded.people);
+    }
+    const members = loaded.people;
+    // Picks may have changed while the list was loading.
+    setPicks((now) => pickPeople(now, members, list.name));
+    setListSaid(
+      t("lists.picked", {
+        list: list.name,
+        ...listResult(members, loaded.complete ? members.length : list.people),
+      }),
     );
-  const toggleChannel = (contactId: string, channel: RecipientChannel, checked: boolean) =>
-    setSelected((previous) => {
-      const channels = new Set(previous.get(contactId));
-      if (checked) channels.add(channel);
-      else channels.delete(channel);
-      return withChannels(previous, contactId, channels);
-    });
-  const selectAll = (checked: boolean) =>
-    setSelected((previous) =>
-      addable.reduce<Selection>((selection, candidate) => {
-        const current = picksOf(candidate);
-        const channels =
-          checked && current.length === 0 && candidate.defaultChannel !== null
-            ? [candidate.defaultChannel]
-            : checked
-              ? current
-              : [];
-        return withChannels(selection, candidate.contactId, new Set(channels));
-      }, previous),
-    );
+  };
+
+  const openPicked = () => {
+    flushSync(() => setShowPicked(true));
+    pickedPanel.current?.focus();
+  };
+  const closePicked = () => {
+    setShowPicked(false);
+    pickedToggle.current?.focus();
+  };
+  const clearPicks = () => {
+    setPicks(NOBODY);
+    setShowPicked(false);
+    setListSaid("");
+    // The bar's button is gone with the last pick.
+    top.current?.focus({ preventScroll: true });
+  };
 
   // Another step in the step bar adds what is picked first, like the button.
   const guard = (to: OpenStep): LeaveAnswer => {
-    if (chosen === 0) return "go";
-    const picks = new FormData();
-    for (const [contactId, channels] of selected) {
-      for (const channel of channels) picks.append("recipient", `${contactId}:${channel}`);
-    }
-    picks.set("then", to);
-    startTransition(() => formAction(picks));
+    if (picks.size === 0) return "go";
+    // More than can be added at once: the artist decides.
+    if (tooMany) return "ask";
+    const data = new FormData();
+    for (const key of keys) data.append("recipient", key);
+    data.set("then", to);
+    startTransition(() => formAction(data));
     return "saving";
   };
-  const discard = () => setSelected(new Map());
-  useStepGuard({ guard, unsaved: chosen > 0 && !pending, discard });
+  useStepGuard({
+    guard,
+    unsaved: picks.size > 0 && !pending,
+    discard: () => setPicks(NOBODY),
+  });
+
+  const note = () => {
+    if (tooMany) return t("bar.tooMany", { max: MAX_PICKS });
+    if (picks.size > 0) return t("bar.pickedHint");
+    return inCampaign > 0 ? t("bar.inCampaign", { count: inCampaign }) : t("bar.pickFirst");
+  };
 
   return (
     <div className="flex flex-col gap-8">
-      <form id={formId} action={formAction} className="flex flex-col gap-3">
+      {/* Only what is sent: Enter in the search must not go on to the next step. */}
+      <form id={formId} action={formAction} className="hidden">
         {Object.entries(filters).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-        {unseen().map((key) => (
+        {keys.map((key) => (
           <input key={key} type="hidden" name="recipient" value={key} />
         ))}
-        {elsewhere.length > 0 ? (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-s-2 border-signal ps-3 text-sm">
-            {t("pickedElsewhere", { count: elsewhere.length })}
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="px-0"
-              onClick={() => setSelected(new Map())}
-            >
-              {t("clearPicks")}
-            </Button>
-          </p>
-        ) : null}
-        {candidates.length === 0 ? (
-          empty
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={allSelected}
-                  disabled={addable.length === 0}
-                  onChange={(event) => selectAll(event.target.checked)}
-                />
-                {t("selectAll", { count: addable.length })}
-              </label>
-            </div>
-            <p className="text-sm text-muted-foreground">{t("channelsHint")}</p>
-            <ul className="divide-y divide-border pixel-box border">
-              {onPage.map((candidate) => {
-                const id = `candidate-${candidate.contactId}`;
-                const blocked = candidate.block !== null;
-                const picks = picksOf(candidate);
-                const shown = RECIPIENT_CHANNELS.filter(
-                  (channel) => candidate.channels[channel] !== "no_address",
-                );
-                return (
-                  <li key={candidate.contactId} className="flex flex-col gap-2 px-4 py-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <input
-                        type="checkbox"
-                        id={id}
-                        className="size-4 accent-primary"
-                        disabled={blocked}
-                        checked={picks.length > 0}
-                        onChange={(event) => toggleContact(candidate, event.target.checked)}
-                        aria-describedby={blocked ? `${id}-block` : undefined}
-                      />
-                      <label
-                        htmlFor={id}
-                        className={blocked ? "text-muted-foreground" : "font-medium"}
-                      >
-                        {candidate.name}
-                        {candidate.alias ? (
-                          <span className="font-normal text-muted-foreground">
-                            {" "}
-                            · {candidate.alias}
-                          </span>
-                        ) : null}
-                      </label>
-                      {warmIds.includes(candidate.contactId) ? <WarmBadge /> : null}
-                      {candidate.email ? (
-                        <span className="text-sm text-muted-foreground">{candidate.email}</span>
-                      ) : null}
-                      {candidate.tags.map((tag) => (
-                        <Badge key={tag} variant="secondary">
-                          {tag}
-                        </Badge>
-                      ))}
-                      {candidate.block ? (
-                        <span id={`${id}-block`} className="ms-auto text-sm text-muted-foreground">
-                          {t(`blocks.${candidate.block}`)}
-                        </span>
-                      ) : null}
-                    </div>
-                    {candidate.receivedTrack && !blocked ? (
-                      <p className="ps-7 text-sm font-medium text-signal">
-                        <ReceivedWarningText received={candidate.receivedTrack} stillAddable />
-                      </p>
-                    ) : null}
-                    {!blocked && shown.length > 0 ? (
-                      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 ps-7 text-sm">
-                        {[
-                          { way: "auto" as const, channels: shown.filter(isEmail) },
-                          { way: "byHand" as const, channels: shown.filter(isNotEmail) },
-                        ]
-                          .filter(({ channels }) => channels.length > 0)
-                          .map(({ way, channels }) => (
-                            <div
-                              key={way}
-                              role="group"
-                              aria-labelledby={`${id}-${way}`}
-                              className="flex flex-wrap items-center gap-x-4 gap-y-1"
-                            >
-                              <span id={`${id}-${way}`} className="text-muted-foreground">
-                                {t(`sendBy.${way}`)}
-                              </span>
-                              {channels.map((channel) => (
-                                <ChannelBox
-                                  key={channel}
-                                  id={`${id}-${channel}`}
-                                  candidate={candidate}
-                                  channel={channel}
-                                  picked={picks.includes(channel)}
-                                  onToggle={(checked) =>
-                                    toggleChannel(candidate.contactId, channel, checked)
-                                  }
-                                />
-                              ))}
-                            </div>
-                          ))}
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-            <ListPager window={pages} onPage={setPage} />
-          </>
-        )}
       </form>
+      {all.people.length === 0 ? (
+        noContacts
+      ) : (
+        <div
+          ref={top}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby="add-heading"
+          className="flex flex-col gap-4 outline-none"
+        >
+          <ListButtons
+            // The list the campaign was started from comes first.
+            lists={[
+              ...lists.filter((list) => list.name === opened.filters.tag),
+              ...lists.filter((list) => list.name !== opened.filters.tag),
+            ]}
+            isPicked={(list) => listIsPicked(picks, list)}
+            loading={loadingList}
+            onPress={pressList}
+          />
+          <p
+            role="status"
+            className="border-s-2 border-signal ps-3 text-sm break-words empty:hidden"
+          >
+            {listSaid}
+          </p>
+          <PeopleSearch
+            filters={filters}
+            lists={lists.map((list) => list.name)}
+            genres={genres}
+            onChange={changeFilters}
+            onClear={() => changeFilters(NO_FILTERS)}
+          />
+          <QuietStatus
+            text={
+              filtered && !searching && !failed
+                ? t(complete ? "foundStatus" : "foundFirst", { count: people.length })
+                : ""
+            }
+          />
+          <div className="flex flex-col gap-2">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 text-sm">
+              {pickable.length > 1 && !searching ? (
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 ps-3.5 pe-3">
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-primary"
+                    checked={allPicked}
+                    onChange={(event) =>
+                      setPicks(
+                        event.target.checked
+                          ? pickPeople(picks, pickable)
+                          : dropPeople(picks, pickable),
+                      )
+                    }
+                  />
+                  {t("pickAll", { count: pickable.length })}
+                </label>
+              ) : null}
+              <span className="ms-auto text-muted-foreground">
+                {searching
+                  ? t("searching")
+                  : t(complete ? "found" : "foundFirst", { count: people.length })}
+              </span>
+            </div>
+            {failed ? (
+              <p role="alert" className="flex flex-wrap items-center gap-x-3 text-sm">
+                {t("searchFailed")}
+                <Button type="button" variant="link" size="sm" className="px-0" onClick={retry}>
+                  {t("tryAgain")}
+                </Button>
+              </p>
+            ) : null}
+            {people.length === 0 ? (
+              searching || failed ? null : (
+                <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+                  {t("noMatches")}
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="px-0"
+                    onClick={() => changeFilters(NO_FILTERS)}
+                  >
+                    {t("clear")}
+                  </Button>
+                </p>
+              )
+            ) : (
+              <ul className="divide-y divide-border pixel-box border">
+                {onPage.map((person) => (
+                  <PersonRow
+                    key={person.contactId}
+                    person={person}
+                    pick={picks.get(person.contactId)}
+                    warm={warmIds.includes(person.contactId)}
+                    showAddress={sameName.has(person.contactId)}
+                    open={changing === person.contactId}
+                    onPick={(on) => setPicks(pickPerson(picks, person, on))}
+                    onChannel={(channel, on) => setPicks(pickChannel(picks, person, channel, on))}
+                    onOpen={(open) => setChanging(open ? person.contactId : null)}
+                  />
+                ))}
+              </ul>
+            )}
+            {/* Keyed, so a new search is not read out as a new page as well. */}
+            <ListPager key={JSON.stringify(filters)} window={pages} onPage={setPage} />
+            {complete ? null : (
+              <p className="text-sm text-muted-foreground">
+                {t("firstOnly", { count: people.length })}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       {children}
       <StepBar
+        message={
+          showPicked && picks.size > 0 ? (
+            <PickedPeople
+              id={pickedId}
+              ref={pickedPanel}
+              picks={picks}
+              known={known}
+              onRemove={(person) => setPicks(pickPerson(picks, person, false))}
+              onClear={clearPicks}
+              onClose={closePicked}
+            />
+          ) : null
+        }
         note={
-          chosen > 0
-            ? t("bar.picked", { count: chosen })
-            : inCampaign > 0
-              ? t("bar.inCampaign", { count: inCampaign })
-              : t("bar.pickFirst")
+          picks.size > 0 ? (
+            <span className="flex flex-wrap items-center gap-x-3">
+              <Button
+                ref={pickedToggle}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={showPicked}
+                aria-controls={pickedId}
+                className="text-foreground"
+                onClick={showPicked ? closePicked : openPicked}
+              >
+                {t("bar.picked", { count: picks.size })}
+                <PixelIcon name="down" className={showPicked ? "size-3" : "size-3 rotate-180"} />
+              </Button>
+              {note()}
+            </span>
+          ) : (
+            note()
+          )
         }
       >
         <Button
@@ -307,13 +378,13 @@ export function CandidatePicker({
           value="message"
           size="lg"
           pending={pending && pressed === "next"}
-          disabled={pending || (chosen === 0 && inCampaign === 0)}
+          disabled={pending || tooMany || (picks.size === 0 && inCampaign === 0)}
           onClick={() => setPressed("next")}
           className={stepButtonClass}
         >
           {t(messageWritten ? "bar.nextCheck" : "bar.nextWrite")}
         </Button>
-        {chosen > 0 ? (
+        {picks.size > 0 ? (
           <Button
             type="submit"
             form={formId}
@@ -322,12 +393,12 @@ export function CandidatePicker({
             size="lg"
             variant="outline"
             pending={pending && pressed === "stay"}
-            disabled={pending}
+            disabled={pending || tooMany}
             onClick={() => setPressed("stay")}
             className="max-sm:px-3"
           >
             {t.rich("bar.addAndStay", {
-              count: chosen,
+              count: picks.size,
               // Both buttons fit one line on a phone, so the main one stays where it is.
               stay: (words) => <span className="max-sm:sr-only">{words}</span>,
             })}
@@ -335,51 +406,5 @@ export function CandidatePicker({
         ) : null}
       </StepBar>
     </div>
-  );
-}
-
-const isEmail = (channel: RecipientChannel) => channel === "email";
-const isNotEmail = (channel: RecipientChannel) => channel !== "email";
-
-/** One way to send to one person. */
-function ChannelBox({
-  id,
-  candidate,
-  channel,
-  picked,
-  onToggle,
-}: {
-  id: string;
-  candidate: RecipientCandidate;
-  channel: RecipientChannel;
-  picked: boolean;
-  onToggle: (checked: boolean) => void;
-}) {
-  const t = useTranslations("campaigns.recipients");
-  const tChannels = useTranslations("sent.channels");
-  const added = candidate.channels[channel] === "already_added";
-  const bounced = candidate.channels[channel] === "address_bounced";
-  const noAccount = candidate.channels[channel] === "no_account";
-  const off = bounced || noAccount;
-  const name = off
-    ? t(bounced ? "channelBounced" : "channelNoAccount", { channel: tChannels(channel) })
-    : tChannels(channel);
-  return (
-    <span className="flex items-center gap-1.5">
-      <input
-        type="checkbox"
-        id={id}
-        name="recipient"
-        value={`${candidate.contactId}:${channel}`}
-        className="size-4 accent-primary"
-        disabled={added || off}
-        checked={added || (!off && picked)}
-        onChange={(event) => onToggle(event.target.checked)}
-        aria-label={t("channelFor", { channel: name, name: candidate.name })}
-      />
-      <label htmlFor={id} aria-hidden>
-        {added ? t("channelAdded", { channel: tChannels(channel) }) : name}
-      </label>
-    </span>
   );
 }

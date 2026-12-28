@@ -91,18 +91,19 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
 
   // Clearing the filters empties the form, so the next search starts fresh.
   await page.getByLabel("Search").fill("nobody");
-  await page.getByRole("button", { name: "Apply" }).click();
-  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page.getByText("No contacts match these filters.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByLabel("Search")).toHaveValue("");
 
   // Recipients: blocked contacts say why and cannot be picked.
   await page.getByLabel("Search").fill(suffix);
-  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByLabel(`Quinn Sample ${suffix}`, { exact: true })).toBeDisabled();
   await expect(page.getByText("Do not contact", { exact: true })).toBeVisible();
   await page.getByLabel(`Wren Sample ${suffix}`, { exact: true }).check();
-  // Ticking a contact picks their email; each channel has its own box.
-  await expect(page.getByLabel(`Email for Wren Sample ${suffix}`)).toBeChecked();
+  // The row says in words how it goes out; with one way there is nothing to change.
+  const wrenRow = page.getByRole("listitem").filter({ hasText: `Wren Sample ${suffix}` });
+  await expect(wrenRow.getByText("Email", { exact: true })).toBeVisible();
+  await expect(wrenRow.getByRole("button")).toHaveCount(0);
   await page.getByLabel(`Juno Sample ${suffix}`, { exact: true }).check();
   await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 messages added." })).toBeVisible();

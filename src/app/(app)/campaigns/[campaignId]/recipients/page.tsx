@@ -1,10 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
-import { FormField, SelectField } from "@/components/form-field";
 import { PixelIcon } from "@/components/pixel/icons";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -20,11 +18,18 @@ import {
   type CampaignRecipientView,
 } from "@/server/repositories/campaigns";
 import { goesByHand } from "@/server/domain/assisted-queue";
+import {
+  isFiltered,
+  NO_FILTERS,
+  pickKey,
+  type PeopleFilters,
+} from "@/server/domain/campaign-recipients";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
 import { warmContactIds } from "@/server/domain/contacts/warmth";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { isSampleCampaign } from "@/server/repositories/sample-data";
-import { listContactGenres, listContactTags } from "@/server/repositories/contacts";
+import { countPeopleByList } from "@/server/repositories/contact-lists";
+import { listContactGenres } from "@/server/repositories/contacts";
 import {
   addRecipientsAction,
   removeRecipientAction,
@@ -33,9 +38,19 @@ import {
 import { StepNoticeBox } from "../../step-notice";
 import { CandidatePicker } from "./candidate-picker";
 import { RecipientAccess } from "./recipient-access";
+import type { LoadedPeople } from "./use-people";
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+async function loadedPeople(
+  workspaceId: string,
+  campaignId: string,
+  { q, tag, genre }: PeopleFilters,
+): Promise<LoadedPeople> {
+  const people = await listRecipientCandidates(workspaceId, campaignId, { query: q, tag, genre });
+  return { people, complete: people.length < CANDIDATE_LIMIT };
 }
 
 async function RecipientsStep({
@@ -54,27 +69,32 @@ async function RecipientsStep({
   if (await isSampleCampaign(membership.workspaceId, campaignId)) {
     redirect(`/campaigns/${campaignId}/review`);
   }
-  const search = first(query.q)?.trim().slice(0, 200) ?? "";
-  const tag = first(query.tag)?.trim().slice(0, 50) ?? "";
-  const genre = first(query.genre)?.trim().slice(0, 50) ?? "";
+  const filters: PeopleFilters = {
+    q: first(query.q)?.trim().slice(0, 200) ?? "",
+    tag: first(query.tag)?.trim().slice(0, 50) ?? "",
+    genre: first(query.genre)?.trim().slice(0, 50) ?? "",
+  };
   const notice = parseStepNotice(query);
   const justCopied = first(query.copy) === "1";
 
-  const [campaign, allMessages, candidates, tags, genres, warmth, accounts] = await Promise.all([
+  const [campaign, allMessages, people, lists, genres, warmth, accounts] = await Promise.all([
     getCampaign(membership.workspaceId, campaignId),
     listCampaignRecipients(membership.workspaceId, campaignId),
-    listRecipientCandidates(membership.workspaceId, campaignId, { query: search, tag, genre }),
-    listContactTags(membership.workspaceId),
+    loadedPeople(membership.workspaceId, campaignId, NO_FILTERS),
+    countPeopleByList(membership.workspaceId),
     listContactGenres(membership.workspaceId),
     contactWarmth(membership.workspaceId),
     listAccountChoices(membership.workspaceId),
   ]);
   if (!campaign) notFound();
+  // With everyone on the page, it filters by itself; otherwise the first look is asked for here.
+  const opened =
+    people.complete || !isFiltered(filters)
+      ? null
+      : await loadedPeople(membership.workspaceId, campaignId, filters);
   const recipients = allMessages.filter((recipient) => recipient.kind === "initial");
   const resetKey =
     notice?.kind === "added" ? `${allMessages.length}:${notice.added}:${notice.skipped}` : null;
-  const filtered = search !== "" || tag !== "" || genre !== "";
-  const base = `/campaigns/${campaignId}/recipients`;
 
   return (
     <div className="flex flex-col gap-8">
@@ -104,59 +124,6 @@ async function RecipientsStep({
         <h2 id="add-heading" className="font-pixel text-xl">
           {t("add")}
         </h2>
-        {/* Keyed by the applied value, so "Clear filters" empties the fields too (see Contacts). */}
-        <Form
-          action={base}
-          aria-label={t("filters")}
-          className="grid items-end gap-4 md:grid-cols-[2fr_1fr_1fr_auto]"
-        >
-          <FormField
-            key={`q-${search}`}
-            id="q"
-            type="search"
-            label={t("search")}
-            defaultValue={search}
-            maxLength={200}
-          />
-          <SelectField
-            key={`tag-${tag}`}
-            id="tag"
-            label={t("tag")}
-            defaultValue={tag}
-            options={[
-              { value: "", label: t("allTags") },
-              ...(tags.includes(tag) || tag === "" ? tags : [tag, ...tags]).map((value) => ({
-                value,
-                label: value,
-              })),
-            ]}
-          />
-          <SelectField
-            key={`genre-${genre}`}
-            id="genre"
-            label={t("genre")}
-            defaultValue={genre}
-            options={[
-              { value: "", label: t("allGenres") },
-              ...(genres.includes(genre) || genre === "" ? genres : [genre, ...genres]).map(
-                (value) => ({ value, label: value }),
-              ),
-            ]}
-          />
-          <div className="flex items-center gap-3">
-            <Button type="submit" variant="secondary">
-              {t("apply")}
-            </Button>
-            {filtered ? (
-              <Link
-                href={base}
-                className="tap-room text-sm text-muted-foreground hover:text-foreground"
-              >
-                {t("clear")}
-              </Link>
-            ) : null}
-          </div>
-        </Form>
         {campaign.channelAccountId === null && accounts.length === 0 ? (
           <p className="border-s-2 border-signal ps-3 text-sm">
             {t("emailOff")}{" "}
@@ -166,36 +133,28 @@ async function RecipientsStep({
           </p>
         ) : null}
         <CandidatePicker
+          campaignId={campaignId}
           action={addRecipientsAction.bind(null, campaignId)}
-          candidates={candidates}
+          people={people}
+          opened={{ filters, loaded: opened }}
+          lists={lists}
+          genres={genres}
           warmIds={warmContactIds(warmth)}
-          filters={{ q: search, tag, genre }}
           addedKeys={recipients.flatMap((recipient) =>
-            recipient.contactId ? [`${recipient.contactId}:${recipient.channel}`] : [],
+            recipient.contactId ? [pickKey(recipient.contactId, recipient.channel)] : [],
           )}
           resetKey={resetKey}
           inCampaign={recipients.length}
           messageWritten={campaign.subjectTemplate !== null}
-          empty={
+          noContacts={
             <p className="text-muted-foreground">
-              {filtered ? (
-                t("noMatches")
-              ) : (
-                <>
-                  {t("noContacts")}{" "}
-                  <Link href="/contacts" className="underline">
-                    {t("openContacts")}
-                  </Link>
-                </>
-              )}
+              {t("noContacts")}{" "}
+              <Link href="/contacts" className="underline">
+                {t("openContacts")}
+              </Link>
             </p>
           }
         >
-          {candidates.length === CANDIDATE_LIMIT ? (
-            <p className="text-sm text-muted-foreground">
-              {t("firstOnly", { count: CANDIDATE_LIMIT })}
-            </p>
-          ) : null}
           {recipients.length > 0 ? (
             <section aria-labelledby="current-heading" className="flex flex-col gap-3">
               <h2
