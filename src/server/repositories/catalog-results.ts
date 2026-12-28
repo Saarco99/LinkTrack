@@ -67,6 +67,26 @@ export async function listCatalogPersonTracks(workspaceId: string): Promise<Cata
     );
 }
 
+export interface CatalogSummary {
+  /** People, each counted once. */
+  opened: number;
+  listened: number;
+  downloads: number;
+}
+
+/** The catalog's numbers in one line, over everybody who has a page. */
+export async function getCatalogSummary(workspaceId: string): Promise<CatalogSummary> {
+  const [row] = await db()
+    .select({
+      opened: sql<number>`count(${catalogLink.firstViewedAt})::int`,
+      listened: sql<number>`(count(*) filter (where ${catalogLink.plays} > 0))::int`,
+      downloads: sql<number>`coalesce(sum(${catalogLink.downloads}), 0)::int`,
+    })
+    .from(catalogLink)
+    .where(eq(catalogLink.workspaceId, workspaceId));
+  return row ?? { opened: 0, listened: 0, downloads: 0 };
+}
+
 export type CatalogTimelineEntry = {
   id: string;
   happenedAt: Date;

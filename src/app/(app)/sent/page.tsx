@@ -466,6 +466,13 @@ async function SentMessageCard({
             {t(`states.${label}`)}
           </Badge>
         )}
+        {/* The label is one word: the furthest thing they did. These say the rest. */}
+        {row.state === "sent" && row.downloads > 0 ? (
+          <Badge variant="outline">{t("tags.downloaded")}</Badge>
+        ) : null}
+        {row.state === "sent" && row.comment ? (
+          <Badge variant="outline">{t("tags.commented")}</Badge>
+        ) : null}
         <span className="text-sm text-muted-foreground">
           {row.sentAt
             ? format.dateTime(row.sentAt, { dateStyle: "medium", timeStyle: "short" })
@@ -495,10 +502,22 @@ async function SentMessageCard({
             ? t("outcomes.no")
             : row.maxDepthPercent === 100
               ? t("outcomes.toTheEnd")
-              : `${row.maxDepthPercent}%`}
+              : row.maxDepthPercent === 0
+                ? t("outcomes.underQuarter")
+                : `${row.maxDepthPercent}%`}
         </Result>
         {showDownloads ? <Result label={t("outcomes.downloads")}>{row.downloads}</Result> : null}
-        <Result label={t("outcomes.feedback")}>{feedbackResult || t("outcomes.no")}</Result>
+        <Result label={t("outcomes.feedback")}>
+          {feedbackResult || (row.comment ? null : t("outcomes.no"))}
+          {row.comment ? (
+            <Link
+              href={`/campaigns/${row.campaignId}/review#words-${row.recipientId}`}
+              className="line-clamp-2 hover:underline"
+            >
+              “{row.comment}”
+            </Link>
+          ) : null}
+        </Result>
         <Result label={t("outcomes.reply")}>
           {row.replySnippet ? (
             <span className="line-clamp-2" title={row.replySnippet}>

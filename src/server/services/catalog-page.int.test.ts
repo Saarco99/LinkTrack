@@ -18,7 +18,11 @@ import {
   trackAudio,
 } from "@/server/db/schema";
 import type { CatalogDownload } from "@/server/domain/catalog";
-import { getCatalogTimeline, listCatalogPersonTracks } from "@/server/repositories/catalog-results";
+import {
+  getCatalogTimeline,
+  listCatalogPersonTracks,
+  getCatalogSummary,
+} from "@/server/repositories/catalog-results";
 import { ensureDownloadMark, findMarkMatches } from "@/server/repositories/download-marks";
 import { catalogLinkForDelivery, saveCatalogSettings } from "./catalog";
 import {
@@ -376,6 +380,69 @@ describe("the artist's catalog results", () => {
     expect(timeline.at(-1)?.kind).toBe("opened");
     expect(timeline[0]).toMatchObject({ kind: "answered", willPlay: "yes" });
     expect(await getCatalogTimeline(fixture.workspaceId, crypto.randomUUID())).toEqual([]);
+    expect(await getCatalogSummary(fixture.workspaceId)).toEqual({
+      opened: 1,
+      listened: 1,
+      downloads: 0,
+    });
+    expect(await getCatalogSummary(crypto.randomUUID())).toEqual({
+      opened: 0,
+      listened: 0,
+      downloads: 0,
+    });
+  });
+});
+
+describe("how much of a catalog track was heard", () => {
+  it("is the real share, also for a few seconds", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    const [track] = fixture.tracks;
+    const heard = async () =>
+      (await listCatalogPersonTracks(fixture.workspaceId)).map((row) => row.maxDepthPercent);
+    await page.send(
+      { events: ["play_start"], listenedMs: 30_000, heard: [[0, 30_000, 1]], track },
+      40,
+    );
+    expect(await heard()).toEqual([10]);
+    // More than was listened to: not taken.
+    await page.send({ listenedMs: 31_000, heard: [[0, 200_000, 1]], track }, 45);
+    expect(await heard()).toEqual([10]);
+    // The listened time stops at 330 seconds, and the share goes on.
+    await page.send({ listenedMs: 330_000, heard: [[0, 165_000, 2]], track }, 345);
+    expect(await heard()).toEqual([55]);
+    await page.send(
+      {
+        listenedMs: 385_000,
+        heard: [
+          [0, 165_000, 2],
+          [165_000, 220_000, 1],
+        ],
+        track,
+      },
+      400,
+    );
+    expect(await heard()).toEqual([73]);
+  });
+
+  it("is a share of the file that played, not of the length the artist typed", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    await page.send(
+      {
+        events: ["play_start"],
+        listenedMs: 60_000,
+        heard: [[0, 60_000, 1]],
+        heardLengthMs: 600_000,
+        track: fixture.tracks[0],
+      },
+      70,
+    );
+    expect(
+      (await listCatalogPersonTracks(fixture.workspaceId)).map((row) => row.maxDepthPercent),
+    ).toEqual([10]);
   });
 });
 

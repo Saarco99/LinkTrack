@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   encodeHeardRuns,
   HEARD_SLOT_MS,
+  heardCell,
+  heardPercent,
   heardWeightMs,
   MAX_HEARD_RUNS,
   planHeard,
@@ -19,6 +21,56 @@ function context(overrides: Partial<HeardContext> = {}): HeardContext {
     ...overrides,
   };
 }
+
+describe("heardPercent", () => {
+  it("is the share of the track that played, each part once", () => {
+    expect(heardPercent([[0, 40_000, 1]], 300_000)).toBe(13);
+    expect(heardPercent([[0, 40_000, 2]], 300_000)).toBe(13);
+    expect(
+      heardPercent(
+        [
+          [0, 15_000, 1],
+          [285_000, 300_000, 1],
+        ],
+        300_000,
+      ),
+    ).toBe(10);
+  });
+
+  it("never reads as nothing after a play, nor as the end", () => {
+    expect(heardPercent([[0, 6000, 1]], 3_600_000)).toBe(1);
+    expect(heardPercent([[0, 300_000, 1]], 300_000)).toBe(99);
+    expect(heardPercent([[0, 305_000, 1]], 300_000)).toBe(99);
+  });
+
+  it("never claims more than a file that is longer than its known length gives", () => {
+    // Heard up to 3:00 of a track said to be 1:40: at least 3 minutes long.
+    expect(
+      heardPercent(
+        [
+          [0, 10_000, 1],
+          [150_000, 180_000, 1],
+        ],
+        100_000,
+      ),
+    ).toBe(22);
+  });
+
+  it("is 0 when nothing played or the length is unknown", () => {
+    expect(heardPercent(null, 300_000)).toBe(0);
+    expect(heardPercent([], 300_000)).toBe(0);
+    expect(heardPercent([[0, 6000, 1]], null)).toBe(0);
+    expect(heardPercent([[0, 6000, 1]], 0)).toBe(0);
+  });
+});
+
+describe("heardCell", () => {
+  it("leaves the cell empty for a play whose share nobody knows", () => {
+    expect(heardCell(1, 0)).toBe("");
+    expect(heardCell(1, 7)).toBe("7");
+    expect(heardCell(0, 0)).toBe("0");
+  });
+});
 
 describe("encodeHeardRuns", () => {
   it("joins slots heard the same number of times into runs", () => {

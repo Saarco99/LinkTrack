@@ -1430,11 +1430,16 @@
         "error": "Your choice could not be saved. Reload the page and try again."
       }
     },
+    "tags": {
+      "downloaded": "Downloaded",
+      "commented": "Commented"
+    },
     "outcomes": {
       "opened": "Opened the link",
       "plays": "Plays",
       "depth": "How much they heard",
       "toTheEnd": "To the end",
+      "underQuarter": "Less than 25%",
       "downloads": "Downloads",
       "feedback": "Feedback",
       "reply": "Reply",
@@ -3559,6 +3564,7 @@
             "unknown": "Deleted contact",
             "notPlayed": "Not played",
             "heard": "{plays, plural, one {# play} other {# plays}}, heard {percent}%",
+            "heardUnderQuarter": "{plays, plural, one {# play} other {# plays}}, heard less than 25%",
             "completed": "{plays, plural, one {# play} other {# plays}}, listened to the end",
             "willPlay": {
               "yes": "will play it",
@@ -5469,7 +5475,6 @@
       "save": "Save catalog",
       "saving": "Saving…",
       "saved": "Saved.",
-      "results": "See who listened",
       "errors": {
         "track_unavailable": "One of these tracks can't go in the catalog any more. Reload the page and try again.",
         "invalid": "Something in the catalog isn't right. Check the words and try again."
@@ -5481,6 +5486,14 @@
       }
     },
     "results": {
+      "summary": {
+        "title": "Who listened",
+        "nobody": "LinkTrack counts who opens your catalog, what they play and what they download. Nobody has opened it yet.",
+        "opened": "{count, plural, one {# person opened it} other {# people opened it}}",
+        "listened": "{count} listened",
+        "downloads": "{count, plural, one {# download} other {# downloads}}",
+        "link": "See who listened"
+      },
       "title": "Catalog results",
       "back": "Back to the catalog",
       "empty": "Nobody has opened a catalog yet.",
@@ -5488,16 +5501,20 @@
       "peopleHeading": "Who did what",
       "listeners": "{count, plural, one {# listener} other {# listeners}}",
       "plays": "{count, plural, one {# play} other {# plays}}",
-      "depth": "listened {percent}% of the way in, on average",
+      "depth": "heard {percent}% on average",
       "downloads": "{count, plural, one {# download} other {# downloads}}",
       "answers": "Yes {yes} · Maybe {maybe} · No {no}",
-      "personTrack": "{track}: {plays, plural, one {# play} other {# plays}}, listened {depth}% of the way in, {downloads, plural, one {# download} other {# downloads}}",
+      "personTrack": "{track}: {plays, plural, one {# play} other {# plays}}, {heard}, {downloads, plural, one {# download} other {# downloads}}",
+      "heard": "heard {percent}%",
+      "heardToTheEnd": "heard to the end",
+      "heardUnderQuarter": "heard less than 25%",
+      "heardNothing": "not heard",
       "export": "Download as spreadsheet",
       "csv": {
         "person": "Person",
         "track": "Track",
         "plays": "Plays",
-        "depth": "Deepest point",
+        "depth": "Heard",
         "downloads": "Downloads",
         "willPlay": "Will play"
       },

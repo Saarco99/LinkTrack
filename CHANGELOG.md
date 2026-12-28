@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Sent shows a download or a comment at a glance.** Next to Opened, Played or Replied there are now small tags, Downloaded and Commented, and the comment itself is on the card. Press it to read all of it.
+- **The catalog says at the top who listened.** LinkTrack always counted who opens your catalog, what they play and what they download, but the way there was a small link at the bottom of the page. The numbers are now at the top, with See who listened.
 - **Tags in a message are easier to add, swap and remove.** Press a tag, or step over it with the arrow keys, and choose Remove or Change to…. The delete key takes the whole tag. The buttons that add one are now above the message, and on a phone they stay right above the keyboard while you write.
 - **Sent says what happened, not only that it was sent.** The label of a sent message now changes to Opened, Played or Replied, in Sent and on the campaign's Review page. Before, it stayed on Sent and you had to read the numbers below it. Played still means more than five seconds of listening.
 - **See the preview without scrolling on a phone.** When you change your listening page, a page version or the app theme, and when you write a message, Show preview stays in sight. It opens the preview over the page, and Hide preview takes you back to where you were. Before, the preview was far above or below what you were changing.
@@ -55,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **A listening page tells the phone what plays.** When a track started, the phone's lock screen had no title yet, and in a catalog or a release it could get the title of the track before. Pause and a 10-second jump on the lock screen also used the place where the track was when the phone was locked. The right title, artist and picture are now there before the sound starts, and the place stays right while the phone is locked.
+- **How much someone heard is the real percent.** It moved only at a quarter, half and three quarters, so a play of 40 seconds showed 0%. Now it shows the share of the track they heard, for example 11%, on Sent, in the campaign report and in the catalog results. Earlier visits are corrected where LinkTrack knows which parts they heard; the others say "Less than 25%".
 - **No white page when you come back from a chat.** On a phone, Send by hand opened WhatsApp, Instagram and SoundCloud in a new browser tab, which stayed behind empty when the app opened. The chat now opens from the same tab, so you come back to your list, at the same person. If you do not have the app, their website opens there, and Back takes you to your list.
 - **Everyone you picked is added.** With more than 500 people picked at once, only the first 500 joined the campaign and the others were counted as "cannot be sent".
 - **The page no longer jumps while you delete text in a message on a phone.** The page kept room at the bottom for buttons that the keyboard covers, so deleting text near the keyboard moved it. The line you type also stays above the tag buttons, a line that wraps too.

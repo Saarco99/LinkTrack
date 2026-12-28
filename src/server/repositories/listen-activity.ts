@@ -22,7 +22,7 @@ import {
   type Beacon,
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
-import { heardWeightMs, planHeard } from "@/server/domain/listening/heard";
+import { heardPercent, heardWeightMs, planHeard } from "@/server/domain/listening/heard";
 import { releaseDepthPercent } from "@/server/domain/listening/release";
 import type { UaClass } from "@/server/domain/listening/user-agent";
 import { trackOfCampaign } from "./campaign-subject";
@@ -371,8 +371,12 @@ export async function recordBeacon(
         });
     }
 
-    if (added.size > 0 || plan.listenedDeltaMs > 0) {
-      const trackDepth = depthPercent([...recorded, ...added]);
+    // New parts can still be heard once the listened time has reached its limit.
+    if (added.size > 0 || plan.listenedDeltaMs > 0 || heard) {
+      const trackDepth = Math.max(
+        depthPercent([...recorded, ...added]),
+        heardPercent(heard, record.beacon.heardLengthMs ?? trackDurationMs),
+      );
       const totals =
         link.releaseId !== null && releaseTrackId !== null
           ? await addToLinkTrack(

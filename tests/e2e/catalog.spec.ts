@@ -306,7 +306,16 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   expect(recipient.refused).toEqual([]);
 
   // The artist sees it, and turning the page off closes it like any closed link.
-  await page.goto("/tracks/catalog/results");
+  await page.goto("/tracks/catalog");
+  const summary = page.getByRole("region", { name: "Who listened" });
+  await expect(summary).toContainText(
+    /^Who listened1 person opened it · 1 listened · \d+ download/,
+  );
+  await expect(summary).toBeInViewport();
+  await summary.getByRole("link", { name: "See who listened" }).click();
+  await expect(page).toHaveURL(/\/tracks\/catalog\/results$/);
+  // Seconds of a track are a share of it, not nothing.
+  await expect(page.getByText(/heard [1-9]\d?%|heard to the end/).first()).toBeVisible();
   // Each track by itself: one listener and one play.
   await expect(page.getByText(/^1 listener · 1 play · /)).toHaveCount(2);
   await page.goto(`/contacts/${contactId}`);

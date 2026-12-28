@@ -1,6 +1,6 @@
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { depthPercent, type ListenMilestone } from "./listening/beacon";
-import type { HeardRun } from "./listening/heard";
+import { heardPercent, type HeardRun } from "./listening/heard";
 import { DEPTH_MILESTONES, reachedDepthMilestones } from "./listening/depth";
 import { countsAsPlay } from "./listening/play";
 import {
@@ -318,7 +318,11 @@ export function linkTotals(recipient: SampleRecipient, sentAt: Date): SampleLink
     const events = sessionEvents(session, startedAt);
     const types = events.map((event) => event.type);
     if (types.includes("play_start")) plays += 1;
-    maxDepth = Math.max(maxDepth, depthPercent(types));
+    maxDepth = Math.max(
+      maxDepth,
+      depthPercent(types),
+      heardPercent(sessionHeard(session), TRACK_MS),
+    );
     listenedMs += session.listenedMs;
     firstViewedAt ??= startedAt;
     if (types.includes("soundcloud_open")) soundcloudOpenedAt ??= startedAt;

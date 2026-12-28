@@ -81,6 +81,8 @@ export interface SentFilters {
 
 export interface SentMessageRow {
   id: string;
+  /** The campaign recipient: a first message and its follow-up share one. */
+  recipientId: string;
   contactId: string | null;
   contactName: string | null;
   avatarUrl: string | null;
@@ -104,6 +106,8 @@ export interface SentMessageRow {
   downloads: number;
   feedbackRating: number | null;
   feedbackWillPlay: "yes" | "maybe" | "no" | null;
+  /** What they wrote in the feedback form. */
+  comment: string | null;
   replyReceivedAt: Date | null;
   replySnippet: string | null;
   errorCode: string | null;
@@ -235,6 +239,7 @@ export async function listSentMessages(
   const rows = await database
     .select({
       id: message.id,
+      recipientId: campaignRecipient.id,
       contactId: contact.id,
       contactName: sql<
         string | null
@@ -257,6 +262,7 @@ export async function listSentMessages(
       downloads: sql<number>`coalesce(${listenLink.downloads}, 0)`,
       feedbackRating: feedback.rating,
       feedbackWillPlay: feedback.willPlay,
+      comment: feedback.comment,
       replyReceivedAt: latestReply.receivedAt,
       replySnippet: latestReply.snippet,
       errorCode: message.errorCode,

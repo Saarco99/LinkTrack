@@ -10,6 +10,7 @@ import { summarizeReleaseTracks, type ReportTrack } from "@/server/domain/releas
 import type { CampaignReportMessage } from "@/server/repositories/campaign-report";
 import type { ListeningHeatMap as HeatMapData } from "@/server/services/heat-map";
 import { ReleaseTracksReport } from "./release-tracks-report";
+import { ScrollToLinked } from "./scroll-to-linked";
 
 const STAGES = [
   "sent",
@@ -140,9 +141,16 @@ export async function CampaignReportPanel({
             </h3>
             <p className="text-sm text-muted-foreground">{t("words.description")}</p>
           </div>
+          <ScrollToLinked prefix="words-" />
           <ul className="flex flex-col divide-y divide-border">
             {said.map((message) => (
-              <li key={message.id} className="py-3">
+              // Sent links here. By recipient: a follow-up shows the same words.
+              <li
+                key={message.id}
+                id={`words-${message.recipientId}`}
+                tabIndex={-1}
+                className="py-3 outline-none"
+              >
                 <p className="font-medium wrap-anywhere">
                   {/* A link stays open after its contact was deleted. */}
                   {message.recipientName || tReview("erased")}

@@ -470,6 +470,13 @@
       "when": 1798383455847,
       "tag": "0066_own_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798492696511,
+      "tag": "0067_exact_heard_percent",
+      "breakpoints": true
     }
   ]
 }

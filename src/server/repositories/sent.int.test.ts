@@ -12,6 +12,7 @@ import {
   message,
   reply,
 } from "@/server/db/schema";
+import { getCampaignReport } from "./campaign-report";
 import { listCampaignRecipients } from "./campaigns";
 import { getContactTimeline } from "./contact-timeline";
 import { listLatestActivity } from "./home";
@@ -192,7 +193,26 @@ describe("sent repository", () => {
         snippet: "Will play it Friday",
       });
 
-    expect((await listSentMessages(workspaceId, { page: 1 })).total).toBe(5);
+    await db()
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId: tree.linkId, comment: "The second drop is perfect." })
+      .onConflictDoUpdate({
+        target: feedback.listenLinkId,
+        set: { comment: "The second drop is perfect." },
+      });
+
+    const all = await listSentMessages(workspaceId, { page: 1 });
+    expect(all.total).toBe(5);
+    // What they wrote is on both of their messages, which lead to the one place it is shown.
+    const wrote = all.rows.filter((row) => row.comment !== null);
+    expect(wrote.map(({ recipientId, comment }) => ({ recipientId, comment }))).toEqual(
+      Array(2).fill({ recipientId: tree.recipientId, comment: "The second drop is perfect." }),
+    );
+    expect(
+      (await getCampaignReport(workspaceId, tree.campaignId))?.messages.find(
+        (item) => item.comment !== null,
+      )?.recipientId,
+    ).toBe(tree.recipientId);
     const ids = async (result: "played" | "not_opened" | "replied") =>
       (await listSentMessages(workspaceId, { page: 1, result })).rows.map((row) => row.id).sort();
     expect(await ids("played")).toEqual([idOf(tree.recipientId, "follow_up")]);

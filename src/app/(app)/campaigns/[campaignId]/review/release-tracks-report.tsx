@@ -26,7 +26,9 @@ export async function ReleaseTracksReport({
         ? t("listener.notPlayed")
         : listener.completed
           ? t("listener.completed", { plays: listener.plays })
-          : t("listener.heard", { plays: listener.plays, percent: listener.maxDepthPercent }),
+          : listener.maxDepthPercent === 0
+            ? t("listener.heardUnderQuarter", { plays: listener.plays })
+            : t("listener.heard", { plays: listener.plays, percent: listener.maxDepthPercent }),
       listener.willPlay === null ? null : t(`listener.willPlay.${listener.willPlay}`),
       listener.favorite ? t("listener.favorite") : null,
       listener.downloads === 0 ? null : t("listener.downloads", { count: listener.downloads }),
