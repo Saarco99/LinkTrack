@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { query, seedCampaign } from "./support/campaign-message";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
@@ -351,53 +351,303 @@ test("two people with one name show their address", async ({ page }) => {
   await expect(page.getByText("bo-example-2@example.com")).toHaveCount(0);
 });
 
-test("with more contacts than one page loads, search and lists ask the server", async ({
-  page,
-}) => {
+/** More contacts than the page loads at once: the last ones by name are also on "late". */
+async function openCrowd(page: Page, size: number) {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const campaignId = await seedCampaign(workspaceId, []);
   await query(
     `insert into contact (workspace_id, name, email, email_normalized, tags)
-     select $1::uuid, 'Person ' || lpad(n::text, 3, '0'), 'p' || n || '@example.com',
+     select $1::uuid, 'Person ' || lpad(n::text, 4, '0'), 'p' || n || '@example.com',
        'p' || n || '@example.com',
-       case when n > 610 then array['late', 'all of them'] else array['all of them'] end
-     from generate_series(1, 620) n`,
-    [workspaceId],
+       case when n > $2::int - 10 then array['late', 'everyone'] else array['everyone'] end
+     from generate_series(1, $2::int) n`,
+    [workspaceId, size],
   );
+  return { workspaceId, campaignId, step: `/campaigns/${campaignId}/recipients` };
+}
+
+const PEOPLE_ANSWERS = "**/api/campaigns/*/people?**";
+const searchField = (page: Page) => page.getByLabel("Search by name, email or number");
+const crowd = (page: Page, number: string) => page.getByLabel(`Person ${number}`, { exact: true });
+
+/** Holds the answers about people back until `release`. */
+async function holdPeople(page: Page) {
+  const held: Route[] = [];
+  let holding = true;
+  await page.route(PEOPLE_ANSWERS, (route) => (holding ? void held.push(route) : route.continue()));
+  return {
+    held,
+    release: async () => {
+      holding = false;
+      // The page may have given up on one in the meantime.
+      await Promise.all(held.map((route) => route.continue().catch(() => undefined)));
+    },
+  };
+}
+
+test("with more contacts than one page loads, search and lists ask the server", async ({
+  page,
+}) => {
+  const { campaignId, step } = await openCrowd(page, 620);
   // Opened on a list, as from the list's own page: also when nobody on it is among the first.
-  await page.goto(`/campaigns/${campaignId}/recipients?tag=late`);
-  await expect(page.getByLabel("Person 611", { exact: true })).toBeVisible();
+  await page.goto(`${step}?tag=late`);
+  await expect(crowd(page, "0611")).toBeVisible();
   await expect(page.getByText("10 people", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByText("First 500 people", { exact: true })).toBeVisible();
   await expect(page.getByText("Only the first 500 contacts are listed here.")).toBeVisible();
 
-  // It never says that everyone was picked when they were not.
-  await page.getByRole("button", { name: "all of them 620 people" }).click();
-  await expect(
-    page.getByText(
-      "500 people picked from “all of them”. The list is too long to pick at once: 120 more people on it are not picked.",
-    ),
-  ).toBeVisible();
-  await expect(picked(page, 500)).toBeVisible();
+  // The whole list, also the people who are not on the page.
+  await page.getByRole("button", { name: "everyone 620 people" }).click();
+  await expect(page.getByText("620 people picked from “everyone”.", { exact: true })).toBeVisible();
+  await expect(picked(page, 620)).toBeVisible();
+  await expect(page.getByText("First 500 people", { exact: true })).toBeVisible();
 
   // The search does not work once, and does the second time.
-  const people = "**/api/campaigns/*/people?**";
-  await page.route(people, (route) => route.abort());
-  const search = page.getByLabel("Search by name, email or number");
-  await search.fill("p620@");
+  await page.route(PEOPLE_ANSWERS, (route) => route.abort());
+  await searchField(page).fill("p620@");
   await expect(page.getByText("The search did not work.")).toBeVisible();
-  await page.unroute(people);
+  await page.unroute(PEOPLE_ANSWERS);
   await page.getByRole("button", { name: "Try again" }).click();
-  await page.getByLabel("Person 620", { exact: true }).check();
-  await picked(page, 501).click();
-  await expect(page.getByRole("button", { name: "Remove Person 620" })).toBeAttached();
+  await expect(crowd(page, "0620")).toBeChecked();
 
   // The server answers only the artist, about their own contacts.
   const address = `/api/campaigns/${campaignId}/people?q=Person`;
   expect((await page.request.get(address)).status()).toBe(200);
-  await signInAsNewMember(page, { ownWorkspace: true });
+  const other = await signInAsNewMember(page, { ownWorkspace: true });
+  // Someone to list, so an empty answer is about the campaign that is not theirs.
+  await addContacts(other.workspaceId, [{ name: "Person Example" }]);
   expect(await (await page.request.get(address)).json()).toEqual({ people: [], complete: true });
   await page.context().clearCookies();
   expect((await page.request.get(address, { maxRedirects: 0 })).status()).toBe(401);
+});
+
+test("a list too long to add at once says who is left out", async ({ page }) => {
+  const { step } = await openCrowd(page, 1510);
+  await page.goto(step);
+  await page.getByRole("button", { name: "everyone 1,510 people" }).click();
+  await expect(
+    page.getByText(
+      "1,500 people picked from “everyone”. LinkTrack adds 1,500 people at most at once: 10 more on it are not picked. Search for them below.",
+    ),
+  ).toBeVisible();
+  // One more is too many, and the page says so instead of doing nothing.
+  await searchField(page).fill("p1510@");
+  await crowd(page, "1510").check();
+  await expect(bar(page).getByText("You can add 1,500 at most at once.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next: write the message" })).toBeDisabled();
+});
+
+test("Next and the step bar wait for a list that is still loading", async ({ page }) => {
+  const { workspaceId, step } = await openCrowd(page, 505);
+  await page.goto(step);
+  const late = page.getByRole("button", { name: "late 10 people" });
+  const next = page.getByRole("button", { name: "Next: write the message" });
+  const count = async () => (await recipients(workspaceId)).length;
+
+  // Somebody is picked already, so nothing else holds Next back.
+  await crowd(page, "0001").check();
+  let answers = await holdPeople(page);
+  await late.click();
+  await expect.poll(() => answers.held.length).toBe(1);
+  await next.click();
+  // Long enough to have gone on without the list.
+  await page.waitForTimeout(1500);
+  expect(await recipients(workspaceId)).toEqual([]);
+  await expect(bar(page).getByText("Loading “late”…")).toBeVisible();
+  await expect(page).toHaveURL(/\/recipients$/);
+  await answers.release();
+  await expect(page).toHaveURL(/\/message$/);
+  await expect(page.getByRole("status").filter({ hasText: "11 messages added." })).toBeVisible();
+  expect(await count()).toBe(11);
+  await page.unroute(PEOPLE_ANSWERS);
+
+  // The step bar too, with nobody picked but the list on its way.
+  await query("delete from campaign_recipient where workspace_id = $1", [workspaceId]);
+  await page.goto(step);
+  answers = await holdPeople(page);
+  await late.click();
+  await expect.poll(() => answers.held.length).toBe(1);
+  await page
+    .getByRole("navigation", { name: "Campaign steps" })
+    .getByRole("link", { name: "Message" })
+    .click();
+  await expect(bar(page).getByText("Loading “late”…")).toBeVisible();
+  await answers.release();
+  await expect(page).toHaveURL(/\/message$/);
+  await expect.poll(count).toBe(10);
+  await page.unroute(PEOPLE_ANSWERS);
+
+  // A list that does not come keeps the artist here, and says so at the button.
+  await query("delete from campaign_recipient where workspace_id = $1", [workspaceId]);
+  await page.goto(step);
+  await crowd(page, "0001").check();
+  await page.route(PEOPLE_ANSWERS, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.abort();
+  });
+  await late.click();
+  await next.click();
+  await expect(bar(page).getByRole("alert")).toContainText("“late” could not be loaded.");
+  await expect(page).toHaveURL(/\/recipients$/);
+  await expect(next).toBeEnabled();
+  expect(await count()).toBe(0);
+});
+
+test("a late answer to an older search does not replace the newer one", async ({ page }) => {
+  const { step } = await openCrowd(page, 505);
+  await page.goto(step);
+  await expect(crowd(page, "0001")).toBeVisible();
+  const asked: Route[] = [];
+  await page.route(PEOPLE_ANSWERS, (route) => {
+    asked.push(route);
+    // Only the first one is held back.
+    return asked.length === 1 ? undefined : route.continue();
+  });
+  await searchField(page).fill("p504@");
+  await expect.poll(() => asked.length).toBe(1);
+  await searchField(page).fill("p505@");
+  await expect(crowd(page, "0505")).toBeVisible();
+  await asked[0]?.continue().catch(() => undefined);
+  await page.waitForTimeout(1000);
+  await expect(crowd(page, "0505")).toBeVisible();
+  await expect(crowd(page, "0504")).toHaveCount(0);
+  // Nor did it make the page ask once more.
+  expect(asked).toHaveLength(2);
+});
+
+test("coming back to the people step starts clean", async ({ page }) => {
+  await openStep(page);
+  const steps = page.getByRole("navigation", { name: "Campaign steps" });
+  const djs = page.getByRole("button", { name: "djs 4 people" });
+  const panel = page.getByRole("region", { name: "People you picked" });
+  await djs.click();
+  await picked(page, 3).click();
+  await expect(panel).toBeVisible();
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await expect(page).toHaveURL(/\/message$/);
+
+  // With the browser's Back button, and through the step bar.
+  const startsClean = async () => {
+    await expect(page).toHaveURL(/\/recipients$/);
+    await expect(page.getByRole("heading", { name: "In this campaign (3)" })).toBeVisible();
+    await expect(page.getByText(/picked from “djs”/)).toHaveCount(0);
+  };
+  await page.goBack();
+  await startsClean();
+  await steps.getByRole("link", { name: "Message" }).click();
+  await expect(page).toHaveURL(/\/message$/);
+  await steps.getByRole("link", { name: "People" }).click();
+  await startsClean();
+  await person(page, "Finn").check();
+  await expect(picked(page, 1)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+
+  // The same after leaving without saving.
+  await page.getByRole("button", { name: "labels 3 people" }).click();
+  await expect(page.getByText(/picked from “labels”/)).toBeVisible();
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Leave without saving?" })
+    .getByRole("button", { name: "Leave without saving" })
+    .click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recipients$/);
+  await expect(person(page, "Finn")).not.toBeChecked();
+  await expect(page.getByText(/picked from “labels”/)).toHaveCount(0);
+});
+
+test("a row says that somebody got the track before and is in this campaign", async ({ page }) => {
+  const { workspaceId, campaignId } = await openStep(page);
+  await query(
+    `with earlier as (
+       insert into campaign (workspace_id, name, track_id, link_expiry_days)
+       select $1::uuid, 'Spring promo', track_id, 30 from campaign where id = $2::uuid returning id
+     ), places as (
+       insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel,
+         display_name_snapshot)
+       select $1::uuid, campaigns.id, contact.id, 'email', contact.name
+       from contact, (select id from earlier union select $2::uuid) campaigns
+       where contact.workspace_id = $1::uuid and contact.name = 'Ana Example'
+       returning id, campaign_id
+     )
+     insert into message (workspace_id, campaign_recipient_id, to_address, subject, body, state,
+       sent_at)
+     select $1::uuid, id, 'ana@example.com', 'Night Drive', 'Hi',
+       case when campaign_id = $2::uuid then 'draft'::message_state else 'sent'::message_state end,
+       case when campaign_id = $2::uuid then null else timestamptz '2026-12-03 12:00Z' end
+     from places`,
+    [workspaceId, campaignId],
+  );
+  await page.reload();
+  await expect(person(page, "Ana")).toHaveAccessibleDescription(
+    "SoundCloud, by hand Already in this campaign by Email. Already got this track on Dec 3, 2026.",
+  );
+});
+
+test("what is pressed before the page is ready is not shown as picked", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [{ name: "Gwen Example" }]);
+  await addContacts(workspaceId, PEOPLE.slice(0, 6));
+  const held: Route[] = [];
+  let holding = true;
+  await page.route("**/_next/static/**/*.js", (route) =>
+    holding ? void held.push(route) : route.continue(),
+  );
+  await page.goto(`/campaigns/${campaignId}/recipients`, { waitUntil: "commit" });
+  const ana = person(page, "Ana");
+  const search = searchField(page);
+  await expect(ana).toBeVisible();
+  // As a finger does it: a control that is off or read-only takes nothing.
+  await ana.evaluate((box: HTMLInputElement) => box.click());
+  await search.focus();
+  await page.keyboard.type("ben");
+  expect(held.length).toBeGreaterThan(0);
+
+  holding = false;
+  await Promise.all(held.map((route) => route.continue()));
+  // React has taken over, and nothing else was pressed: what shows is what counts.
+  await expect
+    .poll(() =>
+      ana.evaluate((box) => Object.keys(box).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);
+  await page.waitForTimeout(500);
+  await expect(bar(page).getByRole("button", { name: /picked$/ })).toHaveCount(0);
+  await expect(ana).not.toBeChecked();
+  await expect(search).toHaveValue("");
+  await ana.check();
+  await expect(picked(page, 1)).toBeVisible();
+});
+
+test("a button that goes away hands the focus on", async ({ page }) => {
+  const lists = Array.from({ length: 9 }, (_, index) => `list ${index + 1}`);
+  await openStep(page, [
+    { name: "Ana Example", lists, genres: ["techno"] },
+    { name: "Ben Example" },
+  ]);
+  await page.getByRole("button", { name: "Show all 9 lists" }).press("Enter");
+  await expect.soft(page.getByRole("button", { name: "list 7 1 person" })).toBeFocused();
+
+  const filter = page.getByRole("button", { name: /^Filter/ });
+  await filter.click();
+  await page.getByLabel("Genre").selectOption("techno");
+  await page.getByRole("button", { name: "Clear filters" }).press("Enter");
+  await expect.soft(filter).toBeFocused();
+
+  await searchField(page).fill("nobody");
+  await page.getByRole("button", { name: "Clear filters" }).press("Enter");
+  await expect.soft(page.getByText("2 people", { exact: true })).toBeFocused();
+});
+
+test("Try again hands the focus to what it finds", async ({ page }) => {
+  const { step } = await openCrowd(page, 505);
+  await page.goto(step);
+  await page.route(PEOPLE_ANSWERS, (route) => route.abort());
+  await searchField(page).fill("p505@");
+  await expect(page.getByText("The search did not work.")).toBeVisible();
+  await page.unroute(PEOPLE_ANSWERS);
+  await page.getByRole("button", { name: "Try again" }).press("Enter");
+  await expect(page.getByText("1 person", { exact: true })).toBeFocused();
 });

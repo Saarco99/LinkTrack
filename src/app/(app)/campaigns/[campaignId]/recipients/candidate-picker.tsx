@@ -1,11 +1,20 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { startTransition, useActionState, useId, useRef, useState, type ReactNode } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 import { ListPager } from "@/components/list-pager";
 import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/components/use-hydrated";
 import { pageWindow } from "@/lib/pages";
 import {
   canBePickedWithOthers,
@@ -36,6 +45,8 @@ import { loadPeople, usePeople, type LoadedPeople } from "./use-people";
 
 const PAGE_SIZE = 20;
 const NOBODY: Picks = new Map();
+/** Where a press goes on to: a step, or this one again to pick more. */
+type Target = OpenStep | "stay";
 
 /**
  * The people step: pick, then go on or stay to pick more. Picks outlive a
@@ -98,6 +109,10 @@ export function CandidatePicker({
   const [changing, setChanging] = useState<string | null>(null);
   const [showPicked, setShowPicked] = useState(false);
   const [loadingList, setLoadingList] = useState<string | null>(null);
+  /** Pressed while a list was loading: it goes on by itself once the list is picked. */
+  const [waiting, setWaiting] = useState<Target | null>(null);
+  /** Why a press did not go on, said where the artist pressed. */
+  const [barSaid, setBarSaid] = useState("");
   /** What pressing a list did. */
   const [listSaid, setListSaid] = useState("");
   /** Which of the two buttons was pressed, so only that one looks busy. */
@@ -105,6 +120,24 @@ export function CandidatePicker({
   const pickedToggle = useRef<HTMLButtonElement>(null);
   const pickedPanel = useRef<HTMLElement>(null);
   const top = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLSpanElement>(null);
+  const ready = useHydrated();
+  const listRequest = useRef<AbortController>(null);
+  // The page as it is when a list arrives, not as it was when it was asked for.
+  const latest = useRef({ picks, filters, waiting });
+  useEffect(() => {
+    latest.current = { picks, filters, waiting };
+  }, [picks, filters, waiting]);
+  // Gone or hidden, for example with Back: nothing may go on from here by itself.
+  useEffect(() => () => listRequest.current?.abort(), []);
+
+  const startOver = () => {
+    setPicks(NOBODY);
+    setListSaid("");
+    setBarSaid("");
+    setShowPicked(false);
+    setChanging(null);
+  };
 
   // The page came again from the server: what was added is no longer a pick,
   // and neither is somebody who opted out in the meantime.
@@ -112,12 +145,9 @@ export function CandidatePicker({
   if (seen.all !== all || seen.resetKey !== resetKey) {
     setSeen({ all, resetKey });
     if (resetKey !== null && resetKey !== seen.resetKey) {
-      setPicks(NOBODY);
-      setListSaid("");
-      setShowPicked(false);
-      setChanging(null);
+      startOver();
     } else {
-      setPicks(stillPicked(picks, all.people, addedKeys));
+      setPicks(stillPicked(picks, all, addedKeys));
     }
   }
 
@@ -136,8 +166,17 @@ export function CandidatePicker({
     setChanging(null);
   };
 
+  const send = (chosen: Picks, kept: PeopleFilters, to: Target) => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries(kept)) data.set(name, value);
+    for (const key of pickKeys(chosen)) data.append("recipient", key);
+    data.set("then", to);
+    startTransition(() => formAction(data));
+  };
+
   const pressList = async (list: PeopleList) => {
-    if (loadingList !== null) return;
+    if (loadingList !== null || pending) return;
+    setBarSaid("");
     if (listIsPicked(picks, list.name)) {
       setPicks(dropList(picks, list.name));
       setListSaid(t("lists.off", { list: list.name }));
@@ -148,24 +187,34 @@ export function CandidatePicker({
       complete: all.complete,
     };
     if (!all.complete) {
+      const request = new AbortController();
+      listRequest.current = request;
       setLoadingList(list.name);
-      loaded = await loadPeople(campaignId, { ...NO_FILTERS, tag: list.name });
+      loaded = await loadPeople(
+        campaignId,
+        { ...NO_FILTERS, tag: list.name },
+        { signal: request.signal, whole: true },
+      );
       setLoadingList(null);
+      setWaiting(null);
+      if (request.signal.aborted) return;
       if (loaded === null) {
-        setListSaid(t("lists.failed", { list: list.name }));
+        setBarSaid(t("lists.failed", { list: list.name }));
         return;
       }
       remember(loaded.people);
     }
     const members = loaded.people;
-    // Picks may have changed while the list was loading.
-    setPicks((now) => pickPeople(now, members, list.name));
-    setListSaid(
-      t("lists.picked", {
-        list: list.name,
-        ...listResult(members, loaded.complete ? members.length : list.people),
-      }),
-    );
+    const result = listResult(members, loaded.complete ? members.length : list.people);
+    const said = t("lists.picked", { list: list.name, max: MAX_PICKS, ...result });
+    const now = latest.current;
+    const next = pickPeople(now.picks, members, list.name);
+    setPicks(next);
+    setListSaid(said);
+    if (now.waiting === null) return;
+    // Going on without anybody from the list would hide that nobody was picked.
+    if (result.picked === 0) setBarSaid(said);
+    else if (pickKeys(next).length <= MAX_PICKS) send(next, now.filters, now.waiting);
   };
 
   const openPicked = () => {
@@ -177,31 +226,45 @@ export function CandidatePicker({
     pickedToggle.current?.focus();
   };
   const clearPicks = () => {
-    setPicks(NOBODY);
-    setShowPicked(false);
-    setListSaid("");
+    startOver();
     // The bar's button is gone with the last pick.
     top.current?.focus({ preventScroll: true });
   };
 
   // Another step in the step bar adds what is picked first, like the button.
   const guard = (to: OpenStep): LeaveAnswer => {
+    if (loadingList !== null) {
+      setWaiting(to);
+      return "saving";
+    }
     if (picks.size === 0) return "go";
     // More than can be added at once: the artist decides.
     if (tooMany) return "ask";
-    const data = new FormData();
-    for (const key of keys) data.append("recipient", key);
-    data.set("then", to);
-    startTransition(() => formAction(data));
+    send(picks, filters, to);
     return "saving";
   };
   useStepGuard({
     guard,
-    unsaved: picks.size > 0 && !pending,
-    discard: () => setPicks(NOBODY),
+    unsaved: (picks.size > 0 || loadingList !== null) && !pending,
+    // Asked about leaving, the artist answers: no step opens by itself behind the question.
+    onAsk: () => setWaiting(null),
+    discard: () => {
+      listRequest.current?.abort();
+      startOver();
+    },
   });
 
+  /** Goes on by itself, or keeps the press until the list that is loading is picked. */
+  const pressSubmit = (event: { preventDefault: () => void }, to: Target) => {
+    setPressed(to === "stay" ? "stay" : "next");
+    setBarSaid("");
+    if (loadingList === null) return;
+    event.preventDefault();
+    setWaiting(to);
+  };
+
   const note = () => {
+    if (loadingList !== null) return t("bar.loadingList", { list: loadingList });
     if (tooMany) return t("bar.tooMany", { max: MAX_PICKS });
     if (picks.size > 0) return t("bar.pickedHint");
     return inCampaign > 0 ? t("bar.inCampaign", { count: inCampaign }) : t("bar.pickFirst");
@@ -265,6 +328,7 @@ export function CandidatePicker({
                   <input
                     type="checkbox"
                     className="size-5 accent-primary"
+                    disabled={!ready}
                     checked={allPicked}
                     onChange={(event) =>
                       setPicks(
@@ -277,7 +341,11 @@ export function CandidatePicker({
                   {t("pickAll", { count: pickable.length })}
                 </label>
               ) : null}
-              <span className="ms-auto text-muted-foreground">
+              <span
+                ref={results}
+                tabIndex={-1}
+                className="ms-auto text-muted-foreground outline-none"
+              >
                 {searching
                   ? t("searching")
                   : t(complete ? "found" : "foundFirst", { count: people.length })}
@@ -286,7 +354,17 @@ export function CandidatePicker({
             {failed ? (
               <p role="alert" className="flex flex-wrap items-center gap-x-3 text-sm">
                 {t("searchFailed")}
-                <Button type="button" variant="link" size="sm" className="px-0" onClick={retry}>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="px-0"
+                  onClick={() => {
+                    retry();
+                    // The button goes; the line with how many were found stays.
+                    results.current?.focus();
+                  }}
+                >
                   {t("tryAgain")}
                 </Button>
               </p>
@@ -300,7 +378,10 @@ export function CandidatePicker({
                     variant="link"
                     size="sm"
                     className="px-0"
-                    onClick={() => changeFilters(NO_FILTERS)}
+                    onClick={() => {
+                      changeFilters(NO_FILTERS);
+                      results.current?.focus();
+                    }}
                   >
                     {t("clear")}
                   </Button>
@@ -336,17 +417,24 @@ export function CandidatePicker({
       {children}
       <StepBar
         message={
-          showPicked && picks.size > 0 ? (
-            <PickedPeople
-              id={pickedId}
-              ref={pickedPanel}
-              picks={picks}
-              known={known}
-              onRemove={(person) => setPicks(pickPerson(picks, person, false))}
-              onClear={clearPicks}
-              onClose={closePicked}
-            />
-          ) : null
+          <>
+            {barSaid ? (
+              <p role="alert" className="text-sm break-words">
+                {barSaid}
+              </p>
+            ) : null}
+            {showPicked && picks.size > 0 ? (
+              <PickedPeople
+                id={pickedId}
+                ref={pickedPanel}
+                picks={picks}
+                known={known}
+                onRemove={(person) => setPicks(pickPerson(picks, person, false))}
+                onClear={clearPicks}
+                onClose={closePicked}
+              />
+            ) : null}
+          </>
         }
         note={
           picks.size > 0 ? (
@@ -377,9 +465,14 @@ export function CandidatePicker({
           name="then"
           value="message"
           size="lg"
-          pending={pending && pressed === "next"}
-          disabled={pending || tooMany || (picks.size === 0 && inCampaign === 0)}
-          onClick={() => setPressed("next")}
+          pending={(pending || waiting !== null) && pressed === "next"}
+          disabled={
+            pending ||
+            waiting !== null ||
+            tooMany ||
+            (picks.size === 0 && inCampaign === 0 && loadingList === null)
+          }
+          onClick={(event) => pressSubmit(event, "message")}
           className={stepButtonClass}
         >
           {t(messageWritten ? "bar.nextCheck" : "bar.nextWrite")}
@@ -392,9 +485,9 @@ export function CandidatePicker({
             value="stay"
             size="lg"
             variant="outline"
-            pending={pending && pressed === "stay"}
-            disabled={pending || tooMany}
-            onClick={() => setPressed("stay")}
+            pending={(pending || waiting !== null) && pressed === "stay"}
+            disabled={pending || waiting !== null || tooMany}
+            onClick={(event) => pressSubmit(event, "stay")}
             className="max-sm:px-3"
           >
             {t.rich("bar.addAndStay", {

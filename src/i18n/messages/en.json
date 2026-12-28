@@ -2884,7 +2884,7 @@
         "title": "Pick a whole list",
         "button": "<name>{list}</name> {count, number}<unit> {count, plural, one {person} other {people}}</unit>",
         "showAll": "Show all {count, number} lists",
-        "picked": "{picked, plural, =0 {Nobody picked from “{list}”.} one {# person picked from “{list}”.} other {# people picked from “{list}”.}}{received, plural, =0 {} one { # of them already got it before.} other { # of them already got it before.}}{inCampaign, plural, =0 {} one { # is in this campaign already.} other { # are in this campaign already.}}{blocked, plural, =0 {} other { # cannot be picked.}}{notLoaded, plural, =0 {} one { The list is too long to pick at once: # more person on it is not picked.} other { The list is too long to pick at once: # more people on it are not picked.}}",
+        "picked": "{picked, plural, =0 {Nobody picked from “{list}”.} one {# person picked from “{list}”.} other {# people picked from “{list}”.}}{received, plural, =0 {} other { # of them already got it before.}}{receivedPart, plural, =0 {} other { # of them already got a track of it.}}{onItsWay, plural, =0 {} other { It is already on its way to # of them.}}{inCampaign, plural, =0 {} one { # is in this campaign already.} other { # are in this campaign already.}}{blocked, plural, =0 {} other { # cannot be picked.}}{notLoaded, plural, =0 {} one { LinkTrack adds {max, number} people at most at once: # more on it is not picked. Search for them below.} other { LinkTrack adds {max, number} people at most at once: # more on it are not picked. Search for them below.}}",
         "off": "“{list}” is not picked any more.",
         "failed": "“{list}” could not be loaded. Check your connection and press it again."
       },
@@ -2922,7 +2922,8 @@
           "sent": "Already got a track of it on {date}",
           "onItsWay": "A track of it is already on its way"
         },
-        "inCampaign": "Already in this campaign by {channels}"
+        "inCampaign": "Already in this campaign by {channels}",
+        "both": "{inCampaign}. {received}."
       },
       "emailOff": "Your email is not connected yet, so you can send by hand only: SoundCloud, Trackstack, Instagram and WhatsApp.",
       "connectEmail": "Connect email",
@@ -2932,6 +2933,7 @@
         "addAndStay": "Add {count, number}<stay> and pick more</stay>",
         "picked": "{count, number} picked",
         "pickedHint": "Next adds them.",
+        "loadingList": "Loading “{list}”…",
         "tooMany": "You can add {max, number} at most at once. Take some off first.",
         "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
         "pickFirst": "Pick at least one person first."

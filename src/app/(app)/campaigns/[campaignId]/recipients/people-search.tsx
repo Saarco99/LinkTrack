@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/components/use-hydrated";
 import type { PeopleFilters } from "@/server/domain/campaign-recipients";
 
 /** Finds people while typing. The list and the genre are folded behind one button. */
@@ -23,6 +24,7 @@ export function PeopleSearch({
   const t = useTranslations("campaigns.recipients");
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const ready = useHydrated();
   const toggle = useRef<HTMLButtonElement>(null);
   const { q, tag, genre } = filters;
   const active = [tag, genre].filter((value) => value !== "").length;
@@ -45,6 +47,8 @@ export function PeopleSearch({
             value={q}
             maxLength={200}
             autoComplete="off"
+            // What is typed before the page is ready would show and find nobody.
+            readOnly={!ready}
             onChange={(event) => onChange({ ...filters, q: event.target.value })}
           />
         </div>
@@ -107,7 +111,17 @@ export function PeopleSearch({
               .filter((text) => text !== null)
               .join(" · ")}
           </span>
-          <Button type="button" variant="link" size="sm" className="px-0" onClick={onClear}>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="px-0"
+            onClick={() => {
+              onClear();
+              // This line goes with the filters.
+              toggle.current?.focus();
+            }}
+          >
             {t("clear")}
           </Button>
         </p>

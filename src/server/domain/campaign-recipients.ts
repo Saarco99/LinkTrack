@@ -162,6 +162,10 @@ export interface ListResult {
   picked: number;
   /** Of those picked, who got this track or release before. */
   received: number;
+  /** Who got only a track of this release. */
+  receivedPart: number;
+  /** Who has a message with it that has not gone out yet. */
+  onItsWay: number;
   inCampaign: number;
   blocked: number;
   /** On the list, but not among the people the server sent. */
@@ -173,9 +177,14 @@ export function listResult(people: readonly PickablePerson[], onList: number): L
   const already = people.filter(
     (person) => inCampaign(person) && (person.block === null || person.block === "already_added"),
   ).length;
+  const earlier = picked.flatMap(({ receivedTrack }) => receivedTrack ?? []);
+  const sent = earlier.filter(({ sentAt }) => sentAt !== null);
+  const part = sent.filter(({ what }) => what === "release_track").length;
   return {
     picked: picked.length,
-    received: picked.filter((person) => person.receivedTrack !== null).length,
+    received: sent.length - part,
+    receivedPart: part,
+    onItsWay: earlier.length - sent.length,
     inCampaign: already,
     blocked: people.length - picked.length - already,
     notLoaded: Math.max(0, onList - people.length),
@@ -184,11 +193,12 @@ export function listResult(people: readonly PickablePerson[], onList: number): L
 
 /**
  * The picks that still make sense after the server sent the page again: what
- * was added since is done, and who cannot be picked any more is off.
+ * was added since is done, and who cannot be picked any more is off. So is who
+ * is missing when everyone was sent: deleted, archived or merged elsewhere.
  */
 export function stillPicked(
   picks: Picks,
-  people: readonly PickablePerson[],
+  { people, complete }: { people: readonly PickablePerson[]; complete: boolean },
   addedKeys: readonly string[],
 ): Picks {
   const added = new Set(addedKeys);
@@ -196,7 +206,7 @@ export function stillPicked(
   const next = new Map<string, PersonPick>();
   for (const [contactId, pick] of picks) {
     const person = byId.get(contactId);
-    if (person && person.block !== null) continue;
+    if (person ? person.block !== null : complete) continue;
     const channels = new Set(
       [...pick.channels].filter(
         (channel) =>
@@ -233,22 +243,24 @@ export function channelChoices(person: PickablePerson): RecipientChannel[] {
 
 export type PersonNote =
   | { kind: "block"; block: RecipientBlock }
-  | { kind: "received"; received: ReceivedWarning }
+  | { kind: "received"; received: ReceivedWarning; inCampaign: RecipientChannel[] }
   | { kind: "in_campaign"; channels: RecipientChannel[] }
   | { kind: "email_bounced" };
 
-/** The one short note on a row: why not, else the most useful thing to know. */
+/**
+ * The one short note on a row: why not, else the most useful thing to know.
+ * Who got it before and is in this campaign as well needs both: ticking them
+ * sends a second message from the same campaign.
+ */
 export function noteFor(person: PickablePerson): PersonNote | null {
   if (person.block !== null) return { kind: "block", block: person.block };
-  if (person.receivedTrack !== null) return { kind: "received", received: person.receivedTrack };
-  if (inCampaign(person)) {
-    return {
-      kind: "in_campaign",
-      channels: RECIPIENT_CHANNELS.filter(
-        (channel) => person.channels[channel] === "already_added",
-      ),
-    };
+  const added = RECIPIENT_CHANNELS.filter(
+    (channel) => person.channels[channel] === "already_added",
+  );
+  if (person.receivedTrack !== null) {
+    return { kind: "received", received: person.receivedTrack, inCampaign: added };
   }
+  if (added.length > 0) return { kind: "in_campaign", channels: added };
   return person.channels.email === "address_bounced" ? { kind: "email_bounced" } : null;
 }
 

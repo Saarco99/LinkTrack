@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/components/use-hydrated";
 import { WarmBadge } from "@/components/warm-badge";
 import {
   canBePicked,
@@ -64,6 +65,7 @@ export function PersonRow({
   const note = useNote(person);
   const waysText = useWaysText();
   const blocked = !canBePicked(person);
+  const ready = useHydrated();
   const choices = channelChoices(person);
   const [firstWay] = choices;
   return (
@@ -80,7 +82,8 @@ export function PersonRow({
             type="checkbox"
             data-person
             className="size-5 shrink-0 accent-primary"
-            disabled={blocked}
+            // A tick made before the page is ready would show and pick nobody.
+            disabled={blocked || !ready}
             checked={pick !== undefined}
             onChange={(event) => onPick(event.target.checked)}
             aria-labelledby={`${id}-name`}
@@ -152,6 +155,10 @@ function useNote(person: RecipientCandidate): string | null {
   const tChannels = useTranslations("sent.channels");
   const format = useFormatter();
   const note = noteFor(person);
+  const inCampaign = (channels: readonly RecipientChannel[]) =>
+    t("notes.inCampaign", {
+      channels: format.list(channels.map((channel) => tChannels(channel))),
+    });
   switch (note?.kind) {
     case undefined:
       return null;
@@ -160,14 +167,15 @@ function useNote(person: RecipientCandidate): string | null {
     case "email_bounced":
       return t("blocks.email_bounced");
     case "in_campaign":
-      return t("notes.inCampaign", {
-        channels: format.list(note.channels.map((channel) => tChannels(channel))),
-      });
+      return inCampaign(note.channels);
     case "received": {
       const { what, sentAt } = note.received;
-      return sentAt
+      const received = sentAt
         ? t(`notes.${what}.sent`, { date: format.dateTime(sentAt, { dateStyle: "medium" }) })
         : t(`notes.${what}.onItsWay`);
+      return note.inCampaign.length > 0
+        ? t("notes.both", { inCampaign: inCampaign(note.inCampaign), received })
+        : received;
     }
   }
 }

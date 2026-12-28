@@ -108,6 +108,8 @@ describe("picking a list", () => {
     expect(listResult(everyone, 5)).toEqual({
       picked: 2,
       received: 0,
+      receivedPart: 0,
+      onItsWay: 0,
       inCampaign: 2,
       blocked: 1,
       notLoaded: 0,
@@ -123,6 +125,15 @@ describe("picking a list", () => {
       received: 1,
       notLoaded: 638,
     });
+  });
+
+  it("does not say that somebody got what is still on its way, or only a part", () => {
+    const got = (sentAt: Date | null, what: "track" | "release" | "release_track") =>
+      person("Ines", undefined, { receivedTrack: { channel: "email", sentAt, what } });
+    const sent = new Date("2026-12-03");
+    expect(
+      listResult([got(null, "track"), got(sent, "release_track"), got(sent, "release")], 3),
+    ).toMatchObject({ picked: 3, received: 1, receivedPart: 1, onItsWay: 1 });
   });
 
   it("counts someone who opted out after they were added as not allowed", () => {
@@ -163,14 +174,23 @@ describe("after the server sent the page again", () => {
   );
 
   it("drops what was added, also for people who are not loaded", () => {
-    expect(pickKeys(stillPicked(picks, [], ["mara:email", "theo:whatsapp"]))).toEqual([
+    const people = { people: [], complete: false };
+    expect(pickKeys(stillPicked(picks, people, ["mara:email", "theo:whatsapp"]))).toEqual([
       "mara:soundcloud",
     ]);
   });
 
+  it("drops a contact who is gone, and keeps one who is only not loaded", () => {
+    // Deleted, archived or merged in another tab.
+    expect(pickKeys(stillPicked(picks, { people: [theo], complete: true }, []))).toEqual([
+      "theo:whatsapp",
+    ]);
+    expect(stillPicked(picks, { people: [theo], complete: false }, []).size).toBe(2);
+  });
+
   it("drops who cannot be picked any more, and keeps the rest", () => {
     const optedOut = { ...theo, block: "opted_out" as const };
-    const next = stillPicked(picks, [mara, optedOut], []);
+    const next = stillPicked(picks, { people: [mara, optedOut], complete: true }, []);
     expect(pickKeys(next)).toEqual(["mara:email", "mara:soundcloud"]);
     expect(next.get("mara")?.by).toEqual(new Set([BY_HAND]));
   });
@@ -210,12 +230,24 @@ describe("the note on a row", () => {
       kind: "block",
       block: "do_not_contact",
     });
-    expect(noteFor({ ...kai, receivedTrack: received })).toEqual({ kind: "received", received });
+    expect(noteFor({ ...mara, receivedTrack: received })).toEqual({
+      kind: "received",
+      received,
+      inCampaign: [],
+    });
     expect(noteFor(kai)).toEqual({ kind: "in_campaign", channels: ["email"] });
     expect(noteFor(person("Ada", { email: "address_bounced", soundcloud: "available" }))).toEqual({
       kind: "email_bounced",
     });
     expect(noteFor(mara)).toBeNull();
+  });
+
+  it("says both that they got it before and that they are in this campaign", () => {
+    expect(noteFor({ ...kai, receivedTrack: received })).toEqual({
+      kind: "received",
+      received,
+      inCampaign: ["email"],
+    });
   });
 
   it("finds people who need an address to be told apart", () => {

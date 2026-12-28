@@ -795,6 +795,7 @@ export async function listRecipientCandidates(
   workspaceId: string,
   campaignId: string,
   filter: { query?: string; tag?: string; genre?: string },
+  limit = CANDIDATE_LIMIT,
 ): Promise<RecipientCandidate[]> {
   const database = db();
   const [campaignRow] = await database
@@ -835,7 +836,7 @@ export async function listRecipientCandidates(
       releaseThanks: campaignRow.releaseThanks,
     },
     where,
-    CANDIDATE_LIMIT,
+    limit,
   );
 }
 

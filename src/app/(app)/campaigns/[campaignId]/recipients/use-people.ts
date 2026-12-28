@@ -17,15 +17,18 @@ export interface LoadedPeople {
 /** How long typing has to stop before the server is asked. */
 const TYPING_PAUSE_MS = 250;
 
-/** Null when the answer did not come: offline, or signed out in the meantime. */
+/**
+ * Null when the answer did not come: offline, or signed out in the meantime.
+ * `whole` asks for everyone who can be added at once, to pick a list.
+ */
 export async function loadPeople(
   campaignId: string,
   filters: PeopleFilters,
-  signal?: AbortSignal,
+  { signal, whole = false }: { signal: AbortSignal; whole?: boolean },
 ): Promise<LoadedPeople | null> {
   try {
     const response = await fetch(
-      `/api/campaigns/${campaignId}/people?${new URLSearchParams({ ...filters })}`,
+      `/api/campaigns/${campaignId}/people?${new URLSearchParams({ ...filters, ...(whole ? { whole: "1" } : {}) })}`,
       { cache: "no-store", signal },
     );
     if (!response.ok) return null;
@@ -95,7 +98,11 @@ export function usePeople({
     if (!mustAsk || answered) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const found = await loadPeople(campaignId, { q: q.trim(), tag, genre }, controller.signal);
+      const found = await loadPeople(
+        campaignId,
+        { q: q.trim(), tag, genre },
+        { signal: controller.signal },
+      );
       if (controller.signal.aborted) return;
       if (found) setMet((before) => new Map([...before, ...byId(found.people)]));
       setAnswer({ key: keyOf({ q, tag, genre }), of: all, found });

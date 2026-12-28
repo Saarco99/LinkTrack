@@ -22,7 +22,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { previewMessage, previewStoredBody } from "@/server/domain/message-preview";
-import { matchesFilters, NO_FILTERS } from "@/server/domain/campaign-recipients";
+import { matchesFilters, MAX_PICKS, NO_FILTERS } from "@/server/domain/campaign-recipients";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
@@ -242,6 +242,13 @@ describe("campaigns", () => {
     }
   });
 
+  it("lists nobody for the campaign of another workspace", async () => {
+    const { campaignId } = await setup();
+    const other = await setup();
+    await contactIn(other.workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    expect(await listRecipientCandidates(other.workspaceId, campaignId, {})).toEqual([]);
+  });
+
   it("adds everyone who was picked, also more people than the page lists at once", async () => {
     const { workspaceId, userId, campaignId } = await setup();
     const people = await db()
@@ -257,6 +264,10 @@ describe("campaigns", () => {
       .returning({ id: contact.id });
     expect(await listRecipientCandidates(workspaceId, campaignId, {})).toHaveLength(
       CANDIDATE_LIMIT,
+    );
+    // A whole list is asked for with as many as can be added at once.
+    expect(await listRecipientCandidates(workspaceId, campaignId, {}, MAX_PICKS)).toHaveLength(
+      CANDIDATE_LIMIT + 5,
     );
     expect(
       await addRecipientChannels(
