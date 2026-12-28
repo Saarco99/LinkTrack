@@ -6,7 +6,7 @@ import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { bestMomentInside } from "@/lib/best-moment";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
-import type { AppPlayer, PlayerQueueTrack } from "./player-context";
+import { usePlayerPosition, type AppPlayer, type PlayerQueueTrack } from "./player-context";
 import { PlayButton } from "./play-button";
 import type { WaveformPlayerProps } from "./waveform-player";
 import { WaveformCanvas } from "./waveform-canvas";
@@ -49,7 +49,7 @@ export function SharedWaveformPlayer({
   const isCurrent = player.track?.id === currentTrack.id && player.track.src === currentTrack.src;
   const isPlaying = isCurrent && player.isPlaying;
   const durationMs = isCurrent ? player.durationMs : (knownDurationMs ?? 0);
-  const positionMs = isCurrent ? player.positionMs : 0;
+  const positionMs = usePlayerPosition(player.position, isCurrent);
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
   const total = durationMs > 0 ? formatPlayTime(durationMs) : "–:––";
   const current = formatPlayTime(positionMs);

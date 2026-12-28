@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import type { PlayerQueueTrack } from "@/server/domain/audio-queue";
+import type { PlayerPosition } from "./player-position";
 
 export type { PlayerQueueTrack } from "@/server/domain/audio-queue";
 
@@ -10,7 +11,8 @@ export interface AppPlayer {
   queue: readonly PlayerQueueTrack[];
   queueIndex: number;
   isPlaying: boolean;
-  positionMs: number;
+  /** Read it with usePlayerPosition: it moves while a track plays. */
+  position: PlayerPosition;
   durationMs: number;
   volume: number;
   muted: boolean;
@@ -38,4 +40,13 @@ export const PlayerContext = createContext<AppPlayer | null>(null);
 
 export function useOptionalAppPlayer(): AppPlayer | null {
   return useContext(PlayerContext);
+}
+
+/** Where the player is, or 0 for a player that does not follow it, which is then never drawn for it. */
+export function usePlayerPosition(position: PlayerPosition, follows = true): number {
+  return useSyncExternalStore(
+    position.subscribe,
+    () => (follows ? position.get() : 0),
+    () => 0,
+  );
 }
