@@ -26,6 +26,8 @@ One thing has one name: in the menu, on its page, in the guide, in messages and 
 | Played | Listened | More than 5 seconds of listening. A press on a store or SoundCloud link is never a play |
 | Follow up with {name} | Follow-up draft | Planning a second message. LinkTrack writes a draft and sends nothing |
 | Cancelled | Canceled | British spelling in every text |
+| Link works for {n} days | Listening links expire after | How long a private link opens. The same words on a campaign, in a preset and in the line that sums them up |
+| Plays per person | Plays per recipient | How often one person can play the track |
 
 ## People
 

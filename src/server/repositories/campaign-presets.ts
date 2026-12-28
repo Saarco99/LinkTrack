@@ -1,16 +1,21 @@
 import "server-only";
 import { and, arrayContains, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { campaignPreset, channelAccount, contact, release, track } from "@/server/db/schema";
+import { campaignPreset, campaignRecipient, channelAccount, contact } from "@/server/db/schema";
+import { campaignNameFrom, startSettings } from "@/server/domain/campaign-start";
 import type { CampaignSubject } from "@/server/domain/campaign-subject";
-import type { CampaignPresetInput } from "@/server/domain/campaigns";
+import type { CampaignPresetInput, CampaignSettings } from "@/server/domain/campaigns";
+import { subjectName } from "./campaign-subject";
 import {
   addRecipients,
   createCampaign,
+  getCampaign,
+  getLastCampaignSettings,
   keepRefusedTemplate,
   saveCampaignTemplate,
 } from "./campaigns";
 import { firstAccountId } from "./channel-accounts";
+import { listContactLists } from "./contact-lists";
 
 export interface PresetSummary {
   id: string;
@@ -126,6 +131,71 @@ export async function deletePreset(workspaceId: string, presetId: string): Promi
   return deleted.length > 0;
 }
 
+export type PresetStart = Pick<
+  PresetDetails,
+  | "listName"
+  | "channelAccountId"
+  | "subjectTemplate"
+  | "bodyTemplate"
+  | "linkExpiryDays"
+  | "allowDownload"
+>;
+
+/**
+ * The list whose people are exactly those in the campaign, if there is one. A
+ * looser match could reach people the artist never picked.
+ */
+export async function listOfCampaign(
+  workspaceId: string,
+  campaignId: string,
+): Promise<string | null> {
+  const [people, lists] = await Promise.all([
+    db()
+      .selectDistinctOn([contact.id], { tags: contact.tags })
+      .from(campaignRecipient)
+      .innerJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+          isNull(contact.archivedAt),
+        ),
+      )
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.campaignId, campaignId),
+        ),
+      ),
+    listContactLists(workspaceId),
+  ]);
+  const list = lists.find(
+    ({ name, members }) =>
+      members === people.length && people.every(({ tags }) => tags.includes(name)),
+  );
+  return list?.name ?? null;
+}
+
+/** What a preset made from this campaign starts with; null for sample data or without a message. */
+export async function presetStartFrom(
+  workspaceId: string,
+  campaignId: string,
+): Promise<PresetStart | null> {
+  const [source, listName] = await Promise.all([
+    getCampaign(workspaceId, campaignId),
+    listOfCampaign(workspaceId, campaignId),
+  ]);
+  if (!source || source.isSample || source.subjectTemplate === null) return null;
+  return {
+    listName,
+    channelAccountId: source.channelAccountId,
+    subjectTemplate: source.subjectTemplate,
+    bodyTemplate: source.bodyTemplate,
+    linkExpiryDays: source.linkExpiryDays,
+    allowDownload: source.allowDownload,
+  };
+}
+
 export type DraftFromPresetResult =
   | {
       ok: true;
@@ -135,23 +205,35 @@ export type DraftFromPresetResult =
       /** The preset's message did not pass for this subject; it waits on the message step. */
       messageRefused: boolean;
     }
-  | { ok: false; error: "not_found" | "no_account" };
+  /** `not_found` is the preset; the other two are what the campaign was to use. */
+  | { ok: false; error: "not_found" | "trackId" | "channelAccountId" };
 
-/** The title the campaign is named after; a track's with its version. */
-async function subjectName(workspaceId: string, subject: CampaignSubject): Promise<string | null> {
-  if (subject.releaseId !== undefined) {
-    const [row] = await db()
-      .select({ title: release.title })
-      .from(release)
-      .where(and(eq(release.workspaceId, workspaceId), eq(release.id, subject.releaseId)));
-    return row?.title ?? null;
-  }
-  const [row] = await db()
-    .select({ title: track.title, version: track.version })
-    .from(track)
-    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, subject.trackId)));
-  if (!row) return null;
-  return row.version ? `${row.title} (${row.version})` : row.title;
+export interface PresetDraftOptions {
+  /** The settings and name the artist saw in the form, instead of the preset's own. */
+  settings?: Omit<CampaignSettings, "trackId">;
+  /** Made by LinkTrack for a new track: nobody pressed anything. */
+  automatic?: boolean;
+}
+
+/**
+ * What a campaign gets when the artist does not see the form. A preset does
+ * not hold "feedback first" and the play limit, so those follow the artist's
+ * last campaign: a preset must not quietly drop a limit they always set.
+ */
+async function ownSettings(workspaceId: string, preset: PresetDetails, title: string) {
+  const [last, firstAccount] = await Promise.all([
+    getLastCampaignSettings(workspaceId),
+    // Saved before the artist connected email: it sends from the account they have now.
+    firstAccountId(db(), workspaceId),
+  ]);
+  return {
+    ...startSettings({
+      last,
+      preset,
+      accountIds: [firstAccount, preset.channelAccountId].filter((id) => id !== null),
+    }),
+    name: campaignNameFrom(title, preset.name),
+  };
 }
 
 /**
@@ -164,26 +246,21 @@ export async function draftCampaignFromPreset(
   presetId: string,
   subject: CampaignSubject,
   actorUserId: string,
+  { settings, automatic = false }: PresetDraftOptions = {},
 ): Promise<DraftFromPresetResult> {
   const preset = await getPreset(workspaceId, presetId);
   if (!preset) return { ok: false, error: "not_found" };
   const title = await subjectName(workspaceId, subject);
-  if (title === null) return { ok: false, error: "not_found" };
+  if (title === null) return { ok: false, error: "trackId" };
   const created = await createCampaign(
     workspaceId,
     {
-      name: `${title}: ${preset.name}`.slice(0, 120),
+      ...(settings ?? (await ownSettings(workspaceId, preset, title))),
       ...subject,
-      // Saved before the artist connected email: it sends from the account they have now.
-      channelAccountId: preset.channelAccountId ?? (await firstAccountId(db(), workspaceId)),
-      linkExpiryDays: preset.linkExpiryDays,
-      allowDownload: preset.allowDownload,
     },
-    actorUserId,
+    automatic ? null : actorUserId,
   );
-  if (!created.ok) {
-    return { ok: false, error: created.field === "trackId" ? "not_found" : "no_account" };
-  }
+  if (!created.ok) return { ok: false, error: created.field };
   // The template first, so every recipient added below gets a drafted message.
   const template = { subject: preset.subjectTemplate, body: preset.bodyTemplate };
   const saved = await saveCampaignTemplate(workspaceId, created.id, template);
@@ -231,7 +308,9 @@ export async function draftCampaignsForNewTrack(
     .orderBy(asc(campaignPreset.name));
   const drafted: string[] = [];
   for (const preset of presets) {
-    const result = await draftCampaignFromPreset(workspaceId, preset.id, { trackId }, actorUserId);
+    const result = await draftCampaignFromPreset(workspaceId, preset.id, { trackId }, actorUserId, {
+      automatic: true,
+    });
     if (result.ok) drafted.push(result.campaignId);
   }
   return drafted;

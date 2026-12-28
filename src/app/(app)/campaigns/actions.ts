@@ -31,9 +31,12 @@ import {
   setDeliverInMorning,
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
+import { draftCampaignFromPreset, getPreset } from "@/server/repositories/campaign-presets";
+import { subjectName } from "@/server/repositories/campaign-subject";
 import { setFollowUpSchedule } from "@/server/repositories/follow-ups";
 import { isSampleCampaign, isSampleMessage } from "@/server/repositories/sample-data";
 import { previewCampaignRerun, runCampaignAgain } from "@/server/services/campaign-rerun";
+import { campaignNameFrom, nameFollowsPick } from "@/server/domain/campaign-start";
 import { parseSubjectValue } from "@/server/domain/campaign-subject";
 import {
   OPEN_STEPS,
@@ -61,27 +64,64 @@ export async function createCampaignAction(
   formData: FormData,
 ): Promise<FormState> {
   const { user, membership } = await requireMember();
-  const { values, input } = readForm(formData, CAMPAIGN_FIELDS);
+  const { workspaceId } = membership;
+  const { values, input } = readForm(formData, [...CAMPAIGN_FIELDS, "filledName", "presetId"]);
+  const subject = parseSubjectValue(input.trackId);
+  // The form fills the name in as the track is picked, but only with JavaScript.
+  const nameFollows = nameFollowsPick(input.name ?? "", input.filledName ?? "");
+  const title = subject && nameFollows ? await subjectName(workspaceId, subject) : null;
+  const presetId = idSchema.safeParse(input.presetId);
+  const preset = presetId.success ? await getPreset(workspaceId, presetId.data) : null;
+  if (input.presetId !== undefined && !preset) {
+    // Deleted in another tab. What the artist sees stays, without the preset.
+    refresh();
+    return {
+      status: "error",
+      values: {
+        ...values,
+        presetId: "",
+        // Without the preset's name, which LinkTrack had filled in.
+        ...(nameFollows ? { name: title === null ? "" : campaignNameFrom(title) } : {}),
+      },
+      fieldErrors: {},
+      formError: "presetGone",
+    };
+  }
+  if (title !== null) input.name = campaignNameFrom(title, preset?.name);
   const parsed = campaignSettingsSchema.safeParse(input);
   if (!parsed.success) {
-    return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
+    const fieldErrors = fieldErrorsOf(parsed.error);
+    // Without a track there is nothing to name the campaign after yet.
+    if (!subject) delete fieldErrors.name;
+    return { status: "error", values, fieldErrors };
   }
   const { trackId, ...settings } = parsed.data;
-  const subject = parseSubjectValue(trackId);
-  if (!subject) return { status: "error", values, fieldErrors: { trackId: "invalidChoice" } };
-  const created = await createCampaign(
-    membership.workspaceId,
-    { ...settings, ...subject },
-    user.id,
-  );
-  if (!created.ok) {
-    // An email account connected since the form opened: show the choice it asks for.
-    if (created.field === "channelAccountId") refresh();
-    return { status: "error", values, fieldErrors: { [created.field]: "invalidChoice" } };
+  if (!subject || !trackId) {
+    return { status: "error", values, fieldErrors: { trackId: "invalidChoice" } };
   }
+  const refused = (field: "trackId" | "channelAccountId"): FormState => {
+    // An email account connected since the form opened: show the choice it asks for.
+    if (field === "channelAccountId") refresh();
+    return { status: "error", values, fieldErrors: { [field]: "invalidChoice" } };
+  };
   // Started from a list: the people step opens filtered to it.
   const list = normalizeListName(String(formData.get("list") ?? ""));
   const filter: Record<string, string> = list.ok ? { tag: list.name } : {};
+  if (preset) {
+    const drafted = await draftCampaignFromPreset(workspaceId, preset.id, subject, user.id, {
+      settings,
+    });
+    if (!drafted.ok)
+      return refused(drafted.error === "channelAccountId" ? drafted.error : "trackId");
+    const { campaignId, added, skipped, messageRefused } = drafted;
+    // Opens the first step that still needs the artist.
+    if (added === 0) redirect(stepUrl(campaignId, "recipients", { kind: "created" }, filter));
+    redirect(
+      stepUrl(campaignId, messageRefused ? "message" : "review", { kind: "added", added, skipped }),
+    );
+  }
+  const created = await createCampaign(workspaceId, { ...settings, ...subject }, user.id);
+  if (!created.ok) return refused(created.field);
   redirect(stepUrl(created.id, "recipients", { kind: "created" }, filter));
 }
 
