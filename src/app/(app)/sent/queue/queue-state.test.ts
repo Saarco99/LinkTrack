@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   initialQueueState,
   isGone,
+  isTooSoon,
   leftToSend,
   queueReducer,
   sendableAfter,
@@ -65,6 +66,19 @@ describe("queueReducer", () => {
     state = queueReducer(state, copy("a"));
     expect(state.statuses.a).toMatchObject({ copiedText: "Hi a", replaced: false });
     expect(state.statuses.b?.replaced).toBe(true);
+  });
+
+  it("takes the chat link back once another message is copied, also after a new load", () => {
+    // Loaded again on the way back: the text is gone, and only the chat is ready.
+    let state = queueReducer(start(), { type: "tab", id: "a", tab: "toOpen" });
+    state = queueReducer(state, {
+      type: "copied",
+      id: "b",
+      text: "Hi b",
+      clipboardWorked: true,
+    });
+    expect(state.statuses.a).toMatchObject({ tab: "none", replaced: true });
+    expect(state.statuses.c).toMatchObject({ tab: "none", replaced: false });
   });
 
   it("keeps a failure on its message and clears it on the next try", () => {
@@ -171,6 +185,16 @@ describe("leftToSend", () => {
   });
 });
 
+describe("isTooSoon", () => {
+  it("keeps the sent buttons quiet for a second after each moment that could trick a finger", () => {
+    // The chat was opened long ago, or before the page was loaded again (0),
+    // and the question has only just appeared.
+    expect(isTooSoon(100_000, 0, 99_900)).toBe(true);
+    expect(isTooSoon(100_000, 99_001, 0)).toBe(true);
+    expect(isTooSoon(100_000, 0, 99_000)).toBe(false);
+  });
+});
+
 describe("shortcutFor", () => {
   const press = (key: string, extra: Partial<Parameters<typeof shortcutFor>[0]> = {}) =>
     shortcutFor({
@@ -180,6 +204,7 @@ describe("shortcutFor", () => {
       metaKey: false,
       repeat: false,
       inField: false,
+      inDialog: false,
       ...extra,
     });
 
@@ -191,6 +216,12 @@ describe("shortcutFor", () => {
     expect(press("j")).toBe("next");
     expect(press("k")).toBe("previous");
     expect(press("x")).toBeNull();
+  });
+
+  it("does nothing behind an open question, whoever it is about", () => {
+    for (const key of ["c", "o", "s", "n", "j", "k"]) {
+      expect(press(key, { inDialog: true })).toBeNull();
+    }
   });
 
   it("leaves typing, browser shortcuts and held keys alone", () => {

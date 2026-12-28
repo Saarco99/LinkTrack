@@ -6,10 +6,12 @@ import { logger } from "@/lib/logger";
 import { requireMember } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import {
+  checkAssisted,
   clearNotContactable,
   markAssistedSent,
   removeFromAssistedQueue,
   takeBackToEdit,
+  type AssistedCheckResult,
   type AssistedEditResult,
   type AssistedSentResult,
 } from "@/server/repositories/assisted-queue";
@@ -34,6 +36,13 @@ export async function markAssistedSentAction(messageId: string): Promise<Assiste
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return { ok: false, error: "not_found" };
   return markAssistedSent(membership.workspaceId, messageId, user.id);
+}
+
+/** Coming back from a chat: whether the question about it still makes sense. */
+export async function checkAssistedAction(messageId: string): Promise<AssistedCheckResult> {
+  const { membership } = await requireMember();
+  if (!idSchema.safeParse(messageId).success) return { ok: false, error: "not_found", name: "" };
+  return checkAssisted(membership.workspaceId, messageId);
 }
 
 export interface SentAndNextResult {

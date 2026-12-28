@@ -586,7 +586,7 @@
           "Open Send by hand from Home, the campaign or Sent.",
           "Press Copy & open SoundCloud. It copies the message and opens their profile. On an iPhone, press Copy message, then the button that opens it.",
           "Paste the message there and send it.",
-          "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On an iPhone the button says “Sent, copy the next one”, and you open the chat yourself. On the last one, press Mark as sent.",
+          "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On a phone, LinkTrack asks if you sent it: press “Yes, sent” for the next person, or “Not yet” to stay on this one. On the last one, press Mark as sent.",
           "No profile link? Press Copy message instead. Under More you find Copy only and Open SoundCloud profile, which do one part each, and Remove from list."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
@@ -595,7 +595,7 @@
           "After you approve them, SoundCloud, Trackstack, Instagram and WhatsApp messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
           "For each person, press Copy & open. It copies the message, with their own private link in it, and opens their SoundCloud profile, Trackstack inbox, Instagram chat (on a computer, their profile: press Message there) or WhatsApp chat. On an iPhone these are two presses: Copy message, then the button that opens the chat.",
           "Paste the message there and send it. If your browser stops the new tab, press the Open button that comes up. Copy only, opening without copying and Remove from list are under More.",
-          "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. On an iPhone the button says “Sent, copy the next one”, and you open the chat with one more tap. Want to stop? Press Mark as sent instead.",
+          "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. On a phone, LinkTrack asks if you sent it. “Yes, sent” marks it and shows the next person, “Not yet” keeps it here. Want to stop? Press Mark as sent instead.",
           "Did you forget to mark one? When they open their link, LinkTrack asks if you sent it. It never marks a message by itself.",
           "Someone who opted out, or whom you marked do not contact, is not on the list. A line below it says who was taken off.",
           "With messages on more than one channel, press WhatsApp, Instagram or another one above the list to do them in one go.",
@@ -1464,7 +1464,8 @@
   "queue": {
     "title": "Send by hand",
     "intro": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and press “Sent, open the next one”.",
-    "introTapToOpen": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy message, then the button that opens the chat. Paste the message there and send it, then come back and press “Sent, copy the next one”.",
+    "introTapToOpen": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy message, then the button that opens the chat. Paste the message there and send it, then come back. LinkTrack asks if you sent it.",
+    "introPhone": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message there and send it, then come back. LinkTrack asks if you sent it.",
     "introTrackstack": "On Trackstack, copying opens the inbox too.",
     "introHeading": "How this works",
     "forCampaign": "Showing only {campaign}.",
@@ -1546,6 +1547,7 @@
     },
     "sentAndNext": "Sent, open the next one",
     "sentAndCopyNext": "Sent, copy the next one",
+    "opening": "Opening…",
     "openingNext": "Opening the next one…",
     "copyingNext": "Copying the next one…",
     "nextUp": "Next: {name}, {channel}",
@@ -1558,6 +1560,14 @@
       "question": "{name}’s link was opened. Did you send this message?",
       "yes": "Yes, mark as sent",
       "notYet": "No, open the list"
+    },
+    "back": {
+      "question": "Did you send it to {name}?",
+      "yes": "Yes, sent",
+      "notYet": "Not yet",
+      "changedTitle": "Your message to {name}",
+      "changed": "This message is no longer waiting. It was marked as sent, changed or taken off the list, maybe in another window.",
+      "known": "OK"
     },
     "takenOff": {
       "opted_out": "{count, plural, one {# message was} other {# messages were}} taken off because of an opt-out: {names}.",

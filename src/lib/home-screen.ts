@@ -35,6 +35,12 @@ export function isIos({
   return /\bMacintosh\b/.test(userAgent) && maxTouchPoints > 1;
 }
 
+/** The phone or tablet this browser runs on, whose apps can open a chat; null on a computer. */
+export function phoneOf(browser: Parameters<typeof isIos>[0]): "ios" | "android" | null {
+  if (isIos(browser)) return "ios";
+  return /\bAndroid\b/.test(browser.userAgent) ? "android" : null;
+}
+
 /** Other iOS browsers can add to the home screen from iOS 16.4. */
 function otherBrowsersCanAdd(userAgent: string): boolean {
   const match = IOS_VERSION.exec(userAgent);

@@ -1,19 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_NEXT } from "./queue-state";
 
-const { requireMember, markAssistedSent, copyAssistedMessage } = vi.hoisted(() => ({
+const { requireMember, markAssistedSent, copyAssistedMessage, checkAssisted } = vi.hoisted(() => ({
+  checkAssisted: vi.fn(),
   requireMember: vi.fn(),
   markAssistedSent: vi.fn(),
   copyAssistedMessage: vi.fn(),
 }));
 vi.mock("@/server/auth/session", () => ({ requireMember }));
 vi.mock("@/server/repositories/assisted-queue", () => ({
+  checkAssisted,
   markAssistedSent,
   removeFromAssistedQueue: vi.fn(),
 }));
 vi.mock("@/server/services/assisted-queue", () => ({ copyAssistedMessage }));
 
-const { markSentAndCopyNextAction } = await import("./actions");
+const { checkAssistedAction, markSentAndCopyNextAction } = await import("./actions");
 
 const ANA = "0b6c4f5e-3a8f-4d4b-9a51-1f1c2d3e4f50";
 const BEN = "1c7d5a6f-4b9a-4e5c-8b62-2a2d3e4f5a61";
@@ -83,5 +85,23 @@ describe("markSentAndCopyNextAction", () => {
     requireMember.mockRejectedValue(new Error("not signed in"));
     await expect(markSentAndCopyNextAction(ANA, [BEN])).rejects.toThrow("not signed in");
     expect(markAssistedSent).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkAssistedAction", () => {
+  it("looks in the member's workspace, and marks nothing", async () => {
+    checkAssisted.mockResolvedValue({ ok: false, error: "not_waiting", name: "Ana" });
+    expect(await checkAssistedAction(ANA)).toEqual({
+      ok: false,
+      error: "not_waiting",
+      name: "Ana",
+    });
+    expect(checkAssisted.mock.calls).toEqual([["ws-1", ANA]]);
+    expect(markAssistedSent).not.toHaveBeenCalled();
+  });
+
+  it("knows nothing about an id that is not one", async () => {
+    expect(await checkAssistedAction("../x")).toEqual({ ok: false, error: "not_found", name: "" });
+    expect(checkAssisted).not.toHaveBeenCalled();
   });
 });

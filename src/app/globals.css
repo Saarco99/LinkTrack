@@ -254,8 +254,8 @@ html:has([data-step-bar]) {
 html:has([data-above-keyboard]) {
   scroll-padding-bottom: 4.5rem;
 }
-/* A drag over an open preview must not move the page behind it. */
-html:has(dialog[data-phone-preview]:modal) {
+/* A drag over an open preview or question must not move the page behind it. */
+html:has(dialog:modal) {
   overflow: hidden;
 }
 /*
