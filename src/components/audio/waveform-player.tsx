@@ -105,7 +105,8 @@ function StandaloneWaveformPlayer({
   const [hover, setHover] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const playerId = useId();
-  const [started, setStarted] = useState(false);
+  /** Goes up at every start, so that the lock screen hears of each one. */
+  const [starts, setStarts] = useState(0);
 
   // The next track of a release comes into the same player, and the same audio
   // element: phones let only an element that was tapped once start by itself.
@@ -131,7 +132,7 @@ function StandaloneWaveformPlayer({
     }
   }, [src]);
 
-  // Smooth progress while playing; timeupdate alone ticks only about 4 times a second.
+  // Smooth progress while the page is on screen; timeupdate alone ticks only about 4 times a second.
   useEffect(() => {
     if (!isPlaying) return;
     let frame = 0;
@@ -156,6 +157,10 @@ function StandaloneWaveformPlayer({
     if (!audio) return;
     if (playing && playing !== audio) playing.pause();
     playing = audio;
+    // The phone gets the title before the sound: an iPhone may show the page's
+    // name for as long as it has none.
+    lockScreenOwner = playerId;
+    setStarts((count) => count + 1);
     audio.play().catch((error: unknown) => {
       // Another track came in, or the browser wants a press first: both leave
       // a player that works.
@@ -164,7 +169,7 @@ function StandaloneWaveformPlayer({
         (error.name === "AbortError" || error.name === "NotAllowedError");
       if (!harmless) setFailed(true);
     });
-  }, []);
+  }, [playerId]);
 
   useImperativeHandle(controls, () => ({ play, pause: () => audioRef.current?.pause() }), [play]);
 
@@ -253,7 +258,7 @@ function StandaloneWaveformPlayer({
   };
 
   useLockScreen({
-    active: started && lockScreenOwner === playerId,
+    active: starts > 0 && lockScreenOwner === playerId,
     track: { title, artist, artworkUrl },
     isPlaying,
     positionMs,
@@ -315,6 +320,8 @@ function StandaloneWaveformPlayer({
       <audio
         ref={audioRef}
         src={src}
+        // An iPhone's lock screen falls back to it; the element itself is never seen.
+        title={title}
         // Loading counts nothing: opens and plays come only from the page's beacons.
         preload={preload}
         onLoadedMetadata={(event) => {
@@ -323,7 +330,7 @@ function StandaloneWaveformPlayer({
         }}
         onPlay={(event) => {
           lockScreenOwner = playerId;
-          setStarted(true);
+          setStarts((count) => count + 1);
           setIsPlaying(true);
           setFailed(false);
           onPlay?.(event.currentTarget.currentTime * 1000);
@@ -335,6 +342,8 @@ function StandaloneWaveformPlayer({
         onTimeUpdate={(event) => {
           const element = event.currentTarget;
           const length = Number.isFinite(element.duration) ? element.duration * 1000 : durationMs;
+          // A locked phone draws no frames, and its buttons still need the place.
+          if (!draggingRef.current) setPositionMs(element.currentTime * 1000);
           onProgress?.(element.currentTime * 1000, length);
         }}
         onSeeked={(event) => onSeek?.(event.currentTarget.currentTime * 1000)}

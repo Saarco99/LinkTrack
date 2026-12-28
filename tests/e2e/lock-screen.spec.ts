@@ -15,8 +15,21 @@ test.skip(
 async function watchLockScreen(context: BrowserContext) {
   await context.addInitScript(() => {
     const handlers: Record<string, ((details: object) => void) | null> = {};
-    Object.assign(window, { lockScreenHandlers: handlers });
+    const seen = { titleAtStart: null as string | null, position: 0 };
+    Object.assign(window, { lockScreenHandlers: handlers, lockScreenSeen: seen });
     const session = navigator.mediaSession;
+    document.addEventListener(
+      "play",
+      () => {
+        seen.titleAtStart ??= session.metadata?.title ?? "none";
+      },
+      true,
+    );
+    const setPositionState = session.setPositionState.bind(session);
+    session.setPositionState = (state) => {
+      seen.position = state?.position ?? 0;
+      setPositionState(state);
+    };
     session.setActionHandler = (action, handler) => {
       handlers[action] = handler as ((details: object) => void) | null;
     };
@@ -29,6 +42,13 @@ const lockScreen = (page: Page) =>
     artist: navigator.mediaSession.metadata?.artist ?? null,
     state: navigator.mediaSession.playbackState,
   }));
+
+const seen = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { lockScreenSeen: { titleAtStart: string | null; position: number } })
+        .lockScreenSeen,
+  );
 
 const press = (page: Page, action: string, details: object = {}) =>
   page.evaluate(
@@ -95,6 +115,8 @@ test("a phone's lock screen shows the track and its buttons control it", async (
       artist: "Nova Lights",
       state: "playing",
     });
+  // It was there when the sound started, not a moment later.
+  expect((await seen(listener)).titleAtStart).toBe("Lock Echo");
   // Dragging the lock screen's progress bar moves the music.
   await press(listener, "seekto", { seekTime: 12 });
   const position = listener.getByRole("slider", { name: "Position in Lock Echo" });
@@ -105,6 +127,16 @@ test("a phone's lock screen shows the track and its buttons control it", async (
   await expect
     .poll(async () => Number(await position.getAttribute("aria-valuenow")))
     .toBeLessThan(10);
+  // A locked phone draws no frames: the place goes on, and a jump starts from it.
+  await press(listener, "seekto", { seekTime: 1 });
+  await listener.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await expect.poll(async () => (await seen(listener)).position).toBeGreaterThanOrEqual(4);
+  await press(listener, "seekforward");
+  await expect
+    .poll(async () => Number(await position.getAttribute("aria-valuenow")))
+    .toBeGreaterThanOrEqual(14);
   await press(listener, "pause");
   await expect.poll(async () => (await lockScreen(listener)).state).toBe("paused");
   await recipient.close();
