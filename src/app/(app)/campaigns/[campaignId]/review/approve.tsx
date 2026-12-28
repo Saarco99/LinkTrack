@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { ApprovalSummary } from "@/server/domain/campaign-review";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { dialogClass } from "../../step-guard";
+import { PresetOffer } from "./preset-offer";
 import { useUnsavedEdits } from "./unsaved-edits";
 
 /** Sending reaches many people at once, so it takes a deliberate hold. */
@@ -83,6 +84,7 @@ export function ApproveBar({
   sendingWorks,
   queueHref,
   waitingByHand,
+  presetFrom,
 }: {
   action: (messageIds: readonly string[]) => Promise<{ approved: number }>;
   /** The messages shown on this page that are ready, never drafts added since. */
@@ -95,6 +97,8 @@ export function ApproveBar({
   queueHref: string;
   /** Approved SoundCloud, Trackstack, Instagram and WhatsApp messages the artist still has to send. */
   waitingByHand: number;
+  /** The campaign, when it is worth keeping as a preset; null when a preset has its message. */
+  presetFrom: string | null;
 }) {
   const t = useTranslations("campaigns.review.approveAll");
   const tChannels = useTranslations("sent.channels");
@@ -113,6 +117,10 @@ export function ApproveBar({
   const { total, emails, byHand, byHandChannels, leftOut, alreadyReceived } = summary;
   // No button says "send" while the artist sends one of them: the question says what happens to each.
   const group = byHand > 0 ? "approving" : "sending";
+  /** Offered to the artist who approves the last message here, not on a later visit. */
+  const [presetOffer, setPresetOffer] = useState<"no" | "waits" | "closed">("no");
+  if (total > 0 && presetOffer === "no") setPresetOffer("waits");
+  const offersPreset = presetOffer === "waits" && total === 0 && presetFrom !== null;
 
   /** Hides the line about letting go, and keeps its place. */
   const hideLetGo = () => setLetGo((last) => (last === "no" ? "no" : "before"));
@@ -160,10 +168,12 @@ export function ApproveBar({
             ? t("allDone")
             : null;
   // A campaign that is done has nothing left to press.
-  if (note === null && approved === null) return null;
+  if (note === null && approved === null && !offersPreset) return null;
 
   return (
     <>
+      {/* The offer makes the bar higher, so the page's end needs more room. */}
+      {offersPreset ? <div aria-hidden className="h-28 shrink-0" /> : null}
       <StepBar
         note={note}
         message={
@@ -181,6 +191,16 @@ export function ApproveBar({
             >
               {approved !== null ? t("done", { count: approved }) : null}
             </p>
+            {offersPreset ? (
+              <PresetOffer
+                campaignId={presetFrom}
+                onClose={() => {
+                  setPresetOffer("closed");
+                  // The button pressed is gone: the line above it takes over.
+                  result.current?.focus();
+                }}
+              />
+            ) : null}
           </>
         }
       >
