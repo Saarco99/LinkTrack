@@ -2419,7 +2419,6 @@
         "notDeleted": "It was not deleted. Please try again."
       },
       "deletedForNobody": "The page version is deleted.",
-      "seePage": "See the page",
       "useSaved": "Use the saved one"
     }
   },
@@ -3123,6 +3122,7 @@
         "listenLink": "a listening link"
       },
       "preview": {
+        "window": "Preview of your message",
         "title": "What {name} gets",
         "sampleTitle": "Example of what people get",
         "sampleName": "Sam Example",
@@ -5441,5 +5441,9 @@
       "no": "No"
     },
     "total": "{count, plural, one {# person answered} other {# people answered}}"
+  },
+  "phonePreview": {
+    "show": "Show preview",
+    "hide": "Hide preview"
   }
 }

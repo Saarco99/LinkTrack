@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { PreviewPane, ShowPreview, usePhonePreview } from "@/components/phone-preview";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import {
@@ -73,6 +74,8 @@ export function ComposeForm({
   const t = useTranslations("campaigns.message");
   const tStarts = useTranslations("campaigns.message.starts");
   const errorText = useErrorText();
+  const phonePreview = usePhonePreview();
+  const [previewed, setPreviewed] = useState(0);
   const text = useTemplateText();
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
   const [state, formAction, pending] = useActionState(action, idleTemplateState);
@@ -303,12 +306,16 @@ export function ComposeForm({
         </div>
 
         <div className="flex min-w-0 flex-col gap-5 self-start lg:sticky lg:top-6">
-          <MessagePreviewPanel
-            values={values}
-            data={preview}
-            settings={previewSettings}
-            recipientsHref={recipientsHref}
-          />
+          <PreviewPane preview={phonePreview} label={t("preview.window")}>
+            <MessagePreviewPanel
+              values={values}
+              data={preview}
+              settings={previewSettings}
+              recipientsHref={recipientsHref}
+              position={previewed}
+              onPosition={setPreviewed}
+            />
+          </PreviewPane>
           <CheckLine
             // Only what people get counts as a greeting.
             values={usesEmail ? values : { ...values, subject: "" }}
@@ -330,6 +337,7 @@ export function ComposeForm({
 
       <StepBar
         note={valid ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet") : t("fixFirst")}
+        aside={<ShowPreview preview={phonePreview} />}
         message={
           conflict ? (
             <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">

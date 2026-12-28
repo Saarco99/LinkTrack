@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { HoldButton } from "@/components/hold-button";
 import { ArtistLogo } from "@/components/listen/artist-logo";
 import { LookPart } from "@/components/listen/look-part";
+import { PreviewPane, ShowPreview, usePhonePreview } from "@/components/phone-preview";
 import { PixelIcon } from "@/components/pixel/icons";
 import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
 import { NeedsPlanBox } from "@/components/needs-plan-box";
@@ -80,6 +81,7 @@ export function LookEditor({
   const copyNote = useTranslations("personalCopy");
   const fileInput = useRef<HTMLInputElement>(null);
   const planNote = useRef<HTMLDivElement>(null);
+  const preview = usePhonePreview();
   const [colors, setColors] = useState<LookColors>(saved ?? LINKTRACK_LOOK);
   const [logoDraft, setLogoDraft] = useState<LogoDraft>(KEEP);
   const [logoError, setLogoError] = useState<LogoFileError | null>(null);
@@ -226,26 +228,29 @@ export function LookEditor({
         </Link>
       </section>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
-        <section
-          aria-labelledby="look-preview"
-          className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-8 lg:order-last"
+        <PreviewPane
+          preview={preview}
+          label={t("preview.heading")}
+          className="lg:sticky lg:top-8 lg:order-last"
         >
-          <h2 id="look-preview" className="font-pixel text-xl">
-            {t("preview.heading")}
-          </h2>
-          <LookPreview
-            look={colors}
-            logo={logo}
-            artist={artist}
-            extras={{
-              font,
-              backdrop,
-              pictureSrc,
-              // Of words still being typed, the ones that pass.
-              words: passingWords(pageWordsSchema, PAGE_WORD_KEYS, words),
-            }}
-          />
-        </section>
+          <section aria-labelledby="look-preview" className="flex min-w-0 flex-col gap-3">
+            <h2 id="look-preview" className="font-pixel text-xl">
+              {t("preview.heading")}
+            </h2>
+            <LookPreview
+              look={colors}
+              logo={logo}
+              artist={artist}
+              extras={{
+                font,
+                backdrop,
+                pictureSrc,
+                // Of words still being typed, the ones that pass.
+                words: passingWords(pageWordsSchema, PAGE_WORD_KEYS, words),
+              }}
+            />
+          </section>
+        </PreviewPane>
 
         <div className="flex min-w-0 flex-col gap-8">
           <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
@@ -504,6 +509,7 @@ export function LookEditor({
               </p>
             ) : null}
           </div>
+          <ShowPreview preview={preview} sticky />
         </div>
       </div>
     </div>
