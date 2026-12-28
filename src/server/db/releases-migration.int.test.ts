@@ -234,7 +234,8 @@ describe("campaigns from before releases, after the migration", () => {
       // From 0061: nobody knows how long the sound of an older visit was.
       listen_session: ["heard_length_ms"],
       listen_event: ["track_id"],
-      feedback: ["favorite_track_id"],
+      // From 0065: nobody knows which question an older comment answered.
+      feedback: ["favorite_track_id", "comment_question"],
       // From 0036: marks made before short marks keep theirs and get none.
       // From 0049: marks made from a listening link have no catalog link.
       download_mark: ["short_mark", "catalog_link_id"],

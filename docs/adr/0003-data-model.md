@@ -236,3 +236,20 @@ The maintainer decided that `listen_event` and `listen_session` rows stay until 
 - **What still deletes them:** erasing a contact, deleting a track of a release, and deleting the workspace.
 - **What stays in the schema:** `workspace.raw_event_retention_days` is not read anywhere. Dropping it needs a migration for no gain, and it would be needed again if this is ever reversed. The totals on `listen_link` still never depend on single events.
 - **Privacy:** a visit holds no raw IP address, only a hash under a key that changes daily, and a coarse device class (ADR-0002).
+
+## Addition of 2026-12-27: page versions (migration `0064_page_versions`)
+
+Issue #169: DJs, labels, producers and press can get a listening page with other words. The behaviour is in `docs/PROJECT_CONTEXT.md` §4.
+
+- **`page_version`** has `workspace_id`, `name`, `roles` (`contact_role[]`), `words` (`jsonb`), `position` and the timestamps, with `unique (workspace_id, id)` so later tables can reference it within one workspace. It goes with the workspace.
+- **`listening_words` stays the normal page.** No row moves, so nothing changes for pages without versions, and the normal page can never be deleted or run out of roles.
+- **A role is on one version at most.** Postgres has no unique constraint across the items of arrays in different rows. A table with one row per role would give one, but it makes every read and save touch two tables for at most five versions. Every write goes through `storePageVersion`, which locks the workspace row first and then checks the roles and the limit. `position` is only the order in the settings.
+- **The version is not stored with a link or an answer.** The contact's role picks it when the page opens. A choice for one person in a campaign (step 3) can be a nullable `campaign_recipient.page_version_id` that wins over the role.
+- **`will_play` and `rating` keep one meaning,** because versions cannot rename their questions or the heading above the stars. A comment can answer another question on every version, so `feedback.comment_question` (nullable text, migration `0065_comment_question`, #208) keeps the text it was given under. It is a copy and not a reference: changing the words later does not change what someone answered. Answers to a version's own questions (below) never write to these columns.
+
+## Addition of 2026-12-28: own questions on page versions (migration `0066_own_questions`)
+
+- **Questions are JSON on the version** (`page_version.questions`, with `asks_will_play` beside it), not a `page_question` table as issue #169 sketched. There are at most three, they are always read and saved with their version, and one row keeps the check for changes from another window simple. Nothing needs to point at a question, because an answer carries its own copy. They are checked with Zod on the way in and out.
+- **`feedback_answer`** has `workspace_id`, `feedback_id`, `kind`, `question`, `answer` and the timestamps, one row per question a person answered. `unique (feedback_id, kind, question)`: the text is what makes a question, so a reworded one gets a row of its own and the old answer stays as it was given. The composite key to `feedback` keeps it in one workspace, and it goes with the feedback, the link and the workspace. For a contact that is erased the feedback row stays for the totals, so erasing deletes these rows itself.
+- **The feedback row is still one per link.** The first own answer creates it, so "gave feedback" needs no second rule. `will_play`, `rating` and the comment keep their columns and their meaning.
+- **Rejected: a question id in the answer.** It would survive a new wording, which is what must not happen: "yes" to "Would you like to sign it?" is not a "yes" to what the artist writes there next.

@@ -6,6 +6,7 @@ import {
   pageWordLimits,
   pageWordsInputSchema,
   pageWordsSchema,
+  passingWords,
   shownWordsOf,
   wordErrorsOf,
 } from "./page-words";
@@ -50,10 +51,51 @@ describe("pageWordsSchema", () => {
     }
   });
 
+  it("takes out marks nobody sees, which come along with pasted text", () => {
+    const marks = [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069];
+    for (const mark of marks.map((code) => String.fromCodePoint(code))) {
+      expect(pageWordsSchema.parse({ yes: `${mark}Yes ${mark}please` })).toEqual({
+        yes: "Yes please",
+      });
+    }
+    for (const separator of ["\u2028", "\u2029"]) {
+      expect(pageWordsSchema.parse({ yes: `Yes${separator}please${separator}` })).toEqual({
+        yes: "Yes please",
+      });
+    }
+    // They do not count toward the limit either.
+    const max = pageWordLimits.yes;
+    expect(pageWordsSchema.parse({ yes: `\u202b${"a".repeat(max)}\u202c` })).toEqual({
+      yes: "a".repeat(max),
+    });
+  });
+
+  it("refuses text with nothing to see", () => {
+    for (const text of ["\u200b", "\u200d", "\u2060\u200e", "\u3164", "\u2800"]) {
+      expect(pageWordsSchema.safeParse({ yes: text }).success).toBe(false);
+    }
+  });
+
+  it("keeps emoji and scripts that are written with joiners", () => {
+    for (const text of ["👩\u200d🎤 yes", "❤️", "می\u200cخواهم", "אנגן את זה", "क\u094d\u200dष"]) {
+      expect(pageWordsSchema.parse({ yes: text })).toEqual({ yes: text });
+    }
+  });
+
   it("refuses words it does not know and text that is not a string", () => {
     expect(pageWordsSchema.safeParse({ title: "Hi" }).success).toBe(false);
     expect(pageWordsSchema.safeParse({ yes: 3 }).success).toBe(false);
     expect(pageWordsSchema.safeParse([]).success).toBe(false);
+  });
+});
+
+describe("passingWords", () => {
+  it("keeps the good words next to one that does not pass", () => {
+    const raw = { yes: "Fine", no: "<b>No</b>", title: "Hi", rating: 3 };
+    expect(passingWords(pageWordsSchema, PAGE_WORD_KEYS, raw)).toEqual({ yes: "Fine" });
+    for (const nothing of [undefined, null, "Yes", ["Yes"]]) {
+      expect(passingWords(pageWordsSchema, PAGE_WORD_KEYS, nothing)).toEqual({});
+    }
   });
 });
 

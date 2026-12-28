@@ -10,13 +10,15 @@ import { PG_CHECK_VIOLATION } from "@/server/db/errors";
 import { listeningLook, listeningWords } from "@/server/db/schema";
 import type { LookInput } from "@/server/domain/listening-look";
 import type { StyleInput } from "@/server/domain/listening-style";
+import { normalPage } from "@/server/domain/page-versions";
 import type { PageWords } from "@/server/domain/page-words";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getListeningLook } from "@/server/repositories/listening-look";
 import { getListeningWords } from "@/server/repositories/listening-words";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import { saveListeningLook, shownLook, removeListeningLook } from "./listening-look";
-import { shownWords, wordsOfListenToken } from "./page-words";
+import { pageOfListenToken } from "./page-words";
+import { shownWords } from "./shown-words";
 
 // Fictional data only (CLAUDE.md §9).
 
@@ -248,13 +250,13 @@ describe("the words on the page", () => {
   it("reach open links only; closed ones keep the page's own words", async () => {
     const open = await createListenFixture({});
     await saveListeningLook(open.workspaceId, { ...plainLook, words: WORDS }, now, false);
-    expect(await wordsOfListenToken(open.token)).toEqual(WORDS);
+    expect(await pageOfListenToken(open.token)).toEqual(normalPage(WORDS));
     for (const state of ["revoked", "expired"] as const) {
       const closed = await createListenFixture({ state });
       await saveListeningLook(closed.workspaceId, { ...plainLook, words: WORDS }, now, false);
-      expect(await wordsOfListenToken(closed.token)).toEqual({});
+      expect(await pageOfListenToken(closed.token)).toEqual(normalPage({}));
     }
-    expect(await wordsOfListenToken("not-a-token")).toEqual({});
+    expect(await pageOfListenToken("not-a-token")).toEqual(normalPage({}));
   });
 
   it("are checked again on the way out: a stored row that breaks the rules counts as none", async () => {

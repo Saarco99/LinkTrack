@@ -37,17 +37,33 @@ export function mayStream(link: {
   return !playLimitReached(link) || link.visitAlreadyPlaying;
 }
 
-/** Feedback that unlocks a download when the campaign asks for it first. */
-export function feedbackUnlocksDownload(
-  feedback: { rating: number | null; comment: string | null } | null,
-): boolean {
-  return feedback !== null && feedback.rating !== null && (feedback.comment ?? "").trim() !== "";
+/** The parts of somebody's feedback a download can wait for. */
+export interface UnlockingFeedback {
+  rating: number | null;
+  comment: string | null;
+  /** Answers to the artist's own questions, also to ones the page no longer asks. */
+  ownAnswers: readonly unknown[];
+}
+
+/**
+ * Feedback that unlocks a download when the campaign asks for it first: a
+ * rating, and a comment or an answer to one of the artist's own questions.
+ * Whoever answers a question has said something, so a page with questions
+ * never asks for more than one without. Which answer does not matter, and an
+ * unlocked download stays unlocked when the artist changes the questions.
+ */
+export function feedbackUnlocksDownload(feedback: UnlockingFeedback | null): boolean {
+  return (
+    feedback !== null &&
+    feedback.rating !== null &&
+    ((feedback.comment ?? "").trim() !== "" || feedback.ownAnswers.length > 0)
+  );
 }
 
 /**
  * - `off`: the link does not allow downloads, or there is no file to give.
  * - `needs_feedback`: allowed, but the campaign asks for a rating and a
- *   comment first, and they are not there yet.
+ *   comment (or an answer) first, and they are not there yet.
  * - `ready`: the button works.
  */
 export type DownloadState = "off" | "needs_feedback" | "ready";
@@ -56,7 +72,7 @@ export function downloadState(input: {
   allowDownload: boolean;
   hasFile: boolean;
   feedbackBeforeDownload: boolean;
-  feedback: { rating: number | null; comment: string | null } | null;
+  feedback: UnlockingFeedback | null;
 }): DownloadState {
   if (!input.allowDownload || !input.hasFile) return "off";
   if (input.feedbackBeforeDownload && !feedbackUnlocksDownload(input.feedback)) {

@@ -186,6 +186,7 @@ test("a name and an address of 60 characters fit a small phone", async ({ page }
     "/contacts/lists/new",
     "/settings/profile",
     "/settings/look",
+    "/settings/look/versions",
     "/settings/email",
     "/settings/security",
     "/settings/appearance",

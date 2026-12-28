@@ -86,14 +86,16 @@ export async function seedCampaignReport(
 }
 
 /**
- * Mara's feedback gets a comment and her consent to be credited; Ines gives
+ * Mara's feedback gets a comment, the question it answered, a preferred
+ * version and her consent to be credited; Ines gives
  * private feedback that no shared report may show.
  */
 export async function seedReportFeedback(workspaceId: string): Promise<void> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   try {
     await pool.query(
-      `update feedback set comment = 'Opened my Saturday set with it.', public_credit = true, public_quote = true,
+      `update feedback set comment = 'Opened my Saturday set with it.', comment_question = 'Did it work in your set?', preferred_version = 'Dub Mix',
+         public_credit = true, public_quote = true,
          credit_name = 'DJ Mara' where workspace_id = $1`,
       [workspaceId],
     );

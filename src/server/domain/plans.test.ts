@@ -121,7 +121,7 @@ describe("planEndOfDay", () => {
 
 describe("benefits", () => {
   it("gives the look, page words, the catalog and email buttons to Pro and Max, not to Basic", () => {
-    const paid = ["ownLook", "pageStyle", "pageWords", "catalog", "emailButtons"];
+    const paid = ["ownLook", "pageStyle", "pageWords", "pageVersions", "catalog", "emailButtons"];
     expect(benefitsOf("basic")).toEqual([]);
     expect(benefitsOf("pro")).toEqual(paid);
     expect(benefitsOf("max")).toEqual(paid);

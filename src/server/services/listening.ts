@@ -38,6 +38,7 @@ import {
 } from "@/server/domain/listening/soundcloud";
 import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
+import { pressedAnswer, type SentAnswer } from "@/server/domain/page-questions";
 import { releaseButtonName, releaseClickSchema } from "@/server/domain/release-day";
 import type { AudioFormat } from "@/server/domain/audio";
 import { playbackOf, withStreamCopy } from "@/server/domain/stream-copy";
@@ -53,6 +54,7 @@ import {
   listStreamAssets,
   listTrackAnswers,
   saveFeedback,
+  saveOwnAnswer,
   saveWillPlay,
   storeListenToken,
   type Executor,
@@ -74,6 +76,7 @@ import {
   prepareDownload,
   type MarkingDeps,
 } from "./marked-downloads";
+import { pageForLink } from "./shown-words";
 import { isWorkspaceMember } from "./workspaces";
 
 const log = logger.child({ component: "listening" });
@@ -712,14 +715,24 @@ async function releaseTrackOf(link: OpenListenLink, trackId: unknown): Promise<s
   return (await getLinkTrack(link.workspaceId, link.id, id))?.trackId ?? null;
 }
 
-/** Saves the recipient's feedback; the artist previewing the page cannot. */
+/** LinkTrack's own words above the comment box. */
+const usualCommentQuestion = (): string =>
+  createTranslator({ locale: defaultLocale, messages, namespace: "listen.feedback" })("comment");
+
+/**
+ * Saves the recipient's feedback; the artist previewing the page cannot. The
+ * question a comment answers comes from the words the page has now. When they
+ * changed since it was opened, the person is asked to look again first.
+ */
 export async function submitFeedback(input: {
   token: string;
   feedback: FeedbackInput;
+  /** The question the browser says it showed: only compared, never saved. */
+  shownQuestion?: string | null;
   signedSessionId: string | null;
   headers: Headers;
   now?: Date;
-}): Promise<FeedbackResult> {
+}): Promise<FeedbackResult | { ok: false; error: "questionChanged" }> {
   const now = input.now ?? new Date();
   const link = await openListenLink(input.token, now);
   if (!link || (await outTrackOf(link))) return { ok: false, error: "unavailable" };
@@ -730,12 +743,19 @@ export async function submitFeedback(input: {
     input.signedSessionId === null
       ? null
       : verifyListenSession(input.signedSessionId, link.id, now);
+  const { words, questions } = await pageForLink(link, now);
   const saved = await saveFeedback(link.workspaceId, link.id, input.feedback, {
     sessionId: claim?.sessionId ?? null,
     now,
     // A favourite that left the release in the meantime is simply not kept.
     favoriteTrackId: await releaseTrackOf(link, input.feedback.favoriteTrack),
+    question: {
+      current: words.comment ?? usualCommentQuestion(),
+      shown: input.shownQuestion ?? null,
+    },
+    ownQuestions: questions,
   });
+  if (saved === "questionChanged") return { ok: false, error: saved };
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }
 
@@ -771,6 +791,37 @@ export async function submitWillPlay(input: {
     sessionId: claim?.sessionId ?? null,
     now,
     trackId: requested ?? null,
+  });
+  return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
+}
+
+/**
+ * A press on a button of one of the artist's own questions. The question and
+ * its buttons come from the page as it is now; what the browser sends is only
+ * compared with it. It never touches "Will you play it?".
+ */
+export async function submitOwnAnswer(input: {
+  token: string;
+  sent: SentAnswer;
+  signedSessionId: string | null;
+  headers: Headers;
+  now?: Date;
+}): Promise<FeedbackResult | { ok: false; error: "questionChanged" }> {
+  const now = input.now ?? new Date();
+  const link = await openListenLink(input.token, now);
+  if (!link || (await outTrackOf(link))) return { ok: false, error: "unavailable" };
+  if (await isArtistVisitor(input.headers, link.workspaceId)) {
+    return { ok: false, error: "preview" };
+  }
+  const answer = pressedAnswer((await pageForLink(link, now)).questions, input.sent);
+  if (!answer) return { ok: false, error: "questionChanged" };
+  const claim =
+    input.signedSessionId === null
+      ? null
+      : verifyListenSession(input.signedSessionId, link.id, now);
+  const saved = await saveOwnAnswer(link.workspaceId, link.id, answer, {
+    sessionId: claim?.sessionId ?? null,
+    now,
   });
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }

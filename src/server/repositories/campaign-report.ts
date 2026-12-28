@@ -19,8 +19,10 @@ import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import type { BounceReason } from "@/server/domain/bounces";
 import type { WillPlay } from "@/server/domain/listening/feedback";
 import type { MessageState } from "@/server/domain/message-state";
+import type { OwnAnswer } from "@/server/domain/page-questions";
 import type { ReportTrack, TrackListening } from "@/server/domain/release-report";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+import { listOwnAnswers } from "./own-answers";
 
 const repliedMessage = alias(message, "replied_message");
 
@@ -41,6 +43,12 @@ export interface CampaignReportMessage {
   gaveFeedback: boolean;
   feedbackRating: number | null;
   feedbackWillPlay: WillPlay | null;
+  preferredVersion: string | null;
+  comment: string | null;
+  /** The question the comment answered; null when it is not known. */
+  commentQuestion: string | null;
+  /** To the artist's own questions, each with the question as it was asked. */
+  ownAnswers: OwnAnswer[];
   /** What they did on each track of a release, for the tracks they touched. */
   tracks: ReadonlyMap<string, TrackListening>;
   favoriteTrackId: string | null;
@@ -192,6 +200,9 @@ export async function getCampaignReport(
       feedbackId: feedback.id,
       feedbackRating: feedback.rating,
       feedbackWillPlay: feedback.willPlay,
+      preferredVersion: feedback.preferredVersion,
+      comment: feedback.comment,
+      commentQuestion: feedback.commentQuestion,
       favoriteTrackId: feedback.favoriteTrackId,
       replied: hasReply,
       bounceReason: message.bounceReason,
@@ -248,6 +259,11 @@ export async function getCampaignReport(
       ? new Map<string, Map<string, TrackListening>>()
       : await listTrackListening(workspaceId, campaignId);
 
+  const ownAnswers = await listOwnAnswers(
+    workspaceId,
+    rows.flatMap(({ feedbackId }) => (feedbackId === null ? [] : [feedbackId])),
+  );
+
   const messages: CampaignReportMessage[] = [];
   for (const row of rows) {
     if (!row.messageId || !row.state || !row.channel || !row.recipientId) continue;
@@ -266,6 +282,10 @@ export async function getCampaignReport(
       gaveFeedback: row.feedbackId !== null,
       feedbackRating: row.feedbackRating,
       feedbackWillPlay: row.feedbackWillPlay,
+      preferredVersion: row.preferredVersion,
+      comment: row.comment,
+      commentQuestion: row.commentQuestion,
+      ownAnswers: (row.feedbackId && ownAnswers.get(row.feedbackId)) || [],
       tracks: (row.listenLinkId && listening.get(row.listenLinkId)) || NO_TRACKS,
       favoriteTrackId: row.favoriteTrackId,
       replied: Boolean(row.replied),

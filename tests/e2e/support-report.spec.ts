@@ -95,10 +95,11 @@ test("a play is logged from feedback, edited, deleted, and shown on a shared rep
   await expect(stat("1 person")).toHaveCount(2);
   await expect(shared.getByText("4 / 5")).toBeVisible();
   await expect(shared.getByText("Opened my Saturday set with it.")).toBeVisible();
+  await expect(shared.getByText("Did it work in your set?")).toBeVisible();
   await expect(shared.getByText("Played by DJ Mara")).toBeVisible();
   await expect(shared.getByText("1 more person gave feedback in private.")).toBeVisible();
   const source = await shared.content();
-  for (const hidden of ["Ines", "ines-handle", "Mara Example", "between us"]) {
+  for (const hidden of ["Ines", "ines-handle", "Mara Example", "between us", "Dub Mix"]) {
     expect(source).not.toContain(hidden);
   }
   // The seeded contacts' addresses; the app's own texts hold a sample one.

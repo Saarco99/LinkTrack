@@ -68,6 +68,9 @@ interface Outcome {
     rating?: number;
     willPlay?: "yes" | "maybe" | "no";
     comment?: string;
+    /** Left out: feedback from before questions were saved. */
+    commentQuestion?: string;
+    preferredVersion?: string;
     creditName?: string;
     /** A tick from when the form asked about the name only. */
     nameOnly?: boolean;
@@ -117,6 +120,8 @@ async function deliver(
       rating: outcome.feedback.rating ?? null,
       willPlay: outcome.feedback.willPlay ?? null,
       comment: outcome.feedback.comment ?? null,
+      commentQuestion: outcome.feedback.commentQuestion ?? null,
+      preferredVersion: outcome.feedback.preferredVersion ?? null,
       publicCredit: outcome.feedback.creditName !== undefined,
       creditName: outcome.feedback.creditName ?? null,
       publicQuote: outcome.feedback.creditName !== undefined && !outcome.feedback.nameOnly,
@@ -200,7 +205,13 @@ describe("track report", () => {
     });
     const report = await buildTrackReport(workspaceId, trackId);
     expect(report?.supporters).toEqual([
-      { name: "DJ Mara", quote: "Big tune, playing it Saturday.", rating: 5, willPlay: "yes" },
+      {
+        name: "DJ Mara",
+        quote: "Big tune, playing it Saturday.",
+        question: null,
+        rating: 5,
+        willPlay: "yes",
+      },
     ]);
     expect(report?.supportLog).toEqual([
       {
@@ -242,14 +253,40 @@ describe("track report", () => {
         rating: 2,
         willPlay: "no",
         comment: "Not for my sets.",
+        commentQuestion: "Where would you play it?",
         creditName: "Noor",
         nameOnly: true,
       },
     });
     const report = await buildTrackReport(workspaceId, trackId);
     expect(report?.supporters).toEqual([
-      { name: "Noor", quote: null, rating: null, willPlay: null },
+      { name: "Noor", quote: null, question: null, rating: null, willPlay: null },
     ]);
+  });
+
+  it("shows the question a quote answered, and never the preferred version", async () => {
+    const workspaceId = await createWorkspace();
+    const trackId = await createTrack(workspaceId, "Asked");
+    const contactId = await newContact(workspaceId, "Noor Example");
+    await deliver(workspaceId, await newCampaign(workspaceId, trackId), contactId, {
+      feedback: {
+        comment: "Yes",
+        commentQuestion: "Would you like to sign it?",
+        preferredVersion: "Dub Mix",
+        creditName: "Noor",
+      },
+    });
+    const report = await buildTrackReport(workspaceId, trackId);
+    expect(report?.supporters).toEqual([
+      {
+        name: "Noor",
+        quote: "Yes",
+        question: "Would you like to sign it?",
+        rating: null,
+        willPlay: null,
+      },
+    ]);
+    expect(JSON.stringify(report)).not.toContain("Dub Mix");
   });
 
   it("drops the credit of someone who opted out since", async () => {

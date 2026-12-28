@@ -18,6 +18,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { QUESTION_KINDS } from "../../domain/page-questions";
 import { campaignRecipient, message } from "./campaigns";
 import { contact, suppressionChannel } from "./contacts";
 import { timestamps, workspaceIdColumn } from "./columns";
@@ -411,6 +412,11 @@ export const feedback = pgTable(
     favoriteTrackId: uuid(),
     preferredVersion: text(),
     comment: text(),
+    /**
+     * The question above the comment box when the comment was sent, usual text
+     * included. Null without a comment, and for feedback from before 2026-12-27.
+     */
+    commentQuestion: text(),
     /** Consent to appear on the artist's public support list. */
     publicCredit: boolean().notNull().default(false),
     creditName: text(),
@@ -423,6 +429,7 @@ export const feedback = pgTable(
   },
   (table) => [
     unique("feedback_listen_link_id_key").on(table.listenLinkId),
+    unique("feedback_workspace_id_id_key").on(table.workspaceId, table.id),
     foreignKey({
       name: "feedback_listen_link_fk",
       columns: [table.workspaceId, table.listenLinkId],
@@ -435,6 +442,42 @@ export const feedback = pgTable(
     }),
     check("feedback_rating_check", sql`${table.rating} between 1 and 5`),
     check("feedback_comment_length_check", sql`char_length(${table.comment}) <= 2000`),
+  ],
+);
+
+export const questionKind = pgEnum("question_kind", QUESTION_KINDS);
+
+/**
+ * An answer to one of the artist's own questions (domain/page-questions.ts).
+ * It holds the question as the person read it and names no version, so
+ * changing or deleting questions later changes nothing here. The text is what
+ * makes it the same question: answering it again replaces the answer.
+ */
+export const feedbackAnswer = pgTable(
+  "feedback_answer",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    feedbackId: uuid().notNull(),
+    kind: questionKind().notNull(),
+    question: text().notNull(),
+    /** `yes`, `maybe` or `no`; the text of the chosen button; or what they wrote. */
+    answer: text().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("feedback_answer_question_key").on(table.feedbackId, table.kind, table.question),
+    foreignKey({
+      name: "feedback_answer_feedback_fk",
+      columns: [table.workspaceId, table.feedbackId],
+      foreignColumns: [feedback.workspaceId, feedback.id],
+    }).onDelete("cascade"),
+    check("feedback_answer_question_check", sql`char_length(${table.question}) between 1 and 80`),
+    check("feedback_answer_answer_check", sql`char_length(${table.answer}) between 1 and 300`),
+    check(
+      "feedback_answer_yes_maybe_no_check",
+      sql`${table.kind} <> 'yes_maybe_no' or ${table.answer} in ('yes', 'maybe', 'no')`,
+    ),
   ],
 );
 

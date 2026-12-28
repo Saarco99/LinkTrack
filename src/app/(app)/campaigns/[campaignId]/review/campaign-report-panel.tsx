@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { FeedbackWords } from "@/components/tracking/feedback-words";
+import { AnswerCounts, OwnAnswers } from "@/components/tracking/own-answers";
 import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { buttonVariants } from "@/components/ui/button";
 import { summarizeCampaignReport } from "@/server/domain/campaign-report";
+import { countAnswers } from "@/server/domain/page-questions";
 import { summarizeReleaseTracks, type ReportTrack } from "@/server/domain/release-report";
 import type { CampaignReportMessage } from "@/server/repositories/campaign-report";
 import type { ListeningHeatMap as HeatMapData } from "@/server/services/heat-map";
@@ -37,8 +40,16 @@ export async function CampaignReportPanel({
 }) {
   const counts = summarizeCampaignReport(messages);
   if (counts.sent === 0 && counts.bounced === 0) return null;
-  const [t, heatT] = await Promise.all([
+  const said = messages.filter(
+    ({ comment, preferredVersion, ownAnswers }) =>
+      comment || preferredVersion || ownAnswers.length > 0,
+  );
+  const answerCounts = countAnswers(
+    messages.flatMap(({ state, ownAnswers }) => (state === "sent" ? [ownAnswers] : [])),
+  );
+  const [t, tReview, heatT] = await Promise.all([
     getTranslations("campaigns.review.report"),
+    getTranslations("campaigns.review"),
     getTranslations("heatMap"),
   ]);
 
@@ -109,6 +120,43 @@ export async function CampaignReportPanel({
         <p className="text-sm text-muted-foreground">
           {t("wentToSoundCloud", { count: counts.wentToSoundCloud })}
         </p>
+      ) : null}
+      {answerCounts.length > 0 ? (
+        <section aria-labelledby="campaign-answers-heading" className="flex flex-col gap-2">
+          <div>
+            <h3 id="campaign-answers-heading" className="font-pixel text-lg">
+              {t("answers.title")}
+            </h3>
+            <p className="text-sm text-muted-foreground">{t("answers.description")}</p>
+          </div>
+          <AnswerCounts counts={answerCounts} />
+        </section>
+      ) : null}
+      {said.length > 0 ? (
+        <section aria-labelledby="campaign-words-heading" className="flex flex-col gap-2">
+          <div>
+            <h3 id="campaign-words-heading" className="font-pixel text-lg">
+              {t("words.title")}
+            </h3>
+            <p className="text-sm text-muted-foreground">{t("words.description")}</p>
+          </div>
+          <ul className="flex flex-col divide-y divide-border">
+            {said.map((message) => (
+              <li key={message.id} className="py-3">
+                <p className="font-medium wrap-anywhere">
+                  {/* A link stays open after its contact was deleted. */}
+                  {message.recipientName || tReview("erased")}
+                </p>
+                <OwnAnswers answers={message.ownAnswers} />
+                <FeedbackWords
+                  comment={message.comment}
+                  commentQuestion={message.commentQuestion}
+                  preferredVersion={message.preferredVersion}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {releaseTracks && counts.sent > 0 ? (
         <ReleaseTracksReport
