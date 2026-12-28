@@ -97,7 +97,8 @@ async function RecipientsStep({
     notice?.kind === "added" ? `${allMessages.length}:${notice.added}:${notice.skipped}` : null;
 
   return (
-    <div className="flex flex-col gap-8">
+    // Closer to the steps on a phone, where the lists start low on the screen.
+    <div className="flex flex-col gap-4 max-md:-mt-4 md:gap-8">
       {justCopied && notice === null ? (
         <Alert role="status" className="border-2 border-signal">
           <AlertDescription className="flex flex-col gap-1">
@@ -120,7 +121,7 @@ async function RecipientsStep({
         </Link>
       ) : null}
 
-      <section aria-labelledby="add-heading" className="flex flex-col gap-4">
+      <section aria-labelledby="add-heading" className="flex flex-col gap-2 md:gap-4">
         <h2 id="add-heading" className="font-pixel text-xl">
           {t("add")}
         </h2>
