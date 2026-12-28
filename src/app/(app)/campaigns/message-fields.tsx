@@ -1,10 +1,20 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState, type RefObject } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { useKeyboardOpen, usePinToKeyboard } from "@/components/message-editor/keyboard-viewport";
 import { TagEditor, type TagEditorHandle } from "@/components/message-editor/tag-editor";
+import { fieldTagClass } from "@/components/message-editor/tag-style";
 import { useFieldLabels } from "@/components/message-editor/use-field-labels";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { campaignLimits } from "@/server/domain/campaigns";
 import {
   MERGE_FIELDS,
@@ -21,7 +31,6 @@ import { useTemplateText } from "./use-template-text";
 type Part = keyof MessageValues;
 
 const MAIN_FIELDS: readonly MergeField[] = ["first_name", "track", "listen_link"];
-const MORE_FIELDS = MERGE_FIELDS.filter((field) => !MAIN_FIELDS.includes(field));
 
 /** Whether the text can be saved: no template issue, and neither part too long. */
 export function messageIsValid(values: MessageValues, options: TemplateOptions = {}): boolean {
@@ -71,6 +80,23 @@ export function MessageFields({
   const subjectRef = useRef<TagEditorHandle>(null);
   const bodyRef = useRef<TagEditorHandle>(null);
   const [target, setTarget] = useState<Part>("body");
+  const part = withSubject ? target : "body";
+  /** The caret is in one of the two texts. */
+  const [typing, setTyping] = useState(false);
+  const [picked, setPicked] = useState<{ part: Part; field: MergeField } | null>(null);
+  const pickIn = (of: Part) => (field: MergeField | null) =>
+    setPicked((current) => {
+      if (field !== null) return { part: of, field };
+      return current?.part === of ? null : current;
+    });
+  const editorOf = (of: Part) => (of === "subject" ? subjectRef : bodyRef).current;
+  const enter = (of: Part) => {
+    if (of !== target) {
+      editorOf(target)?.unpick();
+      setTarget(of);
+    }
+    setTyping(true);
+  };
 
   const options: TemplateOptions = {
     ...(soundcloudLink === undefined ? {} : { soundcloudLink }),
@@ -104,13 +130,29 @@ export function MessageFields({
           label={t("subject")}
           value={values.subject}
           onChange={(subject) => onChange({ ...values, subject })}
-          onFocus={() => setTarget("subject")}
+          onFocus={() => enter("subject")}
+          onBlur={() => setTyping(false)}
+          onPick={pickIn("subject")}
           problems={problemsOf("subject")}
           singleLine
         />
       ) : (
         <input type="hidden" name="subject" value={values.subject} />
       )}
+      <FieldBar
+        target={part}
+        typing={typing}
+        picked={picked?.part === part ? picked.field : null}
+        soundcloudLink={soundcloudLink === true}
+        isRelease={isRelease}
+        onAdd={insert}
+        onRemove={() => editorOf(part)?.removePicked()}
+        onChange={(field) => editorOf(part)?.changePicked(field)}
+        onKeep={() => {
+          editorOf(part)?.unpick();
+          editorOf(part)?.focus();
+        }}
+      />
       <TagField
         ref={bodyRef}
         name="body"
@@ -118,18 +160,14 @@ export function MessageFields({
         {...(withSubject ? { hint: t("bodyHint") } : {})}
         value={values.body}
         onChange={(body) => onChange({ ...values, body })}
-        onFocus={() => setTarget("body")}
+        onFocus={() => enter("body")}
+        onBlur={() => setTyping(false)}
+        onPick={pickIn("body")}
         problems={problemsOf("body")}
         warnings={[
           ...(noListenLink ? [t("noListenLink")] : []),
           ...(untrackedLink ? [t("untrackedLink")] : []),
         ]}
-      />
-      <AddFields
-        target={withSubject ? target : "body"}
-        soundcloudLink={soundcloudLink === true}
-        isRelease={isRelease}
-        onAdd={insert}
       />
     </>
   );
@@ -144,6 +182,8 @@ function TagField({
   value,
   onChange,
   onFocus,
+  onBlur,
+  onPick,
   problems,
   warnings = [],
   singleLine = false,
@@ -155,6 +195,8 @@ function TagField({
   value: string;
   onChange: (value: string) => void;
   onFocus: () => void;
+  onBlur: () => void;
+  onPick: (field: MergeField | null) => void;
   problems: readonly string[];
   warnings?: readonly string[];
   singleLine?: boolean;
@@ -178,6 +220,8 @@ function TagField({
         value={value}
         onChange={onChange}
         onFocus={onFocus}
+        onBlur={onBlur}
+        onPick={onPick}
         singleLine={singleLine}
         aria-labelledby={`${id}-label`}
         aria-describedby={describedBy}
@@ -209,79 +253,197 @@ function TagField({
   );
 }
 
-/** The buttons that add a field: the three main ones, and the rest behind "More". */
-function AddFields({
-  target,
-  soundcloudLink,
-  isRelease,
-  onAdd,
-}: {
+/** The page keeps its height while the row is above the phone's keyboard. */
+function FieldBar({ typing, ...props }: { typing: boolean } & Omit<FieldRowProps, "pinned">) {
+  const t = useTranslations("campaigns.message");
+  const labels = useFieldLabels();
+  const pinned = useKeyboardOpen() && typing;
+  return (
+    <div
+      role="group"
+      aria-label={t("addTo", { part: props.target })}
+      className="flex min-w-0 flex-col gap-2"
+    >
+      <p aria-hidden className="font-pixel text-sm text-muted-foreground">
+        {t("addTo", { part: props.target })}
+      </p>
+      <p aria-live="polite" className="sr-only">
+        {props.picked === null ? null : t("tag.picked", { field: labels[props.picked] })}
+      </p>
+      <div className={pinned ? "invisible" : undefined}>
+        <FieldRow {...props} picked={pinned ? null : props.picked} pinned={false} />
+      </div>
+      {pinned ? (
+        <AboveKeyboard>
+          <FieldRow {...props} pinned />
+        </AboveKeyboard>
+      ) : null}
+    </div>
+  );
+}
+
+function AboveKeyboard({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  usePinToKeyboard(ref);
+  return (
+    <div
+      ref={ref}
+      data-above-keyboard
+      className="fixed inset-x-0 top-0 z-30 border-t border-border bg-background px-2 py-2"
+    >
+      {children}
+    </div>
+  );
+}
+
+interface FieldRowProps {
   target: Part;
+  /** The tag that was pressed in the text: it can go or become another one. */
+  picked: MergeField | null;
   soundcloudLink: boolean;
   isRelease: boolean;
   onAdd: (field: MergeField) => void;
-}) {
+  onRemove: () => void;
+  onChange: (field: MergeField) => void;
+  onKeep: () => void;
+  pinned: boolean;
+}
+
+/**
+ * The buttons that add a tag: the three main ones, and the rest behind "More".
+ * While a tag is picked they make way for what can be done with it.
+ */
+function FieldRow({
+  target,
+  picked,
+  soundcloudLink,
+  isRelease,
+  onAdd,
+  onRemove,
+  onChange,
+  onKeep,
+  pinned,
+}: FieldRowProps) {
   const t = useTranslations("campaigns.message");
   const tFields = useTranslations("campaigns.fields");
   const labels = useFieldLabels();
   const listId = useId();
   const [open, setOpen] = useState(false);
-  const more = MORE_FIELDS.filter(
+  // Another tag, or none: the list belonged to the one before.
+  const [seenPicked, setSeenPicked] = useState(picked);
+  if (picked !== seenPicked) {
+    setSeenPicked(picked);
+    setOpen(false);
+  }
+  const offered = MERGE_FIELDS.filter(
     (field) =>
       (field !== "soundcloud_link" || soundcloudLink) && !(isRelease && isTrackOnlyField(field)),
   );
+  const listed =
+    picked === null
+      ? offered.filter((field) => !MAIN_FIELDS.includes(field))
+      : offered.filter(
+          (field) => field !== picked && !(target === "subject" && isBodyOnlyField(field)),
+        );
 
+  const row = cn(
+    "col-start-1 row-start-1 flex min-w-0 items-center gap-2",
+    pinned ? "overflow-x-auto" : "flex-wrap",
+  );
   const addButton = (field: MergeField) => (
-    <Button
-      type="button"
-      variant="outline"
+    <RowButton
       aria-label={t("addNamed", { field: labels[field] })}
-      // Keeps the caret, and a phone's keyboard, where they are.
-      onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
         setOpen(false);
         onAdd(field);
       }}
     >
       <span aria-hidden>+</span> {labels[field]}
-    </Button>
+    </RowButton>
+  );
+  const changeButton = (field: MergeField) => (
+    <RowButton
+      aria-label={t("tag.changeTo", { field: labels[field] })}
+      onClick={() => {
+        setOpen(false);
+        onChange(field);
+      }}
+    >
+      {labels[field]}
+    </RowButton>
+  );
+  const listButton = (label: string) => (
+    <RowButton
+      className="text-muted-foreground"
+      aria-expanded={open}
+      aria-controls={listId}
+      onClick={() => setOpen(!open)}
+    >
+      {label}
+    </RowButton>
   );
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-2 font-pixel text-sm text-muted-foreground">
-        {t("addTo", { part: target })}
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {MAIN_FIELDS.map((field) => (
-          <span key={field} className="contents">
-            {addButton(field)}
-          </span>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          className="text-muted-foreground"
-          aria-expanded={open}
-          aria-controls={listId}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setOpen(!open)}
-        >
-          {t("more")}
-        </Button>
+    <div className={cn("flex min-w-0 gap-3", pinned ? "flex-col-reverse" : "flex-col")}>
+      <div className="grid min-w-0">
+        {pinned && picked !== null ? null : (
+          // Keeps its room while a tag is picked, so the text below stays where it is.
+          <div className={cn(row, picked === null ? undefined : "invisible")}>
+            {MAIN_FIELDS.map((field) => (
+              <span key={field} className="contents">
+                {addButton(field)}
+              </span>
+            ))}
+            {listButton(t("more"))}
+          </div>
+        )}
+        {picked === null ? null : (
+          <div className={row}>
+            <span className={cn(fieldTagClass(picked), "text-sm")}>{labels[picked]}</span>
+            <RowButton
+              onClick={onRemove}
+              aria-label={t("tag.removeNamed", { field: labels[picked] })}
+            >
+              {t("tag.remove")}
+            </RowButton>
+            {listButton(t("tag.change"))}
+            <RowButton
+              className="text-muted-foreground"
+              onClick={onKeep}
+              aria-label={t("tag.keepNamed", { field: labels[picked] })}
+            >
+              {t("tag.keep")}
+            </RowButton>
+          </div>
+        )}
       </div>
       <ul
         id={listId}
         hidden={!open}
-        className="grid grid-cols-2 gap-x-4 gap-y-3 border-s-2 border-signal ps-3"
+        className={cn(
+          "grid grid-cols-2 gap-x-4 gap-y-3 border-s-2 border-signal ps-3",
+          pinned && "max-h-[min(10rem,var(--room))] overflow-y-auto",
+        )}
       >
-        {more.map((field) => (
+        {listed.map((field) => (
           <li key={field} className="flex min-w-0 flex-col items-start gap-1">
-            {addButton(field)}
+            {picked === null ? addButton(field) : changeButton(field)}
             <span className="text-xs text-muted-foreground">{tFields(field)}</span>
           </li>
         ))}
       </ul>
-    </fieldset>
+    </div>
+  );
+}
+
+function RowButton(props: Omit<ComponentProps<typeof Button>, "type" | "variant">) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      // Keeps the caret, and a phone's keyboard, where they are.
+      onMouseDown={(event) => event.preventDefault()}
+      {...props}
+    />
   );
 }

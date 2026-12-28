@@ -9,3 +9,12 @@ export function subjectHref(subject: { trackId: string | null; releaseId: string
     ? `/tracks/${subject.trackId}`
     : `/tracks/releases/${subject.releaseId}`;
 }
+
+/** An email account in a list to pick from. */
+export function accountOption(account: { id: string; label: string; fromEmail: string }) {
+  return {
+    value: account.id,
+    label: `${account.label} <${account.fromEmail}>`,
+    email: account.fromEmail,
+  };
+}

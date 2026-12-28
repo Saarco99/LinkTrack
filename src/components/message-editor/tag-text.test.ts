@@ -10,9 +10,11 @@ import {
 import { registerPlainText } from "@lexical/plain-text";
 import { describe, expect, it } from "vitest";
 import {
+  $changeField,
   $insertField,
   $isFieldNode,
   $readTemplate,
+  $removeField,
   $writeTemplate,
   FieldNode,
   registerFieldTags,
@@ -159,6 +161,46 @@ describe("the insert buttons", () => {
     const bracket = editorWith("Night Drive (");
     bracket.update(() => $insertField("track_version"));
     expect(bracket.read()).toBe("Night Drive ({{track_version}}");
+  });
+});
+
+describe("a picked tag", () => {
+  /** What the text is after something is done to its only `{{track}}` tag. */
+  const after = (text: string, $change: (key: string) => void) => {
+    const { update, read, type } = editorWith(text);
+    update(() => {
+      const tag = $getRoot()
+        .getChildren()
+        .flatMap((block) => ($isElementNode(block) ? block.getChildren() : []))
+        .find((node) => $isFieldNode(node) && node.getField() === "track");
+      if (!tag) throw new Error("no tag");
+      $change(tag.getKey());
+    });
+    const changed = read();
+    type("|");
+    return { changed, caret: read() };
+  };
+
+  it.each([
+    ["Hear {{track}} now", "Hear now", "Hear| now"],
+    ["Hear {{track}}, please", "Hear, please", "Hear|, please"],
+    ["Hear {{track}}", "Hear", "Hear|"],
+    ["Hear {{track}}\nBye", "Hear\nBye", "Hear|\nBye"],
+    ["{{track}} is out", "is out", "|is out"],
+    ["Hi\n{{track}} is out", "Hi\nis out", "Hi\n|is out"],
+    ["({{track}})", "()", "(|)"],
+    ["{{track}}", "", "|"],
+    ["{{first_name}} {{track}}", "{{first_name}}", "{{first_name}}|"],
+    ["{{first_name}}{{track}}{{artist}}", "{{first_name}}{{artist}}", "{{first_name}}|{{artist}}"],
+  ])("goes from %j without a space too many", (text, changed, caret) => {
+    expect(after(text, $removeField)).toEqual({ changed, caret });
+  });
+
+  it("becomes another field in the same place", () => {
+    expect(after("Hear {{track}} now", (key) => $changeField(key, "genre"))).toEqual({
+      changed: "Hear {{genre}} now",
+      caret: "Hear {{genre}}| now",
+    });
   });
 });
 

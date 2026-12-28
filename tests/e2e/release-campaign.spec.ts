@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openSettings } from "./support/campaign-settings";
 import { pulseWav } from "./support/audio";
 import { query } from "./support/campaign-message";
 import { approveAll, openMessage } from "./support/campaign-review";
@@ -122,6 +123,7 @@ test("a release campaign, from making the release to its results", async ({
   await test.step("start a campaign that sends the album", async () => {
     await page.getByRole("link", { name: "Start a campaign" }).click();
     await page.getByLabel("Campaign name").fill("Album promo");
+    await openSettings(page);
     await page.getByLabel("Allow downloads").check();
     await page.getByRole("button", { name: "Next: pick people" }).click();
     await expect(page.getByText("Release:")).toBeVisible();
