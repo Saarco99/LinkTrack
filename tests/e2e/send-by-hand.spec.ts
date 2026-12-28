@@ -749,7 +749,6 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
   await page.getByLabel("Track", { exact: true }).selectOption({ label: trackTitle });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await page.getByLabel("Search").fill(`Hand ${suffix}`);
-  await page.getByRole("button", { name: "Apply" }).click();
   for (const name of names) await page.getByLabel(name, { exact: true }).check();
   await page.getByRole("button", { name: "Add 3 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
