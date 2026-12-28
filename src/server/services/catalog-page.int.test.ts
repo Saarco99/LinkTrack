@@ -18,7 +18,11 @@ import {
   trackAudio,
 } from "@/server/db/schema";
 import type { CatalogDownload } from "@/server/domain/catalog";
-import { getCatalogTimeline, listCatalogPersonTracks } from "@/server/repositories/catalog-results";
+import {
+  getCatalogTimeline,
+  listCatalogPersonTracks,
+  getCatalogSummary,
+} from "@/server/repositories/catalog-results";
 import { ensureDownloadMark, findMarkMatches } from "@/server/repositories/download-marks";
 import { catalogLinkForDelivery, saveCatalogSettings } from "./catalog";
 import {
@@ -376,6 +380,16 @@ describe("the artist's catalog results", () => {
     expect(timeline.at(-1)?.kind).toBe("opened");
     expect(timeline[0]).toMatchObject({ kind: "answered", willPlay: "yes" });
     expect(await getCatalogTimeline(fixture.workspaceId, crypto.randomUUID())).toEqual([]);
+    expect(await getCatalogSummary(fixture.workspaceId)).toEqual({
+      opened: 1,
+      listened: 1,
+      downloads: 0,
+    });
+    expect(await getCatalogSummary(crypto.randomUUID())).toEqual({
+      opened: 0,
+      listened: 0,
+      downloads: 0,
+    });
   });
 });
 

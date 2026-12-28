@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { NeedsPlanBox } from "@/components/needs-plan-box";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
+import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { shownLogoOf } from "@/server/domain/listening-look";
 import { lowestPlanWith } from "@/server/domain/plans";
@@ -15,6 +16,7 @@ import {
   getCatalog,
   listCatalogCandidates,
 } from "@/server/repositories/catalog";
+import { getCatalogSummary, type CatalogSummary } from "@/server/repositories/catalog-results";
 import { listContactTags } from "@/server/repositories/contacts";
 import { shownLook } from "@/server/services/listening-look";
 import { isPersonalCopy } from "@/server/services/licence";
@@ -53,7 +55,7 @@ export default async function CatalogPage() {
 async function CatalogContent() {
   const { membership } = await requireMember();
   const { workspaceId } = membership;
-  const [stored, library, lists, included, names, profile, pictureId, look, pageWords] =
+  const [stored, library, lists, included, names, profile, pictureId, look, pageWords, summary] =
     await Promise.all([
       getCatalog(workspaceId),
       listCatalogCandidates(workspaceId),
@@ -64,6 +66,7 @@ async function CatalogContent() {
       getArtistPictureId(workspaceId),
       shownLook(workspaceId),
       shownWords(workspaceId),
+      getCatalogSummary(workspaceId),
     ]);
   const [audienceCount, t, copyNote] = await Promise.all([
     countCatalogAudience(workspaceId, stored),
@@ -84,6 +87,8 @@ async function CatalogContent() {
           {t(stored.tracks.length > 0 ? "keptWithoutPlan" : "tryItOut", { plan: planName })}
         </NeedsPlanBox>
       )}
+      {/* Without the plan there is nothing to count, but what came in before stays. */}
+      {included || summary.opened > 0 ? <Summary {...summary} /> : null}
       <CatalogEditor
         action={saveCatalogAction}
         initial={stored}
@@ -99,5 +104,39 @@ async function CatalogContent() {
         pageWords={pageWords}
       />
     </>
+  );
+}
+
+/** The numbers so far, and the way to who did what. */
+async function Summary({ opened, listened, downloads }: CatalogSummary) {
+  const t = await getTranslations("catalog.results.summary");
+  return (
+    <section
+      aria-labelledby="catalog-summary-heading"
+      className="flex max-w-3xl flex-wrap items-center justify-between gap-3 pixel-box border bg-card p-4"
+    >
+      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+        <h2 id="catalog-summary-heading" className="font-pixel text-lg">
+          {t("title")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {opened === 0
+            ? t("nobody")
+            : [
+                t("opened", { count: opened }),
+                t("listened", { count: listened }),
+                t("downloads", { count: downloads }),
+              ].join(" · ")}
+        </p>
+      </div>
+      {opened > 0 ? (
+        <Link
+          href="/tracks/catalog/results"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          {t("link")}
+        </Link>
+      ) : null}
+    </section>
   );
 }

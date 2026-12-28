@@ -131,12 +131,61 @@ test("Sent shows campaign results, filters, failure actions and contact activity
   await page.screenshot({ path: test.info().outputPath("sent-phone.png") });
 });
 
+test("a download and a comment show next to the label", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(
+      `update listen_link set max_depth_percent = 7, completed_at = null where workspace_id = $1`,
+      [workspaceId],
+    );
+  } finally {
+    await pool.end();
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/sent");
+  const badges = (name: string) =>
+    page.getByRole("article").filter({ hasText: name }).locator("header [data-slot=badge]");
+  await expect(badges("Mara Example")).toHaveText(["Replied", "Downloaded", "Commented"]);
+  await expect(badges("Ines Example")).toHaveText(["Sent"]);
+  const mara = page.getByRole("article").filter({ hasText: "Mara Example" });
+  await expect(mara.getByText("7%", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await mara.scrollIntoViewIfNeeded();
+  await mara.screenshot({ path: test.info().outputPath("sent-tags-320.png") });
+
+  // The comment leads to all of it on the campaign's page, also from a follow-up.
+  const followUp = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await followUp.query(
+      `insert into message (workspace_id, campaign_recipient_id, kind, subject, body, state, sent_at)
+       select m.workspace_id, r.id, 'follow_up', m.subject, m.body, 'sent', now()
+       from message m join campaign_recipient r on r.id = m.campaign_recipient_id
+       join contact c on c.id = r.contact_id
+       where m.workspace_id = $1 and c.name = 'Mara Example'`,
+      [workspaceId],
+    );
+  } finally {
+    await followUp.end();
+  }
+  await page.goto("/sent?result=played");
+  await expect(mara).toHaveCount(1);
+  await mara.getByRole("link", { name: "The second drop is perfect." }).click();
+  await expect(page).toHaveURL(/\/review#words-/);
+  const said = page.getByRole("listitem").filter({ hasText: "The second drop is perfect." });
+  await expect(said).toContainText("Mara Example");
+  await expect(said).toBeInViewport();
+});
+
 test("a sent message says what the person did with it", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await seedSentDashboard(workspaceId);
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const label = (name: string) =>
-    page.getByRole("article").filter({ hasText: name }).locator("header [data-slot=badge]");
+    page.getByRole("article").filter({ hasText: name }).locator("header [data-slot=badge]").first();
   try {
     await page.goto("/sent");
     await expect(label("Mara Example")).toHaveText("Replied");
