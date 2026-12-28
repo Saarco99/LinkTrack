@@ -36,7 +36,7 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import type { MergeField } from "@/server/domain/merge-fields";
-import { caretInSight } from "./keyboard-viewport";
+import { caretInSight, followCaret } from "./keyboard-viewport";
 import {
   $changeField,
   $insertField,
@@ -318,6 +318,7 @@ export function TagEditor({
           if (tag) editorState.read(() => pick(tag.getKey(), tag.getField()));
         }
         if (text === last()) return;
+        if (document.activeElement === root) followCaret();
         ownValues.current.push(text);
         onChangeRef.current(text);
       }),

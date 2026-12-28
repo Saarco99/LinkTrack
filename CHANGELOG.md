@@ -50,7 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **The page no longer jumps while you delete text in a message on a phone.** The page kept room at the bottom for buttons that the keyboard covers, so deleting text near the keyboard moved it.
+- **The page no longer jumps while you delete text in a message on a phone.** The page kept room at the bottom for buttons that the keyboard covers, so deleting text near the keyboard moved it. The line you type also stays above the tag buttons, a line that wraps too.
 - **Instagram opens in its app on an iPhone.** In Send by hand, Copy & open stayed on Instagram's sign-in page in Safari. An iPhone opens an app only when you tap a link yourself, so there you now press Copy message and then Open Instagram chat, in the same place. The same goes for SoundCloud and WhatsApp. Android phones and computers keep the one press.
 - **A track without audio cannot be approved any more.** It could be sent, and people read "The audio is not available right now". Now the message and Review say what is missing, with a button to add it, and nothing can be approved until the track, or every track of a release, has audio. Home ticks the first step only then. A track with an uploaded file no longer shows "no streaming link yet".
 - **Release day asks before it puts a track out.** The date was filled in with today, so saving only a store link could turn every private page into Out now. The date now starts empty. With today or an earlier date the button says "Put it out now", and LinkTrack asks first and tells you how many messages still wait to be sent.

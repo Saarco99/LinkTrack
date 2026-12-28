@@ -344,6 +344,15 @@ test("with a phone's keyboard open the tags stay in sight, and deleting keeps th
   await expect
     .poll(async () => (await caretBottom()) - ((await barAbove.boundingBox())?.y ?? 0))
     .toBeLessThan(0);
+  // A line that wraps, or text that something above it pushes down, comes back into sight.
+  const aboveBar = async () => (await caretBottom()) - ((await barAbove.boundingBox())?.y ?? 0);
+  await phonePage.keyboard.type(" goes on for so long that it needs another line of its own");
+  await expect.poll(aboveBar).toBeLessThan(0);
+  await body.evaluate((field) => {
+    field.style.marginTop = "60px";
+  });
+  await phonePage.keyboard.type(" here");
+  await expect.poll(aboveBar).toBeLessThan(0);
   await phonePage.screenshot({ path: test.info().outputPath("preset-keyboard-open.png") });
   await phone.close();
 });
