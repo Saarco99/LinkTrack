@@ -279,7 +279,8 @@ describe("campaigns", () => {
         userId,
       ),
     ).toEqual({ added: CANDIDATE_LIMIT + 5, skipped: 0 });
-  });
+    // Four writes for each of 505 people, one after another.
+  }, 30_000);
 
   it("remembers the settings of the artist's own last campaign, per workspace", async () => {
     const { workspaceId, userId, trackId, accountId, campaignId } = await setup();
