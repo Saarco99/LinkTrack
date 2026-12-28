@@ -127,22 +127,22 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
 
   // Recipients: one contact on two channels; a warning that never blocks.
   await page.getByLabel("Search").fill(suffix);
-  await page.getByRole("button", { name: "Apply" }).click();
-  await expect(
-    page.getByText("Already got this track by Email on Dec 3, 2026. You can still add them."),
-  ).toBeVisible();
+  await expect(page.getByText("Already got this track on Dec 3, 2026")).toBeVisible();
   await page.getByLabel(theo, { exact: true }).check();
   await page.getByLabel(mara, { exact: true }).check();
-  await expect(page.getByLabel(`Email for ${mara}`)).toBeChecked();
-  // The picker says which way LinkTrack sends and which one the artist does.
-  const maraRow = page.getByRole("listitem").filter({ hasText: mara });
-  await expect(
-    maraRow.getByRole("group", { name: "Sent for you:" }).getByRole("checkbox"),
-  ).toHaveCount(1);
-  await maraRow
-    .getByRole("group", { name: "You send by hand:" })
-    .getByLabel(`SoundCloud for ${mara}`)
-    .check();
+  await expect(page.getByLabel(mara, { exact: true })).toHaveAccessibleDescription("Email");
+  // The other ways say who sends: LinkTrack, or the artist.
+  await page.getByRole("button", { name: `Change how ${mara} gets it` }).click();
+  const ways = page.getByRole("group", { name: `How ${mara} gets it` });
+  await expect(ways.getByLabel(`Email for ${mara}`)).toBeChecked();
+  await expect(ways.getByLabel(`Email for ${mara}`)).toHaveAccessibleDescription(
+    /^LinkTrack sends it for you/,
+  );
+  await expect(ways.getByLabel(`SoundCloud for ${mara}`)).toHaveAccessibleDescription(
+    /^You send it by hand/,
+  );
+  await ways.getByLabel(`SoundCloud for ${mara}`).check();
+  await expect(page.getByText("Email · SoundCloud, by hand")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("picker-groups.png") });
   await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();
@@ -284,10 +284,11 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   // A contact with only an Instagram handle is offered on Instagram.
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByLabel("Search").fill(`Kai Sample ${suffix}`);
-  await page.getByRole("button", { name: "Apply" }).click();
   await page.getByLabel(kai, { exact: true }).check();
-  await expect(page.getByLabel(`Instagram for ${kai}`)).toBeChecked();
-  await expect(page.getByLabel(`Email for ${kai}`)).toHaveCount(0);
+  await expect(page.getByLabel(kai, { exact: true })).toHaveAccessibleDescription(
+    "Instagram, by hand",
+  );
+  await expect(page.getByRole("button", { name: `Change how ${kai} gets it` })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -421,9 +422,10 @@ test("an artist sends a track by hand on WhatsApp, and the chat link never carri
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await page.getByLabel("Search").fill(lena);
-  await page.getByRole("button", { name: "Apply" }).click();
   await page.getByLabel(lena, { exact: true }).check();
-  await expect(page.getByLabel(`WhatsApp for ${lena}`)).toBeChecked();
+  await expect(page.getByLabel(lena, { exact: true })).toHaveAccessibleDescription(
+    "WhatsApp, by hand",
+  );
   await page.getByRole("button", { name: "Add 1 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "1 message added." })).toBeVisible();
   await page.getByRole("button", { name: "Next: write the message" }).click();
@@ -508,6 +510,7 @@ test("an artist without a connected email makes a campaign and sends it by hand"
   await expect(page.getByLabel(lena, { exact: true })).toBeDisabled();
   await expect(page.getByText("Connect your email to send to them")).toBeVisible();
   await page.getByLabel(kai, { exact: true }).check();
+  await page.getByRole("button", { name: `Change how ${kai} gets it` }).click();
   await expect(page.getByLabel(`Instagram for ${kai}`)).toBeChecked();
   await expect(page.getByLabel(`Email (not connected yet) for ${kai}`)).toBeDisabled();
   await page.setViewportSize({ width: 360, height: 800 });
@@ -587,12 +590,12 @@ test("an artist sends to several people with one press between two chats", async
       .selectOption({ label: `Studio ${suffix} <nova@example.com>` });
     await page.getByRole("button", { name: "Next: pick people" }).click();
     await page.getByLabel("Search").fill(suffix);
-    await page.getByRole("button", { name: "Apply" }).click();
     for (const name of names) await page.getByLabel(name, { exact: true }).check();
     const mara = `Mara Sample ${suffix}`;
     await page.getByLabel(mara, { exact: true }).check();
-    await page.getByLabel(`Email for ${mara}`).uncheck();
+    await page.getByRole("button", { name: `Change how ${mara} gets it` }).click();
     await page.getByLabel(`SoundCloud for ${mara}`).check();
+    await page.getByLabel(`Email for ${mara}`).uncheck();
     await page.getByRole("button", { name: "Add 6 and pick more" }).click();
     await expect(page.getByRole("status").filter({ hasText: "6 messages added." })).toBeVisible();
     await page.getByRole("button", { name: "Next: write the message" }).click();
@@ -751,7 +754,6 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
   await page.getByLabel("Track", { exact: true }).selectOption({ label: trackTitle });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await page.getByLabel("Search").fill(`Hand ${suffix}`);
-  await page.getByRole("button", { name: "Apply" }).click();
   for (const name of names) await page.getByLabel(name, { exact: true }).check();
   await page.getByRole("button", { name: "Add 3 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "3 messages added." })).toBeVisible();

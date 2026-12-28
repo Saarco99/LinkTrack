@@ -37,6 +37,26 @@ export async function getContactList(
   return list ?? null;
 }
 
+/**
+ * The lists with how many people a campaign could have from each: sample
+ * people are made up, so they do not count.
+ */
+export async function countPeopleByList(
+  workspaceId: string,
+): Promise<{ name: string; people: number }[]> {
+  const name = sql<string>`unnest(${contact.tags})`.as("list_name");
+  const tagged = db()
+    .select({ name })
+    .from(contact)
+    .where(and(active(workspaceId), eq(contact.isSample, false)))
+    .as("tagged");
+  return db()
+    .select({ name: tagged.name, people: count() })
+    .from(tagged)
+    .groupBy(tagged.name)
+    .orderBy(asc(tagged.name));
+}
+
 async function summaries(workspaceId: string, only?: string): Promise<ContactListSummary[]> {
   const scope = only
     ? and(active(workspaceId), arrayContains(contact.tags, [only]))

@@ -38,6 +38,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { BounceReason } from "@/server/domain/bounces";
+import type { PickablePerson } from "@/server/domain/campaign-recipients";
 import { mayBeAutomaticDraft, type StartSettings } from "@/server/domain/campaign-start";
 import { subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
@@ -47,7 +48,6 @@ import {
   defaultChannel,
   receivedSubjectWarning,
   recipientBlock,
-  type ChannelStatus,
   type ReceivedDelivery,
   type ReceivedWarning,
   type RecipientChannel,
@@ -55,7 +55,6 @@ import {
   type CampaignTemplate,
   type MessageText,
   type RecipientAccess,
-  type RecipientBlock,
 } from "@/server/domain/campaigns";
 import {
   renderForStorage,
@@ -210,23 +209,10 @@ export interface CampaignRecipientView {
   access: { allowDownload: boolean; playLimit: number | null; plays: number } | null;
 }
 
-export interface RecipientCandidate {
-  contactId: string;
-  name: string;
-  alias: string | null;
-  email: string | null;
+/** One contact on the people step: what decides who can be picked, and where they can be reached. */
+export interface RecipientCandidate extends PickablePerson {
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
-  instagramHandle: string | null;
-  whatsappNumber: string | null;
-  tags: string[];
-  /** Which channels can still be ticked for this contact. */
-  channels: Record<RecipientChannel, ChannelStatus>;
-  /** Ticked when the artist picks the contact; null when no channel is left. */
-  defaultChannel: RecipientChannel | null;
-  block: RecipientBlock | null;
-  /** They already got this track or release: a warning, never a block. */
-  receivedTrack: ReceivedWarning | null;
 }
 
 /** States in which a message has left, or will leave, without further approval. */
@@ -805,6 +791,7 @@ async function selectCandidates(
     releaseThanks: boolean;
   },
   where: (SQL | undefined)[],
+  limit: number,
 ): Promise<RecipientCandidate[]> {
   const rows = await executor
     .select({
@@ -818,6 +805,7 @@ async function selectCandidates(
       whatsappNumber: contact.whatsappNumber,
       preferredChannel: contact.preferredChannel,
       tags: contact.tags,
+      genres: contact.genres,
       doNotContact: contact.doNotContact,
       emailBounced: sql<boolean>`${contact.emailBouncedAt} is not null`,
     })
@@ -832,7 +820,7 @@ async function selectCandidates(
       ),
     )
     .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
-    .limit(CANDIDATE_LIMIT);
+    .limit(limit);
   const ids = rows.map((row) => row.contactId);
   // One after the other: the executor may be a transaction, which runs one query at a time.
   const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });
@@ -866,6 +854,7 @@ export async function listRecipientCandidates(
   workspaceId: string,
   campaignId: string,
   filter: { query?: string; tag?: string; genre?: string },
+  limit = CANDIDATE_LIMIT,
 ): Promise<RecipientCandidate[]> {
   const database = db();
   const [campaignRow] = await database
@@ -906,6 +895,7 @@ export async function listRecipientCandidates(
       releaseThanks: campaignRow.releaseThanks,
     },
     where,
+    limit,
   );
 }
 
@@ -995,6 +985,7 @@ export async function addRecipientChannels(
         .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
     }
 
+    const contactIds = [...new Set(unique.map((pick) => pick.contactId))];
     const candidates = new Map(
       (
         await selectCandidates(
@@ -1006,7 +997,9 @@ export async function addRecipientChannels(
             noEmailAccount: accountId === null,
             releaseThanks: campaignRow.releaseThanks,
           },
-          [inArray(contact.id, [...new Set(unique.map((pick) => pick.contactId))])],
+          [inArray(contact.id, contactIds)],
+          // Everyone who was picked, also when that is more than one page of people holds.
+          contactIds.length,
         )
       ).map((candidate) => [candidate.contactId, candidate]),
     );

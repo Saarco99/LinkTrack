@@ -56,7 +56,6 @@ export const CLIENT_MESSAGES = {
     "campaigns.notice",
     "campaigns.presets.form",
     "campaigns.problems",
-    "campaigns.received",
     "campaigns.recipients",
     "campaigns.review",
     "campaigns.runAgain",

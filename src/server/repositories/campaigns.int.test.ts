@@ -12,6 +12,7 @@ import { db } from "@/server/db/client";
 import {
   campaign,
   campaignRecipient,
+  contact,
   listenLink,
   listenSession,
   message,
@@ -22,9 +23,11 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { previewMessage, previewStoredBody } from "@/server/domain/message-preview";
+import { matchesFilters, MAX_PICKS, NO_FILTERS } from "@/server/domain/campaign-recipients";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
+  CANDIDATE_LIMIT,
   addRecipientChannels,
   addRecipients,
   approveMessages,
@@ -197,6 +200,87 @@ describe("campaigns", () => {
       { to: "lena@example.com", accountId },
     ]);
   });
+
+  it("finds the same people as the search on the page itself", async () => {
+    const { workspaceId, campaignId } = await setup();
+    await contactIn(workspaceId, {
+      name: "Sam 100% Example",
+      alias: "DJ Harbour",
+      email: "sam_one@example.com",
+      instagramHandle: "sam.example",
+      tags: ["djs"],
+      genres: ["techno"],
+    });
+    await contactIn(workspaceId, {
+      name: "Lena Example",
+      whatsappNumber: "+447700900123",
+      tags: ["djs", "labels"],
+    });
+    await contactIn(workspaceId, { name: "Theo Example", email: "theo@example.com" });
+    const everyone = await listRecipientCandidates(workspaceId, campaignId, {});
+    expect(everyone).toHaveLength(3);
+    for (const filters of [
+      { q: "EXAMPLE" },
+      { q: "harbour" },
+      { q: "%" },
+      { q: "sam_" },
+      { q: "sam.ex" },
+      { q: "07700 900" },
+      { q: "nobody" },
+      { tag: "djs" },
+      { tag: "djs", genre: "techno" },
+      { q: "lena", tag: "labels" },
+    ]) {
+      const all = { ...NO_FILTERS, ...filters };
+      const server = await listRecipientCandidates(workspaceId, campaignId, {
+        query: all.q,
+        tag: all.tag,
+        genre: all.genre,
+      });
+      expect(
+        everyone.filter((person) => matchesFilters(person, all)).map((person) => person.name),
+        JSON.stringify(filters),
+      ).toEqual(server.map((person) => person.name));
+    }
+  });
+
+  it("lists nobody for the campaign of another workspace", async () => {
+    const { campaignId } = await setup();
+    const other = await setup();
+    await contactIn(other.workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    expect(await listRecipientCandidates(other.workspaceId, campaignId, {})).toEqual([]);
+  });
+
+  it("adds everyone who was picked, also more people than the page lists at once", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const people = await db()
+      .insert(contact)
+      .values(
+        Array.from({ length: CANDIDATE_LIMIT + 5 }, (_, index) => ({
+          workspaceId,
+          name: `Person ${index}`,
+          email: `p${index}@example.com`,
+          emailNormalized: `p${index}@example.com`,
+        })),
+      )
+      .returning({ id: contact.id });
+    expect(await listRecipientCandidates(workspaceId, campaignId, {})).toHaveLength(
+      CANDIDATE_LIMIT,
+    );
+    // A whole list is asked for with as many as can be added at once.
+    expect(await listRecipientCandidates(workspaceId, campaignId, {}, MAX_PICKS)).toHaveLength(
+      CANDIDATE_LIMIT + 5,
+    );
+    expect(
+      await addRecipientChannels(
+        workspaceId,
+        campaignId,
+        people.map(({ id }) => ({ contactId: id, channel: "email" as const })),
+        userId,
+      ),
+    ).toEqual({ added: CANDIDATE_LIMIT + 5, skipped: 0 });
+    // Four writes for each of 505 people, one after another.
+  }, 30_000);
 
   it("remembers the settings of the artist's own last campaign, per workspace", async () => {
     const { workspaceId, userId, trackId, accountId, campaignId } = await setup();

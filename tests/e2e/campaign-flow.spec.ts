@@ -88,15 +88,14 @@ test("the steps lead on, and the main button stays in one place", async ({ page 
   expect(await buttonPlace(page, /^Next: write the message$/)).toEqual(place);
 
   // Picks from one list stay while another list is open.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByLabel("List", { exact: true }).selectOption("djs");
-  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByLabel("Theo Example", { exact: true })).toHaveCount(0);
   await page.getByLabel("Mara Example", { exact: true }).check();
   await page.getByLabel("List", { exact: true }).selectOption("labels");
-  await page.getByRole("button", { name: "Apply" }).click();
   await page.getByLabel("Theo Example", { exact: true }).check();
-  await expect(page.getByText("1 person you picked is not on this list.")).toBeVisible();
-  await expect(page.getByText("2 people picked.")).toBeVisible();
+  await expect(page.getByLabel("Mara Example", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "2 picked" })).toBeVisible();
   expect(await buttonPlace(page, /^Next: write the message$/)).toEqual(place);
   await shot(page, "02-people-picked");
   await page.setViewportSize(SMALL_PHONE);
