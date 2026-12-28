@@ -409,6 +409,40 @@ describe("how much of a catalog track was heard", () => {
     // More than was listened to: not taken.
     await page.send({ listenedMs: 31_000, heard: [[0, 200_000, 1]], track }, 45);
     expect(await heard()).toEqual([10]);
+    // The listened time stops at 330 seconds, and the share goes on.
+    await page.send({ listenedMs: 330_000, heard: [[0, 165_000, 2]], track }, 345);
+    expect(await heard()).toEqual([55]);
+    await page.send(
+      {
+        listenedMs: 385_000,
+        heard: [
+          [0, 165_000, 2],
+          [165_000, 220_000, 1],
+        ],
+        track,
+      },
+      400,
+    );
+    expect(await heard()).toEqual([73]);
+  });
+
+  it("is a share of the file that played, not of the length the artist typed", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    await page.send(
+      {
+        events: ["play_start"],
+        listenedMs: 60_000,
+        heard: [[0, 60_000, 1]],
+        heardLengthMs: 600_000,
+        track: fixture.tracks[0],
+      },
+      70,
+    );
+    expect(
+      (await listCatalogPersonTracks(fixture.workspaceId)).map((row) => row.maxDepthPercent),
+    ).toEqual([10]);
   });
 });
 

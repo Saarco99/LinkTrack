@@ -80,7 +80,9 @@ async function Results() {
                   t("plays", { count: total.plays }),
                   total.averageDepthPercent === null
                     ? null
-                    : t("depth", { percent: total.averageDepthPercent }),
+                    : total.averageDepthPercent === 0
+                      ? t("heardUnderQuarter")
+                      : t("depth", { percent: total.averageDepthPercent }),
                   t("downloads", { count: total.downloads }),
                 ]
                   .filter((part) => part !== null)

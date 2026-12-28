@@ -371,10 +371,11 @@ export async function recordBeacon(
         });
     }
 
-    if (added.size > 0 || plan.listenedDeltaMs > 0) {
+    // New parts can still be heard once the listened time has reached its limit.
+    if (added.size > 0 || plan.listenedDeltaMs > 0 || heard) {
       const trackDepth = Math.max(
         depthPercent([...recorded, ...added]),
-        heardPercent(heard, trackDurationMs ?? record.beacon.heardLengthMs),
+        heardPercent(heard, record.beacon.heardLengthMs ?? trackDurationMs),
       );
       const totals =
         link.releaseId !== null && releaseTrackId !== null

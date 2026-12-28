@@ -5,10 +5,11 @@
 -- lowers one: a total can come from a visit that retention already removed.
 --
 -- The share is of the sound that visit heard, or of the track where that
--- length was not kept yet. 100 stays for "to the end", which is a milestone.
+-- length was not kept yet, and at least up to the last part heard. 100 stays
+-- for "to the end", which is a milestone.
 CREATE TEMPORARY TABLE "heard_share" AS
 SELECT "v"."listen_link_id", "v"."track_id",
-  max(least(99, greatest(1, floor(100 * "h"."ms" / "v"."length_ms"))))::smallint AS "percent"
+  max(least(99, greatest(1, floor(100 * "h"."ms" / greatest("v"."length_ms", "h"."last_ms")))))::smallint AS "percent"
 FROM (
   SELECT "s"."listen_link_id", NULL::uuid AS "track_id", "s"."heard",
     coalesce(nullif("s"."heard_length_ms", 0), nullif("t"."duration_seconds", 0) * 1000) AS "length_ms"
@@ -29,11 +30,17 @@ FROM (
   WHERE jsonb_typeof("st"."heard") = 'array'
 ) "v"
 CROSS JOIN LATERAL (
-  SELECT sum(("run"->>1)::numeric - ("run"->>0)::numeric) AS "ms"
+  SELECT sum(("run"->>1)::numeric - ("run"->>0)::numeric) AS "ms",
+    max(("run"->>1)::numeric) AS "last_ms"
   FROM jsonb_array_elements("v"."heard") "run"
 ) "h"
 WHERE "h"."ms" > 0 AND "v"."length_ms" > 0
 GROUP BY "v"."listen_link_id", "v"."track_id";--> statement-breakpoint
+-- The app is running: a visit locks its link before the link's tracks
+-- (listen-activity.ts, recordBeacon), so this does too.
+SELECT 1 FROM "listen_link"
+WHERE "id" IN (SELECT "listen_link_id" FROM "heard_share")
+ORDER BY "id" FOR NO KEY UPDATE;--> statement-breakpoint
 UPDATE "listen_link_track" "lt"
 SET "max_depth_percent" = "h"."percent"
 FROM "heard_share" "h"

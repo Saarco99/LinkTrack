@@ -187,6 +187,11 @@ async function insertOldRows() {
   });
 }
 
+/** Values that a later migration corrects: 160 of 300 seconds, not the milestone (0067). */
+const CORRECTED: Record<string, Record<string, unknown>> = {
+  listen_link: { max_depth_percent: 53 },
+};
+
 /** Added columns that start with a value other than null. */
 const ADDED_DEFAULTS: Record<string, unknown> = { release_thanks: false };
 
@@ -208,14 +213,16 @@ beforeAll(async () => {
 });
 
 describe("campaigns from before releases, after the migration", () => {
-  it("keeps every row and value, and only adds empty columns", () => {
+  it("keeps every row and value but the corrected share, and only adds empty columns", () => {
     const added: Record<string, string[]> = {};
     for (const table of TABLES) {
       const old = before[table] ?? [];
       const now = after[table] ?? [];
       expect(old.length, table).toBeGreaterThan(0);
       expect(now, table).toHaveLength(old.length);
-      for (const [index, row] of old.entries()) expect(now[index]).toMatchObject(row);
+      for (const [index, row] of old.entries()) {
+        expect(now[index]).toMatchObject({ ...row, ...CORRECTED[table] });
+      }
       const columns = Object.keys(now[0] ?? {}).filter((name) => !(name in (old[0] ?? {})));
       if (columns.length > 0) added[table] = columns;
       for (const row of now) {
@@ -242,7 +249,7 @@ describe("campaigns from before releases, after the migration", () => {
     });
   });
 
-  it("shows the campaign, its report, Sent and its heat map as before", async () => {
+  it("shows the campaign, its report, Sent and its heat map", async () => {
     expect(await getCampaign(ids.workspace, ids.campaign)).toMatchObject({
       trackId: ids.track,
       releaseId: null,
@@ -258,7 +265,7 @@ describe("campaigns from before releases, after the migration", () => {
         recipientName: "Avery Quinn",
         opened: true,
         plays: 1,
-        maxDepthPercent: 50,
+        maxDepthPercent: 53,
         completed: false,
         feedbackRating: 4,
         feedbackWillPlay: "yes",
