@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { query } from "./support/campaign-message";
-import { signInAsNewMember } from "./support/member";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+test.skip(!canReachDatabase, "needs the e2e database");
 
 test("a long list comes in pages, and a search finds a row on any of them", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
