@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_MAIL_DATABASE_URL } from "./config";
 import { seedListenLinkForRelease, seedListenLinkForTrack } from "./support/listening";
+import { hidePreview, showPreview } from "./support/phone-preview";
 import { signInAsNewMember } from "./support/member";
 import { unreadableText } from "./support/readable";
 
@@ -295,7 +296,10 @@ test("on Basic the words can be tried, a note says that saving is available on P
   await page.goto("/settings/look");
   await page.getByLabel("The “no” button").fill("Pass");
   const preview = page.getByRole("group", { name: /Preview of your listening page/ });
+  await showPreview(page);
   await expect(preview.getByRole("button", { name: "Pass" })).toBeVisible();
+  await hidePreview(page);
+  await expect(page.getByLabel("The “no” button")).toHaveValue("Pass");
   // No button that would only refuse: a note in its place says what saving needs.
   await expect(page.getByRole("button", { name: "Save my look" })).toHaveCount(0);
   const note = page.getByRole("group", { name: "Available on Pro and Max" });

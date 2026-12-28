@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useActionState, useId, useState, type CSSProperties } from "react";
+import { PreviewPane, ShowPreview, usePhonePreview } from "@/components/phone-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -69,10 +70,9 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
   const [pixelFont, setPixelFont] = useState(saved.pixelFont);
   const choice: Appearance = { theme, accent, pixelFont };
   const ids = useId();
+  const preview = usePhonePreview();
 
   return (
-    // On a phone the screen belongs to the choices: the preview is small and scrolls
-    // along, between the last choice and Save. Every theme card shows its own colours.
     <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="flex min-w-0 flex-col gap-8">
         <fieldset className="flex min-w-0 flex-col gap-3">
@@ -170,17 +170,17 @@ function AppearanceFields({ saved }: { saved: Appearance }) {
             </span>
           </label>
         </fieldset>
+        <ShowPreview preview={preview} sticky />
       </div>
 
-      <section
-        aria-labelledby="appearance-preview"
-        className="flex flex-col gap-2 lg:sticky lg:top-6 lg:gap-3"
-      >
-        <h2 id="appearance-preview" className="font-pixel text-xl">
-          {t("preview.heading")}
-        </h2>
-        <ThemePreview appearance={choice} />
-      </section>
+      <PreviewPane preview={preview} label={t("preview.heading")} className="lg:sticky lg:top-6">
+        <section aria-labelledby="appearance-preview" className="flex flex-col gap-3">
+          <h2 id="appearance-preview" className="font-pixel text-xl">
+            {t("preview.heading")}
+          </h2>
+          <ThemePreview appearance={choice} />
+        </section>
+      </PreviewPane>
     </div>
   );
 }

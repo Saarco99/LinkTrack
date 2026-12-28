@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { E2E_MAIL_DATABASE_URL } from "./config";
 import { openDisclosure } from "./support/disclosure";
 import { seedListenLinkForTrack } from "./support/listening";
+import { hidePreview, showPreview } from "./support/phone-preview";
 import { signInAsNewMember } from "./support/member";
 import { unreadableText } from "./support/readable";
 
@@ -408,11 +409,14 @@ test("the artist writes questions of their own, and a changed question is never 
     .getByLabel("Answer 2", { exact: true })
     .fill("Next year, with a remix by somebody else");
   const preview = previewOf(page);
+  await showPreview(page);
   await expect(
     preview.getByRole("group", { name: "When could it come out?" }).getByRole("button"),
   ).toHaveText(["This year", "Next year, with a remix by somebody else"]);
   await expect(preview.getByText("Will you play it?")).toHaveCount(0);
   await page.setViewportSize(SMALL_PHONE);
+  await shot(page, "preview-small-phone");
+  await hidePreview(page);
   await expectNoSidewaysScroll(page);
   for (const button of await editor.getByRole("button").all()) {
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -529,12 +533,13 @@ test("words from two windows: neither the newer words nor what was typed is lost
   await save(page);
   expect(await openingLine()).toEqual(["Kept DJ line", "New label line"]);
 
-  // On a phone the preview is below the form; a button goes there, also from the keyboard.
+  // On a phone the preview opens over the page, also from the keyboard.
   await page.setViewportSize(PHONE);
-  await page.getByRole("button", { name: "See the page" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Preview", exact: true })).toBeFocused();
+  await expect(previewOf(page)).toBeHidden();
+  await showPreview(page);
   await expect(previewOf(page).getByText("New label line")).toBeInViewport();
+  await hidePreview(page);
+  await expect(opening).toHaveValue("New label line");
 });
 
 test("on Basic page versions can be tried, the server refuses to save them, and nobody sees one", async ({
@@ -546,7 +551,9 @@ test("on Basic page versions can be tried, the server refuses to save them, and 
   await page.goto("/settings/look/versions");
   await expect(page.getByRole("heading", { name: "Page versions need Pro or Max" })).toBeVisible();
   await page.getByRole("button", { name: "For DJs" }).click();
+  await showPreview(page);
   await expect(previewOf(page).getByText("if this works in your sets")).toBeVisible();
+  await hidePreview(page);
   // No button that would only refuse.
   await expect(page.getByRole("button", { name: "Save this page" })).toHaveCount(0);
   await expect(page.getByText("What you change here is only a preview.")).toBeVisible();
