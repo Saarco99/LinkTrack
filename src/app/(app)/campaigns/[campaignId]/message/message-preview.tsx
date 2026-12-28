@@ -3,7 +3,6 @@
 import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { INSTAGRAM_MESSAGE_LIMIT, tooLongForChannel } from "@/server/domain/assisted-queue";
 import { deriveFirstName } from "@/server/domain/merge-fields";
@@ -28,14 +27,18 @@ export function MessagePreviewPanel({
   data,
   settings,
   recipientsHref,
+  position,
+  onPosition,
 }: {
   values: MessageValues;
   data: PreviewData;
   settings: PreviewSettings;
   recipientsHref: string;
+  /** Whose message is shown. Kept outside, so it stays when the preview changes its place. */
+  position: number;
+  onPosition: (position: number) => void;
 }) {
   const t = useTranslations("campaigns.message.preview");
-  const [position, setPosition] = useState(0);
   const total = data.recipients.length;
   // People can be removed in another tab while this page is open.
   const index = Math.min(position, Math.max(0, total - 1));
@@ -70,7 +73,7 @@ export function MessagePreviewPanel({
               size="icon-lg"
               aria-label={t("previous")}
               disabled={index === 0}
-              onClick={() => setPosition(index - 1)}
+              onClick={() => onPosition(index - 1)}
             >
               <ChevronLeft className="rtl:rotate-180" />
             </Button>
@@ -83,7 +86,7 @@ export function MessagePreviewPanel({
               size="icon-lg"
               aria-label={t("next")}
               disabled={index === total - 1}
-              onClick={() => setPosition(index + 1)}
+              onClick={() => onPosition(index + 1)}
             >
               <ChevronRight className="rtl:rotate-180" />
             </Button>

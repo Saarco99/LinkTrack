@@ -254,6 +254,10 @@ html:has([data-step-bar]) {
 html:has([data-above-keyboard]) {
   scroll-padding-bottom: 4.5rem;
 }
+/* A drag over an open preview must not move the page behind it. */
+html:has(dialog[data-phone-preview]:modal) {
+  overflow: hidden;
+}
 /*
  * The 8-bit box: a 2px edge drawn with four offset shadows, which leaves the
  * corners notched. It composes with Tailwind's focus rings. A smooth app theme

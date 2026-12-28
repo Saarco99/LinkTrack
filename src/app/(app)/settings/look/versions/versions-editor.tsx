@@ -31,6 +31,7 @@ import {
 } from "@/server/domain/page-versions";
 import { passingQuestions } from "@/server/domain/page-questions";
 import { passingWords, type PageWords } from "@/server/domain/page-words";
+import { PreviewPane, ShowPreview, usePhonePreview } from "@/components/phone-preview";
 import { LookPreview } from "../look-preview";
 import { useDefaultWords } from "../words-editor";
 import {
@@ -81,12 +82,6 @@ const inputOf = ({ name, roles, words, asksWillPlay, questions }: Draft) => ({
   questions: questions.map(questionInput),
 });
 
-/** To a part of the page with a press, for the eye and for the keyboard. */
-function goTo(target: HTMLElement | null) {
-  target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ block: "start" });
-}
-
 export function VersionsEditor({
   versions,
   normalWords,
@@ -105,7 +100,7 @@ export function VersionsEditor({
   const t = useTranslations("look.versions");
   const tRoles = useTranslations("contacts.roles");
   const choices = useRef<HTMLFieldSetElement>(null);
-  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const preview = usePhonePreview();
   const [selected, setSelected] = useState<string>(versions[0]?.id ?? NORMAL);
   // Kept per page, so looking at another page loses nothing.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -316,15 +311,6 @@ export function VersionsEditor({
               disabled={busy}
               onChange={change}
             />
-            {/* On a phone the preview is below the form, out of sight. */}
-            <Button
-              type="button"
-              variant="outline"
-              className="self-start lg:hidden"
-              onClick={() => goTo(previewHeading.current)}
-            >
-              {t("seePage")}
-            </Button>
             <div className="flex flex-col gap-4 border-t border-border pt-6">
               <div className="flex flex-wrap items-center gap-3">
                 {/* Without the plan nothing can be saved, so no button says it can. */}
@@ -393,6 +379,7 @@ export function VersionsEditor({
                 <p className="text-sm text-muted-foreground">{t("onlyPreview")}</p>
               )}
             </div>
+            <ShowPreview preview={preview} sticky />
           </form>
         ) : (
           <section aria-labelledby="normal-heading" className="flex min-w-0 flex-col gap-3">
@@ -406,43 +393,38 @@ export function VersionsEditor({
             >
               {t("normal.link")}
             </Link>
+            <ShowPreview preview={preview} sticky />
           </section>
         )}
-        <section
-          aria-labelledby="version-preview"
-          className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-8"
-        >
-          <h2
-            ref={previewHeading}
-            id="version-preview"
-            tabIndex={-1}
-            className="scroll-mt-20 font-pixel text-xl outline-none"
-          >
-            {t("preview")}
-          </h2>
-          <LookPreview
-            look={look ?? LINKTRACK_LOOK}
-            logo={shownLogoOf(look)}
-            artist={artist}
-            extras={{
-              font: style.font,
-              backdrop: style.backdrop.kind,
-              pictureSrc:
-                style.backdrop.kind === "picture"
-                  ? artistBackdropPath(style.backdrop.picture.id)
-                  : null,
-              // Of words still being typed, the ones that pass.
-              words: draft
-                ? wordsOfVersion(
-                    normalWords,
-                    passingWords(versionWordsSchema, VERSION_WORD_KEYS, draft.words),
-                  )
-                : normalWords,
-              asksWillPlay: draft?.asksWillPlay,
-              questions: draft ? passingQuestions(draft.questions.map(questionInput)) : [],
-            }}
-          />
-        </section>
+        <PreviewPane preview={preview} label={t("preview")} className="lg:sticky lg:top-8">
+          <section aria-labelledby="version-preview" className="flex min-w-0 flex-col gap-3">
+            <h2 id="version-preview" className="font-pixel text-xl">
+              {t("preview")}
+            </h2>
+            <LookPreview
+              look={look ?? LINKTRACK_LOOK}
+              logo={shownLogoOf(look)}
+              artist={artist}
+              extras={{
+                font: style.font,
+                backdrop: style.backdrop.kind,
+                pictureSrc:
+                  style.backdrop.kind === "picture"
+                    ? artistBackdropPath(style.backdrop.picture.id)
+                    : null,
+                // Of words still being typed, the ones that pass.
+                words: draft
+                  ? wordsOfVersion(
+                      normalWords,
+                      passingWords(versionWordsSchema, VERSION_WORD_KEYS, draft.words),
+                    )
+                  : normalWords,
+                asksWillPlay: draft?.asksWillPlay,
+                questions: draft ? passingQuestions(draft.questions.map(questionInput)) : [],
+              }}
+            />
+          </section>
+        </PreviewPane>
       </div>
     </div>
   );

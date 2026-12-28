@@ -1,6 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { query, seedCampaign, type Person, type SeedOptions } from "./support/campaign-message";
 import { openMessage as openRow } from "./support/campaign-review";
+import { showPreview } from "./support/phone-preview";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -437,9 +438,34 @@ test("the message screen fits a phone", async ({ page }) => {
   ]);
   await body.fill(`{{track}}\n${"https://example.com/".padEnd(300, "x")}\n{{listen_link}}`);
   await page.getByRole("button", { name: "More…" }).click();
-  await expect(preview).toContainText("Night Drive (Extended Mix)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  // The preview comes after the text.
-  const [bodyBox, previewBox] = [await body.boundingBox(), await preview.boundingBox()];
-  expect(previewBox?.y ?? 0).toBeGreaterThan(bodyBox?.y ?? 0);
+  // The preview is one tap away, over the page, and keeps the person that was picked.
+  await expect(preview).toBeHidden();
+  const top = () => page.evaluate(() => window.scrollY);
+  const before = await top();
+  await showPreview(page);
+  await expect(preview).toContainText("Night Drive (Extended Mix)");
+  await page.getByRole("button", { name: "Next person" }).click();
+  await expect(preview).toContainText("What Maya gets");
+  await page.screenshot({ path: test.info().outputPath("preview-open-phone.png") });
+  await page.getByRole("button", { name: "Hide preview" }).click();
+  await expect(preview).toBeHidden();
+  expect(await top()).toBe(before);
+  await expect(page.getByRole("button", { name: "Show preview" })).toBeFocused();
+  // A tap does the same, and a drag over the open preview leaves the page where it is.
+  await page.getByRole("button", { name: "Show preview" }).click();
+  await expect(preview).toContainText("What Maya gets");
+  for (const y of [300, 820]) {
+    await page.mouse.move(100, y);
+    await page.mouse.wheel(0, 400);
+    await page.mouse.wheel(0, -900);
+  }
+  await page.waitForTimeout(200);
+  expect(await top()).toBe(before);
+  // A phone turned to a wide screen shows it beside the text.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole("button", { name: "Hide preview" })).toHaveCount(0);
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText("What Maya gets");
+  await expect(body).toBeVisible();
 });
