@@ -8,7 +8,7 @@ const PLAY_MARK =
 /** The look of a field: orange for the links, purple for the rest. */
 export function fieldTagClass(field: MergeField): string {
   return cn(
-    "border px-1.5 py-px whitespace-nowrap text-foreground",
+    "border px-1.5 py-px whitespace-nowrap text-foreground data-picked:outline-2 data-picked:outline-offset-1 data-picked:outline-ring",
     isLinkField(field) ? "border-primary bg-primary/25" : "border-signal bg-signal/30",
     field === "listen_link" && PLAY_MARK,
   );

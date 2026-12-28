@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Tags in a message are easier to add, swap and remove.** Press a tag, or step over it with the arrow keys, and choose Remove or Change to…. The delete key takes the whole tag. The buttons that add one are now above the message, and on a phone they stay right above the keyboard while you write.
 - **Sent says what happened, not only that it was sent.** The label of a sent message now changes to Opened, Played or Replied, in Sent and on the campaign's Review page. Before, it stayed on Sent and you had to read the numbers below it. Played still means more than five seconds of listening.
 - **See the preview without scrolling on a phone.** When you change your listening page, a page version or the app theme, and when you write a message, Show preview stays in sight. It opens the preview over the page, and Hide preview takes you back to where you were. Before, the preview was far above or below what you were changing.
 - **The logo follows your theme.** In Settings → App theme only the word Track took the colour you picked, and the logo stayed orange. Now its tile glows in the same colour. In Studio with its own orange it looks as before, and so do the icon in the browser tab and every page your recipients see.
@@ -51,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The page no longer jumps while you delete text in a message on a phone.** The page kept room at the bottom for buttons that the keyboard covers, so deleting text near the keyboard moved it. The line you type also stays above the tag buttons, a line that wraps too.
 - **Instagram opens in its app on an iPhone.** In Send by hand, Copy & open stayed on Instagram's sign-in page in Safari. An iPhone opens an app only when you tap a link yourself, so there you now press Copy message and then Open Instagram chat, in the same place. The same goes for SoundCloud and WhatsApp. Android phones and computers keep the one press.
 - **A track without audio cannot be approved any more.** It could be sent, and people read "The audio is not available right now". Now the message and Review say what is missing, with a button to add it, and nothing can be approved until the track, or every track of a release, has audio. Home ticks the first step only then. A track with an uploaded file no longer shows "no streaming link yet".
 - **Release day asks before it puts a track out.** The date was filled in with today, so saving only a store link could turn every private page into Out now. The date now starts empty. With today or an earlier date the button says "Put it out now", and LinkTrack asks first and tells you how many messages still wait to be sent.

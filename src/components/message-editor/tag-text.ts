@@ -3,6 +3,7 @@ import {
   $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
+  $getNodeByKey,
   $getRoot,
   $getSelection,
   $isRangeSelection,
@@ -134,6 +135,44 @@ export function $insertField(field: MergeField): void {
   if (/[\p{L}\p{N}.,:;!?)\]}]$/u.test(before)) node.insertBefore($createTextNode(" "));
   if (/^[\p{L}\p{N}{]/u.test(after)) node.insertAfter($createTextNode(" "));
   node.selectNext(0, 0);
+}
+
+/**
+ * Takes a tag out and puts the caret there. The space that stood before it
+ * goes too when it would now stand before another space, a comma or the end of
+ * the line, and so does one that would now start the line.
+ */
+export function $removeField(key: NodeKey): void {
+  const node = $getNodeByKey(key);
+  if (!$isFieldNode(node)) return;
+  const before = node.getPreviousSibling();
+  const next = node.getNextSibling();
+  const after = next?.getTextContent() ?? "";
+  // First, so the caret has a place when the tag is gone.
+  node.selectPrevious();
+  node.remove();
+  const startsLine = before === null || before.getTextContent() === "\n";
+  if (startsLine && $isTextNode(next) && after.startsWith(" ") && after.length > 1) {
+    next.setTextContent(after.slice(1));
+    next.select(0, 0);
+  }
+  if (!$isTextNode(before)) return;
+  const text = before.getTextContent();
+  if (!text.endsWith(" ") || !/^($|[\s.,:;!?])/.test(after)) return;
+  if (text.length === 1) {
+    before.selectPrevious();
+    before.remove();
+    return;
+  }
+  before.setTextContent(text.slice(0, -1));
+  before.select(text.length - 1, text.length - 1);
+}
+
+/** Puts another field in a tag's place, with the caret after it. */
+export function $changeField(key: NodeKey, field: MergeField): void {
+  const node = $getNodeByKey(key);
+  if (!$isFieldNode(node)) return;
+  node.replace($createFieldNode(field)).selectNext(0, 0);
 }
 
 /** Where the caret was in a text node that is replaced by several nodes. */
