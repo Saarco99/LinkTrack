@@ -10,18 +10,29 @@ import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import type messages from "@/i18n/messages/en.json";
 import type { FormValues } from "@/lib/form";
+import { SHORT_ANSWER_MAX } from "@/server/domain/listening/feedback";
+import type { SentAnswer } from "@/server/domain/page-questions";
 import { useListenVisit } from "./listen-visit";
 import { usePageWord } from "./page-words";
+import { writtenFields } from "./question-fields";
 
 type FeedbackErrorKey = keyof (typeof messages)["listen"]["feedback"]["errors"];
+
+/** A question of the artist that is answered in writing. */
+export interface WrittenQuestion {
+  text: string;
+  /** What this person wrote before. */
+  answer: string | null;
+}
 
 export type FeedbackFormState =
   | { status: "idle" }
   /** Carries what was saved, so the form shows it again after React resets it. */
-  | { status: "saved"; values: FormValues }
+  | { status: "saved"; values: FormValues; written: readonly SentAnswer[] }
   | {
       status: "error";
       values: FormValues;
+      written: readonly SentAnswer[];
       fieldErrors: Record<string, string>;
       formError?: string;
     };
@@ -93,6 +104,7 @@ export function FeedbackForm({
   action,
   initial,
   commentQuestion,
+  questions = [],
   disabled,
   tracks = null,
 }: {
@@ -101,6 +113,8 @@ export function FeedbackForm({
   initial: FormValues | null;
   /** What the comment box asks. Left out in the artist's preview: the words being typed. */
   commentQuestion?: string;
+  /** The artist's own questions that are answered in writing. */
+  questions?: readonly WrittenQuestion[];
   /** The artist is previewing the page. */
   disabled: boolean;
   /** A release's tracks, to pick a favourite from; null for a single track. */
@@ -115,6 +129,15 @@ export function FeedbackForm({
   const form = useFirstError(state);
 
   const values = state.status === "idle" ? (initial ?? {}) : state.values;
+  const typed = state.status === "idle" ? [] : state.written;
+  // Typed under a question that is gone: shown, so nobody's words are lost.
+  const homeless =
+    state.status === "error"
+      ? typed.filter(
+          ({ question: asked, answer }) =>
+            answer.trim() !== "" && !questions.some(({ text }) => text === asked),
+        )
+      : [];
   const fieldErrors = state.status === "error" ? state.fieldErrors : {};
   const fieldError = (name: string) => {
     const code = fieldErrors[name];
@@ -151,6 +174,24 @@ export function FeedbackForm({
             />
           ))}
         </ChoiceGroup>
+        {questions.map(({ text, answer }, index) => {
+          const fields = writtenFields(index);
+          const value = typed.find((own) => own.question === text)?.answer ?? answer ?? "";
+          return (
+            <div key={text} className="wrap-anywhere">
+              <input type="hidden" name={fields.question} value={text} />
+              <TextareaField
+                id={fields.answer}
+                label={text}
+                hint={t("ownAnswerHint", { max: SHORT_ANSWER_MAX })}
+                error={value.length > SHORT_ANSWER_MAX ? fieldError("ownAnswers") : undefined}
+                defaultValue={value}
+                maxLength={SHORT_ANSWER_MAX}
+                rows={2}
+              />
+            </div>
+          );
+        })}
         {tracks ? (
           <SelectField
             // React keeps a select's first choice after a form reset, so a new one is drawn.
@@ -219,6 +260,12 @@ export function FeedbackForm({
         )}
       </fieldset>
       <FormError message={formError} />
+      {homeless.map(({ question: asked, answer }) => (
+        <div key={asked} className="text-sm wrap-anywhere">
+          <p>{t("notSent", { question: asked })}</p>
+          <blockquote className="whitespace-pre-line text-muted-foreground">“{answer}”</blockquote>
+        </div>
+      ))}
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" disabled={disabled || pending}>
           {pending ? t("pending") : hasFeedback ? t("update") : t("submit")}

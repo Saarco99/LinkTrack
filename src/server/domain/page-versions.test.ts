@@ -14,6 +14,7 @@ import {
   versionWordLimits,
   versionWordsSchema,
   wordsOfVersion,
+  type PageVersionInput,
   type PageVersionRole,
 } from "./page-versions";
 
@@ -112,7 +113,14 @@ describe("pageVersionInputSchema", () => {
   it("needs a plain name and puts each role in once", () => {
     expect(
       pageVersionInputSchema.parse({ ...input, name: " Labels ", roles: ["press", "dj", "dj"] }),
-    ).toEqual({ name: "Labels", roles: ["dj", "press"], words: {} });
+    ).toEqual({
+      name: "Labels",
+      roles: ["dj", "press"],
+      words: {},
+      // A version from before there were questions keeps asking the usual one.
+      asksWillPlay: true,
+      questions: [],
+    });
     for (const name of [
       "",
       "  ",
@@ -134,7 +142,13 @@ describe("pageVersionInputSchema", () => {
 });
 
 describe("samePageVersion", () => {
-  const label = { name: "Labels", roles: ["label" as const], words: { comment: "Sign it?" } };
+  const label: PageVersionInput = {
+    name: "Labels",
+    roles: ["label"],
+    words: { comment: "Sign it?" },
+    asksWillPlay: false,
+    questions: [{ kind: "choose_one", text: "When?", choices: ["Soon", "Later"] }],
+  };
 
   it("sees another name, role or word, and no difference in an empty box", () => {
     expect(samePageVersion(label, { ...label, words: { comment: "Sign it?", opening: "" } })).toBe(
@@ -143,37 +157,77 @@ describe("samePageVersion", () => {
     expect(samePageVersion(label, { ...label, name: "A&R" })).toBe(false);
     expect(samePageVersion(label, { ...label, roles: ["label", "press"] })).toBe(false);
     expect(samePageVersion(label, { ...label, words: {} })).toBe(false);
+    expect(samePageVersion(label, { ...label, asksWillPlay: true })).toBe(false);
+    expect(samePageVersion(label, { ...label, questions: [] })).toBe(false);
+    expect(
+      samePageVersion(label, {
+        ...label,
+        questions: [{ kind: "choose_one", text: "When?", choices: ["Soon", "Never"] }],
+      }),
+    ).toBe(false);
   });
 });
 
 describe("versionErrorsOf", () => {
   it("names each box that does not pass", () => {
-    expect(versionErrorsOf({ name: "DJs", words: { comment: "Where?" } })).toEqual({});
+    expect(versionErrorsOf({ name: "DJs", words: { comment: "Where?" }, questions: [] })).toEqual(
+      {},
+    );
     expect(
-      versionErrorsOf({ name: " ", words: { opening: "a".repeat(161), comment: "<b>" } }),
-    ).toEqual({ name: "required", opening: "tooLong", comment: "invalidCharacters" });
+      versionErrorsOf({
+        name: " ",
+        words: { opening: "a".repeat(161), comment: "<b>" },
+        questions: [
+          { kind: "short_text", text: "" },
+          { kind: "choose_one", text: "When?", choices: ["Soon", "", "soon"] },
+        ],
+      }),
+    ).toEqual({
+      name: "required",
+      opening: "tooLong",
+      comment: "invalidCharacters",
+      "questions.0.text": "required",
+      "questions.1.choices.1": "required",
+      "questions.1.choices.2": "repeated",
+    });
   });
 
   it("does not mind what else the editor keeps with a page", () => {
-    const draft = { name: "DJs", words: {}, roles: ["dj"], base: null };
+    const draft = { name: "DJs", words: {}, questions: [], roles: ["dj"], base: null };
     expect(versionErrorsOf(draft)).toEqual({});
   });
 });
 
 describe("the ready-made starts", () => {
+  const texts = messages.look.versions.starts;
+  const questionsOf = (start: (typeof VERSION_STARTS)[number]) =>
+    start.questions.map(({ text, kind }) => {
+      const [id, , key] = text.split(".") as [typeof start.id, string, string];
+      return { kind, text: (texts[id].questions as Record<string, string>)[key] };
+    });
+
   it("pass the rules as they are, with a role each", () => {
-    const texts = messages.look.versions.starts;
-    for (const { id, role } of VERSION_STARTS) {
-      const { name } = texts[id];
-      const words = Object.fromEntries(VERSION_WORD_KEYS.map((key) => [key, texts[id][key]]));
-      expect(pageVersionInputSchema.safeParse({ name, roles: [role], words }).success, id).toBe(
-        true,
-      );
-      expect(
-        Object.values(words).every((text) => text !== ""),
-        id,
-      ).toBe(true);
+    for (const start of VERSION_STARTS) {
+      const { name, opening, preferredVersion } = texts[start.id];
+      const input = {
+        name,
+        roles: [start.role],
+        words: { opening, preferredVersion },
+        asksWillPlay: start.asksWillPlay,
+        questions: questionsOf(start),
+      };
+      expect(pageVersionInputSchema.parse(input), start.id).toEqual(input);
     }
     expect(new Set(VERSION_STARTS.map(({ role }) => role)).size).toBe(VERSION_STARTS.length);
+  });
+
+  it("ask only DJs if they will play it; labels and producers get a main question of their own", () => {
+    expect(
+      VERSION_STARTS.map((start) => [start.id, start.asksWillPlay, questionsOf(start)[0]]),
+    ).toEqual([
+      ["djs", true, { kind: "short_text", text: "Where will you play it?" }],
+      ["labels", false, { kind: "yes_maybe_no", text: "Would you like to sign it?" }],
+      ["producers", false, { kind: "yes_maybe_no", text: "Would you like to remix it?" }],
+    ]);
   });
 });

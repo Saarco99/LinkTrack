@@ -28,8 +28,10 @@ import {
 } from "@/server/domain/listening/feedback";
 import { listenLinkExpiresAt } from "@/server/domain/listening/links";
 import { bestWillPlay } from "@/server/domain/listening/release";
+import { writtenAnswers, type OwnAnswer, type PageQuestion } from "@/server/domain/page-questions";
 import type { TrackAssetKind } from "@/server/domain/track-assets";
 import { releaseOfCampaign, releaseTrackOfCampaign, tracksOfCampaign } from "./campaign-subject";
+import { clearWrittenAnswers, listOwnAnswers, storeOwnAnswers } from "./own-answers";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 /** The app's database, or a transaction a caller already holds. */
@@ -506,6 +508,8 @@ export interface FeedbackView {
   commentQuestion: string | null;
   publicCredit: boolean;
   creditName: string | null;
+  /** To the artist's own questions, also ones the page no longer asks. */
+  ownAnswers: OwnAnswer[];
   updatedAt: Date;
 }
 
@@ -515,6 +519,7 @@ export async function getFeedback(
 ): Promise<FeedbackView | null> {
   const [row] = await db()
     .select({
+      id: feedback.id,
       rating: feedback.rating,
       willPlay: feedback.willPlay,
       favoriteTrackId: feedback.favoriteTrackId,
@@ -527,13 +532,15 @@ export async function getFeedback(
     })
     .from(feedback)
     .where(and(eq(feedback.workspaceId, workspaceId), eq(feedback.listenLinkId, listenLinkId)));
-  return row ?? null;
+  if (!row) return null;
+  const { id, ...view } = row;
+  return { ...view, ownAnswers: (await listOwnAnswers(workspaceId, [id])).get(id) ?? [] };
 }
 
 /**
  * One feedback per link: a second submission replaces the first. Returns
  * null when the link is not in the workspace, and saves nothing when the
- * comment answers another question than the page asks by now.
+ * comment or a written answer is to a question the page does not ask by now.
  */
 export async function saveFeedback(
   workspaceId: string,
@@ -545,6 +552,8 @@ export async function saveFeedback(
     favoriteTrackId?: string | null;
     /** What the page asks for a comment now, and what the browser says it showed. */
     question?: { current: string; shown: string | null };
+    /** The artist's own questions the page has now. */
+    ownQuestions?: readonly PageQuestion[];
   },
 ): Promise<{ created: boolean } | "questionChanged" | null> {
   return db().transaction(async (tx) => {
@@ -557,13 +566,22 @@ export async function saveFeedback(
 
     const comment = input.comment ?? null;
     const [saved] = await tx
-      .select({ comment: feedback.comment, commentQuestion: feedback.commentQuestion })
+      .select({
+        id: feedback.id,
+        comment: feedback.comment,
+        commentQuestion: feedback.commentQuestion,
+      })
       .from(feedback)
       .where(and(eq(feedback.workspaceId, workspaceId), eq(feedback.listenLinkId, listenLinkId)));
     const commentQuestion = options.question
       ? answeredQuestion(comment, saved ?? null, options.question)
       : null;
     if (commentQuestion === false) return "questionChanged";
+    const earlier = saved
+      ? ((await listOwnAnswers(workspaceId, [saved.id], tx)).get(saved.id) ?? [])
+      : [];
+    const written = writtenAnswers(options.ownQuestions ?? [], input.ownAnswers ?? [], earlier);
+    if (written === null) return "questionChanged";
 
     const values = {
       rating: input.rating ?? null,
@@ -579,15 +597,18 @@ export async function saveFeedback(
     // The "Will you play it?" answer has its own one-tap buttons, so a form
     // without it keeps the answer given there.
     const willPlay = input.willPlay === undefined ? {} : { willPlay: input.willPlay };
-    const [written] = await tx
+    const [stored] = await tx
       .insert(feedback)
       .values({ workspaceId, listenLinkId, ...values, ...willPlay })
       .onConflictDoUpdate({ target: feedback.listenLinkId, set: { ...values, ...willPlay } })
       // xmax is 0 only for a freshly inserted row.
-      .returning({ created: sql<boolean>`(xmax = 0)` });
+      .returning({ id: feedback.id, created: sql<boolean>`(xmax = 0)` });
+    if (!stored) throw new Error("insert returned no row");
+    await clearWrittenAnswers(tx, workspaceId, stored.id, written.clear);
+    await storeOwnAnswers(tx, workspaceId, stored.id, written.write);
 
     await recordFeedbackEvent(tx, workspaceId, listenLinkId, options);
-    return { created: written?.created ?? false };
+    return { created: stored.created };
   });
 }
 
@@ -637,6 +658,35 @@ export async function saveWillPlay(
       .returning({ created: sql<boolean>`(xmax = 0)` });
     await recordFeedbackEvent(tx, workspaceId, listenLinkId, { ...options, trackId });
     return { created: saved?.created ?? false };
+  });
+}
+
+/**
+ * One press on a button of an artist's own question. It is kept apart from
+ * "Will you play it?": nothing else of the feedback changes.
+ */
+export async function saveOwnAnswer(
+  workspaceId: string,
+  listenLinkId: string,
+  answer: OwnAnswer,
+  options: { sessionId: string | null; now: Date },
+): Promise<{ created: boolean } | null> {
+  return db().transaction(async (tx) => {
+    const [link] = await tx
+      .select({ id: listenLink.id })
+      .from(listenLink)
+      .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)))
+      .for("update");
+    if (!link) return null;
+    const [stored] = await tx
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId })
+      .onConflictDoUpdate({ target: feedback.listenLinkId, set: { updatedAt: options.now } })
+      .returning({ id: feedback.id, created: sql<boolean>`(xmax = 0)` });
+    if (!stored) throw new Error("insert returned no row");
+    await storeOwnAnswers(tx, workspaceId, stored.id, [answer]);
+    await recordFeedbackEvent(tx, workspaceId, listenLinkId, options);
+    return { created: stored.created };
   });
 }
 

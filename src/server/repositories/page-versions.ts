@@ -19,13 +19,14 @@ import {
   type PageVersionInput,
   type PageVersionProblem,
 } from "@/server/domain/page-versions";
+import { passingQuestions } from "@/server/domain/page-questions";
 import { passingWords } from "@/server/domain/page-words";
 import type { Executor } from "./messages";
 
 /**
  * The artist's page versions in their order, whether or not the plan shows
  * them now. Like the words of the normal page they are checked once more on
- * the way out; a word that no longer passes counts as not written.
+ * the way out; a word or question that no longer passes counts as not written.
  */
 export async function listPageVersions(
   workspaceId: string,
@@ -37,6 +38,8 @@ export async function listPageVersions(
       name: pageVersion.name,
       roles: pageVersion.roles,
       words: pageVersion.words,
+      asksWillPlay: pageVersion.asksWillPlay,
+      questions: pageVersion.questions,
     })
     .from(pageVersion)
     .where(eq(pageVersion.workspaceId, workspaceId))
@@ -44,6 +47,7 @@ export async function listPageVersions(
   return rows.map((row) => ({
     ...row,
     words: passingWords(versionWordsSchema, VERSION_WORD_KEYS, row.words),
+    questions: passingQuestions(row.questions),
   }));
 }
 
@@ -74,7 +78,8 @@ export async function storePageVersion(
       .where(eq(workspace.id, workspaceId))
       .for("update");
     if (!owner) return { ok: false, error: "not_found" };
-    const { name, roles, words } = input;
+    const { name, roles, words, asksWillPlay, questions } = input;
+    const values = { name, roles, words, asksWillPlay, questions };
     const id = replaces?.id ?? null;
     const versions = await listPageVersions(workspaceId, tx);
     if (replaces) {
@@ -91,7 +96,7 @@ export async function storePageVersion(
     if (id !== null) {
       const [updated] = await tx
         .update(pageVersion)
-        .set({ name, roles, words })
+        .set(values)
         .where(and(eq(pageVersion.workspaceId, workspaceId), eq(pageVersion.id, id)))
         .returning({ id: pageVersion.id });
       return updated ? { ok: true, id: updated.id } : { ok: false, error: "not_found" };
@@ -102,7 +107,7 @@ export async function storePageVersion(
       .where(eq(pageVersion.workspaceId, workspaceId));
     const [added] = await tx
       .insert(pageVersion)
-      .values({ workspaceId, name, roles, words, position: (last?.position ?? 0) + 1 })
+      .values({ workspaceId, ...values, position: (last?.position ?? 0) + 1 })
       .returning({ id: pageVersion.id });
     if (!added) throw new Error("insert returned no row");
     return { ok: true, id: added.id };

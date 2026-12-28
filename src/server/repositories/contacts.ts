@@ -23,6 +23,7 @@ import {
   contact,
   downloadMark,
   feedback,
+  feedbackAnswer,
   listenLink,
   listenSession,
   message,
@@ -674,7 +675,7 @@ async function arrivedAddresses(
  * Erases a contact and their personal data (ADR-0003 §7), in one transaction:
  * campaign recipients are unlinked and lose their name snapshot, messages lose
  * their address, subject and body, replies lose their snippet, feedback loses
- * its comment and credit, and listening sessions (with their events), the
+ * its comment, credit and own answers, and listening sessions (with their events), the
  * catalog link (with all it recorded) and support log entries are deleted.
  * Anonymous counts and message states stay, so campaign totals do not change.
  * Opt-outs in `suppression` are kept on purpose: keeping the
@@ -779,6 +780,20 @@ async function tryEraseContact(
           )
       ).map((row) => row.id);
       if (linkIds.length > 0) {
+        const feedbackIds = tx
+          .select({ id: feedback.id })
+          .from(feedback)
+          .where(
+            and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
+          );
+        await tx
+          .delete(feedbackAnswer)
+          .where(
+            and(
+              eq(feedbackAnswer.workspaceId, workspaceId),
+              inArray(feedbackAnswer.feedbackId, feedbackIds),
+            ),
+          );
         await tx
           .update(feedback)
           .set({
