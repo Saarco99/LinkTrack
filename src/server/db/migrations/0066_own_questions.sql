@@ -17,6 +17,6 @@ CREATE TABLE "feedback_answer" (
 ALTER TABLE "page_version" ADD COLUMN "asks_will_play" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "page_version" ADD COLUMN "questions" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
 ALTER TABLE "feedback_answer" ADD CONSTRAINT "feedback_answer_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "feedback_answer" ADD CONSTRAINT "feedback_answer_feedback_fk" FOREIGN KEY ("workspace_id","feedback_id") REFERENCES "public"."feedback"("workspace_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "feedback" ADD CONSTRAINT "feedback_workspace_id_id_key" UNIQUE("workspace_id","id");--> statement-breakpoint
+ALTER TABLE "feedback_answer" ADD CONSTRAINT "feedback_answer_feedback_fk" FOREIGN KEY ("workspace_id","feedback_id") REFERENCES "public"."feedback"("workspace_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_version" ADD CONSTRAINT "page_version_questions_check" CHECK (jsonb_typeof("page_version"."questions") = 'array');

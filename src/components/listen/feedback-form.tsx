@@ -151,7 +151,11 @@ export function FeedbackForm({
       ? t(`errors.${formErrorCode as FeedbackErrorKey}`)
       : (errorText(formErrorCode) ?? null)
     : null;
-  const hasFeedback = initial !== null || state.status === "saved";
+  // An answer pressed under the player is saved without this form, so it is not "update" yet.
+  const hasFeedback =
+    state.status === "saved" ||
+    Object.values(initial ?? {}).some((value) => value !== "") ||
+    questions.some(({ answer }) => answer !== null);
 
   return (
     <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
