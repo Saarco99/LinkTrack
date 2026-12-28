@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { encrypt } from "@/server/crypto/encryption";
 import { createKeyring } from "@/server/crypto/keyring";
 import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY } from "./config";
+import { openSettings } from "./support/campaign-settings";
 import { seedHeatMap, seedWaveform } from "./support/heat-map";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
@@ -181,6 +182,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   await page
     .getByLabel("Track", { exact: true })
     .selectOption({ label: "Harbour Lights (Extended Mix)" });
+  await openSettings(page);
   await page.getByLabel("Send from").selectOption({ label: "Nova Studio <nova@example.com>" });
   await shot("campaign", heading(page), { from: backLink(page), height: 660 });
   await page.getByRole("button", { name: "Next: pick people" }).click();

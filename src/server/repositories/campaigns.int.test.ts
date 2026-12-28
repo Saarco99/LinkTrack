@@ -10,6 +10,7 @@ import {
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
+  campaign,
   campaignRecipient,
   listenLink,
   listenSession,
@@ -31,6 +32,7 @@ import {
   createCampaign,
   getCampaign,
   getCampaignProgress,
+  getLastCampaignSettings,
   getPreviewRows,
   listCampaignRecipients,
   listCampaigns,
@@ -194,6 +196,60 @@ describe("campaigns", () => {
       { to: "kai.example", accountId: null },
       { to: "lena@example.com", accountId },
     ]);
+  });
+
+  it("remembers the settings of the artist's own last campaign, per workspace", async () => {
+    const { workspaceId, userId, trackId, accountId, campaignId } = await setup();
+    const mine = async (overrides: Partial<typeof campaign.$inferInsert> = {}) => {
+      const [row] = await db()
+        .insert(campaign)
+        .values({
+          workspaceId,
+          trackId,
+          channelAccountId: accountId,
+          name: "Next",
+          linkExpiryDays: 14,
+          allowDownload: true,
+          feedbackBeforeDownload: true,
+          playLimit: 3,
+          createdBy: userId,
+          ...overrides,
+        })
+        .returning({ id: campaign.id });
+      if (!row) throw new Error("no campaign");
+      return row.id;
+    };
+    expect(await getLastCampaignSettings(workspaceId)).toMatchObject({
+      campaignId,
+      allowDownload: false,
+    });
+    const settings = {
+      campaignId: await mine(),
+      channelAccountId: accountId,
+      linkExpiryDays: 14,
+      allowDownload: true,
+      feedbackBeforeDownload: true,
+      playLimit: 3,
+      downloadsLeftOut: false,
+    };
+    expect(await getLastCampaignSettings(workspaceId)).toEqual(settings);
+
+    // What LinkTrack made by itself, or for show, is not the artist's choice.
+    await mine({ isSample: true, linkExpiryDays: 1 });
+    await mine({ releaseThanks: true, linkExpiryDays: 1 });
+    await mine({ createdBy: null, linkExpiryDays: 1 });
+    expect(await getLastCampaignSettings(workspaceId)).toEqual(settings);
+
+    expect(await getLastCampaignSettings(await createWorkspace())).toBeNull();
+
+    // A preset's draft for a new track, from when those still had a creator.
+    const old = await mine({ name: "Night Drive: Techno DJs" });
+    expect(await getLastCampaignSettings(workspaceId)).toEqual({
+      ...settings,
+      campaignId: old,
+      allowDownload: false,
+      downloadsLeftOut: true,
+    });
   });
 
   it("counts the people and the messages that still need approval, per workspace", async () => {
