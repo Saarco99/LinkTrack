@@ -256,7 +256,7 @@ describe("campaigns from before releases, after the migration", () => {
       trackTitle: "Night Drive",
       trackVersion: "Extended Mix",
     });
-    expect(await listCampaigns(ids.workspace)).toMatchObject([
+    expect((await listCampaigns(ids.workspace)).campaigns).toMatchObject([
       { id: ids.campaign, trackTitle: "Night Drive", isRelease: false },
     ]);
     const report = await getCampaignReport(ids.workspace, ids.campaign);

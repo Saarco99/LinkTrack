@@ -12,8 +12,8 @@ test("a long list comes in pages, and a search finds a row on any of them", asyn
     [workspaceId],
   );
   await query(
-    `insert into campaign (workspace_id, track_id, name, created_at)
-     select $1, id, title || ' promo', updated_at from track where workspace_id = $1`,
+    `insert into campaign (workspace_id, track_id, name, link_expiry_days, created_at)
+     select $1, id, title || ' promo', 30, updated_at from track where workspace_id = $1`,
     [workspaceId],
   );
 
@@ -28,10 +28,10 @@ test("a long list comes in pages, and a search finds a row on any of them", asyn
 
   // From page 2, for a track of page 1.
   const find = main.getByRole("searchbox", { name: "Find a track" });
-  await find.fill("echo 7");
+  await find.fill("echo 49");
   await find.press("Enter");
   await expect(main.getByRole("listitem")).toHaveCount(1);
-  await expect(main.getByRole("link", { name: "Echo 7" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Echo 49" })).toBeVisible();
   await find.fill("nothing like it");
   await main.getByRole("button", { name: "Find" }).click();
   await expect(main.getByText("No track matches that.")).toBeVisible();
