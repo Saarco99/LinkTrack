@@ -68,6 +68,22 @@ export function heardWeightMs(runs: readonly HeardRun[]): number {
   return runs.reduce((sum, [start, end, passes]) => sum + (end - start) * passes, 0);
 }
 
+/**
+ * The share of the track these runs cover, in whole percent. Each part counts
+ * once, however often it played. Anything heard is at least 1, so a play
+ * never reads as "0%". At most 99: "to the end" is the `complete` milestone
+ * (depth.ts), and depthPercent gives it 100.
+ */
+export function heardPercent(
+  runs: readonly HeardRun[] | null,
+  durationMs: number | null | undefined,
+): number {
+  if (!runs || !durationMs || durationMs <= 0) return 0;
+  const heardMs = runs.reduce((sum, [start, end]) => sum + (end - start), 0);
+  if (heardMs <= 0) return 0;
+  return Math.min(99, Math.max(1, Math.floor((100 * heardMs) / durationMs)));
+}
+
 export interface HeardContext {
   /** The session counts as a play: more than 5 seconds heard (play.ts). */
   played: boolean;

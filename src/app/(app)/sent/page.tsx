@@ -495,7 +495,9 @@ async function SentMessageCard({
             ? t("outcomes.no")
             : row.maxDepthPercent === 100
               ? t("outcomes.toTheEnd")
-              : `${row.maxDepthPercent}%`}
+              : row.maxDepthPercent === 0
+                ? t("outcomes.underQuarter")
+                : `${row.maxDepthPercent}%`}
         </Result>
         {showDownloads ? <Result label={t("outcomes.downloads")}>{row.downloads}</Result> : null}
         <Result label={t("outcomes.feedback")}>{feedbackResult || t("outcomes.no")}</Result>

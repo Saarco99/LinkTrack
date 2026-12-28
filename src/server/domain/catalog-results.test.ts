@@ -52,12 +52,12 @@ describe("catalogCsv", () => {
     const csv = catalogCsv(
       [row({ name: "=Mara", plays: 2, maxDepthPercent: 75, downloads: 1, willPlay: "maybe" })],
       {
-        headers: ["Person", "Track", "Plays", "Deepest point", "Downloads", "Will play"],
+        headers: ["Person", "Track", "Plays", "Heard", "Downloads", "Will play"],
         willPlay: (answer) => (answer === "maybe" ? "Maybe" : answer),
       },
     );
     expect(csv).toBe(
-      '"Person","Track","Plays","Deepest point","Downloads","Will play"\r\n' +
+      '"Person","Track","Plays","Heard","Downloads","Will play"\r\n' +
         `"'=Mara","Night Drive","2","75%","1","Maybe"\r\n`,
     );
   });

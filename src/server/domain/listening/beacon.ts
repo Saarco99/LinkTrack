@@ -168,7 +168,11 @@ export function planBeacon(
   };
 }
 
-/** Listen depth as the dashboard shows it: the furthest milestone reached. */
+/**
+ * The furthest milestone reached, in percent. The dashboard shows this or the
+ * exact share heard (heardPercent), whichever is higher: the page may report a
+ * milestone without the parts, and a short listen reaches no milestone.
+ */
 export function depthPercent(events: Iterable<ListenMilestone>): number {
   const reached = new Set(events);
   if (reached.has("complete")) return 100;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   encodeHeardRuns,
   HEARD_SLOT_MS,
+  heardPercent,
   heardWeightMs,
   MAX_HEARD_RUNS,
   planHeard,
@@ -19,6 +20,35 @@ function context(overrides: Partial<HeardContext> = {}): HeardContext {
     ...overrides,
   };
 }
+
+describe("heardPercent", () => {
+  it("is the share of the track that played, each part once", () => {
+    expect(heardPercent([[0, 40_000, 1]], 300_000)).toBe(13);
+    expect(heardPercent([[0, 40_000, 2]], 300_000)).toBe(13);
+    expect(
+      heardPercent(
+        [
+          [0, 15_000, 1],
+          [285_000, 300_000, 1],
+        ],
+        300_000,
+      ),
+    ).toBe(10);
+  });
+
+  it("never reads as nothing after a play, nor as the end", () => {
+    expect(heardPercent([[0, 6000, 1]], 3_600_000)).toBe(1);
+    expect(heardPercent([[0, 300_000, 1]], 300_000)).toBe(99);
+    expect(heardPercent([[0, 305_000, 1]], 300_000)).toBe(99);
+  });
+
+  it("is 0 when nothing played or the length is unknown", () => {
+    expect(heardPercent(null, 300_000)).toBe(0);
+    expect(heardPercent([], 300_000)).toBe(0);
+    expect(heardPercent([[0, 6000, 1]], null)).toBe(0);
+    expect(heardPercent([[0, 6000, 1]], 0)).toBe(0);
+  });
+});
 
 describe("encodeHeardRuns", () => {
   it("joins slots heard the same number of times into runs", () => {

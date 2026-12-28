@@ -54,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **How much someone heard is the real percent.** It moved only at a quarter, half and three quarters, so a play of 40 seconds showed 0%. Now it shows the share of the track they heard, for example 11%, on Sent, in the campaign report and in the catalog results. Earlier visits are corrected where LinkTrack knows which parts they heard; the others say "Less than 25%".
 - **No white page when you come back from a chat.** On a phone, Send by hand opened WhatsApp, Instagram and SoundCloud in a new browser tab, which stayed behind empty when the app opened. The chat now opens from the same tab, so you come back to your list, at the same person. If you do not have the app, their website opens there, and Back takes you to your list.
 - **Everyone you picked is added.** With more than 500 people picked at once, only the first 500 joined the campaign and the others were counted as "cannot be sent".
 - **The page no longer jumps while you delete text in a message on a phone.** The page kept room at the bottom for buttons that the keyboard covers, so deleting text near the keyboard moved it. The line you type also stays above the tag buttons, a line that wraps too.

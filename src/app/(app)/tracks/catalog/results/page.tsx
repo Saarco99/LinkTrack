@@ -52,6 +52,12 @@ async function Results() {
     person.rows.push(row);
     people.set(row.contactId, person);
   }
+  const heard = (row: CatalogPersonTrack) =>
+    row.maxDepthPercent === 100
+      ? t("heardToTheEnd")
+      : row.maxDepthPercent > 0
+        ? t("heard", { percent: row.maxDepthPercent })
+        : t(row.plays > 0 ? "heardUnderQuarter" : "heardNothing");
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <a
@@ -101,7 +107,7 @@ async function Results() {
                     {t("personTrack", {
                       track: row.trackName,
                       plays: row.plays,
-                      depth: row.maxDepthPercent,
+                      heard: heard(row),
                       downloads: row.downloads,
                     })}
                     {row.willPlay ? ` · ${t(`willPlay.${row.willPlay}`)}` : ""}

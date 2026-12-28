@@ -8,12 +8,14 @@ import type { WillPlay } from "./feedback";
 
 /**
  * How much of a release someone heard: the average of its tracks' depths, so
- * one of four tracks heard to the end is 25 %. Tracks never played count as 0.
+ * one of four tracks heard to the end is 25 %. Tracks never played count as 0,
+ * and a few seconds of one of them is still 1 %, not nothing.
  */
 export function releaseDepthPercent(depths: readonly number[], trackCount: number): number {
   if (trackCount <= 0) return 0;
   const sum = depths.reduce((total, depth) => total + depth, 0);
-  return Math.min(100, Math.floor(sum / trackCount));
+  if (sum <= 0) return 0;
+  return Math.min(100, Math.max(1, Math.floor(sum / trackCount)));
 }
 
 /** The best "Will you play it?" answer over the tracks; null when none was given. */

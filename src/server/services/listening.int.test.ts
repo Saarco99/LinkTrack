@@ -371,6 +371,40 @@ describe("acceptBeacon: events and aggregates", () => {
     expect((await linkRow(fixture.linkId)).completedAt).not.toBeNull();
   });
 
+  it("shows the share of the track heard, also below the first milestone", async () => {
+    const fixture = await createListenFixture({ durationSeconds: 300 });
+    const percent = async () => (await linkRow(fixture.linkId)).maxDepthPercent;
+    const { send } = visit(fixture);
+    await send({ events: ["page_view"] });
+    await send(
+      { events: ["play_start"], listenedMs: 7000, heard: [[0, 7000, 1]] },
+      { secondsLater: 10 },
+    );
+    expect(await percent()).toBe(2);
+    // The same half minute twice is still a tenth of the track.
+    await send({ listenedMs: 60_000, heard: [[0, 30_000, 2]] }, { secondsLater: 65 });
+    expect(await percent()).toBe(10);
+    // A later, shorter visit lowers nothing.
+    const later = visit(fixture);
+    await later.send({ events: ["page_view"] });
+    await later.send(
+      { events: ["play_start"], listenedMs: 9000, heard: [[0, 9000, 1]] },
+      { secondsLater: 12 },
+    );
+    expect(await percent()).toBe(10);
+  });
+
+  it("does not take a share that was not listened to", async () => {
+    const fixture = await createListenFixture({ durationSeconds: 300 });
+    const { send } = visit(fixture);
+    await send({ events: ["page_view"] });
+    await send(
+      { events: ["play_start"], listenedMs: 7000, heard: [[0, 200_000, 1]] },
+      { secondsLater: 10 },
+    );
+    expect(await linkRow(fixture.linkId)).toMatchObject({ plays: 1, maxDepthPercent: 0 });
+  });
+
   it("adds up several sessions of one recipient", async () => {
     const fixture = await createListenFixture({ durationSeconds: 300 });
     const first = visit(fixture);

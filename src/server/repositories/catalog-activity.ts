@@ -19,9 +19,11 @@ import {
   depthPercent,
   isOpenEvent,
   LISTEN_MILESTONES,
+  listeningWallClockMs,
   planBeacon,
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
+import { heardPercent, planHeard } from "@/server/domain/listening/heard";
 import type { WillPlay } from "@/server/domain/listening/feedback";
 import { countsAsPlay } from "@/server/domain/listening/play";
 import type { BeaconOutcome, BeaconRecord } from "./listen-activity";
@@ -151,6 +153,8 @@ export async function recordCatalogBeacon(
     const beforeMs = before?.listenedMs ?? 0;
     const otherListenedMs = (session?.listenedMs ?? 0) - beforeMs;
 
+    const trackDurationMs = found?.durationSeconds == null ? null : found.durationSeconds * 1000;
+
     const plan = planBeacon(
       { ...beacon, events },
       {
@@ -160,10 +164,19 @@ export async function recordCatalogBeacon(
         otherListenedMs,
         issuedAt: claim.issuedAt,
         now,
-        trackDurationMs: found?.durationSeconds == null ? null : found.durationSeconds * 1000,
+        trackDurationMs,
       },
     );
     if (!plan.accepted) return IGNORED;
+    // Only for the percent below: the catalog has no heat map, so the parts are
+    // not kept, and the highest percent wins.
+    const heard = planHeard(beacon.heard, {
+      played: recorded.has("play_start") || plan.newEvents.includes("play_start"),
+      reportedListenedMs: beacon.listenedMs,
+      wallClockMs: listeningWallClockMs(claim.issuedAt, now) - otherListenedMs,
+      trackDurationMs,
+      storedWeightMs: 0,
+    });
 
     if (plan.createSession) {
       await tx.insert(catalogSession).values({
@@ -227,7 +240,10 @@ export async function recordCatalogBeacon(
           catalogLinkId,
           trackId,
           plays: played ? 1 : 0,
-          maxDepthPercent: depthPercent([...recorded, ...added]),
+          maxDepthPercent: Math.max(
+            depthPercent([...recorded, ...added]),
+            heardPercent(heard, trackDurationMs ?? beacon.heardLengthMs),
+          ),
           listenedMs: plan.listenedDeltaMs,
           completedAt: added.has("complete") ? now : null,
         })

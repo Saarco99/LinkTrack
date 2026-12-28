@@ -379,6 +379,25 @@ describe("the artist's catalog results", () => {
   });
 });
 
+describe("how much of a catalog track was heard", () => {
+  it("is the real share, also for a few seconds", async () => {
+    const fixture = await catalogFixture();
+    const page = visit(fixture);
+    await page.send({ events: ["page_view"] }, 1);
+    const [track] = fixture.tracks;
+    const heard = async () =>
+      (await listCatalogPersonTracks(fixture.workspaceId)).map((row) => row.maxDepthPercent);
+    await page.send(
+      { events: ["play_start"], listenedMs: 30_000, heard: [[0, 30_000, 1]], track },
+      40,
+    );
+    expect(await heard()).toEqual([10]);
+    // More than was listened to: not taken.
+    await page.send({ listenedMs: 31_000, heard: [[0, 200_000, 1]], track }, 45);
+    expect(await heard()).toEqual([10]);
+  });
+});
+
 describe("a catalog with the tracks of a release", () => {
   it("lists them one by one, and counts their plays on the catalog, not on the release's link", async () => {
     const ep = await createReleaseFixture({
