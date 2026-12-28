@@ -3,7 +3,8 @@ import examples from "libphonenumber-js/mobile/examples";
 import { describe, expect, it } from "vitest";
 import { takeCountryCode } from "@/lib/phone-code";
 import { countryCodes } from "./countries";
-import { numberSearchDigits, storedWhatsAppNumber, whatsAppMatchKey } from "./normalize";
+import { storedWhatsAppNumber, whatsAppMatchKey } from "./normalize";
+import { numberSearchDigits } from "./number-search";
 import {
   formatWhatsAppNumber,
   normalizeWhatsAppNumber,

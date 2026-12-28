@@ -22,6 +22,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { previewMessage, previewStoredBody } from "@/server/domain/message-preview";
+import { matchesFilters, NO_FILTERS } from "@/server/domain/campaign-recipients";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
@@ -196,6 +197,49 @@ describe("campaigns", () => {
       { to: "kai.example", accountId: null },
       { to: "lena@example.com", accountId },
     ]);
+  });
+
+  it("finds the same people as the search on the page itself", async () => {
+    const { workspaceId, campaignId } = await setup();
+    await contactIn(workspaceId, {
+      name: "Sam 100% Example",
+      alias: "DJ Harbour",
+      email: "sam_one@example.com",
+      instagramHandle: "sam.example",
+      tags: ["djs"],
+      genres: ["techno"],
+    });
+    await contactIn(workspaceId, {
+      name: "Lena Example",
+      whatsappNumber: "+447700900123",
+      tags: ["djs", "labels"],
+    });
+    await contactIn(workspaceId, { name: "Theo Example", email: "theo@example.com" });
+    const everyone = await listRecipientCandidates(workspaceId, campaignId, {});
+    expect(everyone).toHaveLength(3);
+    for (const filters of [
+      { q: "EXAMPLE" },
+      { q: "harbour" },
+      { q: "%" },
+      { q: "sam_" },
+      { q: "sam.ex" },
+      { q: "07700 900" },
+      { q: "nobody" },
+      { tag: "djs" },
+      { tag: "djs", genre: "techno" },
+      { q: "lena", tag: "labels" },
+    ]) {
+      const all = { ...NO_FILTERS, ...filters };
+      const server = await listRecipientCandidates(workspaceId, campaignId, {
+        query: all.q,
+        tag: all.tag,
+        genre: all.genre,
+      });
+      expect(
+        everyone.filter((person) => matchesFilters(person, all)).map((person) => person.name),
+        JSON.stringify(filters),
+      ).toEqual(server.map((person) => person.name));
+    }
   });
 
   it("adds everyone who was picked, also more people than the page lists at once", async () => {

@@ -6,6 +6,7 @@ import { campaign, campaignRecipient, contact } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import {
   addToList,
+  countPeopleByList,
   deleteList,
   getContactList,
   listContactLists,
@@ -75,6 +76,20 @@ describe("contact lists", () => {
       full: 0,
     });
     expect(await tagsOf(workspaceId, sample)).toEqual([]);
+  });
+
+  it("counts the people a campaign could have from each list, without sample people", async () => {
+    const workspaceId = await createWorkspace();
+    await contactIn(workspaceId, "Mara Example", ["openers", "labels"]);
+    const archived = await contactIn(workspaceId, "Ines Example", ["openers"]);
+    const sample = await contactIn(workspaceId, "Sample Example", ["openers", "made up"]);
+    await contactIn(await createWorkspace(), "Theo Example", ["openers"]);
+    await db().update(contact).set({ archivedAt: new Date() }).where(eq(contact.id, archived));
+    await db().update(contact).set({ isSample: true }).where(eq(contact.id, sample));
+    expect(await countPeopleByList(workspaceId)).toEqual([
+      { name: "labels", people: 1 },
+      { name: "openers", people: 1 },
+    ]);
   });
 
   it("names the latest real campaign that had someone from the list", async () => {

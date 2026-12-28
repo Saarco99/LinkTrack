@@ -38,6 +38,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { BounceReason } from "@/server/domain/bounces";
+import type { PickablePerson } from "@/server/domain/campaign-recipients";
 import { subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
   campaignDisplayStatus,
@@ -46,7 +47,6 @@ import {
   defaultChannel,
   receivedSubjectWarning,
   recipientBlock,
-  type ChannelStatus,
   type ReceivedDelivery,
   type ReceivedWarning,
   type RecipientChannel,
@@ -54,7 +54,6 @@ import {
   type CampaignTemplate,
   type MessageText,
   type RecipientAccess,
-  type RecipientBlock,
 } from "@/server/domain/campaigns";
 import {
   renderForStorage,
@@ -207,23 +206,10 @@ export interface CampaignRecipientView {
   access: { allowDownload: boolean; playLimit: number | null; plays: number } | null;
 }
 
-export interface RecipientCandidate {
-  contactId: string;
-  name: string;
-  alias: string | null;
-  email: string | null;
+/** One contact on the people step: what decides who can be picked, and where they can be reached. */
+export interface RecipientCandidate extends PickablePerson {
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
-  instagramHandle: string | null;
-  whatsappNumber: string | null;
-  tags: string[];
-  /** Which channels can still be ticked for this contact. */
-  channels: Record<RecipientChannel, ChannelStatus>;
-  /** Ticked when the artist picks the contact; null when no channel is left. */
-  defaultChannel: RecipientChannel | null;
-  block: RecipientBlock | null;
-  /** They already got this track or release: a warning, never a block. */
-  receivedTrack: ReceivedWarning | null;
 }
 
 /** States in which a message has left, or will leave, without further approval. */
@@ -760,6 +746,7 @@ async function selectCandidates(
       whatsappNumber: contact.whatsappNumber,
       preferredChannel: contact.preferredChannel,
       tags: contact.tags,
+      genres: contact.genres,
       doNotContact: contact.doNotContact,
       emailBounced: sql<boolean>`${contact.emailBouncedAt} is not null`,
     })

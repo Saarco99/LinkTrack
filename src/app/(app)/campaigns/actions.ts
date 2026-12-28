@@ -8,6 +8,7 @@ import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import { parseKnownMessages } from "@/server/domain/message-compose";
 import { recordManualReply } from "@/server/repositories/replies";
+import { MAX_PICKS } from "@/server/domain/campaign-recipients";
 import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
@@ -53,7 +54,7 @@ import type { TemplateState } from "./template-state";
 // The repositories scope every query to the member's workspace on top of this.
 const idSchema = z.uuid();
 const idListSchema = z.array(z.uuid()).max(1_000);
-const pickListSchema = z.array(recipientPickSchema).max(1_500);
+const pickListSchema = z.array(recipientPickSchema).max(MAX_PICKS);
 const TEMPLATE_FIELDS = ["subject", "body"] as const;
 
 export async function createCampaignAction(
