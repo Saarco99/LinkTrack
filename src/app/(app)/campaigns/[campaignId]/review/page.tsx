@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
+import { messageLabel, messageLabelVariant } from "@/server/domain/message-label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
@@ -332,6 +333,12 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   const rows: ReviewRow[] = items.map((item) => {
     const { recipient } = item;
     const message = reviewFacts(item);
+    const label = messageLabel({
+      state: recipient.state,
+      firstViewedAt: recipient.firstViewedAt,
+      plays: recipient.access?.plays ?? 0,
+      replied: recipient.reply !== null,
+    });
     return {
       id: recipient.messageId,
       name: recipient.name || t("erased"),
@@ -343,14 +350,11 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           {recipient.kind === "follow_up" ? (
             <Badge variant="outline">{t("followUp.title")}</Badge>
           ) : null}
-          <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
-            {tStates(recipient.state)}
-          </Badge>
+          <Badge variant={messageLabelVariant(label)}>{tStates(label)}</Badge>
           {goesByHand(recipient.channel, recipient.state) ? (
             <Badge variant="outline">{tCampaigns("byHand")}</Badge>
           ) : null}
           {recipient.bounce ? <BounceBadge /> : null}
-          {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
           {recipient.state === "sent" && recipient.notContactable === "opted_out" ? (
             <Badge variant="destructive">{t("optedOutBadge")}</Badge>
           ) : null}
