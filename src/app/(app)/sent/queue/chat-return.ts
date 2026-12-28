@@ -7,8 +7,14 @@
 
 const KEY = "linktrack:chat-opened";
 
+/**
+ * How long a chat counts as opening while nobody was seen leaving. An app may
+ * open without the page noticing, or not at all, and nobody should be stuck.
+ */
+const OPENING_LIMIT_MS = 5000;
+
 /** The chat opened by the page as it stands; null after a load, when only the id is kept. */
-let opened: { id: string; left: boolean; back: boolean } | null = null;
+let opened: { id: string; left: boolean; back: boolean; waited: boolean } | null = null;
 const listeners = new Set<() => void>();
 
 function changed(): void {
@@ -34,7 +40,12 @@ function kept(): string | null {
 
 /** Call before leaving for the chat: the page may be gone right after. */
 export function chatOpened(messageId: string): void {
-  opened = { id: messageId, left: false, back: false };
+  const chat = { id: messageId, left: false, back: false, waited: false };
+  opened = chat;
+  setTimeout(() => {
+    chat.waited = true;
+    if (opened === chat) changed();
+  }, OPENING_LIMIT_MS);
   keep(messageId);
   changed();
 }
@@ -53,8 +64,18 @@ export function askAbout(): string | null {
   return opened.back ? opened.id : null;
 }
 
+/**
+ * The chat was opened and the artist is still here: its website may take
+ * seconds to answer, and nobody can have sent anything yet.
+ */
+export function isOpening(): boolean {
+  return opened !== null && !opened.left && !opened.waited;
+}
+
 function leave(): void {
-  if (opened) opened.left = true;
+  if (!opened || opened.left) return;
+  opened.left = true;
+  changed();
 }
 
 function comeBack(): void {
@@ -68,21 +89,29 @@ function onVisibility(): void {
   else comeBack();
 }
 
-/** Calls back when `askAbout` may answer differently. */
+/** Calls back when `askAbout` or `isOpening` may answer differently. */
 export function watchReturn(onChange: () => void): () => void {
+  if (listeners.size === 0) listen();
   listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+    if (listeners.size === 0) stopListening();
+  };
+}
+
+function listen(): void {
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pagehide", leave);
   window.addEventListener("pageshow", comeBack);
   // On a tablet the app can open beside the browser, which then stays visible.
   window.addEventListener("blur", leave);
   window.addEventListener("focus", comeBack);
-  return () => {
-    listeners.delete(onChange);
-    document.removeEventListener("visibilitychange", onVisibility);
-    window.removeEventListener("pagehide", leave);
-    window.removeEventListener("pageshow", comeBack);
-    window.removeEventListener("blur", leave);
-    window.removeEventListener("focus", comeBack);
-  };
+}
+
+function stopListening(): void {
+  document.removeEventListener("visibilitychange", onVisibility);
+  window.removeEventListener("pagehide", leave);
+  window.removeEventListener("pageshow", comeBack);
+  window.removeEventListener("blur", leave);
+  window.removeEventListener("focus", comeBack);
 }

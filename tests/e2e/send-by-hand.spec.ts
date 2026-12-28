@@ -145,10 +145,15 @@ async function seedWaiting(
  * and the page stays: an answer without a page does the same here. Without it,
  * the chat's website opens in this tab. The real sites are never loaded.
  */
-async function answerChats(phone: BrowserContext, hasApp: () => boolean): Promise<string[]> {
+async function answerChats(
+  phone: BrowserContext,
+  hasApp: () => boolean,
+  delay: () => number = () => 0,
+): Promise<string[]> {
   const asked: string[] = [];
-  await phone.route(/^https:\/\/(wa\.me|ig\.me|www\.instagram\.com)\//, (route) => {
+  await phone.route(/^https:\/\/(wa\.me|ig\.me|www\.instagram\.com)\//, async (route) => {
     asked.push(route.request().url());
+    await new Promise((resolve) => setTimeout(resolve, delay()));
     return hasApp()
       ? route.fulfill({ status: 204 })
       : route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" });
@@ -164,6 +169,16 @@ async function backFromApp(page: Page): Promise<void> {
       document.dispatchEvent(new Event("visibilitychange"));
     }
   });
+}
+
+/** Stops the page's clock, also after a load, so that a slow machine is fast enough too. */
+const stopClock = (page: Page) =>
+  page.evaluate(() => window.sessionStorage.setItem("e2e-now", String(Date.now())));
+
+/** Lets it run again, until the pause of a second is over. */
+async function passPause(page: Page): Promise<void> {
+  await page.evaluate(() => window.sessionStorage.removeItem("e2e-now"));
+  await page.waitForTimeout(1100);
 }
 
 /** The panel with what an artist rarely needs; one press inside closes it again. */
@@ -835,11 +850,13 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
 
   const { phone, phonePage, item } = await phoneWith("iPhone 15");
   const openChat = item.getByRole("link", { name: /Open Instagram chat/ });
+  const opening = item.getByRole("button", { name: "Opening…" });
   const nameNow = async () => (await item.getByRole("heading").textContent()) ?? "";
   const tapChat = async () => {
     await openChat.tap();
-    // Nobody is back sooner: the sent button stays quiet for a second.
-    await phonePage.waitForTimeout(1100);
+    // The page does not notice the app here, so the sent buttons wait for their limit.
+    await expect(opening).toBeVisible();
+    await expect(opening).toHaveCount(0, { timeout: 10_000 });
   };
   const first = await nameNow();
   await item.getByRole("button", { name: "Copy message" }).tap();
@@ -886,7 +903,7 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
   const box = await link.boundingBox();
   const at = [(box?.x ?? 0) + 30, (box?.y ?? 0) + (box?.height ?? 0) / 2] as const;
   await tablet.phonePage.mouse.click(...at);
-  const mark = tablet.item.getByRole("button", { name: "Sent, copy the next one" });
+  const mark = tablet.item.getByRole("button", { name: "Opening…" });
   await expect(mark).toBeFocused();
   await tablet.phonePage.mouse.click(...at);
   await expect(tablet.phonePage.getByText(/1 sent/)).toHaveCount(0);
@@ -900,7 +917,7 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
   await android.item.getByRole("button", { name: "Skip" }).tap();
   await (await more(android.item, /Copy & open Instagram/)).tap();
   await expect.poll(() => android.asked).toEqual([expect.stringMatching(/ig\.me\/m\/hand\d_/)]);
-  await expect(android.item.getByRole("button", { name: "Sent, open the next one" })).toBeVisible();
+  await expect(android.item.getByRole("button", { name: "Opening…" })).toBeVisible();
   expect(android.phone.pages()).toHaveLength(1);
   await expect(android.phonePage).toHaveURL(/\/sent\/queue$/);
   await android.phone.close();
@@ -1077,6 +1094,7 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   }
   const origin = new URL(page.url()).origin;
   let hasApp = true;
+  let delay = 0;
   const phoneWith = async (device: "iPhone 15" | "Pixel 7") => {
     const phone = await browser.newContext({
       ...devices[device],
@@ -1084,8 +1102,16 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
       storageState: await context.storageState(),
     });
     await phone.grantPermissions(["clipboard-read", "clipboard-write"]);
-    const asked = await answerChats(phone, () => hasApp);
+    const asked = await answerChats(
+      phone,
+      () => hasApp,
+      () => delay,
+    );
     const phonePage = await phone.newPage();
+    await phonePage.addInitScript(() => {
+      const realNow = Date.now;
+      Date.now = () => Number(window.sessionStorage.getItem("e2e-now") ?? realNow());
+    });
     await phonePage.goto("/sent/queue");
     const question = phonePage.getByRole("dialog");
     return {
@@ -1126,12 +1152,7 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   await backFromApp(phonePage);
   await expect(question).toHaveCount(0);
   await expect(chat).not.toHaveAttribute("target");
-  // The clock stands still, so that a slow machine is also back within a second.
-  await phonePage.evaluate(() => {
-    const now = Date.now();
-    Object.assign(window, { realNow: Date.now });
-    Date.now = () => now;
-  });
+  await stopClock(phonePage);
   await chat.tap();
   expect(iphone.phone.pages()).toHaveLength(1);
   // Nothing but the id of the message is kept in the browser.
@@ -1146,9 +1167,13 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   await yes.tap();
   await expect(yes).toBeEnabled();
   expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("awaiting_manual");
-  await phonePage.evaluate(() => {
-    Date.now = (window as unknown as { realNow: () => number }).realNow;
+  // React shows a new part twice in development; the late close event is no answer.
+  await question.evaluate((dialog: HTMLDialogElement) => {
+    dialog.close();
+    dialog.showModal();
   });
+  await passPause(phonePage);
+  await expect(question).toBeVisible();
   for (const button of [yes, notYet]) {
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
@@ -1175,7 +1200,13 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   // Yes marks it as sent and shows the next person.
   await chat.tap();
   await phonePage.waitForTimeout(1100);
+  await stopClock(phonePage);
   await backFromApp(phonePage);
+  // Not with a tap that was on its way when the question came up.
+  await yes.tap();
+  await expect(yes).toBeEnabled();
+  await passPause(phonePage);
+  expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("awaiting_manual");
   await yes.tap();
   await expect(person(ben)).toBeFocused();
   await expect(question).toHaveCount(0);
@@ -1187,10 +1218,17 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   hasApp = false;
   await person(ben).getByRole("button", { name: "Skip" }).tap();
   await person(cleo).getByRole("button", { name: "Copy message" }).tap();
+  await expect(chat).toBeFocused();
+  await stopClock(phonePage);
   await chat.tap();
   await expect(phonePage).toHaveURL(/^https:\/\/wa\.me\//);
   await phonePage.goBack();
   await expect(question).toHaveAccessibleName(`Did you send it to ${cleo}?`);
+  // The same after a load, where the buttons under it did nothing yet.
+  await yes.tap();
+  await expect(yes).toBeEnabled();
+  await passPause(phonePage);
+  expect(await stateOf(workspaceId, cleo, "whatsapp")).toBe("awaiting_manual");
   await notYet.tap();
   await expect(person(cleo)).toBeInViewport({ ratio: 0.5 });
   await expect(chat).toBeFocused();
@@ -1198,6 +1236,9 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   await phonePage.reload();
   await expect(person(ben)).toBeVisible();
   await expect(question).toHaveCount(0);
+  // Copied, so that the server would take a wrong Mark as sent for him below.
+  await person(ben).getByRole("button", { name: "Copy message" }).tap();
+  await expect(chat).toBeVisible();
 
   // Marked as sent on the computer meanwhile: the page that waited says so.
   hasApp = true;
@@ -1224,6 +1265,14 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   await onComputer(dora, "Remove from list");
   await phonePage.goBack();
   await expect(question).toHaveAccessibleName(`Your message to ${dora}`);
+  await expect(question.getByRole("alert")).toContainText("This message is no longer waiting.");
+  // The letters do nothing to the person behind it.
+  await phonePage.keyboard.press("s");
+  await phonePage.keyboard.press("n");
+  await phonePage.keyboard.press("j");
+  await phonePage.waitForTimeout(500);
+  await expect(question).toHaveAccessibleName(`Your message to ${dora}`);
+  expect(await stateOf(workspaceId, ben, "whatsapp")).toBe("awaiting_manual");
   await phonePage.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
   await expect(person(ben)).toBeFocused();
@@ -1236,7 +1285,7 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   await expect(
     android.phonePage.getByText(/press Copy & open, paste the message there/),
   ).toHaveCount(1);
-  await android.person(ben).getByRole("button", { name: "Copy & open WhatsApp" }).tap();
+  await (await more(android.person(ben), "Copy & open WhatsApp")).tap();
   await expect.poll(() => android.asked).toHaveLength(1);
   expect(android.phone.pages()).toHaveLength(1);
   await expect(android.person(ben).getByText(/Your WhatsApp chat with .* is open/)).toBeVisible();
@@ -1244,16 +1293,40 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   await backFromApp(android.phonePage);
   await expect(android.question).toHaveAccessibleName(`Did you send it to ${ben}?`);
   await shot(android.phonePage, "android-question");
+  await android.phonePage.waitForTimeout(1100);
   await android.yes.tap();
   await expect(android.person(emil)).toBeFocused();
   expect(await stateOf(workspaceId, ben, "whatsapp")).toBe("sent");
 
   // The website instead of the app, and the answer still counts after the way back.
   hasApp = false;
+  delay = 4000;
+  // It takes a while to answer, and a second tap or a key marks nobody meanwhile.
+  // Pressed from inside the page: Playwright itself waits for the website.
+  await android.phonePage.evaluate(() => {
+    document.addEventListener(
+      "click",
+      () =>
+        setTimeout(() => {
+          const button = document.activeElement as HTMLElement;
+          window.sessionStorage.setItem("e2e-pressed", button.textContent);
+          button.click();
+          for (const key of ["s", "n"]) {
+            document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+          }
+        }, 2000),
+      { once: true },
+    );
+  });
   await android.person(emil).getByRole("button", { name: "Copy & open WhatsApp" }).tap();
   await expect(android.phonePage).toHaveURL(/^https:\/\/wa\.me\//);
   await android.phonePage.goBack();
   await expect(android.question).toHaveAccessibleName(`Did you send it to ${emil}?`);
+  expect(
+    await android.phonePage.evaluate(() => window.sessionStorage.getItem("e2e-pressed")),
+  ).toContain("Opening…");
+  expect(await stateOf(workspaceId, emil, "whatsapp")).toBe("awaiting_manual");
+  await android.phonePage.waitForTimeout(1100);
   await android.yes.tap();
   await expect(android.person(finn)).toBeFocused();
   expect(await stateOf(workspaceId, emil, "whatsapp")).toBe("sent");

@@ -203,6 +203,17 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
   }
 }
 
+/**
+ * How long the sent buttons stay quiet once the next person or the question is
+ * shown, or the chat was opened: a press that was meant for something else
+ * would mark someone who got nothing.
+ */
+const NEXT_PAUSE_MS = 1000;
+
+export function isTooSoon(now: number, ...shownAt: readonly number[]): boolean {
+  return shownAt.some((at) => now - at < NEXT_PAUSE_MS);
+}
+
 export type QueueShortcut = "copy" | "open" | "sent" | "sentAndNext" | "next" | "previous";
 
 const SHORTCUTS: Record<string, QueueShortcut> = {
@@ -226,9 +237,10 @@ export function shortcutFor(event: {
   repeat: boolean;
   /** The focused element is a text field, a select or editable content. */
   inField: boolean;
+  /** A question or notice covers the list. */
+  inDialog: boolean;
 }): QueueShortcut | null {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.inField) {
-    return null;
-  }
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return null;
+  if (event.inField || event.inDialog) return null;
   return SHORTCUTS[event.key.toLowerCase()] ?? null;
 }

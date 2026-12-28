@@ -1547,6 +1547,7 @@
     },
     "sentAndNext": "Sent, open the next one",
     "sentAndCopyNext": "Sent, copy the next one",
+    "opening": "Opening…",
     "openingNext": "Opening the next one…",
     "copyingNext": "Copying the next one…",
     "nextUp": "Next: {name}, {channel}",

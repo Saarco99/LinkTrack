@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const OPENING_LIMIT_MS = 5000;
 const ANA = "0b6c4f5e-3a8f-4d4b-9a51-1f1c2d3e4f50";
 const BEN = "1c7d5a6f-4b9a-4e5c-8b62-2a2d3e4f5a61";
 
@@ -133,6 +134,54 @@ describe("coming back from a chat", () => {
     expect(chat.askAbout()).toBe(ANA);
     chat.chatAnswered(ANA);
     expect(chat.askAbout()).toBeNull();
+  });
+
+  it("is opening until the artist left, also when the site is slow", async () => {
+    vi.useFakeTimers();
+    try {
+      const chat = await loadPage();
+      expect(chat.isOpening()).toBe(false);
+      chat.chatOpened(ANA);
+      vi.advanceTimersByTime(OPENING_LIMIT_MS - 1);
+      expect(chat.isOpening()).toBe(true);
+      onChange.mockClear();
+      show("hidden");
+      expect(chat.isOpening()).toBe(false);
+      expect(onChange).toHaveBeenCalled();
+      show("visible");
+      expect(chat.isOpening()).toBe(false);
+      // A chat that did not open, and the page after a load, are not opening either.
+      chat.chatOpened(BEN);
+      chat.chatAnswered(BEN);
+      expect(chat.isOpening()).toBe(false);
+      chat.chatOpened(BEN);
+      expect((await loadPage()).isOpening()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops waiting when nobody was seen leaving, and still asks after a later return", async () => {
+    vi.useFakeTimers();
+    try {
+      const chat = await loadPage();
+      chat.chatOpened(ANA);
+      vi.advanceTimersByTime(OPENING_LIMIT_MS - 1000);
+      // Another chat starts a wait of its own.
+      chat.chatOpened(BEN);
+      vi.advanceTimersByTime(1000);
+      expect(chat.isOpening()).toBe(true);
+      onChange.mockClear();
+      vi.advanceTimersByTime(OPENING_LIMIT_MS - 1000);
+      expect(chat.isOpening()).toBe(false);
+      expect(onChange).toHaveBeenCalled();
+      expect(chat.askAbout()).toBeNull();
+      show("hidden");
+      show("visible");
+      expect(chat.askAbout()).toBe(BEN);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("listens no more once the page is left", async () => {

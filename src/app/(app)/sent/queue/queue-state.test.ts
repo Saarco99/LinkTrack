@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   initialQueueState,
   isGone,
+  isTooSoon,
   leftToSend,
   queueReducer,
   sendableAfter,
@@ -184,6 +185,16 @@ describe("leftToSend", () => {
   });
 });
 
+describe("isTooSoon", () => {
+  it("keeps the sent buttons quiet for a second after each moment that could trick a finger", () => {
+    // The chat was opened long ago, or before the page was loaded again (0),
+    // and the question has only just appeared.
+    expect(isTooSoon(100_000, 0, 99_900)).toBe(true);
+    expect(isTooSoon(100_000, 99_001, 0)).toBe(true);
+    expect(isTooSoon(100_000, 0, 99_000)).toBe(false);
+  });
+});
+
 describe("shortcutFor", () => {
   const press = (key: string, extra: Partial<Parameters<typeof shortcutFor>[0]> = {}) =>
     shortcutFor({
@@ -193,6 +204,7 @@ describe("shortcutFor", () => {
       metaKey: false,
       repeat: false,
       inField: false,
+      inDialog: false,
       ...extra,
     });
 
@@ -204,6 +216,12 @@ describe("shortcutFor", () => {
     expect(press("j")).toBe("next");
     expect(press("k")).toBe("previous");
     expect(press("x")).toBeNull();
+  });
+
+  it("does nothing behind an open question, whoever it is about", () => {
+    for (const key of ["c", "o", "s", "n", "j", "k"]) {
+      expect(press(key, { inDialog: true })).toBeNull();
+    }
   });
 
   it("leaves typing, browser shortcuts and held keys alone", () => {

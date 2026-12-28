@@ -4,12 +4,13 @@ import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { checkAssistedAction } from "./actions";
-import type { QueueItemError } from "./queue-state";
+import { isTooSoon, type QueueItemError } from "./queue-state";
 
 /**
  * "Did you send it?", over the list when the artist comes back from a chat.
  * When the message changed meanwhile, for example in another window, it says
- * that instead. Escape and the phone's Back count as "Not yet".
+ * that instead. Escape counts as "Not yet", and so does Back in browsers that
+ * close a dialog with it. Leaving the page answers nothing.
  */
 export function SentQuestion({
   messageId,
@@ -41,6 +42,7 @@ export function SentQuestion({
   const dialog = useRef<HTMLDialogElement>(null);
   const answers = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
+  const shownAt = useRef(0);
   const id = useId();
   const shown = name !== null;
   const [answered, setAnswered] = useState(false);
@@ -66,6 +68,7 @@ export function SentQuestion({
     if (!shown || !element) return;
     leaving.current = false;
     if (!element.open) element.showModal();
+    shownAt.current = Date.now();
     // Next.js keeps a page that was left, and it must not come back covered.
     return () => {
       leaving.current = true;
@@ -85,7 +88,9 @@ export function SentQuestion({
       aria-labelledby={`${id}-title`}
       aria-describedby={problem || failed ? `${id}-text` : undefined}
       onClose={() => {
-        if (leaving.current) return;
+        // Closed by the page itself. The event comes later, when React may
+        // have shown it again already, as it does in development.
+        if (leaving.current || dialog.current?.open) return;
         if (problem) onKnown();
         else onNotYet();
       }}
@@ -95,7 +100,7 @@ export function SentQuestion({
         {problem ? t("back.changedTitle", { name }) : t("back.question", { name })}
       </h2>
       {problem || failed ? (
-        <p id={`${id}-text`} role={failed ? "alert" : undefined} className="mt-2">
+        <p id={`${id}-text`} role="alert" className="mt-2">
           {problem === "not_waiting" ? t("back.changed") : t(`errors.${problem ?? "unexpected"}`)}
         </p>
       ) : null}
@@ -115,6 +120,8 @@ export function SentQuestion({
                 if (event.repeat) event.preventDefault();
               }}
               onClick={() => {
+                // It may have come up under a tap that was meant for the page.
+                if (isTooSoon(Date.now(), shownAt.current)) return;
                 setAnswered(true);
                 onSent();
               }}

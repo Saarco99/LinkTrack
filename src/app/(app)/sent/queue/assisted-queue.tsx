@@ -27,10 +27,11 @@ import {
   markSentAndCopyNextAction,
   removeAssistedAction,
 } from "./actions";
-import { askAbout, chatAnswered, chatOpened, watchReturn } from "./chat-return";
+import { askAbout, chatAnswered, chatOpened, isOpening, watchReturn } from "./chat-return";
 import {
   initialQueueState,
   isGone,
+  isTooSoon,
   leftToSend,
   MAX_NEXT,
   queueReducer,
@@ -131,12 +132,6 @@ function goToChat(url: string): boolean {
   return true;
 }
 
-/**
- * How long the sent buttons stay quiet once the next person is shown, or the
- * chat was opened: a second press by accident would mark someone who got nothing.
- */
-const NEXT_PAUSE_MS = 1000;
-
 /** A letter-key hint inside a button; phones have no keyboard, so it is hidden there. */
 function Key({ children }: { children: ReactNode }) {
   return (
@@ -203,6 +198,7 @@ export function AssistedQueue({
   }
   /** The message whose chat was opened from here, once the artist is back. */
   const askedId = useSyncExternalStore(watchReturn, askAbout, () => null);
+  const opening = useSyncExternalStore(watchReturn, isOpening, () => false);
   const [seenAskedId, setSeenAskedId] = useState<string | null>(null);
   if (askedId !== seenAskedId) {
     setSeenAskedId(askedId);
@@ -381,13 +377,14 @@ export function AssistedQueue({
     return t("copyManually");
   };
 
-  const isSecondPress = () => now() - nextShownAt.current < NEXT_PAUSE_MS;
+  /** Nobody can have sent it yet: a second press, or a chat that is still opening. */
+  const isTooEarly = () => isOpening() || isTooSoon(now(), nextShownAt.current);
 
   /** One press between two chats: this one is sent, the next one is copied and opened. */
   const sentAndNext = async (item: QueueItemView) => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
-    if (isSecondPress()) return;
+    if (isTooEarly()) return;
     const candidates = candidatesAfter(item).slice(0, MAX_NEXT);
     dispatch({ type: "started", id: item.messageId, busy: "sendAndNext" });
     const request = markSentAndCopyNextAction(item.messageId, candidates).catch(() => null);
@@ -428,7 +425,7 @@ export function AssistedQueue({
   const finish = async (item: QueueItemView, how: "send" | "remove") => {
     const status = statusOf(item.messageId);
     if (!status || status.busy || isGone(status)) return;
-    if (how === "send" && isSecondPress()) return;
+    if (how === "send" && isTooEarly()) return;
     dispatch({ type: "started", id: item.messageId, busy: how });
     const action = how === "send" ? markAssistedSentAction : removeAssistedAction;
     const result = await action(item.messageId).catch(() => null);
@@ -486,8 +483,6 @@ export function AssistedQueue({
   };
 
   const onShortcut = useEffectEvent((shortcut: QueueShortcut) => {
-    // The question comes first; the letters do nothing behind it.
-    if (asked) return;
     const item = currentId ? byId.get(currentId) : undefined;
     if (!item) return;
     switch (shortcut) {
@@ -514,6 +509,7 @@ export function AssistedQueue({
         metaKey: event.metaKey,
         repeat: event.repeat,
         inField: inField(event.target),
+        inDialog: document.querySelector("dialog:modal") !== null,
       });
       if (shortcut === null) return;
       event.preventDefault();
@@ -712,6 +708,7 @@ export function AssistedQueue({
                       else openRefs.current.delete(id);
                     }}
                     inThisTab={inThisTab}
+                    opening={opening}
                     asksOpened={item.opened && id !== askedId && !notYetIds.includes(id)}
                     onLeave={phone !== null && wasCopied(item) ? () => leaveFor(item) : undefined}
                     onOpened={() => {
@@ -762,6 +759,7 @@ function QueueItem({
   sentRef,
   openRef,
   inThisTab,
+  opening,
   asksOpened,
   onLeave,
   onOpened,
@@ -783,6 +781,8 @@ function QueueItem({
   openRef: (element: HTMLAnchorElement | null) => void;
   /** Whether this chat opens in this tab, because the phone's app takes over. */
   inThisTab: (item: QueueItemView) => boolean;
+  /** A chat was opened and the artist is still here: the sent buttons wait. */
+  opening: boolean;
   /** Their page was opened, so ask whether the message was sent. */
   asksOpened: boolean;
   /** On a phone, right before a link leaves for the chat of a copied message. */
@@ -829,6 +829,8 @@ function QueueItem({
   const mayBeSent = copiedBefore || copiedNow;
   const nextLine = next ? t("nextUp", { name: next.name, channel: tChannels(next.channel) }) : null;
   const copyIsMain = !copiedNow && (next === undefined || gone);
+  /** Not `disabled`, which would drop the focus that waits there for the way back. */
+  const waiting = opening && "opacity-50";
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const morePanel = useRef<HTMLDivElement>(null);
@@ -1067,9 +1069,10 @@ function QueueItem({
             type="button"
             size="lg"
             variant={opensFirst ? "outline" : "default"}
-            className={mainButton}
+            className={cn(mainButton, waiting)}
             onKeyDown={ignoreHeldKey}
             onClick={onSentAndNext}
+            aria-disabled={opening || undefined}
             disabled={busy}
             pending={status.busy === "sendAndNext"}
             aria-describedby={`${headingId} ${nextId}`}
@@ -1077,7 +1080,9 @@ function QueueItem({
           >
             {status.busy === "sendAndNext"
               ? t(nextOnlyCopied ? "copyingNext" : "openingNext")
-              : nextLabel}
+              : opening
+                ? t("opening")
+                : nextLabel}
             {nextOnlyCopied ? null : inNewTab(next)}
             <Key>N</Key>
           </Button>
@@ -1089,13 +1094,14 @@ function QueueItem({
           type="button"
           size="lg"
           variant={copiedNow && !next && !opensFirst ? "default" : "outline"}
-          className={copiedNow && !next ? mainButton : stepButtonClass}
+          className={cn(copiedNow && !next ? mainButton : stepButtonClass, waiting)}
           onKeyDown={ignoreHeldKey}
           onClick={onSent}
+          aria-disabled={opening || undefined}
           disabled={gone || busy}
           aria-keyshortcuts="S"
         >
-          {status.busy === "send" ? t("saving") : t("markSent")}
+          {status.busy === "send" ? t("saving") : opening && !next ? t("opening") : t("markSent")}
           <Key>S</Key>
         </Button>
         {position.total > 1 ? (
