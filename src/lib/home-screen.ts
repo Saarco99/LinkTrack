@@ -27,7 +27,10 @@ const IOS_OTHER_BROWSER = /\b(CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo|YaBrowser|
 const SAFARI_TOKEN = /\bSafari\//;
 const IOS_VERSION = /\bOS (\d+)_(\d+)/;
 
-function isIos({ userAgent, maxTouchPoints }: HomeScreenEnv): boolean {
+export function isIos({
+  userAgent,
+  maxTouchPoints,
+}: Pick<HomeScreenEnv, "userAgent" | "maxTouchPoints">): boolean {
   if (IOS_DEVICE.test(userAgent)) return true;
   return /\bMacintosh\b/.test(userAgent) && maxTouchPoints > 1;
 }
