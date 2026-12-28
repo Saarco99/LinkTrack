@@ -79,22 +79,25 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
   const applied = appliedContactFilters(listParams);
   const filtered = applied.length > 0;
 
-  const [warmth, tags, genres, duplicates] = await Promise.all([
-    contactWarmth(membership.workspaceId),
+  // Everybody's listening history, only for a list that is chosen or sorted by it.
+  const byWarmth = warmOnly || warmestFirst;
+  const [everyWarmth, tags, genres, duplicates] = await Promise.all([
+    byWarmth ? contactWarmth(membership.workspaceId) : null,
     listContactTags(membership.workspaceId),
     listContactGenres(membership.workspaceId),
     showArchived ? 0 : countContactDuplicates(membership.workspaceId),
   ]);
-  const filter = contactListFilter(listParams, warmth);
+  const filter = contactListFilter(listParams, everyWarmth ?? new Map());
   const [{ contacts, pages }, exportable] = await Promise.all([
     listContacts(membership.workspaceId, { ...filter, page: Number(first(params.page) ?? 1) }),
     countContactsForExport(membership.workspaceId, filter),
   ]);
 
   const contactIds = contacts.map((contact) => contact.id);
-  const [reasons, ownOptOuts] = await Promise.all([
+  const [reasons, ownOptOuts, warmth] = await Promise.all([
     findNotContactable(membership.workspaceId, contactIds),
     findOwnOptOuts(membership.workspaceId, contactIds),
+    everyWarmth ?? contactWarmth(membership.workspaceId, contactIds),
   ]);
   const badges = new Map(
     contacts.flatMap((contact) => {

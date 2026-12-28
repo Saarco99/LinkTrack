@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   poweredByHeader: false,
+  // Caddy compresses (deploy/Caddyfile). Next.js does it for each small piece
+  // of a page as it streams, which made some pages ten times bigger.
+  compress: false,
   // Fixed at build time, so starting a built copy with it set changes nothing:
   // only a build made for the tests accepts the test licence key
   // (src/server/licence/keys.ts).

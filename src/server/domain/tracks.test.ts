@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fieldErrorsOf } from "@/lib/form";
-import { formatDuration, parseDuration, trackInputSchema, trackLengthSeconds } from "./tracks";
+import { formatDuration, parseDuration, trackLengthSeconds } from "./track-length";
+import { trackInputSchema } from "./tracks";
 
 function errorsOf(input: Record<string, string>) {
   const result = trackInputSchema.safeParse(input);

@@ -16,7 +16,7 @@ import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { contact, feedback, listenLink, user } from "@/server/db/schema";
 import { leadingId3Size, readRiffChunks } from "@/server/domain/audio-tags";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import {
   addRecipients,
   createCampaign,

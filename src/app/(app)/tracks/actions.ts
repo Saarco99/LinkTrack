@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
-import { waveformSchema } from "@/server/domain/audio";
+import { waveformSchema } from "@/server/domain/waveform";
 import type { ImportedTrackDetails } from "@/server/domain/soundcloud-import";
 import { parseAssetLink } from "@/server/domain/track-assets";
 import { draftCampaignsForNewTrack } from "@/server/repositories/campaign-presets";

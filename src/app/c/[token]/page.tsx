@@ -19,7 +19,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { shownLogoOf } from "@/server/domain/listening-look";
 import { backdropOf } from "@/server/domain/listening-style";
-import { formatDuration, trackLengthSeconds } from "@/server/domain/tracks";
+import { formatDuration, trackLengthSeconds } from "@/server/domain/track-length";
 import { loadCatalogPage, type CatalogPageTrack } from "@/server/services/catalog-page";
 import { lookOfCatalogToken } from "@/server/services/listening-look";
 import { wordsOfCatalogToken } from "@/server/services/page-words";

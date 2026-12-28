@@ -19,7 +19,7 @@ import {
   pageVersion,
 } from "@/server/db/schema";
 import type { ContactRole } from "@/server/domain/contacts/contact-options";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import type { OwnAnswer, SentAnswer } from "@/server/domain/page-questions";
 import { normalPage, type PageVersionInput } from "@/server/domain/page-versions";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";

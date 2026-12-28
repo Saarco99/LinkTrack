@@ -111,6 +111,8 @@ const FOLDED = ["Release day", "Where it was played", "Share a report", "Details
 const LONG_EMAIL = `${"maximiliana".repeat(5).slice(0, 48)}@example.com`;
 
 test("a name and an address of 60 characters fit a small phone", async ({ page }) => {
+  // It opens every page of the app, which takes most of half a minute.
+  test.setTimeout(90_000);
   await page.setViewportSize(SMALL_PHONE);
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await seedSentDashboard(workspaceId);

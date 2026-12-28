@@ -38,7 +38,7 @@ import {
   type SeedVisit,
 } from "@/server/domain/dev-seed";
 import { emailAccountInputSchema, EMAIL_ACCOUNT_DEFAULTS } from "@/server/domain/email-account";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import { parseAssetLink } from "@/server/domain/track-assets";
 import { trackInputSchema } from "@/server/domain/tracks";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";

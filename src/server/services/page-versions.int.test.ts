@@ -10,7 +10,7 @@ import { db } from "@/server/db/client";
 import { PG_CHECK_VIOLATION } from "@/server/db/errors";
 import { contact, feedback, message, pageVersion } from "@/server/db/schema";
 import type { ContactRole } from "@/server/domain/contacts/contact-options";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import { MAX_PAGE_VERSIONS, type PageVersionInput } from "@/server/domain/page-versions";
 import type { PageWords } from "@/server/domain/page-words";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";

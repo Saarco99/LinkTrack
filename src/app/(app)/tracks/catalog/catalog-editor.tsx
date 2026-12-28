@@ -43,7 +43,7 @@ import type { SavedLook, ShownLogo } from "@/server/domain/listening-look";
 import { backdropOf } from "@/server/domain/listening-style";
 import type { PageWords } from "@/server/domain/page-words";
 import { moveItem } from "@/server/domain/release-order";
-import { trackLengthSeconds } from "@/server/domain/tracks";
+import { trackLengthSeconds } from "@/server/domain/track-length";
 import type { CatalogCandidate, StoredCatalog } from "@/server/repositories/catalog";
 import { trackLabel } from "../../campaigns/labels";
 import { BUTTON_SIZE, MoveButton, type Direction } from "../releases/release-editor";

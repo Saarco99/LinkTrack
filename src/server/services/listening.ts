@@ -30,7 +30,8 @@ import {
   type DownloadState,
 } from "@/server/domain/listening/access";
 import { beaconSchema, type Beacon } from "@/server/domain/listening/beacon";
-import type { FeedbackInput, WillPlay } from "@/server/domain/listening/feedback";
+import type { WillPlay } from "@/server/domain/listening/feedback";
+import type { FeedbackInput } from "@/server/domain/listening/feedback-input";
 import { isListenLinkOpen } from "@/server/domain/listening/links";
 import {
   soundCloudDestination,

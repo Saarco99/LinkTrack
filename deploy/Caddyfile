@@ -1,6 +1,7 @@
 # HTTPS in front of LinkTrack. Caddy gets and renews a Let's Encrypt
 # certificate for LINKTRACK_DOMAIN by itself; ports 80 and 443 must be open.
 {$LINKTRACK_DOMAIN} {
+	# The only compression there is: Next.js has its own turned off.
 	encode zstd gzip
 	# Browsers that saw the site once refuse plain HTTP for a year.
 	header Strict-Transport-Security "max-age=31536000"

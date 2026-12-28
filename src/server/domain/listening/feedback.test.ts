@@ -3,10 +3,10 @@ import {
   answeredQuestion,
   askedQuestion,
   EMPTY_FEEDBACK,
-  feedbackInputSchema,
   questionToShow,
   SHORT_ANSWER_MAX,
 } from "./feedback";
+import { feedbackInputSchema } from "./feedback-input";
 
 function issues(input: Record<string, unknown>) {
   const result = feedbackInputSchema.safeParse(input);

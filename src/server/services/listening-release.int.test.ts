@@ -18,7 +18,7 @@ import {
   listenSessionTrack,
   releaseTrack,
 } from "@/server/db/schema";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import { acceptBeacon, loadListeningPage, submitFeedback, submitWillPlay } from "./listening";
 import { streamArtwork, streamAudio } from "./listening-media";
 
