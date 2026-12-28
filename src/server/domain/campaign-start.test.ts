@@ -3,6 +3,7 @@ import { campaignLimits } from "./campaigns";
 import {
   campaignNameFrom,
   FIRST_CAMPAIGN,
+  mayBeAutomaticDraft,
   nameFollowsPick,
   startSettings,
   type StartSettings,
@@ -81,5 +82,27 @@ describe("nameFollowsPick", () => {
     expect(nameFollowsPick("Night Drive", "Night Drive")).toBe(true);
     expect(nameFollowsPick("Summer promo", "Night Drive")).toBe(false);
     expect(nameFollowsPick("Summer promo", "")).toBe(false);
+  });
+});
+
+describe("mayBeAutomaticDraft", () => {
+  const trackCreatedAt = new Date("2026-12-20T10:00:00Z");
+  const after = (seconds: number) => new Date(trackCreatedAt.getTime() + seconds * 1000);
+
+  it("knows a draft named after a track and a preset that came right after the track", () => {
+    const draft = { name: "Night Drive: Techno DJs", createdAt: after(2), trackCreatedAt };
+    expect(mayBeAutomaticDraft(draft)).toBe(true);
+    const cut = "a".repeat(campaignLimits.name);
+    expect(mayBeAutomaticDraft({ ...draft, name: cut })).toBe(true);
+  });
+
+  it("leaves the artist's own campaigns alone", () => {
+    const own = { name: "Night Drive", createdAt: after(2), trackCreatedAt };
+    expect(mayBeAutomaticDraft(own)).toBe(false);
+    const later = { name: "Night Drive: Techno DJs", createdAt: after(3600), trackCreatedAt };
+    expect(mayBeAutomaticDraft(later)).toBe(false);
+    expect(mayBeAutomaticDraft({ ...later, createdAt: after(2), trackCreatedAt: null })).toBe(
+      false,
+    );
   });
 });

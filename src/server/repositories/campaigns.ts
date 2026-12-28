@@ -38,7 +38,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { BounceReason } from "@/server/domain/bounces";
-import type { StartSettings } from "@/server/domain/campaign-start";
+import { mayBeAutomaticDraft, type StartSettings } from "@/server/domain/campaign-start";
 import { subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
   campaignDisplayStatus,
@@ -423,6 +423,12 @@ export async function listAccountChoices(workspaceId: string): Promise<AccountCh
     .orderBy(asc(channelAccount.label));
 }
 
+export interface LastCampaign extends StartSettings {
+  campaignId: string;
+  /** It had downloads on, but maybe nobody chose that, so they start off. */
+  downloadsLeftOut: boolean;
+}
+
 /**
  * The settings of the last campaign the artist started in this workspace,
  * for the next one to start with; null before the first. One they started
@@ -430,10 +436,10 @@ export async function listAccountChoices(workspaceId: string): Promise<AccountCh
  * went on. Left out is what LinkTrack made by itself, so a setting nobody
  * looked at never carries over: sample data, the "It's out" thank-you, and
  * drafts that a preset made for a new track (those have no `createdBy`).
+ * Such drafts from before #214 do have one. When the last campaign may be one
+ * of them, its downloads are left out: off is the safe side.
  */
-export async function getLastCampaignSettings(
-  workspaceId: string,
-): Promise<(StartSettings & { campaignId: string }) | null> {
+export async function getLastCampaignSettings(workspaceId: string): Promise<LastCampaign | null> {
   const [row] = await db()
     .select({
       campaignId: campaign.id,
@@ -442,8 +448,12 @@ export async function getLastCampaignSettings(
       allowDownload: campaign.allowDownload,
       feedbackBeforeDownload: campaign.feedbackBeforeDownload,
       playLimit: campaign.playLimit,
+      name: campaign.name,
+      createdAt: campaign.createdAt,
+      trackCreatedAt: track.createdAt,
     })
     .from(campaign)
+    .leftJoin(track, trackOfCampaign)
     .where(
       and(
         eq(campaign.workspaceId, workspaceId),
@@ -454,7 +464,15 @@ export async function getLastCampaignSettings(
     )
     .orderBy(desc(campaign.createdAt), desc(campaign.id))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { name, createdAt, trackCreatedAt, ...settings } = row;
+  const downloadsLeftOut =
+    settings.allowDownload && mayBeAutomaticDraft({ name, createdAt, trackCreatedAt });
+  return {
+    ...settings,
+    allowDownload: settings.allowDownload && !downloadsLeftOut,
+    downloadsLeftOut,
+  };
 }
 
 export type CreateCampaignResult =

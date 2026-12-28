@@ -24,6 +24,8 @@ export interface SubjectOption extends SelectOption {
 
 export interface StartPreset extends PresetOption {
   settings: SettingsValues;
+  /** What the preset holds, in one string: another one means it was edited. */
+  revision: string;
 }
 
 export function CampaignSettingsForm({
@@ -108,21 +110,24 @@ export function CampaignSettingsForm({
   }
   const preset = presets.find((option) => option.id === presetId) ?? null;
   const suggested = suggestedName(subject, presetId);
+  // Next.js keeps this page. A preset edited in between fills its settings in again.
+  const revision = preset?.revision ?? null;
+  const [seenRevision, setSeenRevision] = useState(revision);
+  if (revision !== seenRevision) {
+    setSeenRevision(revision);
+    if (preset) setStart({ ...start, settings: preset.settings });
+  }
 
-  /** The name goes along with the choice until the artist types their own. */
-  function follow(nextSubject: string, nextPreset: string | null) {
+  // The name goes along with the track and the preset until the artist types their own.
+  const filledName = useRef(suggested);
+  useEffect(() => {
     const field = nameField.current;
-    if (field && nameFollowsPick(field.value, suggested)) {
-      field.value = suggestedName(nextSubject, nextPreset);
-    }
-  }
-  function pickSubject(next: string) {
-    follow(next, presetId);
-    setSubject(next);
-  }
+    if (field && nameFollowsPick(field.value, filledName.current)) field.value = suggested;
+    filledName.current = suggested;
+  }, [suggested]);
+
   function pickPreset(next: string | null) {
     if (next === presetId) return;
-    follow(subject, next);
     setPresetId(next);
     // Its settings, whatever was changed by hand before: that is what was pressed.
     setStart((before) => ({ ...before, settings: settingsOf(next) }));
@@ -190,7 +195,7 @@ export function CampaignSettingsForm({
             label={t(withReleases ? "trackOrRelease" : "track")}
             hint={withReleases ? t("trackOrReleaseHint") : undefined}
             defaultValue={start.subject}
-            onChange={(event) => pickSubject(event.target.value)}
+            onChange={(event) => setSubject(event.target.value)}
             options={withReleases ? placeholder : [...placeholder, ...tracks]}
             groups={
               withReleases

@@ -66,6 +66,10 @@ export async function createCampaignAction(
   const { user, membership } = await requireMember();
   const { workspaceId } = membership;
   const { values, input } = readForm(formData, [...CAMPAIGN_FIELDS, "filledName", "presetId"]);
+  const subject = parseSubjectValue(input.trackId);
+  // The form fills the name in as the track is picked, but only with JavaScript.
+  const nameFollows = nameFollowsPick(input.name ?? "", input.filledName ?? "");
+  const title = subject && nameFollows ? await subjectName(workspaceId, subject) : null;
   const presetId = idSchema.safeParse(input.presetId);
   const preset = presetId.success ? await getPreset(workspaceId, presetId.data) : null;
   if (input.presetId !== undefined && !preset) {
@@ -73,17 +77,17 @@ export async function createCampaignAction(
     refresh();
     return {
       status: "error",
-      values: { ...values, presetId: "" },
+      values: {
+        ...values,
+        presetId: "",
+        // Without the preset's name, which LinkTrack had filled in.
+        ...(nameFollows ? { name: title === null ? "" : campaignNameFrom(title) } : {}),
+      },
       fieldErrors: {},
       formError: "presetGone",
     };
   }
-  const subject = parseSubjectValue(input.trackId);
-  // The form fills the name in as the track is picked, but only with JavaScript.
-  if (subject && nameFollowsPick(input.name ?? "", input.filledName ?? "")) {
-    const title = await subjectName(workspaceId, subject);
-    if (title !== null) input.name = campaignNameFrom(title, preset?.name);
-  }
+  if (title !== null) input.name = campaignNameFrom(title, preset?.name);
   const parsed = campaignSettingsSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors = fieldErrorsOf(parsed.error);

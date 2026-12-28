@@ -29,6 +29,28 @@ export const FIRST_CAMPAIGN: StartSettings = {
   playLimit: null,
 };
 
+/** How long after its track an automatic draft may come: several presets with long lists take a while. */
+const AUTOMATIC_WITHIN_MS = 5 * 60_000;
+
+/**
+ * Whether a campaign may be one that a preset drafted by itself for a new
+ * track. Since #214 those have no creator; older ones look like the artist's
+ * own. They came right after the track was added and are named "track: preset".
+ * A preset the artist pressed that fast looks the same, so this says "may".
+ */
+export function mayBeAutomaticDraft(campaign: {
+  name: string;
+  createdAt: Date;
+  /** Null for a release: a new release drafts nothing. */
+  trackCreatedAt: Date | null;
+}): boolean {
+  if (campaign.trackCreatedAt === null) return false;
+  const after = campaign.createdAt.getTime() - campaign.trackCreatedAt.getTime();
+  if (after > AUTOMATIC_WITHIN_MS) return false;
+  // A long title was cut before the preset's name.
+  return campaign.name.includes(": ") || campaign.name.length >= campaignLimits.name;
+}
+
 /**
  * The settings a campaign opens with: the picked preset's, else those of the
  * artist's last campaign, else a first campaign's. `accountIds` are the email

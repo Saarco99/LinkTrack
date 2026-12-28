@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CheckboxField, FormField, SelectField } from "@/components/form-field";
 import { useErrorText } from "@/components/use-error-text";
 import type { FieldErrors } from "@/lib/form";
@@ -76,17 +76,23 @@ export function SettingsFold({
     const form = inside.closest("form");
     if (form) setShown((before) => settingsOnScreen(form, before));
   };
+  // Changed before the page's scripts were there, or put back by the browser
+  // after a reload: nothing told the line, so it reads the fields as on a toggle.
+  const row = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    row.current?.dispatchEvent(new Event("toggle"));
+  }, []);
   const untouched = SETTINGS_FIELDS.every((name) => shown[name] === filled.values[name]);
   const account = accounts.find(({ value }) => value === shown.channelAccountId);
 
   return (
     <details
+      ref={row}
       open={open}
       className="group pixel-box border bg-card"
       onChange={(event) => readFields(event.currentTarget)}
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
-        // Changed before the page's scripts were there: nothing told the line.
         readFields(event.currentTarget);
       }}
     >

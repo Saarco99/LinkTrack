@@ -91,9 +91,9 @@ async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "
   const accountIds = accounts.map((account) => account.id);
   return (
     <CampaignSettingsForm
-      // Next.js keeps this page: after a campaign was started, the next one
-      // begins with its settings and not with what was typed for it.
-      key={last?.campaignId ?? "first"}
+      // Next.js keeps this page, whatever the address asks for: a form for
+      // another track, or after a campaign was started, begins afresh.
+      key={JSON.stringify([last?.campaignId, send, list, preset])}
       list={fromList.ok ? fromList.name : null}
       tracks={trackOptions}
       silent={[
@@ -112,10 +112,12 @@ async function NewCampaign({ searchParams }: Pick<PageProps<"/campaigns/new">, "
         name: row.name,
         listName: row.listName,
         settings: settingsValues(startSettings({ last, preset: row, accountIds })),
+        // Not the settings above: those also change when an account is connected.
+        revision: JSON.stringify([row.channelAccountId, row.linkExpiryDays, row.allowDownload]),
       }))}
       preset={presets.find((row) => row.id === preset)?.id ?? null}
       settings={settingsValues(startSettings({ last, accountIds }))}
-      remembered={last !== null}
+      remembered={last !== null && !last.downloadsLeftOut}
     />
   );
 }

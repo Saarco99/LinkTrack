@@ -230,6 +230,7 @@ describe("campaigns", () => {
       allowDownload: true,
       feedbackBeforeDownload: true,
       playLimit: 3,
+      downloadsLeftOut: false,
     };
     expect(await getLastCampaignSettings(workspaceId)).toEqual(settings);
 
@@ -240,6 +241,15 @@ describe("campaigns", () => {
     expect(await getLastCampaignSettings(workspaceId)).toEqual(settings);
 
     expect(await getLastCampaignSettings(await createWorkspace())).toBeNull();
+
+    // A preset's draft for a new track, from when those still had a creator.
+    const old = await mine({ name: "Night Drive: Techno DJs" });
+    expect(await getLastCampaignSettings(workspaceId)).toEqual({
+      ...settings,
+      campaignId: old,
+      allowDownload: false,
+      downloadsLeftOut: true,
+    });
   });
 
   it("counts the people and the messages that still need approval, per workspace", async () => {
