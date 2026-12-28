@@ -2,18 +2,19 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-/** The campaign last offered in this browser, or `NEVER` once the artist said so. */
+/** The campaigns offered in this browser, newest last, or `NEVER` once the artist said so. */
 const OFFERED_KEY = "linktrack:preset-offer";
 const NEVER = "never";
+const KEPT = 50;
 
-function lastOffered(): string | null {
+function offered(): string[] {
   try {
-    return window.localStorage.getItem(OFFERED_KEY);
+    return (window.localStorage.getItem(OFFERED_KEY) ?? "").split(" ").filter(Boolean);
   } catch {
-    return null; // The browser keeps nothing: offering twice does no harm.
+    return []; // The browser keeps nothing: offering twice does no harm.
   }
 }
 
@@ -25,25 +26,46 @@ function keepOffered(value: string) {
   }
 }
 
-/**
- * Offers to save a campaign as a preset, once: when its last message was just
- * approved. It only ever shows after a press, so never in the server's page.
- */
-export function PresetOffer({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
+/** Whether to offer this campaign as a preset: not yet offered, and not refused for good. */
+export function mayOfferPreset(campaignId: string): boolean {
+  const before = offered();
+  return !before.includes(NEVER) && !before.includes(campaignId);
+}
+
+/** Offers to save a campaign as a preset, once: when its last message was just approved. */
+export function PresetOffer({
+  campaignId,
+  list,
+  onNever,
+  onLeave,
+}: {
+  campaignId: string;
+  /** The list a preset would send to; null when the campaign's people are not one list. */
+  list: string | null;
+  onNever: () => void;
+  /** The artist went to another page. */
+  onLeave: () => void;
+}) {
   const t = useTranslations("campaigns.review.presetOffer");
   const id = useId();
-  const [wanted] = useState(() => {
-    const last = lastOffered();
-    return last !== NEVER && last !== campaignId;
-  });
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    if (wanted) keepOffered(campaignId);
-  }, [wanted, campaignId]);
-  if (!wanted) return null;
+    clearTimeout(leaving.current);
+    if (mayOfferPreset(campaignId)) {
+      keepOffered([...offered(), campaignId].slice(-KEPT).join(" "));
+    }
+    // Next.js keeps this page: without this the offer is there again on a later
+    // visit. After a moment, because React's development check stops and starts
+    // every effect once.
+    return () => {
+      leaving.current = setTimeout(onLeave, 0);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on showing and hiding
+  }, [campaignId]);
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-2">
       <p id={id} className="text-sm">
-        {t("question")}
+        {list === null ? t("question") : t("questionWithList", { list })}
       </p>
       <div className="flex flex-wrap gap-2">
         <Link
@@ -57,7 +79,7 @@ export function PresetOffer({ campaignId, onClose }: { campaignId: string; onClo
           variant="ghost"
           onClick={() => {
             keepOffered(NEVER);
-            onClose();
+            onNever();
           }}
         >
           {t("never")}

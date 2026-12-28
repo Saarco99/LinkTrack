@@ -58,7 +58,7 @@ import { ByHandLine } from "@/components/by-hand-line";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { GMAIL_DISCONNECTED } from "@/server/repositories/channel-accounts";
 import { getCampaignReport, type CampaignReport } from "@/server/repositories/campaign-report";
-import { listPresets } from "@/server/repositories/campaign-presets";
+import { listOfCampaign, listPresets } from "@/server/repositories/campaign-presets";
 import {
   type CampaignDetails,
   getCampaign,
@@ -335,6 +335,9 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
         normalizeLineBreaks(preset.subjectTemplate) === template.subject &&
         normalizeLineBreaks(preset.bodyTemplate) === template.body,
     );
+  const presetFrom = worthAPreset
+    ? { campaignId, list: await listOfCampaign(workspaceId, campaignId) }
+    : null;
   // Someone who is gone or may not be messaged any more is not on the send-by-hand list either.
   const byHand = recipients.filter(
     (recipient) =>
@@ -468,7 +471,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
             sendingWorks={campaign.accountStatus === "active"}
             queueHref={`/sent/queue?campaign=${campaignId}`}
             waitingByHand={waitingByHand}
-            presetFrom={worthAPreset ? campaignId : null}
+            presetFrom={presetFrom}
           />
         )}
       </div>

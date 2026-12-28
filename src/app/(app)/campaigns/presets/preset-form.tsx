@@ -30,6 +30,7 @@ export function PresetForm({
   initial,
   settings: initialSettings,
   note,
+  noListMatched = false,
   lists,
   accounts,
 }: {
@@ -38,6 +39,8 @@ export function PresetForm({
   settings: SettingsValues;
   /** Where the settings come from. */
   note?: string | undefined;
+  /** Made from a campaign whose people are not exactly one of the lists. */
+  noListMatched?: boolean;
   lists: Option[];
   accounts: AccountOption[];
 }) {
@@ -94,6 +97,7 @@ export function PresetForm({
         <SelectField
           id="listName"
           label={t("list")}
+          hint={noListMatched ? t("noListMatched") : undefined}
           defaultValue={value("listName")}
           options={[{ value: "", label: t("pickEachTime") }, ...lists]}
           error={error("listName")}

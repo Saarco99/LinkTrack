@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { giveTracksAudio, query } from "./support/campaign-message";
-import { approveAll } from "./support/campaign-review";
+import { approveAll, openMessage } from "./support/campaign-review";
 import { closeSettings, openSettings, settingsLine } from "./support/campaign-settings";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
@@ -236,6 +236,9 @@ test("a preset fills in the form with one press and writes the messages", async 
   await page.getByRole("button", { name: "Next: review" }).click();
   await expect(page.getByText("This preset no longer exists.")).toBeVisible();
   await expect(question).toHaveCount(0);
+  await expect(name(page)).toHaveValue("Night Drive");
+  await track(page).selectOption({ label: "Harbour Lights (Extended Mix)" });
+  await expect(name(page)).toHaveValue("Harbour Lights (Extended Mix)");
   await expect(settingsLine(page)).toHaveText("Link works for 7 days · Downloads on");
   await next(page).click();
   await expect(page).toHaveURL(/\/recipients/);
@@ -268,6 +271,71 @@ test("the form sends what is shown before the page's scripts are there", async (
   expect(await campaigns(workspaceId)).toMatchObject([
     { name: "Night Drive: Techno DJs", title: "Night Drive", link_expiry_days: 5 },
   ]);
+});
+
+test("the form starts afresh when another track is sent", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seed(workspaceId);
+
+  // One tab and only links, because Next.js then keeps the pages it leaves.
+  const sendFrom = async (title: string) => {
+    await page.getByRole("link", { name: "Tracks", exact: true }).click();
+    await page.getByRole("link", { name: title }).first().click();
+    await page.getByRole("link", { name: "Send this track" }).click();
+  };
+  await sendFrom("Harbour Lights");
+  await expect(name(page)).toHaveValue("Harbour Lights (Extended Mix)");
+  await sendFrom("Night Drive");
+  await expect(name(page)).toHaveValue("Night Drive");
+  await expect(track(page).locator("option:checked")).toHaveText("Night Drive");
+});
+
+test("the form follows a preset that was edited in between", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seed(workspaceId);
+  await seedPreset(workspaceId, { name: "Techno DJs", download: true });
+  const campaignList = () => page.getByRole("link", { name: "← All campaigns" }).click();
+
+  await page.goto("/campaigns/new");
+  await track(page).selectOption({ label: "Night Drive" });
+  await page.getByRole("link", { name: "Techno DJs" }).click();
+  await expect(settingsLine(page)).toHaveText("Link works for 7 days · Downloads on");
+  await campaignList();
+  await page.getByRole("link", { name: "Presets" }).click();
+  await page.getByRole("link", { name: "Techno DJs" }).click();
+  await openSettings(page);
+  await page.getByLabel("Allow downloads").filter({ visible: true }).uncheck();
+  await page.getByLabel("Preset name").fill("House DJs");
+  await page.getByRole("button", { name: "Save preset" }).click();
+  await expect(page.getByText("Preset saved.")).toBeVisible();
+  await campaignList();
+  await page.getByRole("link", { name: "New campaign" }).click();
+  await expect(page.getByRole("link", { name: "House DJs" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(settingsLine(page)).toHaveText("Link works for 7 days · Downloads off");
+  await expect(name(page)).toHaveValue("Night Drive: House DJs");
+});
+
+test("settings changed before the scripts are there show in the line", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seed(workspaceId);
+  const held: Route[] = [];
+  let holding = true;
+  await page.route("**/_next/static/**/*.js", (route) =>
+    holding ? void held.push(route) : route.continue(),
+  );
+  await page.goto("/campaigns/new", { waitUntil: "commit" });
+  await openSettings(page);
+  await page.getByLabel("Allow downloads").check();
+  await closeSettings(page);
+  await expect(page.getByLabel("Allow downloads")).toBeHidden();
+  await expect(settingsLine(page)).toHaveText("Link works for 30 days · Downloads off");
+  expect(held.length).toBeGreaterThan(0);
+  holding = false;
+  await Promise.all(held.map((route) => route.continue()));
+  await expect(settingsLine(page)).toHaveText("Link works for 30 days · Downloads on");
 });
 
 test("a track picked before the scripts are there names the campaign", async ({ page }) => {
@@ -307,6 +375,7 @@ test("an approved campaign is offered as a preset once", async ({ page }) => {
   await expect(save).toHaveCount(0);
   await approveAll(page, 2);
   await expect(save).toBeVisible();
+  await expect.soft(page.getByText("your list “techno djs” and the link settings")).toBeVisible();
   expect(await fits(page)).toBe(true);
   await shot(page, "05-offer");
 
@@ -354,23 +423,105 @@ test("an approved campaign is offered as a preset once", async ({ page }) => {
   await expect(save).toHaveCount(0);
 });
 
-test("the offer stays away for an artist who does not want it", async ({ page }) => {
+/** Drafts for one person each, so nobody's list fits; opened again from the campaign list. */
+async function draft(page: Page, campaign: string, subject: string) {
+  await page.goto("/campaigns/new");
+  await track(page).selectOption({ label: "Night Drive" });
+  await name(page).fill(campaign);
+  await next(page).click();
+  await page.getByLabel("Mara Example", { exact: true }).check();
+  await page.getByRole("button", { name: "Next: write the message" }).click();
+  await page.getByRole("textbox", { name: "Subject" }).fill(subject);
+  await page.getByRole("button", { name: "Next: review the message" }).click();
+  await expect(page.getByRole("heading", { name: "1 message" })).toBeVisible();
+}
+
+async function openCampaign(page: Page, campaign: string) {
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await page.getByRole("link", { name: campaign }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: campaign })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "1 message" })).toBeVisible();
+}
+
+test("the offer comes once, and stays away for an artist who does not want it", async ({
+  page,
+}) => {
+  test.slow();
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await seed(workspaceId);
-  const send = async (title: string) => {
-    await page.goto("/campaigns/new");
-    await track(page).selectOption({ label: title });
-    await next(page).click();
-    await page.getByLabel("Mara Example", { exact: true }).check();
-    await page.getByRole("button", { name: "Next: write the message" }).click();
-    await page.getByRole("button", { name: "Next: review the message" }).click();
-    await approveAll(page, 1);
-  };
-  await send("Night Drive");
+  await draft(page, "First push", "One for you");
+  await draft(page, "Second push", "Two for you");
+  const save = page.getByRole("link", { name: "Save as preset" });
   const never = page.getByRole("button", { name: "Don’t ask again" });
+
+  // One tab and only links from here, because Next.js keeps the pages it leaves.
+  await openCampaign(page, "First push");
+  await approveAll(page, 1);
+  await expect(save).toBeVisible();
+  // The campaign went to one of two people on the list, so no list is promised.
+  await expect
+    .soft(page.getByText("A preset keeps the message and the link settings."))
+    .toBeVisible();
+  await openCampaign(page, "Second push");
+  await openCampaign(page, "First push");
+  await expect(save).toHaveCount(0);
+
+  await openCampaign(page, "Second push");
+  await approveAll(page, 1);
   await never.click();
   await expect(never).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "1 message approved." })).toBeFocused();
-  await send("Harbour Lights (Extended Mix)");
-  await expect(never).toHaveCount(0);
+  await expect(
+    page.getByRole("status").filter({ hasText: "won’t offer this again" }),
+  ).toBeFocused();
+  await openCampaign(page, "First push");
+  await expect(save).toHaveCount(0);
+});
+
+test("no empty bar stays behind for an artist who wants no offers", async ({ page }) => {
+  test.slow();
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seed(workspaceId);
+  await draft(page, "First push", "One for you");
+  await approveAll(page, 1);
+  await page.getByRole("button", { name: "Don’t ask again" }).click();
+
+  // Approved from its own row, so there is no result to tell in the bar either.
+  await draft(page, "Second push", "Two for you");
+  await openMessage(page, "Mara Example");
+  await page.getByRole("button", { name: "Approve and send the message to Mara Example" }).click();
+  await expect(page.getByText("0 sent, 1 waiting to send.")).toBeVisible();
+  await expect(page.locator("[data-step-bar]:visible")).toHaveCount(0);
+});
+
+test("Save as preset opens with this campaign, whatever the form had before", async ({ page }) => {
+  test.slow();
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seed(workspaceId);
+  await draft(page, "First push", "One for you");
+  await draft(page, "Second push", "Two for you");
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  const save = page.getByRole("link", { name: "Save as preset" });
+
+  // New preset, left without saving, in the same tab.
+  await page.getByRole("link", { name: "← All campaigns" }).click();
+  await page.getByRole("link", { name: "Presets" }).click();
+  await page.getByRole("link", { name: "New preset" }).click();
+  await expect(page.getByLabel("Send to")).toHaveValue("techno djs");
+  await page.getByRole("link", { name: "← All presets" }).click();
+
+  for (const [campaign, text] of [
+    ["First push", "One for you"],
+    ["Second push", "Two for you"],
+  ] as const) {
+    await openCampaign(page, campaign);
+    await approveAll(page, 1);
+    await save.click();
+    await expect(page).toHaveURL(/\/campaigns\/presets\/new\?from=/);
+    await expect(subject).toHaveText(text);
+    // Nobody is added in silence: the form says that no list fits.
+    await expect(page.getByLabel("Send to")).toHaveValue("");
+    await expect(page.getByText("are not exactly one of your lists")).toBeVisible();
+    await shot(page, "08-no-list");
+    await page.getByRole("link", { name: "← All presets" }).click();
+  }
 });

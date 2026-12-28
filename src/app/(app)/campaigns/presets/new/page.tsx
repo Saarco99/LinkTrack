@@ -53,13 +53,21 @@ async function NewPreset({
   const { last, accountIds } = options;
   return (
     <PresetForm
-      // Next.js keeps this page: once a preset is saved, the next one starts fresh.
-      key={presets.length}
+      // Next.js keeps this page, whatever the address asks for: another campaign,
+      // or the next preset after one was saved, begins afresh.
+      key={`${campaignId.data ?? "new"}:${presets.length}`}
       action={savePresetAction.bind(null, null)}
       lists={options.lists}
       accounts={options.accounts}
       settings={settingsValues(startSettings({ last, preset: source, accountIds }))}
-      note={source ? tSettings("fromCampaign") : last ? tSettings("fromLast") : undefined}
+      note={
+        source
+          ? tSettings("fromCampaign")
+          : last && !last.downloadsLeftOut
+            ? tSettings("fromLast")
+            : undefined
+      }
+      noListMatched={source !== null && source.listName === null}
       initial={{
         name: source?.listName ?? "",
         listName: source ? (source.listName ?? "") : (options.lists[0]?.value ?? ""),

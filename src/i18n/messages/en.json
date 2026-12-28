@@ -3167,7 +3167,8 @@
         "notSaved": "A change to a message could not be saved. The message shows what to fix; nothing was approved.",
         "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
         "back": "Go back",
-        "inProgress": "Approving…"
+        "inProgress": "Approving…",
+        "noMoreOffers": "LinkTrack won’t offer this again in this browser."
       },
       "erased": "Deleted contact",
       "sentAt": "Sent {date}",
@@ -3362,7 +3363,8 @@
         "closeAll": "Close all"
       },
       "presetOffer": {
-        "question": "Do you send like this more often? A preset keeps the message, the people and the link settings.",
+        "question": "Do you send like this more often? A preset keeps the message and the link settings.",
+        "questionWithList": "Do you send like this more often? A preset keeps the message, your list “{list}” and the link settings.",
         "save": "Save as preset",
         "never": "Don’t ask again"
       }
@@ -3394,7 +3396,8 @@
         "autoDraft": "Draft a campaign automatically for every new track",
         "fixFirst": "Fix the problem shown under your text first.",
         "autoDraftHint": "When you add a track, LinkTrack writes every message from this preset. Nothing is sent until you review and approve them.",
-        "save": "Save preset"
+        "save": "Save preset",
+        "noListMatched": "The people in this campaign are not exactly one of your lists. Pick a list, or pick people each time."
       }
     },
     "templatesButton": "Templates",

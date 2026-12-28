@@ -142,17 +142,14 @@ export type PresetStart = Pick<
 >;
 
 /**
- * What a preset made from this campaign starts with; null for sample data or
- * a campaign without a message. The list is filled in only when the campaign
- * went to exactly the people on it: a guess could reach people the artist
- * never picked.
+ * The list whose people are exactly those in the campaign, if there is one. A
+ * looser match could reach people the artist never picked.
  */
-export async function presetStartFrom(
+export async function listOfCampaign(
   workspaceId: string,
   campaignId: string,
-): Promise<PresetStart | null> {
-  const [source, people, lists] = await Promise.all([
-    getCampaign(workspaceId, campaignId),
+): Promise<string | null> {
+  const [people, lists] = await Promise.all([
     db()
       .selectDistinctOn([contact.id], { tags: contact.tags })
       .from(campaignRecipient)
@@ -172,13 +169,25 @@ export async function presetStartFrom(
       ),
     listContactLists(workspaceId),
   ]);
-  if (!source || source.isSample || source.subjectTemplate === null) return null;
   const list = lists.find(
     ({ name, members }) =>
       members === people.length && people.every(({ tags }) => tags.includes(name)),
   );
+  return list?.name ?? null;
+}
+
+/** What a preset made from this campaign starts with; null for sample data or without a message. */
+export async function presetStartFrom(
+  workspaceId: string,
+  campaignId: string,
+): Promise<PresetStart | null> {
+  const [source, listName] = await Promise.all([
+    getCampaign(workspaceId, campaignId),
+    listOfCampaign(workspaceId, campaignId),
+  ]);
+  if (!source || source.isSample || source.subjectTemplate === null) return null;
   return {
-    listName: list?.name ?? null,
+    listName,
     channelAccountId: source.channelAccountId,
     subjectTemplate: source.subjectTemplate,
     bodyTemplate: source.bodyTemplate,
