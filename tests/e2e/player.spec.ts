@@ -52,6 +52,23 @@ test("the app player keeps its queue and settings across navigation", async ({
   await expect
     .poll(async () => Number(await position.getAttribute("aria-valuenow")))
     .toBeGreaterThan(0);
+  // Drawn about 10 times a second, not on every frame: a phone pays for each one.
+  const drawings = await position.locator("canvas").evaluate(
+    (canvas: HTMLCanvasElement) =>
+      new Promise<number>((done) => {
+        const context = canvas.getContext("2d");
+        if (!context) return done(-1);
+        let count = 0;
+        const setTransform = context.setTransform.bind(context);
+        context.setTransform = (...args: unknown[]) => {
+          count += 1;
+          Reflect.apply(setTransform, null, args);
+        };
+        setTimeout(() => done(count), 2000);
+      }),
+  );
+  expect(drawings).toBeGreaterThan(5);
+  expect(drawings).toBeLessThan(30);
   if (process.env.CAPTURE_SCREENSHOTS === "1") {
     await page.screenshot({ path: testInfo.outputPath("mini-player-desktop.png") });
   }
