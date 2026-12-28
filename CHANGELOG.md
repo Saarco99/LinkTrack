@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Pages are lighter, above all on a phone.** Opening Campaigns, Contacts or Sent from the menu loads a fraction of what it did, Contacts no longer reads everybody's listening history to show one page, and Sent asks for news less often once a send takes more than a minute. The page your listeners open loads less code before it is ready.
+- **The app opens with less to download.** Its texts come once, in a file the browser keeps, and no longer inside every page.
 - **Sent stays quick with many messages.** With 20,000 messages, the list opens three to six times faster in our test, also far back, and the numbers above it take half the time (migration `0068_sent_page_order`).
 - **Long lists open faster.** Tracks shows 50 and Campaigns 25 at a time, with a search box that finds one on any page. Catalog results show 50 people at a time, by name. In Tracks, the player goes on through the tracks of the page you are on.
 - **Music plays more smoothly on a slow phone.** Only the track that plays is drawn again, not every track on the page: in our test with 130 tracks the screen updates about 17 times a second instead of 6.

@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -48,6 +49,11 @@ const nextConfig: NextConfig = {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
+      },
+      // The app's texts for the browser, picked while building.
+      "**/i18n/app-texts/*.ts": {
+        loaders: [path.resolve("scripts/app-texts-loader.mjs")],
+        as: "*.js",
       },
     },
   },

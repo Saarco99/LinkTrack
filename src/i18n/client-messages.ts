@@ -5,6 +5,9 @@ import type { AbstractIntlMessages } from "next-intl";
  * components read. Server Components read the full catalog on the server and
  * need no entry here. A path covers everything below it.
  *
+ * The app's texts reach the browser as a file (components/app-texts.tsx), the
+ * others in the page (components/client-messages.tsx).
+ *
  * client-messages.test.ts follows the imports of every page, and fails when a
  * client component needs a path that is missing, or a path is not needed.
  */

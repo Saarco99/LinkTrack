@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
 import { PlayerProvider } from "@/components/audio/player-provider";
-import { ClientMessages } from "@/components/client-messages";
+import { AppTexts } from "@/components/app-texts";
 import { showsAdminLink } from "@/server/auth/admin";
 import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
@@ -32,7 +32,7 @@ async function NavForMember() {
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <ClientMessages area="app">
+    <AppTexts>
       <PlayerProvider>
         <div className="flex flex-1 flex-col md:flex-row">
           {/* The placeholder reads no URL: the static shell is prerendered without one. */}
@@ -51,6 +51,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </main>
         </div>
       </PlayerProvider>
-    </ClientMessages>
+    </AppTexts>
   );
 }
