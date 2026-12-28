@@ -696,6 +696,8 @@ test("an artist sends to several people with one press between two chats", async
     await expect(item.getByRole("button", { name: "Mark as sent" })).toBeFocused();
     await expect(oneMore).toHaveCount(0);
     await backFromChat();
+    // Nobody is back this soon: the sent button stays quiet for a second.
+    await page.waitForTimeout(1100);
     await page.keyboard.press("Enter");
     await expect(
       page.getByText("WhatsApp is done. 1 message is waiting on other channels."),
@@ -752,7 +754,7 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
   await page.getByRole("button", { name: "Next: review 3 messages" }).click();
   await approveAll(page, 3, { byHand: true });
 
-  const phoneWith = async (device: "iPhone 15" | "Pixel 7") => {
+  const phoneWith = async (device: "iPhone 15" | "iPhone 15 landscape" | "Pixel 7") => {
     const phone = await browser.newContext({
       ...devices[device],
       baseURL: new URL(page.url()).origin,
@@ -776,6 +778,8 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
     await openChat.tap();
     await (await tab).close();
     await phonePage.bringToFront();
+    // Nobody is back sooner: the sent button stays quiet for a second.
+    await phonePage.waitForTimeout(1100);
   };
   const first = await nameNow();
   await item.getByRole("button", { name: "Copy message" }).tap();
@@ -797,15 +801,46 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
     await phonePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
   await phonePage.screenshot({ path: test.info().outputPath("iphone-next.png") });
+  // Skipped, and then somebody else was copied: the clipboard holds that one's link,
+  // so going back asks to copy again and never to paste.
+  await item.getByRole("button", { name: "Skip" }).tap();
+  const third = await nameNow();
+  await item.getByRole("button", { name: "Copy message" }).tap();
+  await expect(openChat).toBeVisible();
+  await item.getByRole("button", { name: "Skip" }).tap();
+  expect(await nameNow()).toBe(second);
+  await expect(openChat).toHaveCount(0);
+  await expect(item.getByText(/Now press/)).toHaveCount(0);
+  await expect(item.getByText("You copied this before.")).toBeVisible();
+  await phonePage.screenshot({ path: test.info().outputPath("iphone-copied-before.png") });
+  await item.getByRole("button", { name: "Copy message" }).tap();
   await tapChat();
   await phone.close();
+
+  // Held sideways the buttons stand in one row: a double tap on the chat must not
+  // reach the button that takes the link's place.
+  const tablet = await phoneWith("iPhone 15 landscape");
+  // Both were copied on the other phone, so copying again is under "More".
+  await (await more(tablet.item, "Copy message")).tap();
+  const link = tablet.item.getByRole("link", { name: /Open Instagram chat/ });
+  const box = await link.boundingBox();
+  const at = [(box?.x ?? 0) + 30, (box?.y ?? 0) + (box?.height ?? 0) / 2] as const;
+  await tablet.phonePage.mouse.click(...at);
+  const mark = tablet.item.getByRole("button", { name: "Sent, copy the next one" });
+  await expect(mark).toBeFocused();
+  await tablet.phonePage.mouse.click(...at);
+  await expect(tablet.phonePage.getByText(/1 sent/)).toHaveCount(0);
+  for (const name of [second, third]) {
+    expect(await stateOf(workspaceId, name, "instagram")).toBe("awaiting_manual");
+  }
+  await tablet.phone.close();
 
   // Android hands the address over from a page too: one press.
   const android = await phoneWith("Pixel 7");
   await android.item.getByRole("button", { name: "Skip" }).tap();
   const tab = android.phone.waitForEvent("page");
-  await android.item.getByRole("button", { name: /Copy & open Instagram/ }).tap();
-  expect((await tab).url()).toMatch(/^https:\/\/ig\.me\/m\/hand\d_|^about:blank$/);
+  await (await more(android.item, /Copy & open Instagram/)).tap();
+  await (await tab).waitForURL(/^https:\/\/ig\.me\/m\/hand\d_/);
   await expect(android.item.getByRole("button", { name: "Sent, open the next one" })).toBeVisible();
   await android.phone.close();
 });

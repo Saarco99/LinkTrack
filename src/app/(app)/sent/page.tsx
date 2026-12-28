@@ -409,7 +409,11 @@ async function SentMessageCard({
   showDownloads: boolean;
 }) {
   const [t, format] = await Promise.all([getTranslations("sent"), getFormatter()]);
-  const label = messageLabel({ ...row, replied: row.replyReceivedAt !== null });
+  const label = messageLabel({
+    ...row,
+    replied: row.replyReceivedAt !== null,
+    bounced: row.bounceReason !== null,
+  });
   const name = row.contactName ?? t("unknownContact");
   const needsAttention = row.state === "failed" || row.errorCode === "delivery_unknown";
   const tReview = needsAttention ? await getTranslations("campaigns.review") : null;
@@ -455,7 +459,7 @@ async function SentMessageCard({
           </p>
         </div>
         {row.isSample ? <SampleBadge /> : null}
-        {row.bounceReason ? (
+        {label === "bounced" ? (
           <BounceBadge />
         ) : (
           <Badge variant={needsAttention ? "destructive" : messageLabelVariant(label)}>

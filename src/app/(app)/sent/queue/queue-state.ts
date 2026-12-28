@@ -25,6 +25,11 @@ export interface QueueItemStatus {
   busy: "copy" | "send" | "sendAndNext" | "remove" | "edit" | null;
   /** The text with the private link, once copied; shown so it can be copied by hand too. */
   copiedText: string | null;
+  /**
+   * It was copied, and then another message was: the clipboard holds that
+   * one's private link now, so this one has to be copied again.
+   */
+  replaced: boolean;
   /** False when the clipboard refused and the artist has to copy the text themselves. */
   clipboardWorked: boolean;
   /**
@@ -64,6 +69,7 @@ export type QueueAction =
 const IDLE: QueueItemStatus = {
   busy: null,
   copiedText: null,
+  replaced: false,
   clipboardWorked: true,
   tab: "none",
   error: null,
@@ -153,14 +159,24 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
     }
     case "started":
       return update(state, action.id, { busy: action.busy, error: null });
-    case "copied":
-      return update(state, action.id, {
+    case "copied": {
+      const statuses = Object.fromEntries(
+        Object.entries(state.statuses).map(([id, status]) => [
+          id,
+          status.copiedText === null
+            ? status
+            : { ...status, copiedText: null, replaced: true, tab: "none" as const },
+        ]),
+      );
+      return update({ ...state, statuses }, action.id, {
         busy: null,
         copiedText: action.text,
+        replaced: false,
         clipboardWorked: action.clipboardWorked,
         tab: "none",
         error: null,
       });
+    }
     case "tab":
       return update(state, action.id, { tab: action.tab });
     case "failed":

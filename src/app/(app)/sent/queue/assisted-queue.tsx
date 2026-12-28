@@ -118,8 +118,8 @@ function openTab(url: string): boolean {
 }
 
 /**
- * How long the sent buttons stay quiet once the next person is shown:
- * a second press by accident would mark someone who got nothing.
+ * How long the sent buttons stay quiet once the next person is shown, or the
+ * chat was opened: a second press by accident would mark someone who got nothing.
  */
 const NEXT_PAUSE_MS = 1000;
 
@@ -230,8 +230,9 @@ export function AssistedQueue({
   const candidatesAfter = (item: QueueItemView): string[] =>
     sendableAfter(state, item.messageId, (id) => canGetIt(byId.get(id)));
 
-  /** Who the one-press button opens; only once this message was copied. */
+  /** Who the one-press button opens; only once this message was copied, and no other since. */
   const nextAfter = (item: QueueItemView): QueueItemView | undefined => {
+    if (statusOf(item.messageId)?.replaced) return undefined;
     if (!item.copied && !statusOf(item.messageId)?.copiedText) return undefined;
     return byId.get(candidatesAfter(item)[0] ?? "");
   };
@@ -431,15 +432,19 @@ export function AssistedQueue({
       : channels.reduce((sum, one) => sum + (one.channel === channel ? 0 : one.count), 0);
 
   const used = channels.filter((one) => channel === null || one.channel === channel);
+  const tapToOpen = used.some((one) => ios && opensByTap(one.channel));
   const intro = (
     <p className="max-w-2xl text-muted-foreground">
-      {t(used.some((one) => ios && opensByTap(one.channel)) ? "introTapToOpen" : "intro", {
+      {t(tapToOpen ? "introTapToOpen" : "intro", {
         count: used.length,
         channels: format.list(
           used.map((one) => tChannels(one.channel)),
           { type: "conjunction" },
         ),
       })}
+      {tapToOpen && used.some((one) => !opensByTap(one.channel))
+        ? ` ${t("introTrackstack")}`
+        : null}
     </p>
   );
 
@@ -585,6 +590,8 @@ export function AssistedQueue({
                       else openRefs.current.delete(id);
                     }}
                     onOpened={() => {
+                      // The sent button takes the link's place: a double tap must not reach it.
+                      nextShownAt.current = now();
                       dispatch({ type: "tab", id, tab: "opened" });
                       focusRequest.current = "sent";
                     }}
@@ -684,7 +691,8 @@ function QueueItem({
   // A copied message may be with them already: sending the edited one too would be twice.
   const [asksSent, setAsksSent] = useState(false);
   const copiedNow = status.copiedText !== null;
-  const mayBeSent = item.copied || copiedNow;
+  const copiedBefore = item.copied || status.replaced;
+  const mayBeSent = copiedBefore || copiedNow;
   const nextLine = next ? t("nextUp", { name: next.name, channel: tChannels(next.channel) }) : null;
   const copyIsMain = !copiedNow && (next === undefined || gone);
   const [more, setMore] = useState(false);
@@ -848,7 +856,7 @@ function QueueItem({
         <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-3">
           <pre className="font-sans text-sm break-words whitespace-pre-wrap">{item.preview}</pre>
           <p className="text-xs text-muted-foreground">
-            {item.copied ? t("copiedBefore") : t("linkOnCopy")}
+            {copiedBefore ? t("copiedBefore") : t("linkOnCopy")}
           </p>
         </div>
       ) : null}

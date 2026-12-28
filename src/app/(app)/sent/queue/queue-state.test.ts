@@ -35,6 +35,7 @@ describe("queueReducer", () => {
     expect(state.statuses.a).toEqual({
       busy: null,
       copiedText: "Hi",
+      replaced: false,
       clipboardWorked: false,
       tab: "none",
       error: null,
@@ -48,6 +49,22 @@ describe("queueReducer", () => {
     state = queueReducer(state, { type: "tab", id: "a", tab: "blocked" });
     expect(state.statuses.a?.tab).toBe("blocked");
     expect(queueReducer(state, copy).statuses.a?.tab).toBe("none");
+  });
+
+  it("lets only the message on the clipboard be the copied one", () => {
+    const copy = (id: string) =>
+      ({ type: "copied", id, text: `Hi ${id}`, clipboardWorked: true }) as const;
+    let state = queueReducer(start(), copy("a"));
+    state = queueReducer(state, { type: "tab", id: "a", tab: "toOpen" });
+    expect(state.statuses.a?.tab).toBe("toOpen");
+    state = queueReducer(state, copy("b"));
+    expect(state.statuses.a).toMatchObject({ copiedText: null, replaced: true, tab: "none" });
+    expect(state.statuses.b).toMatchObject({ copiedText: "Hi b", replaced: false });
+    expect(state.statuses.c?.replaced).toBe(false);
+    // Copied again, it is the one to open and paste.
+    state = queueReducer(state, copy("a"));
+    expect(state.statuses.a).toMatchObject({ copiedText: "Hi a", replaced: false });
+    expect(state.statuses.b?.replaced).toBe(true);
   });
 
   it("keeps a failure on its message and clears it on the next try", () => {

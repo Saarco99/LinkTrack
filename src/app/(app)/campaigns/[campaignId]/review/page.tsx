@@ -5,12 +5,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
-import { messageLabel, messageLabelVariant } from "@/server/domain/message-label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
+import { BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
@@ -89,6 +88,7 @@ import { MessageEditor } from "./message-editor";
 import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
 import { ApproveBar, ApproveOne } from "./approve";
+import { ResultBadge } from "../result-badge";
 import { ProblemLines } from "./problem-list";
 import { ReviewList, type ReviewRow } from "./review-list";
 import { UnsavedEditsProvider } from "./unsaved-edits";
@@ -325,20 +325,13 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       !recipient.addressBlock,
   );
   const waitingByHand = byHand.length;
-  const [tCampaigns, tStates, tChannels] = await Promise.all([
+  const [tCampaigns, tChannels] = await Promise.all([
     getTranslations("campaigns"),
-    getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
   ]);
   const rows: ReviewRow[] = items.map((item) => {
     const { recipient } = item;
     const message = reviewFacts(item);
-    const label = messageLabel({
-      state: recipient.state,
-      firstViewedAt: recipient.firstViewedAt,
-      plays: recipient.access?.plays ?? 0,
-      replied: recipient.reply !== null,
-    });
     return {
       id: recipient.messageId,
       name: recipient.name || t("erased"),
@@ -350,11 +343,10 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           {recipient.kind === "follow_up" ? (
             <Badge variant="outline">{t("followUp.title")}</Badge>
           ) : null}
-          <Badge variant={messageLabelVariant(label)}>{tStates(label)}</Badge>
+          <ResultBadge recipient={recipient} />
           {goesByHand(recipient.channel, recipient.state) ? (
             <Badge variant="outline">{tCampaigns("byHand")}</Badge>
           ) : null}
-          {recipient.bounce ? <BounceBadge /> : null}
           {recipient.state === "sent" && recipient.notContactable === "opted_out" ? (
             <Badge variant="destructive">{t("optedOutBadge")}</Badge>
           ) : null}
