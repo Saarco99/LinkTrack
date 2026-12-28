@@ -38,6 +38,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { BounceReason } from "@/server/domain/bounces";
+import type { StartSettings } from "@/server/domain/campaign-start";
 import { subjectOf, type CampaignSubject } from "@/server/domain/campaign-subject";
 import {
   campaignDisplayStatus,
@@ -422,6 +423,40 @@ export async function listAccountChoices(workspaceId: string): Promise<AccountCh
     .orderBy(asc(channelAccount.label));
 }
 
+/**
+ * The settings of the last campaign the artist started in this workspace,
+ * for the next one to start with; null before the first. One they started
+ * with "Use again" or by pressing a preset counts: they saw its settings and
+ * went on. Left out is what LinkTrack made by itself, so a setting nobody
+ * looked at never carries over: sample data, the "It's out" thank-you, and
+ * drafts that a preset made for a new track (those have no `createdBy`).
+ */
+export async function getLastCampaignSettings(
+  workspaceId: string,
+): Promise<(StartSettings & { campaignId: string }) | null> {
+  const [row] = await db()
+    .select({
+      campaignId: campaign.id,
+      channelAccountId: campaign.channelAccountId,
+      linkExpiryDays: campaign.linkExpiryDays,
+      allowDownload: campaign.allowDownload,
+      feedbackBeforeDownload: campaign.feedbackBeforeDownload,
+      playLimit: campaign.playLimit,
+    })
+    .from(campaign)
+    .where(
+      and(
+        eq(campaign.workspaceId, workspaceId),
+        eq(campaign.isSample, false),
+        eq(campaign.releaseThanks, false),
+        isNotNull(campaign.createdBy),
+      ),
+    )
+    .orderBy(desc(campaign.createdAt), desc(campaign.id))
+    .limit(1);
+  return row ?? null;
+}
+
 export type CreateCampaignResult =
   { ok: true; id: string } | { ok: false; field: "trackId" | "channelAccountId" };
 
@@ -458,13 +493,17 @@ export async function subjectIsUsable(
   return row !== undefined;
 }
 
-/** Creates a draft campaign. Its track or release and its account must belong to the workspace. */
+/**
+ * Creates a draft campaign. Its track or release and its account must belong
+ * to the workspace. `createdBy` is null when LinkTrack drafts it by itself,
+ * so its settings are not taken for the artist's own choice.
+ */
 export async function createCampaign(
   workspaceId: string,
   settings: Omit<CampaignSettings, "trackId" | "feedbackBeforeDownload" | "playLimit"> &
     Partial<Pick<CampaignSettings, "feedbackBeforeDownload" | "playLimit">> &
     CampaignSubject,
-  createdBy: string,
+  createdBy: string | null,
 ): Promise<CreateCampaignResult> {
   const database = db();
   if (!(await subjectIsUsable(database, workspaceId, settings))) {

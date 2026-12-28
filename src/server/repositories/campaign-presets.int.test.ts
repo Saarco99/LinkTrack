@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
-import { track, user } from "@/server/db/schema";
+import { contact, track, user } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
@@ -11,9 +11,17 @@ import {
   draftCampaignFromPreset,
   draftCampaignsForNewTrack,
   listPresets,
+  presetStartFrom,
   savePreset,
 } from "./campaign-presets";
-import { getCampaign, listCampaignRecipients } from "./campaigns";
+import {
+  addRecipients,
+  createCampaign,
+  getCampaign,
+  getLastCampaignSettings,
+  listCampaignRecipients,
+  saveCampaignTemplate,
+} from "./campaigns";
 import { createContact } from "./contacts";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
@@ -128,6 +136,119 @@ describe("campaign presets", () => {
     expect(await getCampaign(workspaceId, later.campaignId)).toMatchObject({
       channelAccountId: accountId,
     });
+  });
+
+  it("takes what a preset does not hold from the artist's last campaign", async () => {
+    const { workspaceId, userId, trackId, accountId } = await setup();
+    const settings = {
+      name: "Promo",
+      trackId,
+      channelAccountId: accountId,
+      linkExpiryDays: 60,
+      allowDownload: true,
+      feedbackBeforeDownload: true,
+      playLimit: 2,
+    };
+    expect((await createCampaign(workspaceId, settings, userId)).ok).toBe(true);
+    const saved = await savePreset(workspaceId, null, preset(accountId));
+    if (!saved.ok) throw new Error(saved.error);
+    const drafted = await draftCampaignFromPreset(workspaceId, saved.id, { trackId }, userId);
+    if (!drafted.ok) throw new Error(drafted.error);
+    expect(await getCampaign(workspaceId, drafted.campaignId)).toMatchObject({
+      linkExpiryDays: 14,
+      allowDownload: false,
+      feedbackBeforeDownload: true,
+      playLimit: 2,
+    });
+    // The artist pressed it, so the next campaign starts with its settings.
+    expect(await getLastCampaignSettings(workspaceId)).toMatchObject({
+      campaignId: drafted.campaignId,
+    });
+  });
+
+  it("uses the settings and the name from the form when there is one", async () => {
+    const { workspaceId, userId, trackId, accountId } = await setup();
+    const saved = await savePreset(workspaceId, null, preset(accountId));
+    if (!saved.ok) throw new Error(saved.error);
+    const settings = {
+      name: "My own name",
+      channelAccountId: accountId,
+      linkExpiryDays: 3,
+      allowDownload: true,
+      feedbackBeforeDownload: false,
+      playLimit: 1,
+    };
+    const drafted = await draftCampaignFromPreset(workspaceId, saved.id, { trackId }, userId, {
+      settings,
+    });
+    if (!drafted.ok) throw new Error(drafted.error);
+    expect(await getCampaign(workspaceId, drafted.campaignId)).toMatchObject(settings);
+    expect(await listCampaignRecipients(workspaceId, drafted.campaignId)).toHaveLength(2);
+
+    const gone = { trackId: randomUUID() };
+    expect(await draftCampaignFromPreset(workspaceId, saved.id, gone, userId)).toEqual({
+      ok: false,
+      error: "trackId",
+    });
+    const other = { settings: { ...settings, channelAccountId: randomUUID() } };
+    expect(
+      await draftCampaignFromPreset(workspaceId, saved.id, { trackId }, userId, other),
+    ).toEqual({ ok: false, error: "channelAccountId" });
+  });
+
+  it("does not take an automatic draft for the artist's own choice", async () => {
+    const { workspaceId, userId, trackId, accountId } = await setup();
+    await savePreset(
+      workspaceId,
+      null,
+      preset(accountId, { allowDownload: true, autoDraftOnNewTrack: true }),
+    );
+    expect(await draftCampaignsForNewTrack(workspaceId, trackId, userId)).toHaveLength(1);
+    expect(await getLastCampaignSettings(workspaceId)).toBeNull();
+  });
+
+  it("starts a preset from a campaign, with a list only when it went to exactly those people", async () => {
+    const { workspaceId, userId, trackId, accountId } = await setup();
+    const start = async (listName: string | null) => {
+      const created = await createCampaign(
+        workspaceId,
+        {
+          name: "Promo",
+          trackId,
+          channelAccountId: accountId,
+          linkExpiryDays: 21,
+          allowDownload: true,
+        },
+        userId,
+      );
+      if (!created.ok) throw new Error(created.field);
+      const people = await db().select().from(contact).where(eq(contact.workspaceId, workspaceId));
+      const picked = people.filter(({ tags }) => listName === null || tags.includes(listName));
+      await addRecipients(
+        workspaceId,
+        created.id,
+        picked.map(({ id }) => id),
+        userId,
+      );
+      return created.id;
+    };
+    const onList = await start("labels");
+    expect(await presetStartFrom(workspaceId, onList)).toBeNull(); // No message yet.
+    const text = { subject: "For {{first_name}}", body: "Hi\n{{listen_link}}" };
+    expect((await saveCampaignTemplate(workspaceId, onList, text)).ok).toBe(true);
+    expect(await presetStartFrom(workspaceId, onList)).toEqual({
+      listName: "labels",
+      channelAccountId: accountId,
+      subjectTemplate: text.subject,
+      bodyTemplate: text.body,
+      linkExpiryDays: 21,
+      allowDownload: true,
+    });
+    expect(await presetStartFrom(await createWorkspace(), onList)).toBeNull();
+
+    const everyone = await start(null);
+    expect((await saveCampaignTemplate(workspaceId, everyone, text)).ok).toBe(true);
+    expect((await presetStartFrom(workspaceId, everyone))?.listName).toBeNull();
   });
 
   it("keeps presets inside their workspace", async () => {
