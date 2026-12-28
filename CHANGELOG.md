@@ -56,6 +56,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **A listening page tells the phone what plays.** When a track started, the phone's lock screen had no title yet, and in a catalog or a release it could get the title of the track before. Pause and a 10-second jump on the lock screen also used the place where the track was when the phone was locked. The right title, artist and picture are now there before the sound starts, and the place stays right while the phone is locked.
 - **How much someone heard is the real percent.** It moved only at a quarter, half and three quarters, so a play of 40 seconds showed 0%. Now it shows the share of the track they heard, for example 11%, on Sent, in the campaign report and in the catalog results. Earlier visits are corrected where LinkTrack knows which parts they heard; the others say "Less than 25%".
 - **No white page when you come back from a chat.** On a phone, Send by hand opened WhatsApp, Instagram and SoundCloud in a new browser tab, which stayed behind empty when the app opened. The chat now opens from the same tab, so you come back to your list, at the same person. If you do not have the app, their website opens there, and Back takes you to your list.
 - **Everyone you picked is added.** With more than 500 people picked at once, only the first 500 joined the campaign and the others were counted as "cannot be sent".

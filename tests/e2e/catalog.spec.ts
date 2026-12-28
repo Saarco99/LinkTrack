@@ -207,6 +207,16 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   await recipient.page.route(/\/c\/[^/]+\/audio\?/, (route) =>
     route.fulfill({ status: 200, contentType: "audio/wav", body: pulseWav(12) }),
   );
+  // What a phone's lock screen would show each time a track starts.
+  await recipient.page.addInitScript(() => {
+    const titles: string[] = [];
+    Object.assign(window, { titlesAtStart: titles });
+    document.addEventListener(
+      "play",
+      () => titles.push(navigator.mediaSession.metadata?.title ?? "none"),
+      true,
+    );
+  });
   await recipient.page.goto(path);
   await expect(
     recipient.page.getByRole("heading", { level: 1, name: "More from Nova Lights" }),
@@ -255,6 +265,16 @@ test("an artist on Pro builds a catalog; the person listens, answers to unlock a
   await tracks.getByRole("button", { name: "Play Harbour Lights" }).click();
   await expect(tracks.getByRole("button", { name: "Pause Harbour Lights" })).toBeVisible();
   await expect(tracks.getByRole("button", { name: "Play Night Drive" })).toBeVisible();
+  // Back to a track that played before, and on again.
+  await tracks.getByRole("button", { name: "Play Night Drive" }).click();
+  await expect(tracks.getByRole("button", { name: "Pause Night Drive" })).toBeVisible();
+  await tracks.getByRole("button", { name: "Play Harbour Lights" }).click();
+  await expect(tracks.getByRole("button", { name: "Pause Harbour Lights" })).toBeVisible();
+  expect(
+    await recipient.page.evaluate(
+      () => (window as unknown as { titlesAtStart: string[] }).titlesAtStart,
+    ),
+  ).toEqual(["Night Drive", "Harbour Lights", "Night Drive", "Harbour Lights"]);
   await shot(recipient.page, "catalog-recipient-playing-phone");
   // More than five seconds on the second track count a play for it alone.
   await expect
