@@ -5,9 +5,10 @@ import {
   EMPTY_FEEDBACK,
   feedbackInputSchema,
   questionToShow,
+  SHORT_ANSWER_MAX,
 } from "./feedback";
 
-function issues(input: Record<string, string>) {
+function issues(input: Record<string, unknown>) {
   const result = feedbackInputSchema.safeParse(input);
   return result.success
     ? []
@@ -46,6 +47,16 @@ describe("feedbackInputSchema", () => {
     expect(issues({})).toEqual([["", EMPTY_FEEDBACK]]);
     expect(issues({ publicCredit: "on", creditName: "DJ Example" })).toEqual([
       ["", EMPTY_FEEDBACK],
+    ]);
+  });
+
+  it("counts an answer to an own question, but not an empty box", () => {
+    const answer = (text: string) => ({ ownAnswers: [{ question: "Sign it?", answer: text }] });
+    expect(issues(answer("Yes"))).toEqual([]);
+    expect(issues(answer(""))).toEqual([["", EMPTY_FEEDBACK]]);
+    expect(issues(answer("x".repeat(SHORT_ANSWER_MAX)))).toEqual([]);
+    expect(issues(answer("x".repeat(SHORT_ANSWER_MAX + 1)))).toEqual([
+      ["ownAnswers.0.answer", "tooLong"],
     ]);
   });
 

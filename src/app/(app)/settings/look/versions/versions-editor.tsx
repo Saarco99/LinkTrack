@@ -24,15 +24,22 @@ import {
   versionWordsSchema,
   wordsOfVersion,
   type PageVersion,
-  type PageVersionField,
-  type PageVersionFieldError,
+  type PageVersionErrors,
   type PageVersionRole,
   type VersionStartId,
   type VersionWordKey,
 } from "@/server/domain/page-versions";
+import { passingQuestions } from "@/server/domain/page-questions";
 import { passingWords, type PageWords } from "@/server/domain/page-words";
 import { LookPreview } from "../look-preview";
 import { useDefaultWords } from "../words-editor";
+import {
+  draftQuestion,
+  draftQuestionOf,
+  questionInput,
+  QuestionsEditor,
+  type DraftQuestion,
+} from "./questions-editor";
 import { deletePageVersionAction, savePageVersionAction, type SaveVersionAnswer } from "./actions";
 
 /** What the artist is typing; an empty box shows the words of the normal page. */
@@ -40,6 +47,8 @@ interface Draft {
   name: string;
   roles: readonly PageVersionRole[];
   words: Record<VersionWordKey, string>;
+  asksWillPlay: boolean;
+  questions: readonly DraftQuestion[];
   /** The saved version this began from; null for a new one. */
   base: PageVersion | null;
 }
@@ -60,12 +69,16 @@ const draftOf = (saved: PageVersion): Draft => ({
   name: saved.name,
   roles: saved.roles,
   words: { ...NO_WORDS, ...saved.words },
+  asksWillPlay: saved.asksWillPlay,
+  questions: saved.questions.map(draftQuestionOf),
   base: saved,
 });
-const inputOf = ({ name, roles, words }: Draft | PageVersion) => ({
+const inputOf = ({ name, roles, words, asksWillPlay, questions }: Draft) => ({
   name,
   roles: [...roles],
   words,
+  asksWillPlay,
+  questions: questions.map(questionInput),
 });
 
 /** To a part of the page with a press, for the eye and for the keyboard. */
@@ -96,9 +109,7 @@ export function VersionsEditor({
   const [selected, setSelected] = useState<string>(versions[0]?.id ?? NORMAL);
   // Kept per page, so looking at another page loses nothing.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [errors, setErrors] = useState<Partial<Record<PageVersionField, PageVersionFieldError>>>(
-    {},
-  );
+  const [errors, setErrors] = useState<PageVersionErrors>({});
   const [result, setResult] = useState<
     { status: "idle" } | { status: "error"; error: SaveError } | { status: Notice }
   >({ status: "idle" });
@@ -151,7 +162,7 @@ export function VersionsEditor({
 
   const save = () => {
     if (!draft || !included) return;
-    const wrong = versionErrorsOf(draft);
+    const wrong = versionErrorsOf(inputOf(draft));
     setErrors(wrong);
     if (Object.keys(wrong).length > 0) {
       setResult({ status: "error", error: "check" });
@@ -161,7 +172,7 @@ export function VersionsEditor({
     const key = selected;
     startSaving(async () => {
       const answer = await savePageVersionAction(
-        saved && draft.base ? { id: key, known: inputOf(draft.base) } : null,
+        saved && draft.base ? { id: key, known: inputOf(draftOf(draft.base)) } : null,
         inputOf(draft),
       ).catch(() => ({ ok: false as const, error: "failed" as const }));
       startSaving(() => {
@@ -297,6 +308,14 @@ export function VersionsEditor({
               disabled={busy}
               onChange={(words) => change({ words })}
             />
+            <QuestionsEditor
+              key={`questions ${current}`}
+              asksWillPlay={draft.asksWillPlay}
+              questions={draft.questions}
+              errors={errors}
+              disabled={busy}
+              onChange={change}
+            />
             {/* On a phone the preview is below the form, out of sight. */}
             <Button
               type="button"
@@ -419,6 +438,8 @@ export function VersionsEditor({
                     passingWords(versionWordsSchema, VERSION_WORD_KEYS, draft.words),
                   )
                 : normalWords,
+              asksWillPlay: draft?.asksWillPlay,
+              questions: draft ? passingQuestions(draft.questions.map(questionInput)) : [],
             }}
           />
         </section>
@@ -483,7 +504,7 @@ function VersionStarts({
   const wordsOf = (id: VersionStartId): Draft["words"] => ({
     opening: t(`${id}.opening`),
     preferredVersion: t(`${id}.preferredVersion`),
-    comment: t(`${id}.comment`),
+    comment: "",
   });
   return (
     <div role="group" aria-labelledby="version-starts" className="flex flex-col gap-3 pt-2">
@@ -492,13 +513,20 @@ function VersionStarts({
       </p>
       <div className="flex flex-wrap gap-2">
         {VERSION_STARTS.filter(({ role }) => versionForRole(versions, role) === null).map(
-          ({ id, role }) => (
+          ({ id, role, asksWillPlay, questions }) => (
             <Button
               key={id}
               type="button"
               variant="outline"
               onClick={() =>
-                onStart({ name: t(`${id}.name`), roles: [role], words: wordsOf(id), base: null })
+                onStart({
+                  name: t(`${id}.name`),
+                  roles: [role],
+                  words: wordsOf(id),
+                  asksWillPlay,
+                  questions: questions.map(({ text, kind }) => draftQuestion(kind, t(text))),
+                  base: null,
+                })
               }
             >
               {t(`${id}.button`)}
@@ -508,7 +536,16 @@ function VersionStarts({
         <Button
           type="button"
           variant="ghost"
-          onClick={() => onStart({ name: "", roles: [], words: NO_WORDS, base: null })}
+          onClick={() =>
+            onStart({
+              name: "",
+              roles: [],
+              words: NO_WORDS,
+              asksWillPlay: true,
+              questions: [],
+              base: null,
+            })
+          }
         >
           {t("empty")}
         </Button>
@@ -593,7 +630,7 @@ function VersionWordFields({
 }: {
   words: Draft["words"];
   normalWords: PageWords;
-  errors: Partial<Record<PageVersionField, PageVersionFieldError>>;
+  errors: PageVersionErrors;
   disabled: boolean;
   onChange: (words: Draft["words"]) => void;
 }) {
@@ -635,10 +672,7 @@ function VersionWordFields({
         {usual("preferredVersion")}
         {usual("comment")}
       </div>
-      <div className="flex flex-col gap-1 text-sm">
-        <p className="font-medium">{t("words.fixed.heading")}</p>
-        <p className="text-muted-foreground">{t("words.fixed.body")}</p>
-      </div>
+      <p className="text-xs text-muted-foreground">{t("words.stars")}</p>
     </fieldset>
   );
 }

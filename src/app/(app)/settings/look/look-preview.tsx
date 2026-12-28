@@ -14,11 +14,13 @@ import {
 } from "@/components/listen/listen-layout";
 import { ListenVisit } from "@/components/listen/listen-visit";
 import { LookPart } from "@/components/listen/look-part";
+import { OwnQuestions } from "@/components/listen/own-questions";
 import { PageWordsProvider } from "@/components/listen/page-words";
 import { WillPlay } from "@/components/listen/will-play";
 import { cn } from "@/lib/utils";
 import type { LookColors, ShownLogo } from "@/server/domain/listening-look";
 import type { BackdropKind, HeadingFont } from "@/server/domain/listening-style";
+import { buttonQuestionsOf, isWritten, type PageQuestion } from "@/server/domain/page-questions";
 import type { ShownPageWords } from "@/server/domain/page-versions";
 
 /** A made-up track: a quiet start, a build, a break and a drop. */
@@ -38,6 +40,10 @@ export interface PreviewExtras {
   pictureSrc: string | null;
   /** The artist's words that pass the rules; the rest keep the page's own. */
   words: ShownPageWords;
+  /** Whether it asks "Will you play it?"; the normal page does. */
+  asksWillPlay?: boolean;
+  /** The artist's own questions, which only a page version has. */
+  questions?: readonly PageQuestion[];
 }
 
 /**
@@ -57,6 +63,7 @@ export function LookPreview({
 }) {
   const t = useTranslations("listen");
   const tPreview = useTranslations("look.preview");
+  const { asksWillPlay = true, questions = [] } = extras;
   const backdrop = extras.backdrop === "plain" ? null : extras.backdrop;
   return (
     <div
@@ -109,14 +116,28 @@ export function LookPreview({
                 />
                 <ListenSection id="preview-player" title={t("player.heading")}>
                   <PreviewPlayer look={look} />
-                  <WillPlay action={keep} initial="maybe" disabled={false} />
+                  {asksWillPlay ? (
+                    <WillPlay action={keep} initial="maybe" disabled={false} />
+                  ) : null}
+                  <OwnQuestions
+                    action={keep}
+                    questions={buttonQuestionsOf(questions, [])}
+                    disabled={false}
+                  />
                 </ListenSection>
                 <ListenSection
                   id="preview-feedback"
                   title={extras.words.feedbackHeading ?? t("feedback.heading")}
                   description={t("feedback.description")}
                 >
-                  <FeedbackForm action={keep} initial={{ rating: "5" }} disabled={false} />
+                  <FeedbackForm
+                    action={keep}
+                    initial={{ rating: "5" }}
+                    questions={questions
+                      .filter(isWritten)
+                      .map(({ text }) => ({ text, answer: null }))}
+                    disabled={false}
+                  />
                 </ListenSection>
               </PageWordsProvider>
             </ListenVisit>

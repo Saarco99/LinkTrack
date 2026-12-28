@@ -46,8 +46,8 @@ test("campaign review shows the funnel and exports recipient outcomes", async ({
     "1",
   );
 
-  // What people wrote, with the question when it was not the usual one.
-  const wrote = report.getByRole("region", { name: "What people wrote" });
+  // What people said, with the question when it was not the usual one.
+  const wrote = report.getByRole("region", { name: "What people said" });
   const mara = wrote.getByRole("listitem").filter({ hasText: "Mara Example" });
   await expect(mara).toContainText("Did it work in your set?");
   await expect(mara).toContainText("Opened my Saturday set with it.");

@@ -1,10 +1,16 @@
 import { z } from "zod";
 import type { ContactRole } from "./contacts/contact-options";
+import {
+  pageQuestionsSchema,
+  sameQuestions,
+  type PageQuestion,
+  type QuestionKind,
+} from "./page-questions";
 import { plainWord, pageWordLimits, type PageWordError, type PageWords } from "./page-words";
 
 /**
  * Page versions (Pro and Max, issue #169): the listening page of a track with
- * other words for DJs, labels, producers or press. The role on a contact picks
+ * other words and questions for DJs, labels, producers or press. The role on a contact picks
  * the version. Everyone else gets the normal page (domain/page-words.ts).
  */
 
@@ -43,7 +49,7 @@ export const versionWordLimits: Record<VersionWordKey, number> = {
   /** A line under the greeting, which only versions have. */
   opening: 160,
   preferredVersion: pageWordLimits.preferredVersion,
-  /** Longer than on the normal page: this is where a label is asked what it thinks. */
+  /** Longer than on the normal page, so it can ask something. */
   comment: 80,
 };
 
@@ -71,6 +77,9 @@ export const pageVersionInputSchema = z.strictObject({
     // In the list's own order, each once.
     .transform((roles) => PAGE_VERSION_ROLES.filter((role) => roles.includes(role))),
   words: versionWordsSchema,
+  /** Whether the page asks "Will you play it?", in LinkTrack's own words. */
+  asksWillPlay: z.boolean().default(true),
+  questions: pageQuestionsSchema.default([]),
 });
 export type PageVersionInput = z.output<typeof pageVersionInputSchema>;
 
@@ -78,30 +87,45 @@ export type PageVersionInput = z.output<typeof pageVersionInputSchema>;
 export const samePageVersion = (one: PageVersionInput, other: PageVersionInput): boolean =>
   one.name === other.name &&
   PAGE_VERSION_ROLES.every((role) => one.roles.includes(role) === other.roles.includes(role)) &&
-  VERSION_WORD_KEYS.every((key) => (one.words[key] ?? "") === (other.words[key] ?? ""));
+  VERSION_WORD_KEYS.every((key) => (one.words[key] ?? "") === (other.words[key] ?? "")) &&
+  one.asksWillPlay === other.asksWillPlay &&
+  sameQuestions(one.questions, other.questions);
 
 export interface PageVersion extends PageVersionInput {
   id: string;
 }
 
-export type PageVersionField = "name" | VersionWordKey;
-export type PageVersionFieldError = PageWordError | "required";
+/**
+ * A box of the editor: `name`, a word, or a part of a question by its place,
+ * such as `questions.0.text` or `questions.1.choices.2`.
+ */
+export type PageVersionErrors = Partial<Record<string, PageVersionFieldError>>;
+export type PageVersionFieldError = PageWordError | "required" | "repeated";
+const FIELD_ERRORS: readonly string[] = [
+  "tooLong",
+  "required",
+  "repeated",
+] satisfies PageVersionFieldError[];
 
 /** The same rules the server uses, as field → error, for the editor. */
 export function versionErrorsOf({
   name,
   words,
+  questions,
 }: {
   name: string;
   words: VersionWords;
-}): Partial<Record<PageVersionField, PageVersionFieldError>> {
-  const parsed = pageVersionInputSchema.safeParse({ name, words, roles: [] });
+  questions: readonly unknown[];
+}): PageVersionErrors {
+  const parsed = pageVersionInputSchema.safeParse({ name, words, questions, roles: [] });
   if (parsed.success) return {};
-  const errors: Partial<Record<PageVersionField, PageVersionFieldError>> = {};
+  const errors: PageVersionErrors = {};
   for (const { path, message } of parsed.error.issues) {
-    const field = (path[0] === "words" ? path[1] : path[0]) as PageVersionField;
-    errors[field] ??=
-      message === "tooLong" || message === "required" ? message : "invalidCharacters";
+    errors[(path[0] === "words" ? path.slice(1) : path).join(".")] ??= FIELD_ERRORS.includes(
+      message,
+    )
+      ? (message as PageVersionFieldError)
+      : "invalidCharacters";
   }
   return errors;
 }
@@ -143,10 +167,56 @@ export function wordsOfVersion(normal: PageWords, version: VersionWords): ShownP
   );
 }
 
-/** The ready-made starts; their words are in the messages, and the artist can change them all. */
+/** What one listening page shows and asks. It holds no role and no version's name. */
+export interface ShownPage {
+  words: ShownPageWords;
+  asksWillPlay: boolean;
+  questions: readonly PageQuestion[];
+}
+
+/** The page without a version: it always asks "Will you play it?", and nothing of the artist's own. */
+export const normalPage = (words: PageWords): ShownPage => ({
+  words,
+  asksWillPlay: true,
+  questions: [],
+});
+
+/**
+ * The ready-made starts. Their words and questions are in the messages, by
+ * these names, and the artist can change them all. Only a DJ is asked "Will
+ * you play it?"; the others begin with a main question of their own.
+ */
 export const VERSION_STARTS = [
-  { id: "djs", role: "dj" },
-  { id: "labels", role: "label" },
-  { id: "producers", role: "producer" },
-] as const satisfies readonly { id: string; role: PageVersionRole }[];
+  {
+    id: "djs",
+    role: "dj",
+    asksWillPlay: true,
+    questions: [{ text: "djs.questions.where", kind: "short_text" }],
+  },
+  {
+    id: "labels",
+    role: "label",
+    asksWillPlay: false,
+    questions: [
+      { text: "labels.questions.sign", kind: "yes_maybe_no" },
+      { text: "labels.questions.change", kind: "short_text" },
+      { text: "labels.questions.when", kind: "short_text" },
+    ],
+  },
+  {
+    id: "producers",
+    role: "producer",
+    asksWillPlay: false,
+    questions: [
+      { text: "producers.questions.remix", kind: "yes_maybe_no" },
+      { text: "producers.questions.mix", kind: "short_text" },
+    ],
+  },
+] as const satisfies readonly {
+  id: string;
+  role: PageVersionRole;
+  asksWillPlay: boolean;
+  /** Each with the key of its text in the messages. */
+  questions: readonly { text: string; kind: QuestionKind }[];
+}[];
 export type VersionStartId = (typeof VERSION_STARTS)[number]["id"];

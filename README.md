@@ -173,7 +173,7 @@ Everything above is on every plan, except the parts marked Pro and Max. Paid pla
 | Your own colours and logo on listening pages | | ✓ | ✓ |
 | A heading font and background picture of your choice | | ✓ | ✓ |
 | Your own words for the page's question, buttons and feedback labels | | ✓ | ✓ |
-| Page versions: other words for DJs, labels, producers and press | | ✓ | ✓ |
+| Page versions: other words and your own questions for DJs, labels, producers and press | | ✓ | ✓ |
 | A private catalog page for each contact | | ✓ | ✓ |
 | Links in your emails as buttons | | ✓ | ✓ |
 

@@ -1,19 +1,19 @@
 import "server-only";
 import { cache } from "react";
-import type { ShownPageWords } from "@/server/domain/page-versions";
+import { normalPage, type ShownPage } from "@/server/domain/page-versions";
 import type { PageWords } from "@/server/domain/page-words";
 import { openCatalogLinkForRender } from "./catalog";
 import { openListenLinkForRender } from "./listening";
-import { shownWords, wordsForLink } from "./shown-words";
+import { pageForLink, shownWords } from "./shown-words";
 
 /**
- * The words behind a recipient's address. Malformed, unknown, expired and
- * revoked links all get the page's own words, so they look the same for
+ * What the page behind a recipient's address shows and asks. Malformed, unknown, expired and
+ * revoked links all get LinkTrack's own page, so they look the same for
  * every artist (CLAUDE.md §10).
  */
-export const wordsOfListenToken = cache(async (token: string): Promise<ShownPageWords> => {
+export const pageOfListenToken = cache(async (token: string): Promise<ShownPage> => {
   const link = await openListenLinkForRender(token);
-  return link ? wordsForLink(link) : {};
+  return link ? pageForLink(link) : normalPage({});
 });
 
 /** The normal page's words on a catalog page: its answer buttons share them. It has no versions. */
