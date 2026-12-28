@@ -8,6 +8,10 @@ describe("releaseDepthPercent", () => {
     expect(releaseDepthPercent([100, 100], 2)).toBe(100);
   });
 
+  it("does not round a few seconds of one track down to nothing", () => {
+    expect(releaseDepthPercent([2, 0, 0, 0], 4)).toBe(1);
+  });
+
   it("is 0 with nothing heard and stays within 100", () => {
     expect(releaseDepthPercent([], 3)).toBe(0);
     expect(releaseDepthPercent([], 0)).toBe(0);

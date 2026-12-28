@@ -3,6 +3,7 @@ import { z } from "zod";
 import { findMember } from "@/server/auth/session";
 import { writeCsv } from "@/server/domain/csv";
 import { questionToShow, type WillPlay } from "@/server/domain/listening/feedback";
+import { heardCell } from "@/server/domain/listening/heard";
 import { reportTrackName } from "@/server/domain/release-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 
@@ -80,7 +81,7 @@ export async function GET(
     message.sentAt?.toISOString() ?? "",
     message.opened ? t("yes") : t("no"),
     String(message.plays),
-    String(message.maxDepthPercent),
+    heardCell(message.plays, message.maxDepthPercent),
     message.completed ? t("yes") : t("no"),
     message.gaveFeedback ? t("yes") : t("no"),
     message.feedbackRating === null ? "" : String(message.feedbackRating),
@@ -94,7 +95,7 @@ export async function GET(
       const heard = message.tracks.get(track.id);
       return [
         String(heard?.plays ?? 0),
-        String(heard?.maxDepthPercent ?? 0),
+        heardCell(heard?.plays ?? 0, heard?.maxDepthPercent ?? 0),
         heard?.completed ? t("yes") : t("no"),
         String(heard?.downloads ?? 0),
         heard?.willPlay ? t(`willPlayOptions.${heard.willPlay}`) : "",

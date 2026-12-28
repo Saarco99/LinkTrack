@@ -68,6 +68,35 @@ export function heardWeightMs(runs: readonly HeardRun[]): number {
   return runs.reduce((sum, [start, end, passes]) => sum + (end - start) * passes, 0);
 }
 
+/**
+ * The share as a spreadsheet cell. Empty for a play whose share nobody knows
+ * (an older one without its parts): a 0 would pull down the sheet's average.
+ */
+export function heardCell(plays: number, percent: number): string {
+  return plays > 0 && percent === 0 ? "" : String(percent);
+}
+
+/**
+ * The share of the track these runs cover, in whole percent. Each part counts
+ * once, however often it played. Anything heard is at least 1, so a play
+ * never reads as "0%". At most 99: "to the end" is the `complete` milestone
+ * (depth.ts), and depthPercent gives it 100.
+ *
+ * `durationMs` is the length of the file that played where it is known: the
+ * artist's own number for a track can be wrong. A track is at least as long as
+ * the last part heard of it.
+ */
+export function heardPercent(
+  runs: readonly HeardRun[] | null,
+  durationMs: number | null | undefined,
+): number {
+  if (!runs || !durationMs || durationMs <= 0) return 0;
+  const heardMs = runs.reduce((sum, [start, end]) => sum + (end - start), 0);
+  if (heardMs <= 0) return 0;
+  const lengthMs = runs.reduce((length, [, end]) => Math.max(length, end), durationMs);
+  return Math.min(99, Math.max(1, Math.floor((100 * heardMs) / lengthMs)));
+}
+
 export interface HeardContext {
   /** The session counts as a play: more than 5 seconds heard (play.ts). */
   played: boolean;

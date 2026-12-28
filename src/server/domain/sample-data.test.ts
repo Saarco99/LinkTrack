@@ -130,7 +130,7 @@ describe("honest metrics in sample sessions", () => {
     const session = entry.sessions[0]!;
     const types = sessionEvents(session, sentAt).map((event) => event.type);
     expect(types).toEqual(["page_view", "play_start", "progress_25", "progress_50"]);
-    expect(linkTotals(entry, sentAt).maxDepthPercent).toBe(50);
+    expect(linkTotals(entry, sentAt).maxDepthPercent).toBe(55);
   });
 
   it("only marks a full listen when 90 % of the track played", () => {
