@@ -121,14 +121,6 @@ export async function listTickets(input: {
   return { rows: rows.slice(0, ADMIN_PAGE_SIZE), hasMore: rows.length > ADMIN_PAGE_SIZE };
 }
 
-export async function countOpenTickets(): Promise<number> {
-  const [row] = await db()
-    .select({ count: count() })
-    .from(supportTicket)
-    .where(eq(supportTicket.status, "open"));
-  return row?.count ?? 0;
-}
-
 export interface AdminTicket extends OwnTicket {
   appVersion: string | null;
   userId: string;

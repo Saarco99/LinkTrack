@@ -267,7 +267,6 @@ export const recipientPickSchema = z
     }
     return { contactId: parsedId.data, channel: parsedChannel.data };
   });
-export type RecipientPick = z.output<typeof recipientPickSchema>;
 
 /** Fields of the preset form, in form order. */
 export const PRESET_FIELDS = [

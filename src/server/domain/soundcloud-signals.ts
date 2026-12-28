@@ -58,15 +58,6 @@ export function contactsBehind(
   return [...found];
 }
 
-/** The number in `soundcloud:tracks:123`, which is how LinkTrack stores a track's id. */
-export function soundCloudIdOf(
-  urn: string | null | undefined,
-  kind: "tracks" | "users",
-): string | null {
-  const match = /^soundcloud:(tracks|users):(\d{1,20})$/.exec(urn ?? "");
-  return match?.[1] === kind ? (match[2] ?? null) : null;
-}
-
 /**
  * The `s-…` token of a private track link, so the API can be asked for that
  * track. It goes only to SoundCloud, which issued it.

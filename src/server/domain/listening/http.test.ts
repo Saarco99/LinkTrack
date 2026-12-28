@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  attachmentDisposition,
-  fileNameFromUrl,
-  isFirstByteRequest,
-  resolveByteRange,
-  singleByteRange,
-} from "./http";
+import { attachmentDisposition, fileNameFromUrl, resolveByteRange, singleByteRange } from "./http";
 
 describe("singleByteRange", () => {
   it("passes single ranges through", () => {
@@ -18,16 +12,6 @@ describe("singleByteRange", () => {
     for (const header of [null, "", "bytes=-", "bytes=0-1,5-9", "items=0-1", "bytes=9-1"]) {
       expect(singleByteRange(header)).toBeNull();
     }
-  });
-});
-
-describe("isFirstByteRequest", () => {
-  it("is true for whole-file requests and ranges from the start", () => {
-    expect(isFirstByteRequest(null)).toBe(true);
-    expect(isFirstByteRequest("bytes=0-")).toBe(true);
-    expect(isFirstByteRequest("bytes=0-1023")).toBe(true);
-    expect(isFirstByteRequest("bytes=1024-")).toBe(false);
-    expect(isFirstByteRequest("bytes=-500")).toBe(false);
   });
 });
 

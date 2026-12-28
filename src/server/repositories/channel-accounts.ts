@@ -46,15 +46,6 @@ export interface EmailAccountView {
   lastError: string | null;
 }
 
-/** One entry of an account picker, such as the campaign wizard's. */
-export interface EmailAccountOption {
-  id: string;
-  label: string;
-  fromName: string;
-  fromEmail: string;
-  status: ChannelAccountStatus;
-}
-
 interface CredentialsBase {
   id: string;
   fromName: string;
@@ -236,21 +227,6 @@ export async function getEmailAccount(workspaceId: string): Promise<EmailAccount
     .orderBy(asc(channelAccount.createdAt), asc(channelAccount.id))
     .limit(1);
   return row ? toView(row) : null;
-}
-
-/** The workspace's email accounts, oldest first, for a picker. */
-export async function listEmailAccounts(workspaceId: string): Promise<EmailAccountOption[]> {
-  return db()
-    .select({
-      id: channelAccount.id,
-      label: channelAccount.label,
-      fromName: channelAccount.fromName,
-      fromEmail: channelAccount.fromEmail,
-      status: channelAccount.status,
-    })
-    .from(channelAccount)
-    .where(isEmailAccount(workspaceId))
-    .orderBy(asc(channelAccount.createdAt), asc(channelAccount.id));
 }
 
 /**
