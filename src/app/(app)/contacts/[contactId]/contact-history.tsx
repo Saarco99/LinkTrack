@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Disclosure } from "@/components/disclosure";
 import { FeedbackWords } from "@/components/tracking/feedback-words";
+import { OwnAnswers } from "@/components/tracking/own-answers";
 import { WarmBadge } from "@/components/warm-badge";
 import type { Warmth } from "@/server/domain/contacts/warmth";
 import type { CatalogTimelineEntry } from "@/server/repositories/catalog-results";
@@ -131,11 +132,14 @@ export async function ContactHistory({
           {item.releaseTrackTitle ? `: ${item.releaseTrackTitle}` : ""} · {tChannels(item.channel)}
         </p>
         {item.kind === "feedback" ? (
-          <FeedbackWords
-            comment={item.comment}
-            commentQuestion={item.commentQuestion}
-            preferredVersion={item.preferredVersion}
-          />
+          <>
+            <OwnAnswers answers={item.ownAnswers} />
+            <FeedbackWords
+              comment={item.comment}
+              commentQuestion={item.commentQuestion}
+              preferredVersion={item.preferredVersion}
+            />
+          </>
         ) : null}
         {item.kind === "feedback" && item.favoriteTitle ? (
           <p className="text-sm text-muted-foreground">

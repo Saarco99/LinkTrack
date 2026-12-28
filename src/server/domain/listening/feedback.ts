@@ -5,6 +5,8 @@ export type WillPlay = (typeof WILL_PLAY_ANSWERS)[number];
 
 export const FEEDBACK_COMMENT_MAX = 2000;
 const SHORT_TEXT_MAX = 100;
+/** A written answer to one of the artist's own questions. */
+export const SHORT_ANSWER_MAX = 300;
 
 export const FEEDBACK_FIELDS = [
   "rating",
@@ -41,6 +43,18 @@ export const feedbackInputSchema = z
       .optional()
       .transform((value) => value === "on"),
     creditName: z.string().max(SHORT_TEXT_MAX, { error: "tooLong" }).optional(),
+    /**
+     * Written answers to the artist's own questions, each with the question the
+     * browser showed. An empty answer clears one given before.
+     */
+    ownAnswers: z
+      .array(
+        z.object({
+          question: z.string(),
+          answer: z.string().max(SHORT_ANSWER_MAX, { error: "tooLong" }),
+        }),
+      )
+      .optional(),
   })
   .superRefine((input, ctx) => {
     const answered = [
@@ -49,6 +63,7 @@ export const feedbackInputSchema = z
       input.preferredVersion,
       input.favoriteTrack,
       input.comment,
+      input.ownAnswers?.find(({ answer }) => answer !== ""),
     ].some((value) => value !== undefined);
     if (!answered) ctx.addIssue({ code: "custom", path: [], message: EMPTY_FEEDBACK });
     if (input.publicCredit && input.creditName === undefined) {

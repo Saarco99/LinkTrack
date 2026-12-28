@@ -2,7 +2,7 @@ import "server-only";
 import {
   versionForRole,
   type PageVersionInput,
-  type VersionWords,
+  type PageVersion,
 } from "@/server/domain/page-versions";
 import {
   listPageVersions,
@@ -30,19 +30,19 @@ export async function savePageVersion(
 }
 
 /**
- * The words of the version this link's person gets now, or null for the
- * normal page. The plan is checked on every page, so versions stop and come
- * back with it at once. The role stays on the server: only words leave it.
+ * The version this link's person gets now, or null for the normal page. The
+ * plan is checked on every page, so versions stop and come back with it at
+ * once. The role and the name stay on the server (see `ShownPage`).
  */
-export async function versionWordsForLink(
+export async function versionForLink(
   workspaceId: string,
   listenLinkId: string,
   now?: Date,
   plansOn?: boolean,
-): Promise<VersionWords | null> {
+): Promise<PageVersion | null> {
   const versions = await listPageVersions(workspaceId);
   if (versions.length === 0) return null;
   if (!(await hasBenefit(workspaceId, "pageVersions", now, plansOn))) return null;
   const role = await roleOfTrackLink(workspaceId, listenLinkId);
-  return versionForRole(versions, role)?.words ?? null;
+  return versionForRole(versions, role);
 }
