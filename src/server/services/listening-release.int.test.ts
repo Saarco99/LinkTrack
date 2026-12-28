@@ -149,7 +149,8 @@ describe("listening to a release", () => {
 
     expect(await trackNumbers(fixture)).toEqual([
       { plays: 1, depth: 100, listenedMs: 300_000, completed: true },
-      { plays: 1, depth: 30, listenedMs: 90_000, completed: false },
+      // 90 of the 300.02 seconds the player measured, rounded down.
+      { plays: 1, depth: 29, listenedMs: 90_000, completed: false },
       null,
     ]);
     // One visit that played is one play, and the depth is over the whole release.
