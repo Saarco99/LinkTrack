@@ -37,6 +37,14 @@ describe("catalogTrackTotals", () => {
     ]);
   });
 
+  it("leaves a play whose share nobody knows out of the average", () => {
+    const old = row({ contactId: "theo", plays: 1, maxDepthPercent: 0 });
+    const [mixed] = catalogTrackTotals([row({ plays: 1, maxDepthPercent: 40 }), old]);
+    expect(mixed).toMatchObject({ listeners: 2, averageDepthPercent: 40 });
+    const [unknown] = catalogTrackTotals([old]);
+    expect(unknown).toMatchObject({ listeners: 1, averageDepthPercent: 0 });
+  });
+
   it("keeps the tracks in the order they come", () => {
     const totals = catalogTrackTotals([
       row({ trackId: "b", trackName: "Harbour Lights" }),
@@ -48,6 +56,12 @@ describe("catalogTrackTotals", () => {
 });
 
 describe("catalogCsv", () => {
+  it("writes no share for a play whose share nobody knows", () => {
+    const words = { headers: ["Heard"], willPlay: () => "" };
+    expect(catalogCsv([row({ plays: 1 })], words)).toContain('"Night Drive","1","","0"');
+    expect(catalogCsv([row({})], words)).toContain('"Night Drive","0","0%","0"');
+  });
+
   it("writes one row per person and track, safe for spreadsheets", () => {
     const csv = catalogCsv(
       [row({ name: "=Mara", plays: 2, maxDepthPercent: 75, downloads: 1, willPlay: "maybe" })],

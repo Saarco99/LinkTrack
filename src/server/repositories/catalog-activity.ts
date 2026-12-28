@@ -232,7 +232,7 @@ export async function recordCatalogBeacon(
           set: { listenedMs: plan.listenedMs },
         });
     }
-    if (trackId !== null && (added.size > 0 || plan.listenedDeltaMs > 0)) {
+    if (trackId !== null && (added.size > 0 || plan.listenedDeltaMs > 0 || heard)) {
       await tx
         .insert(catalogLinkTrack)
         .values({
@@ -242,7 +242,7 @@ export async function recordCatalogBeacon(
           plays: played ? 1 : 0,
           maxDepthPercent: Math.max(
             depthPercent([...recorded, ...added]),
-            heardPercent(heard, trackDurationMs ?? beacon.heardLengthMs),
+            heardPercent(heard, beacon.heardLengthMs ?? trackDurationMs),
           ),
           listenedMs: plan.listenedDeltaMs,
           completedAt: added.has("complete") ? now : null,

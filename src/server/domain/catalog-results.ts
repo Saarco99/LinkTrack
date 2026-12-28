@@ -1,5 +1,6 @@
 import { writeCsv } from "./csv";
 import type { WillPlay } from "./listening/feedback";
+import { heardCell } from "./listening/heard";
 
 /** What one person did with one catalog track. */
 export interface CatalogPersonTrack {
@@ -19,7 +20,10 @@ export interface CatalogTrackTotal {
   /** People who played it at least once. */
   listeners: number;
   plays: number;
-  /** How far its listeners got, on average; null when nobody played it. */
+  /**
+   * How much its listeners heard, on average over those where that is known;
+   * 0 when it is known for none of them, null when nobody played it.
+   */
   averageDepthPercent: number | null;
   downloads: number;
   answers: Record<WillPlay, number>;
@@ -57,6 +61,7 @@ export function catalogTrackTotals(rows: readonly CatalogPersonTrack[]): Catalog
   return [...totals.values()].map(
     ({ trackId, trackName, plays, downloads, answers, listenerDepths }) => {
       const depths = [...listenerDepths.values()];
+      const known = depths.filter((depth) => depth > 0);
       return {
         trackId,
         trackName,
@@ -67,7 +72,7 @@ export function catalogTrackTotals(rows: readonly CatalogPersonTrack[]): Catalog
         averageDepthPercent:
           depths.length === 0
             ? null
-            : Math.round(depths.reduce((sum, depth) => sum + depth, 0) / depths.length),
+            : Math.round(known.reduce((sum, depth) => sum + depth, 0) / Math.max(1, known.length)),
       };
     },
   );
@@ -83,13 +88,16 @@ export function catalogCsv(
 ): string {
   return writeCsv(
     words.headers,
-    rows.map((row) => [
-      row.name,
-      row.trackName,
-      String(row.plays),
-      `${row.maxDepthPercent}%`,
-      String(row.downloads),
-      row.willPlay ? words.willPlay(row.willPlay) : "",
-    ]),
+    rows.map((row) => {
+      const heard = heardCell(row.plays, row.maxDepthPercent);
+      return [
+        row.name,
+        row.trackName,
+        String(row.plays),
+        heard && `${heard}%`,
+        String(row.downloads),
+        row.willPlay ? words.willPlay(row.willPlay) : "",
+      ];
+    }),
   );
 }

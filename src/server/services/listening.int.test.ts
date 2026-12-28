@@ -394,6 +394,49 @@ describe("acceptBeacon: events and aggregates", () => {
     expect(await percent()).toBe(10);
   });
 
+  it("is a share of the file that played, not of the length the artist typed", async () => {
+    // Typed 3:20, but the file is 6:40.
+    const fixture = await createListenFixture({ durationSeconds: 200 });
+    const { send } = visit(fixture);
+    await send({ events: ["page_view"] });
+    await send(
+      {
+        events: ["play_start"],
+        listenedMs: 180_000,
+        heard: [[0, 180_000, 1]],
+        heardLengthMs: 400_000,
+      },
+      { secondsLater: 185 },
+    );
+    expect((await linkRow(fixture.linkId)).maxDepthPercent).toBe(45);
+  });
+
+  it("goes on after the listening time reached its limit", async () => {
+    const fixture = await createListenFixture({ durationSeconds: 300 });
+    const { send } = visit(fixture);
+    await send({ events: ["page_view"] });
+    await send(
+      { events: ["play_start"], listenedMs: 330_000, heard: [[0, 165_000, 2]] },
+      { secondsLater: 335 },
+    );
+    expect((await linkRow(fixture.linkId)).maxDepthPercent).toBe(55);
+    // Nothing is added to the listened time any more, but new parts are heard.
+    await send(
+      {
+        listenedMs: 385_000,
+        heard: [
+          [0, 165_000, 2],
+          [165_000, 220_000, 1],
+        ],
+      },
+      { secondsLater: 390 },
+    );
+    expect(await linkRow(fixture.linkId)).toMatchObject({
+      maxDepthPercent: 73,
+      listenedMs: 330_000,
+    });
+  });
+
   it("does not take a share that was not listened to", async () => {
     const fixture = await createListenFixture({ durationSeconds: 300 });
     const { send } = visit(fixture);

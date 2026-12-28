@@ -30,6 +30,7 @@ describe("migration 0067_exact_heard_percent", () => {
     // Every track is 300 seconds long.
     const short = await createListenFixture();
     const otherLength = await createListenFixture();
+    const longer = await createListenFixture();
     const further = await createListenFixture();
     const unknown = await createListenFixture({ durationSeconds: null });
     const withoutMap = await createListenFixture();
@@ -53,6 +54,11 @@ describe("migration 0067_exact_heard_percent", () => {
         [100_000, 122_000, 1],
       ]);
       await session(client, otherLength, [[0, 20_000, 1]], 100_000);
+      // The file goes on after the 300 seconds the artist typed.
+      await session(client, longer, [
+        [0, 50_000, 1],
+        [350_000, 400_000, 1],
+      ]);
       await session(client, further, [[0, 60_000, 1]]);
       await stored(further.linkId, 75);
       await session(client, unknown, [[0, 60_000, 1]]);
@@ -87,6 +93,7 @@ describe("migration 0067_exact_heard_percent", () => {
         ).rows[0]?.percent;
       expect(await percent(short.linkId)).toBe(14);
       expect(await percent(otherLength.linkId)).toBe(20);
+      expect(await percent(longer.linkId)).toBe(25);
       expect(await percent(further.linkId)).toBe(75);
       expect(await percent(unknown.linkId)).toBe(0);
       expect(await percent(withoutMap.linkId)).toBe(0);
