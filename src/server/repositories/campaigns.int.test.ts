@@ -38,6 +38,7 @@ import {
   getLastCampaignSettings,
   getPreviewRows,
   listCampaignRecipients,
+  CAMPAIGNS_PAGE_SIZE,
   listCampaigns,
   listRecipientCandidates,
   removeRecipient,
@@ -131,7 +132,35 @@ describe("campaigns", () => {
       subjectTemplate: null,
     });
     expect(await getCampaign(other, campaignId)).toBeNull();
-    expect((await listCampaigns(workspaceId)).map((row) => row.id)).toEqual([campaignId]);
+    expect((await listCampaigns(workspaceId)).campaigns.map((row) => row.id)).toEqual([campaignId]);
+  });
+
+  it("shows campaigns in pages, and finds one by its name or track on any of them", async () => {
+    const { workspaceId, userId, trackId, accountId, campaignId } = await setup();
+    for (let index = 0; index < CAMPAIGNS_PAGE_SIZE; index += 1) {
+      await createCampaign(
+        workspaceId,
+        {
+          name: `Later ${index}`,
+          trackId,
+          channelAccountId: accountId,
+          linkExpiryDays: 30,
+          allowDownload: false,
+        },
+        userId,
+      );
+    }
+    const first = await listCampaigns(workspaceId);
+    expect(first.pages).toMatchObject({ pageCount: 2, total: CAMPAIGNS_PAGE_SIZE + 1 });
+    expect(first.campaigns).toHaveLength(CAMPAIGNS_PAGE_SIZE);
+    const ids = async (options: { query?: string; page?: number }) =>
+      (await listCampaigns(workspaceId, options)).campaigns.map((row) => row.id);
+    expect(await ids({ page: 2 })).toEqual([campaignId]);
+    expect(await ids({ query: "promo night" })).toEqual([campaignId]);
+    expect((await listCampaigns(workspaceId, { query: "night drive" })).pages.total).toBe(
+      CAMPAIGNS_PAGE_SIZE + 1,
+    );
+    expect(await ids({ query: "nothing like it" })).toEqual([]);
   });
 
   it("sends by hand without an email account, and by email once one is connected", async () => {

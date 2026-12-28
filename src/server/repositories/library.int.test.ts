@@ -14,7 +14,14 @@ import {
   listTrackAssets,
   makePrimaryTrackAsset,
 } from "./track-assets";
-import { createTrack, getTrack, listTracks, setTrackArchived, updateTrack } from "./tracks";
+import {
+  TRACKS_PAGE_SIZE,
+  createTrack,
+  getTrack,
+  listTracks,
+  setTrackArchived,
+  updateTrack,
+} from "./tracks";
 
 const nightDrive = trackInputSchema.parse({ title: "Night Drive", bpm: "124" });
 const dropboxUrl = "https://www.dropbox.com/scl/fi/abc/night-drive.wav?rlkey=secret-key&raw=1";
@@ -56,13 +63,41 @@ describe("artist profile repository", () => {
 });
 
 describe("tracks repository", () => {
+  it("shows a long list in pages, and finds a track on any of them", async () => {
+    const workspaceId = await createWorkspace();
+    const other = await createWorkspace("B");
+    await createTrack(other, trackInputSchema.parse({ title: "100% Night" }));
+    const oldest = await createTrack(
+      workspaceId,
+      trackInputSchema.parse({ title: "100% Night", version: "Club Mix", artistDisplay: "Nova" }),
+    );
+    for (let index = 0; index < TRACKS_PAGE_SIZE; index += 1) {
+      await createTrack(workspaceId, trackInputSchema.parse({ title: `Track ${index}` }));
+    }
+    const list = (options: { query?: string; page?: number }) =>
+      listTracks(workspaceId, { archived: false, ...options });
+
+    const first = await list({});
+    const second = await list({ page: 2 });
+    expect(first.pages).toMatchObject({ page: 1, pageCount: 2, total: TRACKS_PAGE_SIZE + 1 });
+    expect(first.tracks).toHaveLength(TRACKS_PAGE_SIZE);
+    expect(second.tracks.map((row) => row.id)).toEqual([oldest.id]);
+
+    for (const query of ["club night", " NOVA ", "100%"]) {
+      expect((await list({ query })).tracks.map((row) => row.id)).toEqual([oldest.id]);
+    }
+    // "%" and "_" are letters here, not wildcards.
+    expect((await list({ query: "T_ack" })).tracks).toEqual([]);
+    expect((await list({ query: "track", page: 9 })).pages).toMatchObject({ page: 1, total: 50 });
+  });
+
   it("never reads, changes or archives another workspace's track", async () => {
     const workspaceA = await createWorkspace("A");
     const workspaceB = await createWorkspace("B");
     const { id } = await createTrack(workspaceA, nightDrive);
 
     expect(await getTrack(workspaceB, id)).toBeNull();
-    expect(await listTracks(workspaceB, { archived: false })).toEqual([]);
+    expect((await listTracks(workspaceB, { archived: false })).tracks).toEqual([]);
     expect(await updateTrack(workspaceB, id, trackInputSchema.parse({ title: "Stolen" }))).toBe(
       false,
     );
@@ -79,10 +114,12 @@ describe("tracks repository", () => {
     expect(await getTrack(workspaceId, id)).toMatchObject({ title: "Night Drive II", bpm: null });
 
     await setTrackArchived(workspaceId, id, true);
-    expect(await listTracks(workspaceId, { archived: false })).toEqual([]);
-    expect((await listTracks(workspaceId, { archived: true })).map((t) => t.id)).toEqual([id]);
+    expect((await listTracks(workspaceId, { archived: false })).tracks).toEqual([]);
+    expect((await listTracks(workspaceId, { archived: true })).tracks.map((t) => t.id)).toEqual([
+      id,
+    ]);
     await setTrackArchived(workspaceId, id, false);
-    expect(await listTracks(workspaceId, { archived: false })).toMatchObject([
+    expect((await listTracks(workspaceId, { archived: false })).tracks).toMatchObject([
       { id, title: "Night Drive II", assetCount: 0, archivedAt: null },
     ]);
   });

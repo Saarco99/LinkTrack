@@ -1,4 +1,7 @@
 import { PageTitle } from "@/components/page-title";
+import { ListPager } from "@/components/list-pager";
+import { ListSearch } from "@/components/list-search";
+import { firstParam, listAddress } from "@/lib/list-address";
 import { EmptyState } from "@/components/pixel/empty-state";
 import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
@@ -14,7 +17,7 @@ import { trackLabel } from "./labels";
 import { StateCounts } from "./state-counts";
 import { SampleBadge } from "../sample-data/sample-badge";
 
-export default async function CampaignsPage() {
+export default async function CampaignsPage({ searchParams }: PageProps<"/campaigns">) {
   const t = await getTranslations();
   return (
     <>
@@ -33,20 +36,25 @@ export default async function CampaignsPage() {
         </div>
       </div>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
-        <CampaignList />
+        <CampaignList searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function CampaignList() {
-  const [{ membership }, t, format] = await Promise.all([
+async function CampaignList({ searchParams }: Pick<PageProps<"/campaigns">, "searchParams">) {
+  const [params, { membership }, t, format] = await Promise.all([
+    searchParams,
     requireMember(),
     getTranslations("campaigns"),
     getFormatter(),
   ]);
-  const campaigns = await listCampaigns(membership.workspaceId);
-  if (campaigns.length === 0) {
+  const query = firstParam(params.q)?.trim().slice(0, 200) ?? "";
+  const { campaigns, pages } = await listCampaigns(membership.workspaceId, {
+    query,
+    page: Number(firstParam(params.page) ?? 1),
+  });
+  if (campaigns.length === 0 && !query) {
     return (
       <EmptyState
         action={
@@ -60,8 +68,20 @@ async function CampaignList() {
     );
   }
 
+  const search = <ListSearch action="/campaigns" label={t("search")} query={query} />;
+  if (campaigns.length === 0) {
+    return (
+      <>
+        {search}
+        <EmptyState>{t("emptySearch")}</EmptyState>
+      </>
+    );
+  }
+
   return (
     <>
+      {/* A list that fits on one page is quicker to read than to search. */}
+      {pages.pageCount > 1 || query ? search : null}
       {/* Phones get one card per campaign: a four-column table would scroll sideways. */}
       <ul aria-label={t("listLabel")} className="flex flex-col gap-3 md:hidden">
         {campaigns.map((campaign) => (
@@ -173,6 +193,7 @@ async function CampaignList() {
           </tbody>
         </table>
       </div>
+      <ListPager window={pages} hrefFor={(page) => listAddress("/campaigns", { q: query, page })} />
     </>
   );
 }

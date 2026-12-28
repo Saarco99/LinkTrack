@@ -17,6 +17,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { pageWindow, type PageWindow } from "@/lib/pages";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
@@ -88,6 +89,7 @@ import { applyMessageTransition, type Executor } from "./messages";
 import { numberSearch } from "./number-search";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
+import { containsPattern, matchesWords } from "./contains";
 import { listSilentTracks, trackIsReady } from "./releases";
 
 const otherReleaseTrack = alias(releaseTrack, "other_release_track");
@@ -263,8 +265,25 @@ export async function getCampaignProgress(
   };
 }
 
-export async function listCampaigns(workspaceId: string): Promise<CampaignSummary[]> {
+export const CAMPAIGNS_PAGE_SIZE = 25;
+
+export async function listCampaigns(
+  workspaceId: string,
+  options: { query?: string; page?: number } = {},
+): Promise<{ campaigns: CampaignSummary[]; pages: PageWindow }> {
   const database = db();
+  const listed = and(
+    eq(campaign.workspaceId, workspaceId),
+    isNull(campaign.archivedAt),
+    ...matchesWords(options.query, [campaign.name, subjectTitle, track.version]),
+  );
+  const [counted] = await database
+    .select({ total: count() })
+    .from(campaign)
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
+    .where(listed);
+  const pages = pageWindow(counted?.total ?? 0, options.page ?? 1, CAMPAIGNS_PAGE_SIZE);
   const campaigns = await database
     .select({
       id: campaign.id,
@@ -279,16 +298,18 @@ export async function listCampaigns(workspaceId: string): Promise<CampaignSummar
     .from(campaign)
     .leftJoin(track, trackOfCampaign)
     .leftJoin(release, releaseOfCampaign)
-    .where(and(eq(campaign.workspaceId, workspaceId), isNull(campaign.archivedAt)))
-    .orderBy(desc(campaign.createdAt));
-  if (campaigns.length === 0) return [];
+    .where(listed)
+    .orderBy(desc(campaign.createdAt), desc(campaign.id))
+    .limit(CAMPAIGNS_PAGE_SIZE)
+    .offset(pages.offset);
+  if (campaigns.length === 0) return { campaigns: [], pages };
 
   const counts = await initialStateCounts(
     workspaceId,
     campaigns.map((row) => row.id),
   );
 
-  return campaigns.map((row) => {
+  const summaries = campaigns.map((row) => {
     const states: Partial<Record<MessageState, number>> = {};
     let recipients = 0;
     for (const entry of counts) {
@@ -298,6 +319,7 @@ export async function listCampaigns(workspaceId: string): Promise<CampaignSummar
     }
     return { ...row, status: campaignDisplayStatus(row.status, states), recipients, states };
   });
+  return { campaigns: summaries, pages };
 }
 
 export async function getCampaign(
@@ -872,7 +894,7 @@ export async function listRecipientCandidates(
   const where: (SQL | undefined)[] = [];
   const query = filter.query?.trim();
   if (query) {
-    const pattern = `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+    const pattern = containsPattern(query);
     where.push(
       or(
         ilike(contact.name, pattern),

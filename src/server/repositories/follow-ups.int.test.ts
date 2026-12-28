@@ -192,7 +192,7 @@ describe("follow-up repository", () => {
     expect(drafts.map((draft) => draft.campaignRecipientId)).not.toContain(opened.recipientId);
     expect(drafts.map((draft) => draft.campaignRecipientId)).not.toContain(replied.recipientId);
     expect(drafts.map((draft) => draft.campaignRecipientId)).not.toContain(optedOut.recipientId);
-    const [campaignSummary] = await listCampaigns(workspaceId);
+    const [campaignSummary] = (await listCampaigns(workspaceId)).campaigns;
     expect(campaignSummary).toMatchObject({
       id: eligibleEmail.campaignId,
       recipients: 6,

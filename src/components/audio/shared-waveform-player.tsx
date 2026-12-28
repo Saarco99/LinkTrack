@@ -138,7 +138,7 @@ export function SharedWaveformPlayer({
             className="relative cursor-pointer touch-none rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <WaveformCanvas
-              peaks={isCurrent ? (player.track?.peaks ?? peaks) : peaks}
+              peaks={peaks ?? (isCurrent ? (player.track?.peaks ?? null) : null)}
               progress={progress}
               hover={hover}
               className={compact ? "h-10" : "h-20"}
