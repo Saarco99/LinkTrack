@@ -193,6 +193,8 @@ export interface CampaignRecipientView {
   removable: boolean;
   /** The latest reply, detected in the inbox or logged by hand. */
   reply: { receivedAt: Date; snippet: string | null; source: "imap" | "manual" } | null;
+  /** They answered this message or another one of the campaign. */
+  replied: boolean;
   /** Set when the contact opted out or is marked do-not-contact: nothing more goes out. */
   notContactable: NotContactableReason | null;
   /** The contact is fine, but the address on this message belongs to someone who is not. */
@@ -1182,6 +1184,7 @@ export async function listCampaignRecipients(
         followUpExists: followUpRecipients.has(row.recipientId),
         removable: canRemoveRecipient(messagesOf.get(row.recipientId) ?? []),
         reply: replies.get(row.messageId) ?? null,
+        replied: (messagesOf.get(row.recipientId) ?? []).some((one) => replies.has(one.messageId)),
         notContactable,
         addressBlock: notContactable ? null : (blockedAddresses.get(row.messageId) ?? null),
         access:

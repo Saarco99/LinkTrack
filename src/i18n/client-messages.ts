@@ -78,6 +78,7 @@ export const CLIENT_MESSAGES = {
     "nav",
     "ownAnswers.answers",
     "personalCopy",
+    "phonePreview",
     "planSettings",
     "plans",
     "player",

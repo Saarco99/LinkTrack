@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
+import { BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
@@ -89,6 +89,7 @@ import { MessageEditor } from "./message-editor";
 import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
 import { ApproveBar, ApproveOne } from "./approve";
+import { ResultBadge } from "../result-badge";
 import { ProblemLines } from "./problem-list";
 import { ReviewList, type ReviewRow } from "./review-list";
 import { UnsavedEditsProvider } from "./unsaved-edits";
@@ -347,9 +348,8 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       !recipient.addressBlock,
   );
   const waitingByHand = byHand.length;
-  const [tCampaigns, tStates, tChannels] = await Promise.all([
+  const [tCampaigns, tChannels] = await Promise.all([
     getTranslations("campaigns"),
-    getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
   ]);
   const rows: ReviewRow[] = items.map((item) => {
@@ -366,14 +366,10 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           {recipient.kind === "follow_up" ? (
             <Badge variant="outline">{t("followUp.title")}</Badge>
           ) : null}
-          <Badge variant={recipient.state === "failed" ? "destructive" : "secondary"}>
-            {tStates(recipient.state)}
-          </Badge>
+          <ResultBadge recipient={recipient} />
           {goesByHand(recipient.channel, recipient.state) ? (
             <Badge variant="outline">{tCampaigns("byHand")}</Badge>
           ) : null}
-          {recipient.bounce ? <BounceBadge /> : null}
-          {recipient.reply ? <Badge variant="success">{tStates("replied")}</Badge> : null}
           {recipient.state === "sent" && recipient.notContactable === "opted_out" ? (
             <Badge variant="destructive">{t("optedOutBadge")}</Badge>
           ) : null}

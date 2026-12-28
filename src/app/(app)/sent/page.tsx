@@ -28,7 +28,8 @@ import {
   subjectValue,
   type CampaignSubject,
 } from "@/server/domain/campaign-subject";
-import { MESSAGE_STATES, type MessageState } from "@/server/domain/message-state";
+import { messageLabel, messageLabelVariant } from "@/server/domain/message-label";
+import { MESSAGE_STATES } from "@/server/domain/message-state";
 import { computeSentTiles, type SentTile, type SentTileKey } from "@/server/domain/sent-tiles";
 import { ASSISTED_CHANNELS } from "@/server/domain/assisted-queue";
 import { countAssistedByChannel } from "@/server/repositories/assisted-queue";
@@ -408,7 +409,11 @@ async function SentMessageCard({
   showDownloads: boolean;
 }) {
   const [t, format] = await Promise.all([getTranslations("sent"), getFormatter()]);
-  const stateKey = visibleState(row.state);
+  const label = messageLabel({
+    ...row,
+    replied: row.replyReceivedAt !== null,
+    bounced: row.bounceReason !== null,
+  });
   const name = row.contactName ?? t("unknownContact");
   const needsAttention = row.state === "failed" || row.errorCode === "delivery_unknown";
   const tReview = needsAttention ? await getTranslations("campaigns.review") : null;
@@ -454,15 +459,11 @@ async function SentMessageCard({
           </p>
         </div>
         {row.isSample ? <SampleBadge /> : null}
-        {row.bounceReason ? (
+        {label === "bounced" ? (
           <BounceBadge />
         ) : (
-          <Badge
-            variant={
-              needsAttention ? "destructive" : row.state === "sent" ? "success" : "secondary"
-            }
-          >
-            {t(`states.${stateKey}`)}
+          <Badge variant={needsAttention ? "destructive" : messageLabelVariant(label)}>
+            {t(`states.${label}`)}
           </Badge>
         )}
         <span className="text-sm text-muted-foreground">
@@ -592,9 +593,4 @@ async function FailureReason({ code }: { code: string | null }) {
   const safeCode =
     code && DELIVERY_FAILURES.has(code) ? (code as DeliveryFailureCode) : "unexpected";
   return tReview("failure.generic", { reason: tResults(safeCode) });
-}
-
-function visibleState(state: MessageState): MessageState | "waiting_to_send" {
-  if (state === "approved" || state === "queued") return "waiting_to_send";
-  return state;
 }

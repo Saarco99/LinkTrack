@@ -584,18 +584,18 @@
         "title": "Send by hand on SoundCloud, Trackstack, Instagram and WhatsApp",
         "do": [
           "Open Send by hand from Home, the campaign or Sent.",
-          "Press Copy & open SoundCloud. It copies the message and opens their profile.",
+          "Press Copy & open SoundCloud. It copies the message and opens their profile. On an iPhone, press Copy message, then the button that opens it.",
           "Paste the message there and send it.",
-          "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On the last one, press Mark as sent.",
+          "Back in LinkTrack, press “Sent, open the next one”. It copies the next message and opens that chat. On an iPhone the button says “Sent, copy the next one”, and you open the chat yourself. On the last one, press Mark as sent.",
           "No profile link? Press Copy message instead. Under More you find Copy only and Open SoundCloud profile, which do one part each, and Remove from list."
         ],
         "alt": "The Send by hand list, with the buttons to copy, open and mark as sent.",
         "intro": "SoundCloud, Trackstack, Instagram and WhatsApp don’t let an app send your personal messages, and LinkTrack never uses tricks to get around that. Instead, it gets everything ready, so sending by hand takes seconds.",
         "steps": [
           "After you approve them, SoundCloud, Trackstack, Instagram and WhatsApp messages wait in the Send by hand list. Open it from Home, from the campaign or from Sent.",
-          "For each person, press Copy & open. It copies the message, with their own private link in it, and opens their SoundCloud profile, Trackstack inbox, Instagram chat (on a computer, their profile: press Message there) or WhatsApp chat.",
+          "For each person, press Copy & open. It copies the message, with their own private link in it, and opens their SoundCloud profile, Trackstack inbox, Instagram chat (on a computer, their profile: press Message there) or WhatsApp chat. On an iPhone these are two presses: Copy message, then the button that opens the chat.",
           "Paste the message there and send it. If your browser stops the new tab, press the Open button that comes up. Copy only, opening without copying and Remove from list are under More.",
-          "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. Want to stop? Press Mark as sent instead.",
+          "Back in LinkTrack, press “Sent, open the next one”: that marks the message as sent, copies the next person’s message with their own link and opens their chat. On an iPhone the button says “Sent, copy the next one”, and you open the chat with one more tap. Want to stop? Press Mark as sent instead.",
           "Did you forget to mark one? When they open their link, LinkTrack asks if you sent it. It never marks a message by itself.",
           "Someone who opted out, or whom you marked do not contact, is not on the list. A line below it says who was taken off.",
           "With messages on more than one channel, press WhatsApp, Instagram or another one above the list to do them in one go.",
@@ -1324,7 +1324,9 @@
       "failed": "Failed",
       "cancelled": "Cancelled",
       "awaiting_manual": "Send by hand",
-      "waiting_to_send": "Waiting to send"
+      "opened": "Opened",
+      "played": "Played",
+      "replied": "Replied"
     },
     "channels": {
       "email": "Email",
@@ -1462,6 +1464,8 @@
   "queue": {
     "title": "Send by hand",
     "intro": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy & open, paste the message in the tab that opens and send it, then come back and press “Sent, open the next one”.",
+    "introTapToOpen": "{channels} {count, plural, one {doesn’t} other {don’t}} let an app send your personal messages, so you send these yourself. For each person: press Copy message, then the button that opens the chat. Paste the message there and send it, then come back and press “Sent, copy the next one”.",
+    "introTrackstack": "On Trackstack, copying opens the inbox too.",
     "introHeading": "How this works",
     "forCampaign": "Showing only {campaign}.",
     "showAll": "Show everything waiting",
@@ -1523,6 +1527,7 @@
       "whatsapp": "Copied. Your WhatsApp chat with {name} is open. Paste and send, then come back and press “{button}”."
     },
     "tabBlocked": "Copied, but your browser stopped the new tab. Press “{button}”, paste the message and send it.",
+    "copiedThenOpen": "Copied. Now press “{button}”, paste the message there and send it.",
     "copyManually": "Copying didn't work here. Select the text below and copy it yourself.",
     "copiedLabel": "The message to send, with their private link",
     "open": {
@@ -1540,7 +1545,9 @@
       "whatsapp": "No WhatsApp number saved for this person."
     },
     "sentAndNext": "Sent, open the next one",
+    "sentAndCopyNext": "Sent, copy the next one",
     "openingNext": "Opening the next one…",
+    "copyingNext": "Copying the next one…",
     "nextUp": "Next: {name}, {channel}",
     "markSent": "Mark as sent",
     "saving": "Saving…",
@@ -2413,7 +2420,6 @@
         "notDeleted": "It was not deleted. Please try again."
       },
       "deletedForNobody": "The page version is deleted.",
-      "seePage": "See the page",
       "useSaved": "Use the saved one"
     }
   },
@@ -2951,7 +2957,9 @@
       "failed": "Failed",
       "cancelled": "Cancelled",
       "awaiting_manual": "Send by hand",
-      "replied": "Replied"
+      "replied": "Replied",
+      "opened": "Opened",
+      "played": "Played"
     },
     "stateCount": "{state}: {count, number}",
     "settings": {
@@ -3137,6 +3145,7 @@
         "listenLink": "a listening link"
       },
       "preview": {
+        "window": "Preview of your message",
         "title": "What {name} gets",
         "sampleTitle": "Example of what people get",
         "sampleName": "Sam Example",
@@ -5460,5 +5469,9 @@
       "no": "No"
     },
     "total": "{count, plural, one {# person answered} other {# people answered}}"
+  },
+  "phonePreview": {
+    "show": "Show preview",
+    "hide": "Hide preview"
   }
 }
