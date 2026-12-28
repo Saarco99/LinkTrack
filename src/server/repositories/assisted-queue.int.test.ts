@@ -44,6 +44,7 @@ import {
 } from "@/server/services/suppression";
 import { saveArtistProfile } from "./artist-profile";
 import {
+  checkAssisted,
   countAssistedByChannel,
   clearNotContactable,
   listAssistedQueue,
@@ -320,6 +321,31 @@ describe("removing someone from the campaign", () => {
       ok: true,
     });
     expect(await markAssistedSent(workspaceId, messageId, userId)).toEqual({ ok: true });
+  });
+
+  it("says whether a copied message can still be marked as sent, and changes nothing", async () => {
+    const { workspaceId, userId, mara, soundcloud } = await setup();
+    const { messageId } = soundcloud;
+    const check = () => checkAssisted(workspaceId, messageId);
+    const name = "Mara Example";
+    expect(await check()).toEqual({ ok: false, error: "not_copied", name });
+    await copyAssistedMessage(workspaceId, messageId, { appUrl: APP_URL });
+    expect(await check()).toEqual({ ok: true });
+    // Another artist learns nothing about it.
+    expect(await checkAssisted(await createWorkspace(), messageId)).toEqual({
+      ok: false,
+      error: "not_found",
+      name: "",
+    });
+
+    await db().update(contact).set({ doNotContact: true }).where(eq(contact.id, mara));
+    expect(await check()).toEqual({ ok: false, error: "do_not_contact", name });
+    // Only looked at: marking it as sent is what takes it off the list.
+    expect((await stateOf(messageId))?.state).toBe("awaiting_manual");
+
+    await db().update(contact).set({ doNotContact: false }).where(eq(contact.id, mara));
+    expect(await markAssistedSent(workspaceId, messageId, userId)).toEqual({ ok: true });
+    expect(await check()).toEqual({ ok: false, error: "not_waiting", name });
   });
 
   it("works for a message that was never copied", async () => {

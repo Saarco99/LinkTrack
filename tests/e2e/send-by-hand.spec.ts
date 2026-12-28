@@ -1,5 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { devices, expect, test, type Locator } from "@playwright/test";
+import {
+  devices,
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
@@ -99,6 +106,64 @@ async function stateOf(workspaceId: string, name: string, channel: string): Prom
   } finally {
     await pool.end();
   }
+}
+
+/** Each person's WhatsApp message, waiting to be sent by hand, in the order of `names`. */
+async function seedWaiting(
+  pool: Pool,
+  workspaceId: string,
+  trackTitle: string,
+  names: readonly string[],
+): Promise<void> {
+  for (const [index, name] of names.entries()) {
+    await pool.query(
+      `with person as (
+         insert into contact (workspace_id, name, whatsapp_number)
+         values ($1, $3, $4) returning id
+       ), promo as (
+         insert into campaign (workspace_id, track_id, name, link_expiry_days, status,
+           subject_template, body_template)
+         select $1, id, 'Promo ' || $3, 30, 'active', 'New track',
+           'Hi {{first_name}}: {{listen_link}}'
+         from track where workspace_id = $1 and title = $2 returning id
+       ), place as (
+         insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
+         select $1, promo.id, person.id, 'whatsapp' from promo, person returning id
+       )
+       insert into message (workspace_id, campaign_recipient_id, to_address, body, state,
+         approved_at, queued_at)
+       select $1, id, $4, 'Hi, listen here: {{listen_link}}', 'awaiting_manual',
+         now() - interval '1 day', now() - interval '1 day' + $5 * interval '1 minute'
+       from place`,
+      [workspaceId, trackTitle, name, `+44770090012${index}`, index],
+    );
+  }
+}
+
+/**
+ * Whether the phone has the app of a chat. With it, the phone takes the address
+ * and the page stays: an answer without a page does the same here. Without it,
+ * the chat's website opens in this tab. The real sites are never loaded.
+ */
+async function answerChats(phone: BrowserContext, hasApp: () => boolean): Promise<string[]> {
+  const asked: string[] = [];
+  await phone.route(/^https:\/\/(wa\.me|ig\.me|www\.instagram\.com)\//, (route) => {
+    asked.push(route.request().url());
+    return hasApp()
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" });
+  });
+  return asked;
+}
+
+/** The app covers the browser, and the artist comes back to it. */
+async function backFromApp(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const state of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
 }
 
 /** The panel with what an artist rarely needs; one press inside closes it again. */
@@ -333,9 +398,7 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
     fullPage: true,
   });
   await phone.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await phone.route("https://ig.me/**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" }),
-  );
+  const asked = await answerChats(phone, () => true);
   // An iPhone opens the app only from a tapped link, so copying opens nothing yet.
   await expect(phonePage.getByText(/press Copy message, then the button/)).toBeVisible();
   await phoneItem.getByRole("button", { name: "Copy message" }).click();
@@ -346,7 +409,6 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   await expect(openChat).toBeFocused();
   await phonePage.screenshot({ path: test.info().outputPath("instagram-copied-phone.png") });
   expect(phone.pages()).toHaveLength(1);
-  const chatTab = phone.waitForEvent("page");
   await openChat.tap();
   // On a phone the text names the button to come back to, not a key.
   await expect(
@@ -354,9 +416,10 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   ).toBeVisible();
   await expect(phoneItem.getByText(/press “Mark as sent”/)).toBeVisible();
   await expect(phoneItem.getByText(/press Enter/)).toBeHidden();
-  const chatPage = await chatTab;
-  await chatPage.waitForLoadState();
-  expect(chatPage.url()).toBe(chat);
+  // In the same tab: once the app has the address, no empty tab stays behind.
+  await expect.poll(() => asked).toEqual([chat]);
+  expect(phone.pages()).toHaveLength(1);
+  await expect(phonePage).toHaveURL(/\/sent\/queue$/);
   await phone.close();
 
   // On a computer, Meta's chat link is not supported, so the profile opens.
@@ -452,6 +515,9 @@ test("an artist sends a track by hand on WhatsApp, and the chat link never carri
   await item.getByRole("button", { name: /Copy & open WhatsApp/ }).click();
   await expect(item).toContainText("Copied, and your WhatsApp chat with them opened.");
   await expect.poll(() => asked).toEqual([chat]);
+  // On a computer the chat is a tab next to this one, and nothing asks about it.
+  await backFromApp(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await context
     .pages()
     .find((tab) => tab !== page)
@@ -761,23 +827,17 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
       storageState: await context.storageState(),
     });
     await phone.grantPermissions(["clipboard-read", "clipboard-write"]);
-    // Instagram itself is never loaded.
-    await phone.route("https://ig.me/**", (route) =>
-      route.fulfill({ status: 200, contentType: "text/html", body: "<title>Chat</title>" }),
-    );
+    const asked = await answerChats(phone, () => true);
     const phonePage = await phone.newPage();
     await phonePage.goto("/sent/queue");
-    return { phone, phonePage, item: phonePage.getByRole("article") };
+    return { phone, phonePage, item: phonePage.getByRole("article"), asked };
   };
 
   const { phone, phonePage, item } = await phoneWith("iPhone 15");
   const openChat = item.getByRole("link", { name: /Open Instagram chat/ });
   const nameNow = async () => (await item.getByRole("heading").textContent()) ?? "";
   const tapChat = async () => {
-    const tab = phone.waitForEvent("page");
     await openChat.tap();
-    await (await tab).close();
-    await phonePage.bringToFront();
     // Nobody is back sooner: the sent button stays quiet for a second.
     await phonePage.waitForTimeout(1100);
   };
@@ -838,10 +898,11 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
   // Android hands the address over from a page too: one press.
   const android = await phoneWith("Pixel 7");
   await android.item.getByRole("button", { name: "Skip" }).tap();
-  const tab = android.phone.waitForEvent("page");
   await (await more(android.item, /Copy & open Instagram/)).tap();
-  await (await tab).waitForURL(/^https:\/\/ig\.me\/m\/hand\d_/);
+  await expect.poll(() => android.asked).toEqual([expect.stringMatching(/ig\.me\/m\/hand\d_/)]);
   await expect(android.item.getByRole("button", { name: "Sent, open the next one" })).toBeVisible();
+  expect(android.phone.pages()).toHaveLength(1);
+  await expect(android.phonePage).toHaveURL(/\/sent\/queue$/);
   await android.phone.close();
 });
 
@@ -930,29 +991,7 @@ test("the list leaves out who may not be messaged, and asks about a link that wa
   const [ana = "", ben = "", cleo = ""] = names;
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   try {
-    for (const [index, name] of names.entries()) {
-      await pool.query(
-        `with person as (
-           insert into contact (workspace_id, name, whatsapp_number)
-           values ($1, $3, $4) returning id
-         ), promo as (
-           insert into campaign (workspace_id, track_id, name, link_expiry_days, status,
-             subject_template, body_template)
-           select $1, id, 'Promo ' || $3, 30, 'active', 'New track',
-             'Hi {{first_name}}: {{listen_link}}'
-           from track where workspace_id = $1 and title = $2 returning id
-         ), place as (
-           insert into campaign_recipient (workspace_id, campaign_id, contact_id, channel)
-           select $1, promo.id, person.id, 'whatsapp' from promo, person returning id
-         )
-         insert into message (workspace_id, campaign_recipient_id, to_address, body, state,
-           approved_at, queued_at)
-         select $1, id, $4, 'Hi, listen here: {{listen_link}}', 'awaiting_manual',
-           now() - interval '1 day', now() - interval '1 day' + $5 * interval '1 minute'
-         from place`,
-        [workspaceId, trackTitle, name, `+44770090012${index}`, index],
-      );
-    }
+    await seedWaiting(pool, workspaceId, trackTitle, names);
     await pool.query(
       `update contact set do_not_contact = true where workspace_id = $1 and name = $2`,
       [workspaceId, ben],
@@ -1017,4 +1056,217 @@ test("the list leaves out who may not be messaged, and asks about a link that wa
   } finally {
     await pool.end();
   }
+});
+
+test("coming back from a chat on a phone asks once whether it was sent", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, trackTitle } = await seed(workspaceId);
+  const names = ["Ana", "Ben", "Cleo", "Dora", "Emil", "Finn"].map(
+    (name) => `${name} Hand ${suffix}`,
+  );
+  const [ana = "", ben = "", cleo = "", dora = "", emil = "", finn = ""] = names;
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await seedWaiting(pool, workspaceId, trackTitle, names);
+  } finally {
+    await pool.end();
+  }
+  const origin = new URL(page.url()).origin;
+  let hasApp = true;
+  const phoneWith = async (device: "iPhone 15" | "Pixel 7") => {
+    const phone = await browser.newContext({
+      ...devices[device],
+      baseURL: origin,
+      storageState: await context.storageState(),
+    });
+    await phone.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const asked = await answerChats(phone, () => hasApp);
+    const phonePage = await phone.newPage();
+    await phonePage.goto("/sent/queue");
+    const question = phonePage.getByRole("dialog");
+    return {
+      phone,
+      phonePage,
+      asked,
+      question,
+      yes: question.getByRole("button", { name: "Yes, sent" }),
+      notYet: question.getByRole("button", { name: "Not yet" }),
+      person: (name: string) => phonePage.getByRole("article", { name }),
+      chat: phonePage.getByRole("link", { name: "Open WhatsApp chat", exact: true }),
+    };
+  };
+  const shot = async (phonePage: Page, name: string) => {
+    for (const width of [390, 320]) {
+      await phonePage.setViewportSize({ width, height: 700 });
+      expect(
+        await phonePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      await phonePage.screenshot({ path: test.info().outputPath(`${name}-${width}.png`) });
+    }
+  };
+  /** What another window does meanwhile: the same list on the artist's computer. */
+  const onComputer = async (name: string, button: string) => {
+    await page.goto("/sent/queue");
+    await page.getByRole("button", { name }).click();
+    const item = page.getByRole("article", { name });
+    if (button === "Mark as sent") await item.getByRole("button", { name: button }).click();
+    else await (await more(item, button)).click();
+    await expect(page.getByRole("article", { name })).toHaveCount(0);
+  };
+
+  const iphone = await phoneWith("iPhone 15");
+  const { phonePage, question, yes, notYet, person, chat } = iphone;
+  await expect(phonePage.getByText(/then come back. LinkTrack asks if you sent it/)).toBeVisible();
+  await person(ana).getByRole("button", { name: "Copy message" }).tap();
+  // Only looking at another app is no reason to ask.
+  await backFromApp(phonePage);
+  await expect(question).toHaveCount(0);
+  await expect(chat).not.toHaveAttribute("target");
+  // The clock stands still, so that a slow machine is also back within a second.
+  await phonePage.evaluate(() => {
+    const now = Date.now();
+    Object.assign(window, { realNow: Date.now });
+    Date.now = () => now;
+  });
+  await chat.tap();
+  expect(iphone.phone.pages()).toHaveLength(1);
+  // Nothing but the id of the message is kept in the browser.
+  expect(
+    await phonePage.evaluate(() => window.sessionStorage.getItem("linktrack:chat-opened")),
+  ).toMatch(/^[0-9a-f-]{36}$/);
+
+  // Back within a second, as after a double tap: that press answers nothing.
+  await backFromApp(phonePage);
+  await expect(question).toHaveAccessibleName(`Did you send it to ${ana}?`);
+  await expect(yes).toBeFocused();
+  await yes.tap();
+  await expect(yes).toBeEnabled();
+  expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("awaiting_manual");
+  await phonePage.evaluate(() => {
+    Date.now = (window as unknown as { realNow: () => number }).realNow;
+  });
+  for (const button of [yes, notYet]) {
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await shot(phonePage, "question");
+
+  // Not yet: the same person, with the chat ready, and no second question.
+  await notYet.tap();
+  await expect(question).toHaveCount(0);
+  await expect(person(ana)).toBeVisible();
+  await expect(chat).toBeFocused();
+  await shot(phonePage, "not-yet");
+  await backFromApp(phonePage);
+  await expect(question).toHaveCount(0);
+
+  // Closing it is the same answer.
+  await chat.tap();
+  await backFromApp(phonePage);
+  await expect(question).toBeVisible();
+  await phonePage.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(chat).toBeFocused();
+  expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("awaiting_manual");
+
+  // Yes marks it as sent and shows the next person.
+  await chat.tap();
+  await phonePage.waitForTimeout(1100);
+  await backFromApp(phonePage);
+  await yes.tap();
+  await expect(person(ben)).toBeFocused();
+  await expect(question).toHaveCount(0);
+  await expect(phonePage.getByText("1 sent, 5 to go")).toBeVisible();
+  expect(await stateOf(workspaceId, ana, "whatsapp")).toBe("sent");
+  await shot(phonePage, "next-person");
+
+  // Without the app the website opens here. Back leads to the same person, not to the first.
+  hasApp = false;
+  await person(ben).getByRole("button", { name: "Skip" }).tap();
+  await person(cleo).getByRole("button", { name: "Copy message" }).tap();
+  await chat.tap();
+  await expect(phonePage).toHaveURL(/^https:\/\/wa\.me\//);
+  await phonePage.goBack();
+  await expect(question).toHaveAccessibleName(`Did you send it to ${cleo}?`);
+  await notYet.tap();
+  await expect(person(cleo)).toBeInViewport({ ratio: 0.5 });
+  await expect(chat).toBeFocused();
+  // Answered once, also after the page is loaded again.
+  await phonePage.reload();
+  await expect(person(ben)).toBeVisible();
+  await expect(question).toHaveCount(0);
+
+  // Marked as sent on the computer meanwhile: the page that waited says so.
+  hasApp = true;
+  await phonePage.getByRole("button", { name: cleo }).tap();
+  await (await more(person(cleo), "Copy message")).tap();
+  await chat.tap();
+  await onComputer(cleo, "Mark as sent");
+  await backFromApp(phonePage);
+  await expect(question).toHaveAccessibleName(`Your message to ${cleo}`);
+  await expect(question).toContainText("This message is no longer waiting.");
+  await expect(yes).toHaveCount(0);
+  const ok = question.getByRole("button", { name: "OK" });
+  await expect(ok).toBeFocused();
+  await shot(phonePage, "changed-elsewhere");
+  await ok.tap();
+  await expect(question).toHaveCount(0);
+  await expect(person(dora)).toBeFocused();
+
+  // And so does a page that is loaded again, where the message is not on the list.
+  hasApp = false;
+  await person(dora).getByRole("button", { name: "Copy message" }).tap();
+  await chat.tap();
+  await expect(phonePage).toHaveURL(/^https:\/\/wa\.me\//);
+  await onComputer(dora, "Remove from list");
+  await phonePage.goBack();
+  await expect(question).toHaveAccessibleName(`Your message to ${dora}`);
+  await phonePage.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(person(ben)).toBeFocused();
+  expect(await stateOf(workspaceId, dora, "whatsapp")).toBe("cancelled");
+  await iphone.phone.close();
+
+  // Android: one press copies and leaves for the chat, in the same tab.
+  hasApp = true;
+  const android = await phoneWith("Pixel 7");
+  await expect(
+    android.phonePage.getByText(/press Copy & open, paste the message there/),
+  ).toHaveCount(1);
+  await android.person(ben).getByRole("button", { name: "Copy & open WhatsApp" }).tap();
+  await expect.poll(() => android.asked).toHaveLength(1);
+  expect(android.phone.pages()).toHaveLength(1);
+  await expect(android.person(ben).getByText(/Your WhatsApp chat with .* is open/)).toBeVisible();
+  await android.phonePage.waitForTimeout(1100);
+  await backFromApp(android.phonePage);
+  await expect(android.question).toHaveAccessibleName(`Did you send it to ${ben}?`);
+  await shot(android.phonePage, "android-question");
+  await android.yes.tap();
+  await expect(android.person(emil)).toBeFocused();
+  expect(await stateOf(workspaceId, ben, "whatsapp")).toBe("sent");
+
+  // The website instead of the app, and the answer still counts after the way back.
+  hasApp = false;
+  await android.person(emil).getByRole("button", { name: "Copy & open WhatsApp" }).tap();
+  await expect(android.phonePage).toHaveURL(/^https:\/\/wa\.me\//);
+  await android.phonePage.goBack();
+  await expect(android.question).toHaveAccessibleName(`Did you send it to ${emil}?`);
+  await android.yes.tap();
+  await expect(android.person(finn)).toBeFocused();
+  expect(await stateOf(workspaceId, emil, "whatsapp")).toBe("sent");
+
+  // An answer that came too late after the press: the chat waits for a tap of its own.
+  await android.phonePage.evaluate(() => {
+    Object.defineProperty(navigator, "userActivation", { value: { isActive: false } });
+  });
+  await android.person(finn).getByRole("button", { name: "Copy & open WhatsApp" }).tap();
+  await expect(android.chat).toBeFocused();
+  await expect(android.person(finn).getByText(/Copied. Now press/)).toBeVisible();
+  await expect(android.phonePage).toHaveURL(/\/sent\/queue$/);
+  await backFromApp(android.phonePage);
+  await expect(android.question).toHaveCount(0);
+  await android.phone.close();
 });

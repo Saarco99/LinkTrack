@@ -91,6 +91,9 @@ const contactOfRecipient = and(
   eq(contact.id, campaignRecipient.contactId),
 );
 
+/** Also of someone whose contact was deleted, while the campaign still knows it. */
+const recipientName = sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`;
+
 function waitingIn(workspaceId: string, campaignId?: string, channel?: AssistedChannel) {
   return and(
     eq(message.workspaceId, workspaceId),
@@ -224,7 +227,7 @@ export async function listAssistedQueue(
       trackTitle: subjectTitle,
       trackVersion: track.version,
       contactId: campaignRecipient.contactId,
-      name: sql<string>`coalesce(${contact.name}, ${campaignRecipient.displayNameSnapshot}, '')`,
+      name: recipientName,
       channel: campaignRecipient.channel,
       kind: message.kind,
       body: message.body,
@@ -674,6 +677,39 @@ export async function markAssistedSent(
     await markContacted(tx, workspaceId, messageId, now);
     return { ok: true };
   });
+}
+
+export type AssistedCheckResult =
+  { ok: true } | { ok: false; error: AssistedQueueError; name: string };
+
+/**
+ * Whether "Mark as sent" would still work, without changing anything: another
+ * window may have answered while the artist was in the chat.
+ */
+export async function checkAssisted(
+  workspaceId: string,
+  messageId: string,
+): Promise<AssistedCheckResult> {
+  const [row] = await db()
+    .select({
+      state: message.state,
+      channel: campaignRecipient.channel,
+      campaignRecipientId: message.campaignRecipientId,
+      name: recipientName,
+    })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .leftJoin(contact, contactOfRecipient)
+    .where(and(eq(message.workspaceId, workspaceId), eq(message.id, messageId)));
+  if (!row || !isAssistedChannel(row.channel)) return { ok: false, error: "not_found", name: "" };
+  const { name } = row;
+  if (row.state !== "awaiting_manual") return { ok: false, error: "not_waiting", name };
+  const contactability = await checkRecipientContactable(workspaceId, row.campaignRecipientId);
+  if (!contactability.contactable) return { ok: false, error: contactability.reason, name };
+  if (!(await wasCopied(db(), workspaceId, messageId))) {
+    return { ok: false, error: "not_copied", name };
+  }
+  return { ok: true };
 }
 
 export type AssistedEditResult =

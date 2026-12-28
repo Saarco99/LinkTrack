@@ -163,7 +163,8 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
       const statuses = Object.fromEntries(
         Object.entries(state.statuses).map(([id, status]) => [
           id,
-          status.copiedText === null
+          // The chat link alone is ready after a return that loaded the page again.
+          status.copiedText === null && status.tab === "none"
             ? status
             : { ...status, copiedText: null, replaced: true, tab: "none" as const },
         ]),

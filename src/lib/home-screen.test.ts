@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeScreenWay, type HomeScreenEnv } from "./home-screen";
+import { homeScreenWay, phoneOf, type HomeScreenEnv } from "./home-screen";
 
 const UA = {
   iphoneSafari:
@@ -60,5 +60,18 @@ describe("homeScreenWay", () => {
     expect(homeScreenWay(env(UA.androidChrome, { standalone: true, hasPrompt: true }))).toBe(
       "installed",
     );
+  });
+});
+
+describe("phoneOf", () => {
+  it("knows iPhones, iPads that call themselves a Mac, and Android", () => {
+    expect(phoneOf(env(UA.iphoneSafari, { maxTouchPoints: 5 }))).toBe("ios");
+    expect(phoneOf(env(UA.ipadDesktopMode, { maxTouchPoints: 5 }))).toBe("ios");
+    expect(phoneOf(env(UA.androidChrome, { maxTouchPoints: 5 }))).toBe("android");
+  });
+
+  it("takes a computer for a computer, also one with a touch screen", () => {
+    expect(phoneOf(env(UA.ipadDesktopMode))).toBeNull();
+    expect(phoneOf(env(UA.desktopFirefox, { maxTouchPoints: 10 }))).toBeNull();
   });
 });

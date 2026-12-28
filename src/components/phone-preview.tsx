@@ -103,7 +103,6 @@ export function PreviewPane({
       ref={dialog}
       id={id}
       aria-label={label}
-      data-phone-preview
       className="m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden overscroll-contain bg-background text-foreground open:flex"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5">

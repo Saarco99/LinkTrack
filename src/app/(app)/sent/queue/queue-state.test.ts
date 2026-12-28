@@ -67,6 +67,19 @@ describe("queueReducer", () => {
     expect(state.statuses.b?.replaced).toBe(true);
   });
 
+  it("takes the chat link back once another message is copied, also after a new load", () => {
+    // Loaded again on the way back: the text is gone, and only the chat is ready.
+    let state = queueReducer(start(), { type: "tab", id: "a", tab: "toOpen" });
+    state = queueReducer(state, {
+      type: "copied",
+      id: "b",
+      text: "Hi b",
+      clipboardWorked: true,
+    });
+    expect(state.statuses.a).toMatchObject({ tab: "none", replaced: true });
+    expect(state.statuses.c).toMatchObject({ tab: "none", replaced: false });
+  });
+
   it("keeps a failure on its message and clears it on the next try", () => {
     let state = queueReducer(start(), { type: "failed", id: "b", error: "not_copied" });
     expect(state.statuses.b?.error).toBe("not_copied");
