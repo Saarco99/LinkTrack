@@ -21,8 +21,8 @@ import { storeListeningWords } from "@/server/repositories/listening-words";
 import { deletePageVersion, listPageVersions } from "@/server/repositories/page-versions";
 import { submitFeedback, submitWillPlay } from "./listening";
 import { savePageVersion } from "./page-versions";
-import { wordsOfListenToken } from "./page-words";
-import { wordsForLink } from "./shown-words";
+import { pageOfListenToken } from "./page-words";
+import { pageForLink } from "./shown-words";
 import { buildTrackReport } from "./track-report";
 
 // Fictional data only (CLAUDE.md §9).
@@ -30,14 +30,24 @@ import { buildTrackReport } from "./track-report";
 const now = new Date();
 const DAY_MS = 86_400_000;
 
-const DJS: PageVersionInput = { name: "DJs", roles: ["dj"], words: { opening: "For your sets" } };
+const PLAIN = { roles: [], words: {}, asksWillPlay: true, questions: [] };
+const DJS: PageVersionInput = {
+  ...PLAIN,
+  name: "DJs",
+  roles: ["dj"],
+  words: { opening: "For your sets" },
+};
 const LABELS: PageVersionInput = {
+  ...PLAIN,
   name: "Labels",
   roles: ["label"],
   words: { opening: "For your label", comment: "Would you like to sign it?" },
 };
 const NORMAL: PageWords = { question: "Gonna spin it?", yes: "Spinning it", comment: "Notes" };
 
+const wordsOfListenToken = async (token: string) => (await pageOfListenToken(token)).words;
+const wordsForLink = async (...args: Parameters<typeof pageForLink>) =>
+  (await pageForLink(...args)).words;
 const give = (workspaceId: string, endsAt: Date | null = null) =>
   grantPlan({ workspaceId, plan: "pro", endsAt, note: "Beta tester", grantedBy: null });
 const add = async (workspaceId: string, input: PageVersionInput) => {
@@ -126,7 +136,7 @@ describe("saving page versions", () => {
   it("stops at the most a workspace can have", async () => {
     const workspaceId = await createWorkspace();
     for (let index = 0; index < MAX_PAGE_VERSIONS; index += 1) {
-      await add(workspaceId, { name: `Page ${index}`, roles: [], words: {} });
+      await add(workspaceId, { ...PLAIN, name: `Page ${index}` });
     }
     expect(await savePageVersion(workspaceId, null, DJS, now, false)).toEqual({
       ok: false,
@@ -136,7 +146,7 @@ describe("saving page versions", () => {
 
   it("gives the last free place to one of two saves", async () => {
     const workspaceId = await createWorkspace();
-    const page = (name: string): PageVersionInput => ({ name, roles: [], words: {} });
+    const page = (name: string): PageVersionInput => ({ ...PLAIN, name });
     for (let index = 1; index < MAX_PAGE_VERSIONS; index += 1) {
       await add(workspaceId, page(`Page ${index}`));
     }

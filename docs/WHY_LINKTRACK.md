@@ -63,7 +63,7 @@ This protects your reputation with the people who matter most to your career.
 - A waveform player for your WAV, MP3, FLAC and AIFF files.
 - Your own colours and logo on your listening pages (Pro and Max).
 - A heading font and background picture of your choice, and your own words for the "Will you play it?" question, its buttons and the feedback labels (Pro and Max).
-- Page versions: other words on your listening page for DJs, labels, producers and press (Pro and Max).
+- Page versions: other words and your own questions on your listening page for DJs, labels, producers and press (Pro and Max).
 - Fill in a track from its SoundCloud link.
 - A message editor with coloured tags and a live preview of what each person gets.
 - Message templates, and a Copy button that starts a new campaign from an old one.

@@ -1,8 +1,8 @@
 import "server-only";
-import { wordsOfVersion, type ShownPageWords } from "@/server/domain/page-versions";
+import { normalPage, wordsOfVersion, type ShownPage } from "@/server/domain/page-versions";
 import { shownWordsOf, type PageWords } from "@/server/domain/page-words";
 import { getListeningWords } from "@/server/repositories/listening-words";
-import { versionWordsForLink } from "./page-versions";
+import { versionForLink } from "./page-versions";
 import { hasBenefit } from "./plans";
 
 /**
@@ -22,15 +22,17 @@ export async function shownWords(
   return shownWordsOf(saved, included);
 }
 
-/** The words on one link's page: those of the version its person gets, else the normal page's. */
-export async function wordsForLink(
+/** What one link's page shows and asks: the version its person gets, else the normal page. */
+export async function pageForLink(
   { workspaceId, id }: { workspaceId: string; id: string },
   now?: Date,
   plansOn?: boolean,
-): Promise<ShownPageWords> {
+): Promise<ShownPage> {
   const [normal, version] = await Promise.all([
     shownWords(workspaceId, now, plansOn),
-    versionWordsForLink(workspaceId, id, now, plansOn),
+    versionForLink(workspaceId, id, now, plansOn),
   ]);
-  return version === null ? normal : wordsOfVersion(normal, version);
+  if (version === null) return normalPage(normal);
+  const { words, asksWillPlay, questions } = version;
+  return { words: wordsOfVersion(normal, words), asksWillPlay, questions };
 }

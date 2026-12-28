@@ -62,7 +62,7 @@ test("a recipient opens their link and sends feedback", async ({ page }) => {
 
   // Error state: an empty form is refused.
   await page.getByRole("button", { name: "Send feedback" }).click();
-  await expect(page.getByText("Add a rating or a comment before sending.")).toBeVisible();
+  await expect(page.getByText("Add a rating or write something before sending.")).toBeVisible();
 
   await page.locator('label[for="rating-4"]').click();
   await page.getByLabel("Comment").fill("Great groove, playing it this weekend.");

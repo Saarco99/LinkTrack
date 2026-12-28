@@ -210,8 +210,8 @@ test("the results of a release are shown track by track", async ({ page, browser
   const mara = csv.find((line) => line.includes("Mara Example"));
   expect(mara).toContain('"EP promo","Harbour Lights EP","Mara Example"');
   expect(mara).toContain('"1","100","Yes","0","Yes","1","50","No","0","Maybe","0","0","No","0",""');
-  // The favourite, then the three columns about what she wrote.
-  expect(mara).toMatch(/"Night Drive",[^,]*,[^,]*,[^,]*$/);
+  // The favourite, then the three columns about what she wrote and one for own questions.
+  expect(mara).toMatch(/"Night Drive"(,[^,]*){4}$/);
 
   await page.goto("/sent");
   await expect(page.getByText("5/5 · Will play at least one")).toBeVisible();

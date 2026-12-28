@@ -20,6 +20,7 @@ import type { HexColor } from "../../domain/color";
 import { LOGO_TONES } from "../../domain/listening-logo";
 import { LOOK_BACKGROUNDS } from "../../domain/listening-look";
 import { BACKDROP_KINDS, HEADING_FONTS } from "../../domain/listening-style";
+import type { PageQuestion } from "../../domain/page-questions";
 import type { PageVersionRole, VersionWords } from "../../domain/page-versions";
 import type { PageWords } from "../../domain/page-words";
 import { timestamps, workspaceIdColumn } from "./columns";
@@ -183,6 +184,13 @@ export const pageVersion = pgTable(
       .notNull()
       .default(sql`'{}'::contact_role[]`),
     words: jsonb().$type<VersionWords>().notNull().default({}),
+    /** Whether the page asks "Will you play it?". Versions from before #169 step 2 do. */
+    asksWillPlay: boolean().notNull().default(true),
+    /**
+     * Up to three own questions, in order. They are only ever read and saved
+     * with their version; an answer keeps its own copy of the question.
+     */
+    questions: jsonb().$type<PageQuestion[]>().notNull().default([]),
     /** The order in the settings. It never decides who gets which page. */
     position: integer().notNull(),
     ...timestamps,
@@ -191,6 +199,7 @@ export const pageVersion = pgTable(
     unique("page_version_workspace_id_id_key").on(table.workspaceId, table.id),
     check("page_version_name_check", sql`char_length(${table.name}) between 1 and 40`),
     check("page_version_words_check", sql`jsonb_typeof(${table.words}) = 'object'`),
+    check("page_version_questions_check", sql`jsonb_typeof(${table.questions}) = 'array'`),
   ],
 );
 
