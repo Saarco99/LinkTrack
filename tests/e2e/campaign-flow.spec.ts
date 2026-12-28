@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { query, seedCampaign } from "./support/campaign-message";
 import { openMessage } from "./support/campaign-review";
+import { closeSettings, openSettings } from "./support/campaign-settings";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -62,11 +63,17 @@ test("the steps lead on, and the main button stays in one place", async ({ page 
   await expect(steps.locator("[aria-current=step]")).toContainText("Details");
   const place = await buttonPlace(page, /^Next: pick people$/);
 
-  // The field that needs a change is brought into view.
+  // The field that needs a change is brought into view, out of the folded settings.
+  const days = page.getByLabel("Link works for (days)");
+  await openSettings(page);
+  await days.fill("0");
+  await closeSettings(page);
+  await expect(days).toBeHidden();
   await page.getByRole("button", { name: "Next: pick people" }).click();
-  await expect(page.getByLabel("Campaign name")).toBeFocused();
+  await expect(days).toBeFocused();
   await shot(page, "01-details-error");
   await page.setViewportSize(SMALL_PHONE);
+  await days.fill("30");
   await page.getByLabel("Campaign name").fill("Summer promo");
   await page.getByRole("button", { name: "Next: pick people" }).click();
 
@@ -81,15 +88,14 @@ test("the steps lead on, and the main button stays in one place", async ({ page 
   expect(await buttonPlace(page, /^Next: write the message$/)).toEqual(place);
 
   // Picks from one list stay while another list is open.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByLabel("List", { exact: true }).selectOption("djs");
-  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByLabel("Theo Example", { exact: true })).toHaveCount(0);
   await page.getByLabel("Mara Example", { exact: true }).check();
   await page.getByLabel("List", { exact: true }).selectOption("labels");
-  await page.getByRole("button", { name: "Apply" }).click();
   await page.getByLabel("Theo Example", { exact: true }).check();
-  await expect(page.getByText("1 person you picked is not on this list.")).toBeVisible();
-  await expect(page.getByText("2 people picked.")).toBeVisible();
+  await expect(page.getByLabel("Mara Example", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "2 picked" })).toBeVisible();
   expect(await buttonPlace(page, /^Next: write the message$/)).toEqual(place);
   await shot(page, "02-people-picked");
   await page.setViewportSize(SMALL_PHONE);

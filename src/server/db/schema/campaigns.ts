@@ -54,6 +54,7 @@ export const campaign = pgTable(
      */
     deliverInMorning: boolean().notNull().default(false),
     status: campaignStatus().notNull().default("draft"),
+    /** Null when LinkTrack drafted it by itself, for a new track, from a preset. */
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),
     /**

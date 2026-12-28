@@ -471,19 +471,19 @@
         "title": "Create a campaign",
         "do": [
           "Open Campaigns and press New campaign.",
-          "Give it a name and pick the track.",
-          "Choose the link settings, like downloads and plays.",
+          "Pick the track. Its name becomes the name of the campaign.",
+          "Press Change to choose the link settings, like downloads and plays.",
           "Press Next: pick people and tick who gets it.",
-          "For each person, choose Email, SoundCloud, Trackstack, Instagram or WhatsApp."
+          "Press Change next to a person to send another way, like SoundCloud or WhatsApp."
         ],
-        "alt": "The New campaign page, with the name, the track and the link settings.",
+        "alt": "The New campaign page, with the track, the name and the link settings.",
         "intro": "A campaign sends one track, or one release, to the people you pick.",
         "steps": [
-          "Open Campaigns and press New campaign. Give it a name (only you see it), and pick the track or release and the email account to send from. No email connected? You can still make a campaign and send it by hand.",
-          "Choose how the listening links work: after how many days they expire, whether downloads are allowed (they are off by default), whether people must leave feedback before they can download, and how many plays each person gets.",
-          "Press Next: pick people. Search, or filter by list or genre, and tick the people you want. Your picks stay when you open another list. For each person, choose how they get the track: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
+          "Open Campaigns and press New campaign. Pick the track or release. The campaign gets its name; you can type another one, and only you see it. No email connected? You can still make a campaign and send it by hand.",
+          "One line sums up how the listening links work. Press Change to set how many days they work, whether downloads are allowed (they are off until you turn them on), whether people must leave feedback before they can download, how many plays each person gets, and which email account sends. Your next campaign starts with the same settings.",
+          "Press Next: pick people. Press one of your lists to pick everyone on it, or search and tap the people you want. Your picks stay when you search for someone else. LinkTrack uses each person's usual way to get the track; press Change to choose another: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
-          "Send to the same people often? Save a preset under Campaigns, then Presets. From a track’s page you can then draft a whole campaign in one click, or let a preset draft one for every new track. Nothing is sent until you approve it."
+          "Send to the same people often? After you approve a campaign, press Save as preset, or make one under Campaigns, then Presets. When you start a campaign, one press on the preset fills in the settings, writes the messages and adds the people. A preset can also draft a campaign for every new track. Nothing is sent until you approve it."
         ]
       },
       "message": {
@@ -500,7 +500,7 @@
         "steps": [
           "Pick a starting text under Start from: A friend, A DJ I don’t know or A label. You can change every word.",
           "The coloured tags are the parts LinkTrack fills in: the name, the track and the link. Every person gets their own.",
-          "To add a tag, press a button under the message: Name, Track or Listening link. More… has the rest, like Nickname, BPM, Key, Best moment and My signature.",
+          "To add a tag, press a button above the message: Name, Track or Listening link. More… has the rest, like Nickname, BPM, Key, Best moment and My signature. To take a tag out or swap it, press the tag, then Remove or Change to….",
           "Keep the Listening link tag in your message. It gives each person their own private link, and that is how you see who listened. Don’t paste a listening link by hand.",
           "The preview shows the message as each person gets it. Use the arrows to go from person to person.",
           "If something is missing for someone, such as the BPM, the preview says so.",
@@ -1678,7 +1678,8 @@
       "noLinks": "Add at least one link.",
       "duplicateLink": "This link is already on another button. Use each link once.",
       "invalidLabel": "Use plain text on one line.",
-      "changedElsewhere": "The saved message was changed somewhere else, so yours is not saved yet. Press Save to replace it with yours, or use the saved one."
+      "changedElsewhere": "The saved message was changed somewhere else, so yours is not saved yet. Press Save to replace it with yours, or use the saved one.",
+      "presetGone": "This preset no longer exists. Pick another one, or go on without it."
     }
   },
   "tracks": {
@@ -2979,18 +2980,18 @@
       "trackWithoutAudio": "{track} (no audio yet)",
       "nothingToPlay": "This has nothing to play yet. Add the audio before you send it.",
       "name": "Campaign name",
-      "nameHint": "Only you see this name.",
+      "nameHint": "Filled in for you. Only you see it.",
       "track": "Track",
       "account": "Send from",
       "accountHint": "Emails go out from this account, at its pace and daily limit.",
-      "linkExpiryDays": "Listening links expire after (days)",
-      "linkExpiryHint": "Each recipient gets their own link. You can turn it off at any time.",
+      "linkExpiryDays": "Link works for (days)",
+      "linkExpiryHint": "Each person gets their own link. You can turn it off at any time.",
       "allowDownload": "Allow downloads",
-      "allowDownloadHint": "Off by default. Recipients can only stream the track.",
+      "allowDownloadHint": "Without this, people can only listen.",
       "feedbackBeforeDownload": "Ask for feedback before a download",
-      "feedbackBeforeDownloadHint": "With downloads on, recipients rate the track and leave a comment before the file unlocks. On a page version, an answer to one of your own questions counts like a comment.",
-      "playLimit": "Plays per recipient",
-      "playLimitHint": "Each visit where they listen for more than 5 seconds counts as one play. You can change it per recipient later.",
+      "feedbackBeforeDownloadHint": "With downloads on, people rate the track and leave a comment before they get the file. On a page version, an answer to one of your own questions counts like a comment.",
+      "playLimit": "Plays per person",
+      "playLimitHint": "Each visit where they listen for more than 5 seconds counts as one play. You can change it for one person later.",
       "noPlayLimit": "No limit",
       "playLimitOption": "{count, plural, one {# play} other {# plays}}",
       "trackOrRelease": "Track or release",
@@ -3000,7 +3001,29 @@
       "releaseOption": "{title} ({count, plural, one {# track} other {# tracks}})",
       "next": "Next: pick people",
       "nothingSent": "Nothing is sent until you approve it.",
-      "fromList": "Next, you pick who gets it. The people on your list “{list}” will be ready to add."
+      "fromList": "Next, you pick who gets it. The people on your list “{list}” will be ready to add.",
+      "pickTrack": "Pick a track",
+      "pickTrackOrRelease": "Pick a track or release",
+      "nextReview": "Next: review",
+      "change": "Change",
+      "close": "Close",
+      "fromLast": "Same as your last campaign.",
+      "fromPreset": "From your preset “{preset}”.",
+      "fromCampaign": "Same as this campaign.",
+      "notInPreset": "Feedback before a download and plays per person are the same as in your last campaign.",
+      "line": {
+        "days": "Link works for {count, plural, one {# day} other {# days}}",
+        "noDays": "Link works for ? days",
+        "downloads": "Downloads {state, select, on {on} feedback {after feedback} other {off}}",
+        "plays": "{count, plural, one {# play} other {# plays}} per person",
+        "from": "From {email}"
+      },
+      "preset": {
+        "question": "Start from a preset?",
+        "none": "No preset",
+        "writes": "“{preset}” writes the message. Next, you pick who gets it.",
+        "writesAndAdds": "“{preset}” writes the message and adds the people on your list “{list}”. You check everything before it is sent."
+      }
     },
     "unmarkable": {
       "title": "This file can’t be marked",
@@ -3012,7 +3035,7 @@
       "track": "Track:",
       "from": "From:",
       "links": "Links:",
-      "linkTerms": "expire after {days, plural, one {# day} other {# days}}, downloads {download, select, on {on} feedback {after feedback} other {off}}",
+      "linkTerms": "work for {days, plural, one {# day} other {# days}}, downloads {download, select, on {on} feedback {after feedback} other {off}}",
       "plays": "Plays:",
       "noPlayLimit": "no limit",
       "playLimit": "up to {count, plural, one {# play} other {# plays}} each",
@@ -3029,34 +3052,95 @@
     "recipients": {
       "current": "In this campaign ({count, number})",
       "add": "Add contacts",
-      "filters": "Filter contacts",
-      "search": "Search",
+      "search": "Search by name, email or number",
+      "filter": "Filter",
+      "filterOn": "Filter, {count, number} on",
       "tag": "List",
       "allTags": "All lists",
-      "apply": "Apply",
+      "genre": "Genre",
+      "allGenres": "All genres",
+      "onlyList": "Only people on “{list}”",
+      "onlyGenre": "Only {genre}",
       "clear": "Clear filters",
       "noMatches": "No contacts match these filters.",
       "noContacts": "You have no contacts yet. Add or import contacts first.",
-      "erased": "Deleted contact",
-      "remove": "Remove",
-      "removeNamed": "Remove {name} ({channel})",
-      "selectAll": "Select all that can be added ({count, number})",
-      "firstOnly": "Only the first {count, number} contacts are listed here. Search or choose a list to find the others.",
-      "channelsHint": "Tick how each person gets the track. LinkTrack sends the emails for you. For the other ways it gets each message ready, and you paste and send it yourself. You can pick more than one: each way gets its own private link, so you see where they listened.",
-      "sendBy": {
-        "auto": "Sent for you:",
-        "byHand": "You send by hand:"
+      "openContacts": "Open Contacts",
+      "found": "{count, plural, one {# person} other {# people}}",
+      "foundFirst": "First {count, number} people",
+      "foundStatus": "{count, plural, =0 {Nobody found} one {# person found} other {# people found}}",
+      "searching": "Searching…",
+      "searchFailed": "The search did not work. Check your connection.",
+      "tryAgain": "Try again",
+      "firstOnly": "Only the first {count, number} contacts are listed here. Search or use Filter to find the others.",
+      "pickAll": "Pick all {count, number}",
+      "lists": {
+        "title": "Pick a whole list",
+        "button": "<name>{list}</name> {count, number}<unit> {count, plural, one {person} other {people}}</unit>",
+        "showAll": "Show all {count, number} lists",
+        "picked": "{picked, plural, =0 {Nobody picked from “{list}”.} one {# person picked from “{list}”.} other {# people picked from “{list}”.}}{received, plural, =0 {} other { # of them already got it before.}}{receivedPart, plural, =0 {} other { # of them already got a track of it.}}{onItsWay, plural, =0 {} other { It is already on its way to # of them.}}{inCampaign, plural, =0 {} one { # is in this campaign already.} other { # are in this campaign already.}}{blocked, plural, =0 {} other { # cannot be picked.}}{notLoaded, plural, =0 {} one { LinkTrack adds {max, number} people at most at once: # more on it is not picked. Search for them below.} other { LinkTrack adds {max, number} people at most at once: # more on it are not picked. Search for them below.}}",
+        "off": "“{list}” is not picked any more.",
+        "failed": "“{list}” could not be loaded. Check your connection and press it again."
       },
-      "channelFor": "{channel} for {name}",
-      "channelAdded": "{channel} (added)",
+      "byHand": "{channel}, by hand",
+      "change": "Change",
+      "changeFor": "Change how {name} gets it",
+      "ways": {
+        "title": "How {name} gets it",
+        "hint": "You can tick more than one. Each way gets its own private link, so you see where they listened.",
+        "channelFor": "{channel}<who> for {name}</who>",
+        "auto": "LinkTrack sends it for you",
+        "byHand": "You send it by hand",
+        "added": "Already in this campaign"
+      },
+      "channelBounced": "{channel} (address does not exist)",
+      "channelNoAccount": "{channel} (not connected yet)",
       "blocks": {
-        "no_channel": "No email, SoundCloud, Trackstack, Instagram or WhatsApp yet",
+        "no_channel": "No email or other way to reach them yet",
         "opted_out": "Opted out",
         "do_not_contact": "Do not contact",
         "already_added": "Already in this campaign",
         "email_bounced": "Email address does not exist",
         "no_email_account": "Connect your email to send to them"
       },
+      "notes": {
+        "track": {
+          "sent": "Already got this track on {date}",
+          "onItsWay": "This track is already on its way"
+        },
+        "release": {
+          "sent": "Already got this release on {date}",
+          "onItsWay": "This release is already on its way"
+        },
+        "release_track": {
+          "sent": "Already got a track of it on {date}",
+          "onItsWay": "A track of it is already on its way"
+        },
+        "inCampaign": "Already in this campaign by {channels}",
+        "both": "{inCampaign}. {received}."
+      },
+      "emailOff": "Your email is not connected yet, so you can send by hand only: SoundCloud, Trackstack, Instagram and WhatsApp.",
+      "connectEmail": "Connect email",
+      "bar": {
+        "nextWrite": "Next: write the message",
+        "nextCheck": "Next: check the message",
+        "addAndStay": "Add {count, number}<stay> and pick more</stay>",
+        "picked": "{count, number} picked",
+        "pickedHint": "Next adds them.",
+        "loadingList": "Loading “{list}”…",
+        "tooMany": "You can add {max, number} at most at once. Take some off first.",
+        "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
+        "pickFirst": "Pick at least one person first."
+      },
+      "picks": {
+        "title": "People you picked",
+        "remove": "Remove",
+        "removeNamed": "Remove {name}",
+        "removed": "{name} is not picked any more.",
+        "clear": "Take everyone off"
+      },
+      "erased": "Deleted contact",
+      "remove": "Remove",
+      "removeNamed": "Remove {name} ({channel})",
       "access": {
         "label": "Listening link for {name} by {channel}",
         "download": "Download",
@@ -3066,23 +3150,6 @@
         "playsUsed": "{plays, plural, =0 {Not played yet} one {Played once} other {Played # times}}",
         "playsUsedOf": "{plays, number} of {limit, number} plays used",
         "saved": "Saved"
-      },
-      "genre": "Genre",
-      "allGenres": "All genres",
-      "channelBounced": "{channel} (address does not exist)",
-      "channelNoAccount": "{channel} (not connected yet)",
-      "emailOff": "Your email is not connected yet, so you can send by hand only: SoundCloud, Trackstack, Instagram and WhatsApp.",
-      "connectEmail": "Connect email",
-      "openContacts": "Open Contacts",
-      "pickedElsewhere": "{count, plural, one {# person you picked is not on this list. They are still picked.} other {# people you picked are not on this list. They are still picked.}}",
-      "clearPicks": "Clear all picks",
-      "bar": {
-        "nextWrite": "Next: write the message",
-        "nextCheck": "Next: check the message",
-        "addAndStay": "Add {count, number}<stay> and pick more</stay>",
-        "picked": "{count, plural, one {# person picked. Next adds them.} other {# people picked. Next adds them.}}",
-        "inCampaign": "{count, plural, one {# message in this campaign.} other {# messages in this campaign.}}",
-        "pickFirst": "Pick at least one person first."
       }
     },
     "message": {
@@ -3119,6 +3186,15 @@
       },
       "addTo": "{part, select, subject {Add to the subject} other {Add to the message}}",
       "addNamed": "Add {field}",
+      "tag": {
+        "picked": "{field} is selected. Remove it, change it, or keep it with the buttons before the text.",
+        "remove": "Remove",
+        "removeNamed": "Remove {field}",
+        "change": "Change to…",
+        "changeTo": "Change to {field}",
+        "keep": "Keep",
+        "keepNamed": "Keep {field}"
+      },
       "more": "More…",
       "overLimit": "This is {count, plural, one {# character} other {# characters}} too long. Make it shorter to save it.",
       "noListenLink": "This message has no listening link. People will have no way to listen to the track.",
@@ -3315,7 +3391,8 @@
         "notSaved": "A change to a message could not be saved. The message shows what to fix; nothing was approved.",
         "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
         "back": "Go back",
-        "inProgress": "Approving…"
+        "inProgress": "Approving…",
+        "noMoreOffers": "LinkTrack won’t offer this again in this browser."
       },
       "erased": "Deleted contact",
       "sentAt": "Sent {date}",
@@ -3520,6 +3597,12 @@
         "attention": "{count, plural, one {# needs a look} other {# need a look}}",
         "openAll": "Open all",
         "closeAll": "Close all"
+      },
+      "presetOffer": {
+        "question": "Do you send like this more often? A preset keeps the message and the link settings.",
+        "questionWithList": "Do you send like this more often? A preset keeps the message, your list “{list}” and the link settings.",
+        "save": "Save as preset",
+        "never": "Don’t ask again"
       }
     },
     "followUps": {
@@ -3529,7 +3612,7 @@
     "presetsButton": "Presets",
     "presets": {
       "title": "Presets",
-      "description": "A preset remembers who you send to and what you write. Use it from any track to get a campaign with every message drafted, ready for you to review and approve.",
+      "description": "A preset keeps who you send to, your message and the link settings. Pick it when you start a campaign, or press it on a track’s page, and every message is written, ready for you to review and approve.",
       "new": "New preset",
       "backToList": "All presets",
       "empty": "No presets yet. Create one for the people you send most of your tracks to.",
@@ -3544,21 +3627,19 @@
         "nameHint": "For example “Techno DJs” or “Labels”.",
         "list": "Send to",
         "pickEachTime": "Pick people each time",
-        "account": "Send from",
         "noAccount": "Your email is not connected yet. You can use this preset to send by hand, on SoundCloud, Trackstack, Instagram and WhatsApp. Once you connect your email, it can send emails too.",
         "connectEmail": "Connect email",
-        "linkExpiryDays": "Links expire after (days)",
-        "allowDownload": "Allow downloads",
         "autoDraft": "Draft a campaign automatically for every new track",
         "fixFirst": "Fix the problem shown under your text first.",
         "autoDraftHint": "When you add a track, LinkTrack writes every message from this preset. Nothing is sent until you review and approve them.",
-        "save": "Save preset"
+        "save": "Save preset",
+        "noListMatched": "The people in this campaign are not exactly one of your lists. Pick a list, or pick people each time."
       }
     },
     "templatesButton": "Templates",
     "templates": {
       "title": "Templates",
-      "description": "A template keeps a subject and a message, with its fields, so a new campaign's message can start from it. Save one from the message step of any campaign.",
+      "description": "A template keeps a subject and a message, with its fields, so a new campaign’s message can start from it. Save one from the message step of any campaign. To keep the people and the link settings too, save a preset.",
       "empty": "No templates yet. Write a message in a campaign, then choose “Save as template”.",
       "emptyAction": "Open your campaigns",
       "listLabel": "Your templates",
@@ -3614,8 +3695,7 @@
       "release_track": {
         "sent": "Already got a track of this release by {channel} on {date}.",
         "onItsWay": "A track of this release is already on its way to them by {channel}."
-      },
-      "canStillAdd": "{warning} You can still add them."
+      }
     },
     "releaseBadge": "Release",
     "notice": {

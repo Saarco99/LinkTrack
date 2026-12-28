@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
 import { listPresets } from "@/server/repositories/campaign-presets";
+import { settingsLine } from "../settings-line";
 
 export default async function PresetsPage({ searchParams }: PageProps<"/campaigns/presets">) {
   const t = await getTranslations();
@@ -37,10 +38,11 @@ export default async function PresetsPage({ searchParams }: PageProps<"/campaign
 }
 
 async function Presets({ searchParams }: Pick<PageProps<"/campaigns/presets">, "searchParams">) {
-  const [{ membership }, params, t] = await Promise.all([
+  const [{ membership }, params, t, tSettings] = await Promise.all([
     requireMember(),
     searchParams,
     getTranslations("campaigns.presets"),
+    getTranslations("campaigns.settings"),
   ]);
   const presets = await listPresets(membership.workspaceId);
   return (
@@ -70,8 +72,10 @@ async function Presets({ searchParams }: Pick<PageProps<"/campaigns/presets">, "
               >
                 {preset.name}
               </Link>
-              <span className="text-sm text-muted-foreground">
+              <span className="min-w-0 text-sm text-muted-foreground">
                 {preset.listName ? t("toList", { list: preset.listName }) : t("pickEachTime")}
+                {" · "}
+                {settingsLine(tSettings, preset)}
               </span>
               {preset.autoDraftOnNewTrack ? <Badge>{t("autoBadge")}</Badge> : null}
             </li>

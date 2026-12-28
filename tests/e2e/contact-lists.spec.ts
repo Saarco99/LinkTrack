@@ -168,7 +168,8 @@ test("a list names its last campaign and starts the next one", async ({ page }) 
   await page.getByLabel("Campaign name").fill("Summer promo");
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/recipients\?tag=labels(&|$)/);
-  await expect(page.getByText("Ines Example").first()).toBeVisible();
+  await expect(page.getByText("Only people on “labels”")).toBeVisible();
+  await expect(page.getByLabel("Ines Example", { exact: true })).toBeVisible();
 });
 
 test("lists fit a small phone screen", async ({ page }) => {

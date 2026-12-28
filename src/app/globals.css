@@ -250,6 +250,10 @@
 html:has([data-step-bar]) {
   scroll-padding-bottom: 12rem;
 }
+/* A phone's keyboard covers those bars; only the tag buttons stand above it, on every page with a message. */
+html:has([data-above-keyboard]) {
+  scroll-padding-bottom: 4.5rem;
+}
 /* A drag over an open preview or question must not move the page behind it. */
 html:has(dialog:modal) {
   overflow: hidden;

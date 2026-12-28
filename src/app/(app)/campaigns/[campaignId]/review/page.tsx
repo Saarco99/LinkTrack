@@ -58,6 +58,7 @@ import { ByHandLine } from "@/components/by-hand-line";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { GMAIL_DISCONNECTED } from "@/server/repositories/channel-accounts";
 import { getCampaignReport, type CampaignReport } from "@/server/repositories/campaign-report";
+import { listOfCampaign, listPresets } from "@/server/repositories/campaign-presets";
 import {
   type CampaignDetails,
   getCampaign,
@@ -124,6 +125,14 @@ const NOT_SENT_YET: ReadonlySet<CampaignRecipientView["state"]> = new Set([
   "sending",
 ]);
 
+const APPROVED: ReadonlySet<CampaignRecipientView["state"]> = new Set([
+  "approved",
+  "queued",
+  "sending",
+  "sent",
+  "awaiting_manual",
+]);
+
 /** Its text can still be changed, or the message taken back. */
 const WAITS: ReadonlySet<CampaignRecipientView["state"]> = new Set([
   "draft",
@@ -177,12 +186,13 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const workspaceId = membership.workspaceId;
-  const [campaign, recipients, report, received, silent] = await Promise.all([
+  const [campaign, recipients, report, received, silent, presets] = await Promise.all([
     getCampaign(workspaceId, campaignId),
     listCampaignRecipients(workspaceId, campaignId),
     getCampaignReport(workspaceId, campaignId),
     listReceivedTrack(workspaceId, campaignId),
     listSilentTracks(workspaceId, campaignId),
+    listPresets(workspaceId),
   ]);
   const rerunNotice = parseRerunNotice(query);
   if (!campaign || !report) notFound();
@@ -316,6 +326,19 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     subject: normalizeLineBreaks(campaign.subjectTemplate ?? ""),
     body: normalizeLineBreaks(campaign.bodyTemplate),
   };
+  // The thank-you is written for one release day; the rest can be sent again and again.
+  const worthAPreset =
+    campaign.subjectTemplate !== null &&
+    !campaign.releaseThanks &&
+    facts.some((message) => APPROVED.has(message.state)) &&
+    !presets.some(
+      (preset) =>
+        normalizeLineBreaks(preset.subjectTemplate) === template.subject &&
+        normalizeLineBreaks(preset.bodyTemplate) === template.body,
+    );
+  const presetFrom = worthAPreset
+    ? { campaignId, list: await listOfCampaign(workspaceId, campaignId) }
+    : null;
   // Someone who is gone or may not be messaged any more is not on the send-by-hand list either.
   const byHand = recipients.filter(
     (recipient) =>
@@ -444,6 +467,7 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
             sendingWorks={campaign.accountStatus === "active"}
             queueHref={`/sent/queue?campaign=${campaignId}`}
             waitingByHand={waitingByHand}
+            presetFrom={presetFrom}
           />
         )}
       </div>
