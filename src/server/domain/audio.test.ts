@@ -7,8 +7,8 @@ import {
   isLegacyWaveform,
   LEGACY_WAVEFORM_PEAK_COUNTS,
   sniffAudioFormat,
-  waveformSchema,
 } from "./audio";
+import { waveformSchema } from "./waveform";
 
 const bytes = (...values: (number | string)[]) =>
   new Uint8Array(

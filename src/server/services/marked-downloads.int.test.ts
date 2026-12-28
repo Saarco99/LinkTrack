@@ -27,7 +27,7 @@ import {
   trackAudio,
 } from "@/server/db/schema";
 import { audioLimits } from "@/server/domain/audio";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import {
   acceptBeacon,
   loadListeningPage,

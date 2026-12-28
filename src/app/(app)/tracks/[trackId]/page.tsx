@@ -17,7 +17,7 @@ import { answersPlainPost } from "@/lib/plain-post";
 import { requireMember } from "@/server/auth/session";
 import { playbackOf } from "@/server/domain/stream-copy";
 import { isAiffLink } from "@/server/domain/track-assets";
-import { formatDuration } from "@/server/domain/tracks";
+import { formatDuration } from "@/server/domain/track-length";
 import { listPresets } from "@/server/repositories/campaign-presets";
 import { listTrackAssets, type TrackAssetView } from "@/server/repositories/track-assets";
 import { getTrackAudio } from "@/server/repositories/track-audio";

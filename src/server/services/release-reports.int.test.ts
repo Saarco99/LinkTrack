@@ -10,7 +10,7 @@ import {
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { message, releaseTrack } from "@/server/db/schema";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 import { getContactTimeline } from "@/server/repositories/contact-timeline";
 import { eraseContact } from "@/server/repositories/contacts";

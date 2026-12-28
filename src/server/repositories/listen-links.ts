@@ -21,11 +21,8 @@ import {
   workspace,
   type ArtistLinks,
 } from "@/server/db/schema";
-import {
-  answeredQuestion,
-  type FeedbackInput,
-  type WillPlay,
-} from "@/server/domain/listening/feedback";
+import { answeredQuestion, type WillPlay } from "@/server/domain/listening/feedback";
+import type { FeedbackInput } from "@/server/domain/listening/feedback-input";
 import { listenLinkExpiresAt } from "@/server/domain/listening/links";
 import { bestWillPlay } from "@/server/domain/listening/release";
 import { writtenAnswers, type OwnAnswer, type PageQuestion } from "@/server/domain/page-questions";

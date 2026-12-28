@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Pages are lighter, above all on a phone.** Opening Campaigns, Contacts or Sent from the menu loads a fraction of what it did, Contacts no longer reads everybody's listening history to show one page, and Sent asks for news less often once a send takes more than a minute. The page your listeners open loads less code before it is ready.
 - **Sent shows a download or a comment at a glance.** Next to Opened, Played or Replied there are now small tags, Downloaded and Commented, and the comment itself is on the card. Press it to read all of it.
 - **The catalog says at the top who listened.** LinkTrack always counted who opens your catalog, what they play and what they download, but the way there was a small link at the bottom of the page. The numbers are now at the top, with See who listened.
 - **Tags in a message are easier to add, swap and remove.** Press a tag, or step over it with the arrow keys, and choose Remove or Change to…. The delete key takes the whole tag. The buttons that add one are now above the message, and on a phone they stay right above the keyboard while you write.

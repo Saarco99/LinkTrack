@@ -178,6 +178,16 @@ describe("client messages", () => {
   });
 });
 
+describe("a recipient's page", () => {
+  // A DJ opens it once, often on a slow phone: checking input is the server's job.
+  it.each(["listen", "catalog"] as const)("does not load Zod in the %s area", (area) => {
+    const users = [...clientModules(routeFiles[area])].filter((file) =>
+      /^import (?!type\b).*from "zod"/m.test(read(file)),
+    );
+    expect(users.map((file) => path.relative(SRC, file))).toEqual([]);
+  });
+});
+
 describe("messagePaths", () => {
   const IMPORT_LINE = 'import { useFormatter, useTranslations } from "next-intl";\n';
   const pathsIn = (source: string) => messagePaths("example.tsx", source);

@@ -702,6 +702,8 @@ any time, but not taken down from the admin area.
 - **People see "Your download is not ready":** the marked copy could not be
   made, and LinkTrack never sends an unmarked one instead. Check free space with
   `df -h /` and look for `marked copy` in the web logs.
+- **Pages are big or slow behind another proxy:** only Caddy compresses pages. LinkTrack's
+  own server does not, so whatever stands in front of port 3000 has to.
 - **The address does not open:** check that ports 80 and 443 are open
   ([step 3](#step-3-open-ports-80-and-443)) and the DNS record points at the
   server's IP ([step 2](#step-2-point-your-web-address-at-the-server)).

@@ -4,7 +4,8 @@ import path from "node:path";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { ProgramError } from "@/server/audio/programs";
-import { waveformSchema, type AudioFormat } from "@/server/domain/audio";
+import type { AudioFormat } from "@/server/domain/audio";
+import { waveformSchema } from "@/server/domain/waveform";
 import type { StreamEncoder } from "@/server/audio/stream-encoder";
 import {
   failStreamCopies,

@@ -33,7 +33,7 @@ import type { FormValues } from "@/lib/form";
 import { askedQuestion } from "@/server/domain/listening/feedback";
 import { buttonQuestionsOf, isWritten, savedAnswer } from "@/server/domain/page-questions";
 import type { ShownPage } from "@/server/domain/page-versions";
-import { formatDuration } from "@/server/domain/tracks";
+import { formatDuration } from "@/server/domain/track-length";
 import type { FeedbackView } from "@/server/repositories/listen-links";
 import {
   loadListeningPage,

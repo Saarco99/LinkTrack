@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { aiffFrom } from "@tests/marks/generated-formats";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { aiffLevels } from "./aiff";
-import { audioLimits, waveformSchema } from "./audio";
+import { audioLimits } from "./audio";
+import { waveformSchema } from "./waveform";
 import { createWaveformMeter } from "./pcm-levels";
 import { wavLevels } from "./wav-levels";
 

@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import type { CatalogDownloadState } from "@/server/domain/catalog";
-import { formatDuration, type TrackStatus } from "@/server/domain/tracks";
+import { formatDuration } from "@/server/domain/track-length";
+import type { TrackStatus } from "@/server/domain/tracks";
 import { ArtworkImage } from "./artwork-image";
 import { WillPlay, type WillPlayState } from "./will-play";
 

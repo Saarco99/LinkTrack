@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /*
  * Uploaded audio: WAV, MP3, FLAC and AIFF. The waveform is computed in the
  * artist's browser while uploading, or by the worker where the browser cannot;
@@ -98,16 +96,11 @@ export function sniffAudioFormat(head: Uint8Array): AudioFormat | null {
   return null;
 }
 
-/** What the browser sends after decoding the file. */
-const peakValues = z.array(z.number().min(0).max(1));
-export const waveformSchema = z.object({
-  peaks: z.union([
-    peakValues.length(audioLimits.peaks),
-    ...LEGACY_WAVEFORM_PEAK_COUNTS.map((count) => peakValues.length(count)),
-  ]),
-  durationMs: z.number().int().min(1).max(audioLimits.maxDurationMs),
-});
-export type Waveform = z.infer<typeof waveformSchema>;
+/** What the browser sends after decoding the file; checked by waveformSchema (waveform.ts). */
+export interface Waveform {
+  peaks: number[];
+  durationMs: number;
+}
 
 /** Loudness shown from the loudest slice down to this many decibels below it. */
 const LEVEL_RANGE_DB = 24;

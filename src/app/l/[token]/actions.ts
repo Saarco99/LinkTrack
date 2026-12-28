@@ -13,10 +13,10 @@ import type { WillPlayState } from "@/components/listen/will-play";
 import { fieldErrorsOf, readForm } from "@/lib/form";
 import {
   FEEDBACK_FIELDS,
-  feedbackInputSchema,
   WILL_PLAY_ANSWERS,
   type WillPlay,
 } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import { MAX_PAGE_QUESTIONS, type SentAnswer } from "@/server/domain/page-questions";
 import { submitFeedback, submitOwnAnswer, submitWillPlay } from "@/server/services/listening";
 

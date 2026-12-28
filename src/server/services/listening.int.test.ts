@@ -20,7 +20,7 @@ import {
   message,
 } from "@/server/db/schema";
 import type { Beacon } from "@/server/domain/listening/beacon";
-import { feedbackInputSchema } from "@/server/domain/listening/feedback";
+import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
 import {
   getDownloadAsset,
