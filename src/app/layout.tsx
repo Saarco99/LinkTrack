@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
          * holds the first paint until it has loaded: no flash of Studio, no script needed.
          */}
         <link rel="stylesheet" href={APP_THEME_STYLESHEET} precedence="app-theme" />
-        {/* No messages here, or every page would carry them all: each area adds its own (ClientMessages). */}
+        {/* No messages here, or every page would carry them all: each area adds its own (ClientMessages, AppTexts). */}
         <NextIntlClientProvider messages={{}}>{children}</NextIntlClientProvider>
       </body>
     </html>
