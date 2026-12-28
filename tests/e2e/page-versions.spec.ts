@@ -429,6 +429,7 @@ test("the artist writes questions of their own, and a changed question is never 
   const recipient = await openAsRecipient(browser, SMALL_PHONE);
   await recipient.page.goto(`/l/${label.token}`);
   const when = recipient.page.getByRole("group", { name: "When could it come out?" });
+  await expect(when).toBeVisible();
   for (const button of await when.getByRole("button").all()) {
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
@@ -458,11 +459,51 @@ test("the artist writes questions of their own, and a changed question is never 
   await expect(recipient.page.getByText(/so your last answer was not saved/)).toHaveCount(0);
   expect(await answers()).toEqual([{ question: "When should it come out?", answer: "This year" }]);
   // After the page opens again, the answer is still there.
+  const ask = (comment: string, written: string) =>
+    query(
+      `update page_version set words = words || jsonb_build_object('comment', $2::text),
+         questions = jsonb_build_array(questions -> 0,
+           jsonb_build_object('kind', 'short_text', 'text', $3::text))
+       where workspace_id = $1`,
+      [workspaceId, comment, written],
+    );
+  await ask("Where did you play it?", "What would you change?");
   await recipient.page.reload();
   await expect(asked.getByRole("button", { name: "This year" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+
+  // The artist asks other things while this person types. A press on a button does
+  // not move their words under a question they never read.
+  await recipient.page.getByLabel("Where did you play it?").fill("Nowhere yet");
+  await recipient.page.getByLabel("What would you change?").fill("Shorter break please");
+  await ask("What do you love about it?", "What would you add?");
+  const next = asked.getByRole("button", { name: "Next year, with a remix by somebody else" });
+  await next.click();
+  await expect(next).toHaveAttribute("aria-pressed", "true");
+  await expect(recipient.page.getByLabel("Where did you play it?")).toHaveValue("Nowhere yet");
+  await expect(recipient.page.getByLabel("What would you change?")).toHaveValue(
+    "Shorter break please",
+  );
+  const sendFeedback = recipient.page.getByRole("button", { name: /feedback$/ });
+  await sendFeedback.click();
+  await expect(recipient.page.getByText(/so nothing was sent yet/)).toBeVisible();
+  const comments = () =>
+    query(`select comment, comment_question from feedback where listen_link_id = $1`, [
+      label.linkId,
+    ]);
+  expect(await comments()).toEqual([{ comment: null, comment_question: null }]);
+  await expect(recipient.page.getByLabel("What do you love about it?")).toHaveValue("Nowhere yet");
+  await expect(recipient.page.getByLabel("What would you add?")).toHaveValue("");
+  await expect(recipient.page.getByText("“Shorter break please”")).toBeVisible();
+  await shot(recipient.page, "typed-while-changed-small-phone");
+  await recipient.page.getByLabel("What do you love about it?").fill("The bass");
+  await sendFeedback.click();
+  await expect(recipient.page.getByText("Thank you. Your feedback was saved.")).toBeVisible();
+  expect(await comments()).toEqual([
+    { comment: "The bass", comment_question: "What do you love about it?" },
+  ]);
   await recipient.close();
 });
 

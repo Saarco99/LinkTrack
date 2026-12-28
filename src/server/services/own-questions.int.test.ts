@@ -10,7 +10,14 @@ import {
 import { createUser } from "@tests/integration/opt-out-fixtures";
 import { db } from "@/server/db/client";
 import { PG_CHECK_VIOLATION, PG_FOREIGN_KEY_VIOLATION } from "@/server/db/errors";
-import { contact, feedback, feedbackAnswer, message, pageVersion } from "@/server/db/schema";
+import {
+  contact,
+  feedback,
+  feedbackAnswer,
+  listenLink,
+  message,
+  pageVersion,
+} from "@/server/db/schema";
 import type { ContactRole } from "@/server/domain/contacts/contact-options";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback";
 import type { OwnAnswer, SentAnswer } from "@/server/domain/page-questions";
@@ -291,6 +298,31 @@ describe("answers", () => {
         .from(feedbackAnswer)
         .where(eq(feedbackAnswer.workspaceId, workspaceId)),
     ).toEqual([{ answer: "no" }]);
+  });
+
+  it("are deleted with the contact also when one is being saved at that moment", async () => {
+    const { workspaceId, contactId, linkId } = await labelPage();
+    const actor = await createUser();
+    const erased = await db().transaction(async (tx) => {
+      await tx.select().from(listenLink).where(eq(listenLink.id, linkId)).for("update");
+      const [given] = await tx
+        .insert(feedback)
+        .values({ workspaceId, listenLinkId: linkId })
+        .returning({ id: feedback.id });
+      const erasing = eraseContact(workspaceId, contactId, actor);
+      // Long enough for the deletion to reach the answer that is not saved yet.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await tx.insert(feedbackAnswer).values({
+        workspaceId,
+        feedbackId: given?.id ?? "",
+        ...own("short_text", CHANGE, "private words"),
+      });
+      return { erasing };
+    });
+    await erased.erasing;
+    expect(
+      await db().select().from(feedbackAnswer).where(eq(feedbackAnswer.workspaceId, workspaceId)),
+    ).toEqual([]);
   });
 });
 

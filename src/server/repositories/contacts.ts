@@ -778,22 +778,11 @@ async function tryEraseContact(
               inArray(listenLink.campaignRecipientId, recipientIds),
             ),
           )
+          // Waits for an answer that is being saved right now, so it is erased too.
+          // Not "update": an open of the link has it and then needs the messages.
+          .for("key share")
       ).map((row) => row.id);
       if (linkIds.length > 0) {
-        const feedbackIds = tx
-          .select({ id: feedback.id })
-          .from(feedback)
-          .where(
-            and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
-          );
-        await tx
-          .delete(feedbackAnswer)
-          .where(
-            and(
-              eq(feedbackAnswer.workspaceId, workspaceId),
-              inArray(feedbackAnswer.feedbackId, feedbackIds),
-            ),
-          );
         await tx
           .update(feedback)
           .set({
@@ -807,6 +796,20 @@ async function tryEraseContact(
           })
           .where(
             and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
+          );
+        const feedbackIds = tx
+          .select({ id: feedback.id })
+          .from(feedback)
+          .where(
+            and(eq(feedback.workspaceId, workspaceId), inArray(feedback.listenLinkId, linkIds)),
+          );
+        await tx
+          .delete(feedbackAnswer)
+          .where(
+            and(
+              eq(feedbackAnswer.workspaceId, workspaceId),
+              inArray(feedbackAnswer.feedbackId, feedbackIds),
+            ),
           );
         // The anonymous link stays, so its marks would still trace a leaked
         // copy back to this person's download.
