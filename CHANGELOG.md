@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Everyone you picked is added.** With more than 500 people picked at once, only the first 500 joined the campaign and the others were counted as "cannot be sent".
 - **A track without audio cannot be approved any more.** It could be sent, and people read "The audio is not available right now". Now the message and Review say what is missing, with a button to add it, and nothing can be approved until the track, or every track of a release, has audio. Home ticks the first step only then. A track with an uploaded file no longer shows "no streaming link yet".
 - **Release day asks before it puts a track out.** The date was filled in with today, so saving only a store link could turn every private page into Out now. The date now starts empty. With today or an earlier date the button says "Put it out now", and LinkTrack asks first and tells you how many messages still wait to be sent.
 - **No more "it isn't released yet" about a track that is out.** A message that still waits when its track comes out now has a warning, in Send by hand and on the review step, and says how to change it. If you copied it before, LinkTrack first asks if you sent it, so nobody gets it twice. A changed message needs your approval again.

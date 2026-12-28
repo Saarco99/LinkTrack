@@ -746,6 +746,7 @@ async function selectCandidates(
     releaseThanks: boolean;
   },
   where: (SQL | undefined)[],
+  limit: number,
 ): Promise<RecipientCandidate[]> {
   const rows = await executor
     .select({
@@ -773,7 +774,7 @@ async function selectCandidates(
       ),
     )
     .orderBy(asc(sql`lower(${contact.name})`), asc(contact.id))
-    .limit(CANDIDATE_LIMIT);
+    .limit(limit);
   const ids = rows.map((row) => row.contactId);
   // One after the other: the executor may be a transaction, which runs one query at a time.
   const notContactable = await findNotContactable(workspaceId, ids, { tx: executor });
@@ -847,6 +848,7 @@ export async function listRecipientCandidates(
       releaseThanks: campaignRow.releaseThanks,
     },
     where,
+    CANDIDATE_LIMIT,
   );
 }
 
@@ -936,6 +938,7 @@ export async function addRecipientChannels(
         .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
     }
 
+    const contactIds = [...new Set(unique.map((pick) => pick.contactId))];
     const candidates = new Map(
       (
         await selectCandidates(
@@ -947,7 +950,9 @@ export async function addRecipientChannels(
             noEmailAccount: accountId === null,
             releaseThanks: campaignRow.releaseThanks,
           },
-          [inArray(contact.id, [...new Set(unique.map((pick) => pick.contactId))])],
+          [inArray(contact.id, contactIds)],
+          // Everyone who was picked, also when that is more than one page of people holds.
+          contactIds.length,
         )
       ).map((candidate) => [candidate.contactId, candidate]),
     );

@@ -11,6 +11,7 @@ import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
 import {
   campaignRecipient,
+  contact,
   listenLink,
   listenSession,
   message,
@@ -24,6 +25,7 @@ import { previewMessage, previewStoredBody } from "@/server/domain/message-previ
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
+  CANDIDATE_LIMIT,
   addRecipientChannels,
   addRecipients,
   approveMessages,
@@ -194,6 +196,32 @@ describe("campaigns", () => {
       { to: "kai.example", accountId: null },
       { to: "lena@example.com", accountId },
     ]);
+  });
+
+  it("adds everyone who was picked, also more people than the page lists at once", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const people = await db()
+      .insert(contact)
+      .values(
+        Array.from({ length: CANDIDATE_LIMIT + 5 }, (_, index) => ({
+          workspaceId,
+          name: `Person ${index}`,
+          email: `p${index}@example.com`,
+          emailNormalized: `p${index}@example.com`,
+        })),
+      )
+      .returning({ id: contact.id });
+    expect(await listRecipientCandidates(workspaceId, campaignId, {})).toHaveLength(
+      CANDIDATE_LIMIT,
+    );
+    expect(
+      await addRecipientChannels(
+        workspaceId,
+        campaignId,
+        people.map(({ id }) => ({ contactId: id, channel: "email" as const })),
+        userId,
+      ),
+    ).toEqual({ added: CANDIDATE_LIMIT + 5, skipped: 0 });
   });
 
   it("counts the people and the messages that still need approval, per workspace", async () => {
