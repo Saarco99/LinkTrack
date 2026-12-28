@@ -76,9 +76,12 @@ export function ListenSection({
 export function ListenGreeting({
   firstName,
   isRelease,
+  opening = null,
 }: {
   firstName: string | null;
   isRelease: boolean;
+  /** The artist's own line on a page version (domain/page-versions.ts). */
+  opening?: string | null;
 }) {
   const t = useTranslations("listen");
   const greeting = () => {
@@ -90,6 +93,7 @@ export function ListenGreeting({
   return (
     <div className="flex flex-col gap-1">
       <p>{greeting()}</p>
+      {opening ? <p dir="auto">{opening}</p> : null}
       <p className="text-sm text-muted-foreground">{t("privateNote")}</p>
     </div>
   );

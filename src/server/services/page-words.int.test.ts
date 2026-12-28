@@ -16,7 +16,8 @@ import { getListeningLook } from "@/server/repositories/listening-look";
 import { getListeningWords } from "@/server/repositories/listening-words";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import { saveListeningLook, shownLook, removeListeningLook } from "./listening-look";
-import { shownWords, wordsOfListenToken } from "./page-words";
+import { wordsOfListenToken } from "./page-words";
+import { shownWords } from "./shown-words";
 
 // Fictional data only (CLAUDE.md §9).
 

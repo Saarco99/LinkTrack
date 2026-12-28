@@ -20,8 +20,10 @@ import type { HexColor } from "../../domain/color";
 import { LOGO_TONES } from "../../domain/listening-logo";
 import { LOOK_BACKGROUNDS } from "../../domain/listening-look";
 import { BACKDROP_KINDS, HEADING_FONTS } from "../../domain/listening-style";
+import type { PageVersionRole, VersionWords } from "../../domain/page-versions";
 import type { PageWords } from "../../domain/page-words";
 import { timestamps, workspaceIdColumn } from "./columns";
+import { contactRole } from "./contacts";
 import { workspace } from "./workspace";
 
 export interface ArtistLinks {
@@ -161,6 +163,35 @@ export const listeningWords = pgTable(
     ...timestamps,
   },
   (table) => [check("listening_words_words_check", sql`jsonb_typeof(${table.words}) = 'object'`)],
+);
+
+/**
+ * A page version (domain/page-versions.ts): the listening page with other
+ * words for contacts with these roles. `listening_words` stays the normal
+ * page. A role belongs to one version of a workspace: every save checks that
+ * under a lock on the workspace. Kept when the plan ends, like the words.
+ */
+export const pageVersion = pgTable(
+  "page_version",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    name: text().notNull(),
+    roles: contactRole()
+      .array()
+      .$type<PageVersionRole[]>()
+      .notNull()
+      .default(sql`'{}'::contact_role[]`),
+    words: jsonb().$type<VersionWords>().notNull().default({}),
+    /** The order in the settings. It never decides who gets which page. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    unique("page_version_workspace_id_id_key").on(table.workspaceId, table.id),
+    check("page_version_name_check", sql`char_length(${table.name}) between 1 and 40`),
+    check("page_version_words_check", sql`jsonb_typeof(${table.words}) = 'object'`),
+  ],
 );
 
 export const trackStatus = pgEnum("track_status", ["unreleased", "scheduled", "released"]);

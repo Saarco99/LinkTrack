@@ -29,6 +29,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import type { FormValues } from "@/lib/form";
+import { askedQuestion } from "@/server/domain/listening/feedback";
 import { formatDuration } from "@/server/domain/tracks";
 import type { FeedbackView } from "@/server/repositories/listen-links";
 import {
@@ -133,7 +134,11 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             />
           )}
 
-          <ListenGreeting firstName={page.firstName} isRelease={release !== null} />
+          <ListenGreeting
+            firstName={page.firstName}
+            isRelease={release !== null}
+            opening={words.opening}
+          />
 
           {page.artistPreview ? (
             <Alert>
@@ -157,6 +162,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
             <FeedbackForm
               action={submitFeedbackAction.bind(null, token)}
               initial={feedbackValues(page.feedback)}
+              commentQuestion={askedQuestion(page.feedback, words.comment ?? t("feedback.comment"))}
               disabled={page.artistPreview}
               tracks={
                 release

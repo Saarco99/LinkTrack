@@ -782,7 +782,9 @@ async function tryEraseContact(
         await tx
           .update(feedback)
           .set({
+            preferredVersion: null,
             comment: null,
+            commentQuestion: null,
             creditName: null,
             publicCredit: false,
             publicQuote: false,

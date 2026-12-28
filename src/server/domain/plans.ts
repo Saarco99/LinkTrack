@@ -124,6 +124,7 @@ export const PLAN_BENEFITS = [
   "ownLook",
   "pageStyle",
   "pageWords",
+  "pageVersions",
   "catalog",
   "emailButtons",
 ] as const;
@@ -136,6 +137,9 @@ const BENEFIT_FROM: Record<PlanBenefit, GivenPlanId> = {
   pageStyle: "pro",
   // The page's own words, renamed by the artist (domain/page-words.ts).
   pageWords: "pro",
+  // Other words for DJs, labels, producers and press, as many on Pro as on Max
+  // (domain/page-versions.ts).
+  pageVersions: "pro",
   // One private catalog page per contact (domain/catalog.ts).
   catalog: "pro",
   // Emails with an HTML part whose links are buttons (domain/email-buttons.ts).

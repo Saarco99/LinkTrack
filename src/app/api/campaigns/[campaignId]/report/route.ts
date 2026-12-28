@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { findMember } from "@/server/auth/session";
 import { writeCsv } from "@/server/domain/csv";
+import { questionToShow } from "@/server/domain/listening/feedback";
 import { reportTrackName } from "@/server/domain/release-report";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
 
@@ -23,11 +24,12 @@ export async function GET(
   const report = await getCampaignReport(member.membership.workspaceId, parsed.data);
   if (!report) return answer(404);
 
-  const [t, tStates, tChannels, tBounces] = await Promise.all([
+  const [t, tStates, tChannels, tBounces, tForm] = await Promise.all([
     getTranslations("campaigns.review.report.csv"),
     getTranslations("campaigns.states"),
     getTranslations("sent.channels"),
     getTranslations("bounces.short"),
+    getTranslations("listen.feedback"),
   ]);
   // A release adds columns for each track, so there is still one row per message.
   const releaseTracks = report.releaseTracks ?? [];
@@ -60,6 +62,10 @@ export async function GET(
       ];
     }),
     ...(report.releaseTracks ? [t("favorite")] : []),
+    // Last, so the columns before them stay where people's sheets expect them.
+    t("preferredVersion"),
+    t("commentQuestion"),
+    t("comment"),
   ];
   const favorites = new Map(releaseTracks.map((track) => [track.id, reportTrackName(track)]));
   const rows = report.messages.map((message) => [
@@ -91,6 +97,9 @@ export async function GET(
       ];
     }),
     ...(report.releaseTracks ? [favorites.get(message.favoriteTrackId ?? "") ?? ""] : []),
+    message.preferredVersion ?? "",
+    questionToShow(message.commentQuestion, tForm("comment")) ?? "",
+    message.comment ?? "",
   ]);
   const csv = writeCsv(headers, rows);
   return new Response(csv, {

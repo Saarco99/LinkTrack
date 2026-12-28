@@ -49,7 +49,10 @@ export type ContactTimelineEntry = TimelineBase &
         /** Of a release: the answer for each track. `willPlay` is then their best. */
         trackAnswers: { title: string; willPlay: WillPlay }[];
         favoriteTitle: string | null;
+        preferredVersion: string | null;
         comment: string | null;
+        /** The question the comment answered; null when it is not known. */
+        commentQuestion: string | null;
       }
     | { kind: "replied"; snippet: string | null }
     | { kind: "bounced"; reason: BounceReason }
@@ -218,7 +221,9 @@ export async function getContactTimeline(
           happenedAt: feedback.updatedAt,
           rating: feedback.rating,
           willPlay: feedback.willPlay,
+          preferredVersion: feedback.preferredVersion,
           comment: feedback.comment,
+          commentQuestion: feedback.commentQuestion,
           listenLinkId: feedback.listenLinkId,
           favoriteTitle: eventTrack.title,
           campaignName: campaign.name,
@@ -408,7 +413,9 @@ export async function getContactTimeline(
       willPlay: row.willPlay,
       trackAnswers: answers.get(row.listenLinkId) ?? [],
       favoriteTitle: row.favoriteTitle,
+      preferredVersion: row.preferredVersion,
       comment: row.comment,
+      commentQuestion: row.commentQuestion,
     })),
     ...replies.map((row) => ({
       id: `reply-${row.id}`,
