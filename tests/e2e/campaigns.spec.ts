@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { openSettings } from "./support/campaign-settings";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { giveTracksAudio } from "./support/campaign-message";
@@ -74,8 +75,9 @@ async function createCampaign(page: Page, { suffix, trackTitle }: Library) {
   await page
     .getByLabel("Track", { exact: true })
     .selectOption({ label: `${trackTitle} (Extended Mix)` });
+  await openSettings(page);
   await page.getByLabel("Send from").selectOption({ label: `Studio ${suffix} <nova@example.com>` });
-  await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
+  await page.getByLabel("Plays per person").selectOption({ label: "3 plays" });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
   await expect(page.getByRole("status").filter({ hasText: "Saved as a draft." })).toBeFocused();

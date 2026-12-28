@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
+import { openSettings } from "./support/campaign-settings";
 import { giveTracksAudio, query } from "./support/campaign-message";
 import { openMessage } from "./support/campaign-review";
 import { showFictionalAddress } from "./support/guide-pictures";
@@ -87,8 +88,9 @@ async function prepareReview(page: Page, trackTitle: string): Promise<void> {
   await page
     .getByLabel("Track", { exact: true })
     .selectOption({ label: `${trackTitle} (Extended Mix)` });
+  await openSettings(page);
   await page.getByLabel("Send from").selectOption({ label: "Nova Studio <nova@example.com>" });
-  await page.getByLabel("Plays per recipient").selectOption({ label: "3 plays" });
+  await page.getByLabel("Plays per person").selectOption({ label: "3 plays" });
   await page.getByRole("button", { name: "Next: pick people" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/recipients$/);
 

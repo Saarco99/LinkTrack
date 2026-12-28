@@ -7,9 +7,11 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/server/auth/session";
+import { startSettings } from "@/server/domain/campaign-start";
 import { getPreset } from "@/server/repositories/campaign-presets";
 import { deletePresetAction, savePresetAction } from "../actions";
 import { presetFormOptions } from "../load";
+import { settingsValues } from "../../settings-values";
 import { PresetForm } from "../preset-form";
 
 export default async function PresetPage({ params }: PageProps<"/campaigns/presets/[presetId]">) {
@@ -61,14 +63,14 @@ async function EditPreset({ params }: Pick<PageProps<"/campaigns/presets/[preset
         action={savePresetAction.bind(null, preset.id)}
         lists={lists}
         accounts={options.accounts}
+        settings={settingsValues(
+          startSettings({ last: options.last, preset, accountIds: options.accountIds }),
+        )}
         initial={{
           name: preset.name,
           listName: preset.listName ?? "",
-          channelAccountId: preset.channelAccountId ?? "",
           subject: preset.subjectTemplate,
           body: preset.bodyTemplate,
-          linkExpiryDays: String(preset.linkExpiryDays),
-          allowDownload: preset.allowDownload ? "on" : "",
           autoDraftOnNewTrack: preset.autoDraftOnNewTrack ? "on" : "",
         }}
       />

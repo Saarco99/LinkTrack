@@ -3,13 +3,17 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { z } from "zod";
 import { requireMember } from "@/server/auth/session";
+import { startSettings } from "@/server/domain/campaign-start";
+import { listPresets, presetStartFrom } from "@/server/repositories/campaign-presets";
 import { savePresetAction } from "../actions";
 import { presetFormOptions } from "../load";
+import { settingsValues } from "../../settings-values";
 import { presetText } from "../../start-texts";
 import { PresetForm } from "../preset-form";
 
-export default async function NewPresetPage() {
+export default async function NewPresetPage({ searchParams }: PageProps<"/campaigns/presets/new">) {
   const t = await getTranslations();
   return (
     <>
@@ -23,30 +27,45 @@ export default async function NewPresetPage() {
         <PageTitle tagline="presetNew">{t("campaigns.presets.new")}</PageTitle>
       </div>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
-        <NewPreset />
+        <NewPreset searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function NewPreset() {
-  const [{ membership }, t] = await Promise.all([
+async function NewPreset({
+  searchParams,
+}: Pick<PageProps<"/campaigns/presets/new">, "searchParams">) {
+  const [{ from }, { membership }, t, tSettings] = await Promise.all([
+    searchParams,
     requireMember(),
     getTranslations("campaigns.message"),
+    getTranslations("campaigns.settings"),
   ]);
-  const options = await presetFormOptions(membership.workspaceId);
+  // Offered after a campaign was approved: the form starts with what it had.
+  const campaignId = z.uuid().safeParse(from);
+  const [options, presets, source] = await Promise.all([
+    presetFormOptions(membership.workspaceId),
+    listPresets(membership.workspaceId),
+    campaignId.success ? presetStartFrom(membership.workspaceId, campaignId.data) : null,
+  ]);
+  const text = presetText(t);
+  const { last, accountIds } = options;
   return (
     <PresetForm
+      // Next.js keeps this page: once a preset is saved, the next one starts fresh.
+      key={presets.length}
       action={savePresetAction.bind(null, null)}
       lists={options.lists}
       accounts={options.accounts}
+      settings={settingsValues(startSettings({ last, preset: source, accountIds }))}
+      note={source ? tSettings("fromCampaign") : last ? tSettings("fromLast") : undefined}
       initial={{
-        name: "",
-        listName: options.lists[0]?.value ?? "",
-        channelAccountId: options.accounts[0]?.value ?? "",
-        ...presetText(t),
-        linkExpiryDays: "30",
-        allowDownload: "",
+        name: source?.listName ?? "",
+        listName: source ? (source.listName ?? "") : (options.lists[0]?.value ?? ""),
+        // A campaign sent by hand may have no subject; a preset can also send emails.
+        subject: source?.subjectTemplate || text.subject,
+        body: source?.bodyTemplate ?? text.body,
         autoDraftOnNewTrack: "",
       }}
     />
