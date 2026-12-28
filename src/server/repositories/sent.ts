@@ -1,5 +1,18 @@
 import "server-only";
-import { and, asc, desc, eq, exists, gt, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
@@ -24,6 +37,30 @@ import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-sub
 export const SENT_PAGE_SIZE = 50;
 
 const otherMessage = alias(message, "other_message");
+
+const recipientOfMessage = and(
+  eq(campaignRecipient.workspaceId, message.workspaceId),
+  eq(campaignRecipient.id, message.campaignRecipientId),
+);
+const campaignOfRecipient = and(
+  eq(campaign.workspaceId, campaignRecipient.workspaceId),
+  eq(campaign.id, campaignRecipient.campaignId),
+);
+
+const linkOfMessage = and(
+  eq(listenLink.workspaceId, message.workspaceId),
+  eq(listenLink.campaignRecipientId, message.campaignRecipientId),
+);
+
+/** Whether a campaign has any message: a check per campaign, not a read of every message. */
+const campaignHasMessage = () =>
+  exists(
+    db()
+      .select({ one: sql`1` })
+      .from(campaignRecipient)
+      .innerJoin(message, recipientOfMessage)
+      .where(campaignOfRecipient),
+  );
 
 /**
  * Listening, feedback and replies are outcomes of the campaign recipient, who
@@ -169,6 +206,31 @@ function messageConditions(
   return conditions;
 }
 
+/** Newest first. The index message_workspace_id_latest_idx has the same expression. */
+const latestAt = sql`coalesce(${message.sentAt}, ${message.updatedAt}, ${message.createdAt})`;
+
+/**
+ * The filtered messages with only what the filters ask for. The rest of a row
+ * is read for one page of them: an artist can have tens of thousands.
+ */
+function filteredMessages(workspaceId: string, filters: Omit<SentFilters, "page">) {
+  const query = db()
+    .select({ id: message.id, recipientId: message.campaignRecipientId })
+    .from(message)
+    .where(and(...messageConditions(workspaceId, filters)))
+    .$dynamic();
+  const { campaignId, trackId, releaseId, result } = filters;
+  const byCampaign = Boolean(campaignId ?? trackId ?? releaseId);
+  if (byCampaign || result === "replied") {
+    query.innerJoin(campaignRecipient, recipientOfMessage);
+  }
+  if (byCampaign) query.innerJoin(campaign, campaignOfRecipient);
+  if (result === "played" || result === "not_opened") {
+    query.leftJoin(listenLink, linkOfMessage);
+  }
+  return query;
+}
+
 /** Whether there is any message at all: an empty page without one is a first visit. */
 export async function hasMessages(workspaceId: string): Promise<boolean> {
   const [row] = await db()
@@ -185,38 +247,16 @@ export async function listSentMessages(
   filters: SentFilters,
 ): Promise<SentPage> {
   const database = db();
-  const conditions = messageConditions(workspaceId, filters);
-  const base = database
-    .select({ id: message.id })
-    .from(message)
-    .innerJoin(
-      campaignRecipient,
-      and(
-        eq(campaignRecipient.workspaceId, message.workspaceId),
-        eq(campaignRecipient.id, message.campaignRecipientId),
-      ),
-    )
-    .innerJoin(
-      campaign,
-      and(
-        eq(campaign.workspaceId, campaignRecipient.workspaceId),
-        eq(campaign.id, campaignRecipient.campaignId),
-      ),
-    )
-    .leftJoin(
-      listenLink,
-      and(
-        eq(listenLink.workspaceId, campaignRecipient.workspaceId),
-        eq(listenLink.campaignRecipientId, campaignRecipient.id),
-      ),
-    )
-    .where(and(...conditions));
   const [totalRow] = await database
     .select({ total: sql<number>`count(*)::int` })
-    .from(base.as("sent_count"));
+    .from(filteredMessages(workspaceId, filters).as("sent_count"));
   const total = totalRow?.total ?? 0;
   const pageCount = Math.ceil(total / SENT_PAGE_SIZE);
   const page = pageCount === 0 ? 1 : Math.min(filters.page, pageCount);
+  const chosen = await filteredMessages(workspaceId, filters)
+    .orderBy(desc(latestAt), desc(message.id))
+    .limit(SENT_PAGE_SIZE)
+    .offset((page - 1) * SENT_PAGE_SIZE);
 
   const latestReply = database
     .select({
@@ -233,7 +273,15 @@ export async function listSentMessages(
       otherMessage,
       and(eq(otherMessage.workspaceId, reply.workspaceId), eq(otherMessage.id, reply.messageId)),
     )
-    .where(eq(reply.workspaceId, workspaceId))
+    .where(
+      and(
+        eq(reply.workspaceId, workspaceId),
+        inArray(
+          otherMessage.campaignRecipientId,
+          chosen.map((row) => row.recipientId),
+        ),
+      ),
+    )
     .as("latest_reply");
 
   const rows = await database
@@ -270,20 +318,8 @@ export async function listSentMessages(
       isSample: campaign.isSample,
     })
     .from(message)
-    .innerJoin(
-      campaignRecipient,
-      and(
-        eq(campaignRecipient.workspaceId, message.workspaceId),
-        eq(campaignRecipient.id, message.campaignRecipientId),
-      ),
-    )
-    .innerJoin(
-      campaign,
-      and(
-        eq(campaign.workspaceId, campaignRecipient.workspaceId),
-        eq(campaign.id, campaignRecipient.campaignId),
-      ),
-    )
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .innerJoin(campaign, campaignOfRecipient)
     .leftJoin(track, trackOfCampaign)
     .leftJoin(release, releaseOfCampaign)
     .leftJoin(
@@ -311,13 +347,16 @@ export async function listSentMessages(
       latestReply,
       and(eq(latestReply.campaignRecipientId, campaignRecipient.id), eq(latestReply.rank, 1)),
     )
-    .where(and(...conditions))
-    .orderBy(
-      desc(sql`coalesce(${message.sentAt}, ${message.updatedAt}, ${message.createdAt})`),
-      desc(message.id),
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        inArray(
+          message.id,
+          chosen.map((row) => row.id),
+        ),
+      ),
     )
-    .limit(SENT_PAGE_SIZE)
-    .offset((page - 1) * SENT_PAGE_SIZE);
+    .orderBy(desc(latestAt), desc(message.id));
 
   const [pendingRow] = await database
     .select({
@@ -351,27 +390,14 @@ async function showsSampleNumbers(
 ): Promise<boolean> {
   const kinds = await db()
     .selectDistinct({ isSample: campaign.isSample })
-    .from(message)
-    .innerJoin(
-      campaignRecipient,
-      and(
-        eq(campaignRecipient.workspaceId, message.workspaceId),
-        eq(campaignRecipient.id, message.campaignRecipientId),
-      ),
-    )
-    .innerJoin(
-      campaign,
-      and(
-        eq(campaign.workspaceId, campaignRecipient.workspaceId),
-        eq(campaign.id, campaignRecipient.campaignId),
-      ),
-    )
+    .from(campaign)
     .where(
       and(
-        eq(message.workspaceId, workspaceId),
+        eq(campaign.workspaceId, workspaceId),
         campaignId ? eq(campaign.id, campaignId) : undefined,
         trackId ? eq(campaign.trackId, trackId) : undefined,
         releaseId ? eq(campaign.releaseId, releaseId) : undefined,
+        campaignHasMessage(),
       ),
     );
   return kinds.length === 1 && kinds[0]?.isSample === true;
@@ -398,19 +424,50 @@ export async function getSentTileCounts(
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  // One row per recipient first: a follow-up shares the link, the feedback and
+  // the replies of its recipient, which then count once.
+  const isSent = sql`${message.state} = 'sent'`;
+  const messagesWhere = (condition: SQL) => sql<number>`count(*) filter (where ${condition})`;
+  const perRecipient = database
+    .select({
+      recipientId: message.campaignRecipientId,
+      sent: messagesWhere(isSent).as("sent"),
+      sentLast7Days: messagesWhere(sql`${isSent} and ${message.sentAt} >= ${sevenDaysAgo}`).as(
+        "sent_last_7_days",
+      ),
+      sentLast30Days: messagesWhere(sql`${isSent} and ${message.sentAt} >= ${thirtyDaysAgo}`).as(
+        "sent_last_30_days",
+      ),
+      needsAttention: messagesWhere(
+        sql`${message.state} = 'failed' or ${message.errorCode} = 'delivery_unknown'
+          or ${message.bouncedAt} is not null`,
+      ).as("needs_attention"),
+      bounced: messagesWhere(sql`${message.bouncedAt} is not null`).as("bounced"),
+    })
+    .from(message)
+    .innerJoin(campaignRecipient, recipientOfMessage)
+    .innerJoin(campaign, campaignOfRecipient)
+    .leftJoin(listenLink, linkOfMessage)
+    .where(and(...messageConditions(workspaceId, filters), eq(campaign.isSample, isSample)))
+    .groupBy(message.campaignRecipientId)
+    .as("per_recipient");
+  const replied = database
+    .selectDistinct({ recipientId: otherMessage.campaignRecipientId })
+    .from(reply)
+    .innerJoin(
+      otherMessage,
+      and(eq(otherMessage.workspaceId, reply.workspaceId), eq(otherMessage.id, reply.messageId)),
+    )
+    .where(eq(reply.workspaceId, workspaceId))
+    .as("replied");
+  const total = (column: SQL | SQL.Aliased) => sql<number>`coalesce(sum(${column}), 0)::int`;
   const recipientsWhere = (condition: SQL) =>
-    sql<number>`count(distinct ${campaignRecipient.id}) filter (
-      where ${message.state} = 'sent' and ${condition}
-    )::int`;
-  const sentMessagesWhere = (condition: SQL) =>
-    sql<number>`count(distinct ${message.id}) filter (
-      where ${message.state} = 'sent' and ${condition}
-    )::int`;
+    sql<number>`(count(*) filter (where ${perRecipient.sent} > 0 and ${condition}))::int`;
   const [outcomes] = await database
     .select({
-      sentMessages: sentMessagesWhere(sql`true`),
-      sentLast7Days: sentMessagesWhere(sql`${message.sentAt} >= ${sevenDaysAgo}`),
-      sentLast30Days: sentMessagesWhere(sql`${message.sentAt} >= ${thirtyDaysAgo}`),
+      sentMessages: total(perRecipient.sent),
+      sentLast7Days: total(perRecipient.sentLast7Days),
+      sentLast30Days: total(perRecipient.sentLast30Days),
       sentRecipients: recipientsWhere(sql`true`),
       opened: recipientsWhere(sql`${listenLink.firstViewedAt} is not null`),
       wentToSoundCloud: recipientsWhere(sql`${listenLink.soundcloudOpenedAt} is not null`),
@@ -419,45 +476,23 @@ export async function getSentTileCounts(
       downloaded: recipientsWhere(sql`${listenLink.downloads} > 0`),
       feedbackCount: recipientsWhere(sql`${feedback.id} is not null`),
       willPlay: recipientsWhere(sql`${feedback.willPlay} = 'yes'`),
-      repliedCount: recipientsWhere(recipientReplied()),
-      needsAttention: sql<number>`count(distinct ${message.id}) filter (
-        where ${message.state} = 'failed' or ${message.errorCode} = 'delivery_unknown'
-          or ${message.bouncedAt} is not null
-      )::int`,
-      bounced: sql<number>`count(distinct ${message.id}) filter (
-        where ${message.bouncedAt} is not null
-      )::int`,
+      repliedCount: recipientsWhere(sql`${replied.recipientId} is not null`),
+      needsAttention: total(perRecipient.needsAttention),
+      bounced: total(perRecipient.bounced),
     })
-    .from(message)
-    .innerJoin(
-      campaignRecipient,
-      and(
-        eq(campaignRecipient.workspaceId, message.workspaceId),
-        eq(campaignRecipient.id, message.campaignRecipientId),
-      ),
-    )
-    .innerJoin(
-      campaign,
-      and(
-        eq(campaign.workspaceId, campaignRecipient.workspaceId),
-        eq(campaign.id, campaignRecipient.campaignId),
-      ),
-    )
+    .from(perRecipient)
     .leftJoin(
       listenLink,
       and(
-        eq(listenLink.workspaceId, campaignRecipient.workspaceId),
-        eq(listenLink.campaignRecipientId, campaignRecipient.id),
+        eq(listenLink.workspaceId, workspaceId),
+        eq(listenLink.campaignRecipientId, perRecipient.recipientId),
       ),
     )
     .leftJoin(
       feedback,
-      and(
-        eq(feedback.workspaceId, campaignRecipient.workspaceId),
-        eq(feedback.listenLinkId, listenLink.id),
-      ),
+      and(eq(feedback.workspaceId, workspaceId), eq(feedback.listenLinkId, listenLink.id)),
     )
-    .where(and(...messageConditions(workspaceId, filters), eq(campaign.isSample, isSample)));
+    .leftJoin(replied, eq(replied.recipientId, perRecipient.recipientId));
 
   const accounts = await database
     .select({
@@ -532,23 +567,9 @@ export async function getSentFilterOptions(workspaceId: string): Promise<SentFil
   const database = db();
   const [campaigns, tracks, releases] = await Promise.all([
     database
-      .selectDistinct({ id: campaign.id, name: campaign.name })
+      .select({ id: campaign.id, name: campaign.name })
       .from(campaign)
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, campaign.workspaceId),
-          eq(campaignRecipient.campaignId, campaign.id),
-        ),
-      )
-      .innerJoin(
-        message,
-        and(
-          eq(message.workspaceId, campaignRecipient.workspaceId),
-          eq(message.campaignRecipientId, campaignRecipient.id),
-        ),
-      )
-      .where(eq(campaign.workspaceId, workspaceId))
+      .where(and(eq(campaign.workspaceId, workspaceId), campaignHasMessage()))
       .orderBy(asc(campaign.name)),
     database
       .selectDistinct({ id: track.id, title: track.title })
@@ -557,21 +578,7 @@ export async function getSentFilterOptions(workspaceId: string): Promise<SentFil
         campaign,
         and(eq(campaign.workspaceId, track.workspaceId), eq(campaign.trackId, track.id)),
       )
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, campaign.workspaceId),
-          eq(campaignRecipient.campaignId, campaign.id),
-        ),
-      )
-      .innerJoin(
-        message,
-        and(
-          eq(message.workspaceId, campaignRecipient.workspaceId),
-          eq(message.campaignRecipientId, campaignRecipient.id),
-        ),
-      )
-      .where(eq(track.workspaceId, workspaceId))
+      .where(and(eq(track.workspaceId, workspaceId), campaignHasMessage()))
       .orderBy(asc(track.title)),
     database
       .selectDistinct({ id: release.id, title: release.title })
@@ -580,21 +587,7 @@ export async function getSentFilterOptions(workspaceId: string): Promise<SentFil
         campaign,
         and(eq(campaign.workspaceId, release.workspaceId), eq(campaign.releaseId, release.id)),
       )
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, campaign.workspaceId),
-          eq(campaignRecipient.campaignId, campaign.id),
-        ),
-      )
-      .innerJoin(
-        message,
-        and(
-          eq(message.workspaceId, campaignRecipient.workspaceId),
-          eq(message.campaignRecipientId, campaignRecipient.id),
-        ),
-      )
-      .where(eq(release.workspaceId, workspaceId))
+      .where(and(eq(release.workspaceId, workspaceId), campaignHasMessage()))
       .orderBy(asc(release.title)),
   ]);
   return { campaigns, tracks, releases };
