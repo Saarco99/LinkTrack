@@ -303,12 +303,6 @@ export function CatalogEditor({
                 {t("saved")}
               </span>
             ) : null}
-            <Link
-              href="/tracks/catalog/results"
-              className="tap-room text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t("results")}
-            </Link>
           </div>
         </div>
       </form>

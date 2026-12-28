@@ -1430,6 +1430,10 @@
         "error": "Your choice could not be saved. Reload the page and try again."
       }
     },
+    "tags": {
+      "downloaded": "Downloaded",
+      "commented": "Commented"
+    },
     "outcomes": {
       "opened": "Opened the link",
       "plays": "Plays",
@@ -5471,7 +5475,6 @@
       "save": "Save catalog",
       "saving": "Saving…",
       "saved": "Saved.",
-      "results": "See who listened",
       "errors": {
         "track_unavailable": "One of these tracks can't go in the catalog any more. Reload the page and try again.",
         "invalid": "Something in the catalog isn't right. Check the words and try again."
@@ -5483,6 +5486,14 @@
       }
     },
     "results": {
+      "summary": {
+        "title": "Who listened",
+        "nobody": "LinkTrack counts who opens your catalog, what they play and what they download. Nobody has opened it yet.",
+        "opened": "{count, plural, one {# person opened it} other {# people opened it}}",
+        "listened": "{count} listened",
+        "downloads": "{count, plural, one {# download} other {# downloads}}",
+        "link": "See who listened"
+      },
       "title": "Catalog results",
       "back": "Back to the catalog",
       "empty": "Nobody has opened a catalog yet.",

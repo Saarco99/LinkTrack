@@ -28,6 +28,7 @@ const repliedMessage = alias(message, "replied_message");
 
 export interface CampaignReportMessage {
   id: string;
+  recipientId: string;
   /** The contact, or the campaign recipient once the contact is gone: one person. */
   personId: string;
   recipientName: string;
@@ -269,6 +270,7 @@ export async function getCampaignReport(
     if (!row.messageId || !row.state || !row.channel || !row.recipientId) continue;
     messages.push({
       id: row.messageId,
+      recipientId: row.recipientId,
       personId: row.contactId ?? row.recipientId,
       recipientName: row.recipientName,
       channel: row.channel,

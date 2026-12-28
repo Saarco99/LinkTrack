@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Sent shows a download or a comment at a glance.** Next to Opened, Played or Replied there are now small tags, Downloaded and Commented, and the comment itself is on the card. Press it to read all of it.
+- **The catalog says at the top who listened.** LinkTrack always counted who opens your catalog, what they play and what they download, but the way there was a small link at the bottom of the page. The numbers are now at the top, with See who listened.
 - **Tags in a message are easier to add, swap and remove.** Press a tag, or step over it with the arrow keys, and choose Remove or Change to…. The delete key takes the whole tag. The buttons that add one are now above the message, and on a phone they stay right above the keyboard while you write.
 - **Sent says what happened, not only that it was sent.** The label of a sent message now changes to Opened, Played or Replied, in Sent and on the campaign's Review page. Before, it stayed on Sent and you had to read the numbers below it. Played still means more than five seconds of listening.
 - **See the preview without scrolling on a phone.** When you change your listening page, a page version or the app theme, and when you write a message, Show preview stays in sight. It opens the preview over the page, and Hide preview takes you back to where you were. Before, the preview was far above or below what you were changing.
