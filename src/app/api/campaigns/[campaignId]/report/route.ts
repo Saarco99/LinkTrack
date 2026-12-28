@@ -107,7 +107,7 @@ export async function GET(
     message.ownAnswers
       .map(({ kind, question, answer }) => {
         const said = kind === "yes_maybe_no" ? tAnswers(answer as WillPlay) : answer;
-        return `${question} ${said.replace(/\s+/g, " ")}`;
+        return `${question} ${said}`.replace(/[\s|]+/g, " ");
       })
       // On one line, so a row of the sheet stays one row high and easy to filter.
       .join(" | "),

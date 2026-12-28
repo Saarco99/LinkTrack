@@ -138,6 +138,14 @@ describe("written answers", () => {
     });
   });
 
+  it("count once for a question that is sent twice, with the last answer", () => {
+    const twice = ["Louder", "Quieter"].map((answer) => ({ question: CHANGE.text, answer }));
+    expect(writtenAnswers([CHANGE], twice, [])).toEqual({
+      write: [own(CHANGE.text, "Quieter")],
+      clear: [],
+    });
+  });
+
   it("stop the form when the page no longer asks that, unless nothing new was written", () => {
     const gone = { question: "Where?", answer: "Berlin" };
     expect(writtenAnswers([CHANGE], [gone], [])).toBeNull();

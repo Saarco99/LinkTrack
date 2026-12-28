@@ -130,7 +130,8 @@ export function pressedAnswer(
 /**
  * The written answers of one feedback form: what to save, and the questions
  * whose answer was cleared. Null when something was written under a question
- * the page does not ask any more, unless it is saved already.
+ * the page does not ask any more, unless it is saved already. A question that
+ * is sent twice counts once, with its last answer.
  */
 export function writtenAnswers(
   questions: readonly PageQuestion[],
@@ -139,7 +140,7 @@ export function writtenAnswers(
 ): { write: OwnAnswer[]; clear: string[] } | null {
   const write: OwnAnswer[] = [];
   const clear: string[] = [];
-  for (const { question, answer } of sent) {
+  for (const [question, answer] of new Map(sent.map((own) => [own.question, own.answer]))) {
     if (questions.some((asked) => isWritten(asked) && asked.text === question)) {
       if (answer === "") clear.push(question);
       else write.push({ kind: "short_text", question, answer });

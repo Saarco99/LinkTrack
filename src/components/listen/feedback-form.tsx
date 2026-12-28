@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { FormField, SelectField, TextareaField } from "@/components/form-field";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -100,11 +100,45 @@ function Choice({
   );
 }
 
+interface Asked {
+  comment: string;
+  written: readonly WrittenQuestion[];
+}
+
+const sameAsked = (one: Asked, other: Asked) =>
+  one.comment === other.comment &&
+  one.written.length === other.written.length &&
+  one.written.every(({ text }, index) => text === other.written[index]?.text);
+
+/**
+ * What the form asks. The page can come back with other questions while
+ * somebody is typing, for example after a press under the player. The form
+ * then keeps what they are answering until they send it, so no words end up
+ * under a question they never read; the server says when it has changed.
+ */
+function useAsked(now: Asked, state: FeedbackFormState) {
+  const [kept, setKept] = useState(now);
+  const [follows, setFollows] = useState(true);
+  const [settled, setSettled] = useState(state);
+  const changed = state.status === "error" && state.formError === "questionChanged";
+  if (state !== settled) {
+    setSettled(state);
+    if (state.status === "saved" || changed) setFollows(true);
+  }
+  const same = sameAsked(now, kept);
+  if (follows && !same) {
+    setKept(now);
+    // The words they typed are under the new questions now, and still not sent.
+    if (changed) setFollows(false);
+  }
+  return { asked: same ? now : kept, keep: () => setFollows(false) };
+}
+
 export function FeedbackForm({
   action,
   initial,
   commentQuestion,
-  questions = [],
+  questions: questionsNow = [],
   disabled,
   tracks = null,
 }: {
@@ -123,19 +157,26 @@ export function FeedbackForm({
   const t = useTranslations("listen.feedback");
   const visit = useListenVisit();
   const word = usePageWord();
-  const question = commentQuestion ?? word("comment", t("comment"));
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFeedbackState);
   const form = useFirstError(state);
+  const { asked: shown, keep } = useAsked(
+    { comment: commentQuestion ?? word("comment", t("comment")), written: questionsNow },
+    state,
+  );
+  const { comment: question, written: questions } = shown;
 
   const values = state.status === "idle" ? (initial ?? {}) : state.values;
   const typed = state.status === "idle" ? [] : state.written;
+  const [savedBefore] = useState(questionsNow);
   // Typed under a question that is gone: shown, so nobody's words are lost.
   const homeless =
     state.status === "error"
       ? typed.filter(
           ({ question: asked, answer }) =>
-            answer.trim() !== "" && !questions.some(({ text }) => text === asked),
+            answer.trim() !== "" &&
+            !questions.some(({ text }) => text === asked) &&
+            !savedBefore.some((own) => own.text === asked && own.answer === answer.trim()),
         )
       : [];
   const fieldErrors = state.status === "error" ? state.fieldErrors : {};
@@ -158,7 +199,7 @@ export function FeedbackForm({
     questions.some(({ answer }) => answer !== null);
 
   return (
-    <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
+    <form ref={form} action={formAction} onInput={keep} className="flex flex-col gap-6" noValidate>
       <input type="hidden" name="sid" value={visit} />
       <input type="hidden" name="question" value={question} />
       <fieldset disabled={disabled || pending} className="flex flex-col gap-6">
