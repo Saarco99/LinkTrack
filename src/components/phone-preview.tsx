@@ -57,7 +57,10 @@ export function ShowPreview({
       size={sticky ? "lg" : "sm"}
       aria-haspopup="dialog"
       aria-controls={id}
-      onClick={() => {
+      onClick={(event) => {
+        // Safari does not focus a button that is tapped, and closing gives the
+        // focus back to what had it.
+        event.currentTarget.focus({ preventScroll: true });
         dialog.current?.showModal();
         // The browser would pick the first thing in the preview.
         dialog.current?.querySelector<HTMLElement>("[data-hide-preview]")?.focus();
@@ -100,7 +103,8 @@ export function PreviewPane({
       ref={dialog}
       id={id}
       aria-label={label}
-      className="m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-background text-foreground open:flex"
+      data-phone-preview
+      className="m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden overscroll-contain bg-background text-foreground open:flex"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5">
         {children}

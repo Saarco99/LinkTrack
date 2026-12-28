@@ -75,6 +75,7 @@ export function ComposeForm({
   const tStarts = useTranslations("campaigns.message.starts");
   const errorText = useErrorText();
   const phonePreview = usePhonePreview();
+  const [previewed, setPreviewed] = useState(0);
   const text = useTemplateText();
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
   const [state, formAction, pending] = useActionState(action, idleTemplateState);
@@ -311,6 +312,8 @@ export function ComposeForm({
               data={preview}
               settings={previewSettings}
               recipientsHref={recipientsHref}
+              position={previewed}
+              onPosition={setPreviewed}
             />
           </PreviewPane>
           <CheckLine

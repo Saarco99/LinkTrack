@@ -292,11 +292,21 @@ test("the message screen fits a phone", async ({ page }) => {
   await page.getByRole("button", { name: "Hide preview" }).click();
   await expect(preview).toBeHidden();
   expect(await top()).toBe(before);
-  await showPreview(page);
+  await expect(page.getByRole("button", { name: "Show preview" })).toBeFocused();
+  // A tap does the same, and a drag over the open preview leaves the page where it is.
+  await page.getByRole("button", { name: "Show preview" }).click();
   await expect(preview).toContainText("What Maya gets");
+  for (const y of [300, 820]) {
+    await page.mouse.move(100, y);
+    await page.mouse.wheel(0, 400);
+    await page.mouse.wheel(0, -900);
+  }
+  await page.waitForTimeout(200);
+  expect(await top()).toBe(before);
   // A phone turned to a wide screen shows it beside the text.
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.getByRole("button", { name: "Hide preview" })).toHaveCount(0);
   await expect(preview).toBeVisible();
+  await expect(preview).toContainText("What Maya gets");
   await expect(body).toBeVisible();
 });
