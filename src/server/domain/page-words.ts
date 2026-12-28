@@ -39,13 +39,29 @@ export const pageWordLimits: Record<PageWordKey, number> = {
 // Plain words on one line: no markup, no line breaks, no control characters.
 const PLAIN = /^[^<>\p{Cc}]*$/u;
 
-const wordSchema = (max: number) =>
+/**
+ * Takes out what can come along with pasted text without being seen: marks
+ * that turn the direction of the text around them, and line separators. An
+ * artist cannot remove what they cannot see, so it is no error. Joiners stay:
+ * emoji and several scripts are written with them.
+ */
+const withoutHidden = (text: string): string =>
+  text.replace(/[\u202a-\u202e\u2066-\u2069]/gu, "").replace(/[\u2028\u2029]/gu, " ");
+
+// Text with something to see: an empty-looking button or name helps nobody.
+const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/u;
+
+/** One text of the artist that is shown on a page of LinkTrack. */
+export const plainWord = (max: number) =>
   z
     .string()
+    .overwrite(withoutHidden)
     .trim()
     .max(max, { message: "tooLong" })
     .regex(PLAIN, { message: "invalidCharacters" })
-    .optional();
+    .refine((text) => text === "" || VISIBLE.test(text), { message: "invalidCharacters" });
+
+const wordSchema = (max: number) => plainWord(max).optional();
 
 const shape = Object.fromEntries(
   PAGE_WORD_KEYS.map((key) => [key, wordSchema(pageWordLimits[key])]),
@@ -59,6 +75,25 @@ export const pageWordsSchema = z
       Object.entries(words).filter(([, text]) => text !== undefined && text !== ""),
     ),
   );
+
+/**
+ * The words that pass the rules, one by one: for the preview while somebody
+ * is typing, and for stored words, where one that no longer passes must not
+ * take the others with it.
+ */
+export function passingWords<Key extends string>(
+  schema: z.ZodType<Partial<Record<Key, string>>>,
+  keys: readonly Key[],
+  raw: unknown,
+): Partial<Record<Key, string>> {
+  if (typeof raw !== "object" || raw === null) return {};
+  const words: Partial<Record<Key, string>> = {};
+  for (const key of keys) {
+    const parsed = schema.safeParse({ [key]: (raw as Record<string, unknown>)[key] });
+    if (parsed.success) Object.assign(words, parsed.data);
+  }
+  return words;
+}
 
 /** The editor sends the words as one JSON field; left out, the saved words stay as they are. */
 export const pageWordsInputSchema = z

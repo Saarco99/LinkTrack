@@ -19,7 +19,7 @@ import { WillPlay } from "@/components/listen/will-play";
 import { cn } from "@/lib/utils";
 import type { LookColors, ShownLogo } from "@/server/domain/listening-look";
 import type { BackdropKind, HeadingFont } from "@/server/domain/listening-style";
-import type { PageWords } from "@/server/domain/page-words";
+import type { ShownPageWords } from "@/server/domain/page-versions";
 
 /** A made-up track: a quiet start, a build, a break and a drop. */
 const PEAKS = Array.from({ length: 400 }, (_, index) => {
@@ -37,7 +37,7 @@ export interface PreviewExtras {
   /** The picture for a "picture" background: a new one or the one saved. */
   pictureSrc: string | null;
   /** The artist's words that pass the rules; the rest keep the page's own. */
-  words: PageWords;
+  words: ShownPageWords;
 }
 
 /**
@@ -102,7 +102,11 @@ export function LookPreview({
                   }}
                   artwork={null}
                 />
-                <ListenGreeting firstName={tPreview("recipient")} isRelease={false} />
+                <ListenGreeting
+                  firstName={tPreview("recipient")}
+                  isRelease={false}
+                  opening={extras.words.opening}
+                />
                 <ListenSection id="preview-player" title={t("player.heading")}>
                   <PreviewPlayer look={look} />
                   <WillPlay action={keep} initial="maybe" disabled={false} />

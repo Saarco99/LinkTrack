@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FEEDBACK, feedbackInputSchema } from "./feedback";
+import {
+  answeredQuestion,
+  askedQuestion,
+  EMPTY_FEEDBACK,
+  feedbackInputSchema,
+  questionToShow,
+} from "./feedback";
 
 function issues(input: Record<string, string>) {
   const result = feedbackInputSchema.safeParse(input);
@@ -66,5 +72,46 @@ describe("feedbackInputSchema", () => {
       publicCredit: false,
       creditName: undefined,
     });
+  });
+});
+
+describe("the question above the comment box", () => {
+  const signed = { comment: "Yes", commentQuestion: "Sign it?" };
+  const old = { comment: "Yes", commentQuestion: null };
+  const none = { comment: null, commentQuestion: null };
+
+  it("is the page's own, and the old one while a comment that answered it is there", () => {
+    for (const saved of [null, none, old])
+      expect(askedQuestion(saved, "Remix it?")).toBe("Remix it?");
+    expect(askedQuestion(signed, "Remix it?")).toBe("Sign it?");
+  });
+
+  it("is saved with the comment when the page still asks it", () => {
+    const now = { current: "Remix it?", shown: "Remix it?" };
+    expect(answeredQuestion("Sure", null, now)).toBe("Remix it?");
+    expect(answeredQuestion("Sure", none, now)).toBe("Remix it?");
+    expect(answeredQuestion(null, signed, now)).toBeNull();
+    // A saved comment is changed under the question it answered.
+    expect(answeredQuestion("Yes!", signed, { ...now, shown: "Sign it?" })).toBe("Sign it?");
+  });
+
+  it("is refused when the page asks something else by now", () => {
+    expect(answeredQuestion("Yes", null, { current: "Remix it?", shown: "Sign it?" })).toBe(false);
+    expect(answeredQuestion("Yes", signed, { current: "Remix it?", shown: "Remix it?" })).toBe(
+      false,
+    );
+  });
+
+  it("stays unknown for older feedback sent again as it was, and without the shown one", () => {
+    const now = { current: "Remix it?", shown: "Remix it?" };
+    expect(answeredQuestion("Yes", old, now)).toBeNull();
+    expect(answeredQuestion("Yes, please", old, now)).toBe("Remix it?");
+    expect(answeredQuestion("Yes", null, { current: "Remix it?", shown: null })).toBeNull();
+  });
+
+  it("is shown only when it says more than usual", () => {
+    expect(questionToShow("Sign it?", "Comment")).toBe("Sign it?");
+    expect(questionToShow("Comment", "Comment")).toBeNull();
+    expect(questionToShow(null, "Comment")).toBeNull();
   });
 });

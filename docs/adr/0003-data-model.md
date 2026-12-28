@@ -236,3 +236,13 @@ The maintainer decided that `listen_event` and `listen_session` rows stay until 
 - **What still deletes them:** erasing a contact, deleting a track of a release, and deleting the workspace.
 - **What stays in the schema:** `workspace.raw_event_retention_days` is not read anywhere. Dropping it needs a migration for no gain, and it would be needed again if this is ever reversed. The totals on `listen_link` still never depend on single events.
 - **Privacy:** a visit holds no raw IP address, only a hash under a key that changes daily, and a coarse device class (ADR-0002).
+
+## Addition of 2026-12-27: page versions (migration `0064_page_versions`)
+
+Issue #169: DJs, labels, producers and press can get a listening page with other words. The behaviour is in `docs/PROJECT_CONTEXT.md` §4.
+
+- **`page_version`** has `workspace_id`, `name`, `roles` (`contact_role[]`), `words` (`jsonb`), `position` and the timestamps, with `unique (workspace_id, id)` so later tables can reference it within one workspace. It goes with the workspace.
+- **`listening_words` stays the normal page.** No row moves, so nothing changes for pages without versions, and the normal page can never be deleted or run out of roles.
+- **A role is on one version at most.** Postgres has no unique constraint across the items of arrays in different rows. A table with one row per role would give one, but it makes every read and save touch two tables for at most five versions. Every write goes through `storePageVersion`, which locks the workspace row first and then checks the roles and the limit. `position` is only the order in the settings.
+- **The version is not stored with a link or an answer.** The contact's role picks it when the page opens. A choice for one person in a campaign (step 3) can be a nullable `campaign_recipient.page_version_id` that wins over the role.
+- **`will_play` and `rating` keep one meaning,** because versions cannot rename their questions or the heading above the stars. A comment can answer another question on every version, so `feedback.comment_question` (nullable text, migration `0065_comment_question`, #208) keeps the text it was given under. It is a copy and not a reference: changing the words later does not change what someone answered. Questions of a version and their answers (step 2) get tables of their own and never write to these columns.

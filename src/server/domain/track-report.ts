@@ -91,6 +91,8 @@ export interface SupportCredit {
   contactId: string;
   creditName: string;
   comment: string | null;
+  /** The question the comment answered; null when it is not known. */
+  commentQuestion: string | null;
   rating: number | null;
   willPlay: WillPlay | null;
   updatedAt: Date;
@@ -119,6 +121,8 @@ export interface PublicSupportEntry {
 export interface PublicSupporter {
   name: string;
   quote: string | null;
+  /** The question the quote answered: "Yes" alone could be read as anything. */
+  question: string | null;
   rating: number | null;
   willPlay: WillPlay | null;
 }
@@ -170,6 +174,7 @@ export function publicSupporters(credits: readonly SupportCredit[]): PublicSuppo
     return {
       name: credit.creditName,
       quote: quote === "" ? null : quote,
+      question: quote === "" ? null : credit.commentQuestion,
       rating: credit.rating,
       willPlay: credit.willPlay,
     };

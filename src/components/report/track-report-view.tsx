@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { ArtistLogo } from "@/components/listen/artist-logo";
+import { questionToShow } from "@/server/domain/listening/feedback";
 import type { ShownLogo } from "@/server/domain/listening-look";
 import type { TrackReport } from "@/server/services/track-report";
 import { PrintButton } from "./print-button";
@@ -24,12 +25,17 @@ export async function TrackReportView({
   asOf: Date;
   logo: ShownLogo | null;
 }) {
-  const [t, tKinds, format] = await Promise.all([
+  const [t, tKinds, tForm, format] = await Promise.all([
     getTranslations("report"),
     getTranslations("tracks.support.kinds"),
+    getTranslations("listen.feedback"),
     getFormatter(),
   ]);
   const { header, summary, supportLog, supporters } = report;
+  const quoted = supporters.map((supporter) => ({
+    ...supporter,
+    question: questionToShow(supporter.question, tForm("comment")),
+  }));
   const day = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeZone: "UTC" });
   const stats = [
     { key: "sent", value: t("people", { count: summary.sent }) },
@@ -140,11 +146,12 @@ export async function TrackReportView({
           <p className="text-sm text-muted-foreground">{t("supportersEmpty")}</p>
         ) : (
           <ul className="flex flex-col gap-3">
-            {supporters.map((supporter, index) => (
+            {quoted.map(({ question, ...supporter }, index) => (
               <li
                 key={index}
                 className="pixel-box flex flex-col gap-2 border p-4 break-inside-avoid"
               >
+                {question ? <p className="text-sm font-medium wrap-anywhere">{question}</p> : null}
                 {supporter.quote ? (
                   <blockquote className="whitespace-pre-line text-balance">
                     “{supporter.quote}”

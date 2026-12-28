@@ -92,12 +92,15 @@ function Choice({
 export function FeedbackForm({
   action,
   initial,
+  commentQuestion,
   disabled,
   tracks = null,
 }: {
   action: (state: FeedbackFormState, formData: FormData) => Promise<FeedbackFormState>;
   /** The feedback already saved for this link, as form values. */
   initial: FormValues | null;
+  /** What the comment box asks. Left out in the artist's preview: the words being typed. */
+  commentQuestion?: string;
   /** The artist is previewing the page. */
   disabled: boolean;
   /** A release's tracks, to pick a favourite from; null for a single track. */
@@ -106,6 +109,7 @@ export function FeedbackForm({
   const t = useTranslations("listen.feedback");
   const visit = useListenVisit();
   const word = usePageWord();
+  const question = commentQuestion ?? word("comment", t("comment"));
   const errorText = useErrorText();
   const [state, formAction, pending] = useActionState(action, idleFeedbackState);
   const form = useFirstError(state);
@@ -129,6 +133,7 @@ export function FeedbackForm({
   return (
     <form ref={form} action={formAction} className="flex flex-col gap-6" noValidate>
       <input type="hidden" name="sid" value={visit} />
+      <input type="hidden" name="question" value={question} />
       <fieldset disabled={disabled || pending} className="flex flex-col gap-6">
         <ChoiceGroup
           legend={word("rating", t("rating"))}
@@ -173,7 +178,7 @@ export function FeedbackForm({
         )}
         <TextareaField
           id="comment"
-          label={word("comment", t("comment"))}
+          label={question}
           hint={t("commentHint")}
           error={fieldError("comment")}
           defaultValue={values.comment ?? ""}
