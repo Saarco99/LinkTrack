@@ -303,7 +303,7 @@ describe("a campaign on a release", () => {
     ]);
     expect(
       await draftCampaignFromPreset(workspaceId, preset.id, { releaseId: foreignRelease }, userId),
-    ).toEqual({ ok: false, error: "not_found" });
+    ).toEqual({ ok: false, error: "trackId" });
   });
 
   it("keeps a track preset's words on a release, for the message step to show what to change", async () => {
