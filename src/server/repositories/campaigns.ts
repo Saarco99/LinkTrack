@@ -679,13 +679,17 @@ export async function sharedMessage(
   const template = templateOf(saved);
   return (channel: RecipientChannel, person: { name: string; alias: string | null }) => {
     const rendered = render(templateFor(channel, template), person, context);
-    return rendered?.ok
-      ? { subject: rendered.subject, body: rendered.body }
-      : { subject: null, body: null };
+    return { ...textOf(rendered), ownText: false };
   };
 }
 
-/** Whether a draft holds other words than the shared message gave it. */
+const textOf = (rendered: StorageRenderResult | null) =>
+  rendered?.ok ? { subject: rendered.subject, body: rendered.body } : { subject: null, body: null };
+
+/**
+ * Whether the artist wrote this text for one person. A draft from before that
+ * was remembered is compared with what the shared message says today.
+ */
 function hasOwnText(
   draft: {
     channel: RecipientChannel;
@@ -693,11 +697,13 @@ function hasOwnText(
     alias: string | null;
     subject: string | null;
     body: string | null;
+    ownText: boolean | null;
   },
   template: CampaignTemplate | null,
   context: RenderContext,
 ): boolean {
   if (draft.body === null) return false;
+  if (draft.ownText !== null) return draft.ownText;
   const shared = render(templateFor(draft.channel, template), draft, context);
   return !(shared?.ok === true && shared.subject === draft.subject && shared.body === draft.body);
 }
@@ -1379,7 +1385,52 @@ function stillHasContact(executor: Executor): SQL {
   );
 }
 
-/** Writes each draft's own text, in groups; returns the ids of those that still have their contact. */
+/** A campaign's first messages that are still drafts, with who they are for. Locked. */
+async function lockDrafts(tx: Executor, workspaceId: string, campaignId: string) {
+  return (
+    tx
+      .select({
+        messageId: message.id,
+        channel: campaignRecipient.channel,
+        subject: message.subject,
+        body: message.body,
+        ownText: message.ownText,
+        name: contact.name,
+        alias: contact.alias,
+      })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(campaignRecipient.campaignId, campaignId),
+          eq(message.kind, "initial"),
+          eq(message.state, "draft"),
+        ),
+      )
+      // The same order as an erasure, which can wait for these too.
+      .orderBy(asc(message.id))
+      .for("update", { of: message })
+  );
+}
+
+/**
+ * Writes what the shared message says to each of these people, in groups;
+ * returns the ids of those that still have their contact.
+ */
 async function writeTexts(
   tx: Executor,
   workspaceId: string,
@@ -1392,14 +1443,19 @@ async function writeTexts(
     const bodies = sql.param(group.map((text) => text.body));
     const rows = await tx
       .update(message)
-      .set({ subject: sql`own.subject`, body: sql`own.body`, updatedAt: new Date() })
+      .set({
+        subject: sql`shared.subject`,
+        body: sql`shared.body`,
+        ownText: false,
+        updatedAt: new Date(),
+      })
       .from(
-        sql`unnest(${ids}::uuid[], ${subjects}::text[], ${bodies}::text[]) as own(message_id, subject, body)`,
+        sql`unnest(${ids}::uuid[], ${subjects}::text[], ${bodies}::text[]) as shared(message_id, subject, body)`,
       )
       .where(
         and(
           eq(message.workspaceId, workspaceId),
-          eq(message.id, sql`own.message_id`),
+          eq(message.id, sql`shared.message_id`),
           stillHasContact(tx),
         ),
       )
@@ -1467,41 +1523,7 @@ export async function saveCampaignTemplate(
       .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
 
     const previous = templateOf(campaignRow);
-    const drafts = await tx
-      .select({
-        messageId: message.id,
-        channel: campaignRecipient.channel,
-        subject: message.subject,
-        body: message.body,
-        name: contact.name,
-        alias: contact.alias,
-      })
-      .from(message)
-      .innerJoin(
-        campaignRecipient,
-        and(
-          eq(campaignRecipient.workspaceId, message.workspaceId),
-          eq(campaignRecipient.id, message.campaignRecipientId),
-        ),
-      )
-      .innerJoin(
-        contact,
-        and(
-          eq(contact.workspaceId, campaignRecipient.workspaceId),
-          eq(contact.id, campaignRecipient.contactId),
-        ),
-      )
-      .where(
-        and(
-          eq(message.workspaceId, workspaceId),
-          eq(campaignRecipient.campaignId, campaignId),
-          eq(message.kind, "initial"),
-          eq(message.state, "draft"),
-        ),
-      )
-      // The same order as an erasure, which can wait for these too.
-      .orderBy(asc(message.id))
-      .for("update", { of: message });
+    const drafts = await lockDrafts(tx, workspaceId, campaignId);
 
     let personal = 0;
     const texts: { messageId: string; subject: string | null; body: string | null }[] = [];
@@ -1511,11 +1533,7 @@ export async function saveCampaignTemplate(
         continue;
       }
       const after = render(templateFor(draft.channel, template), draft, context);
-      texts.push(
-        after?.ok
-          ? { messageId, subject: after.subject, body: after.body }
-          : { messageId, subject: null, body: null },
-      );
+      texts.push({ messageId, ...textOf(after) });
     }
     const saved = await writeTexts(tx, workspaceId, texts);
     const rendered = saved.size;
@@ -1527,6 +1545,88 @@ export async function saveCampaignTemplate(
     const missing = !sample.ok && sample.error === "missing_values" ? sample.fields : [];
     return { ok: true, rendered, personal, unrendered, missing };
   });
+}
+
+/** A saved change that messages can name, and so which drafts to look at. */
+export type ChangedWords =
+  | { trackId: string }
+  | { releaseId: string }
+  | { contactId: string }
+  | { messageId: string }
+  | "profile";
+
+/**
+ * Writes the drafts that follow their campaign's shared message again, after a
+ * title or a name in it changed. Call it when the change is saved: this takes
+ * its own locks, in the order of `saveCampaignTemplate`. Texts the artist
+ * wrote for one person stay, and so does everything already approved.
+ */
+export async function rewriteSharedDrafts(
+  workspaceId: string,
+  changed: ChangedWords,
+): Promise<void> {
+  const about =
+    changed === "profile"
+      ? undefined
+      : "trackId" in changed
+        ? eq(campaign.trackId, changed.trackId)
+        : "releaseId" in changed
+          ? eq(campaign.releaseId, changed.releaseId)
+          : "contactId" in changed
+            ? eq(campaignRecipient.contactId, changed.contactId)
+            : eq(message.id, changed.messageId);
+  const campaigns = await db()
+    .selectDistinct({ id: campaign.id })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.kind, "initial"),
+        eq(message.state, "draft"),
+        // One without a text got none because a value was missing.
+        or(eq(message.ownText, false), isNull(message.body)),
+        about,
+      ),
+    );
+  for (const { id } of campaigns) {
+    await db().transaction(async (tx) => {
+      const [row] = await tx
+        .select({
+          trackId: campaign.trackId,
+          releaseId: campaign.releaseId,
+          subjectTemplate: campaign.subjectTemplate,
+          bodyTemplate: campaign.bodyTemplate,
+        })
+        .from(campaign)
+        .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, id)))
+        .for("update");
+      if (!row) return;
+      const template = templateOf(row);
+      const drafts = await lockDrafts(tx, workspaceId, id);
+      const context = await renderContext(tx, workspaceId, subjectOf(row));
+      const texts = drafts.flatMap(({ messageId, ...draft }) => {
+        if (draft.body !== null && draft.ownText !== false) return [];
+        const today = textOf(render(templateFor(draft.channel, template), draft, context));
+        const same = today.subject === draft.subject && today.body === draft.body;
+        return same ? [] : [{ messageId, ...today }];
+      });
+      await writeTexts(tx, workspaceId, texts);
+    });
+  }
 }
 
 /** One person in the composer's preview: only what writing their message needs. */
@@ -1589,6 +1689,7 @@ export async function getPreviewRows(
       state: message.state,
       subject: message.subject,
       body: message.body,
+      ownText: message.ownText,
       addressBounced: addressBounced(),
     })
     .from(message)
@@ -1704,9 +1805,16 @@ export async function saveMessageText(
       ...context,
     });
     if (!result.ok) return { ok: false, error: "render", problem: result };
+    const shared = textOf(render(templateFor(draft.channel, templateOf(draft)), draft, context));
     const saved = await tx
       .update(message)
-      .set({ subject: result.subject, body: result.body, updatedAt: new Date() })
+      .set({
+        subject: result.subject,
+        body: result.body,
+        // Saved with the words of the shared message, it goes on following it.
+        ownText: result.subject !== shared.subject || result.body !== shared.body,
+        updatedAt: new Date(),
+      })
       .where(
         and(eq(message.workspaceId, workspaceId), eq(message.id, messageId), stillHasContact(tx)),
       )
@@ -1725,8 +1833,8 @@ export async function resetMessageText(workspaceId: string, messageId: string): 
     const saved = await tx
       .update(message)
       .set({
-        subject: rendered?.ok ? rendered.subject : null,
-        body: rendered?.ok ? rendered.body : null,
+        ...textOf(rendered),
+        ownText: false,
         updatedAt: new Date(),
       })
       .where(

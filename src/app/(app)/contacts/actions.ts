@@ -16,6 +16,7 @@ import {
   soundCloudAvatarUrl,
   type SoundCloudProfile,
 } from "@/server/domain/contacts/soundcloud-profile";
+import { rewriteSharedDrafts } from "@/server/repositories/campaigns";
 import { dismissDuplicatePair } from "@/server/repositories/contact-duplicates";
 import {
   createContact,
@@ -114,6 +115,7 @@ export async function updateContactAction(
     user.id,
   );
   if (!saved.ok) return saveFailed(values, saved);
+  await rewriteSharedDrafts(membership.workspaceId, { contactId });
   refresh();
   return { status: "saved", heldEmails: saved.heldEmails ?? 0 };
 }
@@ -218,6 +220,7 @@ export async function mergeContactsAction(
   }
   const result = await mergeContacts(membership.workspaceId, keepId, otherId, user.id);
   if (!result.ok) return { status: "error", values: {}, fieldErrors: {}, formError: "not_found" };
+  await rewriteSharedDrafts(membership.workspaceId, { contactId: keepId });
   redirect(`/contacts/${keepId}?merged=1`);
 }
 

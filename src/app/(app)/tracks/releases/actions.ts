@@ -6,6 +6,7 @@ import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import { releaseInputSchema } from "@/server/domain/releases";
+import { rewriteSharedDrafts } from "@/server/repositories/campaigns";
 import {
   createRelease,
   setReleaseArchived,
@@ -82,6 +83,7 @@ export async function updateReleaseAction(
     return { status: "confirm", values, people, silent, trackIds: parsed.data.trackIds };
   }
   if (!updated.ok) return failed(values, updated.error);
+  await rewriteSharedDrafts(membership.workspaceId, { releaseId });
   refresh();
   return { status: "saved" };
 }

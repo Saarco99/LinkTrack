@@ -9,6 +9,7 @@ import { waveformSchema } from "@/server/domain/waveform";
 import type { ImportedTrackDetails } from "@/server/domain/soundcloud-import";
 import { parseAssetLink } from "@/server/domain/track-assets";
 import { draftCampaignsForNewTrack } from "@/server/repositories/campaign-presets";
+import { rewriteSharedDrafts } from "@/server/repositories/campaigns";
 import { TRACK_FIELDS, trackInputSchema } from "@/server/domain/tracks";
 import { deleteTrackAsset, makePrimaryTrackAsset } from "@/server/repositories/track-assets";
 import type { RemoveAudioResult } from "@/server/repositories/audio-removal";
@@ -59,6 +60,7 @@ export async function updateTrackAction(
   const parsed = trackInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   if (!(await updateTrack(membership.workspaceId, trackId, parsed.data))) return notFound;
+  await rewriteSharedDrafts(membership.workspaceId, { trackId });
   refresh();
   return { status: "saved" };
 }
@@ -87,6 +89,8 @@ export async function addTrackAssetAction(
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   const result = await addTrackAssetFromLink(membership.workspaceId, trackId, parsed.data);
   if (!result.ok) return { status: "error", values, fieldErrors: { url: result.error } };
+  // A message can name the track's SoundCloud page, and had no text without one.
+  await rewriteSharedDrafts(membership.workspaceId, { trackId });
   refresh();
   return { status: "saved" };
 }

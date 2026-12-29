@@ -64,6 +64,7 @@ interface SourceRecipient extends RerunSourceRecipient {
   alias: string | null;
   subject: string | null;
   body: string | null;
+  ownText: boolean | null;
   allowDownload: boolean | null;
   playLimit: number | null;
 }
@@ -105,6 +106,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       state: message.state,
       subject: message.subject,
       body: message.body,
+      ownText: message.ownText,
       name: contact.name,
       alias: contact.alias,
       contactArchivedAt: contact.archivedAt,
@@ -172,6 +174,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       alias: row.alias,
       subject: row.subject,
       body: row.body,
+      ownText: row.ownText,
       allowDownload: row.linkAllowDownload,
       playLimit: row.linkPlayLimit,
       contact:
@@ -210,10 +213,10 @@ export async function previewCampaignRerun(
 /**
  * Makes a new draft campaign from another one: the same mail account,
  * message and link settings, on the chosen track or release. With the same people, each
- * one is copied on the same channel; a message keeps the text the original
- * had (a personal text stays personal) and is a draft again. On something
- * else every message gets the shared message instead, because a personal
- * text was written about the old track. `formatName` words the copy's name
+ * one is copied on the same channel and is a draft again: a text the artist
+ * wrote for one person stays, and the others get the shared message as it is
+ * now. On something else every message gets the shared message, because a
+ * personal text was written about the old track. `formatName` words the copy's name
  * in the artist's language.
  */
 export async function runCampaignAgain(
@@ -264,7 +267,8 @@ export async function runCampaignAgain(
       const original = byId.get(carried.recipientId);
       if (!original || original.name === null) return [];
       // Stored bodies hold the {{listen_link}} placeholder, never a token.
-      const keepText = keepsSubject && original.body !== null;
+      // One that followed the shared message does so again, with today's title.
+      const keepText = keepsSubject && original.body !== null && original.ownText !== false;
       return [
         {
           contactId: carried.contactId,
@@ -274,7 +278,7 @@ export async function runCampaignAgain(
           channelAccountId:
             deliveryModeOf(carried.channel) === "automatic" ? source.channelAccountId : null,
           ...(keepText
-            ? { subject: original.subject, body: original.body }
+            ? { subject: original.subject, body: original.body, ownText: original.ownText }
             : textFor(carried.channel, { name: original.name, alias: original.alias })),
           // A new link with the original's access settings; its token is issued
           // only on delivery, and its counters start at zero.
