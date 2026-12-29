@@ -2,8 +2,9 @@ import { rm } from "node:fs/promises";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import { createChannelAccount } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
-import { poolChart, poolEntry, poolListen, user } from "@/server/db/schema";
+import { channelAccount, poolChart, poolEntry, poolListen, user } from "@/server/db/schema";
 import type { Genre } from "@/server/domain/genres";
 import { saveListenerProfile } from "./listeners";
 import * as listeners from "./listeners";
@@ -124,6 +125,10 @@ describe("who counts", () => {
     await db().update(user).set({ suspendedAt: new Date() }).where(eq(user.id, suspended));
     await blockFromPool({ userId: blocked, adminUserId: track.userId, reason: "Adverts." });
     expect(await pointsOf(track)).toBe(6);
+    // Another account of the blocked mailbox does not count either.
+    await db().update(user).set({ email: "lena@example.com" }).where(eq(user.id, blocked));
+    await db().update(user).set({ email: "lena+2@example.com" }).where(eq(user.id, others[0]!));
+    expect(await pointsOf(track)).toBe(5);
   });
 
   it("counts several accounts of one mailbox as one listener", async () => {
@@ -163,6 +168,24 @@ describe("who counts", () => {
     await db().update(user).set({ email: "novalights+2@gmail.com" }).where(eq(user.id, second));
     await age([track.userId]);
     for (const userId of [track.userId, second, ...others]) await heard(track, userId);
+    expect(await pointsOf(track)).toBe(5);
+  });
+});
+
+describe("the artist's own voters", () => {
+  it("do not count on a domain of their own, or with the address they send from", async () => {
+    const track = await inThePool(["techno"], "Night Drive", "nova@novamusic.example");
+    const people = await grownUp(9);
+    for (const [at, userId] of people.slice(0, 4).entries()) {
+      const email = at === 0 ? "promo@novamusic.example" : `nova+${at}@novamusic.example`;
+      await db().update(user).set({ email }).where(eq(user.id, userId));
+    }
+    const accountId = await createChannelAccount(track.workspaceId, "sealed");
+    await db()
+      .update(channelAccount)
+      .set({ fromEmail: "Promo@novamusic.example", lastVerifiedAt: new Date() })
+      .where(eq(channelAccount.id, accountId));
+    for (const userId of people) await heard(track, userId);
     expect(await pointsOf(track)).toBe(5);
   });
 });
@@ -213,9 +236,9 @@ describe("the list", () => {
     for (const userId of await grownUp(5)) await heard(track, userId);
     expect(await Promise.all([workOutPoolChart(), workOutPoolChart()])).toEqual([1, 1]);
     expect(await top()).toEqual(["Night Drive"]);
-    await db().delete(poolChart);
     off = true;
-    expect(await workOutPoolChart()).toBe(0);
+    expect(await poolPlaces(track.workspaceId, track.trackId)).toEqual([]);
+    expect(await workOutPoolChart()).toBeNull();
     off = false;
     expect(await db().select().from(poolChart)).toEqual([]);
   });

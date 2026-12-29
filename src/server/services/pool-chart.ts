@@ -2,6 +2,7 @@ import "server-only";
 import { aliasedTable, and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
+  channelAccount,
   poolBlock,
   poolChart,
   poolEntry,
@@ -21,7 +22,7 @@ import {
   type CountedListener,
 } from "@/server/domain/pool-chart";
 import { HEARD_MOST_PERCENT } from "@/server/domain/pool-reactions";
-import { mailboxOf } from "@/server/repositories/same-mailbox";
+import { voterMailboxOf } from "@/server/repositories/same-mailbox";
 import { poolIsOff } from "./listeners";
 import { canBeHeard, inChartOrder, stayGoesOn } from "./pool";
 
@@ -31,12 +32,14 @@ const since = sql`(date_trunc('day', now() at time zone 'UTC') - make_interval(d
 /**
  * Who counts for which track. Several accounts of one mailbox are one
  * listener. Left out: everybody in the track's own workspace and every account
- * with a mailbox of theirs, addresses that are not confirmed, accounts younger
- * than a day, and suspended or blocked ones. Never reads the totals of
- * listeners who left (`gone_*`): somebody who joins again would count twice.
+ * with a mailbox they sign in with or send from, addresses that are not
+ * confirmed, accounts younger than a day, suspended ones, and every account of
+ * a mailbox that is blocked. Never reads the totals of listeners who left
+ * (`gone_*`): somebody who joins again would count twice.
  */
 async function countedListeners(): Promise<CountedListener[]> {
   const member = aliasedTable(user, "member");
+  const mailbox = voterMailboxOf(user.email);
   const heard = db()
     .$with("heard")
     .as(
@@ -50,7 +53,16 @@ async function countedListeners(): Promise<CountedListener[]> {
             ),
         })
         .from(poolListen)
-        .where(gte(poolListen.day, sql`${since}::date`))
+        .where(
+          and(
+            gte(poolListen.day, sql`${since}::date`),
+            // Rows of earlier stays are kept, and there will be many of them.
+            inArray(
+              poolListen.entryId,
+              db().select({ id: poolEntry.id }).from(poolEntry).where(stayGoesOn),
+            ),
+          ),
+        )
         .groupBy(poolListen.entryId, poolListen.userId)
         // The page reports a play; the bytes are what the server saw itself.
         .having(sql`bool_or(${poolListen.played}) and sum(${poolListen.bytesServed}) > 0`),
@@ -72,24 +84,35 @@ async function countedListeners(): Promise<CountedListener[]> {
     )
     .where(
       and(
-        stayGoesOn,
         eq(user.emailVerified, true),
         isNull(user.suspendedAt),
         lt(user.createdAt, sql`now() - interval '1 day'`),
-        sql`not exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id})`,
+        sql`not exists (
+          select 1 from ${poolBlock}
+          join ${user} as ${sql.identifier("member")} on ${member.id} = ${poolBlock.userId}
+          where ${voterMailboxOf(member.email)} = ${mailbox})`,
         sql`not exists (
           select 1 from ${workspaceMember}
           join ${user} as ${sql.identifier("member")} on ${member.id} = ${workspaceMember.userId}
           where ${workspaceMember.workspaceId} = ${poolEntry.workspaceId}
-            and ${mailboxOf(member.email)} = ${mailboxOf(user.email)})`,
+            and ${voterMailboxOf(member.email)} = ${mailbox})`,
+        sql`not exists (
+          select 1 from ${channelAccount}
+          where ${channelAccount.workspaceId} = ${poolEntry.workspaceId}
+            and ${channelAccount.lastVerifiedAt} is not null
+            and ${voterMailboxOf(channelAccount.fromEmail)} = ${mailbox})`,
       ),
     )
-    .groupBy(heard.entryId, mailboxOf(user.email));
+    .groupBy(heard.entryId, mailbox);
 }
 
-/** Works the points out again. Returns how many tracks have some. */
-export async function workOutPoolChart(): Promise<number> {
-  if (poolIsOff()) return 0;
+/** Works the points out again. Returns how many tracks have some, or null while the pool is off. */
+export async function workOutPoolChart(): Promise<number | null> {
+  if (poolIsOff()) {
+    // Old places would be there again on the day the pool opens.
+    await db().delete(poolChart);
+    return null;
+  }
   const points = chartPoints(await countedListeners());
   await db().transaction(async (tx) => {
     const ids = points.map(({ entryId }) => entryId);
@@ -126,6 +149,7 @@ export async function workOutPoolChart(): Promise<number> {
 
 /** The places of the track's stay that runs; none while it has no place in a Top 10. */
 export async function poolPlaces(workspaceId: string, trackId: string): Promise<ChartPlace[]> {
+  if (poolIsOff()) return [];
   const [entry] = await db()
     .select({ id: poolEntry.id })
     .from(poolEntry)

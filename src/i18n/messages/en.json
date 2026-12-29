@@ -1830,8 +1830,8 @@
       "how": "How the Top 10 works",
       "rules": {
         "points": "Every listener counts once for a track, however often they play it: 1 point for a play, 1 more for hearing three quarters or more, and 2 more for a like or \"I'd play it\".",
-        "days": "The last 7 days count, and a track needs 5 different listeners.",
-        "out": "The artist's own account does not count, and neither do accounts younger than a day or with an email address that is not confirmed. Several accounts of one person's mailbox count as one.",
+        "days": "The last 7 days count, also for likes, and a track needs 5 different listeners.",
+        "out": "The artist's own accounts do not count. Neither do blocked accounts, accounts younger than a day, or accounts with an email address that is not confirmed. Several accounts with the same mailbox count as one listener.",
         "equal": "With equal points, the track that joined later is first.",
         "plan": "Nobody can pay for a place. The artist's plan changes nothing."
       }

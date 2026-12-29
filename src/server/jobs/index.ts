@@ -142,7 +142,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
       logger: deps.logger.child({ job: CONTACT_PICTURE_QUEUE, jobId: job.id }),
     });
   });
-  // Off with the pool: then a run ends at once and reads nothing.
+  // While the pool is off, a run only clears old points.
   await boss.createQueue(POOL_CHART_QUEUE, { policy: "stately" });
   await boss.schedule(POOL_CHART_QUEUE, POOL_CHART_SCHEDULE, {});
   await boss.work(POOL_CHART_QUEUE, async ([job]) => {
@@ -152,6 +152,8 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
       logger: deps.logger.child({ job: POOL_CHART_QUEUE, jobId: job.id }),
     });
   });
+  // Not an hour without a Top 10 after the first start with the pool on.
+  await boss.send(POOL_CHART_QUEUE, {});
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);
   await registerSoundCloudJob(boss, deps.logger);
   await registerStreamCopyJob(boss, deps.logger);

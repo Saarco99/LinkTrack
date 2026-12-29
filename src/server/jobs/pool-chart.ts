@@ -6,10 +6,11 @@ export const POOL_CHART_SCHEDULE = "0 * * * *";
 
 /** Repeating it changes nothing, so a late or second run does no harm. */
 export async function runPoolChart(deps: {
-  workOut: () => Promise<number>;
+  /** Null while the pool is off. */
+  workOut: () => Promise<number | null>;
   logger: Logger;
-}): Promise<{ tracks: number }> {
-  const result = { tracks: await deps.workOut() };
-  deps.logger.info("pool chart worked out", result);
-  return result;
+}): Promise<{ tracks: number | null }> {
+  const tracks = await deps.workOut();
+  if (tracks !== null) deps.logger.info("pool chart worked out", { tracks });
+  return { tracks };
 }
