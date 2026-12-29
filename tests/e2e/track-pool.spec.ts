@@ -1,0 +1,181 @@
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { pulseWav } from "./support/audio";
+import { openDisclosure } from "./support/disclosure";
+import { becomeListener } from "./support/listener";
+import { queryMail } from "./support/mail-database";
+import { signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
+
+// Runs against the second instance (playwright.config.ts), where the pool is
+// open. One story, in order (ADR-0007). Fictional people only.
+test.describe.configure({ mode: "serial" });
+
+const PHONE = { width: 390, height: 844 };
+/** Set to a folder to keep pictures of the screens. */
+const SHOTS = process.env.POOL_SCREENSHOTS;
+
+let artist: Page;
+let listener: Page;
+let workspaceId: string;
+let trackId: string;
+
+test.beforeAll(async ({ browser }) => {
+  [artist, listener] = await Promise.all([browser.newPage(), browser.newPage()]);
+  ({ workspaceId } = await signInAsNewMember(artist, { ownWorkspace: true, secondInstance: true }));
+  await queryMail(
+    `update "user" set email_verified = true
+     where id = (select user_id from workspace_member where workspace_id = $1)`,
+    [workspaceId],
+  );
+  await queryMail("insert into artist_profile (workspace_id, display_name) values ($1, $2)", [
+    workspaceId,
+    "Nova Lights",
+  ]);
+  await becomeListener(listener, "Mara Voss");
+});
+test.afterAll(() => Promise.all([artist.close(), listener.close()]));
+
+async function shot(page: Page, name: string) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+/** Nothing sideways on a small phone, in both reading directions. */
+async function fitsPhone(page: Page) {
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const dir of ["ltr", "rtl"]) {
+    await page.evaluate((value) => (document.documentElement.dir = value), dir);
+    const wider = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(wider, dir).toBeLessThanOrEqual(0);
+  }
+  await page.evaluate(() => (document.documentElement.dir = "ltr"));
+}
+
+test("an empty pool says so, and a track without a file cannot go in", async () => {
+  await listener.goto("/pool");
+  await expect(listener.getByText("There are no tracks yet.")).toBeVisible();
+
+  await artist.goto("/tracks/new");
+  await artist.getByLabel("Title", { exact: true }).fill("Night Drive");
+  await artist.getByLabel("Genre").fill("Melodic House & Techno");
+  await artist.getByRole("button", { name: "Create track" }).click();
+  await expect(artist).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
+  trackId = artist.url().split("/").at(-1) ?? "";
+  const row = await openDisclosure(artist, "Track pool");
+  await expect(row.getByText("Upload the audio file above first.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Put in the pool" })).toHaveCount(0);
+});
+
+test("the artist puts a track in, after confirming the rights", async () => {
+  await artist.setViewportSize(PHONE);
+  await artist.locator('input[type="file"]').setInputFiles({
+    name: "night-drive.wav",
+    mimeType: "audio/wav",
+    buffer: pulseWav(),
+  });
+  await expect(artist.getByRole("slider", { name: "Position in Night Drive" })).toBeVisible();
+  // The suite runs no worker. A browser plays a WAV under any name.
+  await storeStreamCopy(workspaceId, trackId, pulseWav(), queryMail);
+  await artist.reload();
+
+  const row = await openDisclosure(artist, "Track pool");
+  await expect(row.getByLabel("Main genre")).toHaveValue("melodic_techno");
+  await row.getByLabel("Second genre (optional)").selectOption({ label: "Techno" });
+  await row.getByRole("radio", { name: "7 days" }).check();
+  await fitsPhone(artist);
+  await artist.setViewportSize(PHONE);
+  await shot(artist, "artist-form");
+  await row.getByRole("button", { name: "Put in the pool" }).click();
+
+  // Error state: the rights are missing, and what was chosen stays.
+  const rights = row.getByRole("checkbox", { name: /I own the rights/ });
+  await expect(rights).toBeFocused();
+  await expect(row.getByText("This field is required.")).toBeVisible();
+  await expect(row.getByLabel("Second genre (optional)")).toHaveValue("techno");
+  await expect(row.getByRole("radio", { name: "7 days" })).toBeChecked();
+  await rights.check();
+  await row.getByRole("button", { name: "Put in the pool" }).click();
+  await expect(row.getByText(/Everybody in the pool can hear this track until/)).toBeVisible();
+  await expect(row.getByText("Melodic techno · Techno")).toBeVisible();
+  await shot(artist, "artist-in");
+});
+
+test("a listener finds it by genre and hears it", async () => {
+  await listener.setViewportSize(PHONE);
+  await listener.goto("/pool");
+  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  await expect(card.getByText("Nova Lights")).toBeVisible();
+  await expect(card.getByText("Unreleased")).toBeVisible();
+  await expect(card.getByText("6 days left")).toBeVisible();
+
+  const genres = listener.getByRole("navigation", { name: "Genre" });
+  await genres.getByRole("link", { name: /^Techno/ }).click();
+  await expect(listener).toHaveURL(/genre=techno/);
+  await expect(genres.getByRole("link", { name: /^Techno/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(card).toBeVisible();
+
+  const asked = listener.waitForResponse((response) => response.url().endsWith("/audio"));
+  await card.getByRole("button", { name: "Play Night Drive" }).first().click();
+  const answer = await asked;
+  expect(answer.ok()).toBe(true);
+  expect(new URL(answer.url()).pathname).toMatch(/^\/pool\/tracks\/[0-9a-f-]{36}\/audio$/);
+  await expect
+    .poll(() => card.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(0.3);
+  await shot(listener, "pool-phone");
+  await fitsPhone(listener);
+  await listener.setViewportSize({ width: 1280, height: 900 });
+  await shot(listener, "pool-desktop");
+  // Nothing on the page leads to the file, the artist's account or the track itself.
+  const html = await listener.content();
+  expect(html).not.toContain(workspaceId);
+  expect(html).not.toContain(trackId);
+  expect(html).not.toContain(".mp3");
+});
+
+test("only a listener gets the sound", async ({ browser }) => {
+  const [entry] = await queryMail<{ id: string }>(
+    "select id from pool_entry where workspace_id = $1",
+    [workspaceId],
+  );
+  const audio = `/pool/tracks/${entry!.id}/audio`;
+  expect((await listener.request.get(audio)).status()).toBe(200);
+  // The artist has not said who they are as a listener yet.
+  expect((await artist.request.get(audio)).status()).toBe(404);
+  const stranger = await browser.newPage();
+  expect((await stranger.request.get(audio)).status()).toBe(404);
+  await stranger.close();
+});
+
+test("the player goes when the time ends, and after Take it out now", async () => {
+  await queryMail(
+    "update pool_entry set ends_at = now() + interval '4 seconds' where workspace_id = $1",
+    [workspaceId],
+  );
+  await listener.goto("/pool");
+  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  await expect(card.getByText("Less than an hour left")).toBeVisible();
+  await expect(card.getByText("This track has left the pool.")).toBeVisible();
+  await expect(card.locator("audio")).toHaveCount(0);
+  await listener.reload();
+  await expect(listener.getByText("There are no tracks yet.")).toBeVisible();
+
+  await queryMail(
+    "update pool_entry set ends_at = now() + interval '3 days' where workspace_id = $1",
+    [workspaceId],
+  );
+  await artist.reload();
+  const row = await openDisclosure(artist, "Track pool");
+  await row.getByRole("button", { name: "Take it out now" }).click();
+  await expect(row.getByText(/rests for 30 days/)).toBeVisible();
+  await expect(row.getByText(/You can put it in again from/)).toBeVisible();
+  await listener.reload();
+  await expect(listener.getByText("There are no tracks yet.")).toBeVisible();
+});

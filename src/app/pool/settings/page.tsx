@@ -9,6 +9,7 @@ import { requireListener } from "@/server/auth/session";
 import { getActiveMembership } from "@/server/services/workspaces";
 import { ListenerForm } from "../listener-form";
 import { LeavePool } from "./leave-pool";
+import { StartArtist } from "./start-artist";
 
 export default async function PoolSettingsPage() {
   // Before the title: it would tell of a pool that is off.
@@ -54,6 +55,7 @@ async function Settings() {
           </a>
         </div>
       </section>
+      {membership === null ? <StartArtist /> : null}
       <LeavePool isArtist={membership !== null} />
     </>
   );

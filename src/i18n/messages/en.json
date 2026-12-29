@@ -1725,6 +1725,12 @@
       "security": "Password and two-step sign-in",
       "download": "Download my data"
     },
+    "becomeArtist": {
+      "title": "Send your own music",
+      "text": "Do you make music too? Send unreleased tracks privately to people you pick, and see who listened. It is free to start, with the same sign-in, and your listener account stays as it is.",
+      "button": "Start sending my own music",
+      "closed": "New artists cannot join right now. Your listener account stays as it is."
+    },
     "leave": {
       "hint": "Hold the button until the bar is full.",
       "signInAgain": "For your safety, sign out, sign in again and then try once more.",

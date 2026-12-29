@@ -46,6 +46,7 @@ export const CLIENT_MESSAGES = {
     "forms",
     "genres",
     "player",
+    "pool.becomeArtist",
     "pool.leave",
     "pool.profile",
     "pool.roles",
