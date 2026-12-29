@@ -95,6 +95,7 @@ export const config = {
     "/contacts/:path*",
     "/campaigns/:path*",
     "/leaks/:path*",
+    "/pool/:path*",
     "/l/:path*",
     "/c/:path*",
     "/r/:path*",

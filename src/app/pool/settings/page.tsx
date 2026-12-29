@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { PageTitle } from "@/components/page-title";
+import { PageLoading } from "@/components/pixel/page-loading";
+import { buttonVariants } from "@/components/ui/button";
+import { requireListener } from "@/server/auth/session";
+import { getActiveMembership } from "@/server/services/workspaces";
+import { ListenerForm } from "../listener-form";
+import { LeavePool } from "./leave-pool";
+
+export default async function PoolSettingsPage() {
+  const [t, tCommon] = await Promise.all([
+    getTranslations("pool.settings"),
+    getTranslations("common"),
+  ]);
+  return (
+    <>
+      <PageTitle tagline="poolSettings">{t("title")}</PageTitle>
+      <Suspense fallback={<PageLoading>{tCommon("loading")}</PageLoading>}>
+        <Settings />
+      </Suspense>
+    </>
+  );
+}
+
+async function Settings() {
+  const { user, profile } = await requireListener();
+  if (!profile) redirect("/pool");
+  const [t, membership] = await Promise.all([
+    getTranslations("pool.settings"),
+    getActiveMembership(user.id),
+  ]);
+  return (
+    <>
+      <ListenerForm initial={profile} submit={t("save")} />
+      <section aria-labelledby="account" className="flex max-w-xl flex-col gap-4">
+        <h2 id="account" className="font-pixel text-2xl">
+          {t("account")}
+        </h2>
+        <p className="text-sm wrap-anywhere text-muted-foreground">
+          {t("signedInAs", { email: user.email })}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/pool/security" className={buttonVariants({ variant: "outline" })}>
+            {t("security")}
+          </Link>
+          {/* A file, not a page: a plain link, so nothing fetches it ahead. */}
+          <a href="/pool/my-data" download className={buttonVariants({ variant: "outline" })}>
+            {t("download")}
+          </a>
+        </div>
+      </section>
+      <LeavePool isArtist={membership !== null} />
+    </>
+  );
+}

@@ -12,6 +12,7 @@ vi.mock("next/cache", () => ({ io }));
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock("@/server/auth/auth", () => ({ getAuth: () => ({ api: { getSession } }) }));
 vi.mock("@/server/services/workspaces", () => ({ getActiveMembership }));
+vi.mock("@/server/services/listeners", () => ({}));
 
 const { findMember } = await import("./session");
 

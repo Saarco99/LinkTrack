@@ -14,7 +14,7 @@ import { deviceTimeZone } from "@/lib/device-time-zone";
  * refusal (closed sign-up, an account that needs its code) comes back as
  * `?error=` on the sign-in page and is shown here.
  */
-export function GoogleSignIn() {
+export function GoogleSignIn({ side = "artist" }: { side?: "artist" | "listener" | undefined }) {
   const t = useTranslations("auth");
   const returned = useSearchParams().get("error");
   const [pending, setPending] = useState(false);
@@ -25,13 +25,14 @@ export function GoogleSignIn() {
   async function onClick() {
     setPending(true);
     setErrorKey(null);
+    const home = side === "listener" ? "/pool" : "/dashboard";
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/dashboard",
-      newUserCallbackURL: "/dashboard",
+      callbackURL: home,
+      newUserCallbackURL: home,
       errorCallbackURL: "/sign-in",
-      // Kept by LinkTrack, not sent to Google: a new account starts in this zone.
-      additionalData: { timeZone: deviceTimeZone() },
+      // Kept by LinkTrack, not sent to Google: what a new account starts as.
+      additionalData: { timeZone: deviceTimeZone(), side },
     });
     // On success the browser is already on its way to Google.
     if (error) {

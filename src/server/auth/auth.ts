@@ -31,10 +31,12 @@ import {
   removeNewAccountOverLimit,
   userExists,
 } from "@/server/services/workspaces";
+import { poolIsOpenTo } from "@/server/services/listeners";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
 import { googleProvider, refusesProviderSession } from "./google";
 import { AUTH_RATE_LIMITS } from "./rate-limits";
+import { signUpAsListener } from "./sign-up-side";
 import { signUpTimeZone } from "./sign-up-time-zone";
 
 const log = logger.child({ component: "auth" });
@@ -201,7 +203,11 @@ function createAuth() {
       },
       user: {
         create: {
-          before: async (newUser) => {
+          before: async (newUser, context) => {
+            // Until the pool opens, there are no listener accounts to sign up for.
+            if ((await signUpAsListener(context)) && !poolIsOpenTo(newUser.email)) {
+              throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS.signup_closed);
+            }
             const decision = await currentSignUpDecision(newUser.email);
             if (!decision.allowed) {
               // The code says why, also to Google sign-up, which passes it back as ?error=.
@@ -223,12 +229,16 @@ function createAuth() {
               log.info("sign-up refused after a race", { reason: refused });
               throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS[refused]);
             }
-            await createOwnedWorkspace({
-              userId: createdUser.id,
-              userName: createdUser.name,
-              timeZone: await signUpTimeZone(context),
-            });
-            log.info("user signed up", { userId: createdUser.id });
+            // A listener has no workspace (ADR-0007).
+            const listener = await signUpAsListener(context);
+            if (!listener) {
+              await createOwnedWorkspace({
+                userId: createdUser.id,
+                userName: createdUser.name,
+                timeZone: await signUpTimeZone(context),
+              });
+            }
+            log.info("user signed up", { userId: createdUser.id, listener });
           },
         },
       },
