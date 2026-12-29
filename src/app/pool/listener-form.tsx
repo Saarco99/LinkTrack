@@ -56,9 +56,11 @@ export function ListenerForm({ initial, submit }: { initial: ListenerFormValues;
         ]}
         error={error("role")}
       />
-      <fieldset>
+      <fieldset aria-describedby="genres-hint">
         <legend className="text-sm font-medium">{t("genres")}</legend>
-        <p className="mt-1 mb-2 text-xs text-muted-foreground">{t("genresHint")}</p>
+        <p id="genres-hint" className="mt-1 mb-2 text-xs text-muted-foreground">
+          {t("genresHint")}
+        </p>
         <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
           {GENRES.map((genre) => (
             <label key={genre} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">

@@ -205,7 +205,8 @@ function createAuth() {
         create: {
           before: async (newUser, context) => {
             // Until the pool opens, there are no listener accounts to sign up for.
-            if ((await signUpAsListener(context)) && !poolIsOpenTo(newUser.email)) {
+            const listener = await signUpAsListener(context);
+            if (listener && !poolIsOpenTo(newUser.email)) {
               throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS.signup_closed);
             }
             const decision = await currentSignUpDecision(newUser.email);
@@ -213,7 +214,11 @@ function createAuth() {
               // The code says why, also to Google sign-up, which passes it back as ?error=.
               throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS[decision.reason]);
             }
-            if (refusesDisposableEmail(newUser.email)) {
+            // The first account owns the instance, so it needs a workspace.
+            if (listener && decision.reason === "first_user") {
+              throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS.signup_closed);
+            }
+            if (refusesDisposableEmail(newUser.email, listener)) {
               throw new APIError("FORBIDDEN", {
                 code: DISPOSABLE_EMAIL_CODE,
                 message: "Throwaway email addresses cannot sign up.",

@@ -159,6 +159,14 @@ export const envSchema = z
         message: "is required when SYSTEM_SMTP_HOST is set",
       });
     }
+    // Listeners are people who confirmed their address, which takes a mailer.
+    if (value.POOL_MODE !== "off" && !value.SYSTEM_SMTP_HOST) {
+      context.addIssue({
+        code: "custom",
+        path: ["SYSTEM_SMTP_HOST"],
+        message: "is required when POOL_MODE is not off",
+      });
+    }
     if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
       context.addIssue({
         code: "custom",

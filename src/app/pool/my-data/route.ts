@@ -1,7 +1,7 @@
 import { findListener } from "@/server/auth/session";
 import { listenerData } from "@/server/services/listeners";
 
-/** Everything the pool keeps about the person who asks, as a file. */
+/** The account and listener side of the person who asks, as a file. */
 export async function GET() {
   const listener = await findListener();
   const data = listener && (await listenerData(listener.user.id));

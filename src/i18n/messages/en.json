@@ -1662,14 +1662,16 @@
   "pool": {
     "title": "The pool",
     "empty": "There are no tracks yet. Artists will put music here for a few days at a time, by genre.",
+    "closed": "The pool is closed right now. Your settings and your data are still under Settings.",
     "nav": {
       "label": "Pool",
+      "artist": "My music",
       "settings": "Settings",
       "signOut": "Sign out"
     },
     "signUp": {
       "title": "Create a listener account",
-      "description": "For DJs, producers, labels, press and music lovers who want to find new music. It is free.",
+      "description": "In the pool, artists let everybody hear a new track for a few days. It is for DJs, producers, labels, press and music lovers, and it is free.",
       "testers": "For now this is only for invited people. If your address was not invited, you will not get an email.",
       "artist": "Do you want to send your own music?",
       "artistLink": "Create an artist account"

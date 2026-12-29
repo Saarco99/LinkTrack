@@ -15,7 +15,10 @@ export default async function PoolPage() {
 }
 
 async function Pool() {
-  const [{ user, profile }, t] = await Promise.all([requireListener(), getTranslations("pool")]);
+  const [{ user, profile, open }, t] = await Promise.all([
+    requireListener(),
+    getTranslations("pool"),
+  ]);
   // The first visit, by whichever way the account was made.
   if (!profile) {
     return (
@@ -32,7 +35,7 @@ async function Pool() {
   return (
     <>
       <PageTitle tagline="pool">{t("title")}</PageTitle>
-      <p className="max-w-xl text-muted-foreground">{t("empty")}</p>
+      <p className="max-w-xl text-muted-foreground">{t(open ? "empty" : "closed")}</p>
     </>
   );
 }

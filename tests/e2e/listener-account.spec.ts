@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { deleteMessages, waitForMessage } from "../support/mailpit";
 import { E2E_BASE_URL } from "./config";
+import { signInAsNewMember } from "./support/member";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
 // open and the mailer points at Mailpit. One story, in order (ADR-0007).
@@ -30,11 +31,20 @@ async function signIn() {
 const sidewaysScroll = () =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("nothing of the pool exists while it is off", async ({ request }) => {
-  for (const path of ["/sign-up/listener", "/pool", "/pool/settings"]) {
-    const answer = await request.get(new URL(path, E2E_BASE_URL).toString());
-    expect(await answer.text(), path).not.toMatch(/listener account|Listener settings|The pool/);
-  }
+test("nothing of the pool exists while it is off", async ({ browser }) => {
+  const visitor = await browser.newPage({ baseURL: E2E_BASE_URL });
+  const askAll = async () => {
+    for (const path of ["/sign-up/listener", "/pool", "/pool/settings", "/pool/security"]) {
+      const answer = await visitor.request.get(path);
+      expect(answer.status(), path).toBe(404);
+      expect(await answer.text(), path).not.toMatch(/listener account|Listener settings|The pool/);
+    }
+    expect((await visitor.request.get("/pool/my-data")).status()).toBe(401);
+  };
+  await askAll();
+  await signInAsNewMember(visitor, { ownWorkspace: true });
+  await askAll();
+  await visitor.close();
 });
 
 test("a listener signs up, confirms the address and says who they are", async () => {

@@ -6,13 +6,20 @@ import { cache } from "react";
 import { getAuth } from "@/server/auth/auth";
 import {
   getListenerProfile,
+  poolIsOff,
   poolIsOpenTo,
   type ListenerProfile,
 } from "@/server/services/listeners";
 import { getActiveMembership, type Membership } from "@/server/services/workspaces";
 
 interface SignedIn {
-  user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    twoFactorEnabled: boolean;
+  };
   /** The session's id (not its token): safe to log. */
   sessionId: string;
   /** When this session began, for actions that need a recent sign-in. */
@@ -23,9 +30,15 @@ export interface CurrentMember extends SignedIn {
   membership: Membership;
 }
 
-/** Somebody the pool exists for; `profile` is null until they said who they are. */
+/** Somebody on the listener side of LinkTrack (ADR-0007). */
 export interface CurrentListener extends SignedIn {
+  /** Null until they said who they are, on the first visit. */
   profile: ListenerProfile | null;
+  /**
+   * Whether the pool itself is there for them now. When it is not, a listener
+   * still reaches their settings, their data and the button that deletes it.
+   */
+  open: boolean;
 }
 
 /*
@@ -50,6 +63,7 @@ const loadSession = cache(async (): Promise<SignedIn | null> => {
       id: session.user.id,
       name: session.user.name,
       email: session.user.email,
+      emailVerified: session.user.emailVerified,
       twoFactorEnabled: session.user.twoFactorEnabled === true,
     },
     sessionId: session.session.id,
@@ -71,7 +85,7 @@ export async function requireMember(): Promise<CurrentMember> {
   if (!signedIn) redirect("/sign-in");
   const membership = await loadMembership(signedIn.user.id);
   // A listener has none (ADR-0007): their side of LinkTrack is the pool.
-  if (!membership) redirect(poolIsOpenTo(signedIn.user.email) ? "/pool" : "/no-workspace");
+  if (!membership) redirect((await listenerSide(signedIn)) ? "/pool" : "/no-workspace");
   return { ...signedIn, membership };
 }
 
@@ -82,21 +96,28 @@ export async function findMember(): Promise<CurrentMember | null> {
   return membership ? { ...signedIn, membership } : null;
 }
 
+/** The account's listener side, or null when it has none and the pool is not open to it. */
+async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null> {
+  // Google may sign in an address that it has not confirmed.
+  const open = signedIn.user.emailVerified && poolIsOpenTo(signedIn.user.email);
+  const profile = await loadListenerProfile(signedIn.user.id);
+  return open || profile ? { ...signedIn, profile, open } : null;
+}
+
 /**
- * The security boundary for the pool. Its queries are scoped by the user, not
- * by a workspace. While the pool does not exist for this address, neither do
- * its pages.
+ * The security boundary for everything under /pool. Its queries are scoped by
+ * the user, not by a workspace. What artists put in the pool also needs `open`
+ * and a profile.
  */
 export async function requireListener(): Promise<CurrentListener> {
   const signedIn = await loadSession();
-  if (!signedIn) redirect("/sign-in");
-  if (!poolIsOpenTo(signedIn.user.email)) notFound();
-  return { ...signedIn, profile: await loadListenerProfile(signedIn.user.id) };
+  // While the pool is off there is nothing to sign in for.
+  if (!signedIn) return poolIsOff() ? notFound() : redirect("/sign-in");
+  return (await listenerSide(signedIn)) ?? notFound();
 }
 
-/** The same check for route handlers: null when signed out, and while the pool is closed. */
+/** The same check for route handlers, which answer 401 instead of redirecting. */
 export async function findListener(): Promise<CurrentListener | null> {
   const signedIn = await loadSession();
-  if (!signedIn || !poolIsOpenTo(signedIn.user.email)) return null;
-  return { ...signedIn, profile: await loadListenerProfile(signedIn.user.id) };
+  return signedIn && listenerSide(signedIn);
 }

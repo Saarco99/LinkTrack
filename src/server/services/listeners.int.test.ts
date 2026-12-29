@@ -11,13 +11,19 @@ import {
   saveListenerProfile,
 } from "@/server/services/listeners";
 
-// An open instance without a mailer, with the pool open to one tester, for
-// this file only, as in sign-up-time-zone.int.test.ts.
+// An open instance with the pool open to one tester, for this file only, as in
+// sign-up-time-zone.int.test.ts. Nothing listens on the mailer's port.
 const TESTER = `tester-${randomUUID()}@example.com`;
-Object.assign(process.env, { ALLOW_SIGNUP: "true", POOL_MODE: "testers", POOL_TESTERS: TESTER });
-for (const name of Object.keys(process.env)) {
-  if (name.startsWith("SYSTEM_SMTP_") || name === "SYSTEM_MAIL_FROM") delete process.env[name];
-}
+const THROWAWAY = `tester-${randomUUID()}@mailinator.com`;
+Object.assign(process.env, {
+  ALLOW_SIGNUP: "true",
+  POOL_MODE: "testers",
+  POOL_TESTERS: `${TESTER},${THROWAWAY}`,
+  SYSTEM_SMTP_HOST: "127.0.0.1",
+  SYSTEM_SMTP_PORT: "9",
+  SYSTEM_SMTP_SECURITY: "none",
+  SYSTEM_MAIL_FROM: "accounts@example.com",
+});
 const globalForAuth = globalThis as unknown as { linktrackAuth?: Auth };
 delete globalForAuth.linktrackAuth;
 const { getAuth } = await import("@/server/auth/auth");
@@ -74,10 +80,11 @@ describe("listener accounts", () => {
     ).toEqual([]);
   });
 
-  it("are refused for an address the pool is not open to", async () => {
-    const email = `stranger-${randomUUID()}@example.com`;
-    await expect(signUp(email, { side: "listener" })).rejects.toThrow();
-    expect(await db().select().from(user).where(eq(user.email, email))).toEqual([]);
+  it("are refused for an address the pool is not open to, and for a throwaway one", async () => {
+    for (const email of [`stranger-${randomUUID()}@example.com`, THROWAWAY]) {
+      await expect(signUp(email, { side: "listener" })).rejects.toThrow();
+      expect(await db().select().from(user).where(eq(user.email, email))).toEqual([]);
+    }
   });
 
   it("an artist gets a workspace as before, and keeps it after leaving the pool", async () => {

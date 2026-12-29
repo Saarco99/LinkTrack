@@ -16,6 +16,10 @@ export interface ListenerProfile {
   genres: Genre[];
 }
 
+export function poolIsOff(): boolean {
+  return env().POOL_MODE === "off";
+}
+
 /** Whether the pool exists for this address; until it opens, only for the testers. */
 export function poolIsOpenTo(email: string): boolean {
   const { POOL_MODE: mode, POOL_TESTERS: testers } = env();
@@ -48,7 +52,7 @@ export async function saveListenerProfile(
     });
 }
 
-/** Everything the pool keeps about one person, for "Download my data". */
+/** The account and its listener side, for "Download my data". */
 export async function listenerData(userId: string) {
   const [row] = await db()
     .select({
