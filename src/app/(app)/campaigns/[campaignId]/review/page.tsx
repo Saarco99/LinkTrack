@@ -64,7 +64,7 @@ import {
   getCampaign,
   listCampaignRecipients,
   listReceivedTrack,
-  renderProblemFor,
+  listRenderProblems,
   type CampaignRecipientView,
   type RenderProblem,
 } from "@/server/repositories/campaigns";
@@ -186,13 +186,14 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   ]);
   if (!z.uuid().safeParse(campaignId).success) notFound();
   const workspaceId = membership.workspaceId;
-  const [campaign, recipients, report, received, silent, presets] = await Promise.all([
+  const [campaign, recipients, report, received, silent, presets, problems] = await Promise.all([
     getCampaign(workspaceId, campaignId),
     listCampaignRecipients(workspaceId, campaignId),
     getCampaignReport(workspaceId, campaignId),
     listReceivedTrack(workspaceId, campaignId),
     listSilentTracks(workspaceId, campaignId),
     listPresets(workspaceId),
+    listRenderProblems(workspaceId, campaignId),
   ]);
   const rerunNotice = parseRerunNotice(query);
   if (!campaign || !report) notFound();
@@ -254,45 +255,39 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
   };
   const receivedBy = (recipient: CampaignRecipientView) =>
     recipient.contactId ? (received.get(recipient.contactId) ?? null) : null;
-  const items: ReviewItem[] = await Promise.all(
-    recipients.map(async (recipient) => {
-      if (recipient.body === null) {
-        const problem =
-          recipient.state === "draft"
-            ? await renderProblemFor(workspaceId, recipient.messageId)
-            : null;
-        return {
-          recipient,
-          preview: null,
-          problem,
-          received: receivedBy(recipient),
-          buttons: null,
-          outdated: false,
-        };
-      }
+  const items: ReviewItem[] = recipients.map((recipient) => {
+    if (recipient.body === null) {
       return {
         recipient,
-        preview: previewStoredBody(
-          recipient.body,
-          recipient.channel,
-          previewSettings,
-          catalogOf(recipient),
-          recipient.kind,
-        ),
-        problem: null,
+        preview: null,
+        problem: problems.get(recipient.messageId) ?? null,
         received: receivedBy(recipient),
-        buttons: buttonsOf(recipient),
-        outdated:
-          WAITS.has(recipient.state) &&
-          !campaign.isSample &&
-          mayStillSayUnreleased({
-            ...campaign,
-            body: recipient.body,
-            approvedAt: recipient.approvedAt,
-          }),
+        buttons: null,
+        outdated: false,
       };
-    }),
-  );
+    }
+    return {
+      recipient,
+      preview: previewStoredBody(
+        recipient.body,
+        recipient.channel,
+        previewSettings,
+        catalogOf(recipient),
+        recipient.kind,
+      ),
+      problem: null,
+      received: receivedBy(recipient),
+      buttons: buttonsOf(recipient),
+      outdated:
+        WAITS.has(recipient.state) &&
+        !campaign.isSample &&
+        mayStillSayUnreleased({
+          ...campaign,
+          body: recipient.body,
+          approvedAt: recipient.approvedAt,
+        }),
+    };
+  });
   const facts = items.map(reviewFacts);
   const ready = items.filter((_item, index) => facts[index] && inApproveAll(facts[index]));
   const notice = parseStepNotice(query);
