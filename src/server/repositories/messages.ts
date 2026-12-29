@@ -124,7 +124,7 @@ export async function applyMessageTransition(
  * `applyMessageTransition` for many messages at once: the same rule decides
  * for each, and each one that moves is logged. They are locked in the order an
  * erasure locks them, whatever order they come in. Returns the ids that
- * moved; the others were not in a state the event applies to.
+ * moved; the rule refused the others, or they are not in this workspace.
  */
 export async function applyMessageTransitions(
   tx: Executor,

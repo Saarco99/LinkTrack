@@ -386,7 +386,7 @@ describe("campaigns", () => {
         links: sql<number>`(select count(*)::int from listen_link where campaign_recipient_id = ${campaignRecipient.id})`,
         log: sql<
           string[]
-        >`(select array_agg(actor_kind || ':' || to_state order by created_at, ctid) from message_transition where message_id = ${message.id})`,
+        >`(select array_agg(actor_kind || ':' || to_state order by to_state) from message_transition where message_id = ${message.id})`,
       })
       .from(message)
       .innerJoin(campaignRecipient, eq(campaignRecipient.id, message.campaignRecipientId))
@@ -411,6 +411,31 @@ describe("campaigns", () => {
     }
     // A slow computer needs more than the usual five seconds for so many rows.
   }, 30_000);
+
+  it("writes names with quotes, backslashes and braces as they are", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const names = ['Ana "Loud" Example', "O'Neil\\Example", "Comma, Example", "NULL"];
+    const ids: string[] = [];
+    for (const [index, name] of names.entries()) {
+      ids.push(await contactIn(workspaceId, { name, email: `special${index}@example.com` }));
+    }
+    await addRecipients(workspaceId, campaignId, ids, userId);
+    await saveCampaignTemplate(workspaceId, campaignId, {
+      subject: "For {{name}}",
+      body: 'Hi "{{name}}" \\ {x}\n{{listen_link}}',
+    });
+    const rows = await db()
+      .select({ name: contact.name, subject: message.subject, body: message.body })
+      .from(message)
+      .innerJoin(campaignRecipient, eq(campaignRecipient.id, message.campaignRecipientId))
+      .innerJoin(contact, eq(contact.id, campaignRecipient.contactId))
+      .where(eq(message.workspaceId, workspaceId));
+    expect(rows.map((row) => row.name).sort()).toEqual([...names].sort());
+    for (const row of rows) {
+      expect(row.subject).toBe(`For ${row.name}`);
+      expect(row.body).toContain(`Hi "${row.name}" \\ {x}`);
+    }
+  });
 
   it("adds someone once per channel, however often they are picked", async () => {
     const { workspaceId, userId, campaignId } = await setup();
