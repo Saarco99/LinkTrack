@@ -28,9 +28,9 @@ It also makes LinkTrack a place where people publish music for others, which bri
 ### 2. Accounts without a workspace
 
 - The sign-up form for listeners says so in the request, the way the sign-up time zone already travels (`signUpTimeZone`, also through Google). The hook then makes a `listener_profile` instead of a workspace. A request that says nothing gets a workspace, as today.
-- `requireMember` stays the only way into the artist app. For an account without a workspace it goes to `/pool` when there is a listener profile and to `/no-workspace` when there is not, before the page reads anything. Route handlers keep answering 401 through `findMember`. `/admin` needs a workspace member first, so a listener never gets there.
+- `requireMember` stays the only way into the artist app. For an account without a workspace it goes to `/pool` when there is a listener profile and to `/no-workspace` when there is not, before the page reads anything. Route handlers ask with `findMember` and answer 401; the two that Google and SoundCloud send the browser back to go to the sign-in page. `/admin` needs a workspace member first, so a listener never gets there.
 - `requireListener` is the matching boundary for `/pool`: a valid session, a confirmed email address and a listener profile.
-- **A test calls every signed-in page, action and route as a listener** and fails when one of them answers with content. A new page is covered without anybody adding it to a list.
+- **Two tests guard this.** One reads every page, action and route in the code and fails when one does not ask for a member; a new one has to ask, or be added to a list of public ones. It reads text, so it cannot tell whether the answer is used. The other opens every page of the app with an account that has no workspace.
 - Listener accounts count towards a licence's account limit (ADR-0005), and throwaway email addresses are refused.
 
 ### 3. What belongs to whom
@@ -53,7 +53,8 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 ### 4. Getting in and out of the pool
 
 - A track gets in only when the artist presses "Put in the pool" and confirms that they made it or have the right to share it. No campaign, release date or plan does it for them.
-- **Only uploaded files.** A SoundCloud or Dropbox track would show its private address.
+- **Only uploaded files.** A SoundCloud player would show the track's private address. A file on Dropbox can be replaced or removed after the artist confirmed the rights, and LinkTrack would not notice.
+- **The written exception to private links** (CLAUDE.md §2, rule 3). A pool track has no link per person, because the artist chose to let every listener hear it. The rest of the rule stays: no public address, no downloads, an end date, and "Take out now" at any time.
 - 7, 14 or 30 days. The end is a time in the database, and **every request compares it with the database's clock**. No background job is needed for a track to end on time.
 - One transaction locks the workspace and checks the plan's number of tracks (Basic 1, Pro 3, Max 10) and the 30 days of rest after the last time. It closes entries that have ended, and a unique index allows one open entry per track.
 - Unreleased and released tracks may both be in the pool, and the page says which one it is.
@@ -64,7 +65,7 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 - Audio goes through its own route, which checks the session, the listener profile, the entry and the time **for every piece of the file**. The address holds only the entry's id and is useless without the session. It never leads to the stored file.
 - **No downloads.** The artist reads before they confirm: *"Everybody in the pool can hear this track, and anybody who can hear it can record it."*
 - A page that is already open stops playing when the time ends and gets no more audio. A few seconds the browser has already loaded cannot be called back by any website. The page throws them away.
-- A play is more than 5 seconds of real listening, the rule used everywhere else (ADR-0002). Pool numbers are never mixed with the results of private links.
+- A play is more than 5 seconds of real listening, the rule used everywhere else (ADR-0003, note of 2026-12-22). Pool numbers are never mixed with the results of private links.
 - Limits on traffic per listener and per entry are there from the first day, and the admin area shows the pool's traffic.
 
 ### 6. Genres
@@ -75,7 +76,7 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 
 ### 7. The Top 10
 
-Points per **listener**, not per play, over the last 7 days, as written in #172. The rules are pure functions in `src/server/domain`, with tests for replaying, several accounts of one mailbox (`same-mailbox.ts`) and the artist's own account. A plan never changes a place, and "How the Top 10 works" says so.
+Points per **listener**, not per play, over the last 7 days, as written in #172. The rules are pure functions in `src/server/domain`, with tests for replaying, several accounts of one mailbox and the artist's own account. `same-mailbox.ts` compares the owners of workspaces today; listeners need the same comparison between accounts. A plan never changes a place, and "How the Top 10 works" says so.
 
 ### 8. Reports
 
@@ -94,10 +95,11 @@ Points per **listener**, not per play, over the last 7 days, as written in #172.
 2. Tracks at a time: Basic 1, Pro 3, Max 10.
 3. Unreleased and released tracks, clearly labelled.
 4. A lawyer reads the terms before the pool opens.
+5. The maintainer answers reports.
 
 ## Proposed here, for the maintainer to confirm before the pool opens
 
-1. The maintainer answers reports, within 3 working days, and takes a track out at once when a report looks right.
+1. Reports are answered within 3 working days, and the maintainer takes a track out at once when a report looks right.
 2. Minimum age 16, to be confirmed by the lawyer.
 3. The genre list above.
 
