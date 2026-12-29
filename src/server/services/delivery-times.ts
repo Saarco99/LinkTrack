@@ -32,6 +32,7 @@ export async function estimateDeliveryTimes(input: {
             now,
             channel: recipient.channel,
             deliverInMorning: input.deliverInMorning,
+            delayMinutes: recipient.sendDelayMinutes,
             timeZone: recipient.timeZone,
             spread: deliverySpread(recipient.messageId),
           }),

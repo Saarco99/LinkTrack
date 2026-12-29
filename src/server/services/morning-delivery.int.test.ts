@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { countQueries } from "@tests/integration/count-queries";
 import {
   createChannelAccount,
   createPlayableTrack,
@@ -23,9 +24,11 @@ import {
   reopenMessage,
   saveCampaignTemplate,
   setDeliverInMorning,
+  setSendDelay,
 } from "@/server/repositories/campaigns";
 import { createContact } from "@/server/repositories/contacts";
 import { getAccountQueue, listAccountsWithWork } from "@/server/repositories/sending";
+import { estimateDeliveryTimes } from "./delivery-times";
 import { sendNextEmail, type SendingDeps } from "./sending";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9). No mail
@@ -121,10 +124,11 @@ function expectedSlot(messageId: string, timeZone: string, now: Date = BERLIN_DA
     now,
     channel: "email",
     deliverInMorning: true,
+    delayMinutes: null,
     timeZone,
     spread: deliverySpread(messageId),
   });
-  if (plan.kind !== "morning") throw new Error(plan.reason);
+  if (plan.kind !== "morning") throw new Error(plan.kind);
   return plan.at;
 }
 
@@ -283,5 +287,128 @@ describe("send in their morning", () => {
       .from(message)
       .where(eq(message.id, messageId));
     expect(row).toEqual({ state: "draft", sendAfter: null });
+  });
+});
+
+describe("send later", () => {
+  const HOUR = 3_600_000;
+  const after = (ms: number) => new Date(BERLIN_DAWN.getTime() + ms);
+  const idOf = async (workspaceId: string, campaignId: string, name: string) => {
+    const person = (await byName(workspaceId, campaignId)).get(name);
+    if (!person) throw new Error(`no ${name}`);
+    return person.messageId;
+  };
+
+  it("holds an approved email until its delay is over, and only that one", async () => {
+    const { workspaceId, accountId, campaignId, userId } = await setup(
+      [{ name: "Mara Example" }, { name: "Ines Example" }],
+      { morning: false },
+    );
+    const mara = await idOf(workspaceId, campaignId, "Mara Example");
+    const ines = await idOf(workspaceId, campaignId, "Ines Example");
+    // Set long before the approval: the delay starts there, not here.
+    expect(await setSendDelay(workspaceId, campaignId, [mara], 180, after(-9 * HOUR))).toBe(1);
+    expect((await byName(workspaceId, campaignId)).get("Mara Example")).toMatchObject({
+      state: "draft",
+      sendAfter: null,
+      sendDelayMinutes: 180,
+    });
+    const recipients = await listCampaignRecipients(workspaceId, campaignId);
+    const estimate = await estimateDeliveryTimes({
+      workspaceId,
+      channelAccountId: accountId,
+      deliverInMorning: false,
+      recipients,
+      now: BERLIN_DAWN,
+    });
+    expect(estimate.get(mara)).toEqual(after(3 * HOUR));
+    expect(estimate.get(ines)).toEqual(BERLIN_DAWN);
+
+    await approveMessages(workspaceId, campaignId, null, userId, { now: BERLIN_DAWN });
+    const people = await byName(workspaceId, campaignId);
+    expect(people.get("Mara Example")).toMatchObject({
+      state: "queued",
+      sendAfter: after(3 * HOUR),
+    });
+    expect(people.get("Ines Example")).toMatchObject({ state: "queued", sendAfter: null });
+
+    const { deps, sent, setClock } = fakeDeps(BERLIN_DAWN);
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    setClock(after(3 * HOUR - 1000));
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "idle" });
+    setClock(after(3 * HOUR));
+    expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
+    expect(sent.map((outgoing) => outgoing.messageId)).toEqual([ines, mara]);
+    // Gone is gone.
+    expect(await setSendDelay(workspaceId, campaignId, [mara, ines], 60)).toBe(0);
+  });
+
+  it("counts from now for an email that waits, and gives its morning back without a delay", async () => {
+    const { workspaceId, campaignId, userId } = await setup([
+      { name: "Mara Example", timezone: "Europe/Berlin" },
+    ]);
+    const mara = await idOf(workspaceId, campaignId, "Mara Example");
+    await approveMessages(workspaceId, campaignId, null, userId, { now: BERLIN_DAWN });
+    const sendAfter = async () =>
+      (await byName(workspaceId, campaignId)).get("Mara Example")?.sendAfter;
+
+    expect(await setSendDelay(workspaceId, campaignId, [mara], 60, after(HOUR))).toBe(1);
+    expect(await sendAfter()).toEqual(after(2 * HOUR));
+    // The morning switch is for everybody else.
+    await setDeliverInMorning(workspaceId, campaignId, false, BERLIN_DAWN);
+    expect(await sendAfter()).toEqual(after(2 * HOUR));
+    await setDeliverInMorning(workspaceId, campaignId, true, BERLIN_DAWN);
+    expect(await sendAfter()).toEqual(after(2 * HOUR));
+
+    expect(await setSendDelay(workspaceId, campaignId, [mara], null, BERLIN_DAWN)).toBe(1);
+    expect(await sendAfter()).toEqual(expectedSlot(mara, "Europe/Berlin"));
+  });
+
+  it("keeps the delay when the message goes back to draft, and starts it again", async () => {
+    const { workspaceId, campaignId, userId } = await setup([{ name: "Mara Example" }]);
+    const mara = await idOf(workspaceId, campaignId, "Mara Example");
+    await setSendDelay(workspaceId, campaignId, [mara], 60);
+    await approveMessages(workspaceId, campaignId, null, userId, { now: BERLIN_DAWN });
+    await cancelMessage(workspaceId, mara, userId);
+    await reopenMessage(workspaceId, mara, userId);
+    expect((await byName(workspaceId, campaignId)).get("Mara Example")).toMatchObject({
+      sendAfter: null,
+      sendDelayMinutes: 60,
+    });
+    await approveMessages(workspaceId, campaignId, [mara], userId, { now: after(5 * HOUR) });
+    expect((await byName(workspaceId, campaignId)).get("Mara Example")?.sendAfter).toEqual(
+      after(6 * HOUR),
+    );
+  });
+
+  it("leaves alone what is sent by hand, archived or of another workspace", async () => {
+    const { workspaceId, campaignId } = await setup([
+      { name: "Mara Example" },
+      { name: "Theo Example", soundcloudOnly: true },
+    ]);
+    const mara = await idOf(workspaceId, campaignId, "Mara Example");
+    const theo = await idOf(workspaceId, campaignId, "Theo Example");
+    expect(await setSendDelay(workspaceId, campaignId, [theo], 60)).toBe(0);
+    expect(await setSendDelay(await createWorkspace(), campaignId, [mara], 60)).toBe(0);
+    const other = await setup([{ name: "Ines Example" }]);
+    expect(await setSendDelay(workspaceId, other.campaignId, [mara], 60)).toBe(0);
+    await db().update(campaign).set({ archivedAt: new Date() }).where(eq(campaign.id, campaignId));
+    expect(await setSendDelay(workspaceId, campaignId, [mara, theo], 60)).toBe(0);
+  });
+
+  it("takes as many trips to the database for many people as for a few", async () => {
+    const people = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ name: `Person${index} Example` }));
+    const trips = async (count: number) => {
+      const { workspaceId, campaignId, userId } = await setup(people(count), { morning: false });
+      const ids = (await listCampaignRecipients(workspaceId, campaignId)).map(
+        (recipient) => recipient.messageId,
+      );
+      await approveMessages(workspaceId, campaignId, null, userId);
+      return countQueries(async () => {
+        expect(await setSendDelay(workspaceId, campaignId, ids, 60)).toBe(count);
+      });
+    };
+    expect(await trips(40)).toBe(await trips(2));
   });
 });

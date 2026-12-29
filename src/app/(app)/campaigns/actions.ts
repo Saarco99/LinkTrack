@@ -9,7 +9,7 @@ import { requireMember } from "@/server/auth/session";
 import { parseKnownMessages } from "@/server/domain/message-compose";
 import { recordManualReply } from "@/server/repositories/replies";
 import { MAX_PICKS } from "@/server/domain/campaign-recipients";
-import { approvalListSchema } from "@/server/domain/campaign-review";
+import { approvalListSchema, sendDelaySchema } from "@/server/domain/campaign-review";
 import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
@@ -31,6 +31,7 @@ import {
   saveCampaignTemplate,
   saveMessageText,
   setDeliverInMorning,
+  setSendDelay,
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
 import { draftCampaignFromPreset, getPreset } from "@/server/repositories/campaign-presets";
@@ -358,6 +359,23 @@ export async function setDeliverInMorningAction(
   const ok = await setDeliverInMorning(membership.workspaceId, campaignId, choice.data);
   if (ok) refresh();
   return { ok };
+}
+
+/** "Send later", for the emails the artist was shown: when they may go, never whether. */
+export async function setSendDelayAction(
+  campaignId: string,
+  messageIds: readonly string[],
+  delayMinutes: number | null,
+): Promise<{ ok: boolean; changed: number }> {
+  const { membership } = await requireMember();
+  const ids = approvalListSchema.safeParse(messageIds);
+  const delay = sendDelaySchema.safeParse(delayMinutes);
+  if (!idSchema.safeParse(campaignId).success || !ids.success || !delay.success) {
+    return { ok: false, changed: 0 };
+  }
+  const changed = await setSendDelay(membership.workspaceId, campaignId, ids.data, delay.data);
+  refresh();
+  return { ok: true, changed };
 }
 
 export async function cancelMessageAction(messageId: string): Promise<void> {

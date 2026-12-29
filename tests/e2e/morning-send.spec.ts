@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
@@ -213,4 +213,107 @@ test("an artist types a city to set a contact's time zone", async ({ page }, tes
   await page.reload();
   await openDisclosure(page, "Edit details");
   await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Berlin");
+});
+
+const openLater = async (page: Page, button: string, title: string) => {
+  // A press before the page is ready does nothing, so it is repeated.
+  await expect(async () => {
+    await page.getByRole("button", { name: button, exact: true }).first().click({ timeout: 1000 });
+    await expect(page.getByRole("dialog", { name: title })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return page.getByRole("dialog", { name: title });
+};
+
+test("an artist sends to one person later, changes it while it waits and takes it off", async ({
+  page,
+}, testInfo) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, campaignId } = await seed(workspaceId, zoneOutsideTheMorning());
+  await page.goto(`/campaigns/${campaignId}/review`);
+
+  let later = await openLater(page, "Send later", "Send later");
+  await later.getByLabel("Only some people").check();
+  // Nobody picked yet, so there is nothing to set.
+  await expect(later.getByRole("button", { name: "Send 1 h later" })).toBeDisabled();
+  await later.getByLabel(`Wren Sample ${suffix}`).check();
+  await expect(later).toContainText(/Wren Sample .+ their time/);
+  await later.getByRole("slider", { name: "Hours" }).fill("7");
+  await later.getByRole("slider", { name: "Minutes" }).focus();
+  await page.keyboard.type("30");
+  await expect(later).toContainText(/If you approve now: goes out about .+/);
+  await page.screenshot({ path: testInfo.outputPath("send-later.png") });
+  await later.getByRole("button", { name: "Send 7 h 30 min later" }).click();
+  await expect(later).toHaveCount(0);
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 email goes out later.")).toBeVisible();
+
+  const wren = await openMessage(page, `Wren Sample ${suffix}`);
+  const juno = await openMessage(page, `Juno Sample ${suffix}`);
+  await expect(wren.getByText("7 h 30 min later", { exact: true })).toBeVisible();
+  await expect(juno.getByText("later", { exact: true })).toHaveCount(0);
+
+  // The question before sending says that one of them waits.
+  await page.getByRole("button", { name: "Approve and send 2 messages" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText(
+    "1 email goes out from nova@example.com later",
+  );
+  await page.getByRole("alertdialog").getByRole("button", { name: "Go back" }).click();
+  await approveAll(page, 2);
+  const sending = page.getByRole("region", { name: "Sending" });
+  await expect(sending).toContainText("1 email waits until the time you set.");
+  await expect(wren).toContainText(/Goes out about .+ GMT\+4 · .+ their time/);
+
+  const waits = async () => {
+    const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+    try {
+      const { rows } = await pool.query<{ minutes: number | null }>(
+        `select round(extract(epoch from m.send_after - now()) / 60)::int as minutes
+         from message m join campaign_recipient cr on cr.id = m.campaign_recipient_id
+         where cr.campaign_id = $1 order by m.send_after nulls last`,
+        [campaignId],
+      );
+      return rows.map((row) => row.minutes);
+    } finally {
+      await pool.end();
+    }
+  };
+  const [held, atOnce] = await waits();
+  expect(held).toBeGreaterThan(445);
+  expect(held).toBeLessThanOrEqual(450);
+  expect(atOnce).toBeNull();
+
+  later = await openLater(page, "Sends 7 h 30 min later", `Send later to Wren Sample ${suffix}`);
+  await later.getByRole("button", { name: "1 day", exact: true }).click();
+  await later.getByRole("button", { name: "Send 1 day later" }).click();
+  await expect(wren.getByText("1 day later", { exact: true })).toBeVisible();
+  expect((await waits())[0]).toBeGreaterThan(1435);
+
+  later = await openLater(page, "Sends 1 day later", `Send later to Wren Sample ${suffix}`);
+  await later.getByRole("button", { name: "No delay" }).click();
+  await expect(wren.getByRole("button", { name: "Send later" })).toBeVisible();
+  expect(await waits()).toEqual([null, null]);
+});
+
+test.describe("send later on a small phone", () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+
+  test("the window fits, also right-to-left", async ({ page }, testInfo) => {
+    const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+    const { campaignId } = await seed(workspaceId, zoneOutsideTheMorning());
+    await page.goto(`/campaigns/${campaignId}/review`);
+    const later = await openLater(page, "Send later", "Send later");
+    await later.getByLabel("Only some people").check();
+    const wheel = later.getByRole("group", { name: "How long to wait" });
+    for (const direction of ["ltr", "rtl"]) {
+      await page.evaluate((dir) => document.documentElement.setAttribute("dir", dir), direction);
+      const sideways = await later.evaluate((box) => box.scrollWidth - box.clientWidth);
+      expect(sideways).toBeLessThanOrEqual(0);
+      await wheel.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath(`send-later-${direction}.png`) });
+    }
+    await later.getByRole("button", { name: "3 h", exact: true }).tap();
+    await later.getByLabel("All 2 people who get an email").check();
+    await later.getByRole("button", { name: "Send 3 h later" }).tap();
+    await expect(page.getByText("2 emails go out later.")).toBeVisible();
+  });
 });

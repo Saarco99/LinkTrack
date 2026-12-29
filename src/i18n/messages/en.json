@@ -559,6 +559,7 @@
           "Each message then shows about when it goes out, in your time and in theirs.",
           "You still approve every message yourself.",
           "People without a time zone get their email as soon as your sending pace allows.",
+          "Don’t know the time zones? Press Send later on the review step and turn the wheel to how long LinkTrack waits after you approve, for everyone or only some people.",
           "Your sending pace and daily limit come first. With a long list, some emails can arrive after 11.",
           "This is for email only. You send SoundCloud, Trackstack, Instagram and WhatsApp messages by hand, whenever you like."
         ]
@@ -3422,7 +3423,8 @@
         "unsaved": "{count, plural, one {You changed a message and have not saved it. Go back and save it first.} other {You changed # messages and have not saved them. Go back and save them first.}}",
         "back": "Go back",
         "inProgress": "Approving…",
-        "noMoreOffers": "LinkTrack won’t offer this again in this browser."
+        "noMoreOffers": "LinkTrack won’t offer this again in this browser.",
+        "emailsLater": "{count, plural, one {# email goes out from {from} later, when the time you set is over.} other {# emails go out from {from} later, when the time you set is over.}}"
       },
       "erased": "Deleted contact",
       "sentAt": "Sent {date}",
@@ -3463,7 +3465,8 @@
         "pausedFix": "Fix it in your email settings and sending picks up again.",
         "fixSettings": "Open email settings",
         "noAccount": "This campaign has no email account, so emails cannot go out. Connect one in your email settings.",
-        "morning": "{count, plural, one {# email waits for that person’s morning.} other {# emails wait for each person’s morning.}}"
+        "morning": "{count, plural, one {# email waits for that person’s morning.} other {# emails wait for each person’s morning.}}",
+        "later": "{count, plural, one {# email waits until the time you set.} other {# emails wait until the time you set.}}"
       },
       "morning": {
         "label": "Deliver in each person’s morning",
@@ -3474,6 +3477,47 @@
         "ifApprovedNow": "If you approve now: goes out about {when}",
         "theirTime": "{time} their time",
         "noTimeZone": "no time zone on this contact"
+      },
+      "later": {
+        "button": "Send later",
+        "change": "Sends {delay} later",
+        "hint": "Approve now, and some or all emails go out after a time you pick.",
+        "some": "{count, plural, one {# email goes out later.} other {# emails go out later.}}",
+        "badge": "{delay} later",
+        "title": "Send later",
+        "titleOne": "Send later to {name}",
+        "text": "Turn the wheels to how long LinkTrack waits after you approve. An email you already approved waits from now.",
+        "who": "Who gets it later?",
+        "everyone": "{count, plural, other {All # people who get an email}}",
+        "onlySome": "Only some people",
+        "search": "Search people",
+        "nobody": "Nobody has this name.",
+        "theirs": "{time} their time",
+        "wheel": "How long to wait",
+        "wheelDays": "Days",
+        "wheelHours": "Hours",
+        "wheelMinutes": "Minutes",
+        "dayUnit": "days",
+        "hourUnit": "h",
+        "minuteUnit": "min",
+        "daysSpoken": "{count, plural, one {# day} other {# days}}",
+        "hoursSpoken": "{count, plural, one {# hour} other {# hours}}",
+        "minutesSpoken": "{count, plural, one {# minute} other {# minutes}}",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "hours": "{count, number} h",
+        "minutes": "{count, number} min",
+        "goesOut": "Goes out about {when}",
+        "ifApprovedNow": "If you approve now: goes out about {when}",
+        "pickTime": "Pick how long to wait.",
+        "beforeMorning": "This comes before “Deliver in each person’s morning”.",
+        "byHand": "Messages you send by hand have no delay: you pick the moment.",
+        "set": "Send {delay} later",
+        "setNone": "Send later",
+        "remove": "No delay",
+        "cancel": "Cancel",
+        "saved": "Saved.",
+        "partly": "Saved. Some emails were already on their way, so they kept their time.",
+        "error": "This could not be saved. Try again."
       },
       "failure": {
         "delivery_unknown": "The connection broke while this email was going out, so it may have arrived. Check your Sent folder: if it is there, mark it as sent. If not, move it back to draft and approve it again.",

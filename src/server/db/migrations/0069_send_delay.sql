@@ -1,0 +1,2 @@
+ALTER TABLE "message" ADD COLUMN "send_delay_minutes" integer;--> statement-breakpoint
+ALTER TABLE "message" ADD CONSTRAINT "message_send_delay_check" CHECK ("message"."send_delay_minutes" between 1 and 10080);

@@ -15,7 +15,7 @@ export const MORNING_WINDOW: SendWindow = {
 };
 
 export type DeliveryPlan =
-  | { kind: "morning"; at: Date }
+  | { kind: "morning" | "later"; at: Date }
   | {
       kind: "now";
       reason: "switched_off" | "not_email" | "no_time_zone" | "invalid_time_zone";
@@ -27,16 +27,24 @@ export type DeliveryPlan =
  * not land in every inbox at 09:00 sharp. When the window is open but the
  * person's place in it has passed, the email goes at once; when today's
  * window has closed, it goes in the next one.
+ *
+ * A delay the artist picked for the person ("Send later") is a decision about
+ * this very email, so it comes before the campaign's morning switch.
  */
 export function planDelivery(input: {
   now: Date;
   channel: DeliveryChannel;
   deliverInMorning: boolean;
+  /** Counted from `now`: the approval, or the moment the artist set it on a waiting email. */
+  delayMinutes: number | null;
   timeZone: string | null;
   spread: number;
 }): DeliveryPlan {
   // SoundCloud, Trackstack, Instagram and WhatsApp are sent by hand: the artist picks the moment.
   if (input.channel !== "email") return { kind: "now", reason: "not_email" };
+  if (input.delayMinutes !== null) {
+    return { kind: "later", at: new Date(input.now.getTime() + input.delayMinutes * 60_000) };
+  }
   if (!input.deliverInMorning) return { kind: "now", reason: "switched_off" };
   const timeZone = input.timeZone?.trim() ?? "";
   if (timeZone === "") return { kind: "now", reason: "no_time_zone" };
@@ -57,7 +65,7 @@ export function planDelivery(input: {
 
 /** `message.send_after`: null lets the email go as soon as pace and cap allow. */
 export function sendAfterOf(plan: DeliveryPlan): Date | null {
-  return plan.kind === "morning" ? plan.at : null;
+  return plan.kind === "now" ? null : plan.at;
 }
 
 /**

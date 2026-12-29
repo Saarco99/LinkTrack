@@ -18,6 +18,7 @@ function plan(
   return planDelivery({
     channel: "email",
     deliverInMorning: true,
+    delayMinutes: null,
     timeZone: "Europe/Berlin",
     spread: 0,
     ...rest,
@@ -26,7 +27,7 @@ function plan(
 }
 
 function morningAt(result: DeliveryPlan): string {
-  if (result.kind !== "morning") throw new Error(`expected a morning plan, got ${result.reason}`);
+  if (result.kind !== "morning") throw new Error(`expected a morning plan, got ${result.kind}`);
   return result.at.toISOString();
 }
 
@@ -37,6 +38,21 @@ describe("MORNING_WINDOW", () => {
 });
 
 describe("planDelivery", () => {
+  it("puts a delay of the person's own before their morning", () => {
+    const now = "2026-12-15T05:00:00.000Z";
+    const later = { kind: "later", at: new Date("2026-12-15T08:15:00.000Z") };
+    expect(plan({ now, delayMinutes: 195 })).toEqual(later);
+    expect(plan({ now, delayMinutes: 195, deliverInMorning: false, timeZone: null })).toEqual(
+      later,
+    );
+    expect(sendAfterOf(plan({ now, delayMinutes: 195 }))).toEqual(later.at);
+    // Sent by hand: the artist picks the moment.
+    expect(plan({ now, delayMinutes: 195, channel: "whatsapp" })).toEqual({
+      kind: "now",
+      reason: "not_email",
+    });
+  });
+
   it("waits for the window to open later today", () => {
     // Tuesday 06:00 in Berlin; spread 0 is the opening minute.
     expect(morningAt(plan({ now: "2026-12-15T05:00:00.000Z" }))).toBe("2026-12-15T08:00:00.000Z");
