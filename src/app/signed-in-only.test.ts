@@ -10,6 +10,9 @@ import { expect, it } from "vitest";
 // It reads text, so it cannot see whether the answer to the question is used.
 const APP = fileURLToPath(new URL(".", import.meta.url));
 const ASKS = /\b(?:requireMember|findMember|requireAdmin)\(/;
+/** The pool belongs to listeners, with or without a workspace. */
+const ASKS_LISTENER = /\b(?:requireListener|findListener)\(/;
+const asksOf = (file: string) => (file.startsWith("pool/") ? ASKS_LISTENER : ASKS);
 
 /** What people without an account reach, and what guards it instead. */
 const PUBLIC = [
@@ -53,9 +56,9 @@ function functionsOf(source: string): { name: string; exported: boolean; body: s
 }
 
 /** Exported functions that neither ask for a member nor call one in the same file that does. */
-function openFunctions(source: string): string[] {
+function openFunctions(source: string, asks: RegExp): string[] {
   const all = functionsOf(source);
-  const guards = new Set(all.filter((one) => ASKS.test(one.body)).map((one) => one.name));
+  const guards = new Set(all.filter((one) => asks.test(one.body)).map((one) => one.name));
   return all
     .filter((one) => one.exported && !guards.has(one.name))
     .filter((one) => ![...guards].some((guard) => new RegExp(`\\b${guard}\\(`).test(one.body)))
@@ -68,7 +71,9 @@ it("every action asks for a member, or is public", () => {
   );
   expect(files.length).toBeGreaterThan(25);
   const own = files.filter((file) => !isPublic(file));
-  const open = own.flatMap((file) => openFunctions(read(file)).map((name) => `${file}: ${name}`));
+  const open = own.flatMap((file) =>
+    openFunctions(read(file), asksOf(file)).map((name) => `${file}: ${name}`),
+  );
   expect(open).toEqual([]);
   // Actions are functions in a file of their own; any other form would slip past the check above.
   const others = own.filter(
@@ -88,21 +93,17 @@ it("every route asks for a member, or is public", () => {
   ).toEqual([]);
   const own = files.filter((file) => !isPublic(file));
   expect(own.length).toBeGreaterThan(8);
-  const open = own.flatMap((file) => openFunctions(read(file)).map((name) => `${file}: ${name}`));
+  const open = own.flatMap((file) =>
+    openFunctions(read(file), asksOf(file)).map((name) => `${file}: ${name}`),
+  );
   expect(open).toEqual([]);
   expect(own.filter((file) => OTHER_EXPORTS.test(read(file)))).toEqual([]);
 });
 
-it("every page, action and route of the pool asks for a listener", () => {
-  const files = filesUnder("pool", /^(?:page\.tsx|route\.ts|actions\.ts)$/);
-  expect(files.length).toBeGreaterThan(5);
-  const asks = /\b(?:requireListener|findListener)\(/;
-  expect(files.filter((file) => !asks.test(read(file)))).toEqual([]);
-  const actions = files.filter((file) => file.endsWith("actions.ts"));
-  const open = actions.flatMap((file) =>
-    functionsOf(read(file)).filter((one) => one.exported && !asks.test(one.body)),
-  );
-  expect(open).toEqual([]);
+it("every page of the pool asks for a listener", () => {
+  const files = filesUnder("pool", /^page\.tsx$/);
+  expect(files.length).toBeGreaterThan(2);
+  expect(files.filter((file) => !ASKS_LISTENER.test(read(file)))).toEqual([]);
 });
 
 it("every page of the artist app asks for a member", () => {
