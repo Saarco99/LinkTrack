@@ -358,8 +358,7 @@
           "Open Account, then Profile.",
           "Fill in your artist name, a short bio and a signature. The bio shows on listening pages, and the signature can go at the end of your messages.",
           "Add your links: SoundCloud, Instagram, Spotify, Beatport, Bandcamp and your website. They show on every listening page.",
-          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best.",
-          "Check Your time zone, pick another one if it is wrong, and press Save time zone. Your release days, follow-ups and daily digest use it."
+          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
         ]
       },
       "look": {
@@ -460,7 +459,7 @@
           "One by one: open Contacts, press New contact, enter their name and at least one way to reach them, and press Create contact.",
           "Paste a SoundCloud profile and press Check: LinkTrack shows their name and picture, so you can see it’s the right person.",
           "For WhatsApp, choose the country code next to the number and type the rest, or paste the full number: the country is filled in for you.",
-          "Add more if you like: their role (DJ, producer, label or press), genres, country, time zone, nickname and private notes. The nickname can be used to greet them in your message.",
+          "Add more if you like: their role (DJ, producer, label or press), genres, country, nickname and private notes. The nickname can be used to greet them in your message.",
           "Many at once: press Import contacts (CSV file) and choose a CSV file saved from a spreadsheet or address book. Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. You see what will be added before anything is saved. Rows with an email or a SoundCloud profile you already have are not added twice.",
           "Press Lists to group people, like “Techno DJs” or “Labels”. A person can be on several lists, and you can pick a whole list when you send.",
           "If two contacts look like the same person, LinkTrack shows them under Possible duplicates so you can merge them.",
@@ -544,23 +543,22 @@
           "Press Approve and send on one message, or the button at the bottom for every message that is ready. LinkTrack first says how many go out and what happens next, and asks you to confirm. When some of them are messages you send by hand, the button says Approve: those go to your Send by hand list."
         ]
       },
-      "morning": {
-        "title": "Send in their morning",
+      "later": {
+        "title": "Send later",
         "do": [
-          "Open the person’s contact page, press Edit details and set their Time zone.",
-          "On the review step, tick Deliver in each person’s morning.",
+          "On the review step, press Send later.",
+          "Pick everyone or only some people, and turn the wheels to how long to wait.",
           "Approve as usual."
         ],
-        "alt": "The review step, with the box to deliver in each person’s morning.",
-        "intro": "Emails can arrive between 9 and 11 in the morning, where each person lives. This is off until you turn it on for a campaign.",
+        "alt": "The Send later window, with wheels for days, hours and minutes.",
+        "intro": "Approve now and let the emails go out later, for example when the person is awake.",
         "steps": [
-          "First, open the person’s contact page and press Edit details. Under Time zone, type their city, pick it from the list and press Save changes.",
-          "On the campaign’s last step, the review, tick Deliver in each person’s morning. You see the checkbox only when someone who gets an email has a time zone.",
-          "Each message then shows about when it goes out, in your time and in theirs.",
-          "You still approve every message yourself.",
-          "People without a time zone get their email as soon as your sending pace allows.",
-          "Don’t know the time zones? Press Send later on the review step and turn the wheel to how long LinkTrack waits after you approve, for everyone or only some people.",
-          "Your sending pace and daily limit come first. With a long list, some emails can arrive after 11.",
+          "On the campaign’s last step, the review, press Send later.",
+          "Pick who gets it later: everyone who gets an email, or only some people. Inside one message, Send later is for that person only.",
+          "Turn the wheels to how long LinkTrack waits, from five minutes to almost a week. You see when it goes out.",
+          "You still approve every message yourself. The wait starts when you approve.",
+          "To take it back, open Send later again and press No delay.",
+          "Your sending pace and daily limit come first. With a long list, some emails can go out a little later.",
           "This is for email only. You send SoundCloud, Trackstack, Instagram and WhatsApp messages by hand, whenever you like."
         ]
       },
@@ -643,7 +641,7 @@
           "Listened to the end means they really heard almost all of the track. Skipping ahead doesn’t count.",
           "Each campaign shows its results, from sent to replied, and you can press Download as a spreadsheet to open them in Excel, Numbers or Google Sheets.",
           "Each contact’s page starts with your history: the last message, what they opened and what they did last. Press Activity for every step.",
-          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each morning, around 9:00 in your time zone."
+          "If this server sends account emails, you can turn on the Daily digest in Account, then Email, to get yesterday’s activity in one email each morning, around 9:00."
         ]
       },
       "heatMap": {
@@ -697,7 +695,7 @@
         "intro": "When a track is released, LinkTrack turns its private listening pages into Out now pages and drafts a thank-you note to the people who supported it. Nothing is sent until you approve it.",
         "steps": [
           "Open the track, press Release day and then Set release day.",
-          "Pick the release date. Today puts the track out as soon as you confirm; a later date sets it ahead, and the pages switch at the start of that day in your time zone.",
+          "Pick the release date. Today puts the track out as soon as you confirm; a later date sets it ahead, and the pages switch at the start of that day.",
           "Add up to 4 links to stores, streaming services or a smart link, in the order you want the buttons. LinkTrack names Spotify, Apple Music, Beatport, Bandcamp and other stores for you, and you can rename any button.",
           "On the day, every private listening link of the track shows Out now with your store buttons. The private player and downloads are gone.",
           "LinkTrack drafts a campaign called It's out to everyone who played the track, answered or replied, without people who opted out. Open it from Home or the track page, change the text or the people, and approve it like any campaign.",
@@ -880,7 +878,7 @@
           "Names, the track and the private link are filled in for each person.",
           "A live preview shows the message as each person gets it.",
           "Save a message as a template, or copy a whole campaign for your next track.",
-          "Emails can arrive in each person’s morning when you add their time zone."
+          "Emails can wait: turn a wheel to how long after you approve they go out, for everyone or one person."
         ]
       },
       "deliverability": {
@@ -2018,7 +2016,7 @@
       "form": {
         "intro": "Pick the day it comes out and add up to 4 links to stores, streaming services or a smart link. Today or an earlier date puts it out now; a later date waits for that day.",
         "date": "Release date",
-        "dateHint": "The pages switch at the start of this day in your time zone. You can change your time zone in Account, then Profile.",
+        "dateHint": "The pages switch at the start of this day.",
         "linksLegend": "Where to find it",
         "linksHint": "The buttons show in this order. Leave a row empty if you need fewer.",
         "url": "Link {number}",
@@ -2133,21 +2131,6 @@
     },
     "save": "Save profile",
     "saving": "Saving…",
-    "timeZone": {
-      "heading": "Time zone",
-      "label": "Your time zone",
-      "hint": "Your release days, follow-ups, daily digest and the dates on Home use it. A release day you already set moves to the new time zone too.",
-      "suggestion": "You haven’t chosen a time zone yet, so LinkTrack uses UTC. This device is set to {zone}. If that is right, press Save time zone.",
-      "save": "Save time zone",
-      "saving": "Saving…",
-      "ask": {
-        "question": "{count, plural, one {This puts {tracks} out now, because {date} has already begun in {zone}.} other {This puts {tracks} out now, because their release days have already begun in {zone}.}}",
-        "more": "{count, plural, one {# more track} other {# more tracks}}",
-        "what": "Private pages lose the player and show your store buttons.",
-        "yes": "Yes, change it",
-        "no": "Not yet"
-      }
-    },
     "picture": {
       "heading": "Profile picture",
       "hint": "Shown in LinkTrack and on your listening pages. A square photo works best.",
@@ -2535,7 +2518,7 @@
       "description": "Upload a CSV file from a spreadsheet or address book. You will see what will be added before anything is saved. Existing contacts are never changed.",
       "rules": "Each row needs a name and an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number. Files can have up to {maxRows, number} rows and 1 MB.",
       "columnsHeading": "Recognised columns",
-      "columnsList": "Name (or First name and Last name), Nickname, Role, Email, SoundCloud, Trackstack, Instagram, WhatsApp, Country, Time zone, Genres, Lists (or Tags), Priority, Preferred channel, How they take demos, Notes, Do not contact. Other columns are ignored.",
+      "columnsList": "Name (or First name and Last name), Nickname, Role, Email, SoundCloud, Trackstack, Instagram, WhatsApp, Country, Genres, Lists (or Tags), Priority, Preferred channel, How they take demos, Notes, Do not contact. Other columns are ignored.",
       "file": "CSV file",
       "check": "Check file",
       "checking": "Checking…",
@@ -2682,9 +2665,6 @@
         "whatsappNumber": "WhatsApp number",
         "country": "Country",
         "countryNone": "Not set",
-        "timezone": "Time zone",
-        "timezoneHint": "Start typing their city, like Berlin, and pick it from the list. Emails then arrive in their morning. Leave it empty if you don’t know.",
-        "timezonePlaceholder": "Europe/Berlin",
         "preferredChannel": "Preferred channel",
         "preferredChannelNone": "No preference",
         "genres": "Genres",
@@ -2730,7 +2710,6 @@
       "phone_needs_country": "Add the country of this number, or start with + and the country code, like +44 7700 900123.",
       "phone_other_country": "This looks like a number from another country. Choose that country, or paste the full number with its + code.",
       "invalid_country": "Use a two-letter country code, like DE or GB.",
-      "invalid_timezone": "Use a time zone name, like Europe/Berlin.",
       "no_channel": "Add an email, a SoundCloud profile, a Trackstack inbox, an Instagram handle or a WhatsApp number.",
       "channel_address_missing": "Add the address for this channel first.",
       "missingUnsubscribeLink": "The opt-out link has to be in this line once.",
@@ -3415,7 +3394,6 @@
         "done": "{count, plural, =0 {Nothing was approved. The messages changed in the meantime.} one {# message approved.} other {# messages approved.}}",
         "sendByHand": "{count, plural, one {Next: send # by hand} other {Next: send # by hand}}",
         "emails": "{count, plural, one {# email goes out from {from} as soon as your sending pace allows.} other {# emails go out from {from}, one at a time, as soon as your sending pace allows.}}",
-        "emailsMorning": "{count, plural, one {# email goes out from {from}, in that person’s morning when their time zone is known.} other {# emails go out from {from}, one at a time, in each person’s morning when their time zone is known.}}",
         "canCancel": "You can cancel an email until it goes out.",
         "sendingPaused": "Sending is paused now, because your email account has a problem. Approved emails wait until you fix it in your email settings.",
         "byHand": "{count, plural, one {# {channels} message you send by hand. LinkTrack gets it ready on your list.} other {# {channels} messages you send by hand. LinkTrack gets them ready on your list.}}",
@@ -3429,7 +3407,7 @@
         "emailsLater": "{count, plural, one {# email goes out from {from} later, when the time you set is over.} other {# emails go out from {from} later, when the time you set is over.}}"
       },
       "erased": "Deleted contact",
-      "sentAt": "Sent {date}",
+      "sentAt": "Sent <date></date>",
       "subject": "Subject:",
       "approve": "Approve and send",
       "approveNamed": "Approve and send the message to {name}",
@@ -3467,18 +3445,8 @@
         "pausedFix": "Fix it in your email settings and sending picks up again.",
         "fixSettings": "Open email settings",
         "noAccount": "This campaign has no email account, so emails cannot go out. Connect one in your email settings.",
-        "morning": "{count, plural, one {# email waits for that person’s morning.} other {# emails wait for each person’s morning.}}",
+        "planned": "{count, plural, one {# email waits for the time it was approved for.} other {# emails wait for the time they were approved for.}}",
         "later": "{count, plural, one {# email waits until the time you set.} other {# emails wait until the time you set.}}"
-      },
-      "morning": {
-        "label": "Deliver in each person’s morning",
-        "hint": "Emails arrive between 9 and 11 in the morning, their time. People with no time zone on their contact page get it as soon as your sending pace allows. Your pace and daily limit still come first.",
-        "saved": "Saved.",
-        "error": "This could not be saved. Try again.",
-        "goesOut": "Goes out about {when}",
-        "ifApprovedNow": "If you approve now: goes out about {when}",
-        "theirTime": "{time} their time",
-        "noTimeZone": "no time zone on this contact"
       },
       "later": {
         "button": "Send later",
@@ -3494,7 +3462,6 @@
         "onlySome": "Only some people",
         "search": "Search people",
         "nobody": "Nobody has this name.",
-        "theirs": "{time} their time",
         "wheel": "How long to wait",
         "wheelDays": "Days",
         "wheelHours": "Hours",
@@ -3511,7 +3478,6 @@
         "goesOut": "Goes out about {when}",
         "ifApprovedNow": "If you approve now: goes out about {when}",
         "pickTime": "Pick how long to wait.",
-        "beforeMorning": "This comes before “Deliver in each person’s morning”.",
         "byHand": "Messages you send by hand have no delay: you pick the moment.",
         "set": "Send {delay} later",
         "setNone": "Send later",
@@ -3540,15 +3506,14 @@
         "address_bounced": "Not sent: an earlier email to this address came back because it does not exist. Change the address on the contact page.",
         "gmail_disconnected": "Gmail is disconnected."
       },
-      "replied": "Replied {date}",
-      "repliedByHand": "Marked as replied {date}",
+      "replied": "Replied <date></date>",
+      "repliedByHand": "Marked as replied <date></date>",
       "markReplied": "Mark as replied",
       "markRepliedNamed": "Mark {name} as replied",
       "followUp": {
         "title": "Follow up with {name}",
         "dateTime": "LinkTrack writes a draft on",
         "hint": "LinkTrack waits at least {days} days after sending, then creates a draft for you to review, at the latest {maxDays} days after sending. It never sends a follow-up automatically.",
-        "timeZone": "Times are in {timeZone}.",
         "save": "Save date and time",
         "saved": "Saved. The follow-up still needs your approval.",
         "errors": {
@@ -3556,7 +3521,7 @@
           "not_eligible": "This message can no longer receive a follow-up draft.",
           "not_contactable": "This contact cannot be messaged because they opted out or are marked do not contact.",
           "invalid_date_time": "Choose a valid date and time.",
-          "invalid_time_zone": "Your account's time zone is not valid. Choose it again in Account, then Profile.",
+          "invalid_time_zone": "This could not be saved. Reload the page and try again.",
           "too_soon": "Choose a date at least seven days after the original message was sent.",
           "too_late": "Choose a date at most {days} days after the original message was sent."
         }
@@ -4009,7 +3974,7 @@
       "description": "A once-a-day plain-text email with yesterday's listening activity and replies.",
       "enabled": "Daily digest is on.",
       "disabled": "Daily digest is off.",
-      "deliveryNote": "It arrives around 9:00 in the morning in your time zone ({zone}) and covers the day before, from midnight to midnight. You can change your time zone in <profile>Profile</profile>. If you turn the digest on after 9:00, the first one comes within the hour. No activity means you still get a digest with zero totals.",
+      "deliveryNote": "It arrives around 9:00 in the morning and covers the day before, from midnight to midnight. If you turn the digest on after 9:00, the first one comes within the hour. No activity means you still get a digest with zero totals.",
       "turnOn": "Turn daily digest on",
       "turnOff": "Turn daily digest off",
       "ownerOnly": "Only the owner of this account can turn the daily digest on or off.",
@@ -4696,7 +4661,7 @@
     "intro": "LinkTrack helps artists send unreleased music privately and see who listened. This page explains what this LinkTrack keeps, and why. The person who runs this LinkTrack is responsible for the data on it.",
     "account": {
       "heading": "Your account",
-      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We also keep your time zone, which your browser tells us when you sign up and you can change in your profile, so that dates and times are right for you."
+      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We also keep the time zone your browser tells us, so that dates and times are right for you."
     },
     "google": {
       "heading": "Signing in with Google",

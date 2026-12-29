@@ -234,7 +234,7 @@ test("the guide has a table of contents whose links jump to each part", async ({
     ["Send an EP or album", "releases"],
     ["Save a message as a template", "templates"],
     ["Use a campaign again", "copy"],
-    ["Send in their morning", "morning"],
+    ["Send later", "later"],
     ["See which parts people heard", "heat-map"],
     ["Write down who played it and share a report", "support"],
     ["Find out whose copy leaked", "leaks"],

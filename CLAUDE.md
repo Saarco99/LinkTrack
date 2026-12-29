@@ -159,7 +159,7 @@ Local email testing uses **Mailpit** (in `docker-compose.dev.yml`) as a fake SMT
 - Validate all external input with Zod. Parse env once in `src/lib/env.ts` and fail fast on a missing variable.
 - Every Server Action and route handler checks auth and workspace scope first, and returns typed results. No thrown strings.
 - Use `crypto.randomBytes(16+)` (base64url) for listening tokens, never sequential IDs, and compare tokens in constant time.
-- Dates are stored in UTC. Display them in the artist's timezone. Schedule emails in the recipient's timezone when it is known.
+- Dates are stored in UTC. Display them on the artist's clock, which follows their device. Never ask for or name a time zone (maintainer decision, 2026-12-29).
 - Accessible UI: labels, focus states, keyboard navigation (the assisted queue must be fully keyboard-driven).
 - Every user-facing string goes through next-intl. No hard-coded copy in components.
 - No dead code, no commented-out code, no `console.log` in committed code (use the logger in `src/lib/logger.ts`, which redacts tokens and emails).

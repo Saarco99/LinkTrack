@@ -169,7 +169,6 @@ describe("saveReleaseDay", () => {
     expect(thanks).toMatchObject({
       name: "It's out: Night Drive (Extended Mix)",
       status: "draft",
-      deliverInMorning: true,
       subjectTemplate: "It's out: {{track}}",
       bodyTemplate:
         "Hi {{first_name}}, thanks for supporting {{track}} early. It's out today: {{listen_link}}",

@@ -17,7 +17,6 @@ import {
   message,
   reply,
   user,
-  workspace,
   workspaceMember,
 } from "@/server/db/schema";
 import {
@@ -203,22 +202,29 @@ describe("follow-up repository", () => {
     );
   });
 
-  it("saves a workspace-local schedule only for eligible messages and scopes by workspace", async () => {
+  it("saves the hour on the clock it was picked on, only for eligible messages and scopes by workspace", async () => {
     const workspaceId = await createWorkspace();
     const otherWorkspaceId = await createWorkspace();
     const tree = await createFullTree(workspaceId);
     const sent = await prepareSentMessage(workspaceId, tree);
-    await db()
-      .update(workspace)
-      .set({ timezone: "Europe/Berlin" })
-      .where(eq(workspace.id, workspaceId));
+    const inBerlin = (localDateTime: string) => ({ localDateTime, timeZone: "Europe/Berlin" });
 
     const selected = formatDateTimeLocal(defaultFollowUpAt(sent.sentAt), "Europe/Berlin");
     if (!selected) throw new Error("expected valid fixture time zone");
-    await expect(setFollowUpSchedule(workspaceId, sent.messageId, selected)).resolves.toEqual({
+    await expect(
+      setFollowUpSchedule(workspaceId, sent.messageId, inBerlin(selected)),
+    ).resolves.toEqual({
       ok: true,
     });
-    await expect(setFollowUpSchedule(otherWorkspaceId, sent.messageId, selected)).resolves.toEqual({
+    const [saved] = await db()
+      .select({ followUpAt: campaignRecipient.followUpAt })
+      .from(campaignRecipient)
+      .where(eq(campaignRecipient.id, sent.recipientId));
+    // Whole minutes: the form has no seconds.
+    expect(formatDateTimeLocal(saved!.followUpAt!, "Europe/Berlin")).toBe(selected);
+    await expect(
+      setFollowUpSchedule(otherWorkspaceId, sent.messageId, inBerlin(selected)),
+    ).resolves.toEqual({
       ok: false,
       reason: "not_found",
     });
@@ -228,7 +234,9 @@ describe("follow-up repository", () => {
       "Europe/Berlin",
     );
     if (!tooSoon) throw new Error("expected valid fixture time zone");
-    await expect(setFollowUpSchedule(workspaceId, sent.messageId, tooSoon)).resolves.toEqual({
+    await expect(
+      setFollowUpSchedule(workspaceId, sent.messageId, inBerlin(tooSoon)),
+    ).resolves.toEqual({
       ok: false,
       reason: "too_soon",
     });
@@ -237,7 +245,9 @@ describe("follow-up repository", () => {
       .update(listenLink)
       .set({ firstViewedAt: new Date() })
       .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, sent.linkId)));
-    await expect(setFollowUpSchedule(workspaceId, sent.messageId, selected)).resolves.toEqual({
+    await expect(
+      setFollowUpSchedule(workspaceId, sent.messageId, inBerlin(selected)),
+    ).resolves.toEqual({
       ok: false,
       reason: "not_eligible",
     });
@@ -327,7 +337,12 @@ describe("follow-up cut-off", () => {
     expect([...drafts.keys()]).toEqual([recent.recipientId]);
     expect(drafts.has(old.recipientId)).toBe(false);
     await expect(
-      setFollowUpSchedule(workspaceId, old.messageId, "2099-01-01T10:00", now),
+      setFollowUpSchedule(
+        workspaceId,
+        old.messageId,
+        { localDateTime: "2099-01-01T10:00", timeZone: "UTC" },
+        now,
+      ),
     ).resolves.toEqual({ ok: false, reason: "not_eligible" });
   });
 
@@ -339,11 +354,21 @@ describe("follow-up cut-off", () => {
     const atLatest = formatDateTimeLocal(latest, "UTC");
     const afterLatest = formatDateTimeLocal(new Date(latest.getTime() + 60_000), "UTC");
     if (!atLatest || !afterLatest) throw new Error("expected valid fixture time zone");
-    await expect(setFollowUpSchedule(workspaceId, sent.messageId, afterLatest)).resolves.toEqual({
+    await expect(
+      setFollowUpSchedule(workspaceId, sent.messageId, {
+        localDateTime: afterLatest,
+        timeZone: "UTC",
+      }),
+    ).resolves.toEqual({
       ok: false,
       reason: "too_late",
     });
-    await expect(setFollowUpSchedule(workspaceId, sent.messageId, atLatest)).resolves.toEqual({
+    await expect(
+      setFollowUpSchedule(workspaceId, sent.messageId, {
+        localDateTime: atLatest,
+        timeZone: "UTC",
+      }),
+    ).resolves.toEqual({
       ok: true,
     });
   });

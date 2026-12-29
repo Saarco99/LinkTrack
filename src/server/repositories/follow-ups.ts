@@ -10,7 +10,6 @@ import {
   message,
   messageTransition,
   reply,
-  workspace,
 } from "@/server/db/schema";
 import {
   defaultFollowUpAt,
@@ -275,11 +274,11 @@ export type FollowUpScheduleResult =
         | "too_late";
     };
 
-/** Saves the artist's workspace-local date/time override for one sent message. */
+/** Saves the moment the artist picked for one sent message, on the clock they saw it on. */
 export async function setFollowUpSchedule(
   workspaceId: string,
   messageId: string,
-  localDateTime: string,
+  picked: { localDateTime: string; timeZone: string },
   now: Date = new Date(),
 ): Promise<FollowUpScheduleResult> {
   return db().transaction(async (tx) => {
@@ -291,7 +290,6 @@ export async function setFollowUpSchedule(
         bouncedAt: message.bouncedAt,
         recipientId: campaignRecipient.id,
         firstViewedAt: listenLink.firstViewedAt,
-        timeZone: workspace.timezone,
         campaignStatus: campaign.status,
         archivedAt: campaign.archivedAt,
         hasReply: hasReply(tx),
@@ -311,7 +309,6 @@ export async function setFollowUpSchedule(
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .innerJoin(workspace, eq(workspace.id, message.workspaceId))
       .leftJoin(
         listenLink,
         and(
@@ -340,7 +337,7 @@ export async function setFollowUpSchedule(
     const contactability = await checkRecipientContactable(workspaceId, row.recipientId, { tx });
     if (!contactability.contactable) return { ok: false, reason: "not_contactable" };
 
-    const parsed = parseDateTimeLocal(localDateTime, row.timeZone);
+    const parsed = parseDateTimeLocal(picked.localDateTime, picked.timeZone);
     if (!parsed.ok) return { ok: false, reason: parsed.reason };
     if (parsed.date < defaultFollowUpAt(row.sentAt)) return { ok: false, reason: "too_soon" };
     if (parsed.date > latestFollowUpAt(row.sentAt)) return { ok: false, reason: "too_late" };

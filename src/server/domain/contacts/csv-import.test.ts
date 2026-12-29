@@ -28,8 +28,9 @@ describe("csvColumnAliases", () => {
 describe("previewContactCsv", () => {
   it("maps tolerant headers, normalizes rows and reports ignored columns", () => {
     const file = csv(
-      "﻿Artist Name,E-mail Address,SoundCloud URL,Website,Tags,Country\r\n" +
-        'Nova Lights,Nova@Example.com,soundcloud.com/Nova-Lights,https://example.com,"Techno, Warm-up",de\r\n',
+      // LinkTrack's own exports had a time zone until 2026-12-29.
+      "﻿Artist Name,E-mail Address,SoundCloud URL,Website,Tags,Country,Time zone\r\n" +
+        'Nova Lights,Nova@Example.com,soundcloud.com/Nova-Lights,https://example.com,"Techno, Warm-up",de,Europe/Berlin\r\n',
     );
     const preview = previewOf(previewContactCsv(file, noExisting));
     expect(preview.delimiter).toBe(",");
@@ -40,6 +41,7 @@ describe("previewContactCsv", () => {
       { header: "Website", field: null },
       { header: "Tags", field: "tags" },
       { header: "Country", field: "country" },
+      { header: "Time zone", field: null },
     ]);
     expect(preview.rows).toEqual([
       {

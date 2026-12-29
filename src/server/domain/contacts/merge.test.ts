@@ -16,7 +16,6 @@ function contact(overrides: Partial<MergeableContact> = {}): MergeableContact {
     instagramHandle: null,
     whatsappNumber: null,
     country: null,
-    timezone: null,
     genres: [],
     tags: [],
     tier: null,
@@ -40,7 +39,6 @@ describe("mergeContactRecords", () => {
         email: "other@example.com",
         emailNormalized: "other@example.com",
         country: "DE",
-        timezone: "Europe/Berlin",
         trackstackInboxUrl: "https://tstack.link/nova",
         whatsappNumber: "+447700900123",
       }),
@@ -53,7 +51,6 @@ describe("mergeContactRecords", () => {
       email: "Nova@example.com",
       emailNormalized: "nova@example.com",
       country: "DE",
-      timezone: "Europe/Berlin",
       trackstackInboxUrl: "https://tstack.link/nova",
     });
   });

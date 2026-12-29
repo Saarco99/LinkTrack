@@ -49,7 +49,6 @@ export const csvColumnAliases: Readonly<Record<CsvColumnField, readonly string[]
   // and refusing those would fail rows that import fine today.
   whatsappNumber: ["whatsapp", "whatsappnumber", "whatsappphone", "wa"],
   country: ["country", "countrycode"],
-  timezone: ["timezone", "tz"],
   genres: ["genre", "genres", "style", "styles"],
   tags: ["tag", "tags", "list", "lists"],
   // "Priority", as the export says it, is read by priorityColumn.

@@ -179,7 +179,7 @@ test("a forgotten password is reset through the emailed link", async ({ page }) 
   await page.goto("/settings/email");
   await expect(page.getByRole("heading", { name: "Daily digest" })).toBeVisible();
   await expect(page.getByText("Daily digest is off.")).toBeVisible();
-  await expect(page.getByText("in your time zone (Asia/Tokyo)")).toBeVisible();
+  await expect(page.getByText("It arrives around 9:00 in the morning")).toBeVisible();
   await page.getByRole("button", { name: "Turn daily digest on" }).click();
   await expect(page.getByText("Daily digest is on.")).toBeVisible();
   await page.getByRole("button", { name: "Turn daily digest off" }).click();

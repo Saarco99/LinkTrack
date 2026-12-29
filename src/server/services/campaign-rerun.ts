@@ -214,8 +214,7 @@ export async function previewCampaignRerun(
  * had (a personal text stays personal) and is a draft again. On something
  * else every message gets the shared message instead, because a personal
  * text was written about the old track. `formatName` words the copy's name
- * in the artist's language. "Deliver in each person's morning" starts off:
- * it is ticked per campaign, and the dialog would not show it being on.
+ * in the artist's language.
  */
 export async function runCampaignAgain(
   workspaceId: string,

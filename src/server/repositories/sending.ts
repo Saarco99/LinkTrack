@@ -73,8 +73,8 @@ export async function listAccountsWithWork(now: Date = new Date()): Promise<Acco
 }
 
 /**
- * A queued email whose morning slot, if it has one, has come. One waiting
- * for a later slot is left alone: the minute sweep finds it once it is due,
+ * A queued email whose own time, if it has one, has come. One waiting for
+ * later is left alone: the minute sweep finds it once it is due,
  * so no dispatch job sits waiting for hours in front of other emails.
  */
 function isDue(now: Date): SQL {
@@ -199,8 +199,8 @@ export async function claimNextEmail(
           isDue(now),
         ),
       )
-      // In the order they became due: a morning email joins the line when
-      // its slot comes, not when it was approved.
+      // In the order they became due: an email that waits joins the line when
+      // its time comes, not when it was approved.
       .orderBy(asc(sql`coalesce(${message.sendAfter}, ${message.queuedAt})`), asc(message.id))
       .limit(1)
       .for("update", { of: message, skipLocked: true });

@@ -30,7 +30,6 @@ import {
   resetMessageText,
   saveCampaignTemplate,
   saveMessageText,
-  setDeliverInMorning,
   setSendDelay,
   updateRecipientAccess,
 } from "@/server/repositories/campaigns";
@@ -304,7 +303,12 @@ export async function saveFollowUpScheduleAction(
   if (!localDateTime.success) {
     return { status: "error", reason: "invalid_date_time" };
   }
-  const result = await setFollowUpSchedule(membership.workspaceId, messageId, localDateTime.data);
+  const timeZone = z.string().min(1).max(100).safeParse(formData.get("timeZone"));
+  if (!timeZone.success) return { status: "error", reason: "invalid_time_zone" };
+  const result = await setFollowUpSchedule(membership.workspaceId, messageId, {
+    localDateTime: localDateTime.data,
+    timeZone: timeZone.data,
+  });
   if (!result.ok) return { status: "error", reason: result.reason };
   refresh();
   return { status: "saved" };
@@ -343,22 +347,6 @@ export async function approveAllAction(
   const result = await approveMessages(membership.workspaceId, campaignId, ids.data, user.id);
   refresh();
   return result;
-}
-
-/**
- * "Deliver in each person's morning": only when an approved email goes out,
- * never whether. Emails still waiting follow the new choice.
- */
-export async function setDeliverInMorningAction(
-  campaignId: string,
-  deliverInMorning: unknown,
-): Promise<{ ok: boolean }> {
-  const { membership } = await requireMember();
-  const choice = z.boolean().safeParse(deliverInMorning);
-  if (!idSchema.safeParse(campaignId).success || !choice.success) return { ok: false };
-  const ok = await setDeliverInMorning(membership.workspaceId, campaignId, choice.data);
-  if (ok) refresh();
-  return { ok };
 }
 
 /** "Send later", for the emails the artist was shown: when they may go, never whether. */
