@@ -356,7 +356,7 @@ test("a DJ and a label in one campaign get their own words and questions, and it
   await shot(page, "editor-small-phone");
   await page.getByRole("button", { name: "Delete this page version" }).focus();
   await page.keyboard.down("Enter");
-  await expect(page.getByText("The page version is deleted.")).toBeVisible();
+  await expect(page.getByText("The page version is deleted.", { exact: false })).toBeVisible();
   await page.keyboard.up("Enter");
   await expect(page.getByRole("radio", { name: /Normal page/ })).toBeFocused();
   await recipient.page.goto(`/l/${label.token}`);
@@ -643,4 +643,114 @@ test("on Basic page versions can be tried, the server refuses to save them, and 
   await expect(page.getByRole("listitem", { name: "Pro" })).toContainText(line);
   await expect(page.getByRole("listitem", { name: "Max" })).toContainText(line);
   await expect(page.getByRole("listitem", { name: "Basic" })).not.toContainText(line);
+});
+
+test("the artist looks at the page of one person, picks another one, and leaves parts out", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const { workspaceId, dj, label } = await newArtist(page);
+  await givePro(workspaceId);
+  await query(
+    `update artist_profile set bio = 'Two sisters from the harbour.',
+       links = '{"instagram": "https://www.instagram.com/novalights.example"}' where workspace_id = $1`,
+    [workspaceId],
+  );
+  await query(`update track set highlight_seconds = 135 where workspace_id = $1`, [workspaceId]);
+  await page.goto("/settings/look/versions");
+  await page.getByRole("button", { name: "For labels" }).click();
+  const preview = previewOf(page);
+  await expect(preview.getByText("Two sisters from the harbour.")).toBeVisible();
+  await expect(preview.getByText("Jump to the best moment (2:15)")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Your picture and the text about you" }).uncheck();
+  await page.getByRole("checkbox", { name: "Your profile links" }).uncheck();
+  await page
+    .getByRole("checkbox", { name: "The button to the best moment of the track" })
+    .uncheck();
+  await expect(preview.getByText("Two sisters from the harbour.")).toHaveCount(0);
+  await expect(preview.getByText("Instagram")).toHaveCount(0);
+  await expect(preview.getByText("Jump to the best moment (2:15)")).toHaveCount(0);
+  await save(page);
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Your profile links" })).not.toBeChecked();
+
+  // The fixture has links only; Review lists messages.
+  const [made] = await query<{ recipient: string }>(
+    `insert into message (workspace_id, campaign_recipient_id, state, sent_at, subject, body)
+     select r.workspace_id, r.id, 'sent', now(), 'Night Drive', 'Hi' from campaign_recipient r
+     join listen_link l on l.campaign_recipient_id = r.id where l.id = any($1::uuid[])
+     returning campaign_recipient_id as recipient`,
+    [[dj.linkId, label.linkId]],
+  );
+  const [campaign] = await query<{ id: string }>(
+    `select campaign_id as id from campaign_recipient where id = $1`,
+    [made?.recipient],
+  );
+  const campaignId = campaign?.id;
+  await query(
+    `update campaign set status = 'active', subject_template = 'Night Drive',
+       body_template = 'Hi {{listen_link}}' where id = $1`,
+    [campaignId],
+  );
+  const [person] = await query<{ name: string; message: string }>(
+    `select c.name, m.id as message from listen_link l
+     join campaign_recipient r on r.id = l.campaign_recipient_id
+     join contact c on c.id = r.contact_id join message m on m.campaign_recipient_id = r.id
+     where l.id = $1`,
+    [dj.linkId],
+  );
+
+  await page.setViewportSize(PHONE);
+  await page.goto(`/campaigns/${campaignId}/review#${person?.message}`);
+  const row = page.locator(`[data-message="${person?.message}"]`);
+  await expect(row.getByText("Listening page: Normal page")).toBeVisible();
+  const change = row.getByRole("button", { name: /^See or change the listening page/ });
+  await change.click();
+  const dialog = page.getByRole("dialog", { name: /^Listening page for/ });
+  await expect(dialog.getByRole("radio", { name: "By their role: Normal page" })).toBeChecked();
+  const theirs = dialog.getByRole("group", { name: /^The listening page .+ sees$/ });
+  await expect(theirs.getByRole("heading", { name: "Night Drive" })).toBeVisible();
+  await expect(theirs.getByText("Two sisters from the harbour.")).toBeVisible();
+  await dialog.getByRole("radio", { name: "Labels" }).check();
+  await expect(theirs.getByRole("group", { name: "Would you like to sign it?" })).toBeVisible();
+  await expect(theirs.getByText("Two sisters from the harbour.")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("pick-phone.png") });
+  await page.setViewportSize(SMALL_PHONE);
+  await expectNoSidewaysScroll(page);
+  expect(await dialog.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+  await dialog.getByRole("button", { name: "Use this page" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row.getByText("Listening page: Labels, picked by you")).toBeVisible();
+
+  // The DJ now opens the page for labels, without the parts that it leaves out.
+  const recipient = await openAsRecipient(browser);
+  await recipient.page.goto(`/l/${dj.token}`);
+  await expect(
+    recipient.page.getByRole("group", { name: "Would you like to sign it?" }),
+  ).toBeVisible();
+  await expect(recipient.page.getByText("Two sisters from the harbour.")).toHaveCount(0);
+  await expect(recipient.page.getByRole("link", { name: "Instagram" })).toHaveCount(0);
+  await expect(recipient.page.getByText("Jump to the best moment (2:15)")).toHaveCount(0);
+  await expect(recipient.page.locator(`footer a[href="/l/${dj.token}/opt-out"]`)).toBeVisible();
+
+  // Back to the role: a DJ has no page version here, so the normal page, with everything.
+  await change.click();
+  await dialog.getByRole("radio", { name: /^By their role/ }).check();
+  await dialog.getByRole("button", { name: "Use this page" }).click();
+  await expect(row.getByText("Listening page: Normal page")).toBeVisible();
+  await recipient.page.reload();
+  await expect(recipient.page.getByText("Two sisters from the harbour.")).toBeVisible();
+  await expect(recipient.page.getByRole("link", { name: "Instagram" })).toBeVisible();
+  await expect(recipient.page.getByText("Jump to the best moment (2:15)")).toBeVisible();
+
+  // A track that is out has one page for everybody, so there is nothing to pick.
+  await query(
+    `update track set release_day_set_at = now(), released_at = now() where workspace_id = $1`,
+    [workspaceId],
+  );
+  await page.reload();
+  await expect(row.getByRole("heading", { level: 3 })).toContainText(person?.name ?? "?");
+  await expect(change).toHaveCount(0);
+  await recipient.close();
 });

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, isNull, max } from "drizzle-orm";
+import { and, asc, eq, exists, isNotNull, isNull, max } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   campaign,
@@ -15,6 +15,7 @@ import {
   VERSION_WORD_KEYS,
   versionProblem,
   versionWordsSchema,
+  type PageChoice,
   type PageVersion,
   type PageVersionInput,
   type PageVersionProblem,
@@ -40,6 +41,7 @@ export async function listPageVersions(
       words: pageVersion.words,
       asksWillPlay: pageVersion.asksWillPlay,
       questions: pageVersion.questions,
+      hides: pageVersion.hides,
     })
     .from(pageVersion)
     .where(eq(pageVersion.workspaceId, workspaceId))
@@ -78,8 +80,8 @@ export async function storePageVersion(
       .where(eq(workspace.id, workspaceId))
       .for("update");
     if (!owner) return { ok: false, error: "not_found" };
-    const { name, roles, words, asksWillPlay, questions } = input;
-    const values = { name, roles, words, asksWillPlay, questions };
+    const { name, roles, words, asksWillPlay, questions, hides } = input;
+    const values = { name, roles, words, asksWillPlay, questions, hides };
     const id = replaces?.id ?? null;
     const versions = await listPageVersions(workspaceId, tx);
     if (replaces) {
@@ -114,25 +116,56 @@ export async function storePageVersion(
   });
 }
 
-/** Whether there was such a version. */
+/** Whether there was such a version. People it was picked for follow their role again. */
 export async function deletePageVersion(workspaceId: string, id: string): Promise<boolean> {
-  const deleted = await db()
-    .delete(pageVersion)
-    .where(and(eq(pageVersion.workspaceId, workspaceId), eq(pageVersion.id, id)))
-    .returning({ id: pageVersion.id });
-  return deleted.length > 0;
+  return db().transaction(async (tx) => {
+    // Locked first, so nobody can be given it between the two steps.
+    const [found] = await tx
+      .select({ id: pageVersion.id })
+      .from(pageVersion)
+      .where(and(eq(pageVersion.workspaceId, workspaceId), eq(pageVersion.id, id)))
+      .for("update");
+    if (!found) return false;
+    await tx
+      .update(campaignRecipient)
+      .set({ pageVersionId: null })
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.pageVersionId, id),
+        ),
+      );
+    await tx
+      .delete(pageVersion)
+      .where(and(eq(pageVersion.workspaceId, workspaceId), eq(pageVersion.id, id)));
+    return true;
+  });
 }
 
+/** What is stored for one person in one campaign, as the choice it stands for. */
+export const pageChoiceOf = (row: {
+  pageVersionId: string | null;
+  normalPage: boolean;
+}): PageChoice =>
+  row.pageVersionId !== null
+    ? { kind: "version", id: row.pageVersionId }
+    : { kind: row.normalPage ? "normal" : "role" };
+
 /**
- * The role, today, of the person a link to a single track is for. Null for a
- * link to a release, which has no versions, and when the contact is deleted.
+ * The person a link to a single track is for: their role today, and the page
+ * picked for them. Null for a link to a release, which has no versions, and
+ * when the contact is deleted.
  */
-export async function roleOfTrackLink(
+export async function personOfTrackLink(
   workspaceId: string,
   listenLinkId: string,
-): Promise<ContactRole | null> {
+): Promise<{ role: ContactRole; choice: PageChoice } | null> {
   const [row] = await db()
-    .select({ role: contact.role })
+    .select({
+      role: contact.role,
+      pageVersionId: campaignRecipient.pageVersionId,
+      normalPage: campaignRecipient.normalPage,
+    })
     .from(listenLink)
     .innerJoin(
       campaignRecipient,
@@ -162,5 +195,54 @@ export async function roleOfTrackLink(
         isNull(campaign.releaseId),
       ),
     );
-  return row?.role ?? null;
+  return row ? { role: row.role, choice: pageChoiceOf(row) } : null;
+}
+
+/**
+ * Picks the page of one person in one campaign of a single track. False when
+ * there is no such person or version, or the campaign is a release or a sample.
+ */
+export async function storePageChoice(
+  workspaceId: string,
+  recipientId: string,
+  choice: PageChoice,
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    if (choice.kind === "version") {
+      // Waits for a delete of the version, which locks it too.
+      const [version] = await tx
+        .select({ id: pageVersion.id })
+        .from(pageVersion)
+        .where(and(eq(pageVersion.workspaceId, workspaceId), eq(pageVersion.id, choice.id)))
+        .for("share");
+      if (!version) return false;
+    }
+    const inSingleTrack = tx
+      .select({ id: campaign.id })
+      .from(campaign)
+      .where(
+        and(
+          eq(campaign.workspaceId, workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+          isNull(campaign.releaseId),
+          eq(campaign.isSample, false),
+        ),
+      );
+    const updated = await tx
+      .update(campaignRecipient)
+      .set({
+        pageVersionId: choice.kind === "version" ? choice.id : null,
+        normalPage: choice.kind === "normal",
+      })
+      .where(
+        and(
+          eq(campaignRecipient.workspaceId, workspaceId),
+          eq(campaignRecipient.id, recipientId),
+          isNotNull(campaignRecipient.contactId),
+          exists(inSingleTrack),
+        ),
+      )
+      .returning({ id: campaignRecipient.id });
+    return updated.length > 0;
+  });
 }
