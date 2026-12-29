@@ -7,7 +7,7 @@ import { getAuth } from "@/server/auth/auth";
 import {
   getListenerProfile,
   poolIsOff,
-  poolIsOpenTo,
+  poolIsThereFor,
   type ListenerProfile,
 } from "@/server/services/listeners";
 import { getActiveMembership, type Membership } from "@/server/services/workspaces";
@@ -98,8 +98,7 @@ export async function findMember(): Promise<CurrentMember | null> {
 
 /** The account's listener side, or null when it has none and the pool is not open to it. */
 async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null> {
-  // Google may sign in an address that it has not confirmed.
-  const open = signedIn.user.emailVerified && poolIsOpenTo(signedIn.user.email);
+  const open = poolIsThereFor(signedIn.user);
   const profile = await loadListenerProfile(signedIn.user.id);
   return open || profile ? { ...signedIn, profile, open } : null;
 }
@@ -120,4 +119,13 @@ export async function requireListener(): Promise<CurrentListener> {
 export async function findListener(): Promise<CurrentListener | null> {
   const signedIn = await loadSession();
   return signedIn && listenerSide(signedIn);
+}
+
+/**
+ * Somebody who may hear what artists put in the pool: it is open to them, and
+ * they said who they are. For the routes that send music.
+ */
+export async function findPoolListener(): Promise<CurrentListener | null> {
+  const listener = await findListener();
+  return listener?.open && listener.profile ? listener : null;
 }

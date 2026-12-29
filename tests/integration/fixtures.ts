@@ -33,6 +33,7 @@ import {
   listeningLook,
   listeningWords,
   listenLink,
+  listenerProfile,
   listenLinkToken,
   listenLinkTrack,
   listenSession,
@@ -46,6 +47,8 @@ import {
   release,
   releaseClick,
   releaseTrack,
+  poolEntry,
+  poolListen,
   reply,
   session,
   soundcloudCheck,
@@ -223,6 +226,25 @@ export async function createFullTree(workspaceId: string) {
     ),
   });
   const trackId = await createTrack(workspaceId);
+  await database
+    .insert(listenerProfile)
+    .values({ userId: ownerId, publicName: "Nova", role: "producer" });
+  const entryId = one(
+    await database
+      .insert(poolEntry)
+      .values({
+        workspaceId,
+        trackId,
+        title: "Night Drive",
+        genres: ["techno"],
+        endsAt: new Date(Date.now() + 14 * 86_400_000),
+        rightsConfirmedBy: ownerId,
+      })
+      .returning({ id: poolEntry.id }),
+  ).id;
+  await database
+    .insert(poolListen)
+    .values({ entryId, workspaceId, userId: ownerId, day: "2026-12-29", bytesServed: 1 });
   await database.insert(trackAsset).values({
     workspaceId,
     trackId,

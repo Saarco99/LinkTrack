@@ -1,0 +1,108 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { DeviceTime } from "@/components/device-time";
+import { Disclosure } from "@/components/disclosure";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
+import { closestGenre } from "@/server/domain/pool";
+import { getPoolStanding, isInPool } from "@/server/services/pool";
+import { putInPoolAction, takeOutOfPoolAction } from "./pool-actions";
+import { PutInPoolForm } from "./put-in-pool-form";
+import { TakeOutOfPool } from "./take-out-of-pool";
+
+/**
+ * The track pool on the track page (ADR-0007): put it in, see until when it is
+ * in, take it out. The page shows this only to artists the pool is open to,
+ * and to an artist whose track is still in.
+ */
+export async function PoolSection({
+  workspaceId,
+  trackId,
+  genre,
+  open,
+}: {
+  workspaceId: string;
+  trackId: string;
+  /** The genre as the artist typed it for the track. */
+  genre: string | null;
+  /** Whether the pool is open to this artist. */
+  open: boolean;
+}) {
+  // Off for most artists for now: then a track page asks one small question.
+  if (!open && !(await isInPool(workspaceId, trackId))) return null;
+  const [t, tGenres, standing] = await Promise.all([
+    getTranslations("tracks.pool"),
+    getTranslations("genres"),
+    getPoolStanding(workspaceId, trackId),
+  ]);
+  if (!standing) return null;
+  return (
+    <section aria-labelledby="pool-heading">
+      <Disclosure
+        heading={
+          <h2 id="pool-heading" className="font-pixel text-xl">
+            {t("title")}
+          </h2>
+        }
+        note={
+          <span role="status">
+            {t(`note.${standing.state === "in" && standing.silent ? "silent" : standing.state}`)}
+          </span>
+        }
+        defaultOpen={standing.state === "in"}
+      >
+        <div className="flex flex-col gap-4">
+          {standing.state === "in" ? (
+            <>
+              <p>
+                {t.rich(standing.silent ? "placeUntil" : "inUntil", {
+                  date: () => <DeviceTime at={standing.endsAt} />,
+                })}
+              </p>
+              {standing.silent ? (
+                <Alert>
+                  <AlertDescription>{t(`silent.${standing.silent}`)}</AlertDescription>
+                </Alert>
+              ) : null}
+              <p className="text-sm text-muted-foreground">
+                {standing.genres.map((id) => tGenres(id)).join(" · ")}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <TakeOutOfPool action={takeOutOfPoolAction.bind(null, trackId)} />
+                {open ? (
+                  <Link href="/pool" className={buttonVariants({ variant: "ghost" })}>
+                    {t("openPool")}
+                  </Link>
+                ) : null}
+              </div>
+              <p className="text-xs text-muted-foreground">{t("takeOutNote")}</p>
+            </>
+          ) : (
+            <>
+              <p className="max-w-xl text-sm text-muted-foreground">{t("intro")}</p>
+              {standing.problem === null ? (
+                <PutInPoolForm
+                  action={putInPoolAction.bind(null, trackId)}
+                  suggested={closestGenre(genre)}
+                  allowed={standing.allowed ?? 1}
+                />
+              ) : (
+                <p className="max-w-xl">
+                  {t(`problem.${standing.problem}`, { count: standing.allowed ?? 1 })}
+                  {standing.restsUntil ? (
+                    <>
+                      {" "}
+                      {t.rich("restsUntil", {
+                        date: () => <DeviceTime at={standing.restsUntil as Date} />,
+                      })}
+                    </>
+                  ) : null}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </Disclosure>
+    </section>
+  );
+}

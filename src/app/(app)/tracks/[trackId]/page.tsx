@@ -35,9 +35,11 @@ import {
 import { draftFromPresetAction } from "../../campaigns/presets/actions";
 import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
+import { poolIsThereFor } from "@/server/services/listeners";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { AudioUpload } from "./audio-upload";
 import { RemoveLink } from "./remove-link";
+import { PoolSection } from "./pool-section";
 import { ReleaseDaySection } from "./release-day-section";
 import { ReportLinksSection, SupportSection } from "./support-section";
 import { SampleBadge } from "../../sample-data/sample-badge";
@@ -72,7 +74,7 @@ async function TrackDetail({
   params,
   searchParams,
 }: Pick<PageProps<"/tracks/[trackId]">, "params" | "searchParams">) {
-  const [{ trackId }, query, { membership, sessionId }, t] = await Promise.all([
+  const [{ trackId }, query, { user, membership, sessionId }, t] = await Promise.all([
     params,
     searchParams,
     requireMember(),
@@ -256,6 +258,13 @@ async function TrackDetail({
           }
         />
       ) : null}
+
+      <PoolSection
+        workspaceId={membership.workspaceId}
+        trackId={track.id}
+        genre={track.genre}
+        open={poolIsThereFor(user)}
+      />
 
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">

@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { Genre } from "@/server/domain/genres";
+import { POOL_ORDERS, timeLeft, type PoolOrder } from "@/server/domain/pool";
+import { listPool, listPoolGenres } from "@/server/services/pool";
+import { PoolTrackPlayer } from "./pool-track";
+
+export interface PoolView {
+  genre: Genre | null;
+  order: PoolOrder;
+  page: number;
+}
+
+function addressOf({ genre, order, page }: PoolView): string {
+  const query = new URLSearchParams();
+  if (genre) query.set("genre", genre);
+  if (order !== "new") query.set("order", order);
+  if (page > 1) query.set("page", String(page));
+  return query.size > 0 ? `/pool?${query}` : "/pool";
+}
+
+const CHOICE =
+  "inline-flex min-h-11 items-center gap-1.5 pixel-box border px-3 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+const choice = (chosen: boolean) =>
+  cn(CHOICE, chosen ? "bg-signal/15 text-signal" : "text-muted-foreground hover:text-foreground");
+
+/** What is in the pool now, by genre. Only for a listener whom the page checked. */
+export async function PoolTracks({ view }: { view: PoolView }) {
+  const [t, tGenres, { tracks, hasMore }, genres] = await Promise.all([
+    getTranslations("pool"),
+    getTranslations("genres"),
+    listPool(view),
+    listPoolGenres(),
+  ]);
+  if (genres.length === 0) return <p className="max-w-xl text-muted-foreground">{t("empty")}</p>;
+  return (
+    <>
+      <nav aria-label={t("browse.genres")}>
+        <ul className="flex flex-wrap gap-2">
+          {[{ genre: null, tracks: null }, ...genres].map((one) => (
+            <li key={one.genre ?? "all"}>
+              <Link
+                href={addressOf({ ...view, genre: one.genre, page: 1 })}
+                aria-current={view.genre === one.genre ? "page" : undefined}
+                className={choice(view.genre === one.genre)}
+              >
+                {one.genre ? tGenres(one.genre) : t("browse.all")}
+                {one.tracks === null ? null : <span className="text-xs">{one.tracks}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <nav aria-label={t("browse.order")}>
+        <ul className="flex flex-wrap gap-2">
+          {POOL_ORDERS.map((order) => (
+            <li key={order}>
+              <Link
+                href={addressOf({ ...view, order, page: 1 })}
+                aria-current={view.order === order ? "page" : undefined}
+                className={choice(view.order === order)}
+              >
+                {t(`browse.${order}`)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {tracks.length === 0 ? (
+        <p className="text-muted-foreground">{t("browse.none")}</p>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {tracks.map((track) => {
+            const left = timeLeft(track.msLeft);
+            return (
+              <li key={track.entryId} className="flex flex-col gap-3 pixel-box border bg-card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div className="min-w-0">
+                    <h2 className="font-pixel text-lg wrap-anywhere">
+                      {track.title}
+                      {track.version ? (
+                        <span className="text-muted-foreground"> · {track.version}</span>
+                      ) : null}
+                    </h2>
+                    {track.artist ? (
+                      <p className="text-sm wrap-anywhere text-muted-foreground">{track.artist}</p>
+                    ) : null}
+                  </div>
+                  <Badge variant="outline">
+                    {t(track.released ? "track.released" : "track.unreleased")}
+                  </Badge>
+                </div>
+                <PoolTrackPlayer track={track} />
+                <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span>{track.genres.map((genre) => tGenres(genre)).join(" · ")}</span>
+                  <span className={left.unit === "days" ? undefined : "text-signal"}>
+                    {t(`track.left.${left.unit}`, { count: left.count })}
+                  </span>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {view.page > 1 || hasMore ? (
+        <nav aria-label={t("browse.pages")} className="flex flex-wrap gap-3">
+          {view.page > 1 ? (
+            <Link
+              href={addressOf({ ...view, page: view.page - 1 })}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("browse.previous")}
+            </Link>
+          ) : null}
+          {hasMore ? (
+            <Link
+              href={addressOf({ ...view, page: view.page + 1 })}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("browse.next")}
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
+    </>
+  );
+}

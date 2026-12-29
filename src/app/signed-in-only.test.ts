@@ -11,7 +11,7 @@ import { expect, it } from "vitest";
 const APP = fileURLToPath(new URL(".", import.meta.url));
 const ASKS = /\b(?:requireMember|findMember|requireAdmin)\(/;
 /** The pool belongs to listeners, with or without a workspace. */
-const ASKS_LISTENER = /\b(?:requireListener|findListener)\(/;
+const ASKS_LISTENER = /\b(?:requireListener|findListener|findPoolListener)\(/;
 const asksOf = (file: string) => (file.startsWith("pool/") ? ASKS_LISTENER : ASKS);
 
 /** What people without an account reach, and what guards it instead. */

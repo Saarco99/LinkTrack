@@ -1,8 +1,8 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
-import { listenerProfile, user, workspaceMember } from "@/server/db/schema";
+import { listenerProfile, poolEntry, poolListen, user, workspaceMember } from "@/server/db/schema";
 import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerProfileInput, ListenerRole } from "@/server/domain/listener-profile";
 import { poolOpenTo } from "@/server/domain/pool-access";
@@ -25,6 +25,10 @@ export function poolIsOpenTo(email: string): boolean {
   const { POOL_MODE: mode, POOL_TESTERS: testers } = env();
   return poolOpenTo(email, { mode, testers });
 }
+
+/** Whether the pool is there for this account. Google may sign in an address that it has not confirmed. */
+export const poolIsThereFor = (account: { email: string; emailVerified: boolean }): boolean =>
+  account.emailVerified && poolIsOpenTo(account.email);
 
 export async function getListenerProfile(userId: string): Promise<ListenerProfile | null> {
   const [row] = await db()
@@ -52,7 +56,7 @@ export async function saveListenerProfile(
     });
 }
 
-/** The account and its listener side, for "Download my data". */
+/** The account, its listener side and what was heard in the pool, for "Download my data". */
 export async function listenerData(userId: string) {
   const [row] = await db()
     .select({
@@ -73,7 +77,17 @@ export async function listenerData(userId: string) {
     .from(user)
     .innerJoin(listenerProfile, eq(listenerProfile.userId, user.id))
     .where(eq(user.id, userId));
-  return row ?? null;
+  if (!row) return null;
+  const heard = await db()
+    .select({ day: poolListen.day, track: poolEntry.title, bytesReceived: poolListen.bytesServed })
+    .from(poolListen)
+    .innerJoin(
+      poolEntry,
+      and(eq(poolEntry.workspaceId, poolListen.workspaceId), eq(poolEntry.id, poolListen.entryId)),
+    )
+    .where(eq(poolListen.userId, userId))
+    .orderBy(asc(poolListen.day), asc(poolEntry.title));
+  return { ...row, heard };
 }
 
 export type LeavePoolResult =

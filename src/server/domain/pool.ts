@@ -1,0 +1,99 @@
+import { z } from "zod";
+import { GENRES, type Genre } from "./genres";
+import type { EffectivePlan } from "./plans";
+
+/** How long a track may stay, in days. The first one offered is the middle one. */
+export const POOL_DAYS = [7, 14, 30] as const;
+export const DEFAULT_POOL_DAYS = 14;
+
+/** A track that was in the pool comes back after this, so that the time means something. */
+export const POOL_REST_DAYS = 30;
+
+const TRACKS_AT_ONCE: Record<EffectivePlan, number> = {
+  basic: 1,
+  personal: 1,
+  pro: 3,
+  max: 10,
+  unlimited: 10,
+};
+/** How many of a workspace's tracks may be in the pool at the same time. */
+export const poolTracksAllowed = (plan: EffectivePlan): number => TRACKS_AT_ONCE[plan];
+
+/**
+ * The most the pool sends in a day (UTC): to one listener, more than 100 full
+ * tracks; of one stay, more than 3,000 plays. Beyond that it is no listening,
+ * and the traffic costs money.
+ */
+export const LISTENER_BYTES_A_DAY = 2 * 1024 ** 3;
+export const ENTRY_BYTES_A_DAY = 40 * 1024 ** 3;
+
+const optionalGenre = z.preprocess(
+  (value) => value || null,
+  z.enum(GENRES, { error: "invalidChoice" }).nullable(),
+);
+
+export const putInPoolSchema = z
+  .object({
+    mainGenre: z.enum(GENRES, { error: "required" }),
+    secondGenre: optionalGenre,
+    thirdGenre: optionalGenre,
+    days: z.coerce
+      .number()
+      .refine((days) => POOL_DAYS.some((offered) => offered === days), { error: "invalidChoice" }),
+    rights: z.literal("yes", { error: "required" }),
+  })
+  .transform(({ mainGenre, secondGenre, thirdGenre, days }) => ({
+    genres: [...new Set([mainGenre, secondGenre, thirdGenre])].filter((id) => id !== null),
+    days,
+  }));
+export type PutInPoolInput = z.output<typeof putInPoolSchema>;
+
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll("&", "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Other ways to write a genre of the list. */
+const ALSO: Partial<Record<Genre, readonly string[]>> = {
+  afro_house: ["afro"],
+  breaks: ["breakbeat", "breakbeats"],
+  disco: ["nu disco"],
+  drum_and_bass: ["drum n bass", "drum bass", "dnb", "db", "jungle", "liquid"],
+  garage: ["ukg", "2 step"],
+  hip_hop: ["hiphop", "rap", "trap"],
+  melodic_techno: ["melodic house techno", "melodic house", "melodic"],
+  psytrance: ["psy trance", "psy"],
+  rnb: ["rb", "r n b"],
+  electronica: ["electronic", "idm", "downtempo"],
+};
+
+/**
+ * The genre of the list closest to what the artist typed for the track, to
+ * offer first. The longest name found wins, so "Deep House / Techno" is deep
+ * house and not house.
+ */
+export function closestGenre(typed: string | null): Genre | null {
+  const text = ` ${words(typed ?? "")} `;
+  let best: { genre: Genre; length: number } | null = null;
+  for (const id of GENRES) {
+    if (id === "other") continue;
+    for (const name of [id.replaceAll("_", " "), ...(ALSO[id] ?? [])]) {
+      if (text.includes(` ${name} `) && name.length > (best?.length ?? 0)) {
+        best = { genre: id, length: name.length };
+      }
+    }
+  }
+  return best?.genre ?? null;
+}
+
+/** "3 days left", "5 hours left", or the last hour. Rounded down: never more than there is. */
+export function timeLeft(ms: number): { unit: "days" | "hours" | "soon"; count: number } {
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours >= 48) return { unit: "days", count: Math.floor(hours / 24) };
+  return hours >= 1 ? { unit: "hours", count: hours } : { unit: "soon", count: 0 };
+}
+
+export const POOL_ORDERS = ["new", "ending"] as const;
+export type PoolOrder = (typeof POOL_ORDERS)[number];

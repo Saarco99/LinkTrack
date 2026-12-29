@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { Pool } from "pg";
 import { deleteMessages, waitForMessage } from "../support/mailpit";
-import { E2E_BASE_URL, E2E_MAIL_DATABASE_URL } from "./config";
+import { E2E_BASE_URL } from "./config";
+import { becomeListener } from "./support/listener";
 import { signInAsNewMember } from "./support/member";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
@@ -26,29 +26,6 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage({ extraHTTPHeaders: { "X-Forwarded-For": "203.0.113.71" } });
 });
 test.afterAll(() => page.close());
-
-/** Signs in as an account that has no workspace, and tells the pool who it is. */
-async function becomeListener(who: Page, name: string) {
-  const { userId, workspaceId } = await signInAsNewMember(who, {
-    ownWorkspace: true,
-    secondInstance: true,
-  });
-  const pool = new Pool({ connectionString: E2E_MAIL_DATABASE_URL, max: 1 });
-  try {
-    await pool.query("delete from workspace where id = $1", [workspaceId]);
-    await pool.query('update "user" set name = $2, email_verified = true where id = $1', [
-      userId,
-      name,
-    ]);
-  } finally {
-    await pool.end();
-  }
-  await who.goto("/dashboard");
-  await expect(who).toHaveURL(/\/pool$/);
-  await who.getByLabel("I am a").selectOption({ label: "Producer" });
-  await who.getByRole("button", { name: "Continue" }).click();
-  await expect(who.getByRole("heading", { name: "The pool" })).toBeVisible();
-}
 
 async function signIn() {
   await page.goto("/sign-in");
