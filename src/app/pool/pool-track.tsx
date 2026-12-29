@@ -72,7 +72,7 @@ export function PoolTrackPlayer({ track }: { track: Track }) {
         />
       )}
       {/* There from the start, so that a screen reader hears it change. */}
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+      <p role="status" className="text-sm text-muted-foreground">
         {over ? t("over") : null}
       </p>
     </div>

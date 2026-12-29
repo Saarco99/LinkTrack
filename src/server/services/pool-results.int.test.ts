@@ -85,6 +85,37 @@ describe("listening in the pool", () => {
     });
   });
 
+  it("keeps one visit on one day when it goes on past midnight", async () => {
+    const { entryId } = await inThePool();
+    const mara = await createListener();
+    const opened = new Date("2027-03-04T23:58:00Z");
+    const report = (minutes: number, listenedMs: number, events: string[]) =>
+      recordPoolBeacon({
+        userId: mara,
+        now: new Date(opened.getTime() + minutes * 60_000),
+        body: {
+          sid: signListenSession(mara, opened),
+          visible: true,
+          events,
+          listenedMs,
+          track: entryId,
+        },
+      });
+    await report(1, 55_000, ["play_start", "progress_25"]);
+    await report(4, 160_000, ["progress_50", "progress_75"]);
+    expect(await db().select().from(poolListen)).toMatchObject([
+      { day: "2027-03-04", listenedMs: 160_000, played: true, depth: 75 },
+    ]);
+  });
+
+  it("makes no row for a few seconds, or for a page that is only open", async () => {
+    const { entryId } = await inThePool();
+    const listen = visit(await createListener());
+    await listen(entryId, 3_000, []);
+    await listen(entryId, 0, ["page_view"]);
+    expect(await rowsOf(entryId)).toEqual([]);
+  });
+
   it("keeps what was reached when two reports arrive at once", async () => {
     const { entryId } = await inThePool();
     const listen = visit(await createListener());
@@ -130,8 +161,8 @@ describe("pressing a button", () => {
       wouldPlay: true,
       own: false,
     });
-    await press("like", false);
-    await press("wouldPlay", false);
+    await press("like", true);
+    await Promise.all([press("like", false), press("wouldPlay", false)]);
     expect(await db().select().from(poolReaction).where(eq(poolReaction.userId, mara))).toEqual([]);
   });
 

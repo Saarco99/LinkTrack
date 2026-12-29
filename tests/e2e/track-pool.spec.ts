@@ -161,6 +161,16 @@ test("a listener likes it, and the artist gets numbers without a name", async ()
   await expect(wouldPlay).toHaveAttribute("aria-pressed", "true");
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", "false");
+  // Another view and back: the browser shows the older page, with the newest presses.
+  await listener.getByRole("link", { name: "Ending soon" }).click();
+  await expect(listener).toHaveURL(/order=ending/);
+  await wouldPlay.click();
+  await expect(wouldPlay).toHaveAttribute("aria-pressed", "false");
+  await listener.goBack();
+  await expect(listener).not.toHaveURL(/order=ending/);
+  await expect(wouldPlay).toHaveAttribute("aria-pressed", "false");
+  await wouldPlay.click();
+  await expect(wouldPlay).toHaveAttribute("aria-pressed", "true");
   await listener.reload();
   await expect(wouldPlay).toHaveAttribute("aria-pressed", "true");
   await expect(like).toHaveAttribute("aria-pressed", "false");

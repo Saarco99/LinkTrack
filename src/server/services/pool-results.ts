@@ -19,7 +19,7 @@ import {
 } from "@/server/domain/listening/beacon";
 import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
 import { HEARD_MOST_PERCENT, type PoolReaction } from "@/server/domain/pool-reactions";
-import { canBeHeard, today } from "./pool";
+import { canBeHeard } from "./pool";
 
 /*
  * What listeners do with tracks in the pool, and the numbers an artist gets
@@ -63,6 +63,8 @@ async function lockForListener(tx: Transaction, userId: string, entryId: string)
 /** The milestones that a stored day stands for, for the rules in planBeacon. */
 const recordedOf = (row: { played: boolean; depth: number }): Set<ListenMilestone> =>
   new Set<ListenMilestone>([
+    // Opening the page says nothing about a track.
+    "page_view",
     ...(row.played ? (["play_start"] as const) : []),
     ...DEPTH_MILESTONES.map(([, milestone]) => milestone).filter(
       (milestone) => depthPercent([milestone]) <= row.depth,
@@ -72,7 +74,9 @@ const recordedOf = (row: { played: boolean; depth: number }): Set<ListenMileston
 /**
  * Listening that the pool's page reports. The same rules as on a listening
  * page (planBeacon), with one row per listener, track and day in place of a
- * visit: the longest visit of the day counts. Silent about what it refuses.
+ * visit: the longest visit of the day counts. A visit belongs to the day (UTC)
+ * its page was opened, also when it goes on past midnight: the page reports a
+ * play once and its time as a total. Silent about what it refuses.
  */
 export async function recordPoolBeacon(input: {
   userId: string;
@@ -84,39 +88,50 @@ export async function recordPoolBeacon(input: {
   if (!beacon.success || beacon.data.track === undefined) return;
   const { sid, track: entryId, ...report } = beacon.data;
   const claim = verifyListenSession(sid, userId, now);
-  // A page that is only open says nothing about a track.
-  if (!claim || report.listenedMs === 0) return;
+  if (!claim) return;
+  const day = claim.issuedAt.toISOString().slice(0, 10);
   await db().transaction(async (tx) => {
     const entry = await lockForListener(tx, userId, entryId);
     if (!entry) return;
-    const key = { entryId, workspaceId: entry.workspaceId, userId, day: today };
-    await tx.insert(poolListen).values(key).onConflictDoNothing();
-    const thatDay = and(
-      eq(poolListen.entryId, entryId),
-      eq(poolListen.userId, userId),
-      eq(poolListen.day, today),
-    );
-    const [row] = await tx.select().from(poolListen).where(thatDay).for("update");
-    if (!row) return;
-    const recorded = recordedOf(row);
-    const plan = planBeacon(report, {
-      sessionExists: true,
-      recorded,
-      sessionListenedMs: row.listenedMs,
-      issuedAt: claim.issuedAt,
-      now,
-      trackDurationMs: entry.durationMs,
-    });
-    if (!plan.accepted || (plan.newEvents.length === 0 && plan.listenedDeltaMs === 0)) return;
-    const reached = new Set([...recorded, ...plan.newEvents]);
-    await tx
-      .update(poolListen)
-      .set({
+    /** What this report adds to a day, or null when that is nothing. */
+    const addedTo = (row: { listenedMs: number; played: boolean; depth: number }) => {
+      const recorded = recordedOf(row);
+      const plan = planBeacon(report, {
+        sessionExists: true,
+        recorded,
+        sessionListenedMs: row.listenedMs,
+        issuedAt: claim.issuedAt,
+        now,
+        trackDurationMs: entry.durationMs,
+      });
+      const nothingNew = plan.accepted && plan.newEvents.length + plan.listenedDeltaMs === 0;
+      if (!plan.accepted || nothingNew) return null;
+      const reached = new Set([...recorded, ...plan.newEvents]);
+      return {
         listenedMs: plan.listenedMs,
         played: reached.has("play_start"),
         depth: depthPercent(reached),
-      })
-      .where(thatDay);
+      };
+    };
+    const thatDay = and(
+      eq(poolListen.entryId, entryId),
+      eq(poolListen.userId, userId),
+      eq(poolListen.day, day),
+    );
+    const lockRow = async () =>
+      (await tx.select().from(poolListen).where(thatDay).for("update")).at(0);
+    let row = await lockRow();
+    if (!row) {
+      // A few seconds are no reason for a row.
+      if (!addedTo({ listenedMs: 0, played: false, depth: 0 })) return;
+      await tx
+        .insert(poolListen)
+        .values({ entryId, workspaceId: entry.workspaceId, userId, day })
+        .onConflictDoNothing();
+      row = await lockRow();
+    }
+    const added = row && addedTo(row);
+    if (added) await tx.update(poolListen).set(added).where(thatDay);
   });
 }
 
@@ -148,6 +163,8 @@ export async function reactInPool(input: {
         });
       return true;
     }
+    // Two buttons taken back at once wait for each other, and the later one sees what is left.
+    await tx.select({ userId: poolReaction.userId }).from(poolReaction).where(theirs).for("update");
     await tx.delete(poolReaction).where(and(theirs, sql`${other} is null`));
     await tx
       .update(poolReaction)
