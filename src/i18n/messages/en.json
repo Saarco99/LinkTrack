@@ -3375,6 +3375,7 @@
       "body": "Message",
       "bodyHint": "Plain text. Recipients see it as a personal email, not a newsletter.",
       "startFrom": "Start from",
+      "textsAndTemplates": "Texts and templates",
       "starts": {
         "friend": {
           "label": "A friend",
