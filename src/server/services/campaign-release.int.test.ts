@@ -31,7 +31,7 @@ import {
   listCampaignRecipients,
   listCampaigns,
   listRecipientCandidates,
-  renderProblemFor,
+  listRenderProblems,
   saveCampaignTemplate,
 } from "@/server/repositories/campaigns";
 import { createContact } from "@/server/repositories/contacts";
@@ -175,7 +175,7 @@ describe("a campaign on a release", () => {
     });
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
     expect(recipient?.body).toBe("Hi Mara,\n\nHarbour Lights EP\n{{listen_link}}");
-    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toBeNull();
+    expect(await listRenderProblems(workspaceId, campaignId)).toEqual(new Map());
   });
 
   it("is delivered by email with one link to the whole release (Mailpit)", async () => {
@@ -332,7 +332,8 @@ describe("a campaign on a release", () => {
     // No draft is made from words that do not pass, so nothing can be approved.
     const [recipient] = await listCampaignRecipients(workspaceId, drafted.campaignId);
     expect(recipient).toMatchObject({ subject: null, body: null });
-    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toMatchObject({
+    const problems = await listRenderProblems(workspaceId, drafted.campaignId);
+    expect(problems.get(recipient?.messageId ?? "")).toMatchObject({
       error: "invalid_template",
       subjectIssues: [{ code: "track_field_in_release", field: "bpm" }],
       bodyIssues: [{ code: "track_field_in_release", field: "key" }],
