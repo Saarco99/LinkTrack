@@ -132,7 +132,11 @@ test("an open tab follows the account that signs in from another tab", async ({
 test("the Admin link goes away with the admin rights", async ({ page }) => {
   const userId = await openAdminAsAdmin(page);
   await setPlatformAccess(userId, { admin: false, twoFactor: true });
-  await page.getByRole("link", { name: "System health" }).click();
+  // A slow page may have found out by itself, and then there is no link to press.
+  await page
+    .getByRole("link", { name: "System health" })
+    .click({ timeout: 15_000 })
+    .catch(() => expect(adminLinks(page)).toHaveCount(0));
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(adminLinks(page)).toHaveCount(0);
 });

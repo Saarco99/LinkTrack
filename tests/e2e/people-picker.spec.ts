@@ -75,6 +75,8 @@ async function openStep(page: Page, people: readonly Contact[] = PEOPLE) {
   await addContacts(workspaceId, people);
   await page.goto(`/campaigns/${campaignId}/recipients`);
   await expect(page.getByLabel(people[0]?.name ?? "", { exact: true }).first()).toBeVisible();
+  // Read-only until the page is ready; a key pressed on a list before that is lost.
+  await expect(searchField(page)).toBeEditable();
   return { workspaceId, campaignId };
 }
 
