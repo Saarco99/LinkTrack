@@ -58,7 +58,7 @@ async function MyTracks() {
                 action={takeBackAction.bind(null, track.entryId, "likes")}
                 label={t("takeBackLabel", { track: track.title ?? t("withheld") })}
                 done={t("takenBack", { track: track.title ?? t("withheld") })}
-                question={track.inPool ? undefined : t("takeBackQuestion")}
+                question={track.inPool && open ? undefined : t("takeBackQuestion")}
               >
                 {t("takeBack")}
               </TakeBack>

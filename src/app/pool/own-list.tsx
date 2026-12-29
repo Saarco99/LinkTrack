@@ -5,6 +5,7 @@ import {
   createContext,
   use,
   useCallback,
+  useEffect,
   useRef,
   useState,
   useTransition,
@@ -35,12 +36,14 @@ export function OwnList({
     setMessage(what);
     heading.current?.focus();
   }, []);
+  // Next.js keeps the page when they go on. Back on it, this is old news.
+  useEffect(() => () => setMessage(null), []);
   return (
     <section aria-labelledby={id} className="flex max-w-xl flex-col gap-4">
       <h2 id={id} ref={heading} tabIndex={-1} className="font-pixel text-2xl outline-none">
         {title}
       </h2>
-      <p role="status" className="text-sm wrap-anywhere text-success empty:hidden">
+      <p role="status" className="text-sm wrap-anywhere text-success empty:-mt-4">
         {message}
       </p>
       <Done value={done}>{children}</Done>
@@ -82,9 +85,14 @@ export function TakeBack({
         setMessage("failed");
       }
     });
+  // The button was off while it worked, which takes the keyboard focus from it.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message === "failed" && !pending) box.current?.querySelector("button")?.focus();
+  }, [message, pending]);
   const button = { variant, size, pending, "aria-label": label };
   return (
-    <>
+    <div ref={box} className="flex flex-col items-start">
       {question ? (
         <HoldButton
           {...button}
@@ -100,9 +108,9 @@ export function TakeBack({
           {children}
         </Button>
       )}
-      <p role="status" className="text-sm empty:hidden">
+      <p role="status" className="text-sm not-empty:mt-2">
         {message ? t(message) : null}
       </p>
-    </>
+    </div>
   );
 }

@@ -86,8 +86,13 @@ export const canBeHeard = and(
   sql`not ${ownerIsShutOut}`,
 );
 
-/** An admin's decision may be about the title or the name, so neither shows any more. */
-const isWithheld = or(isNotNull(poolEntry.removedAt), ownerIsShutOut);
+/**
+ * An admin's decision may be about the title or the name, so neither shows any
+ * more. It is about the track: earlier stays of it are withheld too.
+ */
+const isWithheld = sql`(${ownerIsShutOut} or exists (
+  select 1 from ${poolEntry} as stay
+  where stay.track_id = ${track.id} and stay.removed_at is not null))`;
 
 /**
  * What a listener's own lists call a track: as in the pool while it is in, and

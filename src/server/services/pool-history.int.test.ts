@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
-import { poolEntry, poolListen, track as trackTable } from "@/server/db/schema";
+import { poolEntry, poolListen, poolReaction, track as trackTable } from "@/server/db/schema";
 import { putInPool, takeOutOfPool } from "./pool";
 import { clearHistory, likedTracks, playedTracks, tidyPoolListens } from "./pool-history";
 import { poolResults, reactInPool } from "./pool-results";
@@ -85,6 +86,23 @@ describe("a listener's own tracks", () => {
       .set({ removedAt: new Date(), removedReason: "Not theirs" })
       .where(eq(poolEntry.id, entry.entryId));
     expect(await listed()).toEqual({ title: null, artist: null });
+    // Also for somebody who liked it in an earlier stay.
+    const [stay] = await db().select().from(poolEntry);
+    const [earlier] = await db()
+      .insert(poolEntry)
+      .values({
+        ...stay!,
+        id: randomUUID(),
+        startsAt: new Date(Date.now() - 40 * 86_400_000),
+        endsAt: new Date(Date.now() - 30 * 86_400_000),
+        closedAt: new Date(Date.now() - 30 * 86_400_000),
+        removedAt: null,
+        removedReason: null,
+      })
+      .returning();
+    await db().update(poolReaction).set({ entryId: earlier!.id });
+    expect(await listed()).toEqual({ title: null, artist: null });
+    await db().update(poolReaction).set({ entryId: entry.entryId });
     await db().update(poolEntry).set({ removedAt: null, removedReason: null });
     await takeOutOfPool(entry.workspaceId, entry.trackId);
     expect(await listed()).toEqual({ title: "First", artist: "Nova Lights" });
@@ -137,6 +155,12 @@ it("deletes old days without a play, and keeps those of a track somebody played"
   const [first, second] = [await inThePool("First"), await inThePool("Second")];
   const mara = await createListener();
   const loaded = { played: false, listenedMs: 0 };
+  const third = await inThePool("Third");
+  // Cleared, and played again later: the cleared day still goes.
+  await heard(third, mara, dayAgo(2), { ...loaded, counted: true });
+  await heard(third, mara, dayAgo(0));
+  // Too old for the Top 10 as well.
+  await heard(second, mara, dayAgo(9), loaded);
   await heard(first, mara, dayAgo(3), loaded);
   await heard(first, mara, dayAgo(1), loaded);
   await heard(second, mara, dayAgo(4));
@@ -147,5 +171,6 @@ it("deletes old days without a play, and keeps those of a track somebody played"
     [second.entryId, dayAgo(4)],
     [second.entryId, dayAgo(3)],
     [first.entryId, dayAgo(1)],
+    [third.entryId, dayAgo(0)],
   ]);
 });

@@ -1859,7 +1859,7 @@
       "takeBack": "Take back",
       "takeBackLabel": "Take back what you pressed on {track}",
       "takenBack": "Taken back: {track}",
-      "takeBackQuestion": "Take back what you pressed? The track is not in the pool now, so you cannot press it again.",
+      "takeBackQuestion": "Take back what you pressed? You cannot open this track now, so you cannot press it again.",
       "played": "Played",
       "nonePlayed": "Nothing yet. Tracks you play for more than 5 seconds show here.",
       "heard": "{day}, heard {percent}% or more",

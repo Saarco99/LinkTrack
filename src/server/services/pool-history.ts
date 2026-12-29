@@ -10,6 +10,7 @@ import {
   track,
   trackAudio,
 } from "@/server/db/schema";
+import { CHART_DAYS } from "@/server/domain/pool-chart";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 import { artistForListener, canBeHeard, titleForListener, today } from "./pool";
 
@@ -120,9 +121,10 @@ export async function clearHistory(userId: string): Promise<void> {
 }
 
 /**
- * Deletes days that only say how much sound somebody got of a track they never
+ * Deletes days that only say how much sound somebody got: of a track they never
  * played, or whose history they cleared. The daily limit reads one day; a page
- * that was open at midnight has one more to report its play.
+ * that was open at midnight has one more to report its play. The Top 10 asks
+ * for sound with a play, which may be on another of its days.
  */
 export async function tidyPoolListens(): Promise<void> {
   const other = aliasedTable(poolListen, "other");
@@ -132,17 +134,21 @@ export async function tidyPoolListens(): Promise<void> {
       and(
         not(poolListen.played),
         lt(poolListen.day, sql`${today} - 1`),
-        notExists(
-          db()
-            .select({ day: other.day })
-            .from(other)
-            .where(
-              and(
-                eq(other.entryId, poolListen.entryId),
-                eq(other.userId, poolListen.userId),
-                other.played,
+        or(
+          poolListen.counted,
+          lt(poolListen.day, sql`${today} - ${CHART_DAYS}::int`),
+          notExists(
+            db()
+              .select({ day: other.day })
+              .from(other)
+              .where(
+                and(
+                  eq(other.entryId, poolListen.entryId),
+                  eq(other.userId, poolListen.userId),
+                  other.played,
+                ),
               ),
-            ),
+          ),
         ),
       ),
     );
