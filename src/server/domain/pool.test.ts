@@ -13,6 +13,11 @@ describe("closestGenre", () => {
     ["Hip-Hop", "hip_hop"],
     ["UK Garage", "garage"],
     ["psy-trance", "psytrance"],
+    ["Minimal House", "minimal_house"],
+    ["Minimal / Deep Tech", "minimal_house"],
+    ["Microhouse", "minimal_house"],
+    ["Minimal", "minimal"],
+    ["Minimal Techno", "minimal"],
   ])("%s is %s", (typed, genre) => expect(closestGenre(typed)).toBe(genre));
 
   it.each([null, "", "Klezmer", "housewarming", "technology"])("%s is none of them", (typed) =>

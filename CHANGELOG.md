@@ -25,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **No more time zones.** Contacts have no time zone to fill in, "Deliver in each person's morning" is gone from Review, and Profile has none to choose. Send later does it more simply: say how long LinkTrack waits. An email you already approved for somebody's morning still goes out then. A contacts file with a time zone column still imports, and the column is ignored.
+- **No more time zones.** Contacts have no time zone to fill in, "Deliver in each person's morning" is gone from Review, and Profile has none to choose. Send later does it more simply: say how long LinkTrack waits. An email you already approved for somebody's morning still goes out then. A contacts file with a time zone column still imports, and the column is ignored. The time zones you once saved for contacts are deleted.
 - **Pick the best moment of a track on a wheel.** Under Highlight you now turn minutes and seconds like the alarm clock on a phone, instead of typing 2:15. The wheel stops where the track ends, and it works with a finger, a mouse, a keyboard and a screen reader.
 - **Your message is in sight when you come back to it on a phone.** Once a campaign has a message, the texts to start from and your templates take one line, “Texts and templates”, that opens them.
 - **A new campaign starts higher on a phone.** While a campaign is a draft, its steps come right under the name, and the track, sender, links and plays are one line that opens. Use again waits inside it. So the people, the texts to start from and the first message to review are in sight without scrolling.
