@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { type SendWindow, earliestInSendWindow, nextSendWindow } from "./send-window";
+import { type SendWindow, nextSendWindow } from "./send-window";
 
 // Monday to Friday, 09:00–12:00 local time. Real zones, fictional moments.
 const mornings: SendWindow = { days: [1, 2, 3, 4, 5], startHour: 9, endHour: 12 };
 const everyDay = [1, 2, 3, 4, 5, 6, 7] as const;
 
+/** When a message ready at `now` may arrive: at once in an open window, else when it opens. */
 function at(now: string, timeZone: string, window: SendWindow = mornings) {
-  const result = earliestInSendWindow({ now: new Date(now), timeZone, window });
-  return result.ok ? result.at.toISOString() : result.reason;
+  const result = nextSendWindow({ now: new Date(now), timeZone, window });
+  if (!result.ok) return result.reason;
+  return new Date(Math.max(Date.parse(now), result.opensAt.getTime())).toISOString();
 }
 
-describe("earliestInSendWindow", () => {
+describe("the moment a message may arrive", () => {
   it("sends now inside the window", () => {
     // Tuesday 10:00 in Berlin (UTC+1 in December).
     expect(at("2026-12-15T09:00:00.000Z", "Europe/Berlin")).toBe("2026-12-15T09:00:00.000Z");

@@ -252,11 +252,9 @@ export const trackSchema = z.object({
   comment_count: z.number().int().nonnegative().nullish(),
   user: z.object({ urn: z.string().nullish() }).nullish(),
 });
-export type SoundCloudTrack = z.infer<typeof trackSchema>;
 
 const page = <T extends z.ZodType>(item: T) =>
   z.object({ collection: z.array(item), next_href: z.string().nullish() });
 
 export const peoplePageSchema = page(personSchema);
-export const trackPageSchema = page(trackSchema);
 export const commentPageSchema = page(z.object({ user: personSchema.nullish() }));

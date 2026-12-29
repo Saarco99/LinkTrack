@@ -65,25 +65,6 @@ export async function listSupportEntries(
     .orderBy(desc(supportEntry.playedOn), desc(supportEntry.createdAt));
 }
 
-export async function getSupportEntry(
-  workspaceId: string,
-  trackId: string,
-  entryId: string,
-): Promise<SupportEntryView | null> {
-  const [row] = await db()
-    .select(entryColumns)
-    .from(supportEntry)
-    .leftJoin(contact, contactOfEntry)
-    .where(
-      and(
-        eq(supportEntry.workspaceId, workspaceId),
-        eq(supportEntry.trackId, trackId),
-        eq(supportEntry.id, entryId),
-      ),
-    );
-  return row ?? null;
-}
-
 export type SupportEntrySaveResult = { ok: true } | { ok: false; error: "not_found" | "contact" };
 
 /**

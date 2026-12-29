@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blindIndex, blindIndexCandidates, indexUsesCurrentKey, stableIndex } from "./blind-index";
+import { blindIndex, blindIndexCandidates, stableIndex } from "./blind-index";
 import { createKeyring } from "./keyring";
 
 const keyA = Buffer.alloc(32, 1).toString("base64");
@@ -30,8 +30,6 @@ describe("blindIndex", () => {
       blindIndex("suppression", "dj@example.com", ringBWithA),
       blindIndex("suppression", "dj@example.com", ringA),
     ]);
-    expect(indexUsesCurrentKey(candidates[0]!, ringBWithA)).toBe(true);
-    expect(indexUsesCurrentKey(candidates[1]!, ringBWithA)).toBe(false);
   });
 });
 

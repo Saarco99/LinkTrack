@@ -7,7 +7,6 @@ import {
   pauseBeforeNextRequest,
   pauseAfterRateLimit,
   secretTokenOf,
-  soundCloudIdOf,
   sourceOfTrack,
 } from "./soundcloud-signals";
 
@@ -54,18 +53,6 @@ describe("contactsBehind", () => {
         contacts,
       ),
     ).toEqual([]);
-  });
-});
-
-describe("soundCloudIdOf", () => {
-  it("reads the number of a track or person", () => {
-    expect(soundCloudIdOf("soundcloud:tracks:308946187", "tracks")).toBe("308946187");
-    expect(soundCloudIdOf("soundcloud:users:42", "users")).toBe("42");
-  });
-  it("refuses another kind and anything malformed", () => {
-    expect(soundCloudIdOf("soundcloud:users:42", "tracks")).toBeNull();
-    expect(soundCloudIdOf("soundcloud:tracks:42/../me", "tracks")).toBeNull();
-    expect(soundCloudIdOf(undefined, "tracks")).toBeNull();
   });
 });
 

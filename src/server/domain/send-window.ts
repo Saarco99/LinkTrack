@@ -15,28 +15,11 @@ export type SendWindow = {
 
 export type SendWindowError = "invalid_time_zone" | "invalid_window";
 
-export type SendWindowResult = { ok: true; at: Date } | { ok: false; reason: SendWindowError };
-
 export type SendWindowBounds =
   { ok: true; opensAt: Date; closesAt: Date } | { ok: false; reason: SendWindowError };
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-
-/**
- * The earliest moment from `now` that falls inside the window in `timeZone`
- * (an IANA name): `now` itself when it is already inside. Which zone to use
- * when the recipient's is unknown is the caller's choice.
- */
-export function earliestInSendWindow(input: {
-  now: Date;
-  timeZone: string;
-  window: SendWindow;
-}): SendWindowResult {
-  const bounds = nextSendWindow(input);
-  if (!bounds.ok) return bounds;
-  return { ok: true, at: new Date(Math.max(input.now.getTime(), bounds.opensAt.getTime())) };
-}
 
 /**
  * The window that is open at `now`, or else the next one to open, as two

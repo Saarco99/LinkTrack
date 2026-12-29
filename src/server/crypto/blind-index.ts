@@ -38,10 +38,6 @@ export function blindIndexCandidates(
   return ring.all.map((key) => compute(key, purpose, value));
 }
 
-export function indexUsesCurrentKey(index: string, ring: Keyring = keyring()): boolean {
-  return index.startsWith(`${ring.current.id}.`);
-}
-
 /**
  * The same kind of one-way index under a random key that never changes, for a
  * value that is not kept in any form: `blindIndex` could not be recomputed for

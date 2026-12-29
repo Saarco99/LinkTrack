@@ -11,7 +11,6 @@ import {
   getEmailAccount,
   getEmailAccountCredentials,
   lastTestEmailAt,
-  listEmailAccounts,
   markEmailAccountVerified,
   recordTestEmail,
   saveEmailAccount,
@@ -81,6 +80,9 @@ async function saved(workspaceId: string, actor: string, values: Record<string, 
   return result;
 }
 
+const countAccounts = (workspaceId: string) =>
+  db().$count(channelAccount, eq(channelAccount.workspaceId, workspaceId));
+
 describe("email account repository", () => {
   it("encrypts the passwords at rest and never returns them in the view", async () => {
     const workspaceId = await createWorkspace();
@@ -110,7 +112,7 @@ describe("email account repository", () => {
       status: "active",
       lastVerifiedAt: null,
     });
-    const everythingTheUiGets = JSON.stringify([view, await listEmailAccounts(workspaceId)]);
+    const everythingTheUiGets = JSON.stringify(view);
     expect(everythingTheUiGets).not.toContain(SMTP_PASSWORD);
     expect(everythingTheUiGets).not.toContain(IMAP_PASSWORD);
     expect(everythingTheUiGets).not.toContain(row.credentialsEncrypted);
@@ -143,20 +145,6 @@ describe("email account repository", () => {
     });
   });
 
-  it("lists the accounts for a picker", async () => {
-    const workspaceId = await createWorkspace();
-    const { id } = await saved(workspaceId, await createUser(), form);
-    expect(await listEmailAccounts(workspaceId)).toEqual([
-      {
-        id,
-        label: "nova@example.com",
-        fromName: "Nova Lights",
-        fromEmail: "nova@example.com",
-        status: "active",
-      },
-    ]);
-  });
-
   it("edits the one account, keeping stored passwords when the fields are blank", async () => {
     const workspaceId = await createWorkspace();
     const actor = await createUser();
@@ -176,7 +164,7 @@ describe("email account repository", () => {
     });
     // The new settings have not been tested yet.
     expect((await getEmailAccount(workspaceId))?.lastVerifiedAt).toBeNull();
-    expect(await listEmailAccounts(workspaceId)).toHaveLength(1);
+    expect(await countAccounts(workspaceId)).toBe(1);
 
     await saved(workspaceId, actor, { ...without(form, "imapPassword"), smtpPassword: "new-one" });
     expect(smtpPasswordOf(await getEmailAccountCredentials(workspaceId, id))).toBe("new-one");
@@ -260,7 +248,7 @@ describe("email account repository", () => {
       saveEmailAccount(workspaceId, actor, input(form)),
     ]);
     expect(results.filter((result) => result.ok && result.created)).toHaveLength(1);
-    expect(await listEmailAccounts(workspaceId)).toHaveLength(1);
+    expect(await countAccounts(workspaceId)).toBe(1);
   });
 
   it("never reads, decrypts or changes another workspace's account", async () => {
@@ -271,7 +259,6 @@ describe("email account repository", () => {
     await recordTestEmail(workspaceA, actor, id);
 
     expect(await getEmailAccount(workspaceB)).toBeNull();
-    expect(await listEmailAccounts(workspaceB)).toEqual([]);
     expect(await getEmailAccountCredentials(workspaceB, id)).toBeNull();
     expect(await markEmailAccountVerified(workspaceB, id)).toBe(false);
     expect(await lastTestEmailAt(workspaceB, id)).toBeNull();

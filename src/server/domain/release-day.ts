@@ -130,7 +130,6 @@ export const releaseClickSchema = z.strictObject({
   /** The button's place, from 1. */
   store: z.number().int().min(1).max(MAX_RELEASE_LINKS),
 });
-export type ReleaseClick = z.infer<typeof releaseClickSchema>;
 
 export interface ReleaseLinkInput {
   url: string;

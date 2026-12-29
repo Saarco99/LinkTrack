@@ -23,7 +23,6 @@ export const digestDeliveryStatus = pgEnum("digest_delivery_status", [
   "rejected",
   "unknown",
 ]);
-export type DigestDeliveryStatus = (typeof digestDeliveryStatus.enumValues)[number];
 
 /**
  * One row per owner, workspace and digest day, claimed before the email goes

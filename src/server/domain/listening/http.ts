@@ -40,11 +40,6 @@ export function resolveByteRange(
   return { start: first, end: last };
 }
 
-/** A download counts once, not for every resumed or partial request. */
-export function isFirstByteRequest(range: string | null): boolean {
-  return range === null || /^bytes=0-/.test(range);
-}
-
 /** The last path segment of a stored link, such as a Dropbox file name. */
 export function fileNameFromUrl(url: string): string | null {
   let segment: string | undefined;

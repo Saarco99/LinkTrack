@@ -463,16 +463,6 @@ export async function purgeExpiredSoundCloudChecks(now: Date = new Date()): Prom
   return rows.length;
 }
 
-/** The checks waiting, for the worker's sweep. */
-export async function hasQueuedSoundCloudCheck(now: Date = new Date()): Promise<boolean> {
-  const [row] = await db()
-    .select({ id: soundcloudCheck.id })
-    .from(soundcloudCheck)
-    .where(and(eq(soundcloudCheck.state, "queued"), gt(soundcloudCheck.expiresAt, now)))
-    .limit(1);
-  return row !== undefined;
-}
-
 /** Contacts a SoundCloud profile can be matched to: real, active ones with a profile link. */
 export async function soundCloudMatchCandidates(
   workspaceId: string,

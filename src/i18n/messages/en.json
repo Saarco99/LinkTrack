@@ -2544,7 +2544,6 @@
       "nothingToImport": "There is nothing new to import in this file.",
       "imported": "{imported, plural, one {Imported # contact} other {Imported # contacts}}. {skipped, plural, =0 {} one {# row was skipped.} other {# rows were skipped.}}",
       "viewContacts": "View contacts",
-      "chooseAnother": "Choose another file",
       "fieldNames": {
         "firstName": "First name",
         "lastName": "Last name",
@@ -3742,7 +3741,6 @@
     "doneTitle": "You will not receive more messages",
     "doneDescription": "Your choice is saved for email, SoundCloud, Trackstack, Instagram and WhatsApp. You can close this page.",
     "error": "Your choice could not be saved. Please try again.",
-    "emailFooter": "Prefer not to receive messages like this? Opt out here:",
     "defaultEmailLine": "Not for you? Let me know here:"
   },
   "emailAccount": {
