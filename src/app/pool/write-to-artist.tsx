@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { COMMENT_MAX } from "@/server/domain/pool-reactions";
-import type { CommentState, ContactState } from "./actions";
+import type { Answered, CommentState, ContactState } from "./actions";
 import { useDoing } from "./pool-visit";
 
 /** A comment for the artist and "Let this artist contact me", closed until somebody wants it. */
@@ -17,8 +17,8 @@ export function WriteToArtist({
   initial,
 }: {
   entryId: string;
-  writeAction: (state: CommentState, formData: FormData) => Promise<CommentState>;
-  contactAction: (state: ContactState) => Promise<ContactState>;
+  writeAction: (state: CommentState, formData: FormData) => Promise<Answered<CommentState>>;
+  contactAction: (state: ContactState) => Promise<Answered<ContactState>>;
   title: string;
   initial: { comment: string | null; commentRemoved: boolean; contact: boolean };
 }) {
@@ -100,6 +100,8 @@ export function WriteToArtist({
             noValidate
           >
             <TextareaField
+              // A comment that was deleted in the settings leaves the field too.
+              key={initial.comment}
               id={`${id}-comment`}
               name="comment"
               dir="auto"

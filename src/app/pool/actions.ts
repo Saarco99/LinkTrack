@@ -98,6 +98,10 @@ export async function reportTrackAction(
   return { status: "sent" };
 }
 
+/** With the server's time, so that a page can tell if it knows something newer (pool-visit.tsx). */
+export type Answered<State> = { state: State; at: number };
+const answered = <State>(state: State): Answered<State> => ({ state, at: Date.now() });
+
 export interface ReactionState {
   like: boolean;
   wouldPlay: boolean;
@@ -110,15 +114,15 @@ export async function reactAction(
   entryId: string,
   previous: ReactionState,
   formData: FormData,
-): Promise<ReactionState> {
+): Promise<Answered<ReactionState>> {
   const listener = await findPoolListener();
   const reaction = z.enum(POOL_REACTIONS).safeParse(formData.get("reaction"));
   const id = z.uuid().safeParse(entryId);
-  if (!listener || !id.success || !reaction.success) return { ...previous, gone: true };
+  if (!listener || !id.success || !reaction.success) return answered({ ...previous, gone: true });
   const on = previous[reaction.data] !== true;
   const input = { userId: listener.user.id, entryId: id.data, reaction: reaction.data, on };
-  if (!(await reactInPool(input))) return { ...previous, gone: true };
-  return { ...previous, [reaction.data]: on, gone: false };
+  if (!(await reactInPool(input))) return answered({ ...previous, gone: true });
+  return answered({ ...previous, [reaction.data]: on, gone: false });
 }
 
 export interface ContactState {
@@ -130,14 +134,14 @@ export interface ContactState {
 export async function contactAction(
   entryId: string,
   previous: ContactState,
-): Promise<ContactState> {
+): Promise<Answered<ContactState>> {
   const on = !previous.on;
   // Taking it back works at any time: the pool may be closed, or this account blocked.
   const listener = await (on ? findPoolListener() : findListener());
   const id = z.uuid().safeParse(entryId);
-  if (!listener || !id.success) return { ...previous, gone: true };
+  if (!listener || !id.success) return answered({ ...previous, gone: true });
   const input = { userId: listener.user.id, entryId: id.data, reaction: "contact" as const, on };
-  return (await reactInPool(input)) ? { on, gone: false } : { ...previous, gone: true };
+  return answered((await reactInPool(input)) ? { on, gone: false } : { ...previous, gone: true });
 }
 
 export interface CommentState {
@@ -153,12 +157,12 @@ export async function writeToArtistAction(
   entryId: string,
   previous: CommentState,
   formData: FormData,
-): Promise<CommentState> {
+): Promise<Answered<CommentState>> {
   const typed = commentSchema.parse(formData.get("comment"));
   const listener = await (typed === "" ? findListener() : findPoolListener());
   const id = z.uuid().safeParse(entryId);
-  if (!listener || !id.success) return { ...previous, typed, answer: "gone" };
-  if (typed.length > COMMENT_MAX) return { ...previous, typed, answer: "too_long" };
+  if (!listener || !id.success) return answered({ ...previous, typed, answer: "gone" });
+  if (typed.length > COMMENT_MAX) return answered({ ...previous, typed, answer: "too_long" });
   const comment = typed === "" ? null : typed;
   const input = { userId: listener.user.id, entryId: id.data, comment };
   const result = await writeToArtist(input).catch((error: unknown) => {
@@ -166,8 +170,8 @@ export async function writeToArtistAction(
     logger.error("a comment was not saved", { kind: error instanceof Error ? error.name : "" });
     return "failed" as const;
   });
-  if (result !== "saved") return { ...previous, typed, answer: result };
-  return { comment, typed: null, answer: comment === null ? "deleted" : "saved" };
+  if (result !== "saved") return answered({ ...previous, typed, answer: result });
+  return answered({ comment, typed: null, answer: comment === null ? "deleted" : "saved" });
 }
 
 /** The same from the listener's settings, where every track is that gave an artist something. */

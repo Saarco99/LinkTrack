@@ -1826,9 +1826,9 @@
       "title": "What artists got from you",
       "text": "You can take this back at any time, also after a track has left the pool. An artist may have written it down already.",
       "none": "Nothing. No artist has your name or your email address from the pool.",
-      "contact": "This artist sees your name and your email address.",
-      "stop": "Stop showing them",
-      "stopLabel": "Stop showing your name and email address to the artist of {track}",
+      "contact": "You let this artist see your name and your email address.",
+      "stop": "Stop showing my address",
+      "stopLabel": "Stop showing your email address to the artist of {track}",
       "delete": "Delete the comment",
       "deleteLabel": "Delete your comment on {track}"
     }

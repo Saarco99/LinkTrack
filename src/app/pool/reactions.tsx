@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { AnswerButton } from "@/components/listen/answer-button";
 import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
-import type { ReactionState } from "./actions";
+import type { Answered, ReactionState } from "./actions";
 import { useDoing } from "./pool-visit";
 
 /** "Like" and "I'd play it" under a track. */
@@ -14,7 +14,7 @@ export function Reactions({
   title,
 }: {
   entryId: string;
-  action: (state: ReactionState, formData: FormData) => Promise<ReactionState>;
+  action: (state: ReactionState, formData: FormData) => Promise<Answered<ReactionState>>;
   initial: { like: boolean; wouldPlay: boolean };
   title: string;
 }) {

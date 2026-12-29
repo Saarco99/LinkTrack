@@ -256,11 +256,29 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
   await shot(listener, "shown");
-  await shown.getByRole("button", { name: /^Stop showing your name and email address/ }).click();
-  await expect(shown.getByText("This artist sees your name")).toHaveCount(0);
-
-  // Closed, and the comment is still there.
+  await shown.getByRole("button", { name: /^Stop showing your email address/ }).click();
+  await expect(shown.getByText("You let this artist see your name")).toHaveCount(0);
+  // The pool page knows it, whichever way they go back to it.
+  const contactIs = (pressed: boolean) =>
+    card.getByRole("button", {
+      name: "Let this artist contact me",
+      pressed,
+      includeHidden: true,
+    });
+  for (const back of ["the browser", "the logo"]) {
+    if (back === "the browser") await listener.goBack();
+    else await listener.getByRole("banner").getByRole("link").first().click();
+    await expect(card, back).toBeVisible();
+    await expect(contactIs(false), back).toHaveCount(1);
+    await expect(contactIs(true), back).toHaveCount(0);
+    await expect(card.getByText("The artist can contact you."), back).toHaveCount(0);
+    await listener.getByRole("link", { name: "Settings" }).click();
+    await expect(shown).toBeVisible();
+  }
   await listener.goto("/pool");
+
+  // Closed after a reload, and the comment is still there.
+  await listener.reload();
   await expect(card.getByText("You wrote to the artist.")).toBeVisible();
 
   await artist.reload();
