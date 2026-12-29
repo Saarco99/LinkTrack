@@ -104,11 +104,13 @@ describe("parseEnv", () => {
     expect(env.SYSTEM_MAIL_FROM_NAME).toBe("LinkTrack");
   });
 
-  it("opens the pool only with a mailer, because listeners confirm their address", () => {
+  it("opens the pool only with a mailer and an address to write to", () => {
     const testers = { ...valid, POOL_MODE: "testers", POOL_TESTERS: "wren@example.com" };
     expect(() => parseEnv(testers)).toThrow("SYSTEM_SMTP_HOST: is required when POOL_MODE");
     const mailer = { SYSTEM_SMTP_HOST: "smtp.example.com", SYSTEM_MAIL_FROM: "app@example.com" };
-    expect(parseEnv({ ...testers, ...mailer }).POOL_MODE).toBe("testers");
+    expect(() => parseEnv({ ...testers, ...mailer })).toThrow("SUPPORT_EMAIL: is required when");
+    const support = { SUPPORT_EMAIL: "support@example.com" };
+    expect(parseEnv({ ...testers, ...mailer, ...support }).POOL_MODE).toBe("testers");
   });
 
   it("parses the instance mailer and needs a From address with a host", () => {

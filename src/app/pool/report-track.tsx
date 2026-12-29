@@ -28,26 +28,33 @@ export function ReportTrack({
   const [state, send, pending] = useActionState<ReportState, FormData>(action, { status: "idle" });
   const form = useFirstError(state);
   const button = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
-  // The keyboard goes to the first field, and back to the button after Cancel.
+  const answer = useRef<HTMLParagraphElement>(null);
+  // Where the keyboard goes after a press. Only then: a page Next.js kept
+  // hidden runs its effects again when it comes back.
+  const next = useRef<"form" | "button" | "answer" | null>(null);
   useEffect(() => {
-    if (open) form.current?.querySelector("select")?.focus();
-    else if (wasOpen.current) button.current?.focus();
-    wasOpen.current = open;
-  }, [open, form]);
+    if (next.current === "form") form.current?.querySelector("select")?.focus();
+    else if (next.current === "button") button.current?.focus();
+    else if (next.current === "answer" && state.status === "sent") answer.current?.focus();
+    else return;
+    next.current = null;
+  }, [open, state, form]);
 
   const failed = state.status === "error" ? state : null;
   const waits = reported || state.status === "sent" || failed?.problem === "already";
   const values = failed?.values ?? {};
   return (
     <div className="flex flex-col gap-3">
-      <p role="status" className="text-sm empty:hidden">
+      <p ref={answer} role="status" tabIndex={-1} className="text-sm outline-none empty:hidden">
         {state.status === "sent" ? t("sent") : waits ? t("errors.already") : null}
       </p>
       {waits ? null : open ? (
         <form
           ref={form}
           action={send}
+          onSubmit={() => {
+            next.current = "answer";
+          }}
           aria-label={t("title")}
           className="flex max-w-xl flex-col gap-4 border-t pt-4"
           noValidate
@@ -84,7 +91,14 @@ export function ReportTrack({
             <Button type="submit" pending={pending}>
               {t("send")}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                next.current = "button";
+                setOpen(false);
+              }}
+            >
               {t("cancel")}
             </Button>
           </div>
@@ -97,7 +111,10 @@ export function ReportTrack({
           size="sm"
           className="self-start text-muted-foreground"
           aria-label={t("buttonLabel", { track: title })}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            next.current = "form";
+            setOpen(true);
+          }}
         >
           {t("button")}
         </Button>

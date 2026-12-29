@@ -22,7 +22,7 @@ const actions = await import("./actions");
 
 const ID = "7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11";
 const artist = { address: "nova@example.com", name: "Nova" };
-const listener = { address: "mara@example.com", name: "Mara" };
+const listener = { address: "mara@example.com", name: "Mara", track: "Night Drive (demo)" };
 const track = "Night Drive";
 
 function withReason(reason: string): FormData {
@@ -71,7 +71,7 @@ describe("taking a track out", () => {
     await vi.waitFor(() => expect(sendPoolEmails).toHaveBeenCalledTimes(2));
     expect(sendPoolEmails.mock.calls).toEqual([
       [[artist], { kind: "takenOut", track, reason: "Not theirs." }],
-      [[listener], { kind: "decidedTakenOut", track }],
+      [[listener], { kind: "decidedTakenOut", track: "Night Drive (demo)" }],
     ]);
   });
 
@@ -89,14 +89,24 @@ describe("taking a track out", () => {
   });
 });
 
-it("tells the reporters that a track stays, and the artist that it is back", async () => {
+it("says so when another admin took it out first", async () => {
+  service.removeFromPool.mockResolvedValue({ changed: false, track, owners: [], reporters: [] });
+  expect(
+    await actions.removeFromPoolAction(ID, idleFormState, withReason("Not theirs.")),
+  ).toMatchObject({ status: "error", formError: "tooLate" });
+});
+
+it("tells the reporters that a track stays, and the artist whether it is back", async () => {
   service.keepInPool.mockResolvedValue({ track, owners: [], reporters: [listener] });
   await actions.keepInPoolAction(ID);
-  service.putBackInPool.mockResolvedValue({ track, owners: [artist], reporters: [] });
-  await actions.putBackInPoolAction(ID);
+  for (const isIn of [true, false]) {
+    service.putBackInPool.mockResolvedValue({ track, owners: [artist], reporters: [], isIn });
+    await actions.putBackInPoolAction(ID);
+  }
   expect(sendPoolEmails.mock.calls).toEqual([
-    [[listener], { kind: "decidedKept", track }],
+    [[listener], { kind: "decidedKept", track: "Night Drive (demo)" }],
     [[artist], { kind: "back", track }],
+    [[artist], { kind: "mayReturn", track }],
   ]);
 });
 

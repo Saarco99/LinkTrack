@@ -52,6 +52,7 @@ async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) 
       ) : blocked !== null ? (
         <div className="flex max-w-xl flex-col gap-3">
           <p>{t("blocked.text")}</p>
+          {profile ? <p>{t("blocked.settings")}</p> : null}
           <p className="wrap-anywhere">{t("blocked.why", { reason: blocked })}</p>
           {env().SUPPORT_EMAIL ? (
             <p className="text-sm text-muted-foreground">

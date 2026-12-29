@@ -1773,7 +1773,8 @@
       }
     },
     "blocked": {
-      "text": "Your account cannot use the pool. Your settings and your data are still under Settings.",
+      "text": "Your account cannot use the pool.",
+      "settings": "Your settings and your data are still under Settings.",
       "why": "Why: {reason}",
       "contact": "Do you think this is wrong? Write to {email}."
     }
@@ -2189,7 +2190,9 @@
       "note": {
         "in": "In the pool now",
         "out": "Let everybody hear it for a few days",
-        "silent": "In the pool, but nobody can hear it now"
+        "silent": "In the pool, but nobody can hear it now",
+        "removed": "LinkTrack took it out",
+        "blocked": "Not for your account"
       },
       "intro": "In the pool, everybody with a listener account can hear this track for a few days, by genre. Nobody can download it, and it leaves by itself when the time is over.",
       "mainGenre": "Main genre",
@@ -2221,6 +2224,8 @@
       },
       "why": "Why: {reason}",
       "disagree": "Do you think this is wrong? Tell us",
+      "returnsUntil": "If we put it back, everybody in the pool can hear it again until <date></date>. If you do not want that, keep it out.",
+      "keepOut": "Keep it out",
       "placeUntil": "This track has its place in the pool until <date></date>.",
       "silent": {
         "no_file": "Nobody can hear it now, because its audio file is gone. As soon as you upload one, everybody in the pool can hear that file.",
@@ -5372,6 +5377,7 @@
       "filterLabel": "Show",
       "waiting": "Waiting",
       "decided": "Decided",
+      "onThisPage": "{count, plural, one {One track on this page.} other {# tracks on this page.}}",
       "noneWaiting": "No report is waiting.",
       "noneDecided": "No report was decided yet.",
       "by": "by {artist}",
@@ -5395,8 +5401,8 @@
       "reasonHint": "The artist reads this in an email and on the track. Do not name who reported.",
       "keep": "Keep it, close the reports",
       "putBack": "Put back",
-      "putBackNote": "It goes on until the day the artist chose. After that day they can put it in again once it has rested.",
-      "tooLate": "That did not work: the track is gone, or another admin decided first.",
+      "putBackNote": "It goes on until the day the artist chose. If that day has passed, or the artist wants it out, they can put it in again once it has rested.",
+      "tooLate": "Nothing changed: the track is gone, or another admin took it out first. The artist did not get this reason.",
       "previous": "Previous",
       "next": "Next"
     }
@@ -5877,8 +5883,12 @@
       "body": "Hi {name},\n\nwe took your track \"{track}\" out of the LinkTrack pool.\n\nWhy: {reason}\n\nNobody can hear it there anymore. Your private links and everything else keep working.\n\nIf you think this is wrong, tell us and we will look again: {contact}"
     },
     "back": {
-      "subject": "Your track may be in the pool again",
-      "body": "Hi {name},\n\nwe looked again at your track \"{track}\". It is back in the LinkTrack pool until the day you chose. If that day has passed, you can put it in again after its 30 days of rest."
+      "subject": "Your track is in the pool again",
+      "body": "Hi {name},\n\nwe looked again at your track \"{track}\". It is back in the LinkTrack pool until the day you chose. If you do not want that, take it out on the track's page."
+    },
+    "mayReturn": {
+      "subject": "Your track may go in the pool again",
+      "body": "Hi {name},\n\nwe looked again at your track \"{track}\". You may put it in the LinkTrack pool again after its 30 days of rest. It is not in the pool now."
     },
     "blocked": {
       "subject": "Your account cannot use the track pool",

@@ -13,10 +13,19 @@ import {
   putBackInPool,
   removeFromPool,
   unblockFromPool,
+  type Reporter,
 } from "@/server/services/pool-reports";
 
 const idSchema = z.uuid();
 const TOO_LATE = "tooLate";
+
+/** Everybody reads the title they reported, not what the artist calls the track now. */
+async function tellReporters(
+  reporters: readonly Reporter[],
+  kind: "decidedTakenOut" | "decidedKept",
+): Promise<void> {
+  for (const person of reporters) await sendPoolEmails([person], { kind, track: person.track });
+}
 
 /** Takes a track out for everybody, and tells the artist and whoever reported it. */
 export async function removeFromPoolAction(
@@ -32,11 +41,14 @@ export async function removeFromPoolAction(
   const done = idSchema.safeParse(trackId).success
     ? await removeFromPool({ trackId, adminUserId: user.id, reason })
     : null;
-  if (!done) return { status: "error", values, fieldErrors: {}, formError: TOO_LATE };
-  after(async () => {
-    await sendPoolEmails(done.owners, { kind: "takenOut", track: done.track, reason });
-    await sendPoolEmails(done.reporters, { kind: "decidedTakenOut", track: done.track });
-  });
+  if (done) {
+    after(async () => {
+      await sendPoolEmails(done.owners, { kind: "takenOut", track: done.track, reason });
+      await tellReporters(done.reporters, "decidedTakenOut");
+    });
+  }
+  // Another admin was first: the artist has that reason, and this one is not kept.
+  if (!done?.changed) return { status: "error", values, fieldErrors: {}, formError: TOO_LATE };
   refresh();
   return { status: "saved" };
 }
@@ -47,7 +59,7 @@ export async function keepInPoolAction(trackId: string): Promise<void> {
   if (!idSchema.safeParse(trackId).success) return;
   const done = await keepInPool({ trackId, adminUserId: user.id });
   if (done) {
-    after(() => sendPoolEmails(done.reporters, { kind: "decidedKept", track: done.track }));
+    after(() => tellReporters(done.reporters, "decidedKept"));
   }
   refresh();
 }
@@ -56,7 +68,10 @@ export async function putBackInPoolAction(trackId: string): Promise<void> {
   const { user } = await requireAdmin();
   if (!idSchema.safeParse(trackId).success) return;
   const done = await putBackInPool({ trackId, adminUserId: user.id });
-  if (done) after(() => sendPoolEmails(done.owners, { kind: "back", track: done.track }));
+  if (done) {
+    const kind = done.isIn ? "back" : "mayReturn";
+    after(() => sendPoolEmails(done.owners, { kind, track: done.track }));
+  }
   refresh();
 }
 

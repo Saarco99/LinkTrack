@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createArtist } from "@tests/integration/pool";
 import { env } from "@/lib/env";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
@@ -18,6 +19,7 @@ import { getActiveMembership, startArtistSide } from "@/server/services/workspac
 const TESTER = `tester-${randomUUID()}@example.com`;
 const THROWAWAY = `tester-${randomUUID()}@mailinator.com`;
 Object.assign(process.env, {
+  SUPPORT_EMAIL: "support@example.com",
   ALLOW_SIGNUP: "true",
   POOL_MODE: "testers",
   POOL_TESTERS: `${TESTER},${THROWAWAY}`,
@@ -31,6 +33,11 @@ delete globalForAuth.linktrackAuth;
 const { getAuth } = await import("@/server/auth/auth");
 
 vi.setConfig({ testTimeout: 30_000 });
+
+// The first account of an instance cannot be a listener's.
+beforeAll(async () => {
+  await createArtist();
+});
 
 async function signUp(email: string, extra: Record<string, unknown> = {}): Promise<string> {
   const body = { name: "Mara Voss", email, password: "correct horse battery staple", ...extra };

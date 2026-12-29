@@ -17,7 +17,7 @@ import { REPORTS_A_DAY, type ReportInput, type ReportReason } from "@/server/dom
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
 import { listAlertAdmins } from "@/server/repositories/server-alerts";
 import { counted, unavailableResponse } from "./listening-media";
-import { canBeHeard, hasPlayableFile } from "./pool";
+import { canBeHeard, hasPlayableFile, stayGoesOn } from "./pool";
 import type { Person } from "./pool-emails";
 import { audioResponse } from "./track-audio";
 
@@ -44,7 +44,9 @@ export async function reportTrack(
       .select({ address: user.email, name: user.name })
       .from(user)
       .where(eq(user.id, userId))
-      .for("update");
+      .for("no key update");
+    // Waits for an admin who is taking the track out right now: a report saved
+    // after that decision would never be answered.
     const [entry] = await tx
       .select({ workspaceId: poolEntry.workspaceId, title: track.title })
       .from(poolEntry)
@@ -56,7 +58,8 @@ export async function reportTrack(
         trackAudio,
         and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
       )
-      .where(and(eq(poolEntry.id, entryId), canBeHeard));
+      .where(and(eq(poolEntry.id, entryId), canBeHeard))
+      .for("share", { of: poolEntry });
     if (!reporter || !entry) return { ok: false, code: "gone" } as const;
     const [today] = await tx
       .select({ value: count() })
@@ -235,13 +238,18 @@ export async function listReportedTracks(input: {
   };
 }
 
+/** Somebody whose report was answered, and the title they reported. The artist may have renamed it since. */
+export interface Reporter extends Person {
+  track: string;
+}
+
 export interface Decision {
   /** False when it was so already, for example after another admin's press: nobody is told twice. */
   changed: boolean;
   track: string;
   owners: Person[];
   /** Everybody whose report this answers. */
-  reporters: Person[];
+  reporters: Reporter[];
 }
 
 /**
@@ -260,7 +268,11 @@ async function lockLatestStay(tx: Transaction, trackId: string) {
     .where(eq(workspace.id, found.workspaceId))
     .for("no key update");
   const [stay] = await tx
-    .select({ id: poolEntry.id, removedAt: poolEntry.removedAt })
+    .select({
+      id: poolEntry.id,
+      removedAt: poolEntry.removedAt,
+      goesOn: sql<boolean>`${stayGoesOn}`,
+    })
     .from(poolEntry)
     .where(and(eq(poolEntry.workspaceId, found.workspaceId), eq(poolEntry.trackId, trackId)))
     .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))
@@ -273,7 +285,7 @@ async function closeReports(
   stay: { workspaceId: string },
   trackId: string,
   decision: "taken_out" | "kept",
-): Promise<{ closed: number; reporters: Person[] }> {
+): Promise<{ closed: number; reporters: Reporter[] }> {
   const closed = await tx
     .update(poolReport)
     .set({ decision, decidedAt: sql`now()` })
@@ -287,13 +299,20 @@ async function closeReports(
         ),
       ),
     )
-    .returning({ userId: poolReport.reporterUserId });
-  const ids = [...new Set(closed.flatMap((row) => row.userId ?? []))];
-  if (ids.length === 0) return { closed: closed.length, reporters: [] };
+    .returning({ id: poolReport.id });
+  if (closed.length === 0) return { closed: 0, reporters: [] };
   const reporters = await tx
-    .select({ address: user.email, name: user.name })
-    .from(user)
-    .where(inArray(user.id, ids));
+    .selectDistinctOn([user.id], { address: user.email, name: user.name, track: poolEntry.title })
+    .from(poolReport)
+    .innerJoin(poolEntry, eq(poolEntry.id, poolReport.entryId))
+    .innerJoin(user, eq(user.id, poolReport.reporterUserId))
+    .where(
+      inArray(
+        poolReport.id,
+        closed.map((row) => row.id),
+      ),
+    )
+    .orderBy(user.id, desc(poolReport.createdAt));
   return { closed: closed.length, reporters };
 }
 
@@ -365,13 +384,14 @@ export async function keepInPool(input: {
 }
 
 /**
- * Undoes a removal. The stay goes on until the end it had; after that end the
- * track may go in again once it has rested. Its time is not made longer.
+ * Undoes a removal. The stay goes on until the end it had, unless that has
+ * passed or the artist took the track out in the meantime; then it may go in
+ * again once it has rested. Its time is not made longer.
  */
 export async function putBackInPool(input: {
   trackId: string;
   adminUserId: string;
-}): Promise<Decision | null> {
+}): Promise<(Decision & { isIn: boolean }) | null> {
   const { trackId, adminUserId } = input;
   return db().transaction(async (tx) => {
     const stay = await lockLatestStay(tx, trackId);
@@ -393,7 +413,7 @@ export async function putBackInPool(input: {
       );
     }
     const owners = changed ? await ownersOf(tx, stay.workspaceId) : [];
-    return { changed, track: stay.title, owners, reporters: [] };
+    return { changed, track: stay.title, owners, reporters: [], isIn: stay.goesOn };
   });
 }
 
@@ -419,7 +439,7 @@ export async function blockFromPool(input: {
       .select({ address: user.email, name: user.name })
       .from(user)
       .where(eq(user.id, userId))
-      .for("update");
+      .for("no key update");
     if (!person) return null;
     const added = await tx
       .insert(poolBlock)

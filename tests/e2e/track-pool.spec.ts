@@ -178,7 +178,9 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   await shot(listener, "report-form");
   await card.getByLabel("Tell us more").fill("This is by Lena Hart.");
   await card.getByRole("button", { name: "Send report" }).click();
-  await expect(card.getByText("Thank you, your report arrived.")).toBeVisible();
+  const answer = card.getByText("Thank you, your report arrived.");
+  await expect(answer).toBeVisible();
+  await expect(answer).toBeFocused();
   await listener.reload();
   await expect(card.getByText("You reported this track already.")).toBeVisible();
 
@@ -203,6 +205,10 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   await artist.reload();
   const row = await openDisclosure(artist, "Track pool");
   await expect(row.getByText("Why: Lena Hart made this track.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Keep it out" })).toBeVisible();
+  await fitsPhone(artist);
+  await artist.setViewportSize(PHONE);
+  await shot(artist, "artist-removed");
   await expect(row.getByText("This is by Lena Hart.")).toHaveCount(0);
 
   await admin.getByRole("link", { name: "Decided" }).click();

@@ -3,8 +3,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
-import { adminAuditEvent, poolEntry, poolReport, user } from "@/server/db/schema";
+import { adminAuditEvent, poolEntry, poolReport, track, user } from "@/server/db/schema";
 import { REPORTS_A_DAY } from "@/server/domain/pool-reports";
+import { listAuditEvents } from "@/server/repositories/admin-users";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import { getPoolStanding, listPool, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
 import {
@@ -140,19 +141,68 @@ describe("an admin's decision", () => {
       problem: "removed",
       reason: "This is Lena Hart's music.",
     });
-    await takeOutOfPool(workspaceId, trackId);
     expect(await putInPool({ workspaceId, userId, trackId, genres: ["techno"], days: 7 })).toEqual({
       ok: false,
       code: "removed",
     });
 
-    expect(await putBackInPool({ trackId, adminUserId: admin })).toMatchObject({ changed: true });
+    expect(await putBackInPool({ trackId, adminUserId: admin })).toMatchObject({
+      changed: true,
+      isIn: true,
+    });
     expect(await putBackInPool({ trackId, adminUserId: admin })).toMatchObject({
       changed: false,
       owners: [],
     });
     expect(await canHear(entryId, mara)).toBe(true);
     expect(await logged(trackId)).toEqual(["pool_track_taken_out", "pool_track_put_back"]);
+    const { rows } = await listAuditEvents({ targetId: trackId, page: 1 });
+    expect(rows.map((row) => row.trackTitle)).toEqual(["Night Drive", "Night Drive"]);
+  });
+
+  it("does not bring a track back that the artist wants out", async () => {
+    const { workspaceId, trackId, entryId } = await inThePool();
+    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    await removeFromPool({ trackId, adminUserId: admin, reason: "Not theirs." });
+    expect(await getPoolStanding(workspaceId, trackId)).toMatchObject({
+      returnsUntil: expect.any(Date),
+    });
+    await takeOutOfPool(workspaceId, trackId);
+    expect(await getPoolStanding(workspaceId, trackId)).toMatchObject({
+      problem: "removed",
+      returnsUntil: null,
+    });
+    expect(await putBackInPool({ trackId, adminUserId: admin })).toMatchObject({
+      changed: true,
+      isIn: false,
+    });
+    expect(await canHear(entryId, mara)).toBe(false);
+  });
+
+  it("is not followed by a report nobody would answer", async () => {
+    const { trackId, entryId } = await inThePool();
+    const mara = await createListener();
+    let late: Promise<unknown> | undefined;
+    await db().transaction(async (tx) => {
+      await tx
+        .update(poolEntry)
+        .set({ removedAt: new Date(), removedReason: "Not theirs." })
+        .where(eq(poolEntry.trackId, trackId));
+      // The report starts while the admin's decision is still being saved.
+      late = report(mara, entryId);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(await late).toEqual({ ok: false, code: "gone" });
+    expect(await waiting()).toEqual([]);
+  });
+
+  it("names the title that was reported, not a later one", async () => {
+    const { trackId, entryId } = await inThePool();
+    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    await report(mara, entryId);
+    await db().update(track).set({ title: "Secret EP" }).where(eq(track.id, trackId));
+    const done = await keepInPool({ trackId, adminUserId: admin });
+    expect(done!.reporters.map((one) => one.track)).toEqual(["Night Drive"]);
   });
 
   it("can leave the track where it is", async () => {
@@ -217,4 +267,23 @@ it("blocks an account from the pool, and from nothing else", async () => {
   await unblockFromPool({ userId, adminUserId: admin });
   expect(await canHear(entryId, mara)).toBe(true);
   expect(await logged(userId)).toEqual(["pool_blocked", "pool_unblocked"]);
+});
+
+it("cuts the sound a blocked listener is hearing, and lets a blocked member put nothing in", async () => {
+  const artist = await createArtist();
+  const long = await createUploaded(artist.workspaceId, "Long", Buffer.alloc(4_000_000, 7));
+  await putInPool({ ...artist, trackId: long, genres: ["techno"], days: 14 });
+  const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.trackId, long));
+  const [mara, admin] = [await createListener(), (await createArtist()).userId];
+  const response = await streamPoolAudio({ entryId: entry!.id, userId: mara, range: null });
+  const reader = response.body!.getReader();
+  expect((await reader.read()).done).toBe(false);
+  await blockFromPool({ userId: mara, adminUserId: admin, reason: "Spam." });
+  await new Promise((resolve) => setTimeout(resolve, 2_100));
+  await expect(reader.read()).rejects.toThrow("no longer allowed");
+
+  const other = await createUploaded(artist.workspaceId, "Other");
+  expect(
+    await putInPool({ ...artist, userId: mara, trackId: other, genres: ["house"], days: 7 }),
+  ).toEqual({ ok: false, code: "blocked" });
 });

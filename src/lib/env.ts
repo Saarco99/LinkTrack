@@ -65,7 +65,7 @@ export const envSchema = z
     // and everything in Basic. Never logged.
     LINKTRACK_LICENCE: oneLine.pipe(z.string().max(4000)).optional(),
     // Where "Teams and groups" on the Plans page asks people to write. Optional:
-    // without it the box is hidden.
+    // without it the box is hidden. The track pool needs it.
     SUPPORT_EMAIL: z.email({ error: "must be an email address" }).optional(),
     // Turns on Basic, Pro and Max (src/server/domain/plans.ts): every workspace
     // then gets its plan's storage instead of STORAGE_LIMIT_MB.
@@ -164,6 +164,14 @@ export const envSchema = z
       context.addIssue({
         code: "custom",
         path: ["SYSTEM_SMTP_HOST"],
+        message: "is required when POOL_MODE is not off",
+      });
+    }
+    // Whoever loses a track or the pool has to be able to answer (ADR-0007).
+    if (value.POOL_MODE !== "off" && !value.SUPPORT_EMAIL) {
+      context.addIssue({
+        code: "custom",
+        path: ["SUPPORT_EMAIL"],
         message: "is required when POOL_MODE is not off",
       });
     }

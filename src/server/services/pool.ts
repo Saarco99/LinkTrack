@@ -39,6 +39,7 @@ import {
 } from "@/server/domain/pool";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { counted, serveArtwork, unavailableResponse } from "./listening-media";
+import { poolBlockReason } from "./listeners";
 import { effectivePlan } from "./plans";
 import { audioResponse } from "./track-audio";
 
@@ -50,17 +51,16 @@ import { audioResponse } from "./track-audio";
 
 const today = sql`(now() at time zone 'utc')::date`;
 
+/** Neither over nor taken out by the artist, whatever an admin decided. */
+export const stayGoesOn = and(isNull(poolEntry.closedAt), gt(poolEntry.endsAt, sql`now()`));
+
 /**
  * The entry's own time; what may be heard also needs `canBeHeard`. A stay
  * starts when it is made. Its start is not asked for: `now()` is when a
  * transaction began, so one that waited for another's lock would not count
  * what the other just put in.
  */
-const isIn = and(
-  isNull(poolEntry.closedAt),
-  isNull(poolEntry.removedAt),
-  gt(poolEntry.endsAt, sql`now()`),
-);
+const isIn = and(stayGoesOn, isNull(poolEntry.removedAt));
 
 /** The lighter copy, or an upload that is as light. The original of anything else stays private. */
 export const hasPlayableFile = or(
@@ -102,6 +102,8 @@ export type PoolStanding =
       problem: PoolProblem | null;
       /** What an admin wrote about a track that was taken out, or about a blocked account. */
       reason: string | null;
+      /** A track an admin took out would be heard until then, if it is put back. */
+      returnsUntil: Date | null;
       /** When a resting track may come back. */
       restsUntil: Date | null;
       /** How many tracks the plan lets in at once; worked out only when nothing else is in the way. */
@@ -169,6 +171,7 @@ async function standing(
       endsAt: poolEntry.endsAt,
       removedReason: poolEntry.removedReason,
       isIn: sql<boolean>`${isIn}`,
+      goesOn: sql<boolean>`${stayGoesOn}`,
       restsUntil: sql<Date>`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
         + make_interval(days => ${POOL_REST_DAYS})`.mapWith(poolEntry.endsAt),
       rests: sql<boolean>`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
@@ -180,7 +183,10 @@ async function standing(
     .limit(1);
   const block = await blockOfOwner(reader, workspaceId);
   if (block) return refused("blocked", { reason: block.reason });
-  if (last?.removedReason) return refused("removed", { reason: last.removedReason });
+  if (last?.removedReason) {
+    const returnsUntil = last.goesOn ? last.endsAt : null;
+    return refused("removed", { reason: last.removedReason, returnsUntil });
+  }
   const silent = fileProblem(found);
   if (last?.isIn) {
     return { state: "in", genres: knownGenres(last.genres), endsAt: last.endsAt, silent };
@@ -189,13 +195,19 @@ async function standing(
   if (silent) return refused(silent);
   const { allowed, workspaceIds } = await room();
   const full = (await tracksIn(reader, workspaceIds)) >= allowed;
-  return { state: "out", problem: full ? "full" : null, reason: null, restsUntil: null, allowed };
+  return { ...refused(full ? "full" : null), allowed };
 }
 
-const refused = (
-  problem: PoolProblem,
-  { reason = null, restsUntil = null }: { reason?: string | null; restsUntil?: Date | null } = {},
-): PoolStanding => ({ state: "out", problem, reason, restsUntil, allowed: null });
+type Out = Extract<PoolStanding, { state: "out" }>;
+const refused = (problem: PoolProblem | null, more: Partial<Out> = {}): Out => ({
+  state: "out",
+  problem,
+  reason: null,
+  returnsUntil: null,
+  restsUntil: null,
+  allowed: null,
+  ...more,
+});
 
 function fileProblem(found: {
   archivedAt: Date | null;
@@ -246,6 +258,8 @@ export async function putInPool(
       .where(inArray(workspace.id, room.workspaceIds))
       .orderBy(workspace.id)
       .for("no key update");
+    // Whoever presses may be blocked too, not only the workspace's owner.
+    if ((await poolBlockReason(input.userId)) !== null) return { ok: false, code: "blocked" };
     const now = await standing(tx, workspaceId, trackId, async () => room);
     if (!now) return { ok: false, code: "not_found" };
     // A second press, or another window: it is in already.
@@ -278,12 +292,16 @@ export async function putInPool(
   });
 }
 
-/** "Take out now". It counts from the next request on, for every listener. */
+/**
+ * "Take out now". It counts from the next request on, for every listener. A
+ * track an admin took out can be closed too, so that it stays out when the
+ * admin decides again.
+ */
 export async function takeOutOfPool(workspaceId: string, trackId: string): Promise<void> {
   await db()
     .update(poolEntry)
     .set({ closedAt: sql`now()` })
-    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), isIn));
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), stayGoesOn));
 }
 
 export interface PoolTrack {
@@ -475,7 +493,10 @@ export async function streamPoolAudio(input: {
       countOpen(userId, -1);
       if (bytes > 0) await addPoolBytes({ entryId, workspaceId, userId }, bytes);
     },
-    mayGoOn: async () => (await openEntry(entryId)) !== null,
+    mayGoOn: async () => {
+      const [stillIn, blocked] = await Promise.all([openEntry(entryId), poolBlockReason(userId)]);
+      return stillIn !== null && blocked === null;
+    },
   });
 }
 

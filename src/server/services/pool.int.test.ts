@@ -68,6 +68,7 @@ describe("putting a track in the pool", () => {
       state: "out",
       problem: null,
       reason: null,
+      returnsUntil: null,
       restsUntil: null,
       allowed: 1,
     });

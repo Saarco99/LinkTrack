@@ -89,7 +89,9 @@ Points per **listener**, not per play, over the last 7 days, as written in #172.
 - One open report per listener and track, and at most 10 a day for one listener (`src/server/domain/pool-reports.ts`).
 - **A decision is about the track, not about one stay.** A report may be read after the stay it was about, when the track is in the pool again. A track an admin took out cannot go in until an admin puts it back; its old end stays.
 - An admin can play a track only when somebody reported it, and nothing else of an artist's music.
-- **A block is about the account.** Its tracks leave at once, it cannot put any in and it cannot listen. The rest of LinkTrack keeps working. An artist who deletes a track that was taken out and uploads it again gets around the first decision; the block is the answer to that.
+- **A block is about the account.** Its tracks leave at once, it cannot put any in and it cannot listen. The rest of LinkTrack keeps working. An artist who uploads the same file as a new track gets around the first decision; the block is the answer to that.
+- **The artist can always say no.** While a track is taken out, they can close its stay, and then "Put back" does not make it heard again.
+- `POOL_MODE` needs `SUPPORT_EMAIL`, so that everybody a decision is about can answer it.
 - The EU's Digital Services Act asks this of every hosting service (Articles 16 and 17). The exception for small companies in Article 19 covers another section. This is our reading, not legal advice.
 
 ### 9. Opening step by step

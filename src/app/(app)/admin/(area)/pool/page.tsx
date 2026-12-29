@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { z } from "zod";
+import { PendingButton } from "@/components/pending-button";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/admin";
 import { listReportedTracks, type ReportedTrack } from "@/server/services/pool-reports";
@@ -59,11 +60,13 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
           ))}
         </ul>
       </nav>
-      {tracks.length === 0 ? (
-        <p className="text-muted-foreground">
-          {t(view.show === "waiting" ? "noneWaiting" : "noneDecided")}
-        </p>
-      ) : (
+      {/* Read out again after a decision, when the card of the track goes away. */}
+      <p role="status" className="text-muted-foreground">
+        {tracks.length > 0
+          ? t("onThisPage", { count: tracks.length })
+          : t(view.show === "waiting" ? "noneWaiting" : "noneDecided")}
+      </p>
+      {tracks.length === 0 ? null : (
         <ul className="flex flex-col gap-4">
           {tracks.map((track) => (
             <li key={track.trackId}>
@@ -125,6 +128,7 @@ async function Reported({ track }: { track: ReportedTrack }) {
       {track.hasAudio ? (
         <audio
           controls
+          controlsList="nodownload"
           preload="none"
           src={`/admin/pool/${track.trackId}/audio`}
           aria-label={`${t("listen")}: ${track.title}`}
@@ -166,9 +170,7 @@ async function Reported({ track }: { track: ReportedTrack }) {
           action={putBackInPoolAction.bind(null, track.trackId)}
           className="flex flex-col items-start gap-2"
         >
-          <Button type="submit" variant="outline">
-            {t("putBack")}
-          </Button>
+          <PendingButton variant="outline">{t("putBack")}</PendingButton>
           <p className="text-xs text-muted-foreground">{t("putBackNote")}</p>
         </form>
       ) : (
@@ -181,9 +183,7 @@ async function Reported({ track }: { track: ReportedTrack }) {
           />
           {track.openReports > 0 ? (
             <form action={keepInPoolAction.bind(null, track.trackId)}>
-              <Button type="submit" variant="outline">
-                {t("keep")}
-              </Button>
+              <PendingButton variant="outline">{t("keep")}</PendingButton>
             </form>
           ) : null}
         </>

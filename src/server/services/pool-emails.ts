@@ -11,12 +11,15 @@ export interface Person {
 }
 
 export type PoolEmail =
-  | { kind: "reported" | "decidedTakenOut" | "decidedKept" | "back"; track: string }
+  | { kind: "reported" | "decidedTakenOut" | "decidedKept" | "back" | "mayReturn"; track: string }
   | { kind: "takenOut"; track: string; reason: string }
   | { kind: "blocked"; reason: string }
   | { kind: "newReport"; track: string };
 
-/** Where somebody answers a decision: the support address, or the form in the app. */
+/**
+ * Where somebody answers a decision. The pool needs SUPPORT_EMAIL (env.ts); the
+ * form in the app, for artists only, is left for a decision after it closed.
+ */
 export const poolContact = (): string =>
   env().SUPPORT_EMAIL ?? new URL("/help/report", env().APP_URL).toString();
 
