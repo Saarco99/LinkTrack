@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { countQueries } from "@tests/integration/count-queries";
 import { createChannelAccount, createWorkspace } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
 import {
@@ -425,6 +426,79 @@ describe("copy a campaign", () => {
     expect(copied.every((row) => !row.body?.includes("Night Drive"))).toBe(true);
     // Nobody got the new track yet.
     expect((await listReceivedTrack(workspaceId, result.id)).size).toBe(0);
+  });
+
+  it("fills the shared text with each person's nickname, or leaves it out when a value is missing", async () => {
+    const { workspaceId, userId, campaignId, mara, ines } = await sentCampaign();
+    await db().update(contact).set({ alias: "DJ Mara" }).where(eq(contact.id, mara));
+    const [bpm] = await db()
+      .insert(track)
+      .values({ workspaceId, title: "Morning Fog", bpm: 124 })
+      .returning({ id: track.id });
+    const [noBpm] = await db()
+      .insert(track)
+      .values({ workspaceId, title: "Late Rain" })
+      .returning({ id: track.id });
+    if (!bpm || !noBpm) throw new Error("no track");
+    await db()
+      .update(campaign)
+      .set({ bodyTemplate: "Hi {{nickname}}, {{track}} at {{bpm}} BPM\n{{listen_link}}" })
+      .where(eq(campaign.id, campaignId));
+    const copyTo = async (trackId: string) => {
+      const result = await runCampaignAgain(workspaceId, campaignId, {
+        actorUserId: userId,
+        formatName: again,
+        trackId,
+        recipients: "same",
+      });
+      if (!result.ok) throw new Error(result.error);
+      return messagesOf(workspaceId, result.id);
+    };
+    const copied = await copyTo(bpm.id);
+    const bodyOf = (contactId: string) =>
+      copied.find((row) => row.contactId === contactId && row.channel === "email")?.body;
+    expect(bodyOf(mara)).toContain("Hi DJ Mara, Morning Fog at 124 BPM");
+    expect(bodyOf(ines)).toContain("Hi Ines, Morning Fog at 124 BPM");
+    // As for a new recipient: no text until the artist fills in the value.
+    const empty = await copyTo(noBpm.id);
+    expect(empty).toHaveLength(4);
+    expect(empty.every((row) => row.subject === null && row.body === null)).toBe(true);
+  });
+
+  it("takes as many trips to the database for many people as for a few", async () => {
+    const trips = async (extra: number) => {
+      const { workspaceId, userId, campaignId } = await sentCampaign();
+      const people = await db()
+        .insert(contact)
+        .values(
+          Array.from({ length: extra }, (_, index) => ({
+            workspaceId,
+            name: `Person ${index}`,
+            email: `p${index}@example.com`,
+            emailNormalized: `p${index}@example.com`,
+          })),
+        )
+        .returning({ id: contact.id });
+      await addRecipientChannels(
+        workspaceId,
+        campaignId,
+        people.map(({ id }) => ({ contactId: id, channel: "email" as const })),
+        userId,
+      );
+      const [other] = await db()
+        .insert(track)
+        .values({ workspaceId, title: "Morning Fog" })
+        .returning({ id: track.id });
+      return countQueries(() =>
+        runCampaignAgain(workspaceId, campaignId, {
+          actorUserId: userId,
+          formatName: again,
+          trackId: other?.id ?? "",
+          recipients: "same",
+        }),
+      );
+    };
+    expect(await trips(40)).toBe(await trips(1));
   });
 
   it("refuses a track that is archived or not in the workspace", async () => {
