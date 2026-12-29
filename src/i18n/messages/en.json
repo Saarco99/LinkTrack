@@ -1682,7 +1682,8 @@
         "days": "{count, plural, one {# day left} other {# days left}}",
         "hours": "{count, plural, one {# hour left} other {# hours left}}",
         "soon": "Less than an hour left"
-      }
+      },
+      "own": "This is your track. Your own listening does not count."
     },
     "nav": {
       "label": "Pool",
@@ -1777,6 +1778,12 @@
       "settings": "Your settings and your data are still under Settings.",
       "why": "Why: {reason}",
       "contact": "Do you think this is wrong? Write to {email}."
+    },
+    "reactions": {
+      "label": "What do you think of {track}?",
+      "like": "Like",
+      "wouldPlay": "I'd play it",
+      "gone": "This track has left the pool, so that did not count."
     }
   },
   "genres": {
@@ -2234,7 +2241,17 @@
         "archived": "Nobody can hear it now, because the track is archived."
       },
       "takeOutHint": "Hold the button until the bar is full.",
-      "takeOutQuestion": "Take this track out of the pool? It can go in again after 30 days."
+      "takeOutQuestion": "Take this track out of the pool? It can go in again after 30 days.",
+      "results": {
+        "now": "In the pool so far",
+        "lastTime": "The last time in the pool",
+        "listeners": "People who played it",
+        "plays": "Plays",
+        "heardMost": "Heard three quarters or more",
+        "likes": "Likes",
+        "wouldPlay": "\"I'd play it\"",
+        "note": "A play is more than 5 seconds, once per person and day. You see numbers, never who. Your own listening does not count, and your private links are counted apart."
+      }
     }
   },
   "uploads": {

@@ -7,6 +7,7 @@ import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
 import { closestGenre } from "@/server/domain/pool";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
+import { poolResults, type PoolResults } from "@/server/services/pool-results";
 import { putInPoolAction, takeOutOfPoolAction } from "./pool-actions";
 import { PutInPoolForm } from "./put-in-pool-form";
 import { TakeOutOfPool } from "./take-out-of-pool";
@@ -31,10 +32,11 @@ export async function PoolSection({
 }) {
   // Off for most artists for now: then a track page asks one small question.
   if (!open && !(await isInPool(workspaceId, trackId))) return null;
-  const [t, tGenres, standing] = await Promise.all([
+  const [t, tGenres, standing, results] = await Promise.all([
     getTranslations("tracks.pool"),
     getTranslations("genres"),
     getPoolStanding(workspaceId, trackId),
+    poolResults(workspaceId, trackId),
   ]);
   if (!standing) return null;
   // Somebody else's decision: the artist sees it without opening anything.
@@ -131,8 +133,30 @@ export async function PoolSection({
               )}
             </>
           )}
+          {results ? <PoolNumbers results={results} running={standing.state === "in"} /> : null}
         </div>
       </Disclosure>
     </section>
+  );
+}
+
+const NUMBERS = ["listeners", "plays", "heardMost", "likes", "wouldPlay"] as const;
+
+/** Numbers of the stay that runs, or of the last one. Never who, and never mixed with private links. */
+async function PoolNumbers({ results, running }: { results: PoolResults; running: boolean }) {
+  const t = await getTranslations("tracks.pool.results");
+  return (
+    <div className="flex flex-col gap-3 border-t pt-4">
+      <h3 className="font-pixel text-base">{t(running ? "now" : "lastTime")}</h3>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {NUMBERS.map((number) => (
+          <div key={number} className="flex min-w-0 flex-col-reverse justify-end gap-1">
+            <dt className="text-xs text-muted-foreground">{t(number)}</dt>
+            <dd className="font-pixel text-xl">{results[number]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="max-w-xl text-xs text-muted-foreground">{t("note")}</p>
+    </div>
   );
 }

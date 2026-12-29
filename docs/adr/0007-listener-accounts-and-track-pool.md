@@ -42,15 +42,15 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 |---|---|---|
 | `listener_profile` | the user | deleted with the account |
 | `pool_entry` | the workspace | track, genres, title at that time, starts, ends, taken out (when, by the artist or by an admin with the reason), who confirmed the rights and when, and the totals of deleted listeners |
-| `pool_listen` | the user, for an entry | one row per listener, entry and day (UTC). So far only how many bytes were sent, for the daily limits; seconds heard, how far and plays come with the artist's numbers |
-| `pool_reaction` | the user, for an entry | like, "I'd play it", comment, "Let this artist contact me" |
+| `pool_listen` | the user, for an entry | one row per listener, entry and day (UTC): bytes sent, for the daily limits, and the longest listen of one visit that day, whether it was a play, and how far it went |
+| `pool_reaction` | the user, for an entry | like and "I'd play it", with the moment; no row when neither is pressed. Comments and "Let this artist contact me" come later |
 | `pool_report` | the user, for an entry (comments come later) | reason, the reporter's words, decision, dates. Stays without a name when the reporter leaves |
 | `pool_block` | the user | why an admin shut the account out, and since when |
 | `pool_chart` | nobody | worked out every hour, can be thrown away |
 
 - Rows of a listener also carry the entry's `workspace_id` in a composite key, so an artist's query is still scoped by workspace. A listener's own queries are scoped by user id.
 - **An artist sees numbers.** A name shows only with a comment, or when the listener pressed "Let this artist contact me". Only that button gives the artist the email address, and the text next to it says so. A listener never becomes a contact on their own.
-- **Deleting a listener** deletes their rows, except reports, which only lose the name: they hang on the listener profile, so they also go when an artist only leaves the pool. In the same transaction their share is added to plain totals on `pool_entry`, so the artist's numbers do not go down and nothing about the person stays.
+- **Deleting a listener** deletes their rows, except reports, which only lose the name: they hang on the listener profile, so they also go when an artist only leaves the pool. In the same transaction their share is added to plain totals on `pool_entry`, so the artist's numbers do not go down and nothing about the person stays. Somebody who leaves and joins again can therefore be counted twice on one stay. That is accepted: it only changes the totals the artist sees, and the Top 10 never reads them.
 
 ### 4. Getting in and out of the pool
 
@@ -69,7 +69,8 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 - Audio goes through its own route, which checks the session, the listener profile, the entry and the time **for every request, and again every 2 seconds while an answer runs**, since a browser often asks for the whole file at once. The address holds only the entry's id and is useless without the session. It never leads to the stored file.
 - **No downloads.** The artist reads before they confirm: *"Everybody in the pool can hear this track, and anybody who can hear it can record it."*
 - A page that is already open stops playing when the time ends and gets no more audio. A few seconds the browser has already loaded cannot be called back by any website. The page throws them away.
-- A play is more than 5 seconds of real listening, the rule used everywhere else (ADR-0003, note of 2026-12-22). Pool numbers are never mixed with the results of private links.
+- A play is more than 5 seconds of real listening, the rule used everywhere else (ADR-0003, note of 2026-12-22). The page reports it and the server checks it with the same rules as a listening page (`planBeacon`); a play counts once per listener, track and day. A visit belongs to the day its page was opened. One rule is looser than on a private link: the time on several tracks of one visit is not added up, because a day's row does not know the visit. Pool numbers are never mixed with the results of private links.
+- **An artist's own account counts for nothing**: no play, no like, no "I'd play it". Other accounts of the same mailbox are left out of the Top 10 only.
 - Limits on traffic are there from the first day: 2 GB a day (UTC) for one listener and 40 GB a day for one entry (`src/server/domain/pool.ts`). The bytes also count in the workspace's own traffic, which the admin area shows.
 
 ### 6. Genres
