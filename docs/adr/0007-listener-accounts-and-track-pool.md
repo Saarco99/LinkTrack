@@ -87,7 +87,7 @@ Points per **listener**, not per play, over the last 7 days, as written in #172.
 ### 9. Opening step by step
 
 - One setting, `POOL_MODE`: `off` (default), `testers` or `open`. While it is off, `/pool`, the listener sign-up and "Put in the pool" do not exist, so each step can be merged without artists seeing it.
-- `open` needs two things first: the published privacy page and terms cover listeners and the pool, and reports are being answered.
+- `open` needs two things first: the published privacy page and terms cover listeners and the pool, and reports are being answered. The README line "no shared DJ pool" changes with it.
 
 ## Decided by the maintainer (2026-12-26)
 
