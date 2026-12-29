@@ -1695,7 +1695,7 @@
     },
     "signUp": {
       "title": "Create a listener account",
-      "description": "In the pool, artists let everybody hear a new track for a few days. It is for DJs, producers, labels, press and music lovers, and it is free.",
+      "description": "In the pool, artists let everybody hear a new track for a few days. It is for DJs, producers, labels, press and music lovers, and it is free. You must be at least 16 years old.",
       "testers": "For now this is only for invited people. If your address was not invited, you will not get an email.",
       "artist": "Do you want to send your own music?",
       "artistLink": "Create an artist account"
@@ -1901,6 +1901,7 @@
     "indie_dance": "Indie dance",
     "melodic_techno": "Melodic techno",
     "minimal": "Minimal",
+    "minimal_house": "Minimal house",
     "pop": "Pop",
     "progressive_house": "Progressive house",
     "psytrance": "Psytrance",

@@ -489,7 +489,7 @@ SYSTEM_MAIL_FROM= / SYSTEM_MAIL_FROM_NAME=LinkTrack   # From is required with a 
 PLANS_ENABLED=false           # optional; Basic, Pro and Max
 POLAR_ACCESS_TOKEN= / POLAR_SANDBOX=false   # optional; sells plans through Polar (§3.7)
 GOOGLE_CLIENT_ID= / GOOGLE_CLIENT_SECRET=   # optional; "Continue with Google", and the client "Connect Gmail" uses
-POOL_MODE=off                 # optional; off, testers or open: listener accounts and the track pool (ADR-0007), not finished; needs the instance mailer and SUPPORT_EMAIL
+POOL_MODE=off                 # optional; off, testers or open: listener accounts and the track pool (ADR-0007); needs the instance mailer and SUPPORT_EMAIL
 POOL_TESTERS=                 # optional; the addresses that POOL_MODE=testers opens it for, with commas between them
 GMAIL_CONNECT_ENABLED=false   # optional; "Connect Gmail" (§3.3), needs both GOOGLE_CLIENT_ values
 GMAIL_CONNECT_FAKE_GOOGLE_URL=   # tests only; a fake Google on localhost

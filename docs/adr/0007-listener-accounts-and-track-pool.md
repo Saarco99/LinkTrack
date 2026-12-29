@@ -1,6 +1,6 @@
 # ADR-0007: Listener accounts and a time-limited track pool
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** maintainer
 - **Adds to:** ADR-0001 (every account has a workspace) and ADR-0003 (every domain table is scoped by workspace)
@@ -78,9 +78,9 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 
 ### 6. Genres
 
-`track.genre` stays free text. The pool uses a fixed list in code, `src/server/domain/genres.ts`, with stable ids; names come from the translations. When a track is put in the pool, the closest genre is suggested and the artist confirms one main genre and up to two more. The list to start with:
+`track.genre` stays free text. The pool uses a fixed list in code, `src/server/domain/genres.ts`, with stable ids; names come from the translations. When a track is put in the pool, the closest genre is suggested and the artist confirms one main genre and up to two more. The list:
 
-> Afro house, Ambient, Bass house, Breaks, Deep house, Disco and nu disco, Drum and bass, Dubstep, Electro, Electronica, Garage, Hard techno, Hardstyle, Hip-hop, House, Indie dance, Melodic techno, Minimal, Pop, Progressive house, Psytrance, R&B, Tech house, Techno, Trance, Other
+> Afro house, Ambient, Bass house, Breaks, Deep house, Disco and nu disco, Drum and bass, Dubstep, Electro, Electronica, Garage, Hard techno, Hardstyle, Hip-hop, House, Indie dance, Melodic techno, Minimal, Minimal house, Pop, Progressive house, Psytrance, R&B, Tech house, Techno, Trance, Other
 
 ### 7. The Top 10
 
@@ -116,13 +116,13 @@ Points per **listener**, not per play, over the last 7 days (today and the six d
 3. Unreleased and released tracks, clearly labelled.
 4. The maintainer answers reports.
 
-On 2026-12-29 the maintainer decided that the pool opens without a lawyer reading the terms first.
+On 2026-12-29 the maintainer added:
 
-## Proposed here, for the maintainer to confirm before the pool opens
-
-1. Reports are answered within 3 working days, and the maintainer takes a track out at once when a report looks right.
-2. Minimum age 16.
-3. The genre list above.
+1. The pool opens without a lawyer reading the terms first.
+2. Reports are answered within 3 working days, and a track is taken out at once when a report looks right.
+3. Listeners are at least 16.
+4. The genre list above, with Minimal house added to the first proposal.
+5. The pool starts with `testers`, before it opens to everybody.
 
 ## Consequences
 
