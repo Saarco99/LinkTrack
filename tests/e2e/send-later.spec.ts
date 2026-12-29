@@ -193,3 +193,54 @@ test.describe("send later on a small phone", () => {
     await expect(page.getByText("2 emails go out later.")).toBeVisible();
   });
 });
+
+test("hours are those of the device, also when LinkTrack keeps another clock for a release", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, campaignId } = await seed(workspaceId);
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query("update workspace set timezone = 'Europe/Berlin' where id = $1", [
+      workspaceId,
+    ]);
+    await pool.query(
+      `insert into track (workspace_id, title, status, release_date, release_day_set_at)
+       values ($1, 'Night Drive', 'scheduled', current_date + 30, now())`,
+      [workspaceId],
+    );
+    const {
+      rows: [sent],
+    } = await pool.query<{ sent_at: Date }>(
+      `update message m set state = 'sent', sent_at = now() - interval '1 day'
+       from campaign_recipient cr
+       where cr.id = m.campaign_recipient_id and cr.campaign_id = $1 and m.subject like '%Wren'
+       returning m.sent_at`,
+      [campaignId],
+    );
+    await pool.query("update campaign set status = 'active' where id = $1", [campaignId]);
+    if (!sent) throw new Error("nothing was marked as sent");
+    const inDubai = (at: Date) =>
+      new Intl.DateTimeFormat("en-US", { timeStyle: "short", timeZone: "Asia/Dubai" }).format(at);
+
+    await page.goto(`/campaigns/${campaignId}/review`);
+    const wren = await openMessage(page, `Wren Sample ${suffix}`);
+    await expect(wren).toContainText(new RegExp(`Sent .*${inDubai(sent.sent_at)}`));
+
+    const day = new Date(sent.sent_at.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const picked = `${day.toISOString().slice(0, 10)}T09:00`;
+    await wren.locator('input[type="datetime-local"]').fill(picked);
+    await wren.getByRole("form").getByRole("button").click();
+    await expect(wren.getByRole("status")).toBeVisible();
+    const {
+      rows: [saved],
+    } = await pool.query<{ at: Date }>(
+      `select follow_up_at as at from campaign_recipient
+       where campaign_id = $1 and follow_up_at is not null`,
+      [campaignId],
+    );
+    expect(saved?.at.toISOString()).toBe(new Date(`${picked}:00+04:00`).toISOString());
+  } finally {
+    await pool.end();
+  }
+});
