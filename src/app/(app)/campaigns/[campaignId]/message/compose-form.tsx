@@ -44,8 +44,8 @@ import {
 } from "@/components/deliverability/inbox-check-panel";
 import { useFirstError } from "@/components/use-first-error";
 import type { DeliverabilityFix } from "@/server/domain/deliverability";
-import { useCameToSaved } from "./message-intro";
 import { MessagePreviewPanel } from "./message-preview";
+import { useMessageVisit } from "./message-visit";
 import { SavedTemplates, type TemplateChoice } from "./saved-templates";
 import { StartFrom } from "./start-from";
 
@@ -81,7 +81,7 @@ export function ComposeForm({
   const phonePreview = usePhonePreview();
   // On a phone, somebody who comes back to change a word wants the message, not
   // the texts to start from.
-  const foldsStarts = useCameToSaved(saved !== null);
+  const { cameToSaved: foldsStarts, saving } = useMessageVisit();
   const [startsOpen, setStartsOpen] = useState(false);
   const [previewed, setPreviewed] = useState(0);
   const text = useTemplateText();
@@ -193,6 +193,7 @@ export function ComposeForm({
 
   /** The text stays stored until its save is confirmed: the answer may never come. */
   const markSent = () => {
+    saving();
     const next = { ...current, sent: values };
     if (changed) keepTyped(campaignId, next);
     setTyped(next);

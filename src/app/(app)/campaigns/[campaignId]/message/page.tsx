@@ -16,7 +16,7 @@ import { saveTemplateAction } from "../../actions";
 import { NothingToPlay } from "../../nothing-to-play";
 import { StepNoticeBox } from "../../step-notice";
 import { ComposeForm } from "./compose-form";
-import { MessageIntro } from "./message-intro";
+import { MessageIntro, MessageVisit } from "./message-visit";
 
 async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[campaignId]/message">) {
   const [{ campaignId }, query, { membership }, t] = await Promise.all([
@@ -46,41 +46,43 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
   const notice = parseStepNotice(query);
 
   return (
-    <div className="flex flex-col gap-6">
-      {notice ? <StepNoticeBox campaignId={campaignId} notice={notice} /> : null}
-      <MessageIntro saved={saved !== null}>
-        <h2 className="font-pixel text-2xl">{t("title")}</h2>
-        <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
-      </MessageIntro>
-      <NothingToPlay tracks={silent} isRelease={campaign.releaseId !== null} />
-      <ComposeForm
-        campaignId={campaignId}
-        nothingToPlay={silent.length > 0}
-        action={saveTemplateAction.bind(null, campaignId)}
-        saved={saved}
-        recipientsHref={`/campaigns/${campaignId}/recipients`}
-        templates={templates}
-        preview={preview}
-        previewSettings={{
-          appUrl,
-          optOutLine: campaign.optOutLine,
-          mailingAddress: campaign.mailingAddress,
-        }}
-        inboxCheckSettings={{
-          sender: {
-            fromEmail: campaign.accountFromEmail ?? "",
-            provider: detectProvider(campaign.accountFromEmail ?? "") ?? "custom",
-            dailyCap: campaign.accountPace?.dailyCap ?? 50,
-            paceMinSeconds: campaign.accountPace?.minSeconds ?? 30,
-            newlyConnected: campaign.accountNewlyConnected,
-          },
-          appUrl,
-          listUnsubscribeHeader: campaign.accountListUnsubscribeHeader ?? false,
-          optOutLine: campaign.optOutLine,
-          campaignMessageCount: preview.recipients.length,
-        }}
-      />
-    </div>
+    <MessageVisit saved={saved !== null}>
+      <div className="flex flex-col gap-6">
+        {notice ? <StepNoticeBox campaignId={campaignId} notice={notice} /> : null}
+        <MessageIntro>
+          <h2 className="font-pixel text-2xl">{t("title")}</h2>
+          <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
+        </MessageIntro>
+        <NothingToPlay tracks={silent} isRelease={campaign.releaseId !== null} />
+        <ComposeForm
+          campaignId={campaignId}
+          nothingToPlay={silent.length > 0}
+          action={saveTemplateAction.bind(null, campaignId)}
+          saved={saved}
+          recipientsHref={`/campaigns/${campaignId}/recipients`}
+          templates={templates}
+          preview={preview}
+          previewSettings={{
+            appUrl,
+            optOutLine: campaign.optOutLine,
+            mailingAddress: campaign.mailingAddress,
+          }}
+          inboxCheckSettings={{
+            sender: {
+              fromEmail: campaign.accountFromEmail ?? "",
+              provider: detectProvider(campaign.accountFromEmail ?? "") ?? "custom",
+              dailyCap: campaign.accountPace?.dailyCap ?? 50,
+              paceMinSeconds: campaign.accountPace?.minSeconds ?? 30,
+              newlyConnected: campaign.accountNewlyConnected,
+            },
+            appUrl,
+            listUnsubscribeHeader: campaign.accountListUnsubscribeHeader ?? false,
+            optOutLine: campaign.optOutLine,
+            campaignMessageCount: preview.recipients.length,
+          }}
+        />
+      </div>
+    </MessageVisit>
   );
 }
 

@@ -92,6 +92,19 @@ test.describe("the texts to start from on a phone", () => {
     const title = page.getByRole("heading", { level: 2, name: "Write your message" });
     await expect.poll(async () => (await title.boundingBox())?.height).toBeGreaterThan(10);
 
+    // Away and back before anything is saved: that is not coming back to a message.
+    await page
+      .getByRole("link", { name: /People/ })
+      .first()
+      .tap();
+    await expect(page).toHaveURL(/\/recipients/);
+    await page
+      .getByRole("link", { name: /Message/ })
+      .first()
+      .tap();
+    await expect(page).toHaveURL(/\/message/);
+    await expect(starts).toBeVisible();
+
     // A first save moves nothing; coming back from the next step does.
     await starts.getByRole("button", { name: "A label" }).tap();
     const place = (await starts.boundingBox())?.y;
