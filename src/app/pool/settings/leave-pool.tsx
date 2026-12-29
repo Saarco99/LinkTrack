@@ -1,0 +1,48 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
+import { HoldButton } from "@/components/hold-button";
+import { authClient } from "@/lib/auth-client";
+import { loadPage } from "@/lib/full-page-load";
+import { leavePoolAction } from "../actions";
+
+/** An artist only leaves the pool; for everybody else the account goes too. */
+export function LeavePool({ isArtist }: { isArtist: boolean }) {
+  const t = useTranslations("pool.leave");
+  const [message, setMessage] = useState<"hint" | "signInAgain" | "failed" | null>(null);
+  const [pending, startTransition] = useTransition();
+  const kind = isArtist ? "artist" : "listener";
+
+  const leave = () =>
+    startTransition(async () => {
+      const result = await leavePoolAction().catch(() => null);
+      if (!result) return setMessage("failed");
+      if (!result.ok) return setMessage("signInAgain");
+      // The session went with the account; this clears its cookie.
+      if (result.accountDeleted) await authClient.signOut().catch(() => null);
+      loadPage(result.accountDeleted ? "/" : "/dashboard");
+    });
+
+  return (
+    <section aria-labelledby="leave" className="flex max-w-xl flex-col items-start gap-4">
+      <h2 id="leave" className="font-pixel text-2xl">
+        {t(`${kind}.title`)}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t(`${kind}.text`)}</p>
+      <HoldButton
+        variant="outline"
+        pending={pending}
+        hint={t("hint")}
+        question={t(`${kind}.question`)}
+        onShortPress={() => setMessage("hint")}
+        onHold={leave}
+      >
+        {t(`${kind}.button`)}
+      </HoldButton>
+      <p role="status" className="text-sm empty:hidden">
+        {message ? t(message) : null}
+      </p>
+    </section>
+  );
+}

@@ -1,18 +1,44 @@
 import "server-only";
 import { io } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getAuth } from "@/server/auth/auth";
+import {
+  getListenerProfile,
+  poolIsOff,
+  poolIsOpenTo,
+  type ListenerProfile,
+} from "@/server/services/listeners";
 import { getActiveMembership, type Membership } from "@/server/services/workspaces";
 
-export interface CurrentMember {
-  user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
-  membership: Membership;
+interface SignedIn {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    twoFactorEnabled: boolean;
+  };
   /** The session's id (not its token): safe to log. */
   sessionId: string;
   /** When this session began, for actions that need a recent sign-in. */
   signedInAt: Date;
+}
+
+export interface CurrentMember extends SignedIn {
+  membership: Membership;
+}
+
+/** Somebody on the listener side of LinkTrack (ADR-0007). */
+export interface CurrentListener extends SignedIn {
+  /** Null until they said who they are, on the first visit. */
+  profile: ListenerProfile | null;
+  /**
+   * Whether the pool itself is there for them now. When it is not, a listener
+   * still reaches their settings, their data and the button that deletes it.
+   */
+  open: boolean;
 }
 
 /*
@@ -21,7 +47,7 @@ export interface CurrentMember {
  * outside a render, where `cache` keeps nothing, so each call there checks the
  * session again, and the render after an action starts with a fresh cache.
  */
-const loadMember = cache(async (): Promise<CurrentMember | "signed_out" | "no_workspace"> => {
+const loadSession = cache(async (): Promise<SignedIn | null> => {
   // Next.js also renders these pages when nobody is looking: at build time, for
   // links in view, and a second time after each page to fill the browser's
   // prefetch cache. Those renders never wait for the database, so what they ask
@@ -30,23 +56,24 @@ const loadMember = cache(async (): Promise<CurrentMember | "signed_out" | "no_wo
   await io();
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
-  if (!session) return "signed_out";
-
-  const membership = await getActiveMembership(session.user.id);
-  if (!membership) return "no_workspace";
+  if (!session) return null;
 
   return {
     user: {
       id: session.user.id,
       name: session.user.name,
       email: session.user.email,
+      emailVerified: session.user.emailVerified,
       twoFactorEnabled: session.user.twoFactorEnabled === true,
     },
-    membership,
     sessionId: session.session.id,
     signedInAt: session.session.createdAt,
   };
 });
+
+const loadMembership = cache(getActiveMembership);
+
+const loadListenerProfile = cache(getListenerProfile);
 
 /**
  * The security boundary for authenticated pages and actions: checks the session
@@ -54,14 +81,43 @@ const loadMember = cache(async (): Promise<CurrentMember | "signed_out" | "no_wo
  * The proxy's cookie check is only a fast redirect, never a substitute.
  */
 export async function requireMember(): Promise<CurrentMember> {
-  const member = await loadMember();
-  if (member === "signed_out") redirect("/sign-in");
-  if (member === "no_workspace") redirect("/no-workspace");
-  return member;
+  const signedIn = await loadSession();
+  if (!signedIn) redirect("/sign-in");
+  const membership = await loadMembership(signedIn.user.id);
+  // A listener has none (ADR-0007): their side of LinkTrack is the pool.
+  if (!membership) redirect((await listenerSide(signedIn)) ? "/pool" : "/no-workspace");
+  return { ...signedIn, membership };
 }
 
 /** The same check for route handlers, which answer 401 instead of redirecting. */
 export async function findMember(): Promise<CurrentMember | null> {
-  const member = await loadMember();
-  return typeof member === "string" ? null : member;
+  const signedIn = await loadSession();
+  const membership = signedIn && (await loadMembership(signedIn.user.id));
+  return membership ? { ...signedIn, membership } : null;
+}
+
+/** The account's listener side, or null when it has none and the pool is not open to it. */
+async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null> {
+  // Google may sign in an address that it has not confirmed.
+  const open = signedIn.user.emailVerified && poolIsOpenTo(signedIn.user.email);
+  const profile = await loadListenerProfile(signedIn.user.id);
+  return open || profile ? { ...signedIn, profile, open } : null;
+}
+
+/**
+ * The security boundary for everything under /pool. Its queries are scoped by
+ * the user, not by a workspace. What artists put in the pool also needs `open`
+ * and a profile.
+ */
+export async function requireListener(): Promise<CurrentListener> {
+  const signedIn = await loadSession();
+  // While the pool is off there is nothing to sign in for.
+  if (!signedIn) return poolIsOff() ? notFound() : redirect("/sign-in");
+  return (await listenerSide(signedIn)) ?? notFound();
+}
+
+/** The same check for route handlers, which answer 401 instead of redirecting. */
+export async function findListener(): Promise<CurrentListener | null> {
+  const signedIn = await loadSession();
+  return signedIn && listenerSide(signedIn);
 }

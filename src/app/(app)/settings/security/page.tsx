@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireMember } from "@/server/auth/session";
 import { hasPassword } from "@/server/services/first-password";
 import { systemMailEnabled } from "@/server/services/system-mail";
+import { createPasswordAction } from "./actions";
 import { CreatePasswordForm } from "./create-password-form";
 import { TwoFactorSettings } from "./two-factor-settings";
 
@@ -22,7 +23,8 @@ export default async function SecurityPage() {
 
 async function SecurityContent() {
   const { user } = await requireMember();
-  if (!(await hasPassword(user.id))) return <CreatePasswordForm email={user.email} />;
+  if (!(await hasPassword(user.id)))
+    return <CreatePasswordForm email={user.email} action={createPasswordAction} />;
   return (
     <TwoFactorSettings
       enabled={user.twoFactorEnabled}

@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
+import type { Auth } from "@/server/auth/auth";
+import { db } from "@/server/db/client";
+import { listenerProfile, user, workspace, workspaceMember } from "@/server/db/schema";
+import {
+  getListenerProfile,
+  leavePool,
+  listenerData,
+  saveListenerProfile,
+} from "@/server/services/listeners";
+
+// An open instance with the pool open to one tester, for this file only, as in
+// sign-up-time-zone.int.test.ts. Nothing listens on the mailer's port.
+const TESTER = `tester-${randomUUID()}@example.com`;
+const THROWAWAY = `tester-${randomUUID()}@mailinator.com`;
+Object.assign(process.env, {
+  ALLOW_SIGNUP: "true",
+  POOL_MODE: "testers",
+  POOL_TESTERS: `${TESTER},${THROWAWAY}`,
+  SYSTEM_SMTP_HOST: "127.0.0.1",
+  SYSTEM_SMTP_PORT: "9",
+  SYSTEM_SMTP_SECURITY: "none",
+  SYSTEM_MAIL_FROM: "accounts@example.com",
+});
+const globalForAuth = globalThis as unknown as { linktrackAuth?: Auth };
+delete globalForAuth.linktrackAuth;
+const { getAuth } = await import("@/server/auth/auth");
+
+vi.setConfig({ testTimeout: 30_000 });
+
+async function signUp(email: string, extra: Record<string, unknown> = {}): Promise<string> {
+  const body = { name: "Mara Voss", email, password: "correct horse battery staple", ...extra };
+  await getAuth().api.signUpEmail({ body });
+  const [row] = await db().select({ id: user.id }).from(user).where(eq(user.email, email));
+  if (!row) throw new Error("no account");
+  return row.id;
+}
+
+const workspacesOf = (userId: string) =>
+  db()
+    .select({ id: workspaceMember.workspaceId })
+    .from(workspaceMember)
+    .where(eq(workspaceMember.userId, userId));
+
+const profile = { publicName: "Mara", role: "dj", genres: ["house"] } as const;
+const input = { ...profile, genres: [...profile.genres] };
+
+describe("listener accounts", () => {
+  it("have no workspace, a profile that can change, and go at once with everything", async () => {
+    const userId = await signUp(TESTER, { side: "listener" });
+    expect(await workspacesOf(userId)).toEqual([]);
+    expect(await getListenerProfile(userId)).toBeNull();
+
+    await saveListenerProfile(userId, input);
+    await saveListenerProfile(userId, { ...input, role: "label", genres: ["house", "techno"] });
+    expect(await getListenerProfile(userId)).toEqual({
+      publicName: "Mara",
+      role: "label",
+      genres: ["house", "techno"],
+    });
+    expect(await listenerData(userId)).toMatchObject({
+      account: { name: "Mara Voss", email: TESTER },
+      listener: { publicName: "Mara", role: "label" },
+    });
+
+    const signedInAt = new Date();
+    const nextWeek = new Date(signedInAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+    expect(await leavePool({ userId, signedInAt, now: nextWeek })).toEqual({
+      ok: false,
+      code: "sign_in_again",
+    });
+    expect(await getListenerProfile(userId)).not.toBeNull();
+
+    expect(await leavePool({ userId, signedInAt })).toEqual({ ok: true, accountDeleted: true });
+    expect(await db().select().from(user).where(eq(user.id, userId))).toEqual([]);
+    expect(
+      await db().select().from(listenerProfile).where(eq(listenerProfile.userId, userId)),
+    ).toEqual([]);
+  });
+
+  it("are refused for an address the pool is not open to, and for a throwaway one", async () => {
+    for (const email of [`stranger-${randomUUID()}@example.com`, THROWAWAY]) {
+      await expect(signUp(email, { side: "listener" })).rejects.toThrow();
+      expect(await db().select().from(user).where(eq(user.email, email))).toEqual([]);
+    }
+  });
+
+  it("an artist gets a workspace as before, and keeps it after leaving the pool", async () => {
+    for (const extra of [{}, { side: "artist" }]) {
+      const userId = await signUp(`artist-${randomUUID()}@example.com`, extra);
+      const [own] = await workspacesOf(userId);
+      expect(own).toBeDefined();
+      await saveListenerProfile(userId, input);
+      expect(await leavePool({ userId, signedInAt: new Date() })).toEqual({
+        ok: true,
+        accountDeleted: false,
+      });
+      expect(await getListenerProfile(userId)).toBeNull();
+      expect(await workspacesOf(userId)).toEqual([own]);
+      expect(
+        await db()
+          .select({ id: workspace.id })
+          .from(workspace)
+          .where(eq(workspace.id, own?.id ?? "")),
+      ).toHaveLength(1);
+    }
+  });
+});

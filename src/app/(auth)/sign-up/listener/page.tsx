@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { getTranslations } from "next-intl/server";
+import { PageTitle } from "@/components/page-title";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { env } from "@/lib/env";
+import { CheckInboxInstead } from "../../check-inbox";
+import { GoogleSignInSection } from "../../google-sign-in-section";
+import { SignUpForm } from "../sign-up-form";
+import { SignUpOrClosed } from "../sign-up-or-closed";
+
+// Sent in one piece, so nothing moves while it loads: see ../../layout.tsx.
+export const instant = false;
+
+export const metadata: Metadata = { robots: { index: false } };
+
+/** For people who only listen (ADR-0007): an account without a workspace. */
+export default async function ListenerSignUpPage() {
+  await connection();
+  const mode = env().POOL_MODE;
+  if (mode === "off") notFound();
+  const [t, tAuth, tInbox] = await Promise.all([
+    getTranslations("pool.signUp"),
+    getTranslations("auth.signUp"),
+    getTranslations("auth.checkInbox"),
+  ]);
+  return (
+    <CheckInboxInstead
+      title={
+        <PageTitle tagline="checkInbox" size="sm" focusable>
+          {tInbox("title")}
+        </PageTitle>
+      }
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <PageTitle tagline="poolSignUp" size="sm">
+              {t("title")}
+            </PageTitle>
+          </CardTitle>
+          <CardDescription>{t("description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {/* A refused address gets the same answer as an accepted one, so it is said up front. */}
+          {mode === "testers" ? <p className="text-sm text-signal">{t("testers")}</p> : null}
+          <SignUpOrClosed>
+            <GoogleSignInSection side="listener" />
+            <SignUpForm side="listener" />
+          </SignUpOrClosed>
+        </CardContent>
+        <CardFooter className="flex-col items-start text-sm text-muted-foreground">
+          <p>
+            {tAuth("haveAccount")}{" "}
+            <Link
+              href="/sign-in"
+              className="inline-block py-3 text-foreground underline underline-offset-4"
+            >
+              {tAuth("signInLink")}
+            </Link>
+          </p>
+          <p>
+            {t("artist")}{" "}
+            <Link
+              href="/sign-up"
+              className="inline-block py-3 text-foreground underline underline-offset-4"
+            >
+              {t("artistLink")}
+            </Link>
+          </p>
+        </CardFooter>
+      </Card>
+    </CheckInboxInstead>
+  );
+}

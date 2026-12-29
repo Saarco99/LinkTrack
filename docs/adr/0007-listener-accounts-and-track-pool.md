@@ -27,11 +27,11 @@ It also makes LinkTrack a place where people publish music for others, which bri
 
 ### 2. Accounts without a workspace
 
-- The sign-up form for listeners says so in the request, the way the sign-up time zone already travels (`signUpTimeZone`, also through Google). The hook then makes a `listener_profile` instead of a workspace. A request that says nothing gets a workspace, as today.
-- `requireMember` stays the only way into the artist app. For an account without a workspace it goes to `/pool` when there is a listener profile and to `/no-workspace` when there is not, before the page reads anything. Route handlers ask with `findMember` and answer 401; the two that Google and SoundCloud send the browser back to go to the sign-in page. `/admin` needs a workspace member first, so a listener never gets there.
-- `requireListener` is the matching boundary for `/pool`: a valid session, a confirmed email address and a listener profile.
+- The sign-up form for listeners says so in the request, the way the sign-up time zone already travels (`signUpTimeZone`, also through Google). The hook then makes no workspace, and the first visit to `/pool` asks who the listener is and makes the `listener_profile`. A request that says nothing gets a workspace, as today.
+- `requireMember` stays the only way into the artist app. For an account without a workspace it goes to `/pool` when there is a listener profile or the pool is open to that address, and to `/no-workspace` when not, before the page reads anything. Route handlers ask with `findMember` and answer 401; the two that Google and SoundCloud send the browser back to go to the sign-in page. `/admin` needs a workspace member first, so a listener never gets there.
+- `requireListener` is the matching boundary for `/pool`: a valid session and a listener side. `open` in its answer says whether the pool itself is there for them now, which also takes a confirmed email address, so `POOL_MODE` needs the instance mailer. What artists put in the pool may be shown only with `open` and a profile. A listener keeps their settings, the data download and the delete button when the pool closes.
 - **Two tests guard this.** One reads every page, action and route in the code and fails when one does not ask for a member; a new one has to ask, or be added to a list of public ones. It reads text, so it cannot tell whether the answer is used. The other opens every page of the app with an account that has no workspace.
-- Listener accounts count towards a licence's account limit (ADR-0005), and throwaway email addresses are refused.
+- Listener accounts count towards a licence's account limit (ADR-0005), and throwaway email addresses are refused. The first account of an instance cannot be a listener's.
 
 ### 3. What belongs to whom
 
@@ -87,7 +87,7 @@ Points per **listener**, not per play, over the last 7 days, as written in #172.
 ### 9. Opening step by step
 
 - One setting, `POOL_MODE`: `off` (default), `testers` or `open`. While it is off, `/pool`, the listener sign-up and "Put in the pool" do not exist, so each step can be merged without artists seeing it.
-- `open` needs two things first: the published privacy page and terms cover listeners and the pool, and reports are being answered.
+- `open` needs three things first: the published privacy page and terms cover listeners and the pool, reports are being answered, and a listener can become an artist (step 4 of #171), because an email address has one account. The README line "no shared DJ pool" changes with it.
 
 ## Decided by the maintainer (2026-12-26)
 

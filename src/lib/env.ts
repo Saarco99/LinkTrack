@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { POOL_MODES } from "@/server/domain/pool-access";
 
 export const logLevels = ["debug", "info", "warn", "error"] as const;
 export const logLevelSchema = z.enum(logLevels);
@@ -69,6 +70,19 @@ export const envSchema = z
     // Turns on Basic, Pro and Max (src/server/domain/plans.ts): every workspace
     // then gets its plan's storage instead of STORAGE_LIMIT_MB.
     PLANS_ENABLED: booleanFlag,
+    // Listener accounts and the track pool (ADR-0007). "testers" opens them only
+    // for the addresses in POOL_TESTERS.
+    POOL_MODE: z.enum(POOL_MODES).default("off"),
+    POOL_TESTERS: z
+      .string()
+      .default("")
+      .transform((value) =>
+        value
+          .split(",")
+          .map((email) => email.trim().toLowerCase())
+          .filter((email) => email !== ""),
+      )
+      .pipe(z.array(z.email({ error: "must be email addresses with a comma between them" }))),
     // Sells Pro and Max through Polar (polar.sh), the legal seller. Optional:
     // without the key nothing can be bought (docs/DEPLOY.md, "Selling plans").
     POLAR_ACCESS_TOKEN: oneLine.pipe(z.string().min(10).max(300)).optional(),
@@ -143,6 +157,14 @@ export const envSchema = z
         code: "custom",
         path: ["SYSTEM_MAIL_FROM"],
         message: "is required when SYSTEM_SMTP_HOST is set",
+      });
+    }
+    // Listeners are people who confirmed their address, which takes a mailer.
+    if (value.POOL_MODE !== "off" && !value.SYSTEM_SMTP_HOST) {
+      context.addIssue({
+        code: "custom",
+        path: ["SYSTEM_SMTP_HOST"],
+        message: "is required when POOL_MODE is not off",
       });
     }
     if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {

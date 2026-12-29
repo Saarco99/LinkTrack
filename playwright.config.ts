@@ -39,7 +39,7 @@ const external = process.env.E2E_EXTERNAL_BASE_URL;
 // Connect Gmail on against a fake Google, Connect SoundCloud on against a fake
 // SoundCloud, and without the programs that mark downloads. They run only against the instances this config starts.
 const SECOND_INSTANCE_SPECS =
-  /(?:account-emails|billing|catalog|listening-look|listening-pro-extras|page-versions|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second)\.spec\.ts/;
+  /(?:account-emails|billing|catalog|listener-account|listening-look|listening-pro-extras|page-versions|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second)\.spec\.ts/;
 
 // Runs only against the personal-copy instance this config starts.
 const PERSONAL_COPY_SPECS = /personal-copy\.spec\.ts/;
@@ -141,6 +141,7 @@ export default defineConfig({
                 APP_URL: E2E_MAIL_BASE_URL,
                 ALLOW_SIGNUP: "true",
                 PLANS_ENABLED: "true",
+                POOL_MODE: "open",
                 SUPPORT_EMAIL: "support@example.com",
                 POLAR_ACCESS_TOKEN: "e2e-only-polar-key",
                 POLAR_FAKE_URL: E2E_FAKE_POLAR_URL,
