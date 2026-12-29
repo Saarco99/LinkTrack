@@ -1,8 +1,12 @@
 import "server-only";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { pageWindow, type PageWindow } from "@/lib/pages";
 import { db } from "@/server/db/client";
 import { track, trackAsset } from "@/server/db/schema";
 import type { TrackInput, TrackStatus } from "@/server/domain/tracks";
+import { matchesWords } from "./contains";
+
+export const TRACKS_PAGE_SIZE = 50;
 
 export interface TrackSummary {
   id: string;
@@ -58,10 +62,20 @@ function columnsFrom(input: TrackInput) {
 
 export async function listTracks(
   workspaceId: string,
-  options: { archived: boolean },
-): Promise<TrackSummary[]> {
+  options: { archived: boolean; query?: string; page?: number },
+): Promise<{ tracks: TrackSummary[]; pages: PageWindow }> {
   const database = db();
-  return database
+  const listed = and(
+    eq(track.workspaceId, workspaceId),
+    options.archived ? isNotNull(track.archivedAt) : isNull(track.archivedAt),
+    ...matchesWords(options.query, [track.title, track.version, track.artistDisplay]),
+  );
+  const pages = pageWindow(
+    await database.$count(track, listed),
+    options.page ?? 1,
+    TRACKS_PAGE_SIZE,
+  );
+  const tracks = await database
     .select({
       id: track.id,
       title: track.title,
@@ -77,13 +91,11 @@ export async function listTracks(
       ),
     })
     .from(track)
-    .where(
-      and(
-        eq(track.workspaceId, workspaceId),
-        options.archived ? isNotNull(track.archivedAt) : isNull(track.archivedAt),
-      ),
-    )
-    .orderBy(desc(track.updatedAt));
+    .where(listed)
+    .orderBy(desc(track.updatedAt), desc(track.id))
+    .limit(TRACKS_PAGE_SIZE)
+    .offset(pages.offset);
+  return { tracks, pages };
 }
 
 export async function getTrack(workspaceId: string, trackId: string): Promise<TrackDetails | null> {

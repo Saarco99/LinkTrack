@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { ListPager } from "@/components/list-pager";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
+import { firstParam, listAddress } from "@/lib/list-address";
+import { pageWindow } from "@/lib/pages";
 import { requireMember } from "@/server/auth/session";
 import { catalogTrackTotals, type CatalogPersonTrack } from "@/server/domain/catalog-results";
 import { listCatalogPersonTracks } from "@/server/repositories/catalog-results";
@@ -14,7 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-export default async function CatalogResultsPage() {
+const PEOPLE_PAGE_SIZE = 50;
+
+export default async function CatalogResultsPage({
+  searchParams,
+}: PageProps<"/tracks/catalog/results">) {
   const t = await getTranslations();
   return (
     <>
@@ -28,7 +35,7 @@ export default async function CatalogResultsPage() {
         <PageTitle tagline="catalog">{t("catalog.results.title")}</PageTitle>
       </div>
       <Suspense fallback={<PageLoading>{t("common.loading")}</PageLoading>}>
-        <Results />
+        <Results searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -38,8 +45,10 @@ export default async function CatalogResultsPage() {
  * Per track: how many people played it, how far, downloads and answers; then
  * each person. Counted like listening pages: plays only from real playback.
  */
-async function Results() {
-  const { membership } = await requireMember();
+async function Results({
+  searchParams,
+}: Pick<PageProps<"/tracks/catalog/results">, "searchParams">) {
+  const [params, { membership }] = await Promise.all([searchParams, requireMember()]);
   const [rows, t] = await Promise.all([
     listCatalogPersonTracks(membership.workspaceId),
     getTranslations("catalog.results"),
@@ -52,6 +61,9 @@ async function Results() {
     person.rows.push(row);
     people.set(row.contactId, person);
   }
+  const byName = [...people].sort(([, a], [, b]) => a.name.localeCompare(b.name));
+  const pages = pageWindow(byName.length, Number(firstParam(params.page) ?? 1), PEOPLE_PAGE_SIZE);
+  const shown = byName.slice(pages.offset, pages.offset + PEOPLE_PAGE_SIZE);
   const heard = (row: CatalogPersonTrack) =>
     row.maxDepthPercent === 100
       ? t("heardToTheEnd")
@@ -98,7 +110,7 @@ async function Results() {
           {t("peopleHeading")}
         </h2>
         <ul className="flex flex-col divide-y divide-border pixel-box border bg-card px-4">
-          {[...people].map(([contactId, person]) => (
+          {shown.map(([contactId, person]) => (
             <li key={contactId} className="flex flex-col gap-1 py-3">
               <Link href={`/contacts/${contactId}`} className="font-medium hover:underline">
                 {person.name}
@@ -119,6 +131,12 @@ async function Results() {
             </li>
           ))}
         </ul>
+        <ListPager
+          window={pages}
+          hrefFor={(page) =>
+            `${listAddress("/tracks/catalog/results", { page })}#catalog-people-heading`
+          }
+        />
       </section>
     </div>
   );

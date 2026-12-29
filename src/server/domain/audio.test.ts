@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   audioLimits,
   barHeights,
+  compactPeaks,
   computeLevels,
   formatPlayTime,
   isLegacyWaveform,
@@ -142,6 +143,33 @@ describe("barHeights", () => {
     expect(barHeights([0, 0], 2)).toEqual([0.04, 0.04]);
     expect(barHeights(null, 3)).toEqual([0.12, 0.12, 0.12]);
     expect(barHeights([1], 0)).toEqual([]);
+  });
+});
+
+describe("compactPeaks", () => {
+  it("draws the same small waveform from half the values", () => {
+    const peaks = Array.from(
+      { length: audioLimits.peaks },
+      (_, index) => 0.6 + 0.3 * Math.sin(index / 90) + 0.05 * Math.sin(index * 7),
+    );
+    const compact = compactPeaks(peaks);
+    expect(compact).toHaveLength(1000);
+    // A phone's width and the widest one.
+    for (const bars of [120, 472]) {
+      const small = barHeights(compact, bars);
+      const apart = barHeights(peaks, bars).map((bar, i) => Math.abs(bar - (small[i] ?? 0)));
+      // A compact waveform is 14 dots high.
+      expect(Math.max(...apart)).toBeLessThan(2 / 14);
+      expect(apart.reduce((sum, value) => sum + value, 0) / bars).toBeLessThan(0.5 / 14);
+    }
+  });
+
+  it("leaves an older waveform and a missing one as they are", () => {
+    for (const count of LEGACY_WAVEFORM_PEAK_COUNTS) {
+      const older = new Array<number>(count).fill(0.5);
+      expect(compactPeaks(older)).toBe(older);
+    }
+    expect(compactPeaks(null)).toBeNull();
   });
 });
 

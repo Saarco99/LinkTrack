@@ -11,6 +11,7 @@ import {
   workspaceMember,
   type AdminAuditAction,
 } from "@/server/db/schema";
+import { containsPattern } from "./contains";
 
 export const ADMIN_PAGE_SIZE = 25;
 
@@ -80,18 +81,13 @@ function toRow(raw: RawRow): AdminUserRow {
   };
 }
 
-/** Escapes LIKE wildcards so a search for "a_b" matches only that text. */
-function likePattern(query: string): string {
-  return `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
-}
-
 export async function searchUsers(input: {
   query?: string;
   page: number;
 }): Promise<{ rows: AdminUserRow[]; hasMore: boolean }> {
   const query = input.query?.trim();
   const where = query
-    ? or(ilike(user.email, likePattern(query)), ilike(user.name, likePattern(query)))
+    ? or(ilike(user.email, containsPattern(query)), ilike(user.name, containsPattern(query)))
     : undefined;
   const raw = await db()
     .select(rowColumns)

@@ -56,6 +56,7 @@ import { deliveryFacts } from "./campaigns";
 import { lockCatalogTokens } from "./catalog";
 import type { Executor } from "./messages";
 import { numberSearch } from "./number-search";
+import { containsPattern } from "./contains";
 
 export interface ContactSummary {
   id: string;
@@ -169,11 +170,6 @@ function columnsFrom(input: ContactRecord) {
     notes: input.notes,
     doNotContact: input.doNotContact,
   };
-}
-
-// A search term is text, not a pattern: "%" and "_" must match themselves.
-function containsPattern(query: string): string {
-  return `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
 }
 
 /** The filter's conditions, or `null` when it can match nobody. */

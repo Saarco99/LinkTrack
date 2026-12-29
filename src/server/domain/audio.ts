@@ -75,7 +75,25 @@ export const audioLimits = {
 
 /** True for a waveform stored in an older format, which looks flat on loud tracks. */
 export function isLegacyWaveform(peaks: readonly number[]): boolean {
-  return peaks.length !== audioLimits.peaks;
+  return peaks.length !== audioLimits.peaks && peaks.length !== COMPACT_PEAKS;
+}
+
+/** Two for each bar of the widest compact player, which draws about 470. With one, bars differ visibly. */
+const COMPACT_PEAKS = 1000;
+
+/**
+ * The waveform for the small players of a list, half the size: each
+ * value is the average of the two it stands for, as `barHeights` would take
+ * it. An older peak waveform stays as it is.
+ */
+export function compactPeaks(peaks: readonly number[] | null): readonly number[] | null {
+  if (peaks === null || peaks.length !== audioLimits.peaks) return peaks;
+  const share = audioLimits.peaks / COMPACT_PEAKS;
+  return Array.from({ length: COMPACT_PEAKS }, (_, index) => {
+    const values = peaks.slice(index * share, (index + 1) * share);
+    const average = values.reduce((sum, value) => sum + value, 0) / share;
+    return Math.round(average * 1000) / 1000;
+  });
 }
 
 /**
