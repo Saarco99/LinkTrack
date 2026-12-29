@@ -134,7 +134,10 @@ export const poolListen = pgTable(
   ],
 );
 
-/** What a listener pressed on one stay of a track. No press left, no row. It goes with the listener side. */
+/**
+ * What a listener did with one stay of a track, besides hearing it. Nothing
+ * left of it, no row. It goes with the listener side.
+ */
 export const poolReaction = pgTable(
   "pool_reaction",
   {
@@ -143,8 +146,17 @@ export const poolReaction = pgTable(
     userId: uuid()
       .notNull()
       .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    /** What the artist's page names the comment by, in place of the account. */
+    id: uuid().notNull().defaultRandom(),
     likedAt: timestamp({ withTimezone: true }),
     wouldPlayAt: timestamp({ withTimezone: true }),
+    /** "Let this artist contact me": while this is set, the artist sees the email address. */
+    contactAt: timestamp({ withTimezone: true }),
+    /** For the artist only, with the listener's name. */
+    comment: text(),
+    commentedAt: timestamp({ withTimezone: true }),
+    /** An admin deleted the comment; no other one can take its place on this stay. */
+    commentRemovedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.entryId, table.userId] }),
@@ -155,9 +167,14 @@ export const poolReaction = pgTable(
     }).onDelete("cascade"),
     index("pool_reaction_user_id_idx").on(table.userId),
     check(
-      "pool_reaction_pressed_check",
-      sql`${table.likedAt} is not null or ${table.wouldPlayAt} is not null`,
+      "pool_reaction_not_empty_check",
+      sql`num_nonnulls(${table.likedAt}, ${table.wouldPlayAt}, ${table.contactAt}, ${table.comment}, ${table.commentRemovedAt}) > 0`,
     ),
+    check(
+      "pool_reaction_comment_check",
+      sql`(${table.comment} is null) = (${table.commentedAt} is null)`,
+    ),
+    unique("pool_reaction_id_key").on(table.id),
   ],
 );
 
@@ -183,6 +200,11 @@ export const poolReport = pgTable(
     reporterUserId: uuid().references(() => user.id, { onDelete: "set null" }),
     reason: poolReportReason().notNull(),
     words: text(),
+    /** About a comment to the artist, reported by the artist; else about the track. */
+    aboutComment: boolean().notNull().default(false),
+    /** Who wrote that comment, and its words as they were reported. Both go when the listener leaves. */
+    commentUserId: uuid().references(() => user.id, { onDelete: "set null" }),
+    comment: text(),
     decision: poolReportDecision(),
     decidedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -195,7 +217,11 @@ export const poolReport = pgTable(
     }).onDelete("cascade"),
     uniqueIndex("pool_report_open_key")
       .on(table.entryId, table.reporterUserId)
-      .where(sql`${table.decidedAt} is null`),
+      .where(sql`${table.decidedAt} is null and not ${table.aboutComment}`),
+    uniqueIndex("pool_report_open_comment_key")
+      .on(table.entryId, table.commentUserId)
+      .where(sql`${table.decidedAt} is null and ${table.aboutComment}`),
+    index("pool_report_comment_user_idx").on(table.commentUserId),
     index("pool_report_entry_id_idx").on(table.entryId),
     index("pool_report_reporter_idx").on(table.reporterUserId, table.createdAt),
     check(

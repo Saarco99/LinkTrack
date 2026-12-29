@@ -14,6 +14,8 @@ export type PoolEmail =
   | { kind: "reported" | "decidedTakenOut" | "decidedKept" | "back" | "mayReturn"; track: string }
   | { kind: "takenOut"; track: string; reason: string }
   | { kind: "blocked"; reason: string }
+  | { kind: "commentDeleted"; track: string; reason: string }
+  | { kind: "commentReported" | "commentGone" | "commentStays" | "newCommentReport"; track: string }
   | { kind: "newReport"; track: string };
 
 /**

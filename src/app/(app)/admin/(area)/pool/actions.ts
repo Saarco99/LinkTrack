@@ -6,6 +6,7 @@ import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireAdmin } from "@/server/auth/admin";
 import { adminReasonSchema } from "@/server/domain/pool-reports";
+import { decideAboutComment } from "@/server/services/pool-comment-reports";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import {
   blockFromPool,
@@ -51,6 +52,41 @@ export async function removeFromPoolAction(
   if (!done?.changed) return { status: "error", values, fieldErrors: {}, formError: TOO_LATE };
   refresh();
   return { status: "saved" };
+}
+
+/** Deletes a comment a listener wrote to an artist, and tells both of them. */
+export async function deleteCommentAction(
+  reportId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user } = await requireAdmin();
+  const { values, input } = readForm(formData, ["reason"]);
+  const parsed = adminReasonSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
+  const { reason } = parsed.data;
+  const done = idSchema.safeParse(reportId).success
+    ? await decideAboutComment({ reportId, adminUserId: user.id, deleteBecause: reason })
+    : null;
+  if (!done) return { status: "error", values, fieldErrors: {}, formError: TOO_LATE };
+  const { track, writer, reporter } = done;
+  after(async () => {
+    if (writer) await sendPoolEmails([writer], { kind: "commentDeleted", track, reason });
+    if (reporter) await sendPoolEmails([reporter], { kind: "commentGone", track });
+  });
+  refresh();
+  return { status: "saved" };
+}
+
+export async function keepCommentAction(reportId: string): Promise<void> {
+  const { user } = await requireAdmin();
+  if (!idSchema.safeParse(reportId).success) return;
+  const done = await decideAboutComment({ reportId, adminUserId: user.id, deleteBecause: null });
+  if (done?.reporter) {
+    const { track, reporter } = done;
+    after(() => sendPoolEmails([reporter], { kind: "commentStays", track }));
+  }
+  refresh();
 }
 
 /** The reports are answered and the track stays. */

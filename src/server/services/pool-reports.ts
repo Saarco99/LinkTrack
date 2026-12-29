@@ -27,11 +27,33 @@ import { audioResponse } from "./track-audio";
  * report may be read after the stay it was about, when the track is in again.
  */
 
+/** Reports about comments have a service of their own (pool-comment-reports.ts). */
+const aboutTrack = eq(poolReport.aboutComment, false);
+
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 
 export type ReportResult =
   | { ok: true; track: string; reporter: Person; admins: Person[] }
   | { ok: false; code: "gone" | "already" | "too_many" };
+
+/** Whether an account sent its reports for today. The caller holds the account's row. */
+export async function reportedTooMuch(tx: Transaction, userId: string): Promise<boolean> {
+  const [today] = await tx
+    .select({ value: count() })
+    .from(poolReport)
+    .where(
+      and(
+        eq(poolReport.reporterUserId, userId),
+        gt(poolReport.createdAt, sql`now() - interval '1 day'`),
+      ),
+    );
+  return (today?.value ?? 0) >= REPORTS_A_DAY;
+}
+
+export async function adminsToTell(): Promise<Person[]> {
+  const admins = (await listAlertAdmins()).filter((admin) => admin.confirmed);
+  return admins.map(({ name, email }) => ({ name, address: email }));
+}
 
 /** One listener reports one track they can hear now. */
 export async function reportTrack(
@@ -61,16 +83,7 @@ export async function reportTrack(
       .where(and(eq(poolEntry.id, entryId), canBeHeard))
       .for("share", { of: poolEntry });
     if (!reporter || !entry) return { ok: false, code: "gone" } as const;
-    const [today] = await tx
-      .select({ value: count() })
-      .from(poolReport)
-      .where(
-        and(
-          eq(poolReport.reporterUserId, userId),
-          gt(poolReport.createdAt, sql`now() - interval '1 day'`),
-        ),
-      );
-    if ((today?.value ?? 0) >= REPORTS_A_DAY) return { ok: false, code: "too_many" } as const;
+    if (await reportedTooMuch(tx, userId)) return { ok: false, code: "too_many" } as const;
     const added = await tx
       .insert(poolReport)
       .values({
@@ -85,9 +98,7 @@ export async function reportTrack(
     if (added.length === 0) return { ok: false, code: "already" } as const;
     return { ok: true, track: entry.title, reporter } as const;
   });
-  if (!result.ok) return result;
-  const admins = (await listAlertAdmins()).filter((admin) => admin.confirmed);
-  return { ...result, admins: admins.map(({ name, email }) => ({ name, address: email })) };
+  return result.ok ? { ...result, admins: await adminsToTell() } : result;
 }
 
 /** Which of these tracks the listener reported and still waits for. */
@@ -102,6 +113,7 @@ export async function openReportsOf(
     .where(
       and(
         eq(poolReport.reporterUserId, userId),
+        aboutTrack,
         inArray(poolReport.entryId, [...entryIds]),
         isNull(poolReport.decidedAt),
       ),
@@ -148,6 +160,7 @@ export async function listReportedTracks(input: {
       poolEntry,
       and(eq(poolEntry.workspaceId, poolReport.workspaceId), eq(poolEntry.id, poolReport.entryId)),
     )
+    .where(aboutTrack)
     .groupBy(poolEntry.trackId)
     .having(input.waiting ? sql`${openReports} > 0` : sql`${openReports} = 0`)
     // The one that waits longest is read first; decided ones, the latest first.
@@ -214,7 +227,7 @@ export async function listReportedTracks(input: {
         ),
       )
       .leftJoin(user, eq(user.id, poolReport.reporterUserId))
-      .where(inArray(poolEntry.trackId, trackIds))
+      .where(and(inArray(poolEntry.trackId, trackIds), aboutTrack))
       .orderBy(desc(poolReport.createdAt)),
   ]);
   return {
@@ -292,6 +305,7 @@ async function closeReports(
     .where(
       and(
         eq(poolReport.workspaceId, stay.workspaceId),
+        aboutTrack,
         isNull(poolReport.decidedAt),
         inArray(
           poolReport.entryId,
@@ -504,7 +518,7 @@ export async function streamForAdmin(trackId: string, range: string | null): Pro
       poolReport,
       and(eq(poolReport.workspaceId, poolEntry.workspaceId), eq(poolReport.entryId, poolEntry.id)),
     )
-    .where(and(eq(trackAudio.trackId, trackId), hasPlayableFile))
+    .where(and(eq(trackAudio.trackId, trackId), hasPlayableFile, aboutTrack))
     .limit(1);
   if (!audio) return unavailableResponse();
   const { workspaceId, streamKey, storageKey } = audio;

@@ -118,6 +118,10 @@ export async function listenerData(userId: string) {
       track: poolEntry.title,
       likedAt: poolReaction.likedAt,
       wouldPlayAt: poolReaction.wouldPlayAt,
+      letArtistContactMeAt: poolReaction.contactAt,
+      comment: poolReaction.comment,
+      commentedAt: poolReaction.commentedAt,
+      commentDeletedByUsAt: poolReaction.commentRemovedAt,
     })
     .from(poolReaction)
     .innerJoin(
@@ -173,6 +177,11 @@ export async function leavePool(input: {
       .where(eq(listenerProfile.userId, input.userId))
       .for("update");
     await keepTotalsOf(tx, input.userId);
+    // What they wrote goes with them, also where it was reported.
+    await tx
+      .update(poolReport)
+      .set({ comment: null, commentUserId: null })
+      .where(eq(poolReport.commentUserId, input.userId));
     const [membership] = await tx
       .select({ workspaceId: workspaceMember.workspaceId })
       .from(workspaceMember)
@@ -184,7 +193,9 @@ export async function leavePool(input: {
       await tx
         .update(poolReport)
         .set({ reporterUserId: null })
-        .where(eq(poolReport.reporterUserId, input.userId));
+        .where(
+          and(eq(poolReport.reporterUserId, input.userId), eq(poolReport.aboutComment, false)),
+        );
     } else {
       await tx.delete(user).where(eq(user.id, input.userId));
     }

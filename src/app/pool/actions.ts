@@ -4,15 +4,16 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { fieldErrorsOf, readForm, type FieldErrors, type FormValues } from "@/lib/form";
+import type { ReportState } from "@/components/pool/report-form";
+import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
 import { findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
-import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
+import { COMMENT_MAX, POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
-import { reactInPool } from "@/server/services/pool-results";
+import { reactInPool, writeToArtist } from "@/server/services/pool-results";
 import { startArtistSide } from "@/server/services/workspaces";
 
 export type ListenerFormState =
@@ -65,16 +66,6 @@ export async function leavePoolAction(): Promise<LeavePoolResult> {
   return leavePool({ userId: user.id, signedInAt });
 }
 
-export type ReportState =
-  | { status: "idle" }
-  | { status: "sent" }
-  | {
-      status: "error";
-      values: FormValues;
-      fieldErrors: FieldErrors;
-      problem: "gone" | "already" | "too_many" | null;
-    };
-
 /** "Report" on a track in the pool. The emails go out after the answer. */
 export async function reportTrackAction(
   entryId: string,
@@ -126,4 +117,48 @@ export async function reactAction(
   const input = { userId: listener.user.id, entryId: id.data, reaction: reaction.data, on };
   if (!(await reactInPool(input))) return { ...previous, gone: true };
   return { ...previous, [reaction.data]: on, gone: false };
+}
+
+export interface ContactState {
+  on: boolean;
+  gone: boolean;
+}
+
+/** "Let this artist contact me": shows the artist the email address, until the next press. */
+export async function contactAction(
+  entryId: string,
+  previous: ContactState,
+): Promise<ContactState> {
+  const listener = await findPoolListener();
+  const id = z.uuid().safeParse(entryId);
+  if (!listener || !id.success) return { ...previous, gone: true };
+  const on = !previous.on;
+  const input = { userId: listener.user.id, entryId: id.data, reaction: "contact" as const, on };
+  return (await reactInPool(input)) ? { on, gone: false } : { ...previous, gone: true };
+}
+
+export interface CommentState {
+  /** What the artist reads now. */
+  comment: string | null;
+  /** What was typed, while it could not be saved. */
+  typed: string | null;
+  answer: "saved" | "deleted" | "too_long" | "gone" | "removed" | null;
+}
+
+/** Words for the artist. An empty field deletes them. */
+export async function writeToArtistAction(
+  entryId: string,
+  previous: CommentState,
+  formData: FormData,
+): Promise<CommentState> {
+  const listener = await findPoolListener();
+  const id = z.uuid().safeParse(entryId);
+  const sent = formData.get("comment");
+  const typed = typeof sent === "string" ? sent.replace(/\r\n/g, "\n").trim() : "";
+  if (!listener || !id.success) return { ...previous, typed, answer: "gone" };
+  if (typed.length > COMMENT_MAX) return { ...previous, typed, answer: "too_long" };
+  const comment = typed === "" ? null : typed;
+  const result = await writeToArtist({ userId: listener.user.id, entryId: id.data, comment });
+  if (result !== "saved") return { ...previous, typed, answer: result };
+  return { comment, typed: null, answer: comment === null ? "deleted" : "saved" };
 }

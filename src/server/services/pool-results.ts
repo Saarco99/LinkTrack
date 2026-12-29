@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { verifyListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import {
@@ -7,8 +7,10 @@ import {
   poolEntry,
   poolListen,
   poolReaction,
+  poolReport,
   track,
   trackAudio,
+  user,
   workspaceMember,
 } from "@/server/db/schema";
 import {
@@ -18,6 +20,7 @@ import {
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
 import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
+import type { ListenerRole } from "@/server/domain/listener-profile";
 import { HEARD_MOST_PERCENT, type PoolReaction } from "@/server/domain/pool-reactions";
 import { canBeHeard, today } from "./pool";
 
@@ -120,46 +123,95 @@ export async function recordPoolBeacon(input: {
   });
 }
 
+/** What a row of pool_reaction can hold; without any of it the row goes. */
+const KEPT = {
+  likedAt: poolReaction.likedAt,
+  wouldPlayAt: poolReaction.wouldPlayAt,
+  contactAt: poolReaction.contactAt,
+  comment: poolReaction.comment,
+  commentRemovedAt: poolReaction.commentRemovedAt,
+};
+const FIELD_OF = { like: "likedAt", wouldPlay: "wouldPlayAt", contact: "contactAt" } as const;
+
+/** Empties some columns of one listener's row, or deletes the row when nothing else is in it. */
+async function clearReaction(
+  tx: Transaction,
+  key: { userId: string; entryId: string },
+  field: keyof typeof KEPT,
+): Promise<void> {
+  const theirs = and(eq(poolReaction.entryId, key.entryId), eq(poolReaction.userId, key.userId));
+  const others = Object.entries(KEPT).flatMap(([name, column]) => (name === field ? [] : [column]));
+  const hasMore = sql`num_nonnulls(${sql.join(others, sql`, `)}) > 0`;
+  await tx.delete(poolReaction).where(and(theirs, sql`not ${hasMore}`));
+  await tx
+    .update(poolReaction)
+    .set({ [field]: null, ...(field === "comment" ? { commentedAt: null } : {}) })
+    .where(and(theirs, hasMore));
+}
+
 /** Presses a button, or takes the press back. False when the track cannot be heard, or is their own. */
 export async function reactInPool(input: {
   userId: string;
   entryId: string;
-  reaction: PoolReaction;
+  reaction: PoolReaction | "contact";
   on: boolean;
 }): Promise<boolean> {
-  const { userId, entryId, reaction, on } = input;
-  const [pressed, other] =
-    reaction === "like"
-      ? ([poolReaction.likedAt, poolReaction.wouldPlayAt] as const)
-      : ([poolReaction.wouldPlayAt, poolReaction.likedAt] as const);
-  const field = reaction === "like" ? "likedAt" : "wouldPlayAt";
+  const { userId, entryId, on } = input;
+  const field = FIELD_OF[input.reaction];
   return db().transaction(async (tx) => {
     const entry = await lockForListener(tx, userId, entryId);
     if (!entry) return false;
-    const theirs = and(eq(poolReaction.entryId, entryId), eq(poolReaction.userId, userId));
-    if (on) {
-      await tx
-        .insert(poolReaction)
-        .values({ entryId, workspaceId: entry.workspaceId, userId, [field]: sql`now()` })
-        .onConflictDoUpdate({
-          target: [poolReaction.entryId, poolReaction.userId],
-          // A second press of the same kind keeps the first moment.
-          set: { [field]: sql`coalesce(${pressed}, now())` },
-        });
+    if (!on) {
+      await clearReaction(tx, { userId, entryId }, field);
       return true;
     }
-    await tx.delete(poolReaction).where(and(theirs, sql`${other} is null`));
     await tx
-      .update(poolReaction)
-      .set({ [field]: null })
-      .where(and(theirs, sql`${other} is not null`));
+      .insert(poolReaction)
+      .values({ entryId, workspaceId: entry.workspaceId, userId, [field]: sql`now()` })
+      .onConflictDoUpdate({
+        target: [poolReaction.entryId, poolReaction.userId],
+        // A second press of the same kind keeps the first moment.
+        set: { [field]: sql`coalesce(${KEPT[field]}, now())` },
+      });
     return true;
+  });
+}
+
+/** Saves the words to the artist, or deletes them with an empty text. "removed": an admin deleted some before. */
+export async function writeToArtist(input: {
+  userId: string;
+  entryId: string;
+  comment: string | null;
+}): Promise<"saved" | "gone" | "removed"> {
+  const { userId, entryId, comment } = input;
+  return db().transaction(async (tx) => {
+    const entry = await lockForListener(tx, userId, entryId);
+    if (!entry) return "gone";
+    if (comment === null) {
+      await clearReaction(tx, { userId, entryId }, "comment");
+      return "saved";
+    }
+    const words = { comment, commentedAt: sql`now()` };
+    const saved = await tx
+      .insert(poolReaction)
+      .values({ entryId, workspaceId: entry.workspaceId, userId, ...words })
+      .onConflictDoUpdate({
+        target: [poolReaction.entryId, poolReaction.userId],
+        set: words,
+        setWhere: isNull(poolReaction.commentRemovedAt),
+      })
+      .returning({ id: poolReaction.id });
+    return saved.length > 0 ? "saved" : "removed";
   });
 }
 
 export interface ListenerMarks {
   like: boolean;
   wouldPlay: boolean;
+  /** The artist may write to them. */
+  contact: boolean;
+  comment: string | null;
+  commentRemoved: boolean;
   /** Their own track: nothing to press, and nothing counts. */
   own: boolean;
 }
@@ -175,6 +227,9 @@ export async function marksOf(
       entryId: poolEntry.id,
       like: sql<boolean>`${poolReaction.likedAt} is not null`,
       wouldPlay: sql<boolean>`${poolReaction.wouldPlayAt} is not null`,
+      contact: sql<boolean>`${poolReaction.contactAt} is not null`,
+      comment: poolReaction.comment,
+      commentRemoved: sql<boolean>`${poolReaction.commentRemovedAt} is not null`,
       own: isOwn(userId),
     })
     .from(poolEntry)
@@ -228,4 +283,67 @@ export async function poolResults(
     .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+export interface ListenerNote {
+  /** Names the note on the artist's page; nothing leads from it to the account. */
+  id: string;
+  name: string;
+  role: ListenerRole;
+  comment: string | null;
+  /** Only while the listener lets this artist contact them. */
+  email: string | null;
+  at: Date;
+  /** The artist reported the comment and waits for a decision. */
+  reported: boolean;
+}
+
+/** Newest first; more than anybody reads on one page. */
+const NOTES_SHOWN = 100;
+
+/**
+ * Listeners who chose to show themselves to the artist on the newest stay: with
+ * a comment, or with "Let this artist contact me". Nobody else is ever named.
+ */
+export async function notesForArtist(
+  workspaceId: string,
+  trackId: string,
+): Promise<ListenerNote[]> {
+  const newest = db()
+    .select({ id: poolEntry.id })
+    .from(poolEntry)
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId)))
+    .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))
+    .limit(1);
+  const at = sql<Date>`greatest(${poolReaction.commentedAt}, ${poolReaction.contactAt})`.mapWith(
+    poolReaction.contactAt,
+  );
+  return db()
+    .select({
+      id: poolReaction.id,
+      name: listenerProfile.publicName,
+      role: listenerProfile.role,
+      comment: poolReaction.comment,
+      email: sql<
+        string | null
+      >`case when ${poolReaction.contactAt} is not null then ${user.email} end`,
+      at,
+      reported: sql<boolean>`exists (
+        select 1 from ${poolReport}
+        where ${poolReport.entryId} = ${poolReaction.entryId}
+          and ${poolReport.commentUserId} = ${poolReaction.userId}
+          and ${poolReport.aboutComment} and ${poolReport.decidedAt} is null)`,
+    })
+    .from(poolReaction)
+    .innerJoin(listenerProfile, eq(listenerProfile.userId, poolReaction.userId))
+    .innerJoin(user, eq(user.id, poolReaction.userId))
+    .where(
+      and(
+        eq(poolReaction.workspaceId, workspaceId),
+        inArray(poolReaction.entryId, newest),
+        sql`num_nonnulls(${poolReaction.comment}, ${poolReaction.contactAt}) > 0`,
+      ),
+    )
+    .orderBy(desc(at), poolReaction.id)
+    .limit(NOTES_SHOWN);
 }

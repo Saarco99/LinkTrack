@@ -51,6 +51,7 @@ export const CLIENT_MESSAGES = {
     "pool.profile",
     "pool.report",
     "pool.reactions",
+    "pool.write",
     "pool.roles",
     "pool.track",
     "security",

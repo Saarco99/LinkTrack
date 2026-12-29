@@ -3,12 +3,18 @@ import { getTranslations } from "next-intl/server";
 import { DeviceTime } from "@/components/device-time";
 import { Disclosure } from "@/components/disclosure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ReportForm } from "@/components/pool/report-form";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
 import { closestGenre } from "@/server/domain/pool";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
-import { poolResults, type PoolResults } from "@/server/services/pool-results";
-import { putInPoolAction, takeOutOfPoolAction } from "./pool-actions";
+import {
+  notesForArtist,
+  poolResults,
+  type ListenerNote,
+  type PoolResults,
+} from "@/server/services/pool-results";
+import { putInPoolAction, reportCommentAction, takeOutOfPoolAction } from "./pool-actions";
 import { PutInPoolForm } from "./put-in-pool-form";
 import { TakeOutOfPool } from "./take-out-of-pool";
 
@@ -32,11 +38,12 @@ export async function PoolSection({
 }) {
   // Off for most artists for now: then a track page asks one small question.
   if (!open && !(await isInPool(workspaceId, trackId))) return null;
-  const [t, tGenres, standing, results] = await Promise.all([
+  const [t, tGenres, standing, results, notes] = await Promise.all([
     getTranslations("tracks.pool"),
     getTranslations("genres"),
     getPoolStanding(workspaceId, trackId),
     poolResults(workspaceId, trackId),
+    notesForArtist(workspaceId, trackId),
   ]);
   if (!standing) return null;
   // Somebody else's decision: the artist sees it without opening anything.
@@ -134,6 +141,7 @@ export async function PoolSection({
             </>
           )}
           {results ? <PoolNumbers results={results} running={standing.state === "in"} /> : null}
+          {notes.length > 0 ? <PoolNotes notes={notes} /> : null}
         </div>
       </Disclosure>
     </section>
@@ -157,6 +165,52 @@ async function PoolNumbers({ results, running }: { results: PoolResults; running
         ))}
       </dl>
       <p className="max-w-xl text-xs text-muted-foreground">{t("note")}</p>
+    </div>
+  );
+}
+
+/** Listeners who wrote something, or let the artist contact them. Everybody else stays a number. */
+async function PoolNotes({ notes }: { notes: ListenerNote[] }) {
+  const [t, tRoles] = await Promise.all([
+    getTranslations("tracks.pool.notes"),
+    getTranslations("pool.profile.roles"),
+  ]);
+  return (
+    <div className="flex flex-col gap-3 border-t pt-4">
+      <h3 className="font-pixel text-base">{t("title")}</h3>
+      <ul className="flex flex-col gap-4">
+        {notes.map((note) => (
+          <li key={note.id} className="flex min-w-0 flex-col gap-2 border-s-2 ps-3">
+            <p className="text-sm wrap-anywhere">
+              <span className="font-medium">{note.name}</span>
+              <span className="text-muted-foreground"> · {tRoles(note.role)} · </span>
+              <DeviceTime at={note.at} className="text-muted-foreground" />
+            </p>
+            {note.comment ? (
+              <p className="max-w-xl wrap-anywhere whitespace-pre-line">{note.comment}</p>
+            ) : null}
+            {note.email ? (
+              <p className="text-sm wrap-anywhere">
+                {t.rich("contact", {
+                  address: () => (
+                    <a href={`mailto:${note.email}`} className="underline underline-offset-4">
+                      {note.email}
+                    </a>
+                  ),
+                })}
+              </p>
+            ) : null}
+            {note.comment ? (
+              <ReportForm
+                about="comment"
+                action={reportCommentAction.bind(null, note.id)}
+                title={note.name}
+                reported={note.reported}
+              />
+            ) : null}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

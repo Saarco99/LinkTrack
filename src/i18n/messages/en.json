@@ -1751,8 +1751,14 @@
     },
     "report": {
       "button": "Report",
-      "buttonLabel": "Report {track}",
-      "title": "What is wrong with this track?",
+      "buttonLabel": {
+        "track": "Report {title}",
+        "comment": "Report the comment by {title}"
+      },
+      "title": {
+        "track": "What is wrong with this track?",
+        "comment": "What is wrong with this comment?"
+      },
       "reasons": {
         "not_theirs": "This is not their music",
         "illegal": "It is hateful or illegal",
@@ -1762,14 +1768,23 @@
       "pick": "Choose one",
       "reason": "What is wrong?",
       "words": "Tell us more",
-      "wordsHint": "For example, whose music it is and where to find it. Needed for \"Something else\".",
-      "private": "The artist never sees who reported.",
+      "wordsHint": {
+        "track": "For example, whose music it is and where to find it. Needed for \"Something else\".",
+        "comment": "Needed for \"Something else\"."
+      },
+      "private": {
+        "track": "The artist never sees who reported.",
+        "comment": "LinkTrack reads it and decides. Whoever wrote it can guess that the report is from you, because only you read the comment."
+      },
       "send": "Send report",
       "cancel": "Cancel",
       "sent": "Thank you, your report arrived. We will read it and email you what we decided.",
       "errors": {
-        "gone": "This track has left the pool already.",
-        "already": "You reported this track already. We will email you what we decided.",
+        "gone": {
+          "track": "This track has left the pool already.",
+          "comment": "This comment is gone already."
+        },
+        "already": "You reported this already. We will email you what we decided.",
         "too_many": "You sent many reports today. Try again tomorrow."
       }
     },
@@ -1784,6 +1799,27 @@
       "like": "Like",
       "wouldPlay": "I'd play it",
       "gone": "This track has left the pool, so that did not count."
+    },
+    "write": {
+      "open": "Write to the artist",
+      "openLabel": "Write to the artist of {track}",
+      "close": "Close",
+      "closeLabel": "Close: write to the artist of {track}",
+      "comment": "Your comment",
+      "commentHint": "Only the artist reads this, with your listener name. Empty it and save to delete it.",
+      "save": "Save comment",
+      "contact": "Let this artist contact me",
+      "contactHint": "Off. If you press this, the artist gets your name and your email address.",
+      "contactOnHint": "On: the artist sees your name and your email address. Press again to take it back. They may have written it down already.",
+      "wrote": "You wrote to the artist.",
+      "contactOn": "The artist can contact you.",
+      "answers": {
+        "saved": "Saved. The artist can read it now.",
+        "deleted": "Your comment is deleted.",
+        "too_long": "Use at most {max} characters.",
+        "gone": "This track has left the pool, so that was not saved.",
+        "removed": "LinkTrack deleted your comment on this track, so you cannot write another one here. We sent you the reason by email."
+      }
     }
   },
   "genres": {
@@ -2251,6 +2287,10 @@
         "likes": "Likes",
         "wouldPlay": "\"I'd play it\"",
         "note": "A play is more than 5 seconds, once per person and day. You see numbers, never who. Your own listening does not count, and your private links are counted apart."
+      },
+      "notes": {
+        "title": "From listeners",
+        "contact": "You can write to them: <address></address>"
       }
     }
   },
@@ -5314,7 +5354,9 @@
         "pool_track_put_back": "Track put back in the pool",
         "pool_reports_closed": "Pool reports closed, track stays",
         "pool_blocked": "Blocked from the pool",
-        "pool_unblocked": "Pool block lifted"
+        "pool_unblocked": "Pool block lifted",
+        "pool_comment_deleted": "Comment in the pool deleted",
+        "pool_comment_kept": "Reported comment stays"
       }
     },
     "twoFactor": {
@@ -5394,7 +5436,7 @@
       "filterLabel": "Show",
       "waiting": "Waiting",
       "decided": "Decided",
-      "onThisPage": "{count, plural, one {One track on this page.} other {# tracks on this page.}}",
+      "onThisPage": "{count, plural, one {One on this page.} other {# on this page.}}",
       "noneWaiting": "No report is waiting.",
       "noneDecided": "No report was decided yet.",
       "by": "by {artist}",
@@ -5419,9 +5461,21 @@
       "keep": "Keep it, close the reports",
       "putBack": "Put back",
       "putBackNote": "It goes on until the day the artist chose. If that day has passed, or the artist wants it out, they can put it in again once it has rested.",
-      "tooLate": "Nothing changed: the track is gone, or another admin took it out first. The artist did not get this reason.",
+      "tooLate": "Nothing changed: it is gone, or another admin decided first. Your reason was not sent.",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "comments": "Comments to artists",
+      "commentOn": "Comment on {track}",
+      "writer": "Written by {email}",
+      "writerLeft": "The listener has left, and the comment went with them.",
+      "commentReason": "Reason for whoever wrote it",
+      "commentReasonHint": "They read this in an email. The artist who reported it only reads that the comment is gone.",
+      "deleteComment": "Delete the comment",
+      "keepComment": "Keep it, close the report",
+      "commentDecision": {
+        "taken_out": "Deleted",
+        "kept": "Comment stayed"
+      }
     }
   },
   "heatMap": {
@@ -5914,6 +5968,26 @@
     "newReport": {
       "subject": "A track in the pool was reported",
       "body": "Hi {name},\n\na listener reported \"{track}\" in the track pool. Read it and decide here:\n\n{adminUrl}"
+    },
+    "commentReported": {
+      "subject": "Your report arrived",
+      "body": "Hi {name},\n\nthank you for your report about a comment on \"{track}\" in the LinkTrack pool. We will read it and email you what we decided."
+    },
+    "commentGone": {
+      "subject": "We deleted the comment you reported",
+      "body": "Hi {name},\n\nyou reported a comment on \"{track}\" in the LinkTrack pool. We read your report and deleted the comment.\n\nThank you for telling us."
+    },
+    "commentStays": {
+      "subject": "We read your report",
+      "body": "Hi {name},\n\nyou reported a comment on \"{track}\" in the LinkTrack pool. We read your report and decided that the comment can stay.\n\nIf you know something we should look at again, write to us: {contact}"
+    },
+    "commentDeleted": {
+      "subject": "We deleted your comment",
+      "body": "Hi {name},\n\nwe deleted the comment you wrote to the artist of \"{track}\" in the LinkTrack pool.\n\nWhy: {reason}\n\nIf you think this is wrong, tell us and we will look again: {contact}"
+    },
+    "newCommentReport": {
+      "subject": "A comment in the pool was reported",
+      "body": "Hi {name},\n\nan artist reported a comment on \"{track}\" in the track pool. Read it and decide here:\n\n{adminUrl}"
     }
   }
 }
