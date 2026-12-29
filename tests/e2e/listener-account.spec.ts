@@ -72,7 +72,14 @@ test("a listener signs up, confirms the address and says who they are", async ()
 });
 
 test("a listener gets nothing of the artist app", async () => {
-  for (const path of ["/dashboard", "/tracks", "/contacts", "/campaigns", "/settings", "/admin"]) {
+  for (const path of [
+    "/dashboard",
+    "/tracks",
+    "/contacts",
+    "/campaigns",
+    "/settings/profile",
+    "/admin",
+  ]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(/\/pool$/);
   }
