@@ -1,6 +1,7 @@
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { PoolLine } from "@/components/public/pool-invite";
 import {
   Card,
   CardContent,
@@ -44,11 +45,17 @@ export default async function SignInPage() {
           <SignInForm />
           <ForgotPasswordLink />
         </CardContent>
-        <CardFooter className="gap-1 text-sm text-muted-foreground">
-          {t("noAccount")}
-          <Link href="/sign-up" className="py-3 text-foreground underline underline-offset-4">
-            {t("signUpLink")}
-          </Link>
+        <CardFooter className="flex-col items-start text-sm text-muted-foreground">
+          <p>
+            {t("noAccount")}{" "}
+            <Link
+              href="/sign-up"
+              className="inline-block py-3 text-foreground underline underline-offset-4"
+            >
+              {t("signUpLink")}
+            </Link>
+          </p>
+          <PoolLine />
         </CardFooter>
       </Card>
     </CheckInboxInstead>
