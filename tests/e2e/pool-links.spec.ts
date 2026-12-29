@@ -45,6 +45,8 @@ test("an artist opens the pool from the menu, and from Home on a phone", async (
 
   await queryMail(`update "user" set email_verified = true where id = $1`, [userId]);
   await page.goto("/dashboard");
+  // The menu comes before the page, so wait until the entry on Home exists.
+  await expect(page.getByRole("main").locator('a[href="/pool"]')).toHaveCount(1);
   await expect(onHome).toBeHidden();
   await page.screenshot({ path: test.info().outputPath("menu.png") });
   await entry.click();
@@ -53,6 +55,7 @@ test("an artist opens the pool from the menu, and from Home on a phone", async (
   await page.setViewportSize(SMALL_PHONE);
   await page.goto("/dashboard");
   await expect(menu.getByRole("link")).toHaveCount(6);
+  await expect(onHome).toBeVisible();
   await fits(page);
   await page.screenshot({ path: test.info().outputPath("home-phone.png"), fullPage: true });
   await onHome.click();

@@ -130,6 +130,7 @@ test("the home page says what LinkTrack does and leads to answers artists look f
 });
 
 test("nothing leads to the track pool while it is off", async ({ page }) => {
+  test.skip(!canReachDatabase, "needs the suite's isolated database to sign in");
   const toPool = page.locator('a[href^="/pool"], a[href="/sign-up/listener"]');
   for (const path of ["/", "/sign-in", "/sign-up"]) {
     await page.goto(path);
@@ -138,7 +139,8 @@ test("nothing leads to the track pool while it is off", async ({ page }) => {
     await page.waitForLoadState("networkidle");
     await expect(toPool).toHaveCount(0);
   }
-  await signInAsNewMember(page, { ownWorkspace: true });
+  // Confirmed, because an address nobody confirmed never sees the pool.
+  await signInAsNewMember(page, { ownWorkspace: true, emailVerified: true });
   await page.goto("/dashboard");
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();

@@ -394,7 +394,6 @@ async function Squares({
   );
 }
 
-/** A progress bar of square LED cells, lit from the left. */
 /** Phones only: the sidebar has these pages, and the tab bar has no room. */
 function PhoneEntry({
   href,
@@ -421,6 +420,7 @@ function PhoneEntry({
   );
 }
 
+/** A progress bar of square LED cells, lit from the left. */
 function LedMeter({ value, max }: { value: number; max: number }) {
   const cells = 40;
   const lit = Math.round((value / max) * cells);
