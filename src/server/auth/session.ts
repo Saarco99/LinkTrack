@@ -121,3 +121,12 @@ export async function findListener(): Promise<CurrentListener | null> {
   const signedIn = await loadSession();
   return signedIn && listenerSide(signedIn);
 }
+
+/**
+ * Somebody who may hear what artists put in the pool: it is open to them, and
+ * they said who they are. For the routes that send music.
+ */
+export async function findPoolListener(): Promise<CurrentListener | null> {
+  const listener = await findListener();
+  return listener?.open && listener.profile ? listener : null;
+}

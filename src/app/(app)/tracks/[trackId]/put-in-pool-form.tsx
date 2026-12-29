@@ -1,0 +1,90 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useActionState } from "react";
+import { FormError } from "@/components/form-error";
+import { CheckboxField, SelectField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { useErrorText } from "@/components/use-error-text";
+import { useFirstError } from "@/components/use-first-error";
+import { GENRES, type Genre } from "@/server/domain/genres";
+import { DEFAULT_POOL_DAYS, POOL_DAYS } from "@/server/domain/pool";
+import type { PutInPoolState } from "./pool-actions";
+
+/** Genres, time and rights. `suggested` comes from the genre typed for the track. */
+export function PutInPoolForm({
+  action,
+  suggested,
+  allowed,
+}: {
+  action: (state: PutInPoolState, formData: FormData) => Promise<PutInPoolState>;
+  suggested: Genre | null;
+  /** How many tracks the plan lets in at once. */
+  allowed: number;
+}) {
+  const t = useTranslations("tracks.pool");
+  const tGenres = useTranslations("genres");
+  const errorText = useErrorText();
+  const [state, send, pending] = useActionState<PutInPoolState, FormData>(action, {
+    status: "idle",
+  });
+  const form = useFirstError(state);
+  const failed = state.status === "error" ? state : null;
+  const values = failed?.values ?? { mainGenre: suggested ?? "", days: String(DEFAULT_POOL_DAYS) };
+  const error = (name: string) => errorText(failed?.fieldErrors[name]);
+  const options = GENRES.map((genre) => ({ value: genre, label: tGenres(genre) }));
+  const select = (id: "mainGenre" | "secondGenre" | "thirdGenre", none: string) => (
+    <SelectField
+      // React's reset after an action puts a select back to its first option.
+      key={`${id}-${values[id]}`}
+      id={id}
+      label={t(id)}
+      defaultValue={values[id]}
+      options={[{ value: "", label: none }, ...options]}
+      error={error(id)}
+    />
+  );
+  return (
+    <form ref={form} action={send} className="flex max-w-xl flex-col gap-5" noValidate>
+      {select("mainGenre", t("pickGenre"))}
+      <div className="grid gap-5 sm:grid-cols-2">
+        {select("secondGenre", t("noGenre"))}
+        {select("thirdGenre", t("noGenre"))}
+      </div>
+      <fieldset>
+        <legend className="text-sm font-medium">{t("howLong")}</legend>
+        <div className="flex flex-wrap gap-x-6">
+          {POOL_DAYS.map((days) => (
+            <label key={days} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="days"
+                value={days}
+                defaultChecked={values.days === String(days)}
+                className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
+              />
+              {t("days", { count: days })}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p className="border-s-2 border-signal ps-3 text-sm">{t("warning")}</p>
+      <CheckboxField
+        id="rights"
+        value="yes"
+        label={t("rights")}
+        defaultChecked={values.rights === "yes"}
+        error={error("rights")}
+      />
+      <FormError
+        message={failed?.problem ? t(`problem.${failed.problem}`, { count: allowed }) : null}
+      />
+      <div className="flex flex-col items-start gap-2">
+        <Button type="submit" pending={pending}>
+          {t("putIn")}
+        </Button>
+        <p className="text-xs text-muted-foreground">{t("restNote")}</p>
+      </div>
+    </form>
+  );
+}

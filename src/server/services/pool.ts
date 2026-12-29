@@ -1,0 +1,398 @@
+import "server-only";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  or,
+  sql,
+  sum,
+  type SQL,
+} from "drizzle-orm";
+import { db } from "@/server/db/client";
+import {
+  artistProfile,
+  poolEntry,
+  poolListen,
+  track,
+  trackAudio,
+  user,
+  workspace,
+  workspaceMember,
+} from "@/server/db/schema";
+import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
+import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
+import {
+  ENTRY_BYTES_A_DAY,
+  LISTENER_BYTES_A_DAY,
+  POOL_REST_DAYS,
+  poolTracksAllowed,
+  type PoolOrder,
+  type PutInPoolInput,
+} from "@/server/domain/pool";
+import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
+import { counted, serveArtwork, unavailableResponse } from "./listening-media";
+import { effectivePlan } from "./plans";
+import { audioResponse } from "./track-audio";
+
+/*
+ * The track pool (ADR-0007). An artist's queries are scoped by workspace. A
+ * listener's name the entry, and only ever see one that is in the pool now, by
+ * the database's clock.
+ */
+
+const today = sql`(now() at time zone 'utc')::date`;
+
+/**
+ * The entry's own time; what may be heard also needs `canBeHeard`. A stay
+ * starts when it is made. Its start is not asked for: `now()` is when a
+ * transaction began, so one that waited for another's lock would not count
+ * what the other just put in.
+ */
+const isIn = and(isNull(poolEntry.closedAt), gt(poolEntry.endsAt, sql`now()`));
+
+/** The lighter copy, or an upload that is as light. The original of anything else stays private. */
+const hasPlayableFile = or(
+  sql`${trackAudio.streamKey} is not null`,
+  eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.mp3),
+);
+
+const ownerIsSuspended = sql`exists (
+  select 1 from ${workspaceMember} join ${user} on ${user.id} = ${workspaceMember.userId}
+  where ${workspaceMember.workspaceId} = ${poolEntry.workspaceId}
+    and ${workspaceMember.role} = 'owner' and ${user.suspendedAt} is not null)`;
+
+const canBeHeard = and(
+  isIn,
+  isNull(track.archivedAt),
+  hasPlayableFile,
+  sql`not ${ownerIsSuspended}`,
+);
+
+const msLeft =
+  sql<number>`greatest(0, extract(epoch from ${poolEntry.endsAt} - now()) * 1000)`.mapWith(Number);
+
+export type PoolProblem = "no_file" | "preparing" | "failed" | "archived" | "resting" | "full";
+export type PoolStanding =
+  | { state: "in"; genres: Genre[]; endsAt: Date }
+  | {
+      state: "out";
+      problem: PoolProblem | null;
+      /** When a resting track may come back. */
+      restsUntil: Date | null;
+      /** How many tracks the plan lets in at once. */
+      allowed: number;
+    };
+
+type Reader = Pick<ReturnType<typeof db>, "select">;
+
+/** Tracks in the pool now, also those of this person's other free accounts. */
+async function tracksIn(reader: Reader, workspaceIds: string[]): Promise<number> {
+  const [row] = await reader
+    .select({ value: count() })
+    .from(poolEntry)
+    .where(and(inArray(poolEntry.workspaceId, workspaceIds), isIn));
+  return row?.value ?? 0;
+}
+
+/** Basic is one free allowance per person, as with storage; a paid plan stands alone. */
+async function allowance(workspaceId: string) {
+  const plan = await effectivePlan(workspaceId);
+  const workspaceIds = [workspaceId];
+  if (plan === "basic") {
+    for (const other of await workspacesWithSameMailbox(workspaceId)) {
+      if ((await effectivePlan(other)) === "basic") workspaceIds.push(other);
+    }
+  }
+  return { allowed: poolTracksAllowed(plan), workspaceIds };
+}
+
+async function standing(
+  reader: Reader,
+  workspaceId: string,
+  trackId: string,
+  room: Awaited<ReturnType<typeof allowance>>,
+): Promise<PoolStanding | null> {
+  const [found] = await reader
+    .select({
+      archivedAt: track.archivedAt,
+      contentType: trackAudio.contentType,
+      playable: sql<boolean>`coalesce(${hasPlayableFile}, false)`,
+      streamFailed: sql<boolean>`${trackAudio.streamFailedAt} is not null`,
+    })
+    .from(track)
+    .leftJoin(
+      trackAudio,
+      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
+    )
+    .where(
+      and(eq(track.workspaceId, workspaceId), eq(track.id, trackId), eq(track.isSample, false)),
+    );
+  if (!found) return null;
+  const [last] = await reader
+    .select({
+      genres: poolEntry.genres,
+      endsAt: poolEntry.endsAt,
+      isIn: sql<boolean>`${isIn}`,
+      restsUntil: sql<Date>`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
+        + make_interval(days => ${POOL_REST_DAYS})`.mapWith(poolEntry.endsAt),
+      rests: sql<boolean>`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
+        + make_interval(days => ${POOL_REST_DAYS}) > now()`,
+    })
+    .from(poolEntry)
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId)))
+    .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))
+    .limit(1);
+  if (last?.isIn) return { state: "in", genres: knownGenres(last.genres), endsAt: last.endsAt };
+
+  const out = (problem: PoolProblem | null, restsUntil: Date | null = null): PoolStanding => ({
+    state: "out",
+    problem,
+    restsUntil,
+    allowed: room.allowed,
+  });
+  if (last?.rests) return out("resting", last.restsUntil);
+  if (found.archivedAt !== null) return out("archived");
+  if (found.contentType === null) return out("no_file");
+  if (!found.playable) return out(found.streamFailed ? "failed" : "preparing");
+  if ((await tracksIn(reader, room.workspaceIds)) >= room.allowed) return out("full");
+  return out(null);
+}
+
+/** Where a track stands with the pool, for its page. Null when there is no such track. */
+export async function getPoolStanding(
+  workspaceId: string,
+  trackId: string,
+): Promise<PoolStanding | null> {
+  return standing(db(), workspaceId, trackId, await allowance(workspaceId));
+}
+
+export type PutInPoolResult = { ok: true } | { ok: false; code: PoolProblem | "not_found" };
+
+/**
+ * Puts a track in the pool. The artist pressed the button and confirmed the
+ * rights; nothing else ever calls this. The rows of every workspace that
+ * shares the allowance are locked, so that two presses at once cannot pass the
+ * plan's number or make two entries.
+ */
+export async function putInPool(
+  input: { workspaceId: string; trackId: string; userId: string } & PutInPoolInput,
+): Promise<PutInPoolResult> {
+  const { workspaceId, trackId } = input;
+  const room = await allowance(workspaceId);
+  return db().transaction(async (tx) => {
+    await tx
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(inArray(workspace.id, room.workspaceIds))
+      .orderBy(workspace.id)
+      .for("no key update");
+    const now = await standing(tx, workspaceId, trackId, room);
+    if (!now) return { ok: false, code: "not_found" };
+    // A second press, or another window: it is in already.
+    if (now.state === "in") return { ok: true };
+    if (now.problem) return { ok: false, code: now.problem };
+    await tx
+      .update(poolEntry)
+      .set({ closedAt: sql`${poolEntry.endsAt}` })
+      .where(
+        and(
+          eq(poolEntry.workspaceId, workspaceId),
+          eq(poolEntry.trackId, trackId),
+          isNull(poolEntry.closedAt),
+        ),
+      );
+    await tx.insert(poolEntry).values({
+      workspaceId,
+      trackId,
+      genres: input.genres,
+      startsAt: sql`now()`,
+      endsAt: sql`now() + make_interval(days => ${input.days})`,
+      rightsConfirmedBy: input.userId,
+    });
+    return { ok: true };
+  });
+}
+
+/** "Take out now". It counts from the next request on, for every listener. */
+export async function takeOutOfPool(workspaceId: string, trackId: string): Promise<void> {
+  await db()
+    .update(poolEntry)
+    .set({ closedAt: sql`now()` })
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), isIn));
+}
+
+export interface PoolTrack {
+  entryId: string;
+  title: string;
+  version: string | null;
+  artist: string;
+  genres: Genre[];
+  released: boolean;
+  durationMs: number | null;
+  peaks: number[] | null;
+  highlightSeconds: number | null;
+  hasArtwork: boolean;
+  /** By the database's clock, so a wrong clock on the phone changes nothing. */
+  msLeft: number;
+}
+
+const inGenre = (genre: Genre): SQL => sql`${poolEntry.genres} @> array[${genre}]::text[]`;
+
+export const POOL_PAGE_SIZE = 20;
+
+/** The tracks a listener can hear now. No workspace, address or file name leaves here. */
+export async function listPool(options: {
+  genre: Genre | null;
+  order: PoolOrder;
+  page: number;
+}): Promise<{ tracks: PoolTrack[]; hasMore: boolean }> {
+  const rows = await db()
+    .select({
+      entryId: poolEntry.id,
+      title: track.title,
+      version: track.version,
+      artist: sql<string>`coalesce(${track.artistDisplay}, ${artistProfile.displayName}, ${workspace.name})`,
+      genres: poolEntry.genres,
+      released: sql<boolean>`${track.status} = 'released' or ${track.releasedAt} is not null`,
+      durationMs: trackAudio.durationMs,
+      peaks: trackAudio.peaks,
+      highlightSeconds: track.highlightSeconds,
+      hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
+      msLeft,
+    })
+    .from(poolEntry)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, poolEntry.workspaceId), eq(track.id, poolEntry.trackId)),
+    )
+    .innerJoin(
+      trackAudio,
+      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
+    )
+    .innerJoin(workspace, eq(workspace.id, poolEntry.workspaceId))
+    .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
+    .where(and(canBeHeard, options.genre ? inGenre(options.genre) : undefined))
+    .orderBy(
+      options.order === "ending" ? asc(poolEntry.endsAt) : desc(poolEntry.startsAt),
+      poolEntry.id,
+    )
+    .limit(POOL_PAGE_SIZE + 1)
+    .offset((options.page - 1) * POOL_PAGE_SIZE);
+  return {
+    tracks: rows
+      .slice(0, POOL_PAGE_SIZE)
+      .map((row) => ({ ...row, genres: knownGenres(row.genres) })),
+    hasMore: rows.length > POOL_PAGE_SIZE,
+  };
+}
+
+/** The genres that have a track now, in the order of the list. */
+export async function listPoolGenres(): Promise<{ genre: Genre; tracks: number }[]> {
+  const genre = sql<string>`unnest(${poolEntry.genres})`.as("genre");
+  const inPool = db()
+    .select({ genre })
+    .from(poolEntry)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, poolEntry.workspaceId), eq(track.id, poolEntry.trackId)),
+    )
+    .innerJoin(
+      trackAudio,
+      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
+    )
+    .where(canBeHeard)
+    .as("in_pool");
+  const rows = await db()
+    .select({ genre: inPool.genre, tracks: count() })
+    .from(inPool)
+    .groupBy(inPool.genre);
+  const tracks = new Map(rows.map((row) => [row.genre, row.tracks]));
+  return GENRES.flatMap((id) => {
+    const found = tracks.get(id);
+    return found ? [{ genre: id, tracks: found }] : [];
+  });
+}
+
+async function openEntry(entryId: string) {
+  const [row] = await db()
+    .select({
+      workspaceId: poolEntry.workspaceId,
+      artworkUrl: track.artworkUrl,
+      streamKey: trackAudio.streamKey,
+      storageKey: trackAudio.storageKey,
+    })
+    .from(poolEntry)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, poolEntry.workspaceId), eq(track.id, poolEntry.trackId)),
+    )
+    .innerJoin(
+      trackAudio,
+      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
+    )
+    .where(and(eq(poolEntry.id, entryId), canBeHeard));
+  return row ?? null;
+}
+
+async function overTodaysLimit(entryId: string, userId: string): Promise<boolean> {
+  const servedToday = async (of: SQL) => {
+    const [row] = await db()
+      .select({ bytes: sum(poolListen.bytesServed).mapWith(Number) })
+      .from(poolListen)
+      .where(and(of, eq(poolListen.day, today)));
+    return row?.bytes ?? 0;
+  };
+  const [listener, entry] = await Promise.all([
+    servedToday(eq(poolListen.userId, userId)),
+    servedToday(eq(poolListen.entryId, entryId)),
+  ]);
+  return listener >= LISTENER_BYTES_A_DAY || entry >= ENTRY_BYTES_A_DAY;
+}
+
+async function addPoolBytes(
+  row: { entryId: string; workspaceId: string; userId: string },
+  bytes: number,
+): Promise<void> {
+  await db()
+    .insert(poolListen)
+    .values({ ...row, day: today, bytesServed: bytes })
+    .onConflictDoUpdate({
+      target: [poolListen.entryId, poolListen.userId, poolListen.day],
+      set: { bytesServed: sql`${poolListen.bytesServed} + excluded.bytes_served` },
+    });
+}
+
+/**
+ * One piece of a pool track for a signed-in listener, whom the caller checked.
+ * The entry is looked up for every piece, so its end counts at once. The answer
+ * for everything that may not be heard is the same.
+ */
+export async function streamPoolAudio(input: {
+  entryId: string;
+  userId: string;
+  range: string | null;
+}): Promise<Response> {
+  const { entryId, userId } = input;
+  const entry = await openEntry(entryId);
+  if (!entry) return unavailableResponse();
+  if (await overTodaysLimit(entryId, userId)) {
+    return new Response(null, { status: 429, headers: { "Cache-Control": "no-store" } });
+  }
+  const { workspaceId } = entry;
+  const response = await audioResponse(
+    { storageKey: entry.streamKey ?? entry.storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 },
+    input.range,
+  );
+  return counted(workspaceId, response, (bytes) =>
+    addPoolBytes({ entryId, workspaceId, userId }, bytes),
+  );
+}
+
+export async function streamPoolArtwork(entryId: string): Promise<Response> {
+  return serveArtwork((await openEntry(entryId))?.artworkUrl ?? null);
+}

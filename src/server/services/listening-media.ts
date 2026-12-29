@@ -107,9 +107,14 @@ async function relayDropbox(
  * for the rest of the file and drops it after a few pieces, and a HEAD
  * request sends no body. So the bytes are counted as the listener reads
  * them, and recorded once when the answer ends or is dropped. Never breaks
- * playback: a failed count is logged.
+ * playback: a failed count is logged. `alsoCount` gets the same number, for
+ * the pool's own limits.
  */
-function counted(workspaceId: string, response: Response): Response {
+export function counted(
+  workspaceId: string,
+  response: Response,
+  alsoCount?: (bytes: number) => Promise<void>,
+): Response {
   if (!response.body || (response.status !== 200 && response.status !== 206)) return response;
   const source = response.body.getReader();
   let bytes = 0;
@@ -117,9 +122,11 @@ function counted(workspaceId: string, response: Response): Response {
   const record = async () => {
     if (recorded || bytes === 0) return;
     recorded = true;
-    await addServedBytes(workspaceId, bytes, new Date()).catch((error: unknown) => {
-      log.warn("could not count served audio", { error });
-    });
+    await Promise.all([addServedBytes(workspaceId, bytes, new Date()), alsoCount?.(bytes)]).catch(
+      (error: unknown) => {
+        log.warn("could not count served audio", { error });
+      },
+    );
   };
   const body = new ReadableStream<Uint8Array>(
     {
