@@ -54,7 +54,7 @@ function PlayerBar({ player }: { player: AppPlayer }) {
   const current = formatPlayTime(positionMs);
   const total = durationMs > 0 ? formatPlayTime(durationMs) : "–:––";
   const seek = (targetMs: number) =>
-    player.seekTrack(track, player.queue, player.queueIndex, targetMs, player.isPlaying);
+    player.seekTrack(track, player.queue, player.queueIndex, targetMs, "never");
 
   const fractionAt = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();

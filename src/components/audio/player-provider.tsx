@@ -8,6 +8,7 @@ import {
   usePlayerPosition,
   type AppPlayer,
   type PlayerQueueTrack,
+  type StartOnJump,
 } from "./player-context";
 import { createPlayerPosition } from "./player-position";
 import { MiniPlayer } from "./mini-player";
@@ -53,6 +54,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [state, setState] = useState(initialPlaybackState);
   const stateRef = useRef(state);
+  /** The jump that waits for a track's length. */
+  const pendingJump = useRef<AbortController | null>(null);
   const [position] = useState(createPlayerPosition);
   const [artistName, setArtistName] = useState<string | null>(null);
 
@@ -78,7 +81,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       queue: readonly PlayerQueueTrack[],
       index: number,
       positionMs: number,
-      playAfterSeek: boolean,
+      startPlaying: boolean,
     ) => {
       const audio = audioRef.current;
       if (!audio) return;
@@ -104,18 +107,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         failed: false,
       });
 
-      const applySeek = () => {
+      pendingJump.current?.abort();
+      const applyJump = () => {
+        pendingJump.current = null;
         // Asked for before the length was known: past the end, it plays on instead.
         if (duration <= 0 && jumpsPastEnd(target, audio.duration)) {
           position.set(audio.currentTime * 1000);
-        } else if (target > 0) audio.currentTime = target / 1000;
-        if (playAfterSeek) playCurrent();
+        } else {
+          audio.currentTime = target / 1000;
+          position.set(target);
+        }
       };
-      if (target > 0 && audio.readyState < HTMLMediaElement.HAVE_METADATA) {
-        audio.addEventListener("loadedmetadata", applySeek, { once: true });
+      if (audio.readyState < HTMLMediaElement.HAVE_METADATA) {
+        // Only the last jump counts, and none lands in a track that came in since.
+        const jump = new AbortController();
+        pendingJump.current = jump;
+        audio.addEventListener("loadedmetadata", applyJump, { once: true, signal: jump.signal });
       } else {
-        applySeek();
+        applyJump();
       }
+      // At once, not when the length is known: a pause pressed in between stays a pause.
+      if (startPlaying) playCurrent();
     },
     [playCurrent, position, update],
   );
@@ -127,15 +139,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [selectTrack],
   );
 
+  /** A jump. The audio, not the page, knows whether music plays: the page hears of a pause later. */
   const seekTrack = useCallback(
     (
       track: PlayerQueueTrack,
       queue: readonly PlayerQueueTrack[],
       index: number,
       positionMs: number,
-      playAfterSeek: boolean,
+      start: StartOnJump,
     ) => {
-      selectTrack(track, queue, index, positionMs, playAfterSeek);
+      const { track: current } = stateRef.current;
+      const other = current?.id !== track.id || current.src !== track.src;
+      selectTrack(
+        track,
+        queue,
+        index,
+        positionMs,
+        start === "always" || (start === "other" && other),
+      );
     },
     [selectTrack],
   );
@@ -152,10 +173,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const audio = audioRef.current;
       const current = stateRef.current;
       if (!audio || !current.track) return;
-      const target = audio.currentTime * 1000 + deltaMs;
-      selectTrack(current.track, current.queue, current.queueIndex, target, !audio.paused);
+      const from = pendingJump.current ? position.get() : audio.currentTime * 1000;
+      const target = from + deltaMs;
+      seekTrack(current.track, current.queue, current.queueIndex, target, "never");
     },
-    [selectTrack],
+    [position, seekTrack],
   );
 
   const moveInQueue = useCallback(
@@ -183,6 +205,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => {
     const audio = audioRef.current;
+    pendingJump.current?.abort();
+    pendingJump.current = null;
     if (audio) {
       audio.pause();
       audio.removeAttribute("src");
@@ -216,7 +240,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     let frame = 0;
     const tick = () => {
       const audio = audioRef.current;
-      if (audio && !audio.paused) position.advance(audio.currentTime * 1000);
+      if (audio && !audio.paused && !pendingJump.current) {
+        position.advance(audio.currentTime * 1000);
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -258,13 +284,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       seekTo: (positionMs) => {
         const current = stateRef.current;
         if (current.track) {
-          selectTrack(
-            current.track,
-            current.queue,
-            current.queueIndex,
-            positionMs,
-            current.isPlaying,
-          );
+          seekTrack(current.track, current.queue, current.queueIndex, positionMs, "never");
         }
       },
       previous:
@@ -313,14 +333,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         preload="none"
         onPlay={() => update({ isPlaying: true, failed: false })}
         onPause={(event) => {
-          position.set(event.currentTarget.currentTime * 1000);
+          if (!pendingJump.current) position.set(event.currentTarget.currentTime * 1000);
           update({ isPlaying: false });
         }}
         onLoadedMetadata={(event) => {
           const length = event.currentTarget.duration;
           if (Number.isFinite(length)) update({ durationMs: length * 1000 });
         }}
-        onTimeUpdate={(event) => position.advance(event.currentTarget.currentTime * 1000)}
+        onTimeUpdate={(event) => {
+          if (!pendingJump.current) position.advance(event.currentTarget.currentTime * 1000);
+        }}
         onEnded={() => {
           position.set(0);
           update({ isPlaying: false });
