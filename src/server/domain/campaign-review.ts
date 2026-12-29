@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { ASSISTED_CHANNELS, type AssistedChannel } from "./assisted-queue";
-import { NOTHING_TO_PLAY, type MessageState } from "./message-state";
+import { ADDRESS_CHANGED, NOTHING_TO_PLAY, type MessageState } from "./message-state";
 import { MAX_SEND_DELAY_MINUTES, SEND_DELAY_STEP_MINUTES } from "./send-delay";
 
 /**
@@ -108,7 +108,8 @@ export function needsAttention(message: ReviewMessage): boolean {
       message.tooLong ||
       message.outdated ||
       // It was approved once: the artist has to see that it did not go out.
-      message.stopCode === NOTHING_TO_PLAY
+      message.stopCode === NOTHING_TO_PLAY ||
+      message.stopCode === ADDRESS_CHANGED
     );
   }
   if (message.state === "approved") return message.notContactable || message.outdated;

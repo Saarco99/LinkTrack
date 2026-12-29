@@ -71,6 +71,18 @@ describe("deliveredIdentifiers", () => {
     expect(deliveredIdentifiers("email", { toAddress: null, openedAddresses: null })).toEqual([]);
   });
 
+  it("adds an address that an earlier try of an email may have reached", () => {
+    expect(
+      deliveredIdentifiers("email", {
+        toAddress: "avery@example.com",
+        openedAddresses: ["avrey@example.com"],
+      }),
+    ).toEqual([
+      { channel: "email", value: "avery@example.com" },
+      { channel: "email", value: "avrey@example.com" },
+    ]);
+  });
+
   it("takes only the opened profiles of an assisted message", () => {
     expect(
       deliveredIdentifiers("soundcloud", {

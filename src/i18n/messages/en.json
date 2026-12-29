@@ -3019,6 +3019,7 @@
       "creating": "Creating…",
       "save": "Save changes",
       "saving": "Saving…",
+      "savedHeld": "Saved. {count, plural, one {An email you had approved for the old address is a draft again.} other {# emails you had approved for the old address are drafts again.}} <link>Check and approve in Campaigns</link>",
       "saved": "Saved."
     },
     "errors": {
@@ -3839,6 +3840,7 @@
         "follow_up_not_needed": "Not sent: they opened your track, replied or lost access before this follow-up went out.",
         "credentials_unreadable": "The saved email password can no longer be read. Enter it again in your email settings.",
         "nothing_to_play": "Not sent: the audio was missing when it was this message’s turn. Once the audio is there, approve it again.",
+        "address_changed": "Not sent yet: this person’s email address changed after you approved this. Check the new address, then approve it again.",
         "generic": "It was not sent: {reason}",
         "opted_out": "Cancelled: this person opted out.",
         "do_not_contact": "Cancelled: this contact is marked do not contact.",
@@ -3976,6 +3978,7 @@
         }
       },
       "addressBounced": "An earlier email to this address came back because it does not exist, so this one cannot be approved. Change the address on the contact page.",
+      "noAddress": "This person has no email address any more, so this email cannot be approved. Add one on the contact page.",
       "outdated": "This track is out now. This message may still say it is unreleased.",
       "outdatedWaiting": "This track is out now. This message may still say it is unreleased. To change it, press Cancel, then Back to draft.",
       "tooLongForInstagram": "This message is longer than Instagram usually takes in one message (about {limit, number} characters), so it may be cut. Shorten it, or send it in two parts.",
