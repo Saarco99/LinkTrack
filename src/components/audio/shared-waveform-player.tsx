@@ -6,7 +6,12 @@ import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { bestMomentInside } from "@/lib/best-moment";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
-import { usePlayerPosition, type AppPlayer, type PlayerQueueTrack } from "./player-context";
+import {
+  usePlayerPosition,
+  type AppPlayer,
+  type PlayerQueueTrack,
+  type StartOnJump,
+} from "./player-context";
 import { PlayButton } from "./play-button";
 import type { WaveformPlayerProps } from "./waveform-player";
 import { WaveformCanvas } from "./waveform-canvas";
@@ -68,8 +73,8 @@ export function SharedWaveformPlayer({
     return Math.min(1, Math.max(0, rtl ? 1 - fraction : fraction));
   };
 
-  const seek = (position: number, playAfterSeek: boolean) => {
-    player.seekTrack(currentTrack, queueItems, queueIndex, position, playAfterSeek);
+  const seek = (position: number, start: StartOnJump) => {
+    player.seekTrack(currentTrack, queueItems, queueIndex, position, start);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -81,13 +86,13 @@ export function SharedWaveformPlayer({
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const fraction = fractionAt(event);
     setHover(fraction);
-    if (draggingRef.current) seek(fraction * durationMs, !isCurrent || isPlaying);
+    if (draggingRef.current) seek(fraction * durationMs, "other");
   };
 
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
-    seek(fractionAt(event) * durationMs, !isCurrent || isPlaying);
+    seek(fractionAt(event) * durationMs, "other");
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -105,7 +110,7 @@ export function SharedWaveformPlayer({
     const target = moves[event.key];
     if (target !== undefined) {
       event.preventDefault();
-      seek(target, false);
+      seek(target, "never");
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       toggle();
@@ -164,7 +169,7 @@ export function SharedWaveformPlayer({
         <div>
           <button
             type="button"
-            onClick={() => seek(highlightSeconds * 1000, true)}
+            onClick={() => seek(highlightSeconds * 1000, "always")}
             className="rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             {t("bestMoment", { time: highlightLabel })}
