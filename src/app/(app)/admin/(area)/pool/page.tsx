@@ -6,8 +6,15 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/admin";
+import { listReportedComments, type ReportedComment } from "@/server/services/pool-comment-reports";
 import { listReportedTracks, type ReportedTrack } from "@/server/services/pool-reports";
-import { keepInPoolAction, putBackInPoolAction, removeFromPoolAction } from "./actions";
+import {
+  deleteCommentAction,
+  keepCommentAction,
+  keepInPoolAction,
+  putBackInPoolAction,
+  removeFromPoolAction,
+} from "./actions";
 import { ReasonForm } from "./reason-form";
 
 const FILTERS = ["waiting", "decided"] as const;
@@ -29,10 +36,13 @@ export const instant = false;
 export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/pool">) {
   await requireAdmin();
   const view = viewSchema.parse(await searchParams);
-  const [t, { tracks, hasMore }] = await Promise.all([
+  const waiting = view.show === "waiting";
+  const [t, { tracks, ...moreTracks }, { comments, ...moreComments }] = await Promise.all([
     getTranslations("admin.pool"),
-    listReportedTracks({ waiting: view.show === "waiting", page: view.page }),
+    listReportedTracks({ waiting, page: view.page }),
+    listReportedComments({ waiting, page: view.page }),
   ]);
+  const hasMore = moreTracks.hasMore || moreComments.hasMore;
   return (
     <section aria-labelledby="pool-reports-heading" className="flex flex-col gap-4">
       <h2 id="pool-reports-heading" className="font-pixel text-xl">
@@ -62,9 +72,9 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
       </nav>
       {/* Read out again after a decision, when the card of the track goes away. */}
       <p role="status" className="text-muted-foreground">
-        {tracks.length > 0
-          ? t("onThisPage", { count: tracks.length })
-          : t(view.show === "waiting" ? "noneWaiting" : "noneDecided")}
+        {tracks.length + comments.length > 0
+          ? t("onThisPage", { count: tracks.length + comments.length })
+          : t(waiting ? "noneWaiting" : "noneDecided")}
       </p>
       {tracks.length === 0 ? null : (
         <ul className="flex flex-col gap-4">
@@ -74,6 +84,18 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
             </li>
           ))}
         </ul>
+      )}
+      {comments.length === 0 ? null : (
+        <>
+          <h3 className="font-pixel text-lg">{t("comments")}</h3>
+          <ul className="flex flex-col gap-4">
+            {comments.map((comment) => (
+              <li key={comment.id}>
+                <ReportedCommentCard report={comment} />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <div className="flex gap-2">
         {view.page > 1 ? (
@@ -188,6 +210,82 @@ async function Reported({ track }: { track: ReportedTrack }) {
           ) : null}
         </>
       )}
+    </article>
+  );
+}
+
+async function ReportedCommentCard({ report }: { report: ReportedComment }) {
+  // The words that were reported may not be what a decision is about any more.
+  const changed =
+    report.decision === null && report.writer !== null && report.now !== report.comment;
+  const [t, tReasons, format] = await Promise.all([
+    getTranslations("admin.pool"),
+    getTranslations("pool.report.reasons"),
+    getFormatter(),
+  ]);
+  return (
+    <article className="flex min-w-0 flex-col gap-4 pixel-box border bg-card p-4">
+      <header className="min-w-0">
+        <h4 className="font-pixel text-base wrap-anywhere">
+          {t("commentOn", { track: report.track })}
+        </h4>
+        {report.writer ? (
+          <Link
+            href={`/admin/users/${report.writer.userId}`}
+            className="text-sm wrap-anywhere underline underline-offset-4"
+          >
+            {t("writer", { email: report.writer.email })}
+          </Link>
+        ) : null}
+      </header>
+      <p dir="auto" className="wrap-anywhere whitespace-pre-line">
+        {report.comment ?? t("writerLeft")}
+      </p>
+      {changed ? (
+        <div className="text-sm">
+          <p className="font-medium">{t(report.now === null ? "deletedSince" : "changedSince")}</p>
+          {report.now === null ? null : (
+            <p dir="auto" className="wrap-anywhere whitespace-pre-line">
+              {report.now}
+            </p>
+          )}
+        </div>
+      ) : null}
+      <div className="border-s-2 ps-3 text-sm">
+        <p className="font-medium">
+          {tReasons(report.reason)}
+          {report.decision ? (
+            <span className="text-muted-foreground">
+              {" "}
+              · {t(`commentDecision.${report.decision}`)}
+            </span>
+          ) : null}
+        </p>
+        {report.words ? <p className="wrap-anywhere whitespace-pre-line">{report.words}</p> : null}
+        <p className="text-xs wrap-anywhere text-muted-foreground">
+          {t("reportLine", {
+            who: report.reporterEmail ?? t("someone"),
+            when: format.dateTime(report.createdAt, { dateStyle: "medium", timeStyle: "short" }),
+          })}
+        </p>
+      </div>
+      {report.decision === null ? (
+        <>
+          {report.writer ? (
+            <ReasonForm
+              action={deleteCommentAction.bind(null, report.id)}
+              label={t("commentReason")}
+              hint={t("commentReasonHint")}
+              button={t("deleteComment")}
+            />
+          ) : null}
+          <form action={keepCommentAction.bind(null, report.id)}>
+            <PendingButton variant="outline">
+              {t(report.writer ? "keepComment" : "closeReport")}
+            </PendingButton>
+          </form>
+        </>
+      ) : null}
     </article>
   );
 }

@@ -10,6 +10,9 @@ export const ADMIN_REASON_MAX = 1000;
 /** Reports one listener may send in a day: enough for a bad day, too few to flood the admin. */
 export const REPORTS_A_DAY = 10;
 
+/** What can be wrong with a comment to an artist. */
+export const COMMENT_REPORT_REASONS = REPORT_REASONS.filter((reason) => reason !== "not_theirs");
+
 export const REPORT_FIELDS = ["reason", "words"] as const;
 export const reportSchema = z
   .object({
@@ -22,7 +25,7 @@ export const reportSchema = z
   });
 export type ReportInput = z.output<typeof reportSchema>;
 
-/** Why an admin took a track out or blocked an account. The person reads it. */
+/** Why an admin took a track out, deleted a comment or blocked an account. The person reads it. */
 export const adminReasonSchema = z.object({
   reason: z
     .string({ error: "required" })

@@ -7,16 +7,33 @@ import { SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
-import { REPORT_REASONS, REPORT_WORDS_MAX } from "@/server/domain/pool-reports";
-import type { ReportState } from "./actions";
+import type { FieldErrors, FormValues } from "@/lib/form";
+import {
+  COMMENT_REPORT_REASONS,
+  REPORT_REASONS,
+  REPORT_WORDS_MAX,
+} from "@/server/domain/pool-reports";
 
-/** "Report" under a track: closed until somebody needs it. */
-export function ReportTrack({
+export type ReportState =
+  | { status: "idle" }
+  | { status: "sent" }
+  | {
+      status: "error";
+      values: FormValues;
+      fieldErrors: FieldErrors;
+      problem: "gone" | "already" | "too_many" | null;
+    };
+
+/** "Report" under a track, or under a comment to the artist: closed until somebody needs it. */
+export function ReportForm({
   action,
+  about = "track",
   title,
   reported,
 }: {
   action: (state: ReportState, formData: FormData) => Promise<ReportState>;
+  about?: "track" | "comment";
+  /** The track, or who wrote the comment. */
   title: string;
   /** They reported it before, and wait for a decision. */
   reported: boolean;
@@ -43,6 +60,13 @@ export function ReportTrack({
   const failed = state.status === "error" ? state : null;
   const waits = reported || state.status === "sent" || failed?.problem === "already";
   const values = failed?.values ?? {};
+  const problem = failed?.problem ?? null;
+  const problemText =
+    problem === null
+      ? null
+      : problem === "gone"
+        ? t(`errors.gone.${about}`)
+        : t(`errors.${problem}`);
   return (
     <div className="flex flex-col gap-3">
       <p ref={answer} role="status" tabIndex={-1} className="text-sm outline-none empty:hidden">
@@ -55,7 +79,7 @@ export function ReportTrack({
           onSubmit={() => {
             next.current = "answer";
           }}
-          aria-label={t("title")}
+          aria-label={t(`title.${about}`)}
           className="flex max-w-xl flex-col gap-4 border-t pt-4"
           noValidate
         >
@@ -68,7 +92,7 @@ export function ReportTrack({
             defaultValue={values.reason ?? ""}
             options={[
               { value: "", label: t("pick") },
-              ...REPORT_REASONS.map((reason) => ({
+              ...(about === "track" ? REPORT_REASONS : COMMENT_REPORT_REASONS).map((reason) => ({
                 value: reason,
                 label: t(`reasons.${reason}`),
               })),
@@ -79,14 +103,14 @@ export function ReportTrack({
             id={`${id}-words`}
             name="words"
             label={t("words")}
-            hint={t("wordsHint")}
+            hint={t(`wordsHint.${about}`)}
             defaultValue={values.words ?? ""}
             maxLength={REPORT_WORDS_MAX}
             rows={3}
             error={errorText(failed?.fieldErrors.words)}
           />
-          <p className="text-xs text-muted-foreground">{t("private")}</p>
-          <FormError message={failed?.problem ? t(`errors.${failed.problem}`) : null} />
+          <p className="text-xs text-muted-foreground">{t(`private.${about}`)}</p>
+          <FormError message={problemText} />
           <div className="flex flex-wrap gap-3">
             <Button type="submit" pending={pending}>
               {t("send")}
@@ -110,7 +134,7 @@ export function ReportTrack({
           variant="ghost"
           size="sm"
           className="self-start text-muted-foreground"
-          aria-label={t("buttonLabel", { track: title })}
+          aria-label={t(`buttonLabel.${about}`, { title })}
           onClick={() => {
             next.current = "form";
             setOpen(true);

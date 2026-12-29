@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { idleFormState } from "@/lib/form";
 
-const { requireAdmin, sendPoolEmails, service } = vi.hoisted(() => ({
+const { requireAdmin, sendPoolEmails, decideAboutComment, service } = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   sendPoolEmails: vi.fn(),
+  decideAboutComment: vi.fn(),
   service: {
     removeFromPool: vi.fn(),
     keepInPool: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("next/server", () => ({ after: (task: () => unknown) => task() }));
 vi.mock("@/server/auth/admin", () => ({ requireAdmin }));
 vi.mock("@/server/services/pool-emails", () => ({ sendPoolEmails }));
 vi.mock("@/server/services/pool-reports", () => service);
+vi.mock("@/server/services/pool-comment-reports", () => ({ decideAboutComment }));
 
 const actions = await import("./actions");
 
@@ -45,10 +47,13 @@ it("does nothing for someone who is not an admin", async () => {
     () => actions.putBackInPoolAction(ID),
     () => actions.blockFromPoolAction(ID, idleFormState, form),
     () => actions.unblockFromPoolAction(ID),
+    () => actions.deleteCommentAction(ID, idleFormState, form),
+    () => actions.keepCommentAction(ID),
   ]) {
     await expect(press()).rejects.toThrow("not found");
   }
   for (const work of Object.values(service)) expect(work).not.toHaveBeenCalled();
+  expect(decideAboutComment).not.toHaveBeenCalled();
   expect(sendPoolEmails).not.toHaveBeenCalled();
 });
 
@@ -117,4 +122,41 @@ it("tells a blocked person once", async () => {
   expect(sendPoolEmails.mock.calls).toEqual([
     [[artist], { kind: "blocked", reason: "Again and again." }],
   ]);
+});
+
+describe("a reported comment", () => {
+  it("is deleted with a reason that only the writer reads", async () => {
+    decideAboutComment.mockResolvedValue({ track, writer: listener, reporter: artist });
+    expect(
+      await actions.deleteCommentAction(ID, idleFormState, withReason(" An advert. ")),
+    ).toEqual({ status: "saved" });
+    expect(decideAboutComment).toHaveBeenCalledWith({
+      reportId: ID,
+      adminUserId: "admin-1",
+      deleteBecause: "An advert.",
+    });
+    await vi.waitFor(() => expect(sendPoolEmails).toHaveBeenCalledTimes(2));
+    expect(sendPoolEmails.mock.calls).toEqual([
+      [[listener], { kind: "commentDeleted", track, reason: "An advert." }],
+      [[artist], { kind: "commentGone", track }],
+    ]);
+  });
+
+  it("needs a reason, and says when another admin was first", async () => {
+    expect(await actions.deleteCommentAction(ID, idleFormState, withReason(" "))).toMatchObject({
+      fieldErrors: { reason: "required" },
+    });
+    expect(decideAboutComment).not.toHaveBeenCalled();
+    decideAboutComment.mockResolvedValue(null);
+    expect(
+      await actions.deleteCommentAction(ID, idleFormState, withReason("An advert.")),
+    ).toMatchObject({ formError: "tooLate", values: { reason: "An advert." } });
+    expect(sendPoolEmails).not.toHaveBeenCalled();
+  });
+
+  it("can stay, and only the artist hears about it", async () => {
+    decideAboutComment.mockResolvedValue({ track, writer: null, reporter: artist });
+    await actions.keepCommentAction(ID);
+    expect(sendPoolEmails.mock.calls).toEqual([[[artist], { kind: "commentStays", track }]]);
+  });
 });

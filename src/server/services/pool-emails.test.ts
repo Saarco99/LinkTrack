@@ -22,10 +22,22 @@ it("tells the reporter what was decided, and the admin where to decide", () => {
 it("fills in every text, and keeps a title on one line", () => {
   const all: PoolEmail[] = [
     ...(
-      ["reported", "decidedTakenOut", "decidedKept", "back", "mayReturn", "newReport"] as const
+      [
+        "reported",
+        "decidedTakenOut",
+        "decidedKept",
+        "back",
+        "mayReturn",
+        "newReport",
+        "commentReported",
+        "commentGone",
+        "commentStays",
+        "newCommentReport",
+      ] as const
     ).map((kind) => ({ kind, track: "Night\r\nBcc: x" })),
     { kind: "takenOut", track: "Night\r\nBcc: x", reason: "Because." },
     { kind: "blocked", reason: "Because." },
+    { kind: "commentDeleted", track: "Night\r\nBcc: x", reason: "Because." },
   ];
   for (const email of all) {
     const { subject, body } = compose(email);

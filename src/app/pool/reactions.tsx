@@ -1,11 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { AnswerButton } from "@/components/listen/answer-button";
 import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
-import type { ReactionState } from "./actions";
-import { usePressed } from "./pool-visit";
+import type { Answered, ReactionState } from "./actions";
+import { useDoing } from "./pool-visit";
 
 /** "Like" and "I'd play it" under a track. */
 export function Reactions({
@@ -15,22 +14,13 @@ export function Reactions({
   title,
 }: {
   entryId: string;
-  action: (state: ReactionState, formData: FormData) => Promise<ReactionState>;
+  action: (state: ReactionState, formData: FormData) => Promise<Answered<ReactionState>>;
   initial: { like: boolean; wouldPlay: boolean };
   title: string;
 }) {
   const t = useTranslations("pool.reactions");
-  const pressed = usePressed();
-  // Presses wait in line, and each one gets the state the one before it left.
-  // So the buttons stay usable, and the one with the focus keeps it.
-  const [state, press] = useActionState<ReactionState, FormData>(
-    async (previous, formData) => {
-      const next = await action(previous, formData);
-      pressed.set(entryId, next);
-      return next;
-    },
-    pressed.get(entryId) ?? { ...initial, gone: false },
-  );
+  // The buttons stay usable while a press is saved, and the one with the focus keeps it.
+  const [state, press] = useDoing("reaction", entryId, action, { ...initial, gone: false });
   return (
     <form action={press} className="flex flex-col gap-2">
       <div role="group" aria-label={t("label", { track: title })} className="flex flex-wrap gap-2">

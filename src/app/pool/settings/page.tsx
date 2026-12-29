@@ -9,6 +9,7 @@ import { requireListener } from "@/server/auth/session";
 import { getActiveMembership } from "@/server/services/workspaces";
 import { ListenerForm } from "../listener-form";
 import { LeavePool } from "./leave-pool";
+import { ShownToArtists } from "./shown-to-artists";
 import { StartArtist } from "./start-artist";
 
 export default async function PoolSettingsPage() {
@@ -55,6 +56,7 @@ async function Settings() {
           </a>
         </div>
       </section>
+      <ShownToArtists userId={user.id} />
       {membership === null ? <StartArtist /> : null}
       <LeavePool isArtist={membership !== null} />
     </>

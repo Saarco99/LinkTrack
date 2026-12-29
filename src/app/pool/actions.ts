@@ -4,15 +4,18 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { fieldErrorsOf, readForm, type FieldErrors, type FormValues } from "@/lib/form";
-import { findPoolListener, requireListener } from "@/server/auth/session";
+import type { ReportState } from "@/components/pool/report-form";
+import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
+import { logger } from "@/lib/logger";
+import { findListener, findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
-import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
+import { commentSchema } from "@/server/domain/pool-comment";
+import { COMMENT_MAX, POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
-import { reactInPool } from "@/server/services/pool-results";
+import { reactInPool, writeToArtist } from "@/server/services/pool-results";
 import { startArtistSide } from "@/server/services/workspaces";
 
 export type ListenerFormState =
@@ -65,16 +68,6 @@ export async function leavePoolAction(): Promise<LeavePoolResult> {
   return leavePool({ userId: user.id, signedInAt });
 }
 
-export type ReportState =
-  | { status: "idle" }
-  | { status: "sent" }
-  | {
-      status: "error";
-      values: FormValues;
-      fieldErrors: FieldErrors;
-      problem: "gone" | "already" | "too_many" | null;
-    };
-
 /** "Report" on a track in the pool. The emails go out after the answer. */
 export async function reportTrackAction(
   entryId: string,
@@ -105,6 +98,10 @@ export async function reportTrackAction(
   return { status: "sent" };
 }
 
+/** With the server's time, so that a page can tell if it knows something newer (pool-visit.tsx). */
+export type Answered<State> = { state: State; at: number };
+const answered = <State>(state: State): Answered<State> => ({ state, at: Date.now() });
+
 export interface ReactionState {
   like: boolean;
   wouldPlay: boolean;
@@ -117,13 +114,74 @@ export async function reactAction(
   entryId: string,
   previous: ReactionState,
   formData: FormData,
-): Promise<ReactionState> {
+): Promise<Answered<ReactionState>> {
   const listener = await findPoolListener();
   const reaction = z.enum(POOL_REACTIONS).safeParse(formData.get("reaction"));
   const id = z.uuid().safeParse(entryId);
-  if (!listener || !id.success || !reaction.success) return { ...previous, gone: true };
+  if (!listener || !id.success || !reaction.success) return answered({ ...previous, gone: true });
   const on = previous[reaction.data] !== true;
   const input = { userId: listener.user.id, entryId: id.data, reaction: reaction.data, on };
-  if (!(await reactInPool(input))) return { ...previous, gone: true };
-  return { ...previous, [reaction.data]: on, gone: false };
+  if (!(await reactInPool(input))) return answered({ ...previous, gone: true });
+  return answered({ ...previous, [reaction.data]: on, gone: false });
+}
+
+export interface ContactState {
+  on: boolean;
+  gone: boolean;
+}
+
+/** "Let this artist contact me": shows the artist the email address, until the next press. */
+export async function contactAction(
+  entryId: string,
+  previous: ContactState,
+): Promise<Answered<ContactState>> {
+  const on = !previous.on;
+  // Taking it back works at any time: the pool may be closed, or this account blocked.
+  const listener = await (on ? findPoolListener() : findListener());
+  const id = z.uuid().safeParse(entryId);
+  if (!listener || !id.success) return answered({ ...previous, gone: true });
+  const input = { userId: listener.user.id, entryId: id.data, reaction: "contact" as const, on };
+  return answered((await reactInPool(input)) ? { on, gone: false } : { ...previous, gone: true });
+}
+
+export interface CommentState {
+  /** What the artist reads now. */
+  comment: string | null;
+  /** What was typed, while it could not be saved. */
+  typed: string | null;
+  answer: "saved" | "deleted" | "too_long" | "gone" | "removed" | "failed" | null;
+}
+
+/** Words for the artist. An empty field deletes them. */
+export async function writeToArtistAction(
+  entryId: string,
+  previous: CommentState,
+  formData: FormData,
+): Promise<Answered<CommentState>> {
+  const typed = commentSchema.parse(formData.get("comment"));
+  const listener = await (typed === "" ? findListener() : findPoolListener());
+  const id = z.uuid().safeParse(entryId);
+  if (!listener || !id.success) return answered({ ...previous, typed, answer: "gone" });
+  if (typed.length > COMMENT_MAX) return answered({ ...previous, typed, answer: "too_long" });
+  const comment = typed === "" ? null : typed;
+  const input = { userId: listener.user.id, entryId: id.data, comment };
+  const result = await writeToArtist(input).catch((error: unknown) => {
+    // The error of a query holds its values, and nobody but the artist reads these.
+    logger.error("a comment was not saved", { kind: error instanceof Error ? error.name : "" });
+    return "failed" as const;
+  });
+  if (result !== "saved") return answered({ ...previous, typed, answer: result });
+  return answered({ comment, typed: null, answer: comment === null ? "deleted" : "saved" });
+}
+
+/** The same from the listener's settings, where every track is that gave an artist something. */
+export async function takeBackAction(entryId: string, what: "contact" | "comment"): Promise<void> {
+  const { user } = await requireListener();
+  const input = z.object({ entryId: z.uuid(), what: z.enum(["contact", "comment"]) });
+  const parsed = input.safeParse({ entryId, what });
+  if (!parsed.success) return;
+  const key = { userId: user.id, entryId: parsed.data.entryId };
+  if (parsed.data.what === "comment") await writeToArtist({ ...key, comment: null });
+  else await reactInPool({ ...key, reaction: "contact", on: false });
+  refresh();
 }

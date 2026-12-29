@@ -526,6 +526,13 @@
       "when": 1798561489320,
       "tag": "0074_pool_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798563752717,
+      "tag": "0075_pool_comments",
+      "breakpoints": true
     }
   ]
 }
