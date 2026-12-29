@@ -44,12 +44,13 @@ import {
   listCampaigns,
   listRecipientCandidates,
   removeRecipient,
-  renderProblemFor,
+  listRenderProblems,
   reopenMessage,
   resetMessageText,
   saveCampaignTemplate,
   saveMessageText,
   setDeliverInMorning,
+  type RenderProblem,
 } from "./campaigns";
 import { createContact } from "./contacts";
 import { loadPreviewData } from "@/server/services/campaign-preview";
@@ -800,8 +801,34 @@ describe("campaigns", () => {
 
     const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
     expect(recipient?.body).toContain("\n\nNova Lights");
-    expect(await renderProblemFor(workspaceId, recipient?.messageId ?? "")).toBeNull();
+    expect(await listRenderProblems(workspaceId, campaignId)).toEqual(new Map());
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 1 });
+  });
+
+  it("says why drafts have no text, with as many trips for many as for a few", async () => {
+    const emptyFor = async (count: number) => {
+      const { workspaceId, userId, campaignId, trackId } = await setup();
+      await db().update(track).set({ bpm: null }).where(eq(track.id, trackId));
+      await addRecipients(workspaceId, campaignId, await peopleIn(workspaceId, count), userId);
+      await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+      let problems = new Map<string, RenderProblem>();
+      const trips = await countQueries(async () => {
+        problems = await listRenderProblems(workspaceId, campaignId);
+      });
+      const ids = (await listCampaignRecipients(workspaceId, campaignId)).map(
+        (recipient) => recipient.messageId,
+      );
+      expect([...problems.keys()].sort()).toEqual(ids.sort());
+      expect(new Set([...problems.values()].map((problem) => JSON.stringify(problem)))).toEqual(
+        new Set([JSON.stringify({ ok: false, error: "missing_values", fields: ["bpm"] })]),
+      );
+      expect(await listRenderProblems(await createWorkspace(), campaignId)).toEqual(new Map());
+      // Once the value is there, a draft that is still empty has no reason to show.
+      await db().update(track).set({ bpm: 124 }).where(eq(track.id, trackId));
+      expect(await listRenderProblems(workspaceId, campaignId)).toEqual(new Map());
+      return trips;
+    };
+    expect(await emptyFor(40)).toBe(await emptyFor(1));
   });
 
   it("approves ready drafts explicitly, and cancels, reopens and removes", async () => {
