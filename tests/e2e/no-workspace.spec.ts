@@ -2,7 +2,9 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { query } from "./support/campaign-message";
-import { signInAsNewMember } from "./support/member";
+import { canReachDatabase, signInAsNewMember } from "./support/member";
+
+test.skip(!canReachDatabase, "needs the e2e database");
 
 const APP_PAGES = path.join(process.cwd(), "src/app/(app)");
 
@@ -24,6 +26,8 @@ function pagesOfTheApp(): string[] {
 }
 
 // An account may have no workspace (ADR-0007): it never sees an artist or admin page.
+// The menu around the pages sends it away too, so whether each page asks by
+// itself is checked in src/app/signed-in-only.test.ts.
 test("an account without a workspace gets no page of the artist app", async ({ page }) => {
   test.setTimeout(120_000);
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
