@@ -231,7 +231,7 @@ test("hours are those of the device, also when LinkTrack keeps another clock for
     const picked = `${day.toISOString().slice(0, 10)}T09:00`;
     await wren.locator('input[type="datetime-local"]').fill(picked);
     await wren.getByRole("form").getByRole("button").click();
-    await expect(wren.getByRole("status")).toBeVisible();
+    await expect(wren.getByText("Saved. The follow-up")).toBeVisible();
     const {
       rows: [saved],
     } = await pool.query<{ at: Date }>(
