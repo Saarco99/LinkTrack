@@ -65,7 +65,7 @@ const NEW = "new";
 
 type SaveError =
   Exclude<SaveVersionAnswer, { ok: true }>["error"] | "check" | "failed" | "notDeleted";
-type Notice = "saved" | "savedForNobody" | "deleted" | "deletedForNobody" | "deleteHint";
+type Notice = "saved" | "savedForNobody" | "deleted" | "deleteHint";
 
 const NO_WORDS: Draft["words"] = {
   opening: "",
@@ -160,8 +160,7 @@ export function VersionsEditor({
   // The form that had the focus is gone after a page is deleted or not added.
   const backToChoices = () =>
     choices.current?.querySelector<HTMLInputElement>(`input[value=${NORMAL}]`)?.focus();
-  const deleted =
-    result.status === "deleted" || result.status === "deletedForNobody" ? result.status : null;
+  const deleted = result.status === "deleted" ? result.status : null;
   useEffect(() => {
     if (deleted) backToChoices();
   }, [deleted]);
@@ -199,7 +198,6 @@ export function VersionsEditor({
   };
   const remove = () => {
     const key = selected;
-    const forNobody = saved?.roles.length === 0;
     startDeleting(async () => {
       const done = await deletePageVersionAction(key).then(
         () => true,
@@ -212,14 +210,13 @@ export function VersionsEditor({
         }
         setDraft(key, null);
         setSelected(NORMAL);
-        setResult({ status: forNobody ? "deletedForNobody" : "deleted" });
+        setResult({ status: "deleted" });
       });
     });
   };
 
   const forWhom = (roles: readonly PageVersionRole[]) =>
     roles.length > 0 ? roles.map((role) => tRoles(role)).join(", ") : t("choices.nobody");
-  const deleteHint = t("delete.hint", { seen: String((saved?.roles.length ?? 0) > 0) });
   const style = look?.style ?? DEFAULT_STYLE;
 
   return (
@@ -340,8 +337,8 @@ export function VersionsEditor({
                     variant="ghost"
                     pending={deleting}
                     disabled={busy}
-                    hint={deleteHint}
-                    question={t("delete.confirm", { seen: String(saved.roles.length > 0) })}
+                    hint={t("delete.hint")}
+                    question={t("delete.confirm")}
                     onShortPress={() => setResult({ status: "deleteHint" })}
                     onHold={remove}
                   >
@@ -366,7 +363,7 @@ export function VersionsEditor({
                 {result.status === "saved" || result.status === "savedForNobody" ? (
                   <span className="text-success">{t(result.status)}</span>
                 ) : result.status === "deleteHint" ? (
-                  deleteHint
+                  t("delete.hint")
                 ) : null}
               </p>
               {result.status !== "error" ? null : result.error === "changed_elsewhere" ? (

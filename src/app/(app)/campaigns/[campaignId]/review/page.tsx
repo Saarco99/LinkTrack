@@ -231,7 +231,8 @@ async function loadCampaignPages(
     getArtistPictureId(workspaceId),
     getTrack(workspaceId, campaign.trackId),
   ]);
-  if (!track) return null;
+  // A track that is out has the "Out now" page, the same for everybody.
+  if (!track || track.releasedAt !== null) return null;
   const profileName = profile?.displayName ?? null;
   const artistName = track.artistDisplay ?? profileName;
   return {

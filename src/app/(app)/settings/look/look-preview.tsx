@@ -112,7 +112,7 @@ export function LookPreview({
                   artist={{
                     name: artist.name,
                     profileName: artist.name,
-                    pictureId: artist.pictureId,
+                    pictureId: hides.includes("about") ? null : artist.pictureId,
                     logo,
                   }}
                   track={

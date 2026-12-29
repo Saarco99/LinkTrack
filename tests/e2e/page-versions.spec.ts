@@ -356,7 +356,7 @@ test("a DJ and a label in one campaign get their own words and questions, and it
   await shot(page, "editor-small-phone");
   await page.getByRole("button", { name: "Delete this page version" }).focus();
   await page.keyboard.down("Enter");
-  await expect(page.getByText("The page version is deleted.")).toBeVisible();
+  await expect(page.getByText("The page version is deleted.", { exact: false })).toBeVisible();
   await page.keyboard.up("Enter");
   await expect(page.getByRole("radio", { name: /Normal page/ })).toBeFocused();
   await recipient.page.goto(`/l/${label.token}`);
@@ -665,8 +665,12 @@ test("the artist looks at the page of one person, picks another one, and leaves 
   await expect(preview.getByText("Jump to the best moment (2:15)")).toBeVisible();
   await page.getByRole("checkbox", { name: "Your picture and the text about you" }).uncheck();
   await page.getByRole("checkbox", { name: "Your profile links" }).uncheck();
+  await page
+    .getByRole("checkbox", { name: "The button to the best moment of the track" })
+    .uncheck();
   await expect(preview.getByText("Two sisters from the harbour.")).toHaveCount(0);
   await expect(preview.getByText("Instagram")).toHaveCount(0);
+  await expect(preview.getByText("Jump to the best moment (2:15)")).toHaveCount(0);
   await save(page);
   await page.reload();
   await expect(page.getByRole("checkbox", { name: "Your profile links" })).not.toBeChecked();
@@ -727,6 +731,7 @@ test("the artist looks at the page of one person, picks another one, and leaves 
   ).toBeVisible();
   await expect(recipient.page.getByText("Two sisters from the harbour.")).toHaveCount(0);
   await expect(recipient.page.getByRole("link", { name: "Instagram" })).toHaveCount(0);
+  await expect(recipient.page.getByText("Jump to the best moment (2:15)")).toHaveCount(0);
   await expect(recipient.page.locator(`footer a[href="/l/${dj.token}/opt-out"]`)).toBeVisible();
 
   // Back to the role: a DJ has no page version here, so the normal page, with everything.
@@ -737,5 +742,12 @@ test("the artist looks at the page of one person, picks another one, and leaves 
   await recipient.page.reload();
   await expect(recipient.page.getByText("Two sisters from the harbour.")).toBeVisible();
   await expect(recipient.page.getByRole("link", { name: "Instagram" })).toBeVisible();
+  await expect(recipient.page.getByText("Jump to the best moment (2:15)")).toBeVisible();
+
+  // A track that is out has one page for everybody, so there is nothing to pick.
+  await query(`update track set released_at = now() where workspace_id = $1`, [workspaceId]);
+  await page.reload();
+  await expect(row.getByRole("link", { name: person?.name }).first()).toBeVisible();
+  await expect(change).toHaveCount(0);
   await recipient.close();
 });

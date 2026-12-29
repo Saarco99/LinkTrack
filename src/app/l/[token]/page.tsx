@@ -103,7 +103,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const artist: ListenArtist = {
     name: artistName,
     profileName,
-    pictureId: artistPictureId,
+    pictureId: shown.hides.includes("about") ? null : artistPictureId,
     logo: shownLogoOf(look),
   };
 

@@ -2444,13 +2444,13 @@
       "save": "Save this page",
       "saving": "Saving…",
       "saved": "Saved. Links you already sent show it too.",
-      "savedForNobody": "Saved. Nobody gets this page until you choose a role, or pick it for someone when you review a campaign.",
+      "savedForNobody": "Saved. No role gets this page yet. Choose a role, or pick it for someone when you review a campaign.",
       "discard": "Don’t add it",
-      "deleted": "The page version is deleted. These people get your normal page again.",
+      "deleted": "The page version is deleted. People who had it now get the page for their role, or your normal page.",
       "delete": {
         "button": "Delete this page version",
-        "hint": "Hold the button to delete it.{seen, select, true { These people then get your normal page again.} other {}}",
-        "confirm": "Delete this page version?{seen, select, true { These people then get your normal page again.} other {}}"
+        "hint": "Hold the button to delete it. People who have it then get the page for their role, or your normal page.",
+        "confirm": "Delete this page version? People who have it then get the page for their role, or your normal page."
       },
       "onlyPreview": "What you change here is only a preview.",
       "errors": {
@@ -2467,7 +2467,6 @@
         "changed_elsewhere": "This page version was changed somewhere else, so yours is not saved yet. Press Save this page to replace it with yours, or use the saved one.",
         "notDeleted": "It was not deleted. Please try again."
       },
-      "deletedForNobody": "The page version is deleted.",
       "useSaved": "Use the saved one"
     }
   },

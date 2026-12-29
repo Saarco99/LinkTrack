@@ -177,6 +177,8 @@ export interface CampaignRecipientView {
   recipientId: string;
   contactId: string | null;
   name: string;
+  /** The contact's nickname, which decides how their page greets them. */
+  alias: string | null;
   channel: RecipientChannel;
   toAddress: string | null;
   messageId: string;
@@ -1134,6 +1136,7 @@ export async function listCampaignRecipients(
       approvedAt: message.approvedAt,
       timeZone: contact.timezone,
       role: contact.role,
+      alias: contact.alias,
       pageVersionId: campaignRecipient.pageVersionId,
       normalPage: campaignRecipient.normalPage,
       followUpAt: campaignRecipient.followUpAt,
