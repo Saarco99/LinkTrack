@@ -236,9 +236,17 @@ export function waysFor(person: PickablePerson, pick: PersonPick | undefined): R
   return person.defaultChannel === null ? [] : [person.defaultChannel];
 }
 
-/** The channels "Change" lists: every one this person has an address for. */
+/** The channels a row offers: every one this person has an address for. */
 export function channelChoices(person: PickablePerson): RecipientChannel[] {
   return RECIPIENT_CHANNELS.filter((channel) => person.channels[channel] !== "no_address");
+}
+
+/** Whether there is more than one way to tick for this person now. */
+export function hasSeveralWays(person: PickablePerson): boolean {
+  return (
+    canBePicked(person) &&
+    RECIPIENT_CHANNELS.filter((channel) => person.channels[channel] === "available").length > 1
+  );
 }
 
 export type PersonNote =

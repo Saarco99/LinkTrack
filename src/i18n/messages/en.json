@@ -474,14 +474,14 @@
           "Pick the track. Its name becomes the name of the campaign.",
           "Press Change to choose the link settings, like downloads and plays.",
           "Press Next: pick people and tick who gets it.",
-          "Press Change next to a person to send another way, like SoundCloud or WhatsApp."
+          "Tick another way next to a person, like SoundCloud or WhatsApp. You can tick more than one."
         ],
         "alt": "The New campaign page, with the track, the name and the link settings.",
         "intro": "A campaign sends one track, or one release, to the people you pick.",
         "steps": [
           "Open Campaigns and press New campaign. Pick the track or release. The campaign gets its name; you can type another one, and only you see it. No email connected? You can still make a campaign and send it by hand.",
           "One line sums up how the listening links work. Press Change to set how many days they work, whether downloads are allowed (they are off until you turn them on), whether people must leave feedback before they can download, how many plays each person gets, and which email account sends. Your next campaign starts with the same settings.",
-          "Press Next: pick people. Press one of your lists to pick everyone on it, or search and tap the people you want. Your picks stay when you search for someone else. LinkTrack uses each person's usual way to get the track; press Change to choose another: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
+          "Press Next: pick people. Press one of your lists to pick everyone on it, or search and tap the people you want. Your picks stay when you search for someone else. LinkTrack uses each person's usual way to get the track. Someone you can reach in several ways has a box for each, and you can tick more than one: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
           "Send to the same people often? After you approve a campaign, press Save as preset, or make one under Campaigns, then Presets. When you start a campaign, one press on the preset fills in the settings, writes the messages and adds the people. A preset can also draft a campaign for every new track. Nothing is sent until you approve it."
         ]
@@ -3422,11 +3422,9 @@
         "failed": "“{list}” could not be loaded. Check your connection and press it again."
       },
       "byHand": "{channel}, by hand",
-      "change": "Change",
-      "changeFor": "Change how {name} gets it",
       "ways": {
         "title": "How {name} gets it",
-        "hint": "You can tick more than one. Each way gets its own private link, so you see where they listened.",
+        "hint": "You can tick more than one way for the same person. Each way gets its own private link.",
         "channelFor": "{channel}<who> for {name}</who>",
         "auto": "LinkTrack sends it for you",
         "byHand": "You send it by hand",

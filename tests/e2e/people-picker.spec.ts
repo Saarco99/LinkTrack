@@ -152,18 +152,23 @@ for (const [size, use] of [
       const dora = person(page, "Dora");
       await expect(dora).toBeDisabled();
       await expect(dora).toHaveAccessibleDescription("Do not contact");
-      await expect(page.getByRole("button", { name: /^Change how Dora/ })).toHaveCount(0);
+      await expect(page.getByRole("group", { name: "How Dora Example gets it" })).toHaveCount(0);
 
       // How each person gets it stands on the row, also before they are picked.
       await expect(person(page, "Ana")).toHaveAccessibleDescription("Email");
       await expect(person(page, "Cleo")).toHaveAccessibleDescription("WhatsApp, by hand");
-      await page.getByRole("button", { name: "Change how Ana Example gets it" }).click();
-      await page.getByLabel("SoundCloud for Ana Example").check();
+      // Ben has one way only, so there is nothing to choose.
+      await expect(page.getByRole("group", { name: "How Ben Example gets it" })).toHaveCount(0);
+      const ways = page.getByRole("group", { name: "How Ana Example gets it" });
+      // The boxes name the channel only; a screen reader still hears who sends.
+      await expect(ways).not.toContainText("SoundCloud, by hand");
+      await expect(ways.getByLabel("SoundCloud for Ana Example")).toHaveAccessibleDescription(
+        /^You send it by hand/,
+      );
+      await ways.getByLabel("SoundCloud for Ana Example").check();
       await expect(person(page, "Ana")).toBeChecked();
       await expect(person(page, "Ana")).toHaveAccessibleDescription("SoundCloud, by hand");
       await shot(page, `03-change-${size}`);
-      await page.getByRole("button", { name: "Change how Ana Example gets it" }).click();
-      await expect(page.getByLabel("SoundCloud for Ana Example")).toHaveCount(0);
 
       await page.getByRole("button", { name: "Add 1 and pick more" }).click();
       await expect(page.getByRole("status").filter({ hasText: "1 message added." })).toBeFocused();
@@ -180,6 +185,33 @@ for (const [size, use] of [
         page.getByText("2 people picked from “djs”. 1 is in this campaign already."),
       ).toBeVisible();
       await expect(person(page, "Ana")).not.toBeChecked();
+    });
+
+    test("two ways for one person take two presses, and none takes them off", async ({ page }) => {
+      const { workspaceId } = await openStep(page);
+      const email = page.getByLabel("Email for Ana Example");
+      const soundcloud = page.getByLabel("SoundCloud for Ana Example");
+      await person(page, "Ana").check();
+      await expect(email).toBeChecked();
+      await soundcloud.check();
+      await expect(person(page, "Ana")).toHaveAccessibleDescription("Email · SoundCloud, by hand");
+      await expect(picked(page, 1)).toBeVisible();
+      await email.uncheck();
+      await soundcloud.uncheck();
+      await expect(person(page, "Ana")).not.toBeChecked();
+
+      // The keyboard does the same.
+      await email.focus();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      await expect(person(page, "Ana")).toBeChecked();
+      await page.getByRole("button", { name: "Next: write the message" }).click();
+      await expect(page).toHaveURL(/\/message$/);
+      expect(await recipients(workspaceId)).toEqual([
+        "Ana Example email",
+        "Ana Example soundcloud",
+      ]);
     });
 
     test("picks survive a search, a filter and a change of page", async ({ page }) => {
@@ -251,7 +283,6 @@ test.describe("room on a phone", () => {
     await openStep(page);
     await page.getByRole("button", { name: "djs 4 people" }).click();
     await page.getByRole("button", { name: "Filter", exact: true }).click();
-    await page.getByRole("button", { name: "Change how Ana Example gets it" }).click();
     await picked(page, 3).click();
     const small = await page
       .locator("section[aria-labelledby=add-heading], [data-step-bar]")
@@ -265,7 +296,6 @@ test.describe("room on a phone", () => {
       );
     expect(small).toEqual([]);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Change how Ana Example gets it" }).click();
 
     await person(page, "Ana").evaluate((box) => {
       const list = box.closest("ul");
@@ -340,6 +370,27 @@ test("leaving asks, and Back keeps the picks", async ({ page }) => {
   await page.getByRole("link", { name: "← All campaigns" }).click();
   await leave.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page).toHaveURL(/\/campaigns$/);
+});
+
+test("a person with every channel keeps the name in one piece on any screen", async ({ page }) => {
+  const { workspaceId } = await openStep(page);
+  await query(
+    `update contact set instagram_handle = 'ana.example', whatsapp_number = '+447700900124',
+       trackstack_inbox_url = 'https://trackstack.app/ana-example'
+     where workspace_id = $1 and name = 'Ana Example'`,
+    [workspaceId],
+  );
+  const name = page.getByText("Ana Example", { exact: true });
+  for (const width of [320, 390, 640, 768, 820, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    const ways = page.getByRole("group", { name: "How Ana Example gets it" });
+    await expect(ways.getByRole("checkbox")).toHaveCount(5);
+    const box = await name.boundingBox();
+    expect(box?.height, `${width}: the name is on one line`).toBeLessThan(30);
+    expect(await sideways(page), `${width}: nothing sticks out`).toBe(false);
+    if (width === 768) await shot(page, "09-every-channel-tablet");
+  }
 });
 
 test("two people with one name show their address", async ({ page }) => {

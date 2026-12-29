@@ -5,6 +5,7 @@ import {
   channelChoices,
   dropList,
   dropPeople,
+  hasSeveralWays,
   listIsPicked,
   listResult,
   matchesFilters,
@@ -95,6 +96,18 @@ describe("picking one person", () => {
     expect(waysFor(theo, undefined)).toEqual(["whatsapp"]);
     expect(waysFor(lena, undefined)).toEqual([]);
     expect(channelChoices(kai)).toEqual(["email", "instagram"]);
+  });
+
+  it("knows who can be reached in several ways now", () => {
+    expect(hasSeveralWays(mara)).toBe(true);
+    // One way only, one of two used already, and somebody nobody may write to.
+    expect([theo, kai, quinn].map(hasSeveralWays)).toEqual([false, false, false]);
+    const blocked = person(
+      "Quinn",
+      { email: "available", soundcloud: "available" },
+      { block: "opted_out" },
+    );
+    expect(hasSeveralWays(blocked)).toBe(false);
   });
 });
 
