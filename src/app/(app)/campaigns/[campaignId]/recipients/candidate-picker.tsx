@@ -20,6 +20,7 @@ import {
   canBePickedWithOthers,
   dropList,
   dropPeople,
+  hasSeveralWays,
   isFiltered,
   listIsPicked,
   listResult,
@@ -105,8 +106,6 @@ export function CandidatePicker({
   });
   const [picks, setPicks] = useState<Picks>(NOBODY);
   const [page, setPage] = useState(1);
-  /** The person whose other channels are open. */
-  const [changing, setChanging] = useState<string | null>(null);
   const [showPicked, setShowPicked] = useState(false);
   const [loadingList, setLoadingList] = useState<string | null>(null);
   /** Pressed while a list was loading: it goes on by itself once the list is picked. */
@@ -136,7 +135,6 @@ export function CandidatePicker({
     setListSaid("");
     setBarSaid("");
     setShowPicked(false);
-    setChanging(null);
   };
 
   // The page came again from the server: what was added is no longer a pick,
@@ -163,7 +161,6 @@ export function CandidatePicker({
   const changeFilters = (next: PeopleFilters) => {
     setFilters(next);
     setPage(1);
-    setChanging(null);
   };
 
   const send = (chosen: Picks, kept: PeopleFilters, to: Target) => {
@@ -388,21 +385,24 @@ export function CandidatePicker({
                 </p>
               )
             ) : (
-              <ul className="divide-y divide-border pixel-box border">
-                {onPage.map((person) => (
-                  <PersonRow
-                    key={person.contactId}
-                    person={person}
-                    pick={picks.get(person.contactId)}
-                    warm={warmIds.includes(person.contactId)}
-                    showAddress={sameName.has(person.contactId)}
-                    open={changing === person.contactId}
-                    onPick={(on) => setPicks(pickPerson(picks, person, on))}
-                    onChannel={(channel, on) => setPicks(pickChannel(picks, person, channel, on))}
-                    onOpen={(open) => setChanging(open ? person.contactId : null)}
-                  />
-                ))}
-              </ul>
+              <>
+                {onPage.some(hasSeveralWays) ? (
+                  <p className="text-sm text-muted-foreground">{t("ways.hint")}</p>
+                ) : null}
+                <ul className="divide-y divide-border pixel-box border">
+                  {onPage.map((person) => (
+                    <PersonRow
+                      key={person.contactId}
+                      person={person}
+                      pick={picks.get(person.contactId)}
+                      warm={warmIds.includes(person.contactId)}
+                      showAddress={sameName.has(person.contactId)}
+                      onPick={(on) => setPicks(pickPerson(picks, person, on))}
+                      onChannel={(channel, on) => setPicks(pickChannel(picks, person, channel, on))}
+                    />
+                  ))}
+                </ul>
+              </>
             )}
             {/* Keyed, so a new search is not read out as a new page as well. */}
             <ListPager key={JSON.stringify(filters)} window={pages} onPage={setPage} />

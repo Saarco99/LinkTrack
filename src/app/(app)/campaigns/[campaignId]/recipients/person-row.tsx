@@ -2,7 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useId } from "react";
-import { Button } from "@/components/ui/button";
+import { cn } from "cn";
 import { useHydrated } from "@/components/use-hydrated";
 import { WarmBadge } from "@/components/warm-badge";
 import {
@@ -38,16 +38,17 @@ function addressOf(person: RecipientCandidate, channel: RecipientChannel): strin
   return address?.replace(/^https?:\/\/(www\.)?/, "") ?? "";
 }
 
-/** One person: the row picks them, "Change" opens the other ways to reach them. */
+/**
+ * One person: the row picks them on their usual channel. Somebody with more
+ * than one way to be reached has a tick box for each, always in sight.
+ */
 export function PersonRow({
   person,
   pick,
   warm,
   showAddress,
-  open,
   onPick,
   onChannel,
-  onOpen,
 }: {
   person: RecipientCandidate;
   pick: PersonPick | undefined;
@@ -55,10 +56,8 @@ export function PersonRow({
   warm: boolean;
   /** Someone else on the page has the same name. */
   showAddress: boolean;
-  open: boolean;
   onPick: (on: boolean) => void;
   onChannel: (channel: RecipientChannel, on: boolean) => void;
-  onOpen: (open: boolean) => void;
 }) {
   const t = useTranslations("campaigns.recipients");
   const id = useId();
@@ -68,9 +67,10 @@ export function PersonRow({
   const ready = useHydrated();
   const choices = channelChoices(person);
   const [firstWay] = choices;
+  const severalWays = !blocked && choices.length > 1;
   return (
     <li className="border-s-2 border-s-transparent has-[[data-person]:checked]:border-s-primary">
-      <div className="flex items-center gap-2 pe-2">
+      <div className="flex flex-col sm:flex-row sm:items-center">
         <label
           className={
             blocked
@@ -99,7 +99,10 @@ export function PersonRow({
             <span id={`${id}-about`} className="flex flex-col text-sm">
               {blocked ? null : (
                 <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-                  {waysText(waysFor(person, pick))}
+                  {/* The tick boxes show it; the box of the person still says it. */}
+                  <span className={severalWays ? "sr-only" : undefined}>
+                    {waysText(waysFor(person, pick))}
+                  </span>
                   {warm ? <WarmBadge /> : null}
                 </span>
               )}
@@ -112,39 +115,26 @@ export function PersonRow({
             </span>
           </span>
         </label>
-        {!blocked && choices.length > 1 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={open}
-            aria-controls={`${id}-ways`}
-            aria-label={t("changeFor", { name: person.name })}
-            onClick={() => onOpen(!open)}
+        {severalWays ? (
+          <div
+            role="group"
+            aria-label={t("ways.title", { name: person.name })}
+            // Never wider than three fifths beside the name, so the name keeps its room.
+            className="flex flex-wrap gap-2 ps-11 pe-3 pb-2.5 sm:max-w-3/5 sm:justify-end sm:py-1.5 sm:ps-0"
           >
-            {t("change")}
-          </Button>
+            {choices.map((channel) => (
+              <ChannelBox
+                key={channel}
+                person={person}
+                channel={channel}
+                picked={pick?.channels.has(channel) ?? false}
+                ready={ready}
+                onToggle={(on) => onChannel(channel, on)}
+              />
+            ))}
+          </div>
         ) : null}
       </div>
-      {open && !blocked ? (
-        <div
-          id={`${id}-ways`}
-          role="group"
-          aria-label={t("ways.title", { name: person.name })}
-          className="flex flex-col border-t border-border bg-card px-3 py-2"
-        >
-          <p className="text-sm text-muted-foreground">{t("ways.hint")}</p>
-          {choices.map((channel) => (
-            <ChannelBox
-              key={channel}
-              person={person}
-              channel={channel}
-              picked={pick?.channels.has(channel) ?? false}
-              onToggle={(on) => onChannel(channel, on)}
-            />
-          ))}
-        </div>
-      ) : null}
     </li>
   );
 }
@@ -185,11 +175,14 @@ function ChannelBox({
   person,
   channel,
   picked,
+  ready,
   onToggle,
 }: {
   person: RecipientCandidate;
   channel: RecipientChannel;
   picked: boolean;
+  /** A tick made before the page is ready would show and pick nobody. */
+  ready: boolean;
   onToggle: (on: boolean) => void;
 }) {
   const t = useTranslations("campaigns.recipients");
@@ -201,39 +194,37 @@ function ChannelBox({
   const way = tChannels(channel);
   return (
     <label
-      className={
-        available
-          ? "flex min-h-11 cursor-pointer items-center gap-3 py-1 text-sm"
-          : "flex min-h-11 items-center gap-3 py-1 text-sm text-muted-foreground"
-      }
+      title={addressOf(person, channel)}
+      className={cn(
+        "flex min-h-9 items-center gap-2 pixel-box border px-2.5 py-1 text-sm pointer-coarse:min-h-11",
+        available ? "cursor-pointer has-checked:border-primary" : "text-muted-foreground",
+      )}
     >
       <input
         type="checkbox"
-        className="size-5 shrink-0 accent-primary"
-        disabled={!available}
+        className="size-4 shrink-0 accent-primary pointer-coarse:size-5"
+        disabled={!available || !ready}
         checked={added || (available && picked)}
         onChange={(event) => onToggle(event.target.checked)}
         aria-labelledby={`${id}-name`}
         aria-describedby={`${id}-about`}
       />
-      <span className="flex min-w-0 flex-col">
-        <span id={`${id}-name`}>
-          {t.rich("ways.channelFor", {
-            channel:
-              status === "address_bounced"
-                ? t("channelBounced", { channel: way })
-                : status === "no_account"
-                  ? t("channelNoAccount", { channel: way })
-                  : way,
-            name: person.name,
-            who: (words) => <span className="sr-only">{words}</span>,
-          })}
-        </span>
-        <span id={`${id}-about`} className="break-all text-muted-foreground">
-          {t(added ? "ways.added" : channel === "email" ? "ways.auto" : "ways.byHand")}
-          {" · "}
-          {addressOf(person, channel)}
-        </span>
+      <span id={`${id}-name`} className="min-w-0">
+        {t.rich("ways.channelFor", {
+          channel:
+            status === "address_bounced"
+              ? t("channelBounced", { channel: way })
+              : status === "no_account"
+                ? t("channelNoAccount", { channel: way })
+                : way,
+          name: person.name,
+          who: (words) => <span className="sr-only">{words}</span>,
+        })}
+      </span>
+      <span id={`${id}-about`} className="sr-only">
+        {t(added ? "ways.added" : channel === "email" ? "ways.auto" : "ways.byHand")}
+        {" · "}
+        {addressOf(person, channel)}
       </span>
     </label>
   );

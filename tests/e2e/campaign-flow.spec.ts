@@ -241,6 +241,8 @@ test("Back brings the typed message back", async ({ page }) => {
   const subject = page.getByRole("textbox", { name: "Subject" });
 
   await page.goto(`/campaigns/${campaignId}/recipients`);
+  // Read-only until the page is ready; a press on a step before that can be lost.
+  await expect(page.getByLabel("Search by name, email or number")).toBeEditable();
   await page
     .getByRole("navigation", { name: "Campaign steps" })
     .getByRole("link", { name: "Message" })

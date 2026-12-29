@@ -212,7 +212,6 @@ test("an artist sends one contact the track by email and by hand on SoundCloud",
   await page.getByLabel(mara, { exact: true }).check();
   await expect(page.getByLabel(mara, { exact: true })).toHaveAccessibleDescription("Email");
   // The other ways say who sends: LinkTrack, or the artist.
-  await page.getByRole("button", { name: `Change how ${mara} gets it` }).click();
   const ways = page.getByRole("group", { name: `How ${mara} gets it` });
   await expect(ways.getByLabel(`Email for ${mara}`)).toBeChecked();
   await expect(ways.getByLabel(`Email for ${mara}`)).toHaveAccessibleDescription(
@@ -368,7 +367,7 @@ test("an artist sends a track by hand on Instagram, through the profile on a com
   await expect(page.getByLabel(kai, { exact: true })).toHaveAccessibleDescription(
     "Instagram, by hand",
   );
-  await expect(page.getByRole("button", { name: `Change how ${kai} gets it` })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: `How ${kai} gets it` })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -591,7 +590,6 @@ test("an artist without a connected email makes a campaign and sends it by hand"
   await expect(page.getByLabel(lena, { exact: true })).toBeDisabled();
   await expect(page.getByText("Connect your email to send to them")).toBeVisible();
   await page.getByLabel(kai, { exact: true }).check();
-  await page.getByRole("button", { name: `Change how ${kai} gets it` }).click();
   await expect(page.getByLabel(`Instagram for ${kai}`)).toBeChecked();
   await expect(page.getByLabel(`Email (not connected yet) for ${kai}`)).toBeDisabled();
   await page.setViewportSize({ width: 360, height: 800 });
@@ -674,7 +672,6 @@ test("an artist sends to several people with one press between two chats", async
     for (const name of names) await page.getByLabel(name, { exact: true }).check();
     const mara = `Mara Sample ${suffix}`;
     await page.getByLabel(mara, { exact: true }).check();
-    await page.getByRole("button", { name: `Change how ${mara} gets it` }).click();
     await page.getByLabel(`SoundCloud for ${mara}`).check();
     await page.getByLabel(`Email for ${mara}`).uncheck();
     await page.getByRole("button", { name: "Add 6 and pick more" }).click();
@@ -1024,7 +1021,10 @@ test("the list leaves out who may not be messaged, and asks about a link that wa
     // Two can be sent, on Home, on Sent and on the list.
     for (const path of ["/dashboard", "/sent"]) {
       await page.goto(path);
-      await expect(page.getByText("2 WhatsApp messages: you send them yourself.")).toBeVisible();
+      // In the page itself: while it loads, its parts also stand hidden outside it.
+      await expect(
+        page.getByRole("main").getByText("2 WhatsApp messages: you send them yourself."),
+      ).toBeVisible();
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/sent/queue");
