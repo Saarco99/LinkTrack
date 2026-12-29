@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { jumpsPastEnd } from "@/lib/best-moment";
 import { nextQueueIndex, previousQueueIndex } from "@/server/domain/audio-queue";
-import { PlayerContext, type AppPlayer, type PlayerQueueTrack } from "./player-context";
+import {
+  PlayerContext,
+  usePlayerPosition,
+  type AppPlayer,
+  type PlayerQueueTrack,
+} from "./player-context";
+import { createPlayerPosition } from "./player-position";
 import { MiniPlayer } from "./mini-player";
 import { useLockScreen } from "./use-lock-screen";
 
@@ -12,7 +18,6 @@ interface PlaybackState {
   queue: readonly PlayerQueueTrack[];
   queueIndex: number;
   isPlaying: boolean;
-  positionMs: number;
   durationMs: number;
   volume: number;
   muted: boolean;
@@ -24,7 +29,6 @@ const INITIAL_STATE: PlaybackState = {
   queue: [],
   queueIndex: -1,
   isPlaying: false,
-  positionMs: 0,
   durationMs: 0,
   volume: 0.8,
   muted: false,
@@ -49,6 +53,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [state, setState] = useState(initialPlaybackState);
   const stateRef = useRef(state);
+  const [position] = useState(createPlayerPosition);
   const [artistName, setArtistName] = useState<string | null>(null);
 
   const update = useCallback((patch: Partial<PlaybackState>) => {
@@ -89,11 +94,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       const duration = track.durationMs ?? (sameTrack ? stateRef.current.durationMs : 0);
       const target = Math.max(0, duration > 0 ? Math.min(positionMs, duration) : positionMs);
+      position.set(target);
       update({
         track,
         queue: items,
         queueIndex: itemIndex,
-        positionMs: target,
         durationMs: duration,
         isPlaying: sameTrack && !audio.paused,
         failed: false,
@@ -102,7 +107,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const applySeek = () => {
         // Asked for before the length was known: past the end, it plays on instead.
         if (duration <= 0 && jumpsPastEnd(target, audio.duration)) {
-          update({ positionMs: audio.currentTime * 1000 });
+          position.set(audio.currentTime * 1000);
         } else if (target > 0) audio.currentTime = target / 1000;
         if (playAfterSeek) playCurrent();
       };
@@ -112,7 +117,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         applySeek();
       }
     },
-    [playCurrent, update],
+    [playCurrent, position, update],
   );
 
   const playTrack = useCallback(
@@ -147,8 +152,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const audio = audioRef.current;
       const current = stateRef.current;
       if (!audio || !current.track) return;
-      const position = audio.currentTime * 1000 + deltaMs;
-      selectTrack(current.track, current.queue, current.queueIndex, position, !audio.paused);
+      const target = audio.currentTime * 1000 + deltaMs;
+      selectTrack(current.track, current.queue, current.queueIndex, target, !audio.paused);
     },
     [selectTrack],
   );
@@ -183,16 +188,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeAttribute("src");
       audio.load();
     }
+    position.set(0);
     update({
       track: null,
       queue: [],
       queueIndex: -1,
       isPlaying: false,
-      positionMs: 0,
       durationMs: 0,
       failed: false,
     });
-  }, [update]);
+  }, [position, update]);
 
   useEffect(() => {
     window.localStorage.setItem(VOLUME_KEY, String(state.volume));
@@ -211,12 +216,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     let frame = 0;
     const tick = () => {
       const audio = audioRef.current;
-      if (audio && !audio.paused) update({ positionMs: audio.currentTime * 1000 });
+      if (audio && !audio.paused) position.advance(audio.currentTime * 1000);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [state.isPlaying, update]);
+  }, [position, state.isPlaying]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -245,7 +250,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       artworkUrl: track?.artworkUrl ?? null,
     },
     isPlaying: state.isPlaying,
-    positionMs: state.positionMs,
+    positionMs: usePlayerPosition(position),
     durationMs: state.durationMs,
     controls: {
       play: playCurrent,
@@ -273,6 +278,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppPlayer>(
     () => ({
       ...state,
+      position,
       playTrack,
       seekTrack,
       togglePlayback,
@@ -288,6 +294,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       close,
       moveInQueue,
       playTrack,
+      position,
       seekTrack,
       setVolume,
       skipBy,
@@ -305,18 +312,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         aria-hidden
         preload="none"
         onPlay={() => update({ isPlaying: true, failed: false })}
-        onPause={(event) =>
-          update({
-            isPlaying: false,
-            positionMs: event.currentTarget.currentTime * 1000,
-          })
-        }
+        onPause={(event) => {
+          position.set(event.currentTarget.currentTime * 1000);
+          update({ isPlaying: false });
+        }}
         onLoadedMetadata={(event) => {
           const length = event.currentTarget.duration;
           if (Number.isFinite(length)) update({ durationMs: length * 1000 });
         }}
-        onTimeUpdate={(event) => update({ positionMs: event.currentTarget.currentTime * 1000 })}
-        onEnded={() => update({ isPlaying: false, positionMs: 0 })}
+        onTimeUpdate={(event) => position.advance(event.currentTarget.currentTime * 1000)}
+        onEnded={() => {
+          position.set(0);
+          update({ isPlaying: false });
+        }}
         onError={() => update({ isPlaying: false, failed: true })}
       />
       <MiniPlayer />

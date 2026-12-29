@@ -56,7 +56,7 @@ function draw(canvas: HTMLCanvasElement, { peaks, progress, hover }: DrawState) 
   context.globalAlpha = 1;
 
   // Cutting the gaps as whole rows draws the same dots as filling each one,
-  // in a fraction of the calls; this runs on every frame while playing.
+  // in a fraction of the calls; this runs many times a second while playing.
   for (let cell = 1; cell <= topCells; cell += 1) {
     context.clearRect(0, top - cell * CELL, width, BAR_GAP);
   }

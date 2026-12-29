@@ -9,7 +9,7 @@ import { PixelIcon } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import { nextQueueIndex, previousQueueIndex } from "@/server/domain/audio-queue";
-import { useOptionalAppPlayer } from "./player-context";
+import { useOptionalAppPlayer, usePlayerPosition, type AppPlayer } from "./player-context";
 import { WaveformCanvas } from "./waveform-canvas";
 
 const VOLUME_STEP = 0.05;
@@ -21,11 +21,16 @@ const SPACE_GAP_PX = 16;
 
 export function MiniPlayer() {
   const player = useOptionalAppPlayer();
+  return player ? <PlayerBar player={player} /> : null;
+}
+
+function PlayerBar({ player }: { player: AppPlayer }) {
+  const positionMs = usePlayerPosition(player.position);
   const t = useTranslations("player");
   const seekRef = useRef<HTMLDivElement>(null);
   const volumeRef = useRef<HTMLDivElement>(null);
   const asideRef = useRef<HTMLElement>(null);
-  const visible = Boolean(player?.track);
+  const visible = Boolean(player.track);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -41,15 +46,15 @@ export function MiniPlayer() {
     };
   }, [visible]);
 
-  if (!player?.track) return null;
+  if (!player.track) return null;
 
   const track = player.track;
   const durationMs = player.durationMs;
-  const progress = durationMs > 0 ? Math.min(1, player.positionMs / durationMs) : 0;
-  const current = formatPlayTime(player.positionMs);
+  const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
+  const current = formatPlayTime(positionMs);
   const total = durationMs > 0 ? formatPlayTime(durationMs) : "–:––";
-  const seek = (positionMs: number) =>
-    player.seekTrack(track, player.queue, player.queueIndex, positionMs, player.isPlaying);
+  const seek = (targetMs: number) =>
+    player.seekTrack(track, player.queue, player.queueIndex, targetMs, player.isPlaying);
 
   const fractionAt = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -66,10 +71,10 @@ export function MiniPlayer() {
     const forward = rtl ? "ArrowLeft" : "ArrowRight";
     const back = rtl ? "ArrowRight" : "ArrowLeft";
     const targets: Record<string, number> = {
-      [forward]: player.positionMs + SEEK_STEP_MS,
-      [back]: player.positionMs - SEEK_STEP_MS,
-      ArrowUp: player.positionMs + SEEK_STEP_MS,
-      ArrowDown: player.positionMs - SEEK_STEP_MS,
+      [forward]: positionMs + SEEK_STEP_MS,
+      [back]: positionMs - SEEK_STEP_MS,
+      ArrowUp: positionMs + SEEK_STEP_MS,
+      ArrowDown: positionMs - SEEK_STEP_MS,
       Home: 0,
       End: durationMs,
     };
@@ -141,7 +146,7 @@ export function MiniPlayer() {
             aria-label={t("position", { track: track.title })}
             aria-valuemin={0}
             aria-valuemax={Math.round(durationMs / 1000)}
-            aria-valuenow={Math.round(player.positionMs / 1000)}
+            aria-valuenow={Math.round(positionMs / 1000)}
             aria-valuetext={t("positionText", { current, total })}
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture(event.pointerId);

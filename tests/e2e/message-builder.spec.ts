@@ -374,8 +374,14 @@ test("a track with a SoundCloud link offers it under More", async ({ page }) => 
   const { body, preview } = await openMessage(page, [{ name: "Maya Stone" }], {
     soundcloudLink: true,
   });
-  await page.getByRole("button", { name: "More…" }).click();
-  await page.getByRole("button", { name: "Add SoundCloud link" }).click();
+  const more = page.getByRole("button", { name: "More…" });
+  const soundcloud = page.getByRole("button", { name: "Add SoundCloud link" });
+  // A press before the page's scripts run does nothing.
+  await expect(async () => {
+    if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+    await expect(soundcloud).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await soundcloud.click();
   await expect(body.locator("[data-field=soundcloud_link]")).toHaveText("SoundCloud link");
   await expect(preview).toContainText(/\/l\/•+\/soundcloud/);
 });

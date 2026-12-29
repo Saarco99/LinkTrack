@@ -19,6 +19,7 @@ import { formatPlayTime } from "@/server/domain/audio";
 import { SharedWaveformPlayer } from "./shared-waveform-player";
 import { PlayButton } from "./play-button";
 import { useOptionalAppPlayer, type PlayerQueueTrack } from "./player-context";
+import { playedTo } from "./player-position";
 import { useLockScreen } from "./use-lock-screen";
 import { WaveformCanvas } from "./waveform-canvas";
 
@@ -138,7 +139,9 @@ function StandaloneWaveformPlayer({
     let frame = 0;
     const tick = () => {
       const audio = audioRef.current;
-      if (audio && !draggingRef.current) setPositionMs(audio.currentTime * 1000);
+      if (audio && !draggingRef.current) {
+        setPositionMs((shown) => playedTo(shown, audio.currentTime * 1000));
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -343,7 +346,9 @@ function StandaloneWaveformPlayer({
           const element = event.currentTarget;
           const length = Number.isFinite(element.duration) ? element.duration * 1000 : durationMs;
           // A locked phone draws no frames, and its buttons still need the place.
-          if (!draggingRef.current) setPositionMs(element.currentTime * 1000);
+          if (!draggingRef.current) {
+            setPositionMs((shown) => playedTo(shown, element.currentTime * 1000));
+          }
           onProgress?.(element.currentTime * 1000, length);
         }}
         onSeeked={(event) => onSeek?.(event.currentTarget.currentTime * 1000)}
