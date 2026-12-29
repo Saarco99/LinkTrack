@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
 
+### Fixed
+
+- **One and the same day on every page.** Some dates still followed the server's clock: on Sent, one card could say that somebody got your message on December 29 and opened it on December 30, for something that happened minutes later. Sent, Contacts, Campaigns, the track page, your problem reports and SoundCloud now all show the day it was on your own clock. The last day of a person's catalog page ends at midnight there too, not hours before or after.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added

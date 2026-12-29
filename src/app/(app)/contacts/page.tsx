@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WarmBadge } from "@/components/warm-badge";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import { cn } from "@/lib/utils";
 import { requireMember } from "@/server/auth/session";
 import { contactRoles } from "@/server/domain/contacts/contact-options";
@@ -509,7 +510,7 @@ async function ContactTable({
   /** Ticks for "Add to list"; archived contacts are on no list. */
   selectable: boolean;
 }) {
-  const [t, format] = await Promise.all([getTranslations("contacts"), getFormatter()]);
+  const [t, format] = await Promise.all([getTranslations("contacts"), getArtistFormatter()]);
   const lastContacted = (contact: ContactSummary) =>
     contact.lastContactedAt
       ? format.dateTime(contact.lastContactedAt, { dateStyle: "medium" })

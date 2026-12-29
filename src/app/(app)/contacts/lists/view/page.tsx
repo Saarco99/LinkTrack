@@ -2,13 +2,14 @@ import { PageTitle } from "@/components/page-title";
 import Form from "next/form";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { FormField, SelectField } from "@/components/form-field";
 import { ListPager } from "@/components/list-pager";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import { requireMember } from "@/server/auth/session";
 import { normalizeListName } from "@/server/domain/contacts/lists";
 import { getContactList } from "@/server/repositories/contact-lists";
@@ -172,7 +173,7 @@ async function ContactListView({
 
 /** One person on the list: a tick, their picture and name, how to reach them, when last contacted. */
 async function Member({ contact }: { contact: ContactSummary }) {
-  const [t, format] = await Promise.all([getTranslations("contacts.lists"), getFormatter()]);
+  const [t, format] = await Promise.all([getTranslations("contacts.lists"), getArtistFormatter()]);
   return (
     <li className="flex items-start gap-3 px-4 py-3">
       <input
