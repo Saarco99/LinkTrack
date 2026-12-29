@@ -366,6 +366,8 @@ test("a listener finds their tracks again, and clears the history", async () => 
   // A track that is gone, or never was: the same words.
   await listener.goto("/pool?track=7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11");
   await expect(listener.getByText("This track has left the pool.")).toBeVisible();
+  await listener.getByRole("link", { name: "All tracks" }).click();
+  await expect(listener.getByRole("navigation", { name: "Genre" })).toBeVisible();
 
   await listener.getByRole("link", { name: "My tracks" }).click();
   const clear = played.getByRole("button", { name: "Clear my history" });
