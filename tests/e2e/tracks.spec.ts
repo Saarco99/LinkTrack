@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { seedHeatMap, seedWaveform } from "./support/heat-map";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { pickMoment } from "./support/wheel";
 
 test.skip(
   !canReachDatabase,
@@ -20,8 +21,9 @@ test("an artist adds a track and a private Dropbox link", async ({ page }) => {
 
   // Error states: the server refuses a missing title, then a highlight past the
   // end, and the form keeps what was typed.
+  // The wheel stops at the length, so the length comes after the highlight here.
+  await pickMoment(page, "7:00");
   await page.getByLabel("Length").fill("6:30");
-  await page.getByLabel("Highlight").fill("7:00");
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page.getByText("This field is required.")).toBeVisible();
   await expect(page.getByLabel("Length")).toHaveValue("6:30");
@@ -33,7 +35,7 @@ test("an artist adds a track and a private Dropbox link", async ({ page }) => {
   await expect(page.getByText("The highlight must be before the end of the track.")).toBeVisible();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Night Drive");
 
-  await page.getByLabel("Highlight").fill("2:15");
+  await pickMoment(page, "2:15");
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Night Drive");

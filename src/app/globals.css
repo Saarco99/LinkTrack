@@ -169,6 +169,17 @@
       8px -28px var(--primary);
   }
 }
+@keyframes wheel-turn {
+  from {
+    transform: perspective(500px) rotateX(-70deg) scale(0.8);
+  }
+  50% {
+    transform: none;
+  }
+  to {
+    transform: perspective(500px) rotateX(70deg) scale(0.8);
+  }
+}
 /* A page's parts fade in. No transform: it would break the fixed bars inside them. */
 @utility page-enter {
   & > * {
@@ -240,6 +251,16 @@
 @utility animate-eq {
   animation: eq-bounce 0.9s var(--motion-ease, steps(4, end)) infinite;
   transform-origin: bottom;
+}
+/* A wheel's rows turn away above and below the middle, where the browser can tie that to the scroll. */
+@utility wheel-row {
+  display: inline-block;
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: wheel-turn linear both;
+      animation-timeline: view(block);
+    }
+  }
 }
 /* The round lasts as long as STRING_PULL_MS in lib/string-pull.ts. */
 @utility animate-eq-relay {

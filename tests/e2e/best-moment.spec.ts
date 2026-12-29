@@ -4,6 +4,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { pulseWav } from "./support/audio";
 import { readListenLink, seedListenLink, seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { pickMoment } from "./support/wheel";
 
 /*
  * The best-moment button while the page does not know how long the file is: a
@@ -86,7 +87,7 @@ test("an upload without a saved length never jumps to its end", async ({ page, b
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await page.goto("/tracks/new");
   await page.getByLabel("Title", { exact: true }).fill("Short Edit");
-  await page.getByLabel("Highlight").fill("2:10");
+  await pickMoment(page, "2:10");
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
   const trackId = page.url().split("/").at(-1) ?? "";

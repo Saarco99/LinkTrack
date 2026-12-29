@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Pick the best moment of a track on a wheel.** Under Highlight you now turn minutes and seconds like the alarm clock on a phone, instead of typing 2:15. The wheel stops where the track ends, and it works with a finger, a mouse, a keyboard and a screen reader.
 - **A new campaign starts higher on a phone.** While a campaign is a draft, its steps come right under the name, and the track, sender, links and plays are one line that opens. Use again waits inside it. So the people, the texts to start from and the first message to review are in sight without scrolling.
 - **Review opens faster when messages have no text yet.** When a message used something that nobody had, such as the BPM of a track without one, Review looked up the reason for every person one by one. Now it asks once for the whole campaign.
 - **Campaigns with many people are quick.** Adding hundreds of people, saving the message, approving everybody, changing “Deliver in each person's morning” and using a campaign again took seconds, because every person was saved one by one. They are now saved together: in our test with 500 people, approving takes about 1 second instead of 8, and using a campaign again for another track about 1 instead of 15.
