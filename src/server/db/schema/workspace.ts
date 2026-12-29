@@ -21,7 +21,7 @@ export const workspace = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     name: text().notNull(),
-    /** IANA zone of the artist, used to display dates. Validated in the app. */
+    /** IANA zone of the artist's clock. It follows their device (`domain/artist-time-zone.ts`). */
     timezone: text().notNull().default("UTC"),
     defaultLinkExpiryDays: integer().notNull().default(30),
     /** Not used: listening history is kept until the artist deletes it (ADR-0003, 2026-12-24). */

@@ -42,7 +42,6 @@ export function mergeContactRecords(
     instagramHandle: keep.instagramHandle ?? other.instagramHandle,
     whatsappNumber: keep.whatsappNumber ?? other.whatsappNumber,
     country: keep.country ?? other.country,
-    timezone: keep.timezone ?? other.timezone,
     genres: combine(keep.genres, other.genres, contactLimits.genres.maxItems),
     tags: combine(keep.tags, other.tags, contactLimits.tags.maxItems),
     tier: higherTier(keep.tier, other.tier),

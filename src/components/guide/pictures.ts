@@ -12,7 +12,7 @@ import campaign from "./pictures/campaign.webp";
 import message from "./pictures/message.webp";
 import templates from "./pictures/templates.webp";
 import review from "./pictures/review.webp";
-import morning from "./pictures/morning.webp";
+import later from "./pictures/later.webp";
 import sending from "./pictures/sending.webp";
 import byHand from "./pictures/by-hand.webp";
 import copy from "./pictures/copy.webp";
@@ -46,7 +46,7 @@ export const PICTURES = {
   message,
   templates,
   review,
-  morning,
+  later,
   sending,
   byHand,
   copy,

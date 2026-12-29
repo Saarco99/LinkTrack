@@ -80,8 +80,7 @@ export function FollowUpScheduleForm({
         className="w-full border border-signal/60 bg-background px-3 py-2 font-pixel text-sm focus-visible:outline-2 focus-visible:outline-signal"
       />
       <p className="text-xs text-muted-foreground">
-        {t("hint", { days: FOLLOW_UP_DELAY_DAYS, maxDays: FOLLOW_UP_MAX_AGE_DAYS })}{" "}
-        {t("timeZone", { timeZone })}
+        {t("hint", { days: FOLLOW_UP_DELAY_DAYS, maxDays: FOLLOW_UP_MAX_AGE_DAYS })}
       </p>
       {state.status === "saved" ? (
         <p role="status" className="text-sm text-success">

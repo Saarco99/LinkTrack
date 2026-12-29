@@ -40,8 +40,6 @@ describe("help texts use the labels on the screen", () => {
   });
 
   it.each([
-    [sections.profile, messages.profile.timeZone.label],
-    [sections.profile, messages.profile.timeZone.save],
     [sections.look, nav.look],
     [sections.look, messages.look.logo.add],
     [sections.look, messages.look.save],
@@ -61,8 +59,8 @@ describe("help texts use the labels on the screen", () => {
     [sections.templates, campaigns.templates.yours],
     [sections.templates, campaigns.templates.use],
     [sections.templates, campaigns.templatesButton],
-    [sections.morning, messages.contacts.form.fields.timezone],
-    [sections.morning, campaigns.review.morning.label],
+    [sections.later, campaigns.review.later.button],
+    [sections.later, campaigns.review.later.remove],
     [sections.copy, campaigns.runAgain.button],
     [sections.copy, campaigns.runAgain.who],
     [sections.copy, campaigns.runAgain.new],
@@ -140,8 +138,7 @@ describe("the guide's short steps", () => {
     [sections.review, messages.deliverability.title],
     [sections.review, campaigns.review.selfTest.button],
     [sections.review, campaigns.review.approve],
-    [sections.morning, messages.contacts.form.fields.timezone],
-    [sections.morning, campaigns.review.morning.label],
+    [sections.later, campaigns.review.later.button],
     [sections.byHand, messages.queue.copyAndOpen.soundcloud],
     [sections.byHand, messages.queue.copyOnly],
     [sections.byHand, messages.queue.copy],

@@ -596,7 +596,7 @@ async function accountFor(tx: Executor, workspaceId: string, trackId: string) {
 
 /**
  * A new, empty thank-you draft campaign with this text; the caller adds the
- * recipients. "Deliver in each person's morning" starts on (design, call 5).
+ * recipients.
  */
 export async function createThanksCampaign(
   tx: Executor,
@@ -619,7 +619,6 @@ export async function createThanksCampaign(
       subjectTemplate: text.subject,
       bodyTemplate: text.body,
       linkExpiryDays: settings?.linkExpiryDays ?? 30,
-      deliverInMorning: true,
       releaseThanks: true,
       createdBy,
     })

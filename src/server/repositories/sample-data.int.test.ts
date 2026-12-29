@@ -42,7 +42,7 @@ import {
   createCampaign,
   listRecipientCandidates,
   listTrackChoices,
-  setDeliverInMorning,
+  setSendDelay,
 } from "./campaigns";
 import { contactsWithoutPicture } from "./contact-pictures";
 import { getContactTimeline } from "./contact-timeline";
@@ -303,7 +303,7 @@ describe("sample data can never send anything", () => {
     expect(await approveMessages(workspaceId, campaignId, [first.id], userId)).toEqual({
       approved: 0,
     });
-    expect(await setDeliverInMorning(workspaceId, campaignId, true)).toBe(false);
+    expect(await setSendDelay(workspaceId, campaignId, [first.id], 60)).toBe(0);
     expect(
       await sendMessageToSelf(
         workspaceId,

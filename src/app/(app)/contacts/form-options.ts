@@ -5,13 +5,11 @@ import { phoneCountries } from "@/server/domain/contacts/whatsapp-number";
 import type { ContactFormOptions } from "./contact-form";
 
 /**
- * Country and time zone choices, built on the server and passed to the form:
+ * Country choices, built on the server and passed to the form:
  * the browser's ICU data can differ from the server's, which would break
- * hydration. A stored value the runtime no longer lists is kept as a choice.
+ * hydration.
  */
-export async function contactFormOptions(current: {
-  timezone: string | null;
-}): Promise<ContactFormOptions> {
+export async function contactFormOptions(): Promise<ContactFormOptions> {
   const locale = await getLocale();
   const regionNames = new Intl.DisplayNames([locale], { type: "region" });
   const byName = (a: { label: string }, b: { label: string }) =>
@@ -23,12 +21,5 @@ export async function contactFormOptions(current: {
   const withCodes = phoneCountries()
     .map((country) => ({ ...country, label: nameOf(country.value) }))
     .sort(byName);
-
-  const zones = new Set(Intl.supportedValuesOf("timeZone"));
-  zones.add("UTC");
-  if (current.timezone) zones.add(current.timezone);
-  const timezones = [...zones]
-    .sort()
-    .map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
-  return { countries, timezones, phoneCountries: withCodes };
+  return { countries, phoneCountries: withCodes };
 }

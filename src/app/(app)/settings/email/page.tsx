@@ -36,7 +36,6 @@ import { getEmailButtons } from "@/server/repositories/email-buttons";
 import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
 import { getDailyDigestPreference } from "@/server/repositories/daily-digest";
-import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import { DailyDigestSettings } from "./daily-digest-settings";
 
@@ -87,22 +86,17 @@ async function EmailContent({ searchParams }: Pick<PageProps<"/settings/email">,
     searchParams,
     getTranslations("emailAccount.guided"),
   ]);
-  const [account, optOut, dailyDigestEnabled, timeZone, buttonsOn, names] = await Promise.all([
+  const [account, optOut, dailyDigestEnabled, buttonsOn, names] = await Promise.all([
     getEmailAccount(membership.workspaceId),
     getWorkspaceOptOut(membership.workspaceId),
     getDailyDigestPreference(membership.workspaceId),
-    getWorkspaceTimeZone(membership.workspaceId),
     getEmailButtons(membership.workspaceId),
     planNames(),
   ]);
   if (dailyDigestEnabled === null) throw new Error("workspace daily digest setting is missing");
   // Digests go out through the instance mailer: without one, there is nothing to turn on.
   const digestSettings = systemMailEnabled() ? (
-    <DailyDigestSettings
-      enabled={dailyDigestEnabled}
-      timeZone={timeZone}
-      canChange={membership.role === "owner"}
-    />
+    <DailyDigestSettings enabled={dailyDigestEnabled} canChange={membership.role === "owner"} />
   ) : null;
   const preset = account?.smtp ? presetOf(account.smtp) : null;
   const setup = typeof params.setup === "string" ? params.setup : null;

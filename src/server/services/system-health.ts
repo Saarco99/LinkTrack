@@ -65,7 +65,7 @@ const asDate = (value: Date | string | null | undefined) => (value ? new Date(va
 /** Whether the worker is alive and takes the email jobs when they are due. */
 export async function sendingState(now: Date): Promise<SendingState> {
   if (!(await hasJobs())) return { lastHeartbeat: null, onTimeAt: null };
-  // An email job that waits for pace, a daily cap or a morning slot has its
+  // An email job that waits for pace, a daily cap or a later time has its
   // start in the future, so one whose start has passed is really late.
   const result = await db().execute<Record<"heartbeat" | "on_time", Date | string | null>>(sql`
     select

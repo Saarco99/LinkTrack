@@ -81,7 +81,6 @@ export function ApproveBar({
   messageIds,
   summary,
   from,
-  deliverInMorning,
   later,
   sendingWorks,
   queueHref,
@@ -93,7 +92,6 @@ export function ApproveBar({
   messageIds: readonly string[];
   summary: ApprovalSummary;
   from: string;
-  deliverInMorning: boolean;
   /** How many of the emails have a delay of their own ("Send later"). */
   later: number;
   /** False when the mail account is missing or paused. */
@@ -256,9 +254,7 @@ export function ApproveBar({
             >
               {emails > 0 ? (
                 <p>
-                  {later < emails
-                    ? `${t(deliverInMorning ? "emailsMorning" : "emails", { count: emails - later, from })} `
-                    : null}
+                  {later < emails ? `${t("emails", { count: emails - later, from })} ` : null}
                   {later > 0 ? `${t("emailsLater", { count: later, from })} ` : null}
                   {t("canCancel")}
                 </p>

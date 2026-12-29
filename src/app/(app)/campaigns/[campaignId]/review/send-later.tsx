@@ -31,8 +31,6 @@ export interface LaterPerson {
   delayMinutes: number | null;
   /** Approved already, so a delay counts from now. */
   approved: boolean;
-  /** Their own zone; null when it is unknown. */
-  timeZone: string | null;
 }
 
 /**
@@ -45,7 +43,6 @@ export function SendLater({
   one = false,
   artistTimeZone,
   hasByHand = false,
-  morningOn,
 }: {
   /** Whoever gets an email that has not gone out. */
   people: readonly LaterPerson[];
@@ -55,11 +52,10 @@ export function SendLater({
   ) => Promise<{ ok: boolean; changed: number }>;
   /** Inside one message, where nobody has to be picked. */
   one?: boolean;
-  /** Null means the artist never chose one: then the device's zone is used. */
+  /** The clock LinkTrack keeps for the artist; null until it knows one: then the device's. */
   artistTimeZone: string | null;
   /** The campaign also has messages that the artist sends. */
   hasByHand?: boolean;
-  morningOn: boolean;
 }) {
   const t = useTranslations("campaigns.review.later");
   const format = useFormatter();
@@ -79,10 +75,6 @@ export function SendLater({
   const parts = delayParts(delay);
   const words = (minutes: number) => delayText(minutes, t);
   const at = openedAt && new Date(openedAt.getTime() + delay * 60_000);
-  const clock = (timeZone: string) =>
-    at
-      ? format.dateTime(at, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone })
-      : "";
 
   function open() {
     setDelay(startDelay(people.map((person) => person.delayMinutes)));
@@ -189,11 +181,6 @@ export function SendLater({
                           className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
                         />
                         <span className="min-w-0 flex-1 wrap-anywhere">{person.name}</span>
-                        {person.timeZone ? (
-                          <span className="shrink-0 text-xs text-muted-foreground">
-                            {t("theirs", { time: clock(person.timeZone) })}
-                          </span>
-                        ) : null}
                       </label>
                     </li>
                   ))}
@@ -268,9 +255,6 @@ export function SendLater({
                       timeZone: artistTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
                     }),
                   })}
-                  {one && first.timeZone
-                    ? ` · ${t("theirs", { time: clock(first.timeZone) })}`
-                    : null}
                 </p>
               ) : (
                 <p>{t("pickTime")}</p>
@@ -278,7 +262,6 @@ export function SendLater({
               {chosen.some((person) => person.approved && person.delayMinutes !== null) ? (
                 <p className="text-muted-foreground">{t("withoutDelay")}</p>
               ) : null}
-              {morningOn ? <p className="text-muted-foreground">{t("beforeMorning")}</p> : null}
               {hasByHand ? <p className="text-muted-foreground">{t("byHand")}</p> : null}
             </div>
             {result === "error" ? (

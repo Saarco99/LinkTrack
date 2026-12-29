@@ -1,5 +1,5 @@
 import { getOAuthState } from "better-auth/api";
-import { timeZoneFromSignUp } from "@/server/domain/artist-time-zone";
+import { timeZoneFromBrowser } from "@/server/domain/artist-time-zone";
 import { isProviderCallback } from "./google";
 
 /**
@@ -12,7 +12,7 @@ export async function signUpTimeZone(
   context: { path?: string; body?: unknown } | null,
 ): Promise<string | undefined> {
   if (!context) return undefined;
-  return timeZoneFromSignUp(
+  return timeZoneFromBrowser(
     isProviderCallback(context.path) ? await getOAuthState() : context.body,
   );
 }
