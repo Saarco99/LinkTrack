@@ -12,10 +12,10 @@ LinkTrack is a **web app, offered at [linktrack.app](https://linktrack.app), wit
 Core loop:
 
 1. **Track library.** Each track has metadata, a private SoundCloud link and/or a Dropbox link, an optional public link, and the artist's profile links.
-2. **Campaign.** Pick one track, then pick recipients per channel: **Email**, **SoundCloud DM**, **Trackstack**.
+2. **Campaign.** Pick one track, then pick recipients per channel: **Email**, **SoundCloud DM**, **Trackstack**, **Instagram**, **WhatsApp**.
 3. **Compose.** Write one message with merge fields, or a personal message per recipient.
 4. **Review and approve.** The artist sees every message exactly as it will be delivered and approves it explicitly.
-5. **Deliver.** Email is sent automatically. SoundCloud and Trackstack go through an **assisted queue**: copy, open the profile or inbox, mark as sent.
+5. **Deliver.** Email is sent automatically. Every other channel goes through an **assisted queue** ("Send by hand"): copy, open the profile, inbox or chat, mark as sent.
 6. **Track.** Each recipient gets a **unique listening page**. LinkTrack records opens, plays, listen depth, downloads, feedback and replies, and shows them on the dashboard and in a contact timeline.
 
 Audience: independent DJs, producers and small labels, most of them not technical. Keep every screen very simple (no jargon such as SMTP on the main path). The maintainer hosts one instance, linktrack.app, that artists sign up to, one workspace each, with free and paid plans. It is the only supported way to use LinkTrack; running your own copy is allowed by the licence but not a supported product (maintainer decision, 2026-12-23; `docs/adr/0006-hosted-only.md`). See `docs/PROJECT_CONTEXT.md` §10.1a and §4 below for the multi-tenancy rule.
@@ -75,14 +75,13 @@ tests/                    # e2e (Playwright); unit tests live next to source as 
 docs/                     # project docs, ADRs in docs/adr/
 ```
 
-**Channel adapters.** Every channel implements one interface in `src/server/channels/types.ts`:
+**Channel adapters.** A channel LinkTrack sends on by itself implements `AutomaticChannelAdapter` in `src/server/channels/types.ts`:
 
 - `EmailSmtpAdapter`: automatic send through SMTP, reply detection through IMAP.
 - `EmailGmailAdapter`: optional, OAuth (`gmail.send`); read the caveats in PROJECT_CONTEXT first.
-- `SoundCloudAssistedAdapter`: assisted queue only. SoundCloud has no public API for sending DMs.
-- `TrackstackAssistedAdapter`: assisted queue only. Uses the recipient's public inbox link.
+- **SoundCloud, Trackstack, Instagram, WhatsApp:** assisted queue only, so they have no adapter. LinkTrack sends nothing on them: `src/server/domain/assisted-queue.ts` holds the rules of each channel (where "Open" leads, the text to paste) and `src/server/repositories/assisted-queue.ts` keeps the list. Why each one is sent by hand is in PROJECT_CONTEXT §3.
 
-Adding a channel means adding an adapter. It never means changing campaign logic.
+Adding a channel means adding an adapter, or its rules in the assisted queue. It never means changing campaign logic.
 
 **Multi-tenancy.** Every domain table has a `workspaceId`, and every query is scoped by it, from day one. The one exception is what a listener does in the track pool, which belongs to a user (ADR-0007, being built). An account may have no workspace: every page, action and route of the artist app that reads or changes data asks for one with `requireMember` or `findMember`. linktrack.app has one workspace per artist; a copy without a licence has one account (ADR-0005). The data model must not block multi-user workspaces (label mode) later.
 
@@ -133,6 +132,7 @@ sudo ./scripts/server/backup.sh                 # back up the server's database 
 sudo ./scripts/server/restore.sh --cloud [date] # list the off-site copies, or download, decrypt and restore one
 bash tests/server/backup.test.sh               # a backup, a loss and a restore with real files and a fake docker (Linux; as root it also checks file owners)
 bash tests/server/offsite.test.sh              # off-site backup and restore checks with fake docker and gcloud (Linux with gpg; CI also runs shellcheck -x)
+bash tests/server/disk.test.sh                 # which local backups are kept and how the Docker build cache is capped, with a fake docker (Linux, bash 4+)
 bash tests/server/public-ip.test.sh            # how install.sh finds the server's public IP, with fake ip, hostname and curl (bash 4+)
 sudo ./scripts/server/move-domain.sh <address>  # move a running server to a new web address; links already sent keep working
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
