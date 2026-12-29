@@ -288,6 +288,12 @@ export const message = pgTable(
       foreignColumns: [channelAccount.workspaceId, channelAccount.id],
     }),
     index("message_workspace_id_state_idx").on(table.workspaceId, table.state),
+    // The order of the Sent page (repositories/sent.ts, latestAt).
+    index("message_workspace_id_latest_idx").on(
+      table.workspaceId,
+      sql`coalesce(${table.sentAt}, ${table.updatedAt}, ${table.createdAt}) desc`,
+      table.id.desc().nullsFirst(),
+    ),
     // Rolling 24-hour daily cap per account.
     index("message_channel_account_id_sent_at_idx").on(table.channelAccountId, table.sentAt),
     // Reply detection matches In-Reply-To and References against this.

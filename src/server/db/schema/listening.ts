@@ -113,6 +113,8 @@ export const listenLinkToken = pgTable(
       foreignColumns: [message.workspaceId, message.id],
     }).onDelete("set null"),
     index("listen_link_token_listen_link_id_idx").on(table.listenLinkId),
+    // Deleting a message looks up its tokens, to keep them without it.
+    index("listen_link_token_message_id_idx").on(table.messageId),
   ],
 );
 
@@ -197,7 +199,6 @@ export const listenSession = pgTable(
       foreignColumns: [listenLink.workspaceId, listenLink.id],
     }).onDelete("cascade"),
     index("listen_session_listen_link_id_started_at_idx").on(table.listenLinkId, table.startedAt),
-    index("listen_session_workspace_id_started_at_idx").on(table.workspaceId, table.startedAt),
     check("listen_session_listened_ms_check", sql`${table.listenedMs} >= 0`),
   ],
 );
