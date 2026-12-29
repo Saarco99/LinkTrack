@@ -87,20 +87,21 @@ Points per **listener**, not per play, over the last 7 days, as written in #172.
 ### 9. Opening step by step
 
 - One setting, `POOL_MODE`: `off` (default), `testers` or `open`. While it is off, `/pool`, the listener sign-up and "Put in the pool" do not exist, so each step can be merged without artists seeing it.
-- `open` needs three things first: a lawyer has read the terms and this plan, the published privacy page and terms cover listeners and the pool, and reports are being answered.
+- `open` needs two things first: the published privacy page and terms cover listeners and the pool, and reports are being answered.
 
 ## Decided by the maintainer (2026-12-26)
 
 1. Everybody with a free, confirmed listener account may listen.
 2. Tracks at a time: Basic 1, Pro 3, Max 10.
 3. Unreleased and released tracks, clearly labelled.
-4. A lawyer reads the terms before the pool opens.
-5. The maintainer answers reports.
+4. The maintainer answers reports.
+
+On 2026-12-29 the maintainer decided that the pool opens without a lawyer reading the terms first.
 
 ## Proposed here, for the maintainer to confirm before the pool opens
 
 1. Reports are answered within 3 working days, and the maintainer takes a track out at once when a report looks right.
-2. Minimum age 16, to be confirmed by the lawyer.
+2. Minimum age 16.
 3. The genre list above.
 
 ## Consequences
