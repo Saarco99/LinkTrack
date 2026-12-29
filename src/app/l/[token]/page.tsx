@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { ArtistAbout } from "@/components/listen/artist-about";
+import { aboutWithout, ArtistAbout } from "@/components/listen/artist-about";
 import { ArtworkImage } from "@/components/listen/artwork-image";
 import { FeedbackForm } from "@/components/listen/feedback-form";
 import {
@@ -103,7 +103,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const artist: ListenArtist = {
     name: artistName,
     profileName,
-    pictureId: artistPictureId,
+    pictureId: shown.hides.includes("about") ? null : artistPictureId,
     logo: shownLogoOf(look),
   };
 
@@ -190,7 +190,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
           {t("hearMore")}
         </a>
       ) : null}
-      <ArtistAbout {...page.content} />
+      <ArtistAbout {...aboutWithout(page.content, shown.hides)} />
       <ListenFooter
         basePath={`/l/${token}`}
         optedOutOf={optedOut ? { artist: profileName } : null}
@@ -321,7 +321,7 @@ async function TrackListening({
         trackName={trackName(track)}
         artist={page.content.artistName}
         artworkUrl={track.hasArtwork ? `/l/${token}/artwork` : null}
-        highlight={highlightOf(track)}
+        highlight={shown.hides.includes("highlight") ? null : highlightOf(track)}
       />
       {track.download === "ready" ? (
         <div className="flex flex-wrap items-center gap-3">

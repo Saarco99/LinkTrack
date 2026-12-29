@@ -2,20 +2,25 @@ import { describe, expect, it } from "vitest";
 import messages from "@/i18n/messages/en.json";
 import {
   MAX_PAGE_VERSIONS,
+  normalPage,
   PAGE_VERSION_NAME_MAX,
   PAGE_VERSION_ROLES,
+  type PageChoice,
+  pageChoiceSchema,
+  type PageVersionInput,
   pageVersionInputSchema,
+  type PageVersionRole,
   samePageVersion,
+  shownPageOf,
   VERSION_STARTS,
   VERSION_WORD_KEYS,
   versionErrorsOf,
+  versionForPerson,
   versionForRole,
   versionProblem,
   versionWordLimits,
   versionWordsSchema,
   wordsOfVersion,
-  type PageVersionInput,
-  type PageVersionRole,
 } from "./page-versions";
 
 const version = (id: string, ...roles: PageVersionRole[]) => ({ id, roles });
@@ -120,6 +125,8 @@ describe("pageVersionInputSchema", () => {
       // A version from before there were questions keeps asking the usual one.
       asksWillPlay: true,
       questions: [],
+      // And shows everything, like one from before parts could be left out.
+      hides: [],
     });
     for (const name of [
       "",
@@ -141,6 +148,51 @@ describe("pageVersionInputSchema", () => {
   });
 });
 
+describe("the page one person gets", () => {
+  const djs = { id: "7b7f3a0e-7a0e-4b53-9a37-0b8c1a4f5a01", roles: ["dj"] as const };
+  const labels = { id: "7b7f3a0e-7a0e-4b53-9a37-0b8c1a4f5a02", roles: ["label"] as const };
+  const pick = (role: "dj" | "other" | null, choice: PageChoice) =>
+    versionForPerson(
+      [djs, labels].map(({ id, roles }) => ({ id, roles: [...roles] })),
+      { role, choice },
+    )?.id ?? null;
+
+  it("follows the role until another page is picked for them", () => {
+    expect(pick("dj", { kind: "role" })).toBe(djs.id);
+    expect(pick("other", { kind: "role" })).toBeNull();
+    expect(pick(null, { kind: "role" })).toBeNull();
+    expect(pick("dj", { kind: "version", id: labels.id })).toBe(labels.id);
+    expect(pick("dj", { kind: "normal" })).toBeNull();
+    // Deleted in another window a moment ago.
+    expect(pick("dj", { kind: "version", id: "gone" })).toBeNull();
+  });
+
+  it("shows what the version says, and everything on the normal page", () => {
+    const version = { words: { opening: "Hi" }, asksWillPlay: false, questions: [] };
+    expect(shownPageOf({ comment: "Notes" }, { ...version, hides: ["links"] })).toEqual({
+      words: { comment: "Notes", opening: "Hi" },
+      asksWillPlay: false,
+      questions: [],
+      hides: ["links"],
+    });
+    expect(shownPageOf({ comment: "Notes" }, null)).toEqual(normalPage({ comment: "Notes" }));
+    expect(normalPage({}).hides).toEqual([]);
+  });
+
+  it("refuses parts and choices it does not know", () => {
+    const input = { name: "Labels", roles: [], words: {} };
+    expect(pageVersionInputSchema.parse({ ...input, hides: ["links", "highlight"] }).hides).toEqual(
+      ["highlight", "links"],
+    );
+    // The notice and the opt-out can never be left out.
+    for (const part of ["notice", "optOut", ""]) {
+      expect(pageVersionInputSchema.safeParse({ ...input, hides: [part] }).success).toBe(false);
+    }
+    expect(pageChoiceSchema.safeParse({ kind: "version", id: "labels" }).success).toBe(false);
+    expect(pageChoiceSchema.safeParse({ kind: "normal", id: djs.id }).success).toBe(false);
+  });
+});
+
 describe("samePageVersion", () => {
   const label: PageVersionInput = {
     name: "Labels",
@@ -148,6 +200,7 @@ describe("samePageVersion", () => {
     words: { comment: "Sign it?" },
     asksWillPlay: false,
     questions: [{ kind: "choose_one", text: "When?", choices: ["Soon", "Later"] }],
+    hides: ["about", "links"],
   };
 
   it("sees another name, role or word, and no difference in an empty box", () => {
@@ -159,6 +212,8 @@ describe("samePageVersion", () => {
     expect(samePageVersion(label, { ...label, words: {} })).toBe(false);
     expect(samePageVersion(label, { ...label, asksWillPlay: true })).toBe(false);
     expect(samePageVersion(label, { ...label, questions: [] })).toBe(false);
+    expect(samePageVersion(label, { ...label, hides: ["about"] })).toBe(false);
+    expect(samePageVersion(label, { ...label, hides: ["links", "about"] })).toBe(true);
     expect(
       samePageVersion(label, {
         ...label,
@@ -215,6 +270,7 @@ describe("the ready-made starts", () => {
         words: { opening, preferredVersion },
         asksWillPlay: start.asksWillPlay,
         questions: questionsOf(start),
+        hides: [],
       };
       expect(pageVersionInputSchema.parse(input), start.id).toEqual(input);
     }

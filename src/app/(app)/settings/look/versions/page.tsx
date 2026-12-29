@@ -77,6 +77,13 @@ async function VersionsContent() {
         look={look}
         included={included}
         artist={{ name: profile?.displayName ?? user.name, pictureId }}
+        about={{
+          artistName: profile?.displayName ?? null,
+          artistBio: profile?.bio ?? null,
+          artistLinks: profile?.links ?? {},
+          profileName: profile?.displayName ?? null,
+          artistPictureId: pictureId,
+        }}
       />
     </>
   );

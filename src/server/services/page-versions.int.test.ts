@@ -8,19 +8,27 @@ import {
 } from "@tests/integration/listening-fixtures";
 import { db } from "@/server/db/client";
 import { PG_CHECK_VIOLATION } from "@/server/db/errors";
-import { contact, feedback, message, pageVersion } from "@/server/db/schema";
+import {
+  campaignRecipient,
+  contact,
+  feedback,
+  message,
+  pageVersion,
+  workspace,
+} from "@/server/db/schema";
 import type { ContactRole } from "@/server/domain/contacts/contact-options";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import { MAX_PAGE_VERSIONS, type PageVersionInput } from "@/server/domain/page-versions";
 import type { PageWords } from "@/server/domain/page-words";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
+import { listCampaignRecipients } from "@/server/repositories/campaigns";
 import { getContactTimeline } from "@/server/repositories/contact-timeline";
 import { getFeedback } from "@/server/repositories/listen-links";
 import { storeListeningWords } from "@/server/repositories/listening-words";
 import { deletePageVersion, listPageVersions } from "@/server/repositories/page-versions";
 import { submitFeedback, submitWillPlay } from "./listening";
-import { savePageVersion } from "./page-versions";
+import { choosePage, savePageVersion } from "./page-versions";
 import { pageOfListenToken } from "./page-words";
 import { pageForLink } from "./shown-words";
 import { buildTrackReport } from "./track-report";
@@ -30,7 +38,7 @@ import { buildTrackReport } from "./track-report";
 const now = new Date();
 const DAY_MS = 86_400_000;
 
-const PLAIN = { roles: [], words: {}, asksWillPlay: true, questions: [] };
+const PLAIN = { roles: [], words: {}, asksWillPlay: true, questions: [], hides: [] };
 const DJS: PageVersionInput = {
   ...PLAIN,
   name: "DJs",
@@ -424,5 +432,113 @@ describe("the question a comment answered", () => {
     expect(await saved()).toMatchObject({ comment: "Lovely", commentQuestion: null });
     expect(await send("Lovely, and loud")).toMatchObject({ ok: true });
     expect(await saved()).toMatchObject({ commentQuestion: "Comment" });
+  });
+});
+
+describe("a page picked for one person", () => {
+  const PAGE_HIDES: PageVersionInput = { ...LABELS, hides: ["highlight", "about"] };
+
+  /** The entry of a link's person in the campaign. */
+  const entryOf = async (contactId: string) => {
+    const [row] = await db()
+      .select({ id: campaignRecipient.id })
+      .from(campaignRecipient)
+      .where(eq(campaignRecipient.contactId, contactId));
+    if (!row) throw new Error("no recipient");
+    return row.id;
+  };
+  const pageOf = async (fixture: { token: string }) =>
+    (await pageOfListenToken(fixture.token)).words;
+
+  it("wins over the role, for that person only, and goes back to the role", async () => {
+    const dj = await createListenFixture();
+    const { workspaceId, campaignId } = dj;
+    await setRole(dj.contactId, "dj");
+    const other = await personIn(dj, "dj");
+    await give(workspaceId);
+    await add(workspaceId, DJS);
+    const labels = await add(workspaceId, PAGE_HIDES);
+    const entry = await entryOf(dj.contactId);
+    // Review lists messages, and the fixture has only the link.
+    await db().insert(message).values({ workspaceId, campaignRecipientId: entry });
+
+    expect(await choosePage(workspaceId, entry, { kind: "version", id: labels }, now, true)).toBe(
+      true,
+    );
+    expect(await pageForLink({ workspaceId, id: dj.linkId }, now, true)).toMatchObject({
+      words: { opening: "For your label" },
+      hides: ["highlight", "about"],
+    });
+    expect((await wordsForLink({ workspaceId, id: other.linkId }, now, true)).opening).toBe(
+      "For your sets",
+    );
+    const choices = async () =>
+      new Map(
+        (await listCampaignRecipients(workspaceId, campaignId)).map((row) => [
+          row.recipientId,
+          [row.role, row.pageChoice],
+        ]),
+      );
+    expect((await choices()).get(entry)).toEqual(["dj", { kind: "version", id: labels }]);
+
+    expect(await choosePage(workspaceId, entry, { kind: "normal" }, now, true)).toBe(true);
+    expect((await choices()).get(entry)).toEqual(["dj", { kind: "normal" }]);
+    expect(await pageOf(dj)).toEqual({});
+    expect(await choosePage(workspaceId, entry, { kind: "role" }, now, true)).toBe(true);
+    expect((await pageOf(dj)).opening).toBe("For your sets");
+  });
+
+  it("follows the role again when the version is deleted, and goes with the workspace", async () => {
+    const dj = await createListenFixture();
+    const { workspaceId } = dj;
+    await setRole(dj.contactId, "dj");
+    await give(workspaceId);
+    await add(workspaceId, DJS);
+    const labels = await add(workspaceId, LABELS);
+    const entry = await entryOf(dj.contactId);
+    await choosePage(workspaceId, entry, { kind: "version", id: labels }, now, true);
+    expect(await deletePageVersion(workspaceId, labels)).toBe(true);
+    expect(await deletePageVersion(workspaceId, labels)).toBe(false);
+    expect((await pageOf(dj)).opening).toBe("For your sets");
+    expect(await choosePage(workspaceId, entry, { kind: "version", id: labels }, now, true)).toBe(
+      false,
+    );
+
+    const again = await add(workspaceId, LABELS);
+    await choosePage(workspaceId, entry, { kind: "version", id: again }, now, true);
+    await db().delete(workspace).where(eq(workspace.id, workspaceId));
+    expect(await listPageVersions(workspaceId)).toEqual([]);
+  });
+
+  it("needs the plan, and stops and comes back with it", async () => {
+    const dj = await createListenFixture();
+    const { workspaceId } = dj;
+    const entry = await entryOf(dj.contactId);
+    expect(await choosePage(workspaceId, entry, { kind: "normal" }, now, true)).toBe(false);
+    await give(workspaceId);
+    const labels = await add(workspaceId, LABELS);
+    await choosePage(workspaceId, entry, { kind: "version", id: labels }, now, true);
+    await revokeGrant(workspaceId);
+    expect((await wordsForLink({ workspaceId, id: dj.linkId }, now, true)).opening).toBeUndefined();
+    // Taking a choice off is open to every plan.
+    expect(await choosePage(workspaceId, entry, { kind: "role" }, now, true)).toBe(true);
+  });
+
+  it("refuses people and versions of another workspace, and releases", async () => {
+    const mine = await createListenFixture();
+    const theirs = await createListenFixture();
+    await give(mine.workspaceId);
+    await give(theirs.workspaceId);
+    const myVersion = await add(mine.workspaceId, LABELS);
+    const theirVersion = await add(theirs.workspaceId, LABELS);
+    const entry = await entryOf(mine.contactId);
+    const choose = (workspaceId: string, recipientId: string, id: string) =>
+      choosePage(workspaceId, recipientId, { kind: "version", id }, now, true);
+    expect(await choose(mine.workspaceId, entry, theirVersion)).toBe(false);
+    expect(await choose(theirs.workspaceId, entry, theirVersion)).toBe(false);
+    expect(await choose(mine.workspaceId, await entryOf(theirs.contactId), myVersion)).toBe(false);
+
+    const release = await createReleaseFixture({ workspaceId: mine.workspaceId });
+    expect(await choose(mine.workspaceId, await entryOf(release.contactId), myVersion)).toBe(false);
   });
 });
