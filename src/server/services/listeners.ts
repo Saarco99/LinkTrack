@@ -30,6 +30,11 @@ export function poolIsOff(): boolean {
   return env().POOL_MODE === "off";
 }
 
+/** Whether to tell somebody about the pool who is not signed in: testers got the address. */
+export function poolIsOpenToEverybody(): boolean {
+  return env().POOL_MODE === "open";
+}
+
 /** Whether the pool exists for this address; until it opens, only for the testers. */
 export function poolIsOpenTo(email: string): boolean {
   const { POOL_MODE: mode, POOL_TESTERS: testers } = env();

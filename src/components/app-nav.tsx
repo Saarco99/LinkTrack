@@ -32,6 +32,7 @@ type NavKey =
   | "sent"
   | "contacts"
   | "leaks"
+  | "pool"
   | "profile"
   | "look"
   | "appearance"
@@ -58,6 +59,12 @@ const SETTINGS: { key: NavKey; href: string; icon: PixelIconName }[] = [
 // Shown only where downloads are marked. The phone's tab bar is full, so Home
 // links there instead.
 const LEAKS = { key: "leaks", href: "/leaks", icon: "search" } as const satisfies {
+  key: NavKey;
+  href: string;
+  icon: PixelIconName;
+};
+// Shown only to accounts the track pool is there for. On phones Home links there too.
+const POOL = { key: "pool", href: "/pool", icon: "headphones" } as const satisfies {
   key: NavKey;
   href: string;
   icon: PixelIconName;
@@ -214,6 +221,7 @@ export function AppNav({
   userName,
   pictureId,
   showLeaks = false,
+  showPool = false,
   showPlan = false,
   showAdmin = false,
 }: {
@@ -221,12 +229,14 @@ export function AppNav({
   userName: string;
   pictureId: string | null;
   showLeaks?: boolean;
+  showPool?: boolean;
   showPlan?: boolean;
   showAdmin?: boolean;
 }) {
   const t = useTranslations("nav");
   const isActive = useIsActive();
   const inSettings = isActive("/settings") || isActive("/admin");
+  const mainItems = [...MAIN, ...(showLeaks ? [LEAKS] : []), ...(showPool ? [POOL] : [])];
   const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
   useOneAccount(userId);
   const { signOut, pending, asking, setAsking, leave } = useSignOut();
@@ -249,7 +259,7 @@ export function AppNav({
           className="-m-1 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-1 pb-[calc(var(--upload-space,0px)+0.25rem)]"
         >
           <ul className="flex flex-col gap-1">
-            {(showLeaks ? [...MAIN, LEAKS] : MAIN).map((item) => (
+            {mainItems.map((item) => (
               <li key={item.key}>
                 <SidebarLink item={item} active={isActive(item.href)} />
               </li>

@@ -25,6 +25,7 @@ import {
 import { getSampleDataStatus } from "@/server/repositories/sample-data";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import { getHomeSquares } from "@/server/services/home-squares";
+import { poolIsThereFor } from "@/server/services/listeners";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { SampleDataCard } from "../sample-data/sample-data-card";
@@ -235,18 +236,11 @@ async function Home() {
 
       <Squares workspaceId={membership.workspaceId} userId={user.id} summary={summary} now={now} />
 
-      {/* Phones only: the sidebar has this entry, and the tab bar has no room. */}
       {marks ? (
-        <Link
-          href="/leaks"
-          className="pop-hover flex items-center gap-3 pixel-box border bg-card p-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden"
-        >
-          <PixelIcon name="search" className="size-5 text-signal" />
-          <span className="flex min-w-0 flex-col gap-1">
-            <span className="font-pixel">{t("leaks.title")}</span>
-            <span className="text-sm text-muted-foreground">{t("leaks.body")}</span>
-          </span>
-        </Link>
+        <PhoneEntry href="/leaks" icon="search" title={t("leaks.title")} body={t("leaks.body")} />
+      ) : null}
+      {poolIsThereFor(user) ? (
+        <PhoneEntry href="/pool" icon="headphones" title={t("pool.title")} body={t("pool.body")} />
       ) : null}
 
       {activity.length > 0 ? (
@@ -401,6 +395,32 @@ async function Squares({
 }
 
 /** A progress bar of square LED cells, lit from the left. */
+/** Phones only: the sidebar has these pages, and the tab bar has no room. */
+function PhoneEntry({
+  href,
+  icon,
+  title,
+  body,
+}: {
+  href: "/leaks" | "/pool";
+  icon: PixelIconName;
+  title: string;
+  body: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="pop-hover flex items-center gap-3 pixel-box border bg-card p-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden"
+    >
+      <PixelIcon name={icon} className="size-5 shrink-0 text-signal" />
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="font-pixel">{title}</span>
+        <span className="text-sm text-muted-foreground">{body}</span>
+      </span>
+    </Link>
+  );
+}
+
 function LedMeter({ value, max }: { value: number; max: number }) {
   const cells = 40;
   const lit = Math.round((value / max) * cells);

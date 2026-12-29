@@ -1166,6 +1166,7 @@
     "sent": "Sent",
     "contacts": "Contacts",
     "leaks": "Find the leak",
+    "pool": "Track pool",
     "profile": "Profile",
     "look": "Listening page",
     "email": "Email",
@@ -1261,6 +1262,10 @@
     "leaks": {
       "title": "Find the leak",
       "body": "Found your unreleased track online? See whose copy it was."
+    },
+    "pool": {
+      "title": "Track pool",
+      "body": "Hear new tracks from other artists, for a few days each."
     },
     "setup": {
       "heading": "Send your first track",
@@ -1692,6 +1697,11 @@
       "mine": "My tracks",
       "settings": "Settings",
       "signOut": "Sign out"
+    },
+    "invite": {
+      "title": "Here to listen?",
+      "text": "In the track pool, artists let everybody hear a new track for a few days. It is free.",
+      "link": "Join the track pool"
     },
     "signUp": {
       "title": "Create a listener account",
