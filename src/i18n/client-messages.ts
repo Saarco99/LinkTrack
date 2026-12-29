@@ -45,6 +45,7 @@ export const CLIENT_MESSAGES = {
     "auth.resetPassword",
     "forms",
     "genres",
+    "pool.becomeArtist",
     "pool.leave",
     "pool.profile",
     "pool.roles",

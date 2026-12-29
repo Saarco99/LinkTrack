@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { Pool } from "pg";
 import { deleteMessages, waitForMessage } from "../support/mailpit";
-import { E2E_BASE_URL } from "./config";
+import { E2E_BASE_URL, E2E_MAIL_DATABASE_URL } from "./config";
 import { signInAsNewMember } from "./support/member";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
@@ -16,10 +17,38 @@ const listener = {
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
+  // The first account of an instance is always an artist's. Without one here,
+  // this file passed only after another one had signed somebody up.
+  const owner = await browser.newPage();
+  await signInAsNewMember(owner, { ownWorkspace: true, secondInstance: true });
+  await owner.close();
   // Its own address: the sign-ins of other specs count towards the same limit.
   page = await browser.newPage({ extraHTTPHeaders: { "X-Forwarded-For": "203.0.113.71" } });
 });
 test.afterAll(() => page.close());
+
+/** Signs in as an account that has no workspace, and tells the pool who it is. */
+async function becomeListener(who: Page, name: string) {
+  const { userId, workspaceId } = await signInAsNewMember(who, {
+    ownWorkspace: true,
+    secondInstance: true,
+  });
+  const pool = new Pool({ connectionString: E2E_MAIL_DATABASE_URL, max: 1 });
+  try {
+    await pool.query("delete from workspace where id = $1", [workspaceId]);
+    await pool.query('update "user" set name = $2, email_verified = true where id = $1', [
+      userId,
+      name,
+    ]);
+  } finally {
+    await pool.end();
+  }
+  await who.goto("/dashboard");
+  await expect(who).toHaveURL(/\/pool$/);
+  await who.getByLabel("I am a").selectOption({ label: "Producer" });
+  await who.getByRole("button", { name: "Continue" }).click();
+  await expect(who.getByRole("heading", { name: "The pool" })).toBeVisible();
+}
 
 async function signIn() {
   await page.goto("/sign-in");
@@ -143,6 +172,28 @@ test("every screen fits a small phone, also right-to-left", async ({ browser }, 
   ).toBeLessThanOrEqual(0);
   await visitor.screenshot({ path: testInfo.outputPath("sign-up.png"), fullPage: true });
   await visitor.close();
+});
+
+test("a listener starts sending music, and stays a listener", async ({ browser }) => {
+  // A listener of their own: the next test deletes the first one's whole account.
+  const context = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": "203.0.113.72" },
+  });
+  const artist = await context.newPage();
+  await becomeListener(artist, "Ines Corvo");
+  await artist.goto("/pool/settings");
+  await expect(artist.getByRole("button", { name: "Delete my account" })).toBeVisible();
+  await artist.getByRole("button", { name: "Start sending my own music" }).click();
+  await expect(artist).toHaveURL(/\/dashboard$/);
+  await expect(artist.getByRole("navigation", { name: "Main" })).toBeVisible();
+
+  await artist.goto("/pool/settings");
+  await expect(artist.getByLabel("Name artists see")).toHaveValue("Ines Corvo");
+  await expect(artist.getByRole("button", { name: "Start sending my own music" })).toHaveCount(0);
+  await expect(artist.getByRole("button", { name: "Leave the pool" })).toBeVisible();
+  await artist.getByRole("link", { name: "My music" }).click();
+  await expect(artist).toHaveURL(/\/dashboard$/);
+  await context.close();
 });
 
 test("a listener deletes the account by holding the button", async () => {
