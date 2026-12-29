@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
 
+### Fixed
+
+- **Out-of-office answers are no replies.** When somebody's mailbox answered your promo by itself, LinkTrack counted it as a reply and suggested no follow-up. Now only what a person wrote counts. Automatic answers saved before this stay in your list.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added

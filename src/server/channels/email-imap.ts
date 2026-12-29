@@ -2,7 +2,12 @@ import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from "
 import type { BounceHeaders } from "@/server/domain/bounces";
 import type { MailServerSettings } from "@/server/domain/email-account";
 import { parseFields } from "@/server/domain/mime";
-import { REPLY_BATCH_SIZE, type SyncPlan } from "@/server/domain/replies";
+import {
+  AUTOMATIC_ANSWER_HEADERS,
+  isAutomaticAnswer,
+  REPLY_BATCH_SIZE,
+  type SyncPlan,
+} from "@/server/domain/replies";
 import {
   connectionFailureOf,
   type ConnectionCheck,
@@ -86,6 +91,8 @@ export interface IncomingHeaders extends BounceHeaders {
   inReplyTo: string | null;
   references: string | null;
   date: Date | null;
+  /** The mailbox answered by itself, such as an out-of-office message. */
+  automatic: boolean;
 }
 
 /** An open, read-only view of the account's inbox for reply detection. */
@@ -157,7 +164,7 @@ class ImapReplyMailbox implements ReplyMailbox {
       {
         uid: true,
         envelope: true,
-        headers: ["references", "content-type", "x-failed-recipients"],
+        headers: ["references", "content-type", "x-failed-recipients", ...AUTOMATIC_ANSWER_HEADERS],
       },
       { uid: true },
     )) {
@@ -216,6 +223,7 @@ function headersOf(message: FetchMessageObject): IncomingHeaders {
     subject: message.envelope?.subject ?? null,
     contentType: fields.get("content-type") || null,
     xFailedRecipients: fields.get("x-failed-recipients") || null,
+    automatic: isAutomaticAnswer(fields),
   };
 }
 

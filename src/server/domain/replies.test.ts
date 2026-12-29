@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { messageIdsIn, planReplySync, replySnippet, REPLY_SNIPPET_MAX } from "./replies";
+import {
+  isAutomaticAnswer,
+  messageIdsIn,
+  planReplySync,
+  REPLY_SNIPPET_MAX,
+  replySnippet,
+} from "./replies";
 
 describe("messageIdsIn", () => {
   it("collects ids from both headers in order, once each", () => {
@@ -10,6 +16,30 @@ describe("messageIdsIn", () => {
 
   it("ignores missing headers and text without ids", () => {
     expect(messageIdsIn(null, undefined, "no ids here")).toEqual([]);
+  });
+});
+
+describe("isAutomaticAnswer", () => {
+  it.each([
+    ["auto-replied, as Gmail and most vacation programs", { "auto-submitted": "auto-replied" }],
+    ["auto-generated, as Exchange", { "auto-submitted": "Auto-Generated" }],
+    ["with a comment", { "auto-submitted": "auto-replied (vacation)" }],
+    ["with a parameter", { "auto-submitted": "auto-notified; owner-email=dj@example.com" }],
+    ["an older program", { "x-autoreply": "yes" }],
+    ["another older program", { "x-autorespond": "Out of office" }],
+    ["by its precedence", { precedence: "auto_reply" }],
+  ])("is one: %s", (_name, fields) => {
+    expect(isAutomaticAnswer(new Map(Object.entries(fields)))).toBe(true);
+  });
+
+  it.each([
+    ["no header", {}],
+    ["written by a person", { "auto-submitted": "no" }],
+    ["the same with a comment", { "auto-submitted": " No (sent by hand)" }],
+    ["empty", { "auto-submitted": "" }],
+    ["through a label's group address", { precedence: "list" }],
+  ])("is not one: %s", (_name, fields) => {
+    expect(isAutomaticAnswer(new Map(Object.entries(fields)))).toBe(false);
   });
 });
 

@@ -138,6 +138,8 @@ function bounceReport(input: {
     `To: ${input.to}`,
     "Subject: Undelivered Mail Returned to Sender",
     `Message-ID: <dsn-${randomUUID()}@relay.example.com>`,
+    // As mail servers send it, so a report is not left out as an automatic answer.
+    "Auto-Submitted: auto-replied",
     "MIME-Version: 1.0",
     `Content-Type: multipart/report; report-type=delivery-status; boundary="${boundary}"`,
     "",
@@ -234,6 +236,36 @@ describe("reply detection over IMAP", () => {
       found: 0,
       bounced: 0,
     });
+  });
+
+  it("takes no out-of-office answer for a reply, and still finds the real one", async () => {
+    const { workspaceId, accountId, inbox, mara, messageId, smtpMessageId } = await setup();
+    const answer = {
+      from: `Mara Example <${mara}>`,
+      to: inbox,
+      inReplyTo: smtpMessageId,
+      references: smtpMessageId,
+    };
+    await deliverToGreenMail({
+      ...answer,
+      subject: "Automatic reply: Night Drive",
+      text: "I am away until January 4 and will listen when I am back.",
+      messageId: `<${randomUUID()}@example.com>`,
+      headers: { "Auto-Submitted": "auto-replied" },
+    });
+    expect(await syncReplies(workspaceId, accountId)).toMatchObject({ read: 1, found: 0 });
+    expect(await repliesFor(messageId)).toEqual([]);
+
+    await deliverToGreenMail({
+      ...answer,
+      subject: "Re: Night Drive",
+      text: "Back now. This one is great!",
+      messageId: `<${randomUUID()}@example.com>`,
+    });
+    expect(await syncReplies(workspaceId, accountId)).toMatchObject({ read: 1, found: 1 });
+    expect(await repliesFor(messageId)).toMatchObject([
+      { snippet: "Back now. This one is great!" },
+    ]);
   });
 
   it("lets the artist log a reply by hand, once", async () => {

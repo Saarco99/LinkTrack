@@ -41,8 +41,9 @@ const defaultDeps: ReplySyncDeps = {
  * Reads the account's new emails and records the ones that answer a promo
  * it sent, and the bounce reports for promos that could not be delivered.
  * A bounce report is never a reply, even when it names the promo the way a
- * reply does. Only headers are read for the rest, and nothing is stored
- * about them. The mailbox is opened read-only, so nothing is marked as read.
+ * reply does, and neither is an out-of-office answer: nobody wrote it. Only
+ * headers are read for the rest, and nothing is stored about them. The
+ * mailbox is opened read-only, so nothing is marked as read.
  */
 export async function syncReplies(
   workspaceId: string,
@@ -108,7 +109,8 @@ export async function syncReplies(
         // Delay warnings and other reports are neither bounces nor replies.
         if (report.kind !== "not_bounce") continue;
       }
-      if (!mail.messageId) continue;
+      // After the bounces: a delivery report is an automatic answer too.
+      if (mail.automatic || !mail.messageId) continue;
       // In-Reply-To names the email answered; References may name older ones too.
       const answered = messageIdsIn(mail.inReplyTo, mail.references)
         .map((id) => matches.get(id))
