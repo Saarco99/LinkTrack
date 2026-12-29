@@ -3,7 +3,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CLIENT_MESSAGES, pickMessages, type ClientMessageArea } from "@/i18n/client-messages";
+import { locales } from "@/i18n/config";
 import en from "@/i18n/messages/en.json";
+import appTextsLoader from "../../scripts/app-texts-loader.mjs";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 const APP = path.join(SRC, "app");
@@ -159,7 +161,26 @@ describe("client messages", () => {
 
   it.each(AREAS)("wraps the %s area's layout in its messages", (area) => {
     const layout = read(path.join(APP, AREA_FOLDERS[area], "layout.tsx"));
-    expect(layout).toContain(`<ClientMessages area="${area}">`);
+    expect(layout).toContain(area === "app" ? "<AppTexts>" : `<ClientMessages area="${area}">`);
+  });
+
+  it.each(locales)("picks the app's texts in %s while building", async (locale) => {
+    const dependencies: string[] = [];
+    const code = await appTextsLoader.call({
+      resourcePath: path.join(SRC, "i18n", "app-texts", `${locale}.ts`),
+      addDependency: (file: string) => dependencies.push(file),
+      addBuildDependency: (file: string) => dependencies.push(file),
+    });
+    const built = (await import(`data:text/javascript,${encodeURIComponent(code)}`)) as {
+      default: unknown;
+    };
+    const written = (await import(`./app-texts/${locale}.ts`)) as { default: unknown };
+    expect(built.default).toEqual(written.default);
+    // So a changed text or list shows at once in development, and never an old one.
+    expect(dependencies).toEqual([
+      path.join(SRC, "i18n", "messages", `${locale}.json`),
+      path.join(SRC, "i18n", "client-messages.ts"),
+    ]);
   });
 
   it("follows imports to the components it is about", () => {
