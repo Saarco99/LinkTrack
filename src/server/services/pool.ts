@@ -49,7 +49,8 @@ import { audioResponse } from "./track-audio";
  * the database's clock.
  */
 
-const today = sql`(now() at time zone 'utc')::date`;
+/** Days of the pool are UTC days, by the database's clock. */
+export const today = sql`(now() at time zone 'utc')::date`;
 
 /** Neither over nor taken out by the artist, whatever an admin decided. */
 export const stayGoesOn = and(isNull(poolEntry.closedAt), gt(poolEntry.endsAt, sql`now()`));

@@ -1,13 +1,16 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   date,
   foreignKey,
   index,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -69,6 +72,13 @@ export const poolEntry = pgTable(
     removedReason: text(),
     /** Who said "I made this or have the right to share it", at `starts_at`. */
     rightsConfirmedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    // What listeners who left had added, as plain totals: the artist's numbers
+    // stay, and nothing about the person does.
+    goneListeners: integer().notNull().default(0),
+    gonePlays: integer().notNull().default(0),
+    goneHeardMost: integer().notNull().default(0),
+    goneLikes: integer().notNull().default(0),
+    goneWouldPlay: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -105,6 +115,12 @@ export const poolListen = pgTable(
       .references(() => listenerProfile.userId, { onDelete: "cascade" }),
     day: date({ mode: "string" }).notNull(),
     bytesServed: bigint({ mode: "number" }).notNull().default(0),
+    /** The longest listen of one visit that day; seeks and pauses are not listening. */
+    listenedMs: integer().notNull().default(0),
+    /** More than 5 seconds of it (domain/listening/play.ts). */
+    played: boolean().notNull().default(false),
+    /** The furthest milestone in percent: 0, 25, 50, 75 or 100. */
+    depth: smallint().notNull().default(0),
   },
   (table) => [
     primaryKey({ columns: [table.entryId, table.userId, table.day] }),
@@ -115,6 +131,33 @@ export const poolListen = pgTable(
     }).onDelete("cascade"),
     index("pool_listen_entry_id_day_idx").on(table.entryId, table.day),
     index("pool_listen_user_id_day_idx").on(table.userId, table.day),
+  ],
+);
+
+/** What a listener pressed on one stay of a track. No press left, no row. It goes with the listener side. */
+export const poolReaction = pgTable(
+  "pool_reaction",
+  {
+    entryId: uuid().notNull(),
+    workspaceId: workspaceIdColumn(),
+    userId: uuid()
+      .notNull()
+      .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    likedAt: timestamp({ withTimezone: true }),
+    wouldPlayAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entryId, table.userId] }),
+    foreignKey({
+      name: "pool_reaction_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+    index("pool_reaction_user_id_idx").on(table.userId),
+    check(
+      "pool_reaction_pressed_check",
+      sql`${table.likedAt} is not null or ${table.wouldPlayAt} is not null`,
+    ),
   ],
 );
 

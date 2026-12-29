@@ -1,0 +1,231 @@
+import "server-only";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { verifyListenSession } from "@/server/crypto/listening";
+import { db } from "@/server/db/client";
+import {
+  listenerProfile,
+  poolEntry,
+  poolListen,
+  poolReaction,
+  track,
+  trackAudio,
+  workspaceMember,
+} from "@/server/db/schema";
+import {
+  beaconSchema,
+  depthPercent,
+  planBeacon,
+  type ListenMilestone,
+} from "@/server/domain/listening/beacon";
+import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
+import { HEARD_MOST_PERCENT, type PoolReaction } from "@/server/domain/pool-reactions";
+import { canBeHeard, today } from "./pool";
+
+/*
+ * What listeners do with tracks in the pool, and the numbers an artist gets
+ * from it (ADR-0007). An artist never sees who, and their own account counts
+ * for nothing.
+ */
+
+type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+
+const isOwn = (userId: string) => sql<boolean>`exists (
+  select 1 from ${workspaceMember}
+  where ${workspaceMember.workspaceId} = ${poolEntry.workspaceId}
+    and ${workspaceMember.userId} = ${userId})`;
+
+/**
+ * A track this listener can hear now and that is not their own. Holds their
+ * listener side, so that leaving the pool waits and nothing is saved after it.
+ */
+async function lockForListener(tx: Transaction, userId: string, entryId: string) {
+  const [listener] = await tx
+    .select({ userId: listenerProfile.userId })
+    .from(listenerProfile)
+    .where(eq(listenerProfile.userId, userId))
+    .for("key share");
+  if (!listener) return null;
+  const [entry] = await tx
+    .select({ workspaceId: poolEntry.workspaceId, durationMs: trackAudio.durationMs })
+    .from(poolEntry)
+    .innerJoin(
+      track,
+      and(eq(track.workspaceId, poolEntry.workspaceId), eq(track.id, poolEntry.trackId)),
+    )
+    .innerJoin(
+      trackAudio,
+      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
+    )
+    .where(and(eq(poolEntry.id, entryId), canBeHeard, sql`not ${isOwn(userId)}`));
+  return entry ?? null;
+}
+
+/** The milestones that a stored day stands for, for the rules in planBeacon. */
+const recordedOf = (row: { played: boolean; depth: number }): Set<ListenMilestone> =>
+  new Set<ListenMilestone>([
+    ...(row.played ? (["play_start"] as const) : []),
+    ...DEPTH_MILESTONES.map(([, milestone]) => milestone).filter(
+      (milestone) => depthPercent([milestone]) <= row.depth,
+    ),
+  ]);
+
+/**
+ * Listening that the pool's page reports. The same rules as on a listening
+ * page (planBeacon), with one row per listener, track and day in place of a
+ * visit: the longest visit of the day counts. Silent about what it refuses.
+ */
+export async function recordPoolBeacon(input: {
+  userId: string;
+  body: unknown;
+  now?: Date;
+}): Promise<void> {
+  const { userId, now = new Date() } = input;
+  const beacon = beaconSchema.safeParse(input.body);
+  if (!beacon.success || beacon.data.track === undefined) return;
+  const { sid, track: entryId, ...report } = beacon.data;
+  const claim = verifyListenSession(sid, userId, now);
+  // A page that is only open says nothing about a track.
+  if (!claim || report.listenedMs === 0) return;
+  await db().transaction(async (tx) => {
+    const entry = await lockForListener(tx, userId, entryId);
+    if (!entry) return;
+    const key = { entryId, workspaceId: entry.workspaceId, userId, day: today };
+    await tx.insert(poolListen).values(key).onConflictDoNothing();
+    const thatDay = and(
+      eq(poolListen.entryId, entryId),
+      eq(poolListen.userId, userId),
+      eq(poolListen.day, today),
+    );
+    const [row] = await tx.select().from(poolListen).where(thatDay).for("update");
+    if (!row) return;
+    const recorded = recordedOf(row);
+    const plan = planBeacon(report, {
+      sessionExists: true,
+      recorded,
+      sessionListenedMs: row.listenedMs,
+      issuedAt: claim.issuedAt,
+      now,
+      trackDurationMs: entry.durationMs,
+    });
+    if (!plan.accepted || (plan.newEvents.length === 0 && plan.listenedDeltaMs === 0)) return;
+    const reached = new Set([...recorded, ...plan.newEvents]);
+    await tx
+      .update(poolListen)
+      .set({
+        listenedMs: plan.listenedMs,
+        played: reached.has("play_start"),
+        depth: depthPercent(reached),
+      })
+      .where(thatDay);
+  });
+}
+
+/** Presses a button, or takes the press back. False when the track cannot be heard, or is their own. */
+export async function reactInPool(input: {
+  userId: string;
+  entryId: string;
+  reaction: PoolReaction;
+  on: boolean;
+}): Promise<boolean> {
+  const { userId, entryId, reaction, on } = input;
+  const [pressed, other] =
+    reaction === "like"
+      ? ([poolReaction.likedAt, poolReaction.wouldPlayAt] as const)
+      : ([poolReaction.wouldPlayAt, poolReaction.likedAt] as const);
+  const field = reaction === "like" ? "likedAt" : "wouldPlayAt";
+  return db().transaction(async (tx) => {
+    const entry = await lockForListener(tx, userId, entryId);
+    if (!entry) return false;
+    const theirs = and(eq(poolReaction.entryId, entryId), eq(poolReaction.userId, userId));
+    if (on) {
+      await tx
+        .insert(poolReaction)
+        .values({ entryId, workspaceId: entry.workspaceId, userId, [field]: sql`now()` })
+        .onConflictDoUpdate({
+          target: [poolReaction.entryId, poolReaction.userId],
+          // A second press of the same kind keeps the first moment.
+          set: { [field]: sql`coalesce(${pressed}, now())` },
+        });
+      return true;
+    }
+    await tx.delete(poolReaction).where(and(theirs, sql`${other} is null`));
+    await tx
+      .update(poolReaction)
+      .set({ [field]: null })
+      .where(and(theirs, sql`${other} is not null`));
+    return true;
+  });
+}
+
+export interface ListenerMarks {
+  like: boolean;
+  wouldPlay: boolean;
+  /** Their own track: nothing to press, and nothing counts. */
+  own: boolean;
+}
+
+/** What this listener pressed on these tracks, and which of them are their own. */
+export async function marksOf(
+  userId: string,
+  entryIds: readonly string[],
+): Promise<Map<string, ListenerMarks>> {
+  if (entryIds.length === 0) return new Map();
+  const rows = await db()
+    .select({
+      entryId: poolEntry.id,
+      like: sql<boolean>`${poolReaction.likedAt} is not null`,
+      wouldPlay: sql<boolean>`${poolReaction.wouldPlayAt} is not null`,
+      own: isOwn(userId),
+    })
+    .from(poolEntry)
+    .leftJoin(
+      poolReaction,
+      and(eq(poolReaction.entryId, poolEntry.id), eq(poolReaction.userId, userId)),
+    )
+    .where(inArray(poolEntry.id, [...entryIds]));
+  return new Map(rows.map(({ entryId, ...marks }) => [entryId, marks]));
+}
+
+export interface PoolResults {
+  /** People who played it: more than 5 seconds. */
+  listeners: number;
+  /** One for each listener and day. */
+  plays: number;
+  /** People who heard three quarters or more. */
+  heardMost: number;
+  likes: number;
+  wouldPlay: number;
+}
+
+const heardMost = sql`${poolListen.depth} >= ${HEARD_MOST_PERCENT}`;
+const whole = (value: ReturnType<typeof sql>) => sql<number>`(${value})::int`.mapWith(Number);
+
+/** The numbers of a track's newest stay in the pool; null when it was never in. */
+export async function poolResults(
+  workspaceId: string,
+  trackId: string,
+): Promise<PoolResults | null> {
+  const listens = sql`from ${poolListen} where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played}`;
+  const reactions = sql`from ${poolReaction} where ${poolReaction.entryId} = ${poolEntry.id}`;
+  const [row] = await db()
+    .select({
+      listeners: whole(
+        sql`${poolEntry.goneListeners} + (select count(distinct ${poolListen.userId}) ${listens})`,
+      ),
+      plays: whole(sql`${poolEntry.gonePlays} + (select count(*) ${listens})`),
+      heardMost: whole(
+        sql`${poolEntry.goneHeardMost} + (select count(distinct ${poolListen.userId}) ${listens} and ${heardMost})`,
+      ),
+      likes: whole(
+        sql`${poolEntry.goneLikes} + (select count(${poolReaction.likedAt}) ${reactions})`,
+      ),
+      wouldPlay: whole(
+        sql`${poolEntry.goneWouldPlay} + (select count(${poolReaction.wouldPlayAt}) ${reactions})`,
+      ),
+    })
+    .from(poolEntry)
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId)))
+    .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))
+    .limit(1);
+  return row ?? null;
+}

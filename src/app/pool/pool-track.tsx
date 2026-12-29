@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import { formatPlayTime } from "@/server/domain/audio";
 import type { PoolTrack as Track } from "@/server/services/pool";
+import { usePoolTracker } from "./pool-visit";
 
 /** The longest wait a browser's timer can hold. */
 const LONGEST_TIMER_MS = 2 ** 31 - 1;
@@ -35,6 +36,7 @@ function useIsOver(msLeft: number): boolean {
 export function PoolTrackPlayer({ track }: { track: Track }) {
   const t = useTranslations("pool.track");
   const over = useIsOver(track.msLeft);
+  const tracker = usePoolTracker(track.entryId);
   const player = useRef<HTMLDivElement>(null);
   // Next.js keeps this page when somebody opens another one. Its sound would
   // go on there, without a button to stop it and past the track's end.
@@ -60,6 +62,13 @@ export function PoolTrackPlayer({ track }: { track: Track }) {
               : formatPlayTime(track.highlightSeconds * 1000)
           }
           size="compact"
+          onPlay={(positionMs) => tracker.play(positionMs, Date.now())}
+          onProgress={(positionMs, durationMs) =>
+            tracker.progress(positionMs, durationMs, Date.now(), track.durationMs)
+          }
+          onSeek={(positionMs) => tracker.seek(positionMs, Date.now())}
+          onPause={() => tracker.pause()}
+          onEnded={() => tracker.finish()}
         />
       )}
       {/* There from the start, so that a screen reader hears it change. */}

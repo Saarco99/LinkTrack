@@ -3,12 +3,16 @@ import { getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { signListenSession } from "@/server/crypto/listening";
 import type { Genre } from "@/server/domain/genres";
 import { POOL_ORDERS, timeLeft, type PoolOrder } from "@/server/domain/pool";
 import { listPool, listPoolGenres } from "@/server/services/pool";
 import { openReportsOf } from "@/server/services/pool-reports";
-import { reportTrackAction } from "./actions";
+import { marksOf } from "@/server/services/pool-results";
+import { reactAction, reportTrackAction } from "./actions";
 import { PoolTrackPlayer } from "./pool-track";
+import { PoolVisit } from "./pool-visit";
+import { Reactions } from "./reactions";
 import { ReportTrack } from "./report-track";
 
 export interface PoolView {
@@ -39,12 +43,13 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
     listPoolGenres(),
   ]);
   if (genres.length === 0) return <p className="max-w-xl text-muted-foreground">{t("empty")}</p>;
-  const reported = await openReportsOf(
-    userId,
-    tracks.map((track) => track.entryId),
-  );
+  const entryIds = tracks.map((track) => track.entryId);
+  const [reported, marks] = await Promise.all([
+    openReportsOf(userId, entryIds),
+    marksOf(userId, entryIds),
+  ]);
   return (
-    <>
+    <PoolVisit sessionId={signListenSession(userId)}>
       <nav aria-label={t("browse.genres")}>
         <ul className="flex flex-wrap gap-2">
           {[{ genre: null, tracks: null }, ...genres].map((one) => (
@@ -82,6 +87,10 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
         <ul className="flex flex-col gap-4">
           {tracks.map((track) => {
             const left = timeLeft(track.msLeft);
+            const { own = false, ...pressed } = marks.get(track.entryId) ?? {
+              like: false,
+              wouldPlay: false,
+            };
             return (
               <li key={track.entryId} className="flex flex-col gap-3 pixel-box border bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -107,11 +116,22 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
                     {t(`track.left.${left.unit}`, { count: left.count })}
                   </span>
                 </p>
-                <ReportTrack
-                  action={reportTrackAction.bind(null, track.entryId)}
-                  title={track.title}
-                  reported={reported.has(track.entryId)}
-                />
+                {own ? (
+                  <p className="text-sm text-muted-foreground">{t("track.own")}</p>
+                ) : (
+                  <>
+                    <Reactions
+                      action={reactAction.bind(null, track.entryId)}
+                      initial={pressed}
+                      title={track.title}
+                    />
+                    <ReportTrack
+                      action={reportTrackAction.bind(null, track.entryId)}
+                      title={track.title}
+                      reported={reported.has(track.entryId)}
+                    />
+                  </>
+                )}
               </li>
             );
           })}
@@ -137,6 +157,6 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
           ) : null}
         </nav>
       ) : null}
-    </>
+    </PoolVisit>
   );
 }

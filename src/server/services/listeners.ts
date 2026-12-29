@@ -7,6 +7,7 @@ import {
   poolBlock,
   poolEntry,
   poolListen,
+  poolReaction,
   poolReport,
   user,
   workspaceMember,
@@ -14,6 +15,7 @@ import {
 import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerProfileInput, ListenerRole } from "@/server/domain/listener-profile";
 import { poolOpenTo } from "@/server/domain/pool-access";
+import { keepTotalsOf } from "@/server/repositories/pool-totals";
 
 /** Leaving needs a sign-in from the last day, not a forgotten session. */
 const FRESH_SESSION_MS = 24 * 60 * 60 * 1000;
@@ -96,7 +98,14 @@ export async function listenerData(userId: string) {
     .where(eq(user.id, userId));
   if (!row) return null;
   const heard = await db()
-    .select({ day: poolListen.day, track: poolEntry.title, bytesReceived: poolListen.bytesServed })
+    .select({
+      day: poolListen.day,
+      track: poolEntry.title,
+      listenedMs: poolListen.listenedMs,
+      countedAsPlay: poolListen.played,
+      heardPercent: poolListen.depth,
+      bytesReceived: poolListen.bytesServed,
+    })
     .from(poolListen)
     .innerJoin(
       poolEntry,
@@ -104,6 +113,22 @@ export async function listenerData(userId: string) {
     )
     .where(eq(poolListen.userId, userId))
     .orderBy(asc(poolListen.day), asc(poolEntry.title));
+  const pressed = await db()
+    .select({
+      track: poolEntry.title,
+      likedAt: poolReaction.likedAt,
+      wouldPlayAt: poolReaction.wouldPlayAt,
+    })
+    .from(poolReaction)
+    .innerJoin(
+      poolEntry,
+      and(
+        eq(poolEntry.workspaceId, poolReaction.workspaceId),
+        eq(poolEntry.id, poolReaction.entryId),
+      ),
+    )
+    .where(eq(poolReaction.userId, userId))
+    .orderBy(asc(poolEntry.title), asc(poolEntry.id));
   const reports = await db()
     .select({
       sentAt: poolReport.createdAt,
@@ -119,7 +144,7 @@ export async function listenerData(userId: string) {
     )
     .where(eq(poolReport.reporterUserId, userId))
     .orderBy(asc(poolReport.createdAt));
-  return { ...row, heard, reports };
+  return { ...row, heard, pressed, reports };
 }
 
 export type LeavePoolResult =
@@ -141,6 +166,13 @@ export async function leavePool(input: {
   return db().transaction(async (tx) => {
     // A new workspace needs this row, so none can be added in between.
     await tx.select({ id: user.id }).from(user).where(eq(user.id, input.userId)).for("update");
+    // Listening or a press that is being saved now is waited for, and then counted.
+    await tx
+      .select({ userId: listenerProfile.userId })
+      .from(listenerProfile)
+      .where(eq(listenerProfile.userId, input.userId))
+      .for("update");
+    await keepTotalsOf(tx, input.userId);
     const [membership] = await tx
       .select({ workspaceId: workspaceMember.workspaceId })
       .from(workspaceMember)

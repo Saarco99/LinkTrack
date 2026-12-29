@@ -7,10 +7,12 @@ import { z } from "zod";
 import { fieldErrorsOf, readForm, type FieldErrors, type FormValues } from "@/lib/form";
 import { findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
+import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
+import { reactInPool } from "@/server/services/pool-results";
 import { startArtistSide } from "@/server/services/workspaces";
 
 export type ListenerFormState =
@@ -101,4 +103,27 @@ export async function reportTrackAction(
     await sendPoolEmails(admins, { kind: "newReport", track });
   });
   return { status: "sent" };
+}
+
+export interface ReactionState {
+  like: boolean;
+  wouldPlay: boolean;
+  /** The last press did not count: the track left the pool in the meantime. */
+  gone: boolean;
+}
+
+/** "Like" and "I'd play it": a press turns the button on, the next one off again. */
+export async function reactAction(
+  entryId: string,
+  previous: ReactionState,
+  formData: FormData,
+): Promise<ReactionState> {
+  const listener = await findPoolListener();
+  const reaction = z.enum(POOL_REACTIONS).safeParse(formData.get("reaction"));
+  const id = z.uuid().safeParse(entryId);
+  if (!listener || !id.success || !reaction.success) return { ...previous, gone: true };
+  const on = previous[reaction.data] !== true;
+  const input = { userId: listener.user.id, entryId: id.data, reaction: reaction.data, on };
+  if (!(await reactInPool(input))) return { ...previous, gone: true };
+  return { ...previous, [reaction.data]: on, gone: false };
 }

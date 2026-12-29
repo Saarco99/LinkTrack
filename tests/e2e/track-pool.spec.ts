@@ -148,6 +148,56 @@ test("a listener finds it by genre and hears it", async () => {
   expect(html).not.toContain(".mp3");
 });
 
+test("a listener likes it, and the artist gets numbers without a name", async () => {
+  await listener.setViewportSize(PHONE);
+  await listener.goto("/pool");
+  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  const like = card.getByRole("button", { name: "Like", exact: true });
+  const wouldPlay = card.getByRole("button", { name: "I'd play it" });
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await like.click();
+  await expect(like).toHaveAttribute("aria-pressed", "true");
+  await wouldPlay.click();
+  await expect(wouldPlay).toHaveAttribute("aria-pressed", "true");
+  await like.click();
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await listener.reload();
+  await expect(wouldPlay).toHaveAttribute("aria-pressed", "true");
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await fitsPhone(listener);
+  await listener.setViewportSize(PHONE);
+  await shot(listener, "reactions");
+
+  // The whole track, which is a play and three quarters of it.
+  await card.getByRole("button", { name: "Play Night Drive" }).first().click();
+  await expect
+    .poll(() => card.locator("audio").evaluate((audio: HTMLAudioElement) => audio.ended), {
+      timeout: 20_000,
+    })
+    .toBe(true);
+  await listener.getByRole("link", { name: "Settings" }).click();
+  await expect(listener.getByRole("heading", { name: "Listener settings" })).toBeVisible();
+
+  const row = artist.locator("section", {
+    has: artist.getByRole("heading", { name: "Track pool" }),
+  });
+  const number = (name: string) => row.locator("dl > div").filter({ hasText: name }).locator("dd");
+  await expect
+    .poll(async () => {
+      await artist.reload();
+      return number("Heard three quarters or more").textContent();
+    })
+    .toBe("1");
+  await expect(number("People who played it")).toHaveText("1");
+  await expect(number("Plays")).toHaveText("1");
+  await expect(number("Likes")).toHaveText("0");
+  await expect(number("I'd play it")).toHaveText("1");
+  expect(await artist.content()).not.toContain("Mara Voss");
+  await fitsPhone(artist);
+  await artist.setViewportSize(PHONE);
+  await shot(artist, "artist-numbers");
+});
+
 test("only a listener gets the sound", async ({ browser }) => {
   const [entry] = await queryMail<{ id: string }>(
     "select id from pool_entry where workspace_id = $1",
