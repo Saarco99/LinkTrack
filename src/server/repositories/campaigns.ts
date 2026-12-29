@@ -1717,22 +1717,66 @@ export async function resetMessageText(workspaceId: string, messageId: string): 
   });
 }
 
-/** Why a draft would render no text, for the review page; null when it renders. */
-export async function renderProblemFor(
+/**
+ * Why each draft without a text got none, for the review page, by message id.
+ * A draft that would have a text now is left out.
+ */
+export async function listRenderProblems(
   workspaceId: string,
-  messageId: string,
-): Promise<RenderProblem | null> {
+  campaignId: string,
+): Promise<Map<string, RenderProblem>> {
+  const problems = new Map<string, RenderProblem>();
   const database = db();
-  const draft = await draftWithContext(database, workspaceId, messageId);
-  if (!draft) return null;
-  const template = templateOf(draft);
-  if (template === null) return null;
-  const result = render(
-    templateFor(draft.channel, template),
-    draft,
-    await renderContext(database, workspaceId, subjectOf(draft)),
-  );
-  return result === null || result.ok ? null : result;
+  const drafts = await database
+    .select({
+      messageId: message.id,
+      trackId: campaign.trackId,
+      releaseId: campaign.releaseId,
+      subjectTemplate: campaign.subjectTemplate,
+      bodyTemplate: campaign.bodyTemplate,
+      channel: campaignRecipient.channel,
+      name: contact.name,
+      alias: contact.alias,
+    })
+    .from(message)
+    .innerJoin(
+      campaignRecipient,
+      and(
+        eq(campaignRecipient.workspaceId, message.workspaceId),
+        eq(campaignRecipient.id, message.campaignRecipientId),
+      ),
+    )
+    .innerJoin(
+      campaign,
+      and(
+        eq(campaign.workspaceId, campaignRecipient.workspaceId),
+        eq(campaign.id, campaignRecipient.campaignId),
+      ),
+    )
+    .innerJoin(
+      contact,
+      and(
+        eq(contact.workspaceId, campaignRecipient.workspaceId),
+        eq(contact.id, campaignRecipient.contactId),
+      ),
+    )
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(campaignRecipient.campaignId, campaignId),
+        eq(message.state, "draft"),
+        isNull(message.body),
+      ),
+    );
+  // The same campaign on every row.
+  const template = drafts[0] ? templateOf(drafts[0]) : null;
+  if (!drafts[0] || template === null) return problems;
+  const context = await renderContext(database, workspaceId, subjectOf(drafts[0]));
+  for (const draft of drafts) {
+    const result = render(templateFor(draft.channel, template), draft, context);
+    if (result !== null && !result.ok) problems.set(draft.messageId, result);
+  }
+  return problems;
 }
 
 /**
