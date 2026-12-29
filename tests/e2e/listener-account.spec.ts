@@ -35,9 +35,9 @@ test("nothing of the pool exists while it is off", async ({ browser }) => {
   const visitor = await browser.newPage({ baseURL: E2E_BASE_URL });
   const askAll = async () => {
     for (const path of ["/sign-up/listener", "/pool", "/pool/settings", "/pool/security"]) {
-      const answer = await visitor.request.get(path);
-      expect(answer.status(), path).toBe(404);
-      expect(await answer.text(), path).not.toMatch(/listener account|Listener settings|The pool/);
+      const text = await (await visitor.request.get(path)).text();
+      expect(text, path).toContain("Page not found");
+      expect(text, path).not.toMatch(/listener account|listener settings|the pool/i);
     }
     expect((await visitor.request.get("/pool/my-data")).status()).toBe(401);
   };

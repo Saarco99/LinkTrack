@@ -11,6 +11,7 @@ import { TwoFactorSettings } from "../../(app)/settings/security/two-factor-sett
 import { createListenerPasswordAction } from "./actions";
 
 export default async function PoolSecurityPage() {
+  await requireListener();
   const t = await getTranslations();
   return (
     <>

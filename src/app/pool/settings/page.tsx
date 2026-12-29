@@ -11,6 +11,8 @@ import { ListenerForm } from "../listener-form";
 import { LeavePool } from "./leave-pool";
 
 export default async function PoolSettingsPage() {
+  // Before the title: it would tell of a pool that is off.
+  await requireListener();
   const [t, tCommon] = await Promise.all([
     getTranslations("pool.settings"),
     getTranslations("common"),

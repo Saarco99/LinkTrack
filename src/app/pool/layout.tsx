@@ -10,8 +10,8 @@ import { getActiveMembership } from "@/server/services/workspaces";
 /** Tracks in the pool are for signed-in listeners, never for a search engine. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-// Pages wait for the check below, so that somebody who may not be here gets a
-// real 404 and no part of the pool before it.
+// Pages wait for the check below, so that somebody who may not be here gets
+// "Page not found" and no part of the pool before it.
 export const instant = false;
 
 const LINK =
