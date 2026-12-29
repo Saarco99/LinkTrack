@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
 ### Added
 
 - **Pick the listening page for one person (Pro and Max).** On Review, “See or change” shows exactly the page someone gets, with their name and your track. You can give them another page version or your normal page for that campaign, also after sending. A page version can now also leave out the best moment, your picture and text, or your profile links.
@@ -443,7 +445,8 @@ First public release. LinkTrack sends unreleased tracks privately to hand-picked
 - Sent rates (opened, played, completed, feedback, replies) now count each recipient once, and a reply to either the first message or the follow-up counts. The played, not opened and replied filters show each recipient once, on their latest sent message. Sent counts for 7 and 30 days still count messages.
 - Campaign reports and their CSV export now show a recipient as replied when they answered the follow-up.
 
-[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/Saarco99/LinkTrack/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/Saarco99/LinkTrack/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Saarco99/LinkTrack/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Saarco99/LinkTrack/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Saarco99/LinkTrack/compare/v1.2.1...v1.3.0
