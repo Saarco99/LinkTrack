@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
 
+### Fixed
+
+- **A raised daily limit counts at once.** When the daily limit was reached and you raised it, the waiting emails still waited for up to a day. Now the next one leaves within about a minute.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
