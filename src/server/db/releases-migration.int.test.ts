@@ -56,6 +56,7 @@ const sid = signListenSession(ids.link, renderedAt);
 const sessionId = sid.split(".")[0] ?? "";
 
 const TABLES = [
+  "contact",
   "track",
   "campaign",
   "campaign_recipient",
@@ -107,6 +108,7 @@ async function insertOldRows() {
     name: "Avery Quinn",
     email: "avery@example.com",
     email_normalized: "avery@example.com",
+    timezone: "Europe/Berlin",
   });
   await insert("campaign", {
     id: ids.campaign,
@@ -187,8 +189,12 @@ async function insertOldRows() {
   });
 }
 
-/** Values that a later migration corrects: 160 of 300 seconds, not the milestone (0067). */
+/**
+ * Values that a later migration changes: 160 of 300 seconds, not the milestone
+ * (0067), and no time zone is kept for a contact (0078).
+ */
 const CORRECTED: Record<string, Record<string, unknown>> = {
+  contact: { timezone: null },
   listen_link: { max_depth_percent: 53 },
 };
 
@@ -216,7 +222,7 @@ beforeAll(async () => {
 });
 
 describe("campaigns from before releases, after the migration", () => {
-  it("keeps every row and value but the corrected share, and only adds empty columns", () => {
+  it("keeps every row and value but the corrected ones, and only adds empty columns", () => {
     const added: Record<string, string[]> = {};
     for (const table of TABLES) {
       const old = before[table] ?? [];
@@ -233,6 +239,8 @@ describe("campaigns from before releases, after the migration", () => {
       }
     }
     expect(added).toEqual({
+      // From 0062: nobody had a WhatsApp number.
+      contact: ["whatsapp_number"],
       // From 0050: tracks from before release day have none set, and old
       // campaigns are not thank-you drafts.
       track: ["release_day_set_at", "released_at"],
