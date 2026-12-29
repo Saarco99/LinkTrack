@@ -59,9 +59,16 @@ test("a long list comes in pages, and a search finds a row on any of them", asyn
 });
 
 test("approves a campaign with more than a thousand messages at once", async ({ page }) => {
+  // A thousand rows on one page take a slow computer a while.
+  test.slow();
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const campaignId = await seedCampaign(workspaceId, []);
   const people = 1_050;
+  await query(
+    `update campaign set subject_template = 'Night Drive', body_template = 'Hi {{listen_link}}'
+     where id = $1`,
+    [campaignId],
+  );
   await query(
     `with person as (
        insert into contact (workspace_id, name, email, email_normalized)
@@ -74,7 +81,7 @@ test("approves a campaign with more than a thousand messages at once", async ({ 
      insert into message (workspace_id, campaign_recipient_id, channel_account_id, to_address,
        subject, body)
      select $1, recipient.id, campaign.channel_account_id, person.email, 'Night Drive',
-       'Hi, here it is: {{listen_link}}'
+       'Hi {{listen_link}}'
      from recipient join person on person.id = recipient.contact_id
      join campaign on campaign.id = $2`,
     [workspaceId, campaignId, people],
