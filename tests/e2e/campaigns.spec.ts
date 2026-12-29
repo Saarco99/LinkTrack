@@ -112,7 +112,9 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   await expect(page.getByRole("heading", { name: "In this campaign (2)" })).toBeVisible();
 
   // Each recipient's link starts from the campaign's settings and can be changed alone.
-  await expect(page.getByText("up to 3 plays each")).toBeVisible();
+  await expect(
+    page.getByRole("definition").filter({ hasText: "up to 3 plays each" }),
+  ).toBeVisible();
   const junoAccess = page.getByRole("group", { name: `Listening link for Juno Sample ${suffix}` });
   await expect(junoAccess.getByLabel("Plays")).toHaveValue("3");
   await expect(junoAccess.getByText("0 of 3 plays used")).toBeVisible();
