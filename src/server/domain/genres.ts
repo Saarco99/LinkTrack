@@ -22,6 +22,7 @@ export const GENRES = [
   "indie_dance",
   "melodic_techno",
   "minimal",
+  "minimal_house",
   "pop",
   "progressive_house",
   "psytrance",

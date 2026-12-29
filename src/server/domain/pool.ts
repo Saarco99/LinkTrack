@@ -64,6 +64,7 @@ const ALSO: Partial<Record<Genre, readonly string[]>> = {
   garage: ["ukg", "2 step"],
   hip_hop: ["hiphop", "rap", "trap"],
   melodic_techno: ["melodic house techno", "melodic house", "melodic"],
+  minimal_house: ["minimal deep tech", "deep tech", "microhouse", "micro house"],
   psytrance: ["psy trance", "psy"],
   rnb: ["rb", "r n b"],
   electronica: ["electronic", "idm", "downtempo"],
