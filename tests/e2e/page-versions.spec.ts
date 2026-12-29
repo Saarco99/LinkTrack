@@ -745,9 +745,12 @@ test("the artist looks at the page of one person, picks another one, and leaves 
   await expect(recipient.page.getByText("Jump to the best moment (2:15)")).toBeVisible();
 
   // A track that is out has one page for everybody, so there is nothing to pick.
-  await query(`update track set released_at = now() where workspace_id = $1`, [workspaceId]);
+  await query(
+    `update track set release_day_set_at = now(), released_at = now() where workspace_id = $1`,
+    [workspaceId],
+  );
   await page.reload();
-  await expect(row.getByRole("link", { name: person?.name }).first()).toBeVisible();
+  await expect(row.getByRole("heading", { level: 3 })).toContainText(person?.name ?? "?");
   await expect(change).toHaveCount(0);
   await recipient.close();
 });
