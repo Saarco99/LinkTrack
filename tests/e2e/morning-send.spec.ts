@@ -289,6 +289,8 @@ test("an artist sends to one person later, changes it while it waits and takes i
   expect((await waits())[0]).toBeGreaterThan(1435);
 
   later = await openLater(page, "Sends 1 day later", `Send later to Wren Sample ${suffix}`);
+  // Approved already, so it says that this lets the email go.
+  await expect(later).toContainText("goes out as soon as your sending pace allows");
   await later.getByRole("button", { name: "No delay" }).click();
   await expect(wren.getByRole("button", { name: "Send later" })).toBeVisible();
   expect(await waits()).toEqual([null, null]);
