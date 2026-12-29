@@ -1668,6 +1668,7 @@
       "all": "All genres",
       "order": "Order",
       "new": "New",
+      "top": "Top 10",
       "ending": "Ending soon",
       "none": "No track here right now.",
       "pages": "Pages",
@@ -1820,6 +1821,19 @@
         "gone": "This track has left the pool, so that was not saved.",
         "removed": "LinkTrack deleted your comment on this track, so you cannot write another one here. We sent you the reason by email.",
         "failed": "That did not work. Your words are still here. Try again."
+      }
+    },
+    "chart": {
+      "place": "Place {place}",
+      "none": "No Top 10 here yet. A track needs 5 different listeners in the last 7 days.",
+      "workedOut": "Worked out every hour, the last time <date></date>.",
+      "how": "How the Top 10 works",
+      "rules": {
+        "points": "Every listener counts once for a track, however often they play it: 1 point for a play, 1 more for hearing three quarters or more, and 2 more for a like or \"I'd play it\".",
+        "days": "The last 7 days count, also for likes, and a track needs 5 different listeners.",
+        "out": "The artist's own accounts do not count. Neither do blocked accounts, accounts younger than a day, or accounts with an email address that is not confirmed. Several accounts with the same mailbox count as one listener.",
+        "equal": "With equal points, the track that joined later is first.",
+        "plan": "Nobody can pay for a place. The artist's plan changes nothing."
       }
     },
     "shown": {
@@ -2297,7 +2311,11 @@
         "heardMost": "Heard three quarters or more",
         "likes": "Likes",
         "wouldPlay": "\"I'd play it\"",
-        "note": "A play is more than 5 seconds, once per person and day. You see a name only when a listener writes to you or lets you contact them. Your own listening does not count, and your private links are counted apart."
+        "note": "A play is more than 5 seconds, once per person and day. You see a name only when a listener writes to you or lets you contact them. Your own listening does not count, and your private links are counted apart.",
+        "places": {
+          "all": "Place {place} in the Top 10",
+          "genre": "Place {place} in the Top 10 of {genre}"
+        }
       },
       "notes": {
         "title": "From listeners",

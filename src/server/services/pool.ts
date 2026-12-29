@@ -7,6 +7,7 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   isNull,
   or,
   sql,
@@ -17,6 +18,7 @@ import { db } from "@/server/db/client";
 import {
   artistProfile,
   poolBlock,
+  poolChart,
   poolEntry,
   poolListen,
   track,
@@ -37,6 +39,7 @@ import {
   type PoolOrder,
   type PutInPoolInput,
 } from "@/server/domain/pool";
+import { CHART_SIZE } from "@/server/domain/pool-chart";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { counted, serveArtwork, unavailableResponse } from "./listening-media";
 import { poolBlockReason } from "./listeners";
@@ -324,25 +327,43 @@ const inGenre = (genre: Genre): SQL => sql`${poolEntry.genres} @> array[${genre}
 
 export const POOL_PAGE_SIZE = 20;
 
+/** Most points first; with equal points, the track that joined later. */
+export const inChartOrder = [
+  desc(poolChart.points),
+  desc(poolEntry.startsAt),
+  sql`${poolEntry.id}`,
+];
+
+const ORDER_OF: Record<PoolOrder, SQL[]> = {
+  new: [desc(poolEntry.startsAt), sql`${poolEntry.id}`],
+  top: inChartOrder,
+  ending: [asc(poolEntry.endsAt), sql`${poolEntry.id}`],
+};
+
 /** The tracks a listener can hear now. No workspace, address or file name leaves here. */
 export async function listPool(options: {
   genre: Genre | null;
   order: PoolOrder;
   page: number;
-}): Promise<{ tracks: PoolTrack[]; hasMore: boolean }> {
+}): Promise<{ tracks: PoolTrack[]; hasMore: boolean; workedOutAt: Date | null }> {
+  const top = options.order === "top";
+  const size = top ? CHART_SIZE : POOL_PAGE_SIZE;
   const rows = await db()
     .select({
-      entryId: poolEntry.id,
-      title: track.title,
-      version: track.version,
-      artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
-      genres: poolEntry.genres,
-      released: sql<boolean>`${track.status} = 'released' or ${track.releasedAt} is not null`,
-      durationMs: trackAudio.durationMs,
-      peaks: trackAudio.peaks,
-      highlightSeconds: track.highlightSeconds,
-      hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
-      msLeft,
+      track: {
+        entryId: poolEntry.id,
+        title: track.title,
+        version: track.version,
+        artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
+        genres: poolEntry.genres,
+        released: sql<boolean>`${track.status} = 'released' or ${track.releasedAt} is not null`,
+        durationMs: trackAudio.durationMs,
+        peaks: trackAudio.peaks,
+        highlightSeconds: track.highlightSeconds,
+        hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
+        msLeft,
+      },
+      workedOutAt: poolChart.workedOutAt,
     })
     .from(poolEntry)
     .innerJoin(
@@ -354,18 +375,23 @@ export async function listPool(options: {
       and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
     )
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
-    .where(and(canBeHeard, options.genre ? inGenre(options.genre) : undefined))
-    .orderBy(
-      options.order === "ending" ? asc(poolEntry.endsAt) : desc(poolEntry.startsAt),
-      poolEntry.id,
+    .leftJoin(poolChart, eq(poolChart.entryId, poolEntry.id))
+    .where(
+      and(
+        canBeHeard,
+        options.genre ? inGenre(options.genre) : undefined,
+        top ? isNotNull(poolChart.points) : undefined,
+      ),
     )
-    .limit(POOL_PAGE_SIZE + 1)
-    .offset((options.page - 1) * POOL_PAGE_SIZE);
+    .orderBy(...ORDER_OF[options.order])
+    .limit(size + 1)
+    .offset(top ? 0 : (options.page - 1) * size);
   return {
     tracks: rows
-      .slice(0, POOL_PAGE_SIZE)
-      .map((row) => ({ ...row, genres: knownGenres(row.genres) })),
-    hasMore: rows.length > POOL_PAGE_SIZE,
+      .slice(0, size)
+      .map((row) => ({ ...row.track, genres: knownGenres(row.track.genres) })),
+    hasMore: !top && rows.length > size,
+    workedOutAt: top ? (rows[0]?.workedOutAt ?? null) : null,
   };
 }
 

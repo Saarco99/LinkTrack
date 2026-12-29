@@ -308,6 +308,42 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await expect(card.getByLabel("Your comment")).toHaveCount(0);
 });
 
+test("the Top 10 shows places, and says how they are worked out", async () => {
+  await listener.setViewportSize(PHONE);
+  await listener.goto("/pool");
+  const order = listener.getByRole("navigation", { name: "Order" });
+  await order.getByRole("link", { name: "Top 10" }).click();
+  await expect(listener).toHaveURL(/order=top/);
+  await expect(listener.getByText("No Top 10 here yet.")).toBeVisible();
+  await listener.getByText("How the Top 10 works").click();
+  await expect(listener.getByText("Nobody can pay for a place.")).toBeVisible();
+
+  // The suite runs no worker, which works the points out every hour.
+  await queryMail(
+    `insert into pool_chart (entry_id, workspace_id, points, worked_out_at)
+     select id, workspace_id, 12, now() from pool_entry where workspace_id = $1`,
+    [workspaceId],
+  );
+  await listener.reload();
+  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+  await expect(listener.getByText(/^Worked out every hour, the last time/)).toBeVisible();
+  await fitsPhone(listener);
+  await listener.setViewportSize(PHONE);
+  await shot(listener, "top");
+  const genres = listener.getByRole("navigation", { name: "Genre" });
+  await genres.getByRole("link", { name: /^Techno/ }).click();
+  await expect(listener).toHaveURL(/genre=techno/);
+  await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+
+  await artist.reload();
+  await expect(artist.getByText("Place 1 in the Top 10", { exact: true })).toBeVisible();
+  await expect(artist.getByText("Place 1 in the Top 10 of Melodic techno")).toBeVisible();
+  await fitsPhone(artist);
+  await artist.setViewportSize(PHONE);
+  await shot(artist, "artist-places");
+});
+
 test("only a listener gets the sound", async ({ browser }) => {
   const [entry] = await queryMail<{ id: string }>(
     "select id from pool_entry where workspace_id = $1",

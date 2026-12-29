@@ -95,5 +95,5 @@ export function timeLeft(ms: number): { unit: "days" | "hours" | "soon"; count: 
   return hours >= 1 ? { unit: "hours", count: hours } : { unit: "soon", count: 0 };
 }
 
-export const POOL_ORDERS = ["new", "ending"] as const;
+export const POOL_ORDERS = ["new", "top", "ending"] as const;
 export type PoolOrder = (typeof POOL_ORDERS)[number];

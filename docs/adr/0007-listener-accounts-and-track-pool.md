@@ -46,7 +46,7 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 | `pool_reaction` | the user, for an entry | like, "I'd play it" and "Let this artist contact me", with the moment, the comment to the artist, and whether an admin deleted one; no row without any of them |
 | `pool_report` | the user, for an entry | about the track or about a comment (with its words at that time): reason, the reporter's words, decision, dates. A report about a track stays without a name when the reporter leaves |
 | `pool_block` | the user | why an admin shut the account out, and since when |
-| `pool_chart` | nobody | worked out every hour, can be thrown away |
+| `pool_chart` | the workspace | the points of a stay for the Top 10; worked out every hour, can be thrown away |
 
 - Rows of a listener also carry the entry's `workspace_id` in a composite key, so an artist's query is still scoped by workspace. A listener's own queries are scoped by user id.
 - **An artist sees numbers.** A name shows only with a comment, or when the listener pressed "Let this artist contact me". Only that button gives the artist the email address, and the text next to it says so. A second press takes the address off the artist's page. The text also says that the artist may have written it down.
@@ -83,7 +83,12 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 
 ### 7. The Top 10
 
-Points per **listener**, not per play, over the last 7 days, as written in #172. The rules are pure functions in `src/server/domain`, with tests for replaying, several accounts of one mailbox and the artist's own account. `same-mailbox.ts` compares the owners of workspaces today; listeners need the same comparison between accounts. A plan never changes a place, and "How the Top 10 works" says so.
+Points per **listener**, not per play, over the last 7 days (today and the six days before, in UTC). A listener who played a track gives it 1 point, 1 more for hearing three quarters or more, and 2 more for a like or "I'd play it". A track needs 5 different listeners. With equal points, the track that joined later is first. A plan never changes a place, and "How the Top 10 works" says so.
+
+- **Left out:** the track's own workspace and other accounts with a mailbox they sign in with or send from, addresses that are not confirmed, accounts younger than a day, suspended accounts, and every account of a blocked mailbox. Accounts of one mailbox count together as one listener. For this, everything after a "+" is dropped on every domain (`voterMailboxOf`), which is stricter than for storage: here a mistake only makes two people count as one.
+- **What the server can check, and what not.** The page reports a play and how far it went. The server checks that this much time has passed since the page was opened and that it sent that listener some sound of the track, not that somebody listened. Somebody who makes five mailboxes, or owns a domain where every address reaches them, and waits a day can still give a track points. An admin can block those accounts.
+- **The worker works the points out every hour** (`src/server/jobs/pool-chart.ts`). The points of a listener do not depend on the genre, so one number for each stay is enough, and the places come from it when somebody looks. A track that left the pool is therefore in no list at once, and the others move up.
+- The artist sees the track's place among all genres and in each of its own, up to the tenth.
 
 ### 8. Reports
 

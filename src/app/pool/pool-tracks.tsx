@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ReportForm } from "@/components/pool/report-form";
+import { DeviceTime } from "@/components/device-time";
+import { Disclosure } from "@/components/disclosure";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -30,6 +32,8 @@ function addressOf({ genre, order, page }: PoolView): string {
   return query.size > 0 ? `/pool?${query}` : "/pool";
 }
 
+const CHART_RULES = ["points", "days", "out", "equal", "plan"] as const;
+
 const CHOICE =
   "inline-flex min-h-11 items-center gap-1.5 pixel-box border px-3 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 const choice = (chosen: boolean) =>
@@ -37,13 +41,14 @@ const choice = (chosen: boolean) =>
 
 /** What is in the pool now, by genre. Only for a listener whom the page checked. */
 export async function PoolTracks({ view, userId }: { view: PoolView; userId: string }) {
-  const [t, tGenres, { tracks, hasMore }, genres] = await Promise.all([
+  const [t, tGenres, { tracks, hasMore, workedOutAt }, genres] = await Promise.all([
     getTranslations("pool"),
     getTranslations("genres"),
     listPool(view),
     listPoolGenres(),
   ]);
   if (genres.length === 0) return <p className="max-w-xl text-muted-foreground">{t("empty")}</p>;
+  const top = view.order === "top";
   // Before the marks are read: an answer that is older than this is in them.
   const now = new Date();
   const entryIds = tracks.map((track) => track.entryId);
@@ -89,16 +94,21 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
         </ul>
       </nav>
       {tracks.length === 0 ? (
-        <p className="text-muted-foreground">{t("browse.none")}</p>
+        <p className="text-muted-foreground">{t(top ? "chart.none" : "browse.none")}</p>
       ) : (
         <ul className="flex flex-col gap-4">
-          {tracks.map((track) => {
+          {tracks.map((track, at) => {
             const left = timeLeft(track.msLeft);
             const mark = marks.get(track.entryId);
             return (
               <li key={track.entryId} className="flex flex-col gap-3 pixel-box border bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0">
+                    {top ? (
+                      <p className="font-pixel text-sm text-signal">
+                        {t("chart.place", { place: at + 1 })}
+                      </p>
+                    ) : null}
                     <h2 className="font-pixel text-lg wrap-anywhere">
                       {track.title}
                       {track.version ? (
@@ -149,7 +159,23 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
           })}
         </ul>
       )}
-      {view.page > 1 || hasMore ? (
+      {top ? (
+        <>
+          {workedOutAt ? (
+            <p className="text-sm text-muted-foreground">
+              {t.rich("chart.workedOut", { date: () => <DeviceTime at={workedOutAt} /> })}
+            </p>
+          ) : null}
+          <Disclosure heading={<h2 className="font-pixel text-base">{t("chart.how")}</h2>}>
+            <ul className="flex max-w-xl list-disc flex-col gap-2 ps-5 text-sm">
+              {CHART_RULES.map((rule) => (
+                <li key={rule}>{t(`chart.rules.${rule}`)}</li>
+              ))}
+            </ul>
+          </Disclosure>
+        </>
+      ) : null}
+      {!top && (view.page > 1 || hasMore) ? (
         <nav aria-label={t("browse.pages")} className="flex flex-wrap gap-3">
           {view.page > 1 ? (
             <Link

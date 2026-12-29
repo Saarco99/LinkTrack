@@ -18,19 +18,38 @@ const PLUS_TAG_DOMAINS = [
   "fastmail.com",
 ];
 
+const partsOf = (email: SQLWrapper) => {
+  const address = sql`lower(${email})`;
+  return {
+    address,
+    name: sql`split_part(split_part(${address}, '@', 1), '+', 1)`,
+    domain: sql`split_part(${address}, '@', 2)`,
+  };
+};
+
 /**
  * One spelling for every address that reaches the same mailbox. Gmail also
  * ignores dots. Other companies may treat each spelling as another person, so
  * their addresses are only compared in lower case.
  */
 function mailboxOf(email: SQLWrapper): SQL<string> {
-  const address = sql`lower(${email})`;
-  const name = sql`split_part(split_part(${address}, '@', 1), '+', 1)`;
-  const domain = sql`split_part(${address}, '@', 2)`;
+  const { address, name, domain } = partsOf(email);
   return sql<string>`case
     when ${domain} in ('gmail.com', 'googlemail.com') then replace(${name}, '.', '') || '@gmail.com'
     when ${inArray(domain, PLUS_TAG_DOMAINS)} then ${name} || '@' || ${domain}
     else ${address} end`;
+}
+
+/**
+ * The same for counting votes: drops everything after a "+" on every domain.
+ * Nobody loses anything when two people look like one here, and an own domain
+ * would otherwise give somebody as many voters as they like.
+ */
+export function voterMailboxOf(email: SQLWrapper): SQL<string> {
+  const { name, domain } = partsOf(email);
+  return sql<string>`case
+    when ${domain} in ('gmail.com', 'googlemail.com') then replace(${name}, '.', '') || '@gmail.com'
+    else ${name} || '@' || ${domain} end`;
 }
 
 /**
