@@ -183,8 +183,10 @@ export interface CampaignRecipientView {
   body: string | null;
   errorCode: string | null;
   sentAt: Date | null;
-  /** A queued email waits until then: the recipient's morning. */
+  /** A queued email waits until then: the recipient's morning, or the end of its own delay. */
   sendAfter: Date | null;
+  /** "Send later": how long after its approval the email may go; null without a delay. */
+  sendDelayMinutes: number | null;
   approvedAt: Date | null;
   /** The contact's IANA time zone, as stored; null when unknown or erased. */
   timeZone: string | null;
@@ -1122,6 +1124,7 @@ export async function listCampaignRecipients(
       errorCode: message.errorCode,
       sentAt: message.sentAt,
       sendAfter: message.sendAfter,
+      sendDelayMinutes: message.sendDelayMinutes,
       approvedAt: message.approvedAt,
       timeZone: contact.timezone,
       followUpAt: campaignRecipient.followUpAt,
@@ -1841,6 +1844,7 @@ export async function approveMessages(
         addressBounced: addressBounced(),
         timeZone: contact.timezone,
         deliverInMorning: campaign.deliverInMorning,
+        delayMinutes: message.sendDelayMinutes,
       })
       .from(message)
       .innerJoin(
@@ -1907,12 +1911,15 @@ export async function approveMessages(
     // Approval is the artist's go: email joins the paced send queue, and
     // SoundCloud, Trackstack, Instagram and WhatsApp go to the assisted queue (ADR-0003 §4).
     // The approval only decides when an email may go, never whether.
-    const mornings = wanted.flatMap(({ messageId, channel, deliverInMorning, timeZone }) => {
-      const spread = deliverySpread(messageId);
-      const at = sendAfterOf(planDelivery({ now, channel, deliverInMorning, timeZone, spread }));
-      return at !== null && approved.has(messageId) ? [{ messageId, at }] : [];
+    const times = wanted.flatMap((draft) => {
+      const at = sendAfterOf(
+        planDelivery({ ...draft, now, spread: deliverySpread(draft.messageId) }),
+      );
+      return at !== null && approved.has(draft.messageId)
+        ? [{ messageId: draft.messageId, at }]
+        : [];
     });
-    await writeSendAfter(tx, workspaceId, "approved", mornings);
+    await writeSendAfter(tx, workspaceId, "approved", times);
     await applyMessageTransitions(tx, {
       workspaceId,
       messageIds: [...approved],
@@ -1951,7 +1958,8 @@ async function writeSendAfter(
 /**
  * Turns "Deliver in each person's morning" on or off. Emails approved
  * earlier and still waiting follow the new choice at once: off sends them
- * as soon as the pace allows, on gives them a morning slot from now.
+ * as soon as the pace allows, on gives them a morning slot from now. An
+ * email with a delay of its own keeps it.
  */
 export async function setDeliverInMorning(
   workspaceId: string,
@@ -1996,17 +2004,107 @@ export async function setDeliverInMorning(
           eq(message.workspaceId, workspaceId),
           eq(campaignRecipient.campaignId, campaignId),
           eq(message.state, "queued"),
+          isNull(message.sendDelayMinutes),
         ),
       )
       // A send job may hold one of them right now; it keeps its own time.
       .for("update", { of: message, skipLocked: true });
     const times = waiting.map(({ id, channel, timeZone }) => {
       const spread = deliverySpread(id);
-      const plan = planDelivery({ now, channel, deliverInMorning, timeZone, spread });
+      const plan = planDelivery({
+        now,
+        channel,
+        deliverInMorning,
+        delayMinutes: null,
+        timeZone,
+        spread,
+      });
       return { messageId: id, at: sendAfterOf(plan) };
     });
     await writeSendAfter(tx, workspaceId, "queued", times);
     return true;
+  });
+}
+
+/**
+ * "Send later": sets the delay of these emails, or takes it off with null.
+ * It says when an approved email may go, never whether. A draft keeps the
+ * delay until its approval, where it starts; an email that is approved and
+ * waiting is planned again from now. Returns how many it changed: an email
+ * that is on its way, or gone, keeps its time.
+ */
+export async function setSendDelay(
+  workspaceId: string,
+  campaignId: string,
+  messageIds: readonly string[],
+  delayMinutes: number | null,
+  now: Date = new Date(),
+): Promise<number> {
+  return db().transaction(async (tx) => {
+    const found = await tx
+      .select({
+        messageId: message.id,
+        state: message.state,
+        channel: campaignRecipient.channel,
+        timeZone: contact.timezone,
+        deliverInMorning: campaign.deliverInMorning,
+      })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        campaign,
+        and(
+          eq(campaign.workspaceId, campaignRecipient.workspaceId),
+          eq(campaign.id, campaignRecipient.campaignId),
+        ),
+      )
+      .leftJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(campaignRecipient.campaignId, campaignId),
+          sql`${message.id} = any(${sql.param([...messageIds])}::uuid[])`,
+          eq(campaignRecipient.channel, "email"),
+          inArray(message.state, ["draft", "queued"]),
+          isNull(campaign.archivedAt),
+          eq(campaign.isSample, false),
+        ),
+      )
+      // The order of approveMessages, so the two wait for each other.
+      .orderBy(asc(message.id))
+      .for("update", { of: message });
+    if (found.length === 0) return 0;
+    await tx
+      .update(message)
+      .set({ sendDelayMinutes: delayMinutes })
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          sql`${message.id} = any(${sql.param(found.map((row) => row.messageId))}::uuid[])`,
+        ),
+      );
+    const times = found
+      .filter((row) => row.state === "queued")
+      .map((row) => ({
+        messageId: row.messageId,
+        at: sendAfterOf(
+          planDelivery({ ...row, now, delayMinutes, spread: deliverySpread(row.messageId) }),
+        ),
+      }));
+    await writeSendAfter(tx, workspaceId, "queued", times);
+    return found.length;
   });
 }
 

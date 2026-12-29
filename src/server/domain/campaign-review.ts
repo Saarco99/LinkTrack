@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { ASSISTED_CHANNELS, type AssistedChannel } from "./assisted-queue";
 import { NOTHING_TO_PLAY, type MessageState } from "./message-state";
+import { MAX_SEND_DELAY_MINUTES, SEND_DELAY_STEP_MINUTES } from "./send-delay";
 
 /**
  * Why LinkTrack cancelled a message, saved as its `error_code`. Any other
@@ -28,6 +29,14 @@ export const MAX_APPROVALS = 10_000;
 
 /** The messages the artist was shown and approves, as the review page sends them. */
 export const approvalListSchema = z.array(z.uuid()).min(1).max(MAX_APPROVALS);
+
+/** "Send later": minutes between the approval and the sending; null takes the delay off. */
+export const sendDelaySchema = z
+  .int()
+  .min(SEND_DELAY_STEP_MINUTES)
+  .max(MAX_SEND_DELAY_MINUTES)
+  .multipleOf(SEND_DELAY_STEP_MINUTES)
+  .nullable();
 
 /** What the review step needs to know about one message. */
 export interface ReviewMessage {

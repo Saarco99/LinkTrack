@@ -252,9 +252,12 @@ export const message = pgTable(
     queuedAt: timestamp({ withTimezone: true }),
     /**
      * A queued email is not sent before this moment: the recipient's morning,
-     * set at approval. Null sends as soon as pace and daily cap allow.
+     * or the end of its own delay, set at approval. Null sends as soon as pace
+     * and daily cap allow.
      */
     sendAfter: timestamp({ withTimezone: true }),
+    /** "Send later": how long after its approval this email may go. Null: no delay of its own. */
+    sendDelayMinutes: integer(),
     sentAt: timestamp({ withTimezone: true }),
     failedAt: timestamp({ withTimezone: true }),
     attempts: integer().notNull().default(0),
@@ -303,6 +306,7 @@ export const message = pgTable(
       .on(table.workspaceId, table.bouncedAt)
       .where(sql`${table.bouncedAt} is not null`),
     check("message_attempts_check", sql`${table.attempts} >= 0`),
+    check("message_send_delay_check", sql`${table.sendDelayMinutes} between 1 and 10080`),
     check(
       "message_bounce_check",
       sql`(${table.bouncedAt} is null) = (${table.bounceReason} is null) and (${table.bounceStatus} is null or (${table.bouncedAt} is not null and ${table.bounceStatus} ~ '^[245]\\.[0-9]{1,3}\\.[0-9]{1,3}$'))`,

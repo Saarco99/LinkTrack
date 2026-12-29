@@ -237,7 +237,8 @@ describe("campaigns from before releases, after the migration", () => {
       // From 0055: whose entry it still is after a merge. None here.
       campaign_recipient: ["merged_contact_id"],
       // From 0056: only messages sent by hand go to an opened profile.
-      message: ["opened_addresses"],
+      // From 0069: nobody had asked for a delay.
+      message: ["opened_addresses", "send_delay_minutes"],
       // From 0061: nobody knows how long the sound of an older visit was.
       listen_session: ["heard_length_ms"],
       listen_event: ["track_id"],

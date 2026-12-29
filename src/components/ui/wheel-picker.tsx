@@ -89,7 +89,7 @@ function Column({ label, values, value, onChange, format = String, unit, spoken 
   };
 
   return (
-    <div className="flex items-center gap-1.5 rounded px-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+    <div className="flex items-center gap-1 rounded px-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
       <input
         ref={slider}
         type="range"
@@ -138,7 +138,7 @@ function Column({ label, values, value, onChange, format = String, unit, spoken 
           pick(index + away);
           slider.current?.focus({ preventScroll: true });
         }}
-        className="h-55 min-w-12 cursor-pointer touch-pan-y [scrollbar-width:none] snap-y snap-mandatory overflow-y-auto overscroll-contain mask-y-from-55% mask-y-to-100% select-none [&::-webkit-scrollbar]:hidden"
+        className="h-55 min-w-9 cursor-pointer touch-pan-y [scrollbar-width:none] snap-y snap-mandatory overflow-y-auto overscroll-contain mask-y-from-55% mask-y-to-100% select-none [&::-webkit-scrollbar]:hidden"
       >
         {/* Two empty rows above and below, so the first and last reach the middle. */}
         <div className="py-22">
@@ -156,7 +156,7 @@ function Column({ label, values, value, onChange, format = String, unit, spoken 
           ))}
         </div>
       </div>
-      <span aria-hidden className="min-w-8 text-sm text-muted-foreground">
+      <span aria-hidden className="text-sm text-muted-foreground">
         {unit}
       </span>
     </div>
