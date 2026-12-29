@@ -44,6 +44,7 @@ import {
 } from "@/components/deliverability/inbox-check-panel";
 import { useFirstError } from "@/components/use-first-error";
 import type { DeliverabilityFix } from "@/server/domain/deliverability";
+import { useCameToSaved } from "./message-intro";
 import { MessagePreviewPanel } from "./message-preview";
 import { SavedTemplates, type TemplateChoice } from "./saved-templates";
 import { StartFrom } from "./start-from";
@@ -79,8 +80,8 @@ export function ComposeForm({
   const errorText = useErrorText();
   const phonePreview = usePhonePreview();
   // On a phone, somebody who comes back to change a word wants the message, not
-  // the texts to start from. Decided once: a first save moves nothing.
-  const [foldsStarts] = useState(saved !== null);
+  // the texts to start from.
+  const foldsStarts = useCameToSaved(saved !== null);
   const [startsOpen, setStartsOpen] = useState(false);
   const [previewed, setPreviewed] = useState(0);
   const text = useTemplateText();
@@ -282,7 +283,7 @@ export function ComposeForm({
     >
       <input type="hidden" name="known" value={known} />
       <div className="grid gap-8 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6 max-sm:gap-4">
+        <div className="flex min-w-0 flex-col gap-6 max-sm:gap-3">
           {unsaved && !conflict && (moved || current.putBack) ? (
             <div
               role="status"
@@ -300,10 +301,10 @@ export function ComposeForm({
               aria-expanded={startsOpen}
               aria-controls={STARTS_ID}
               onClick={() => setStartsOpen(!startsOpen)}
-              className="group -mt-4 flex min-h-11 items-center gap-3 border-b border-border py-2 text-start text-sm hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:hidden"
+              className="group flex first:-mt-5 min-h-11 items-center gap-3 border-b border-border py-2 text-start text-sm hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:hidden"
             >
               <PixelIcon name="down" className="size-3 shrink-0 group-aria-expanded:rotate-180" />
-              {t("startOver")}
+              {t("textsAndTemplates")}
             </button>
           ) : null}
           <div

@@ -5,7 +5,6 @@ import { getTranslations } from "next-intl/server";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
 import { env } from "@/lib/env";
-import { cn } from "@/lib/utils";
 import { detectProvider } from "@/server/domain/email-providers";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import { getCampaign } from "@/server/repositories/campaigns";
@@ -17,6 +16,7 @@ import { saveTemplateAction } from "../../actions";
 import { NothingToPlay } from "../../nothing-to-play";
 import { StepNoticeBox } from "../../step-notice";
 import { ComposeForm } from "./compose-form";
+import { MessageIntro } from "./message-intro";
 
 async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[campaignId]/message">) {
   const [{ campaignId }, query, { membership }, t] = await Promise.all([
@@ -48,11 +48,10 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
   return (
     <div className="flex flex-col gap-6">
       {notice ? <StepNoticeBox campaignId={campaignId} notice={notice} /> : null}
-      {/* On a phone the bar of steps says where this is, once the message was explained. */}
-      <div className={cn("flex flex-col gap-1", saved !== null && "max-sm:sr-only")}>
+      <MessageIntro saved={saved !== null}>
         <h2 className="font-pixel text-2xl">{t("title")}</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">{t("intro")}</p>
-      </div>
+      </MessageIntro>
       <NothingToPlay tracks={silent} isRelease={campaign.releaseId !== null} />
       <ComposeForm
         campaignId={campaignId}

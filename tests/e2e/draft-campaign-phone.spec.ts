@@ -81,7 +81,7 @@ test.describe("the texts to start from on a phone", () => {
     const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
     const campaignId = await seedCampaign(workspaceId, [{ name: "Mara" }]);
     const starts = page.getByRole("group", { name: "Start from" });
-    const line = page.getByRole("button", { name: "Start from another text" });
+    const line = page.getByRole("button", { name: "Texts and templates" });
 
     await query("update campaign set subject_template = null, body_template = '' where id = $1", [
       campaignId,
@@ -89,6 +89,26 @@ test.describe("the texts to start from on a phone", () => {
     await page.goto(`/campaigns/${campaignId}/message`);
     await expect(starts).toBeVisible();
     await expect(line).toHaveCount(0);
+    const title = page.getByRole("heading", { level: 2, name: "Write your message" });
+    await expect.poll(async () => (await title.boundingBox())?.height).toBeGreaterThan(10);
+
+    // A first save moves nothing; coming back from the next step does.
+    await starts.getByRole("button", { name: "A label" }).tap();
+    const place = (await starts.boundingBox())?.y;
+    await page.getByRole("button", { name: "Save", exact: true }).tap();
+    await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(line).toHaveCount(0);
+    expect((await starts.boundingBox())?.y).toBe(place);
+    await page.getByRole("button", { name: /^Next: review/ }).tap();
+    await expect(page).toHaveURL(/\/review/);
+    await page
+      .getByRole("link", { name: /Message/ })
+      .first()
+      .tap();
+    await expect(page).toHaveURL(/\/message/);
+    await expect(line).toHaveAttribute("aria-expanded", "false");
+    await expect(starts).toBeHidden();
 
     await query(
       `update campaign set subject_template = 'A track for you',

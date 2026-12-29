@@ -262,9 +262,9 @@ function FieldBar({ typing, ...props }: { typing: boolean } & Omit<FieldRowProps
     <div
       role="group"
       aria-label={t("addTo", { part: props.target })}
-      className="flex min-w-0 flex-col gap-2"
+      className="flex min-w-0 flex-col gap-2 max-sm:gap-1"
     >
-      <p aria-hidden className="font-pixel text-sm text-muted-foreground max-sm:hidden">
+      <p aria-hidden className="font-pixel text-sm text-muted-foreground max-sm:text-xs">
         {t("addTo", { part: props.target })}
       </p>
       <p aria-live="polite" className="sr-only">

@@ -3180,7 +3180,7 @@
       "body": "Message",
       "bodyHint": "Plain text. Recipients see it as a personal email, not a newsletter.",
       "startFrom": "Start from",
-      "startOver": "Start from another text",
+      "textsAndTemplates": "Texts and templates",
       "starts": {
         "friend": {
           "label": "A friend",
