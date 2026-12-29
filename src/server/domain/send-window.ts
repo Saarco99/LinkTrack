@@ -2,8 +2,8 @@
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 /**
- * Local hours in the recipient's time zone when a message may arrive, such
- * as weekday mornings (PROJECT_CONTEXT §5). Windows do not cross midnight.
+ * Hours of the day in one time zone, such as when the daily digest may arrive.
+ * Windows do not cross midnight.
  */
 export type SendWindow = {
   days: readonly IsoWeekday[];

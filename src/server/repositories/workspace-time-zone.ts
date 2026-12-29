@@ -22,22 +22,17 @@ export async function followDeviceClock(
   workspaceId: string,
   actorUserId: string,
   device: string,
-  now: Date = new Date(),
 ): Promise<boolean> {
   return db().transaction(async (tx) => {
     const [row] = await tx
       .select({ current: workspace.timezone })
       .from(workspace)
       .where(eq(workspace.id, workspaceId))
+      // storeReleaseDay holds this row too, so no day is set on a clock that changes.
       .for("update");
     if (!row || row.current === device) return false;
     const waiting = await tx
-      .select({
-        status: track.status,
-        releaseDate: track.releaseDate,
-        releaseDaySetAt: track.releaseDaySetAt,
-        releasedAt: track.releasedAt,
-      })
+      .select({ id: track.id })
       .from(track)
       .where(
         and(
@@ -48,8 +43,10 @@ export async function followDeviceClock(
           isNull(track.archivedAt),
           eq(track.isSample, false),
         ),
-      );
-    if (!followsDevice({ current: row.current, device, waiting, now })) return false;
+      )
+      .limit(1);
+    const releaseWaits = waiting.length > 0;
+    if (!followsDevice({ current: row.current, device, releaseWaits })) return false;
     await tx.update(workspace).set({ timezone: device }).where(eq(workspace.id, workspaceId));
     await tx.insert(auditLog).values({
       workspaceId,

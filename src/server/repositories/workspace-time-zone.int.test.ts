@@ -31,35 +31,31 @@ describe("the artist's clock", () => {
   });
 
   it("does not move a release day that waits, until the track is out", async () => {
-    // 22 December in UTC, 23 December in Tokyo.
-    const now = new Date("2026-12-22T18:00:00Z");
+    const now = new Date();
     const workspaceId = await createWorkspace();
     const otherWorkspaceId = await createWorkspace();
     const userId = await createUser();
-    const schedule = async (owner: string, releaseDate: string) => {
+    const schedule = async (owner: string) => {
       const id = await createTrack(owner);
       await db()
         .update(track)
-        .set({ status: "scheduled", releaseDate, releaseDaySetAt: now })
+        .set({ status: "scheduled", releaseDate: "2099-01-15", releaseDaySetAt: now })
         .where(eq(track.id, id));
       return id;
     };
-    const follow = (device: string) => followDeviceClock(workspaceId, userId, device, now);
     // Another artist's release holds nothing up.
-    await schedule(otherWorkspaceId, "2026-12-23");
-    const trackId = await schedule(workspaceId, "2026-12-23");
+    await schedule(otherWorkspaceId);
+    expect(await followDeviceClock(workspaceId, userId, "Europe/Berlin")).toBe(true);
+    const trackId = await schedule(workspaceId);
 
-    expect(await follow("Asia/Tokyo")).toBe(false);
-    expect(await getWorkspaceTimeZone(workspaceId)).toBe("UTC");
-    expect(await follow("Europe/Berlin")).toBe(true);
-    // The zone is known now, so a trip changes nothing while the day waits.
-    expect(await follow("America/New_York")).toBe(false);
+    expect(await followDeviceClock(workspaceId, userId, "America/New_York")).toBe(false);
+    expect(await getWorkspaceTimeZone(workspaceId)).toBe("Europe/Berlin");
 
     await db()
       .update(track)
       .set({ status: "released", releasedAt: now })
       .where(eq(track.id, trackId));
-    expect(await follow("America/New_York")).toBe(true);
+    expect(await followDeviceClock(workspaceId, userId, "America/New_York")).toBe(true);
     expect(await getWorkspaceTimeZone(workspaceId)).toBe("America/New_York");
   });
 });

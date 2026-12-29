@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
+import { useDeviceTimeZone } from "@/components/device-time";
 import { Button } from "@/components/ui/button";
 import { useFirstError } from "@/components/use-first-error";
 import {
@@ -21,19 +22,21 @@ export function FollowUpScheduleForm({
   name,
   sentAt,
   scheduledAt,
-  timeZone,
+  timeZone: savedZone,
 }: {
   action: (state: FollowUpScheduleState, formData: FormData) => Promise<FollowUpScheduleState>;
   /** Who the follow-up is for. */
   name: string;
   sentAt: Date;
   scheduledAt: Date | null;
+  /** The clock LinkTrack keeps for the artist: used until the device's is known. */
   timeZone: string;
 }) {
   const t = useTranslations("campaigns.review.followUp");
   const [state, formAction, pending] = useActionState(action, initialState);
   const form = useFirstError(state);
   const id = useId();
+  const timeZone = useDeviceTimeZone() ?? savedZone;
   const minimum = formatDateTimeLocal(defaultFollowUpAt(sentAt), timeZone) ?? "";
   const maximum = formatDateTimeLocal(latestFollowUpAt(sentAt), timeZone) ?? undefined;
   const value = formatDateTimeLocal(scheduledAt ?? defaultFollowUpAt(sentAt), timeZone) ?? minimum;
@@ -66,7 +69,10 @@ export function FollowUpScheduleForm({
       <label htmlFor={id} className="font-pixel text-sm text-signal">
         {t("dateTime")}
       </label>
+      {/* The typed hour is read on the clock it was shown on. */}
+      <input type="hidden" name="timeZone" value={timeZone} />
       <input
+        key={timeZone}
         id={id}
         name="followUpAt"
         type="datetime-local"

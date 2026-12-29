@@ -3407,7 +3407,7 @@
         "emailsLater": "{count, plural, one {# email goes out from {from} later, when the time you set is over.} other {# emails go out from {from} later, when the time you set is over.}}"
       },
       "erased": "Deleted contact",
-      "sentAt": "Sent {date}",
+      "sentAt": "Sent <date></date>",
       "subject": "Subject:",
       "approve": "Approve and send",
       "approveNamed": "Approve and send the message to {name}",
@@ -3506,8 +3506,8 @@
         "address_bounced": "Not sent: an earlier email to this address came back because it does not exist. Change the address on the contact page.",
         "gmail_disconnected": "Gmail is disconnected."
       },
-      "replied": "Replied {date}",
-      "repliedByHand": "Marked as replied {date}",
+      "replied": "Replied <date></date>",
+      "repliedByHand": "Marked as replied <date></date>",
       "markReplied": "Mark as replied",
       "markRepliedNamed": "Mark {name} as replied",
       "followUp": {

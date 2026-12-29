@@ -7,6 +7,7 @@ import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WheelPicker } from "@/components/ui/wheel-picker";
+import { deviceTimeZone } from "@/lib/device-time-zone";
 import { numbers } from "@/lib/wheel";
 import {
   delayMinutes,
@@ -41,7 +42,6 @@ export function SendLater({
   people,
   action,
   one = false,
-  artistTimeZone,
   hasByHand = false,
 }: {
   /** Whoever gets an email that has not gone out. */
@@ -52,8 +52,6 @@ export function SendLater({
   ) => Promise<{ ok: boolean; changed: number }>;
   /** Inside one message, where nobody has to be picked. */
   one?: boolean;
-  /** The clock LinkTrack keeps for the artist; null until it knows one: then the device's. */
-  artistTimeZone: string | null;
   /** The campaign also has messages that the artist sends. */
   hasByHand?: boolean;
 }) {
@@ -252,7 +250,7 @@ export function SendLater({
                       month: "short",
                       hour: "2-digit",
                       minute: "2-digit",
-                      timeZone: artistTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+                      timeZone: deviceTimeZone() ?? undefined,
                     }),
                   })}
                 </p>

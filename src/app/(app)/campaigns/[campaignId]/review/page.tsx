@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DeviceTime } from "@/components/device-time";
 import { BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
@@ -40,7 +41,6 @@ import { NOTHING_TO_PLAY } from "@/server/domain/message-state";
 import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
-import { isKnownTimeZone } from "@/server/domain/send-time";
 import { delayText } from "@/server/domain/send-delay";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import {
@@ -141,10 +141,6 @@ const WAITS: ReadonlySet<CampaignRecipientView["state"]> = new Set([
   "queued",
   "awaiting_manual",
 ]);
-
-/** "UTC" is the column's default, not a choice: then the device's zone is used. */
-const chosenTimeZone = (timeZone: string) =>
-  timeZone !== "UTC" && isKnownTimeZone(timeZone) ? timeZone : null;
 
 /** An email that has not gone out can be sent later. */
 function laterPeople(recipients: readonly CampaignRecipientView[], erased: string): LaterPerson[] {
@@ -443,7 +439,6 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
             <SendLater
               people={laterPeople(recipients, t("erased"))}
               action={setSendDelayAction.bind(null, campaignId)}
-              artistTimeZone={chosenTimeZone(campaign.timeZone)}
               hasByHand={recipients.some((recipient) => recipient.channel !== "email")}
             />
             <SendingStatus campaign={campaign} recipients={recipients} />
@@ -613,7 +608,8 @@ async function MessageBody({
   const { recipient, preview, problem } = item;
   const name = recipient.name || t("erased");
   const isDraft = recipient.state === "draft";
-  const artistTimeZone = chosenTimeZone(timeZone);
+  const { sentAt } = recipient;
+  const repliedAt = recipient.reply?.receivedAt;
   // Older messages no longer get a follow-up draft, so there is nothing to schedule.
   const followUpsSentAfter = followUpSentAfter(new Date());
 
@@ -622,26 +618,16 @@ async function MessageBody({
       {recipient.toAddress || recipient.sentAt ? (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm break-all text-muted-foreground">
           {recipient.toAddress ? <span>{recipient.toAddress}</span> : null}
-          {recipient.sentAt ? (
-            <span>
-              {t("sentAt", {
-                date: format.dateTime(recipient.sentAt, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }),
-              })}
-            </span>
+          {sentAt ? (
+            <span>{t.rich("sentAt", { date: () => <DeviceTime at={sentAt} /> })}</span>
           ) : null}
         </p>
       ) : null}
-      {recipient.reply ? (
+      {recipient.reply && repliedAt ? (
         <div className="flex flex-col gap-1 border-s-2 border-success ps-3">
           <p className="font-pixel text-sm text-success">
-            {t(recipient.reply.source === "manual" ? "repliedByHand" : "replied", {
-              date: format.dateTime(recipient.reply.receivedAt, {
-                dateStyle: "medium",
-                timeStyle: "short",
-              }),
+            {t.rich(recipient.reply.source === "manual" ? "repliedByHand" : "replied", {
+              date: () => <DeviceTime at={repliedAt} />,
             })}
           </p>
           {recipient.reply.snippet ? (
@@ -655,14 +641,13 @@ async function MessageBody({
         <DeliveryTime
           at={deliveryAt}
           draft={isDraft}
-          artistTimeZone={artistTimeZone}
           serverText={format.dateTime(deliveryAt, {
             weekday: "short",
             day: "numeric",
             month: "short",
             hour: "2-digit",
             minute: "2-digit",
-            timeZone: artistTimeZone ?? "UTC",
+            timeZone,
           })}
         />
       ) : null}
@@ -693,7 +678,6 @@ async function MessageBody({
             one
             people={laterPeople([recipient], name)}
             action={setSendDelayAction.bind(null, campaignId)}
-            artistTimeZone={artistTimeZone}
           />
         )}
         {recipient.state === "awaiting_manual" ? (

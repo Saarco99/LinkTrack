@@ -303,7 +303,12 @@ export async function saveFollowUpScheduleAction(
   if (!localDateTime.success) {
     return { status: "error", reason: "invalid_date_time" };
   }
-  const result = await setFollowUpSchedule(membership.workspaceId, messageId, localDateTime.data);
+  const timeZone = z.string().min(1).max(100).safeParse(formData.get("timeZone"));
+  if (!timeZone.success) return { status: "error", reason: "invalid_time_zone" };
+  const result = await setFollowUpSchedule(membership.workspaceId, messageId, {
+    localDateTime: localDateTime.data,
+    timeZone: timeZone.data,
+  });
   if (!result.ok) return { status: "error", reason: result.reason };
   refresh();
   return { status: "saved" };

@@ -1981,13 +1981,6 @@ export async function setSendDelay(
           eq(campaign.id, campaignRecipient.campaignId),
         ),
       )
-      .leftJoin(
-        contact,
-        and(
-          eq(contact.workspaceId, campaignRecipient.workspaceId),
-          eq(contact.id, campaignRecipient.contactId),
-        ),
-      )
       .where(
         and(
           eq(message.workspaceId, workspaceId),

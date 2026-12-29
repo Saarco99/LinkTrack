@@ -4,6 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
+import { DeviceTime } from "@/components/device-time";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { BounceBadge, BounceReasonText } from "@/components/bounce-notice";
 import { SampleBadge } from "../sample-data/sample-badge";
@@ -474,9 +475,7 @@ async function SentMessageCard({
           <Badge variant="outline">{t("tags.commented")}</Badge>
         ) : null}
         <span className="text-sm text-muted-foreground">
-          {row.sentAt
-            ? format.dateTime(row.sentAt, { dateStyle: "medium", timeStyle: "short" })
-            : t("notSent")}
+          {row.sentAt ? <DeviceTime at={row.sentAt} /> : t("notSent")}
         </span>
       </header>
 
