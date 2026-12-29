@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Out-of-office answers are no replies.** When somebody's mailbox answered your promo by itself, LinkTrack counted it as a reply and suggested no follow-up. Now only what a person wrote counts. Automatic answers saved before this stay in your list.
+- **Out-of-office answers are no replies.** When somebody's mailbox answered your promo by itself, LinkTrack counted it as a reply and suggested no follow-up. Now an answer that says it was sent automatically no longer counts. Automatic answers saved before this stay in your list.
 
 ## [1.6.0] - 2026-12-30
 
