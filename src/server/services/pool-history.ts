@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNotNull, lt, or, sql } from "drizzle-orm";
+import { aliasedTable, and, desc, eq, isNotNull, lt, not, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
@@ -11,11 +11,11 @@ import {
   trackAudio,
 } from "@/server/db/schema";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
-import { canBeHeard, today } from "./pool";
+import { artistForListener, canBeHeard, titleForListener, today } from "./pool";
 
 /*
  * What a listener did in the pool, for their own page (#276). It names tracks
- * that have left as well, by the title they had then, and plays none of them.
+ * that have left as well, and plays none of them.
  */
 
 /** More than anybody reads on one page. */
@@ -23,7 +23,8 @@ export const HISTORY_SHOWN = 100;
 
 interface OwnTrack {
   entryId: string;
-  title: string;
+  /** Null for a track that an admin took out, or whose artist is shut out. */
+  title: string | null;
   artist: string | null;
   /** It is in the pool now. */
   inPool: boolean;
@@ -41,8 +42,8 @@ export interface PlayedTrack extends OwnTrack {
 
 const ownTrack = {
   entryId: poolEntry.id,
-  title: poolEntry.title,
-  artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
+  title: titleForListener,
+  artist: artistForListener,
   inPool: sql<boolean>`coalesce(${canBeHeard}, false)`,
 };
 
@@ -90,8 +91,8 @@ export async function playedTracks(userId: string): Promise<PlayedTrack[]> {
 
 /**
  * Deletes what was stored about a listener's listening. The artists' numbers
- * stay as plain totals. What the server sent today stays without the rest,
- * until the next time: the daily limit counts it.
+ * stay as plain totals. What the server sent today stays without the rest: the
+ * daily limit counts it, and `tidyPoolListens` deletes it.
  */
 export async function clearHistory(userId: string): Promise<void> {
   await db().transaction(async (tx) => {
@@ -107,7 +108,42 @@ export async function clearHistory(userId: string): Promise<void> {
       .where(and(eq(poolListen.userId, userId), lt(poolListen.day, today)));
     await tx
       .update(poolListen)
-      .set({ listenedMs: 0, played: false, depth: 0 })
+      .set({
+        listenedMs: 0,
+        played: false,
+        depth: 0,
+        // Played again today, it is no second play for the artist.
+        counted: or(poolListen.counted, poolListen.played),
+      })
       .where(eq(poolListen.userId, userId));
   });
+}
+
+/**
+ * Deletes days that only say how much sound somebody got of a track they never
+ * played, or whose history they cleared. The daily limit reads one day; a page
+ * that was open at midnight has one more to report its play.
+ */
+export async function tidyPoolListens(): Promise<void> {
+  const other = aliasedTable(poolListen, "other");
+  await db()
+    .delete(poolListen)
+    .where(
+      and(
+        not(poolListen.played),
+        lt(poolListen.day, sql`${today} - 1`),
+        notExists(
+          db()
+            .select({ day: other.day })
+            .from(other)
+            .where(
+              and(
+                eq(other.entryId, poolListen.entryId),
+                eq(other.userId, poolListen.userId),
+                other.played,
+              ),
+            ),
+        ),
+      ),
+    );
 }

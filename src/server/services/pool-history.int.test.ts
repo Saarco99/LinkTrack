@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
-import { poolEntry, poolListen } from "@/server/db/schema";
+import { poolEntry, poolListen, track as trackTable } from "@/server/db/schema";
 import { putInPool, takeOutOfPool } from "./pool";
-import { clearHistory, likedTracks, playedTracks } from "./pool-history";
+import { clearHistory, likedTracks, playedTracks, tidyPoolListens } from "./pool-history";
 import { poolResults, reactInPool } from "./pool-results";
 
 beforeEach(() => db().delete(poolEntry));
@@ -67,6 +67,29 @@ describe("a listener's own tracks", () => {
     expect(await likedTracks(jo)).toEqual([]);
   });
 
+  it("uses today's names while a track is in, the old title after, and none for one an admin took out", async () => {
+    const entry = await inThePool("First");
+    const mara = await createListener();
+    await reactInPool({ userId: mara, entryId: entry.entryId, reaction: "like", on: true });
+    const listed = async () => {
+      const [found] = await likedTracks(mara);
+      return { title: found?.title, artist: found?.artist };
+    };
+    await db()
+      .update(trackTable)
+      .set({ title: "Renamed", artistDisplay: "Nova Lights x Lena Hart" })
+      .where(eq(trackTable.id, entry.trackId));
+    expect(await listed()).toEqual({ title: "Renamed", artist: "Nova Lights x Lena Hart" });
+    await db()
+      .update(poolEntry)
+      .set({ removedAt: new Date(), removedReason: "Not theirs" })
+      .where(eq(poolEntry.id, entry.entryId));
+    expect(await listed()).toEqual({ title: null, artist: null });
+    await db().update(poolEntry).set({ removedAt: null, removedReason: null });
+    await takeOutOfPool(entry.workspaceId, entry.trackId);
+    expect(await listed()).toEqual({ title: "First", artist: "Nova Lights" });
+  });
+
   it("lists what was played once, with the last day and the furthest point", async () => {
     const [first, second] = [await inThePool("First"), await inThePool("Second")];
     const [mara, jo] = [await createListener(), await createListener()];
@@ -98,8 +121,31 @@ it("clears the history, and keeps the artist's numbers, the likes and today's tr
   expect(await playedTracks(mara)).toEqual([]);
   expect(await poolResults(track.workspaceId, track.trackId)).toEqual(before);
   expect(await db().select().from(poolListen).where(eq(poolListen.userId, mara))).toMatchObject([
-    { day: dayAgo(0), bytesServed: 5000, listenedMs: 0, played: false, depth: 0 },
+    { day: dayAgo(0), bytesServed: 5000, listenedMs: 0, played: false, depth: 0, counted: true },
   ]);
+  // Played again on the same day: in their list, and no second play for the artist.
+  await db().update(poolListen).set({ played: true }).where(eq(poolListen.userId, mara));
+  expect(await playedTracks(mara)).toHaveLength(1);
+  expect(await poolResults(track.workspaceId, track.trackId)).toEqual(before);
+  await clearHistory(mara);
+  expect(await poolResults(track.workspaceId, track.trackId)).toEqual(before);
   expect(await likedTracks(mara)).toHaveLength(1);
   expect(await playedTracks(jo)).toHaveLength(1);
+});
+
+it("deletes old days without a play, and keeps those of a track somebody played", async () => {
+  const [first, second] = [await inThePool("First"), await inThePool("Second")];
+  const mara = await createListener();
+  const loaded = { played: false, listenedMs: 0 };
+  await heard(first, mara, dayAgo(3), loaded);
+  await heard(first, mara, dayAgo(1), loaded);
+  await heard(second, mara, dayAgo(4));
+  await heard(second, mara, dayAgo(3), loaded);
+  await tidyPoolListens();
+  const left = await db().select().from(poolListen).orderBy(poolListen.day);
+  expect(left.map(({ entryId, day }) => [entryId, day])).toEqual([
+    [second.entryId, dayAgo(4)],
+    [second.entryId, dayAgo(3)],
+    [first.entryId, dayAgo(1)],
+  ]);
 });

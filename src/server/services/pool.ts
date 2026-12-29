@@ -86,6 +86,24 @@ export const canBeHeard = and(
   sql`not ${ownerIsShutOut}`,
 );
 
+/** An admin's decision may be about the title or the name, so neither shows any more. */
+const isWithheld = or(isNotNull(poolEntry.removedAt), ownerIsShutOut);
+
+/**
+ * What a listener's own lists call a track: as in the pool while it is in, and
+ * by its title there once it has left. Null when it is withheld.
+ */
+export const titleForListener = sql<string | null>`case
+  when ${canBeHeard} then ${track.title}
+  when ${isWithheld} then null
+  else ${poolEntry.title} end`;
+
+/** Once a track has left, only the profile's name: the track's own may name a release nobody knows of yet. */
+export const artistForListener = sql<string | null>`case
+  when ${canBeHeard} then coalesce(${track.artistDisplay}, ${artistProfile.displayName})
+  when ${isWithheld} then null
+  else ${artistProfile.displayName} end`;
+
 const msLeft =
   sql<number>`greatest(0, extract(epoch from ${poolEntry.endsAt} - now()) * 1000)`.mapWith(Number);
 

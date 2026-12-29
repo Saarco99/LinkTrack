@@ -8,7 +8,7 @@ import { requireListener } from "@/server/auth/session";
 import { GENRES } from "@/server/domain/genres";
 import { POOL_ORDERS } from "@/server/domain/pool";
 import { ListenerForm } from "./listener-form";
-import { PoolTracks } from "./pool-tracks";
+import { PoolTracks, type PoolView } from "./pool-tracks";
 
 const viewSchema = z.object({
   genre: z.enum(GENRES).nullable().catch(null),
@@ -16,6 +16,12 @@ const viewSchema = z.object({
   track: z.uuid().nullable().catch(null),
   page: z.coerce.number().int().min(1).max(500).catch(1),
 });
+
+/** One track is looked for in the whole pool, whatever else the address says. */
+function viewOf(query: unknown): PoolView {
+  const view = viewSchema.parse(query);
+  return view.track ? { genre: null, order: "new", page: 1, track: view.track } : view;
+}
 
 export default async function PoolPage({ searchParams }: PageProps<"/pool">) {
   const t = await getTranslations("common");
@@ -49,7 +55,7 @@ async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) 
     <>
       <PageTitle tagline="pool">{t("title")}</PageTitle>
       {open ? (
-        <PoolTracks view={viewSchema.parse(query)} userId={user.id} />
+        <PoolTracks view={viewOf(query)} userId={user.id} />
       ) : blocked !== null ? (
         <div className="flex max-w-xl flex-col gap-3">
           <p>{t("blocked.text")}</p>

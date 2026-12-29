@@ -23,7 +23,7 @@ import {
 import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import { HEARD_MOST_PERCENT, type PoolReaction } from "@/server/domain/pool-reactions";
-import { canBeHeard } from "./pool";
+import { canBeHeard, titleForListener } from "./pool";
 
 /*
  * What listeners do with tracks in the pool, and the numbers an artist gets
@@ -297,7 +297,7 @@ export async function poolResults(
   workspaceId: string,
   trackId: string,
 ): Promise<PoolResults | null> {
-  const listens = sql`from ${poolListen} where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played}`;
+  const listens = sql`from ${poolListen} where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played} and not ${poolListen.counted}`;
   const reactions = sql`from ${poolReaction} where ${poolReaction.entryId} = ${poolEntry.id}`;
   const [row] = await db()
     .select({
@@ -327,16 +327,18 @@ const showsThemselves = sql`num_nonnulls(${poolReaction.comment}, ${poolReaction
 /** What artists got from this listener, for the listener's settings. Newest stay first. */
 export async function shownToArtists(
   userId: string,
-): Promise<{ entryId: string; track: string; contact: boolean; comment: string | null }[]> {
+): Promise<{ entryId: string; track: string | null; contact: boolean; comment: string | null }[]> {
   return db()
     .select({
       entryId: poolEntry.id,
-      track: poolEntry.title,
+      track: titleForListener,
       contact: sql<boolean>`${poolReaction.contactAt} is not null`,
       comment: poolReaction.comment,
     })
     .from(poolReaction)
     .innerJoin(poolEntry, eq(poolEntry.id, poolReaction.entryId))
+    .innerJoin(track, eq(track.id, poolEntry.trackId))
+    .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
     .where(and(eq(poolReaction.userId, userId), showsThemselves))
     .orderBy(desc(poolEntry.startsAt), poolEntry.id);
 }

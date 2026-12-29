@@ -1,0 +1,2 @@
+ALTER TABLE "pool_listen" ADD COLUMN "counted" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX "pool_listen_unplayed_day_idx" ON "pool_listen" USING btree ("day") WHERE not "pool_listen"."played";

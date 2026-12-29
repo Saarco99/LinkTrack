@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense, type ReactNode } from "react";
 import { PageTitle } from "@/components/page-title";
-import { PendingButton } from "@/components/pending-button";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { requireListener } from "@/server/auth/session";
 import {
@@ -13,8 +12,8 @@ import {
   type LikedTrack,
   type PlayedTrack,
 } from "@/server/services/pool-history";
-import { takeBackAction } from "../actions";
-import { ClearHistory } from "./clear-history";
+import { clearHistoryAction, takeBackAction } from "../actions";
+import { OwnList, TakeBack } from "../own-list";
 
 export default async function MyTracksPage() {
   // Before the title: it would tell of a pool that is off.
@@ -41,13 +40,10 @@ async function MyTracks() {
   ]);
   return (
     <>
-      <section aria-labelledby="liked" className="flex max-w-xl flex-col gap-4">
-        <h2 id="liked" className="font-pixel text-2xl">
-          {t("liked")}
-        </h2>
-        <p role="status" className="text-sm text-muted-foreground empty:hidden">
-          {liked.length === 0 ? t("noneLiked") : null}
-        </p>
+      <OwnList id="liked" title={t("liked")}>
+        {liked.length > 0 ? null : (
+          <p className="text-sm text-muted-foreground">{t("noneLiked")}</p>
+        )}
         <List of={liked} canOpen={open}>
           {(track) => (
             <>
@@ -56,26 +52,24 @@ async function MyTracks() {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <form action={takeBackAction.bind(null, track.entryId, "likes")}>
-                <PendingButton
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("removeLabel", { track: track.title })}
-                >
-                  {t("remove")}
-                </PendingButton>
-              </form>
+              <TakeBack
+                variant="ghost"
+                size="sm"
+                action={takeBackAction.bind(null, track.entryId, "likes")}
+                label={t("takeBackLabel", { track: track.title ?? t("withheld") })}
+                done={t("takenBack", { track: track.title ?? t("withheld") })}
+                question={track.inPool ? undefined : t("takeBackQuestion")}
+              >
+                {t("takeBack")}
+              </TakeBack>
             </>
           )}
         </List>
-      </section>
-      <section aria-labelledby="played" className="flex max-w-xl flex-col gap-4">
-        <h2 id="played" className="font-pixel text-2xl">
-          {t("played")}
-        </h2>
-        <p role="status" className="text-sm text-muted-foreground empty:hidden">
-          {played.length === 0 ? t("nonePlayed") : null}
-        </p>
+      </OwnList>
+      <OwnList id="played" title={t("played")}>
+        {played.length > 0 ? null : (
+          <p className="text-sm text-muted-foreground">{t("nonePlayed")}</p>
+        )}
         <List of={played} canOpen={open}>
           {(track) => (
             <p className="text-sm text-muted-foreground">
@@ -90,8 +84,19 @@ async function MyTracks() {
             </p>
           )}
         </List>
-        {played.length === 0 ? null : <ClearHistory />}
-      </section>
+        {played.length === 0 ? null : (
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-sm text-muted-foreground">{t("clear.text")}</p>
+            <TakeBack
+              action={clearHistoryAction}
+              done={t("clear.done")}
+              question={t("clear.question")}
+            >
+              {t("clear.button")}
+            </TakeBack>
+          </div>
+        )}
+      </OwnList>
     </>
   );
 }
@@ -124,7 +129,7 @@ async function List<Track extends LikedTrack | PlayedTrack>({
                   <bdi>{track.title}</bdi>
                 </Link>
               ) : (
-                <bdi>{track.title}</bdi>
+                <bdi>{track.title ?? t("withheld")}</bdi>
               )}
             </h3>
             {track.artist ? (
@@ -132,7 +137,9 @@ async function List<Track extends LikedTrack | PlayedTrack>({
                 <bdi>{track.artist}</bdi>
               </p>
             ) : null}
-            {track.inPool ? null : <p className="text-sm text-muted-foreground">{t("left")}</p>}
+            {track.inPool || track.title === null ? null : (
+              <p className="text-sm text-muted-foreground">{t("over")}</p>
+            )}
             {children(track)}
           </li>
         ))}

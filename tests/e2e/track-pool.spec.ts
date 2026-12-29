@@ -256,7 +256,7 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
   await shot(listener, "shown");
-  await shown.getByRole("button", { name: /^Stop showing your email address/ }).click();
+  await shown.getByRole("button", { name: /^Stop showing my address/ }).click();
   await expect(shown.getByText("You let this artist see your name")).toHaveCount(0);
   // The pool page knows it, whichever way they go back to it.
   const contactIs = (pressed: boolean) =>
@@ -373,8 +373,17 @@ test("a listener finds their tracks again, and clears the history", async () => 
   await expect(played.getByRole("status").getByText("Hold the button")).toBeVisible();
   await clear.click({ delay: 1200 });
   await expect(played.getByText("Nothing yet.")).toBeVisible();
-  await liked.getByRole("button", { name: /^Remove Night Drive/ }).click();
+  await expect(played.getByRole("status").getByText("Your history is deleted.")).toBeVisible();
+  // The button went with the list, so the keyboard goes on from the heading.
+  await expect(played.getByRole("heading", { name: "Played" })).toBeFocused();
+  await liked.getByRole("button", { name: "Take back what you pressed on Night Drive" }).click();
   await expect(liked.getByText("Nothing yet.")).toBeVisible();
+  await expect(liked.getByRole("status").getByText("Taken back: Night Drive")).toBeVisible();
+  await expect(liked.getByRole("heading", { name: "Liked" })).toBeFocused();
+  // Back shows the pool as it is now, not as Next.js kept it.
+  await listener.goBack();
+  const wouldPlay = listener.getByRole("button", { name: /I'd play it/ }).first();
+  await expect(wouldPlay).toHaveAttribute("aria-pressed", "false");
   // The artist's page keeps the plays, and the like that was taken back is gone.
   await artist.reload();
   const number = (name: string) =>
