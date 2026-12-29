@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_MAIL_DATABASE_URL } from "./config";
 import { openDisclosure } from "./support/disclosure";
+import { waitForSave } from "./support/saving";
 import { seedListenLinkForTrack } from "./support/listening";
 import { hidePreview, showPreview } from "./support/phone-preview";
 import { signInAsNewMember } from "./support/member";
@@ -607,7 +608,7 @@ test("on Basic page versions can be tried, the server refuses to save them, and 
   await givePro(pro.workspaceId);
   await proPage.goto("/settings/look/versions");
   await proPage.getByRole("button", { name: "For DJs" }).click();
-  const request = proPage.waitForRequest((sent) => sent.headers()["next-action"] !== undefined);
+  const request = waitForSave(proPage);
   await save(proPage);
   const sent = await request;
   expect(await savedVersions(pro.workspaceId)).toHaveLength(1);
