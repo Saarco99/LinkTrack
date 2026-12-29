@@ -111,14 +111,20 @@ test.describe("on a phone", () => {
     if (!list) throw new Error("no rows");
     const x = list.x + list.width / 2;
     const y = list.y + list.height / 2;
+    // Finger by finger event: Chromium on Linux scrolls nothing with its ready-made
+    // scroll gesture (Input.synthesizeScrollGesture), not even a plain list.
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.synthesizeScrollGesture", {
-      x,
-      y,
-      yDistance: -300,
-      gestureSourceType: "touch",
-      speed: 600,
-    });
+    const finger = (type: "touchStart" | "touchMove" | "touchEnd", at?: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: at === undefined ? [] : [{ x, y: at }],
+      });
+    await finger("touchStart", y + 90);
+    for (let up = 10; up <= 180; up += 10) {
+      await finger("touchMove", y + 90 - up);
+      await page.waitForTimeout(16);
+    }
+    await finger("touchEnd");
     await expect.poll(async () => Number(await inTheMiddle(page, "Seconds"))).toBeGreaterThan(3);
     // Once it rests, the row in the middle is the picked one.
     await expect(async () => {

@@ -6,27 +6,33 @@ import { showsAdminLink } from "@/server/auth/admin";
 import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
+import { DeviceClock } from "./device-clock";
 import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
   const { user, membership } = await requireMember();
-  const [profile, pictureId, showAdmin, showLeaks] = await Promise.all([
+  const [profile, pictureId, timeZone, showAdmin, showLeaks] = await Promise.all([
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
+    getWorkspaceTimeZone(membership.workspaceId),
     showsAdminLink(user.id),
     marksAreOn(),
   ]);
   return (
-    <AppNav
-      userId={user.id}
-      userName={profile?.displayName ?? user.name}
-      pictureId={pictureId}
-      showLeaks={showLeaks}
-      showPlan={plansEnabled()}
-      showAdmin={showAdmin}
-    />
+    <>
+      {membership.role === "owner" ? <DeviceClock current={timeZone} /> : null}
+      <AppNav
+        userId={user.id}
+        userName={profile?.displayName ?? user.name}
+        pictureId={pictureId}
+        showLeaks={showLeaks}
+        showPlan={plansEnabled()}
+        showAdmin={showAdmin}
+      />
+    </>
   );
 }
 

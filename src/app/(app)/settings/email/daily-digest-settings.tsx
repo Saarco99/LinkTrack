@@ -1,21 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { timeZoneLabel } from "@/server/domain/artist-time-zone";
 import { saveDailyDigestAction, type DailyDigestState } from "./actions";
 
 const idleState: DailyDigestState = { status: "idle" };
 
 export function DailyDigestSettings({
   enabled,
-  timeZone,
   canChange,
 }: {
   enabled: boolean;
-  timeZone: string;
   canChange: boolean;
 }) {
   const t = useTranslations("emailAccount.dailyDigest");
@@ -32,16 +28,7 @@ export function DailyDigestSettings({
         <p className="text-sm text-muted-foreground">{t("description")}</p>
         <p className="text-sm">{enabled ? t("enabled") : t("disabled")}</p>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t.rich("deliveryNote", {
-          zone: timeZoneLabel(timeZone),
-          profile: (chunks) => (
-            <Link href="/settings/profile" className="underline underline-offset-4">
-              {chunks}
-            </Link>
-          ),
-        })}
-      </p>
+      <p className="text-sm text-muted-foreground">{t("deliveryNote")}</p>
       {canChange ? (
         <form action={saveAction} className="flex flex-col items-start gap-2">
           <input type="hidden" name="enabled" value={enabled ? "off" : "on"} />

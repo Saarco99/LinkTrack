@@ -1,57 +1,53 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { auditLog, workspace } from "@/server/db/schema";
-import {
-  answerCovers,
-  tracksPutOutByZone,
-  UNCHOSEN_TIME_ZONE,
-  type TimeZoneAnswer,
-} from "@/server/domain/artist-time-zone";
-import { listReleaseCandidates, type ReleaseCandidate } from "./release-day";
+import { auditLog, track, workspace } from "@/server/db/schema";
+import { followsDevice, UNKNOWN_TIME_ZONE } from "@/server/domain/artist-time-zone";
 
-/** The artist's time zone, which the dates they see go by. */
+/** The zone of the artist's clock, which release days, follow-ups, digests and dates go by. */
 export async function getWorkspaceTimeZone(workspaceId: string): Promise<string> {
   const [row] = await db()
     .select({ timeZone: workspace.timezone })
     .from(workspace)
     .where(eq(workspace.id, workspaceId));
-  return row?.timeZone ?? UNCHOSEN_TIME_ZONE;
+  return row?.timeZone ?? UNKNOWN_TIME_ZONE;
 }
 
-export type SaveTimeZoneResult =
-  | { kind: "saved" }
-  | { kind: "not_found" }
-  /** Nothing is saved: these tracks would come out, and the artist was not asked. */
-  | { kind: "confirm"; tracks: ReleaseCandidate[] };
-
 /**
- * Release days set ahead and the daily digest follow the new zone from their
- * next run. Follow-up dates already picked keep the moment they were set to.
- * A track whose day has begun in the new zone would come out within minutes,
- * so that needs the artist's answer first.
+ * Sets the artist's clock to the device they use, unless that would move a
+ * release (`followsDevice`). Follow-up dates already picked keep the moment
+ * they were set to. Returns whether it changed.
  */
-export async function saveWorkspaceTimeZone(
+export async function followDeviceClock(
   workspaceId: string,
   actorUserId: string,
-  timeZone: string,
-  answer: TimeZoneAnswer | null = null,
-  now: Date = new Date(),
-): Promise<SaveTimeZoneResult> {
-  return db().transaction(async (tx): Promise<SaveTimeZoneResult> => {
+  device: string,
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
     const [row] = await tx
       .select({ current: workspace.timezone })
       .from(workspace)
       .where(eq(workspace.id, workspaceId))
+      // storeReleaseDay holds this row too, so no day is set on a clock that changes.
       .for("update");
-    if (!row) return { kind: "not_found" };
-    const putOut = tracksPutOutByZone(
-      await listReleaseCandidates(now, workspaceId, tx),
-      { current: row.current, next: timeZone },
-      now,
-    );
-    if (!answerCovers(answer, timeZone, putOut)) return { kind: "confirm", tracks: putOut };
-    await tx.update(workspace).set({ timezone: timeZone }).where(eq(workspace.id, workspaceId));
+    if (!row || row.current === device) return false;
+    const waiting = await tx
+      .select({ id: track.id })
+      .from(track)
+      .where(
+        and(
+          eq(track.workspaceId, workspaceId),
+          isNotNull(track.releaseDaySetAt),
+          isNull(track.releasedAt),
+          eq(track.status, "scheduled"),
+          isNull(track.archivedAt),
+          eq(track.isSample, false),
+        ),
+      )
+      .limit(1);
+    const releaseWaits = waiting.length > 0;
+    if (!followsDevice({ current: row.current, device, releaseWaits })) return false;
+    await tx.update(workspace).set({ timezone: device }).where(eq(workspace.id, workspaceId));
     await tx.insert(auditLog).values({
       workspaceId,
       actorKind: "user",
@@ -60,6 +56,6 @@ export async function saveWorkspaceTimeZone(
       entity: "workspace",
       entityId: workspaceId,
     });
-    return { kind: "saved" };
+    return true;
   });
 }

@@ -25,7 +25,7 @@ async function NewContactForm() {
     <ContactForm
       action={createContactAction}
       initial={emptyContactValues}
-      options={await contactFormOptions({ timezone: null })}
+      options={await contactFormOptions()}
       mode="create"
     />
   );

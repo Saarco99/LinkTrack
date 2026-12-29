@@ -70,7 +70,6 @@ function formValues(contact: ContactDetails): ContactFormValues {
     whatsappCountry: contact.whatsappNumber ? phone.country : (contact.country ?? ""),
     whatsappCodeTaken: phone.country === "" ? "" : "on",
     country: contact.country ?? "",
-    timezone: contact.timezone ?? "",
     preferredChannel: contact.preferredChannel ?? "",
     genres: contact.genres.join(", "),
     tags: contact.tags.join(", "),
@@ -212,7 +211,7 @@ async function ContactDetail({
               action={updateContactAction.bind(null, contact.id)}
               initial={formValues(contact)}
               initialAvatarUrl={contact.soundcloudAvatarUrl}
-              options={await contactFormOptions({ timezone: contact.timezone })}
+              options={await contactFormOptions()}
               mode="edit"
             />
           </Disclosure>

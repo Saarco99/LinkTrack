@@ -112,16 +112,16 @@ async function seedLibrary(workspaceId: string): Promise<{ trackId: string }> {
          'starttls', 'nova@example.com', 'not-used-by-this-spec')`,
       [workspaceId],
     );
-    for (const [name, email, soundcloud, timezone] of [
-      ["Mara Example", "mara@example.com", "https://soundcloud.com/mara-example", "Europe/Berlin"],
-      ["Ines Example", "ines@example.com", null, "America/New_York"],
-      ["Theo Example", "theo@example.com", null, null],
+    for (const [name, email, soundcloud] of [
+      ["Mara Example", "mara@example.com", "https://soundcloud.com/mara-example"],
+      ["Ines Example", "ines@example.com", null],
+      ["Theo Example", "theo@example.com", null],
     ] as const) {
       await pool.query(
         `insert into contact (workspace_id, name, email, email_normalized, soundcloud_url,
-           soundcloud_url_normalized, timezone)
-         values ($1, $2, $3, $3, $4, $4, $5)`,
-        [workspaceId, name, email, soundcloud, timezone],
+           soundcloud_url_normalized)
+         values ($1, $2, $3, $3, $4, $4)`,
+        [workspaceId, name, email, soundcloud],
       );
     }
     return { trackId: trackIds[0] ?? "" };
@@ -214,10 +214,11 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
   const mara = await openMessage(page, "Mara Example · Email");
   await mara.getByText("Inbox check:").click();
   await shot("review", mara, { tight: true, height: 700 });
-  await page.getByLabel("Deliver in each person’s morning").check();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-  await shot("morning", page.getByLabel("Deliver in each person’s morning"), { height: 310 });
-  await page.getByLabel("Deliver in each person’s morning").uncheck();
+  await page.getByRole("button", { name: "Send later", exact: true }).first().click();
+  const later = page.getByRole("dialog", { name: "Send later" });
+  await later.getByRole("button", { name: "8 h", exact: true }).click();
+  await shot("later", later, { tight: true, height: 620 });
+  await later.getByRole("button", { name: "Cancel" }).click();
   await approveAll(page, 3, { byHand: true });
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot("sending", heading(page), { from: backLink(page), height: 560 });

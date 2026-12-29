@@ -226,11 +226,11 @@ test("an artist downloads the filtered contacts and imports the file again", asy
   const [header, row, ...rest] = csv.split("\r\n");
   expect(header).toBe(
     '"Name","Nickname","Role","Email","SoundCloud","Trackstack","Instagram","WhatsApp","Country",' +
-      '"Time zone","Genres","Lists","Priority","Preferred channel","How they take demos","Notes",' +
+      '"Genres","Lists","Priority","Preferred channel","How they take demos","Notes",' +
       '"Do not contact","Opted out"',
   );
   expect(row).toBe(
-    '"Ines Example","","dj","ines@example.com","","","","","","","","house","A","","","","no","no"',
+    '"Ines Example","","dj","ines@example.com","","","","","","","house","A","","","","no","no"',
   );
   expect(rest).toEqual([""]);
 

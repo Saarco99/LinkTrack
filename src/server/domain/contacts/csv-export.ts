@@ -23,7 +23,6 @@ const importColumns = [
   ["Instagram", "instagramHandle"],
   ["WhatsApp", "whatsappNumber"],
   ["Country", "country"],
-  ["Time zone", "timezone"],
   ["Genres", "genres"],
   ["Lists", "tags"],
   ["Priority", "tier"],
@@ -55,7 +54,6 @@ export function contactCsvRow(contact: ExportedContact): string[] {
     contact.instagramHandle ?? "",
     contact.whatsappNumber ?? "",
     contact.country ?? "",
-    contact.timezone ?? "",
     // Stored labels never contain a separator, so the import splits them back exactly.
     contact.genres.join(", "),
     contact.tags.join(", "),

@@ -1,10 +1,5 @@
 import "server-only";
-import {
-  deliverySpread,
-  estimateSendTimes,
-  planDelivery,
-  sendAfterOf,
-} from "@/server/domain/morning-delivery";
+import { estimateSendTimes, sendAfter } from "@/server/domain/send-time";
 import type { CampaignRecipientView } from "@/server/repositories/campaigns";
 import { getAccountQueue } from "@/server/repositories/sending";
 
@@ -17,7 +12,6 @@ import { getAccountQueue } from "@/server/repositories/sending";
 export async function estimateDeliveryTimes(input: {
   workspaceId: string;
   channelAccountId: string;
-  deliverInMorning: boolean;
   recipients: readonly CampaignRecipientView[];
   now?: Date;
 }): Promise<Map<string, Date>> {
@@ -27,16 +21,8 @@ export async function estimateDeliveryTimes(input: {
     .map((recipient) => ({
       id: recipient.messageId,
       dueAt:
-        sendAfterOf(
-          planDelivery({
-            now,
-            channel: recipient.channel,
-            deliverInMorning: input.deliverInMorning,
-            delayMinutes: recipient.sendDelayMinutes,
-            timeZone: recipient.timeZone,
-            spread: deliverySpread(recipient.messageId),
-          }),
-        ) ?? now,
+        sendAfter({ now, channel: recipient.channel, delayMinutes: recipient.sendDelayMinutes }) ??
+        now,
     }));
   const queue = await getAccountQueue(input.workspaceId, input.channelAccountId, now);
   if (!queue) return new Map();

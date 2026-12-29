@@ -49,7 +49,6 @@ import {
   resetMessageText,
   saveCampaignTemplate,
   saveMessageText,
-  setDeliverInMorning,
   type RenderProblem,
 } from "./campaigns";
 import { createContact } from "./contacts";
@@ -343,7 +342,6 @@ describe("campaigns", () => {
         add: await countQueries(() => addRecipientChannels(workspaceId, campaignId, picks, userId)),
         save: await countQueries(() => saveCampaignTemplate(workspaceId, campaignId, TEMPLATE)),
         approve: await countQueries(() => approveMessages(workspaceId, campaignId, null, userId)),
-        morning: await countQueries(() => setDeliverInMorning(workspaceId, campaignId, true)),
       };
     };
     expect(await trips(40)).toEqual(await trips(2));
