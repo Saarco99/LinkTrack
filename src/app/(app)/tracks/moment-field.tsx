@@ -83,7 +83,7 @@ export function MomentField({
                   unit: t("min"),
                   values: range.minutes,
                   value: Math.floor(seconds / 60),
-                  onChange: (minutes) => setSeconds(turnMoment(seconds, { minutes }, length)),
+                  onChange: (minutes) => setSeconds((now) => turnMoment(now, { minutes }, length)),
                   spoken: (count) => t("minutesSpoken", { count }),
                 },
                 {
@@ -92,7 +92,8 @@ export function MomentField({
                   unit: t("sec"),
                   values: range.seconds,
                   value: seconds % 60,
-                  onChange: (value) => setSeconds(turnMoment(seconds, { seconds: value }, length)),
+                  onChange: (value) =>
+                    setSeconds((now) => turnMoment(now, { seconds: value }, length)),
                   format: (value) => String(value).padStart(2, "0"),
                   spoken: (count) => t("secondsSpoken", { count }),
                 },

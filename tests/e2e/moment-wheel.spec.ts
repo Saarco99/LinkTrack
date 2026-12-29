@@ -78,6 +78,24 @@ test("the best moment is picked with the keyboard, inside the track, and removed
   await expect(highlight(page)).toHaveAccessibleName("Highlight: Not set");
 });
 
+test("two wheels that turn at the same moment both keep their number", async ({ page }) => {
+  await openWheel(page);
+  const turn = (minutes: number, seconds: number) =>
+    page.getByRole("group", { name: "Pick the best moment" }).evaluate(
+      (group, rows) => {
+        const lists = [...group.querySelectorAll("input")].map((one) => one.nextElementSibling!);
+        lists.forEach((list, at) => list.scrollTo({ top: (rows[at]! * list.clientHeight) / 5 }));
+      },
+      [minutes, seconds],
+    );
+  await turn(3, 20);
+  await expect(page.getByRole("button", { name: "Use 3:20" })).toBeVisible();
+  await expect(wheel(page, "Minutes")).toHaveAttribute("aria-valuetext", "3 minutes");
+  await expect(wheel(page, "Seconds")).toHaveAttribute("aria-valuetext", "20 seconds");
+  await turn(1, 45);
+  await expect(page.getByRole("button", { name: "Use 1:45" })).toBeVisible();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
