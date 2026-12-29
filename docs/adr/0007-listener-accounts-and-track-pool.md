@@ -43,13 +43,14 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 | `listener_profile` | the user | deleted with the account |
 | `pool_entry` | the workspace | track, genres, title at that time, starts, ends, taken out (when, by the artist or by an admin with the reason), who confirmed the rights and when, and the totals of deleted listeners |
 | `pool_listen` | the user, for an entry | one row per listener, entry and day (UTC): bytes sent, for the daily limits, and the longest listen of one visit that day, whether it was a play, and how far it went |
-| `pool_reaction` | the user, for an entry | like and "I'd play it", with the moment; no row when neither is pressed. Comments and "Let this artist contact me" come later |
-| `pool_report` | the user, for an entry (comments come later) | reason, the reporter's words, decision, dates. Stays without a name when the reporter leaves |
+| `pool_reaction` | the user, for an entry | like, "I'd play it" and "Let this artist contact me", with the moment, the comment to the artist, and whether an admin deleted one; no row without any of them |
+| `pool_report` | the user, for an entry | about the track or about a comment (with its words at that time): reason, the reporter's words, decision, dates. Stays without a name when the reporter leaves |
 | `pool_block` | the user | why an admin shut the account out, and since when |
 | `pool_chart` | nobody | worked out every hour, can be thrown away |
 
 - Rows of a listener also carry the entry's `workspace_id` in a composite key, so an artist's query is still scoped by workspace. A listener's own queries are scoped by user id.
-- **An artist sees numbers.** A name shows only with a comment, or when the listener pressed "Let this artist contact me". Only that button gives the artist the email address, and the text next to it says so. A listener never becomes a contact on their own.
+- **An artist sees numbers.** A name shows only with a comment, or when the listener pressed "Let this artist contact me". Only that button gives the artist the email address, and the text next to it says so. A second press takes the address off the artist's page. The text also says that the artist may have written it down.
+- **Only the artist reads a comment.** The pool shows no comments to other listeners, so it is no place for a public discussion that somebody has to watch. A listener has one comment for each stay of a track, of at most 500 characters, and can change or delete it. A listener never becomes a contact on their own.
 - **Deleting a listener** deletes their rows, except reports, which only lose the name: they hang on the listener profile, so they also go when an artist only leaves the pool. In the same transaction their share is added to plain totals on `pool_entry`, so the artist's numbers do not go down and nothing about the person stays. Somebody who leaves and joins again can therefore be counted twice on one stay. That is accepted: it only changes the totals the artist sees, and the Top 10 never reads them.
 
 ### 4. Getting in and out of the pool
@@ -85,13 +86,14 @@ Points per **listener**, not per play, over the last 7 days, as written in #172.
 
 ### 8. Reports
 
-- Every track and comment has a **Report** button from the day the first track is in the pool. The admin area can take out, put back, and block an account from the pool.
+- Every track and comment has a **Report** button from the day the first track is in the pool. Listeners report tracks. Only the artist reads a comment, so only the artist reports one. The admin area can take out, put back, and block an account from the pool.
 - The person who reported gets a confirmation and the decision by email. The artist gets the reason and how to object, by email and on the track's page. The artist never learns who reported. A new report sends the admins an email.
 - One open report per listener and track, and at most 10 a day for one listener (`src/server/domain/pool-reports.ts`).
 - **A decision is about the track, not about one stay.** A report may be read after the stay it was about, when the track is in the pool again. A track an admin took out cannot go in until an admin puts it back; its old end stays.
 - An admin can play a track only when somebody reported it, and nothing else of an artist's music.
 - **A block is about the account.** Its tracks leave at once, it cannot put any in and it cannot listen. The rest of LinkTrack keeps working. An artist who uploads the same file as a new track gets around the first decision; the block is the answer to that.
 - **The artist can always say no.** While a track is taken out, they can close its stay, and then "Put back" does not make it heard again.
+- **A deleted comment** is gone for the artist, and the listener cannot write another one on that stay of the track. They get the reason and a way to object by email. The report keeps the words as they were reported, until the listener leaves.
 - `POOL_MODE` needs `SUPPORT_EMAIL`, so that everybody a decision is about can answer it.
 - The EU's Digital Services Act asks this of every hosting service (Articles 16 and 17). The exception for small companies in Article 19 covers another section. This is our reading, not legal advice.
 

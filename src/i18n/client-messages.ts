@@ -118,6 +118,7 @@ export const CLIENT_MESSAGES = {
     "tracks.form",
     "tracks.import",
     "tracks.pool",
+    "pool.report",
     "tracks.releaseDay.form",
     "tracks.reports",
     "tracks.status",

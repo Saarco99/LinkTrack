@@ -156,7 +156,7 @@ describe("pressing a button", () => {
     await Promise.all([press("like", true), press("like", true), press("wouldPlay", true)]);
     expect(await poolResults(workspaceId, trackId)).toEqual({ ...NOTHING, likes: 1, wouldPlay: 1 });
     await press("like", false);
-    expect((await marksOf(mara, [entryId])).get(entryId)).toEqual({
+    expect((await marksOf(mara, [entryId])).get(entryId)).toMatchObject({
       like: false,
       wouldPlay: true,
       own: false,
