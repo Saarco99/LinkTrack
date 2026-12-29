@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, WhatsApp, Instagram and SoundCloud messages you send yourself with one button, the heat map and the leak finder.
+- **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
 
 ## [1.6.0] - 2026-12-30
 
