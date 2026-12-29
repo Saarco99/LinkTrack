@@ -262,9 +262,9 @@ function FieldBar({ typing, ...props }: { typing: boolean } & Omit<FieldRowProps
     <div
       role="group"
       aria-label={t("addTo", { part: props.target })}
-      className="flex min-w-0 flex-col gap-2"
+      className="flex min-w-0 flex-col gap-2 max-sm:gap-1"
     >
-      <p aria-hidden className="font-pixel text-sm text-muted-foreground">
+      <p aria-hidden className="font-pixel text-sm text-muted-foreground max-sm:text-xs">
         {t("addTo", { part: props.target })}
       </p>
       <p aria-live="polite" className="sr-only">
@@ -348,7 +348,7 @@ function FieldRow({
 
   const row = cn(
     "col-start-1 row-start-1 flex min-w-0 items-center gap-2",
-    pinned ? "overflow-x-auto" : "flex-wrap",
+    pinned ? "overflow-x-auto" : "flex-wrap max-sm:gap-1.5",
   );
   const addButton = (field: MergeField) => (
     <RowButton
@@ -436,11 +436,18 @@ function FieldRow({
   );
 }
 
-function RowButton(props: Omit<ComponentProps<typeof Button>, "type" | "variant">) {
+function RowButton({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Button>, "type" | "variant" | "className"> & {
+  className?: string;
+}) {
   return (
     <Button
       type="button"
       variant="outline"
+      // Slim enough for the four buttons to share a phone's row.
+      className={cn("max-sm:px-1.5", className)}
       // Keeps the caret, and a phone's keyboard, where they are.
       onMouseDown={(event) => event.preventDefault()}
       {...props}
