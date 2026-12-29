@@ -1063,6 +1063,7 @@
   "auth": {
     "fields": {
       "name": "Artist or display name",
+      "listenerName": "Your name",
       "email": "Email",
       "password": "Password",
       "passwordHint": "At least 12 characters."
@@ -1657,6 +1658,97 @@
         "alreadySet": "This account already has a password. Reload the page to continue."
       }
     }
+  },
+  "pool": {
+    "title": "The pool",
+    "empty": "There are no tracks yet. Artists will put music here for a few days at a time, by genre.",
+    "closed": "The pool is closed right now. Your settings and your data are still under Settings.",
+    "nav": {
+      "label": "Pool",
+      "artist": "My music",
+      "settings": "Settings",
+      "signOut": "Sign out"
+    },
+    "signUp": {
+      "title": "Create a listener account",
+      "description": "In the pool, artists let everybody hear a new track for a few days. It is for DJs, producers, labels, press and music lovers, and it is free.",
+      "testers": "For now this is only for invited people. If your address was not invited, you will not get an email.",
+      "artist": "Do you want to send your own music?",
+      "artistLink": "Create an artist account"
+    },
+    "welcome": {
+      "title": "Tell us who you are",
+      "text": "Artists see how many people like their track, not who. Your name shows only when you write a comment or let an artist contact you.",
+      "submit": "Continue"
+    },
+    "profile": {
+      "publicName": "Name artists see",
+      "publicNameHint": "Next to a comment you write.",
+      "role": "I am a",
+      "pickRole": "Choose one",
+      "genres": "Genres you like",
+      "genresHint": "You can change these later."
+    },
+    "roles": {
+      "dj": "DJ",
+      "producer": "Producer",
+      "label": "Label",
+      "press": "Press",
+      "music_lover": "Music lover"
+    },
+    "settings": {
+      "title": "Listener settings",
+      "save": "Save",
+      "account": "Your account",
+      "signedInAs": "Signed in as {email}",
+      "security": "Password and two-step sign-in",
+      "download": "Download my data"
+    },
+    "leave": {
+      "hint": "Hold the button until the bar is full.",
+      "signInAgain": "For your safety, sign out, sign in again and then try once more.",
+      "failed": "That did not work. Nothing was deleted. Try again.",
+      "listener": {
+        "title": "Delete my account",
+        "text": "This deletes your account and everything you did in the pool, at once. It cannot be undone.",
+        "question": "Delete your account and everything you did in the pool? This cannot be undone.",
+        "button": "Delete my account"
+      },
+      "artist": {
+        "title": "Leave the pool as a listener",
+        "text": "This deletes your listener profile and everything you did in the pool. Your artist account, tracks and contacts stay.",
+        "question": "Delete your listener profile and everything you did in the pool? Your artist account stays.",
+        "button": "Leave the pool"
+      }
+    }
+  },
+  "genres": {
+    "afro_house": "Afro house",
+    "ambient": "Ambient",
+    "bass_house": "Bass house",
+    "breaks": "Breaks",
+    "deep_house": "Deep house",
+    "disco": "Disco and nu disco",
+    "drum_and_bass": "Drum and bass",
+    "dubstep": "Dubstep",
+    "electro": "Electro",
+    "electronica": "Electronica",
+    "garage": "Garage",
+    "hard_techno": "Hard techno",
+    "hardstyle": "Hardstyle",
+    "hip_hop": "Hip-hop",
+    "house": "House",
+    "indie_dance": "Indie dance",
+    "melodic_techno": "Melodic techno",
+    "minimal": "Minimal",
+    "pop": "Pop",
+    "progressive_house": "Progressive house",
+    "psytrance": "Psytrance",
+    "rnb": "R&B",
+    "tech_house": "Tech house",
+    "techno": "Techno",
+    "trance": "Trance",
+    "other": "Other"
   },
   "noWorkspace": {
     "title": "Account not ready",
@@ -4609,6 +4701,10 @@
     "unmute": "Unmute"
   },
   "taglines": {
+    "pool": "dive in..",
+    "poolWelcome": "nice to meet you..",
+    "poolSignUp": "hear it first..",
+    "poolSettings": "your side of the booth..",
     "answer": "straight answers..",
     "dashboard": "your next promo starts here..",
     "tracks": "your vault..",

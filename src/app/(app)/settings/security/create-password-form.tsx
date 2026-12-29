@@ -6,13 +6,20 @@ import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { FormAction } from "@/lib/form";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password-limits";
-import { createPasswordAction } from "./actions";
+import type { CreatePasswordState } from "@/server/services/create-password";
 
 /** For accounts made with Google: two-factor sign-in needs a password too. */
-export function CreatePasswordForm({ email }: { email: string }) {
+export function CreatePasswordForm({
+  email,
+  action: create,
+}: {
+  email: string;
+  action: FormAction<CreatePasswordState>;
+}) {
   const t = useTranslations();
-  const [state, action, pending] = useActionState(createPasswordAction, { problem: null });
+  const [state, action, pending] = useActionState(create, { problem: null });
   return (
     <Card className="max-w-xl">
       <CardHeader>

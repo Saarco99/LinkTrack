@@ -13,7 +13,8 @@ import { sendByHand } from "@/lib/form";
 import { useAskToConfirm } from "../check-inbox";
 import { isRefusedEmailAction } from "./actions";
 
-export function SignUpForm() {
+/** `side`: an artist gets a workspace, a listener does not (ADR-0007). */
+export function SignUpForm({ side = "artist" }: { side?: "artist" | "listener" }) {
   const t = useTranslations("auth");
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -36,6 +37,7 @@ export function SignUpForm() {
       password: String(form.get("password")),
       // The new account starts in the artist's own zone (signUpTimeZone).
       timeZone: deviceTimeZone(),
+      side,
     };
     const { data, error } = await authClient.signUp.email(account);
     if (error) {
@@ -50,7 +52,7 @@ export function SignUpForm() {
       askToConfirm({ email });
       return;
     }
-    router.push("/dashboard");
+    router.push(side === "listener" ? "/pool" : "/dashboard");
   }
 
   return (
@@ -60,7 +62,12 @@ export function SignUpForm() {
       className="flex flex-col gap-4"
     >
       <FormError message={errorKey ? t(`errors.${errorKey}`) : null} />
-      <FormField id="name" label={t("fields.name")} autoComplete="name" required />
+      <FormField
+        id="name"
+        label={t(side === "listener" ? "fields.listenerName" : "fields.name")}
+        autoComplete="name"
+        required
+      />
       <FormField id="email" label={t("fields.email")} type="email" autoComplete="email" required />
       <FormField
         id="password"

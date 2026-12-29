@@ -15,6 +15,7 @@ const AREA_FOLDERS: Record<ClientMessageArea, string> = {
   listen: "l/[token]",
   catalog: "c/[token]",
   auth: "(auth)",
+  pool: "pool",
   app: "(app)",
 };
 const AREAS = Object.keys(AREA_FOLDERS) as ClientMessageArea[];
@@ -113,6 +114,7 @@ function routeFilesByArea(): Record<ClientMessageArea | "none", string[]> {
     listen: [],
     catalog: [],
     auth: [],
+    pool: [],
     app: [],
     none: [],
   };

@@ -75,10 +75,11 @@ export async function userExists(userId: string): Promise<boolean> {
 
 /**
  * Throwaway addresses would give anyone as many free accounts as they like.
- * Without plans an account is worth nothing extra, so any address may join.
+ * Without plans an artist's account is worth nothing extra, so any address may
+ * join. A listener's always is: each one counts in the pool.
  */
-export function refusesDisposableEmail(email: string): boolean {
-  return plansEnabled() && isDisposableEmail(email);
+export function refusesDisposableEmail(email: string, listener = false): boolean {
+  return (listener || plansEnabled()) && isDisposableEmail(email);
 }
 
 export async function createOwnedWorkspace(input: {

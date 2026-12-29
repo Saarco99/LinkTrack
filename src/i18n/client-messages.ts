@@ -38,6 +38,18 @@ export const CLIENT_MESSAGES = {
   ],
   /** Signing in and up. */
   auth: ["auth"],
+  /** The listener side, `/pool`. */
+  pool: [
+    "auth.errors",
+    "auth.fields",
+    "auth.resetPassword",
+    "forms",
+    "genres",
+    "pool.leave",
+    "pool.profile",
+    "pool.roles",
+    "security",
+  ],
   /** Everything behind the sign-in. */
   app: [
     "addToHome",

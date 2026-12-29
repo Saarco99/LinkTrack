@@ -403,6 +403,7 @@ WatermarkKey(id, workspaceId, keyEncrypted)   # one per workspace
 SupportEntry(id, workspaceId, trackId, contactId?, supporterName?, kind[radio|dj_set|chart|playlist|other], outlet, playedOn, url)   # 2026-12-19
 TrackReportLink(id, workspaceId, trackId, tokenHash, label, expiresAt?, revokedAt?, createdBy)
 AuditLog(id, workspaceId, actor, action, entity, entityId, meta, createdAt)
+ListenerProfile(userId, publicName, role[dj|producer|label|press|music_lover], genres[])   # 2026-12-29, ADR-0007; belongs to the user, not to a workspace
 ```
 **Sample data (2026-12-19, migration `0034_sample_data`).** `track`, `contact`, `campaign` and `suppression` carry `is_sample`; everything else hangs off the sample campaign and goes with it. New code that sends, or that counts activity across real use (admin numbers, digests, plan limits), must leave these rows out: `findNotContactable` and `checkRecipientContactable` already refuse them, and `repositories/sample-data.ts` has the `notSample…` conditions. The squares on Home and the Sent page count either sample rows (labelled, while there is nothing real) or real rows, never both (`messageInSample`). Sample rows are read-only and get no listening token.
 
@@ -426,6 +427,7 @@ Store only a **hash** of the listening token, as with password-reset tokens. The
 - **Server alerts** (2026-12-20, maintainer request): site admins get an email through the instance mailer when the server has a problem. No third party is involved. `server_alert` holds one row per kind of problem with times only, and `user.server_alerts` whether an admin wants the emails. Addresses are never logged.
 - **Payments** (2026-12-20, maintainer request): off unless `POLAR_ACCESS_TOKEN` is set. When an artist presses a buy button, Polar gets the email address of their account and the workspace id, and whatever they type on Polar's page; nothing is sent before that, and recipients are never involved. LinkTrack keeps Polar's ids for the customer and the subscription, the plan, its state and dates (`workspace_subscription`), and for each message its id, type, state and amount (`billing_event`), never a name, address or card. Payment records stay without the workspace when it is deleted. Deleting an account in LinkTrack does not delete it at Polar, which keeps invoices by law.
 - **Several accounts of one person** (2026-12-20, maintainer request): while plans are on, storage and the admin user page compare the mailboxes accounts already sign in with and send from. Nothing new is stored, and the throwaway-domain list ships with the app, so no address is sent anywhere to be checked.
+- **Listener accounts** (2026-12-29, #171, ADR-0007; off until the track pool opens): an account that only listens has no workspace. Stored besides the account: the name artists will see, a role and genres. A listener downloads this at `/pool/my-data` and deletes the listener side in the pool's settings with a sign-in from the last day; an account that is also an artist's keeps its workspace. The published privacy page and terms must cover listeners before `POOL_MODE=open`.
 - **Legal pages** (2026-12-18): terms, privacy and refund pages are written and published in the admin area from templates (`src/server/legal/templates`), which need a person's review. The draft and the published text are stored apart (`legal_page`). `/privacy` falls back to the built-in text, which names no payment company; before payments are turned on, the published privacy page must.
 
 ## 8. Roadmap and acceptance criteria
@@ -487,6 +489,8 @@ SYSTEM_MAIL_FROM= / SYSTEM_MAIL_FROM_NAME=LinkTrack   # From is required with a 
 PLANS_ENABLED=false           # optional; Basic, Pro and Max
 POLAR_ACCESS_TOKEN= / POLAR_SANDBOX=false   # optional; sells plans through Polar (§3.7)
 GOOGLE_CLIENT_ID= / GOOGLE_CLIENT_SECRET=   # optional; "Continue with Google", and the client "Connect Gmail" uses
+POOL_MODE=off                 # optional; off, testers or open: listener accounts and the track pool (ADR-0007), not finished
+POOL_TESTERS=                 # optional; the addresses that POOL_MODE=testers opens it for, with commas between them
 GMAIL_CONNECT_ENABLED=false   # optional; "Connect Gmail" (§3.3), needs both GOOGLE_CLIENT_ values
 GMAIL_CONNECT_FAKE_GOOGLE_URL=   # tests only; a fake Google on localhost
 SOUNDCLOUD_CLIENT_ID= / SOUNDCLOUD_CLIENT_SECRET=   # optional; "Connect SoundCloud" (§3.1, §4), set both or neither
