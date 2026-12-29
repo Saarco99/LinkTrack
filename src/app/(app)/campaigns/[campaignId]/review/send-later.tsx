@@ -99,7 +99,7 @@ export function SendLater({
   const shown = people.filter((person) => person.name.toLocaleLowerCase().includes(wanted));
 
   return (
-    <div className={one ? "contents" : "flex flex-col items-start gap-1"}>
+    <div className={one ? "contents" : "flex flex-wrap items-center gap-x-3 gap-y-1"}>
       <Button type="button" variant="outline" aria-haspopup="dialog" onClick={open}>
         <Clock aria-hidden />
         {one && first.delayMinutes !== null
@@ -107,11 +107,11 @@ export function SendLater({
           : t("button")}
       </Button>
       {one ? null : (
-        <p className="text-xs text-muted-foreground">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
           {later.length > 0 ? t("some", { count: later.length }) : t("hint")}
         </p>
       )}
-      <p role="status" className="text-xs empty:hidden">
+      <p role="status" className={one ? "text-xs empty:hidden" : "w-full text-xs empty:hidden"}>
         {result === "saved" ? (
           <span className="text-success">{t("saved")}</span>
         ) : result === "partly" ? (
