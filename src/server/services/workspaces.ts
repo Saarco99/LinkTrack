@@ -1,5 +1,5 @@
 import { and, count, eq, ne, sql } from "drizzle-orm";
-import { db } from "@/server/db/client";
+import { db, type Database } from "@/server/db/client";
 import {
   artistProfile,
   user,
@@ -82,27 +82,62 @@ export function refusesDisposableEmail(email: string, listener = false): boolean
   return (listener || plansEnabled()) && isDisposableEmail(email);
 }
 
-export async function createOwnedWorkspace(input: {
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+interface NewOwner {
   userId: string;
   userName: string;
   /** Checked already; without one the workspace starts as "not chosen" (UTC). */
   timeZone?: string;
-}) {
+}
+
+export async function createOwnedWorkspace(input: NewOwner) {
+  return db().transaction((tx) => insertOwnedWorkspace(tx, input));
+}
+
+async function insertOwnedWorkspace(tx: Transaction, input: NewOwner) {
+  const [created] = await tx
+    .insert(workspace)
+    .values({ name: defaultWorkspaceName(input.userName), timezone: input.timeZone })
+    .returning({ id: workspace.id });
+  if (!created) throw new Error("workspace insert returned no row");
+  await tx
+    .insert(workspaceMember)
+    .values({ workspaceId: created.id, userId: input.userId, role: "owner" });
+  // The name on every page they send, until they change it in Profile.
+  const displayName = input.userName.trim().slice(0, artistNameLimit);
+  if (displayName) {
+    await tx.insert(artistProfile).values({ workspaceId: created.id, displayName });
+  }
+  return created;
+}
+
+export type StartArtistSideResult =
+  { ok: true } | { ok: false; code: "signup_closed" | "account_gone" };
+
+/**
+ * Gives a listener's account a workspace of its own (ADR-0007). The account
+ * counts towards a licence's limit already, so only a closed sign-up refuses.
+ * An account that has a workspace keeps the one it has.
+ */
+export async function startArtistSide(input: NewOwner): Promise<StartArtistSideResult> {
   return db().transaction(async (tx) => {
-    const [created] = await tx
-      .insert(workspace)
-      .values({ name: defaultWorkspaceName(input.userName), timezone: input.timeZone })
-      .returning({ id: workspace.id });
-    if (!created) throw new Error("workspace insert returned no row");
-    await tx
-      .insert(workspaceMember)
-      .values({ workspaceId: created.id, userId: input.userId, role: "owner" });
-    // The name on every page they send, until they change it in Profile.
-    const displayName = input.userName.trim().slice(0, artistNameLimit);
-    if (displayName) {
-      await tx.insert(artistProfile).values({ workspaceId: created.id, displayName });
-    }
-    return created;
+    // Two presses at the same moment: the second waits, and finds the workspace.
+    const [account] = await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, input.userId))
+      .for("update");
+    if (!account) return { ok: false, code: "account_gone" };
+    const [membership] = await tx
+      .select({ workspaceId: workspaceMember.workspaceId })
+      .from(workspaceMember)
+      .where(eq(workspaceMember.userId, input.userId))
+      .limit(1);
+    if (membership) return { ok: true };
+    if (!env().ALLOW_SIGNUP) return { ok: false, code: "signup_closed" };
+    await insertOwnedWorkspace(tx, input);
+    return { ok: true };
   });
 }
 

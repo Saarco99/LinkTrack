@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { env } from "@/lib/env";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
 import { listenerProfile, user, workspace, workspaceMember } from "@/server/db/schema";
@@ -10,6 +11,7 @@ import {
   listenerData,
   saveListenerProfile,
 } from "@/server/services/listeners";
+import { getActiveMembership, startArtistSide } from "@/server/services/workspaces";
 
 // An open instance with the pool open to one tester, for this file only, as in
 // sign-up-time-zone.int.test.ts. Nothing listens on the mailer's port.
@@ -36,6 +38,17 @@ async function signUp(email: string, extra: Record<string, unknown> = {}): Promi
   const [row] = await db().select({ id: user.id }).from(user).where(eq(user.email, email));
   if (!row) throw new Error("no account");
   return row.id;
+}
+
+/** An account that only listens, made past the sign-up. */
+async function listenerOnly(): Promise<{ userId: string; userName: string }> {
+  const userId = randomUUID();
+  const userName = "Mara Voss";
+  await db()
+    .insert(user)
+    .values({ id: userId, name: userName, email: `${userId}@example.com`, emailVerified: true });
+  await saveListenerProfile(userId, input);
+  return { userId, userName };
 }
 
 const workspacesOf = (userId: string) =>
@@ -106,5 +119,47 @@ describe("listener accounts", () => {
           .where(eq(workspace.id, own?.id ?? "")),
       ).toHaveLength(1);
     }
+  });
+});
+
+describe("a listener who starts sending music", () => {
+  it("gets one workspace, also after two presses at the same moment, and stays a listener", async () => {
+    const owner = await listenerOnly();
+    expect(await Promise.all([startArtistSide(owner), startArtistSide(owner)])).toEqual([
+      { ok: true },
+      { ok: true },
+    ]);
+    expect(await workspacesOf(owner.userId)).toHaveLength(1);
+    expect(await getActiveMembership(owner.userId)).toMatchObject({
+      workspaceName: "Mara Voss",
+      role: "owner",
+    });
+    expect(await getListenerProfile(owner.userId)).toEqual(input);
+
+    // Leaving the pool later takes the listener side only.
+    const now = new Date();
+    expect(await leavePool({ userId: owner.userId, signedInAt: now, now })).toEqual({
+      ok: true,
+      accountDeleted: false,
+    });
+    expect(await workspacesOf(owner.userId)).toHaveLength(1);
+  });
+
+  it("gets none once the account is deleted", async () => {
+    const owner = await listenerOnly();
+    await leavePool({ userId: owner.userId, signedInAt: new Date() });
+    expect(await startArtistSide(owner)).toEqual({ ok: false, code: "account_gone" });
+  });
+
+  it("gets none while sign-up is closed", async () => {
+    const owner = await listenerOnly();
+    const settings = env();
+    settings.ALLOW_SIGNUP = false;
+    try {
+      expect(await startArtistSide(owner)).toEqual({ ok: false, code: "signup_closed" });
+    } finally {
+      settings.ALLOW_SIGNUP = true;
+    }
+    expect(await workspacesOf(owner.userId)).toEqual([]);
   });
 });
