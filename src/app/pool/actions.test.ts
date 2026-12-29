@@ -106,6 +106,11 @@ it("takes everything back while the pool is closed to this listener", async () =
   expect(writeToArtist).toHaveBeenCalledTimes(2);
   await takeBackAction("not-an-id", "comment");
   expect(writeToArtist).toHaveBeenCalledTimes(2);
+  await takeBackAction(ID, "likes");
+  expect(reactInPool.mock.calls.slice(2)).toEqual([
+    [{ userId: "mara", entryId: ID, reaction: "like", on: false }],
+    [{ userId: "mara", entryId: ID, reaction: "wouldPlay", on: false }],
+  ]);
 });
 
 it("keeps the words out of the log when the database refuses them", async () => {

@@ -13,6 +13,7 @@ import { PoolTracks } from "./pool-tracks";
 const viewSchema = z.object({
   genre: z.enum(GENRES).nullable().catch(null),
   order: z.enum(POOL_ORDERS).catch("new"),
+  track: z.uuid().nullable().catch(null),
   page: z.coerce.number().int().min(1).max(500).catch(1),
 });
 

@@ -1689,6 +1689,7 @@
     "nav": {
       "label": "Pool",
       "artist": "My music",
+      "mine": "My tracks",
       "settings": "Settings",
       "signOut": "Sign out"
     },
@@ -1845,6 +1846,30 @@
       "stopLabel": "Stop showing your email address to the artist of {track}",
       "delete": "Delete the comment",
       "deleteLabel": "Delete your comment on {track}"
+    },
+    "mine": {
+      "title": "My tracks",
+      "liked": "Liked",
+      "noneLiked": "Nothing yet. Press \"Like\" or \"I'd play it\" on a track in the pool, and you find it here.",
+      "like": "Like",
+      "wouldPlay": "I'd play it",
+      "remove": "Remove",
+      "removeLabel": "Remove {track} from this list and take back what you pressed",
+      "played": "Played",
+      "nonePlayed": "Nothing yet. Tracks you play for more than 5 seconds show here.",
+      "heard": "{day}, heard {percent}% or more",
+      "heardStart": "{day}, heard the start",
+      "heardEnd": "{day}, heard to the end",
+      "left": "This track has left the pool.",
+      "newest": "The newest {count}.",
+      "allTracks": "All tracks"
+    },
+    "clear": {
+      "button": "Clear my history",
+      "text": "This deletes what you played and how far. Artists keep their numbers, without anything about you. Your likes stay.",
+      "question": "Delete what you played and how far? This cannot be undone.",
+      "hint": "Hold the button until the bar is full.",
+      "failed": "That did not work. Try again."
     }
   },
   "genres": {
@@ -4954,7 +4979,8 @@
     "report": "tell us what broke..",
     "catalog": "more from the vault..",
     "notFound": "lost the signal..",
-    "pageVersions": "right words for each ear.."
+    "pageVersions": "right words for each ear..",
+    "poolMine": "the ones that stayed with you.."
   },
   "accountEmails": {
     "verify": {

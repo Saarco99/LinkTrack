@@ -22,9 +22,11 @@ export interface PoolView {
   genre: Genre | null;
   order: PoolOrder;
   page: number;
+  /** One track, from the listener's own list. */
+  track: string | null;
 }
 
-function addressOf({ genre, order, page }: PoolView): string {
+function addressOf({ genre, order, page }: Omit<PoolView, "track">): string {
   const query = new URLSearchParams();
   if (genre) query.set("genre", genre);
   if (order !== "new") query.set("order", order);
@@ -39,15 +41,32 @@ const CHOICE =
 const choice = (chosen: boolean) =>
   cn(CHOICE, chosen ? "bg-signal/15 text-signal" : "text-muted-foreground hover:text-foreground");
 
+async function AllTracks() {
+  const t = await getTranslations("pool.mine");
+  return (
+    <Link href="/pool" className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
+      {t("allTracks")}
+    </Link>
+  );
+}
+
 /** What is in the pool now, by genre. Only for a listener whom the page checked. */
 export async function PoolTracks({ view, userId }: { view: PoolView; userId: string }) {
   const [t, tGenres, { tracks, hasMore, workedOutAt }, genres] = await Promise.all([
     getTranslations("pool"),
     getTranslations("genres"),
-    listPool(view),
+    listPool({ ...view, entryId: view.track }),
     listPoolGenres(),
   ]);
   if (genres.length === 0) return <p className="max-w-xl text-muted-foreground">{t("empty")}</p>;
+  if (view.track && tracks.length === 0) {
+    return (
+      <>
+        <p>{t("mine.left")}</p>
+        <AllTracks />
+      </>
+    );
+  }
   const top = view.order === "top";
   // Before the marks are read: an answer that is older than this is in them.
   const now = new Date();
@@ -62,7 +81,8 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
       day={now.toISOString().slice(0, 10)}
       asOf={now.getTime()}
     >
-      <nav aria-label={t("browse.genres")}>
+      {view.track ? <AllTracks /> : null}
+      <nav aria-label={t("browse.genres")} hidden={view.track !== null}>
         <ul className="flex flex-wrap gap-2">
           {[{ genre: null, tracks: null }, ...genres].map((one) => (
             <li key={one.genre ?? "all"}>
@@ -78,7 +98,7 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
           ))}
         </ul>
       </nav>
-      <nav aria-label={t("browse.order")}>
+      <nav aria-label={t("browse.order")} hidden={view.track !== null}>
         <ul className="flex flex-wrap gap-2">
           {POOL_ORDERS.map((order) => (
             <li key={order}>

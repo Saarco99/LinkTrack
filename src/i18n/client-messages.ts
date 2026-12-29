@@ -48,6 +48,7 @@ export const CLIENT_MESSAGES = {
     "player",
     "pool.becomeArtist",
     "pool.leave",
+    "pool.clear",
     "pool.profile",
     "pool.report",
     "pool.reactions",
