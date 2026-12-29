@@ -5,12 +5,13 @@ import {
   useActionState,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { ReleaseTracker, type ListenTracker } from "@/components/listen/listen-tracker";
 import { useBeacons } from "@/components/listen/use-beacons";
-import type { CommentState, ContactState, ReactionState } from "./actions";
+import type { Answered, CommentState, ContactState, ReactionState } from "./actions";
 
 /** What a listener can do with a track, and what the page knows about it. */
 interface Doings {
@@ -21,7 +22,9 @@ interface Doings {
 interface Visit {
   tracker: ReleaseTracker;
   /** The newest answers of this visit. "Back" shows a page as it was before them. */
-  newest: { [Kind in keyof Doings]: Map<string, Doings[Kind]> };
+  newest: { [Kind in keyof Doings]: Map<string, Answered<Doings[Kind]>> };
+  /** When the server read the page. An older answer knows less: something may have been taken back in the settings. */
+  asOf: number;
 }
 const VisitContext = createContext<Visit | null>(null);
 
@@ -36,11 +39,13 @@ const soundIsOn = () => [...document.querySelectorAll("audio")].some((audio) => 
 export function PoolVisit({
   sessionId,
   day,
+  asOf,
   children,
 }: {
   sessionId: string;
   /** The day of `sessionId`, in UTC. */
   day: string;
+  asOf: number;
   children: ReactNode;
 }) {
   const [visit, setVisit] = useState({ sessionId, day });
@@ -49,18 +54,28 @@ export function PoolVisit({
     if (day !== visit.day && !soundIsOn()) setVisit({ sessionId, day });
   }, [day, sessionId, visit.day]);
   return (
-    <OneVisit key={visit.sessionId} sessionId={visit.sessionId}>
+    <OneVisit key={visit.sessionId} sessionId={visit.sessionId} asOf={asOf}>
       {children}
     </OneVisit>
   );
 }
 
-function OneVisit({ sessionId, children }: { sessionId: string; children: ReactNode }) {
+function OneVisit({
+  sessionId,
+  asOf,
+  children,
+}: {
+  sessionId: string;
+  asOf: number;
+  children: ReactNode;
+}) {
   const tracker = useBeacons("/pool", () => new ReleaseTracker(sessionId));
-  const [visit] = useState<Visit>(() => ({
-    tracker,
-    newest: { reaction: new Map(), contact: new Map(), comment: new Map() },
+  const [newest] = useState<Visit["newest"]>(() => ({
+    reaction: new Map(),
+    contact: new Map(),
+    comment: new Map(),
   }));
+  const visit = useMemo(() => ({ tracker, newest, asOf }), [tracker, newest, asOf]);
   return <VisitContext value={visit}>{children}</VisitContext>;
 }
 
@@ -73,22 +88,25 @@ function useVisit(): Visit {
 export const usePoolTracker = (entryId: string): ListenTracker => useVisit().tracker.track(entryId);
 
 /**
- * useActionState that begins with the newest answer of this visit. Presses wait
- * in line, and each one gets the state the one before it left.
+ * useActionState that knows the newest answer of this visit, unless the page
+ * was read after it. Presses wait in line, and each one starts from what the
+ * one before it left.
  */
 export function useDoing<Kind extends keyof Doings>(
   kind: Kind,
   entryId: string,
-  action: (state: Doings[Kind], formData: FormData) => Promise<Doings[Kind]>,
+  action: (state: Doings[Kind], formData: FormData) => Promise<Answered<Doings[Kind]>>,
   initial: Doings[Kind],
-) {
-  const newest = useVisit().newest[kind];
-  return useActionState<Doings[Kind], FormData>(
-    async (previous, formData) => {
-      const next = await action(previous as Doings[Kind], formData);
-      newest.set(entryId, next);
-      return next;
-    },
-    (newest.get(entryId) ?? initial) as Awaited<Doings[Kind]>,
-  );
+): [Doings[Kind], (formData: FormData) => void, boolean] {
+  const { newest, asOf } = useVisit();
+  const current = () => {
+    const kept = newest[kind].get(entryId);
+    return kept && kept.at > asOf ? kept.state : initial;
+  };
+  // Its state only says that there is a new answer; `newest` holds it.
+  const [, press, pending] = useActionState<number, FormData>(async (presses, formData) => {
+    newest[kind].set(entryId, await action(current(), formData));
+    return presses + 1;
+  }, 0);
+  return [current(), press, pending];
 }

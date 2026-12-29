@@ -49,6 +49,7 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
   ]);
   if (genres.length === 0) return <p className="max-w-xl text-muted-foreground">{t("empty")}</p>;
   const top = view.order === "top";
+  // Before the marks are read: an answer that is older than this is in them.
   const now = new Date();
   const entryIds = tracks.map((track) => track.entryId);
   const [reported, marks] = await Promise.all([
@@ -56,7 +57,11 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
     marksOf(userId, entryIds),
   ]);
   return (
-    <PoolVisit sessionId={signListenSession(userId, now)} day={now.toISOString().slice(0, 10)}>
+    <PoolVisit
+      sessionId={signListenSession(userId, now)}
+      day={now.toISOString().slice(0, 10)}
+      asOf={now.getTime()}
+    >
       <nav aria-label={t("browse.genres")}>
         <ul className="flex flex-wrap gap-2">
           {[{ genre: null, tracks: null }, ...genres].map((one) => (
