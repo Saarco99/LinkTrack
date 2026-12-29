@@ -16,6 +16,10 @@ export interface WheelColumn {
   label: string;
   values: readonly number[];
   value: number;
+  /**
+   * May come several times before the next render, also from two columns that
+   * turn together, so change the newest value: `set((now) => …)`.
+   */
   onChange: (value: number) => void;
   /** The number on the row; the number itself when left out. */
   format?: (value: number) => string;
@@ -78,7 +82,7 @@ function Column({ label, values, value, onChange, format = String, unit, spoken 
 
   const pick = (row: number) => {
     const next = values[Math.min(values.length - 1, Math.max(0, row))];
-    if (next !== undefined && next !== value) onChange(next);
+    if (next !== undefined) onChange(next);
   };
   const takeOver = () => {
     aim.current = null;
