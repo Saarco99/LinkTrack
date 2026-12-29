@@ -152,6 +152,40 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
   await expect(squares.nth(0)).toContainText("sent");
 });
 
+test("the two dates and their button never touch on a phone", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByLabel("Showing").selectOption("Your own dates");
+  const from = page.getByLabel("From", { exact: true });
+  const parts = [
+    from,
+    page.getByLabel(/^To/),
+    page.getByRole("button", { name: "Show these dates" }),
+  ];
+  // Safari on an iPhone gives a date field with its usual look a width of its own.
+  await expect(from).toHaveCSS("appearance", "none");
+  for (const date of ["", "2026-12-28"]) {
+    await from.fill(date);
+    for (const width of [320, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+      // Beside each other they stand on one line, also when a label takes two.
+      if (width >= 390) expect(boxes[0]?.y, `${width}: on one line`).toBe(boxes[1]?.y);
+      for (const [index, box] of boxes.entries()) {
+        if (!box) throw new Error("a part is not on the page");
+        expect(box.x + box.width, `${width}: inside the screen`).toBeLessThanOrEqual(width);
+        for (const other of boxes.slice(index + 1)) {
+          if (!other) throw new Error("a part is not on the page");
+          const apart = box.x + box.width < other.x || box.y + box.height < other.y;
+          expect(apart, `${width}: part ${index + 1} touches the next`).toBe(true);
+        }
+      }
+    }
+  }
+});
+
 test("a save that fails says so, and the controls always match the squares", async ({ page }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await seedSentDashboard(workspaceId);

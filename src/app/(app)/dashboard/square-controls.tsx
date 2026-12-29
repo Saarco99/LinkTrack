@@ -149,8 +149,8 @@ export function SquareControls({
       </div>
 
       {period === "custom" ? (
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1.5">
+        <div className="grid items-end gap-3 min-[24rem]:grid-cols-2 sm:flex sm:flex-wrap">
+          <div className="flex min-w-0 flex-col gap-1.5 sm:min-w-40">
             <Label htmlFor={`${id}-from`}>{t("from")}</Label>
             <Input
               id={`${id}-from`}
@@ -162,7 +162,7 @@ export function SquareControls({
               onChange={(event) => setFrom(event.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5 sm:min-w-40">
             <Label htmlFor={`${id}-to`}>{t("to")}</Label>
             <Input
               id={`${id}-to`}
@@ -174,7 +174,7 @@ export function SquareControls({
               onChange={(event) => setTo(event.target.value)}
             />
           </div>
-          <Button type="button" pending={saving} onClick={showDates}>
+          <Button type="button" className="justify-self-start" pending={saving} onClick={showDates}>
             {t("showDates")}
           </Button>
         </div>
