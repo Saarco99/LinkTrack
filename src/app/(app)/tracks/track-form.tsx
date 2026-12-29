@@ -10,6 +10,7 @@ import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormState } from "@/lib/form";
 import { TRACK_STATUSES } from "@/server/domain/tracks";
+import { MomentField } from "./moment-field";
 
 export type TrackFormValues = Record<
   | "title"
@@ -49,6 +50,7 @@ export function TrackForm({
   formRef,
   soundcloudUrl,
   releaseDaySet = false,
+  fileSeconds = null,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: TrackFormValues;
@@ -58,6 +60,8 @@ export function TrackForm({
   soundcloudUrl?: string;
   /** Release day owns the status and date: they show here but change there. */
   releaseDaySet?: boolean;
+  /** How long the uploaded file is, once it is known. */
+  fileSeconds?: number | null;
 }) {
   const t = useTranslations();
   const errorText = useErrorText();
@@ -132,11 +136,11 @@ export function TrackForm({
           hint={label("durationHint")}
           inputMode="numeric"
         />
-        <FormField
+        <MomentField
           {...field("highlightSeconds")}
           label={label("highlight")}
           hint={label("highlightHint")}
-          inputMode="numeric"
+          fileSeconds={fileSeconds}
         />
         <ArtworkField {...field("artworkUrl")} label={label("artworkUrl")} />
       </div>

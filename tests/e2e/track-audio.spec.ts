@@ -5,6 +5,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { pulseWav } from "./support/audio";
 import { readListenLink, seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { pickMoment } from "./support/wheel";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -50,7 +51,7 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
   await page.goto("/tracks/new");
   await page.getByLabel("Title", { exact: true }).fill("Pulse Test");
   // Later than the end of the file uploaded below.
-  await page.getByLabel("Highlight").fill("2:10");
+  await pickMoment(page, "2:10");
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
   const trackId = page.url().split("/").at(-1) ?? "";

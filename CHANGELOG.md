@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Pick the best moment of a track on a wheel.** Under Highlight you now turn minutes and seconds like the alarm clock on a phone, instead of typing 2:15. The wheel stops where the track ends, and it works with a finger, a mouse, a keyboard and a screen reader.
 - **Campaigns with many people are quick.** Adding hundreds of people, saving the message, approving everybody, changing “Deliver in each person's morning” and using a campaign again took seconds, because every person was saved one by one. They are now saved together: in our test with 500 people, approving takes about 1 second instead of 8, and using a campaign again for another track about 1 instead of 15.
 - **Pages are lighter, above all on a phone.** Opening Campaigns, Contacts or Sent from the menu loads a fraction of what it did, Contacts no longer reads everybody's listening history to show one page, and Sent asks for news less often once a send takes more than a minute. The page your listeners open loads less code before it is ready.
 - **The app opens with less to download.** Its texts come once, in a file the browser keeps, and no longer inside every page.

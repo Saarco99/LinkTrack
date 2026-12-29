@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { HOLD_DONE_BUZZ_MS, holdPulses } from "@/lib/hold-vibration";
+import { vibrate, wantsLessMotion } from "@/lib/touch-feedback";
 import { cn } from "@/lib/utils";
 
 /** Long enough to be on purpose, short enough for a small removal. */
@@ -18,13 +19,6 @@ function isAssisted(event: PointerEvent): boolean {
     (event.pointerType === "mouse" && event.pressure === 0)
   );
 }
-
-/** Does nothing where a website may not vibrate, such as on an iPhone. */
-function vibrate(pattern: number | number[]) {
-  navigator.vibrate?.(pattern);
-}
-
-const wantsLessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * For something that cannot be undone: hold it until the bar is full. Letting
