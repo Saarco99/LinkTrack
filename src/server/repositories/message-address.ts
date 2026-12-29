@@ -5,6 +5,8 @@ import { campaignRecipient, message, messageTransition } from "@/server/db/schem
 import { ADDRESS_CHANGED, type MessageState } from "@/server/domain/message-state";
 import { applyMessageTransitions, type Executor } from "./messages";
 
+const NOT_LEFT_YET: readonly MessageState[] = ["draft", "approved", "queued"];
+
 /** An email to a contact that has not left yet. */
 export interface WaitingEmail {
   id: string;
@@ -15,14 +17,16 @@ export interface WaitingEmail {
 
 /**
  * The contacts' emails that have not left yet, locked. Call it before the
- * contacts are locked: an erasure and a bounce take a message first too.
+ * contacts are locked: an erasure and a bounce take a message first too. The
+ * sent ones are locked as well, in the order of an erasure, because a bounce
+ * holds the first email while it deletes the draft of a follow-up.
  */
 export async function lockWaitingEmails(
   tx: Executor,
   workspaceId: string,
   contactIds: readonly string[],
 ): Promise<WaitingEmail[]> {
-  return tx
+  const emails = await tx
     .select({
       id: message.id,
       campaignRecipientId: message.campaignRecipientId,
@@ -42,11 +46,11 @@ export async function lockWaitingEmails(
         eq(message.workspaceId, workspaceId),
         inArray(campaignRecipient.contactId, [...contactIds]),
         eq(campaignRecipient.channel, "email"),
-        inArray(message.state, ["draft", "approved", "queued"]),
       ),
     )
     .orderBy(asc(message.kind), asc(message.id))
     .for("update", { of: message });
+  return emails.filter((email) => NOT_LEFT_YET.includes(email.state));
 }
 
 /**

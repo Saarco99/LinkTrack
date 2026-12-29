@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
 import {
   createChannelAccount,
   createPlayableTrack,
@@ -8,13 +8,13 @@ import {
 } from "@tests/integration/fixtures";
 import { encrypt } from "@/server/crypto/encryption";
 import { db } from "@/server/db/client";
-import { contact, messageTransition, user } from "@/server/db/schema";
+import { contact, message, messageTransition, user } from "@/server/db/schema";
 import type { SendOutcome } from "@/server/channels/types";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { ADDRESS_CHANGED } from "@/server/domain/message-state";
 import { mergeContacts } from "@/server/services/contact-merge";
 import { sendNextEmail, type SendingDeps } from "@/server/services/sending";
-import { saveDetectedBounce } from "./bounces";
+import { recordBounce, saveDetectedBounce } from "./bounces";
 import {
   addRecipients,
   approveMessages,
@@ -283,6 +283,47 @@ describe("correcting a contact's email address", () => {
     await reopenMessage(workspaceId, failed.messageId, userId);
     const reached = await db().transaction((tx) => addressesReached(tx, workspaceId, contactId));
     expect(reached.map((address) => address.value).sort()).toEqual([wrong, right].sort());
+  });
+
+  it("can be saved in the moment a bounce report comes in", async () => {
+    const { workspaceId, contactId, right, recipient, correct, approve, send } = await setup();
+    await approve();
+    await send(new Date(Date.now() - 8 * DAY_MS));
+    const first = await recipient();
+    await createDueFollowUpDrafts(workspaceId, {
+      bodyTemplate: "Hi {{first_name}}, a short nudge.\n{{listen_link}}",
+      subjectPrefix: "Re: ",
+      now: new Date(),
+    });
+
+    const waitingForALock = async () => {
+      const { rows } = await db().execute(
+        sql`select 1 from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      return rows.length;
+    };
+    let saving: ReturnType<typeof correct> | undefined;
+    await db().transaction(async (tx) => {
+      // The report holds the first email and the contact; the follow-up comes next.
+      await tx.select().from(message).where(eq(message.id, first.messageId)).for("update");
+      await tx.select().from(contact).where(eq(contact.id, contactId)).for("update");
+      saving = correct();
+      await vi.waitFor(async () => expect(await waitingForALock()).toBeGreaterThan(0));
+      await recordBounce(
+        tx,
+        workspaceId,
+        first.messageId,
+        { reason: "address_unknown", status: "5.1.1" },
+        new Date(),
+      );
+    });
+    expect(await saving).toMatchObject({ ok: true });
+    const [saved] = await db()
+      .select({ email: contact.email, bouncedAt: contact.emailBouncedAt })
+      .from(contact)
+      .where(eq(contact.id, contactId));
+    expect(saved).toEqual({ email: right, bouncedAt: null });
   });
 
   it("drafts a follow-up to the corrected address", async () => {
