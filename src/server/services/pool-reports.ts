@@ -12,11 +12,14 @@ import {
   workspace,
   workspaceMember,
 } from "@/server/db/schema";
+import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { REPORTS_A_DAY, type ReportInput, type ReportReason } from "@/server/domain/pool-reports";
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
 import { listAlertAdmins } from "@/server/repositories/server-alerts";
-import { canBeHeard } from "./pool";
+import { counted, unavailableResponse } from "./listening-media";
+import { canBeHeard, hasPlayableFile } from "./pool";
 import type { Person } from "./pool-emails";
+import { audioResponse } from "./track-audio";
 
 /*
  * Reports about tracks in the pool, and what an admin does about them
@@ -166,7 +169,7 @@ export async function listReportedTracks(input: {
         ownerEmail: user.email,
         isIn: sql<boolean>`coalesce(${canBeHeard}, false)`,
         removedReason: poolEntry.removedReason,
-        hasAudio: sql<boolean>`${trackAudio.trackId} is not null`,
+        hasAudio: sql<boolean>`coalesce(${hasPlayableFile}, false)`,
       })
       .from(poolEntry)
       .innerJoin(
@@ -226,9 +229,7 @@ export async function listReportedTracks(input: {
         removedReason: row.removedReason,
         hasAudio: row.hasAudio,
         openReports: waiting,
-        reports: reports
-          .filter((one) => one.trackId === trackId)
-          .map(({ trackId: _, ...report }) => report),
+        reports: reports.filter((one) => one.trackId === trackId),
       } as const;
     }),
   };
@@ -461,4 +462,37 @@ export async function unblockFromPool(input: {
       tx,
     );
   });
+}
+
+/** Only a track somebody reported: an admin has no way to the rest of an artist's music. */
+export async function streamForAdmin(trackId: string, range: string | null): Promise<Response> {
+  const [audio] = await db()
+    .select({
+      workspaceId: trackAudio.workspaceId,
+      storageKey: trackAudio.storageKey,
+      streamKey: trackAudio.streamKey,
+    })
+    .from(trackAudio)
+    .innerJoin(
+      poolEntry,
+      and(
+        eq(poolEntry.workspaceId, trackAudio.workspaceId),
+        eq(poolEntry.trackId, trackAudio.trackId),
+      ),
+    )
+    .innerJoin(
+      poolReport,
+      and(eq(poolReport.workspaceId, poolEntry.workspaceId), eq(poolReport.entryId, poolEntry.id)),
+    )
+    .where(and(eq(trackAudio.trackId, trackId), hasPlayableFile))
+    .limit(1);
+  if (!audio) return unavailableResponse();
+  const { workspaceId, streamKey, storageKey } = audio;
+  return counted(
+    workspaceId,
+    await audioResponse(
+      { storageKey: streamKey ?? storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 },
+      range,
+    ),
+  );
 }

@@ -1,0 +1,193 @@
+import Link from "next/link";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { requireAdmin } from "@/server/auth/admin";
+import { listReportedTracks, type ReportedTrack } from "@/server/services/pool-reports";
+import { keepInPoolAction, putBackInPoolAction, removeFromPoolAction } from "./actions";
+import { ReasonForm } from "./reason-form";
+
+const FILTERS = ["waiting", "decided"] as const;
+const viewSchema = z.object({
+  show: z.enum(FILTERS).catch("waiting"),
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+});
+type View = z.output<typeof viewSchema>;
+
+function href({ show, page }: View): string {
+  const params = new URLSearchParams();
+  if (show !== "waiting") params.set("show", show);
+  if (page > 1) params.set("page", String(page));
+  return params.size > 0 ? `/admin/pool?${params}` : "/admin/pool";
+}
+
+export const instant = false;
+
+export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/pool">) {
+  await requireAdmin();
+  const view = viewSchema.parse(await searchParams);
+  const [t, { tracks, hasMore }] = await Promise.all([
+    getTranslations("admin.pool"),
+    listReportedTracks({ waiting: view.show === "waiting", page: view.page }),
+  ]);
+  return (
+    <section aria-labelledby="pool-reports-heading" className="flex flex-col gap-4">
+      <h2 id="pool-reports-heading" className="font-pixel text-xl">
+        {t("heading")}
+      </h2>
+      <p className="max-w-prose text-sm text-muted-foreground">{t("explain")}</p>
+      <nav aria-label={t("filterLabel")}>
+        <ul className="flex flex-wrap gap-2">
+          {FILTERS.map((show) => (
+            <li key={show}>
+              <Link
+                href={href({ show, page: 1 })}
+                aria-current={show === view.show ? "page" : undefined}
+                className={cn(
+                  "inline-flex border px-3 py-1.5 text-sm",
+                  "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  show === view.show
+                    ? "border-signal bg-signal/15 text-signal"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t(show)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {tracks.length === 0 ? (
+        <p className="text-muted-foreground">
+          {t(view.show === "waiting" ? "noneWaiting" : "noneDecided")}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {tracks.map((track) => (
+            <li key={track.trackId}>
+              <Reported track={track} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        {view.page > 1 ? (
+          <Link
+            href={href({ ...view, page: view.page - 1 })}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("previous")}
+          </Link>
+        ) : null}
+        {hasMore ? (
+          <Link
+            href={href({ ...view, page: view.page + 1 })}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("next")}
+          </Link>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+async function Reported({ track }: { track: ReportedTrack }) {
+  const [t, tReasons, format] = await Promise.all([
+    getTranslations("admin.pool"),
+    getTranslations("pool.report.reasons"),
+    getFormatter(),
+  ]);
+  return (
+    <article className="flex min-w-0 flex-col gap-4 pixel-box border bg-card p-4">
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-pixel text-base wrap-anywhere">{track.title}</h3>
+          <p className="text-sm wrap-anywhere text-muted-foreground">
+            {t("by", { artist: track.artist })}
+          </p>
+          {track.owner ? (
+            <Link
+              href={`/admin/users/${track.owner.userId}`}
+              className="text-sm wrap-anywhere underline underline-offset-4"
+            >
+              {t("account", { email: track.owner.email })}
+            </Link>
+          ) : null}
+        </div>
+        <Badge variant="outline">{t(`state.${track.state}`)}</Badge>
+      </header>
+      {track.removedReason ? (
+        <p className="text-sm wrap-anywhere">{t("removedWhy", { reason: track.removedReason })}</p>
+      ) : null}
+      {track.hasAudio ? (
+        <audio
+          controls
+          preload="none"
+          src={`/admin/pool/${track.trackId}/audio`}
+          aria-label={`${t("listen")}: ${track.title}`}
+          className="w-full max-w-xl"
+        />
+      ) : null}
+      <div className="flex flex-col gap-2">
+        <h4 className="text-sm font-medium">{t("reports")}</h4>
+        <ul className="flex flex-col gap-3">
+          {track.reports.map((report) => (
+            <li key={report.id} className="border-s-2 ps-3 text-sm">
+              <p className="font-medium">
+                {tReasons(report.reason)}
+                {report.decision ? (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {t(`decision.${report.decision}`)}
+                  </span>
+                ) : null}
+              </p>
+              {report.words ? (
+                <p className="wrap-anywhere whitespace-pre-line">{report.words}</p>
+              ) : null}
+              <p className="text-xs wrap-anywhere text-muted-foreground">
+                {t("reportLine", {
+                  who: report.reporterEmail ?? t("someone"),
+                  when: format.dateTime(report.createdAt, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }),
+                })}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {track.state === "removed" ? (
+        <form
+          action={putBackInPoolAction.bind(null, track.trackId)}
+          className="flex flex-col items-start gap-2"
+        >
+          <Button type="submit" variant="outline">
+            {t("putBack")}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t("putBackNote")}</p>
+        </form>
+      ) : (
+        <>
+          <ReasonForm
+            action={removeFromPoolAction.bind(null, track.trackId)}
+            label={t("reason")}
+            hint={t("reasonHint")}
+            button={t("takeOut")}
+          />
+          {track.openReports > 0 ? (
+            <form action={keepInPoolAction.bind(null, track.trackId)}>
+              <Button type="submit" variant="outline">
+                {t("keep")}
+              </Button>
+            </form>
+          ) : null}
+        </>
+      )}
+    </article>
+  );
+}

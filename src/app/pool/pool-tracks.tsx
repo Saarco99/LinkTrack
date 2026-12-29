@@ -6,7 +6,10 @@ import { cn } from "@/lib/utils";
 import type { Genre } from "@/server/domain/genres";
 import { POOL_ORDERS, timeLeft, type PoolOrder } from "@/server/domain/pool";
 import { listPool, listPoolGenres } from "@/server/services/pool";
+import { openReportsOf } from "@/server/services/pool-reports";
+import { reportTrackAction } from "./actions";
 import { PoolTrackPlayer } from "./pool-track";
+import { ReportTrack } from "./report-track";
 
 export interface PoolView {
   genre: Genre | null;
@@ -28,7 +31,7 @@ const choice = (chosen: boolean) =>
   cn(CHOICE, chosen ? "bg-signal/15 text-signal" : "text-muted-foreground hover:text-foreground");
 
 /** What is in the pool now, by genre. Only for a listener whom the page checked. */
-export async function PoolTracks({ view }: { view: PoolView }) {
+export async function PoolTracks({ view, userId }: { view: PoolView; userId: string }) {
   const [t, tGenres, { tracks, hasMore }, genres] = await Promise.all([
     getTranslations("pool"),
     getTranslations("genres"),
@@ -36,6 +39,10 @@ export async function PoolTracks({ view }: { view: PoolView }) {
     listPoolGenres(),
   ]);
   if (genres.length === 0) return <p className="max-w-xl text-muted-foreground">{t("empty")}</p>;
+  const reported = await openReportsOf(
+    userId,
+    tracks.map((track) => track.entryId),
+  );
   return (
     <>
       <nav aria-label={t("browse.genres")}>
@@ -85,7 +92,9 @@ export async function PoolTracks({ view }: { view: PoolView }) {
                         <span className="text-muted-foreground"> · {track.version}</span>
                       ) : null}
                     </h2>
-                    <p className="text-sm wrap-anywhere text-muted-foreground">{track.artist}</p>
+                    {track.artist ? (
+                      <p className="text-sm wrap-anywhere text-muted-foreground">{track.artist}</p>
+                    ) : null}
                   </div>
                   <Badge variant="outline">
                     {t(track.released ? "track.released" : "track.unreleased")}
@@ -98,6 +107,11 @@ export async function PoolTracks({ view }: { view: PoolView }) {
                     {t(`track.left.${left.unit}`, { count: left.count })}
                   </span>
                 </p>
+                <ReportTrack
+                  action={reportTrackAction.bind(null, track.entryId)}
+                  title={track.title}
+                  reported={reported.has(track.entryId)}
+                />
               </li>
             );
           })}

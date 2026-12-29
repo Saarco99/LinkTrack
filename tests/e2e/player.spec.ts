@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { query } from "./support/campaign-message";
 import { pulseWav } from "./support/audio";
 import { readListenLink, seedListenLinkForTrack } from "./support/listening";
 
@@ -143,6 +144,71 @@ test("the app player keeps its queue and settings across navigation", async ({
   } finally {
     await visitorContext.close();
   }
+});
+
+/** Where the app player's sound is, in seconds, whatever the page shows. */
+const soundAt = (page: Page) =>
+  page.locator("audio[aria-hidden]").evaluate((audio: HTMLAudioElement) => audio.currentTime);
+
+test("the best moment plays a paused track, and a press on its waveform does not", async ({
+  page,
+}) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  const trackId = await createPlayableTrack(page, "Moment Echo");
+  await query("update track set highlight_seconds = 8 where id = $1", [trackId]);
+  await page.goto(`/tracks/${trackId}`);
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Play Moment Echo" }).click();
+  await main.getByRole("button", { name: "Pause Moment Echo" }).click();
+  await expect(main.getByRole("button", { name: "Play Moment Echo" })).toBeVisible();
+
+  await main.getByRole("slider", { name: "Position in Moment Echo" }).click();
+  await page.waitForTimeout(500);
+  await expect(main.getByRole("button", { name: "Play Moment Echo" })).toBeVisible();
+  expect(await soundAt(page)).toBeCloseTo(10, 0);
+
+  await main.getByRole("button", { name: "Jump to the best moment (0:08)" }).click();
+  await expect(main.getByRole("button", { name: "Pause Moment Echo" })).toBeVisible();
+  await expect.poll(() => soundAt(page)).toBeGreaterThan(8);
+  expect(await soundAt(page)).toBeLessThan(10);
+});
+
+test("a jump right after Pause leaves the app player paused", async ({ page }) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await createPlayableTrack(page, "Quick Echo");
+  await page.getByRole("main").getByRole("button", { name: "Play Quick Echo" }).click();
+  const mini = page.getByRole("region", { name: "Mini player" });
+  await expect(mini.getByRole("button", { name: "Pause Quick Echo" })).toBeVisible();
+
+  // Far enough that a jump to the start has to move the sound as well.
+  const position = mini.getByRole("slider", { name: "Position in Quick Echo" });
+  await position.press("ArrowRight");
+  await position.press("ArrowRight");
+  await expect
+    .poll(async () => Number(await position.getAttribute("aria-valuenow")))
+    .toBeGreaterThanOrEqual(10);
+
+  // Both in one go, before the page has heard that the music stopped.
+  await mini.evaluate((player) => {
+    player.querySelector<HTMLButtonElement>('button[aria-label="Pause Quick Echo"]')?.click();
+    player
+      .querySelector('[role="slider"][aria-label="Position in Quick Echo"]')
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+  });
+  await page.waitForTimeout(500);
+  await expect(mini.getByRole("button", { name: "Play Quick Echo" })).toBeVisible();
+  await expect(position).toHaveAttribute("aria-valuenow", "0");
+  expect(await soundAt(page)).toBe(0);
+
+  // The jump itself still works, and playing goes on from there.
+  await position.press("ArrowRight");
+  await expect(position).toHaveAttribute("aria-valuenow", "5");
+  await mini.getByRole("button", { name: "Play Quick Echo" }).click();
+  await position.press("ArrowRight");
+  await expect(mini.getByRole("button", { name: "Pause Quick Echo" })).toBeVisible();
+  await expect
+    .poll(async () => Number(await position.getAttribute("aria-valuenow")))
+    .toBeGreaterThanOrEqual(10);
 });
 
 test("capture the mini player at iPhone 13 viewport", async ({ browser }, testInfo: TestInfo) => {

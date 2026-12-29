@@ -4,9 +4,10 @@ import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
   listenerProfile,
+  poolBlock,
   poolEntry,
   poolListen,
-  track,
+  poolReport,
   user,
   workspaceMember,
 } from "@/server/db/schema";
@@ -33,9 +34,18 @@ export function poolIsOpenTo(email: string): boolean {
   return poolOpenTo(email, { mode, testers });
 }
 
-/** The pool as an artist meets it: "Put in the pool" on a track. Google may sign in an unconfirmed address. */
+/** Whether the pool is there for this account. Google may sign in an address that it has not confirmed. */
 export const poolIsThereFor = (account: { email: string; emailVerified: boolean }): boolean =>
   account.emailVerified && poolIsOpenTo(account.email);
+
+/** Why an admin shut this account out of the pool, or null. */
+export async function poolBlockReason(userId: string): Promise<string | null> {
+  const [row] = await db()
+    .select({ reason: poolBlock.reason })
+    .from(poolBlock)
+    .where(eq(poolBlock.userId, userId));
+  return row?.reason ?? null;
+}
 
 export async function getListenerProfile(userId: string): Promise<ListenerProfile | null> {
   const [row] = await db()
@@ -86,19 +96,30 @@ export async function listenerData(userId: string) {
     .where(eq(user.id, userId));
   if (!row) return null;
   const heard = await db()
-    .select({ day: poolListen.day, track: track.title, bytesReceived: poolListen.bytesServed })
+    .select({ day: poolListen.day, track: poolEntry.title, bytesReceived: poolListen.bytesServed })
     .from(poolListen)
     .innerJoin(
       poolEntry,
       and(eq(poolEntry.workspaceId, poolListen.workspaceId), eq(poolEntry.id, poolListen.entryId)),
     )
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, poolEntry.workspaceId), eq(track.id, poolEntry.trackId)),
-    )
     .where(eq(poolListen.userId, userId))
-    .orderBy(asc(poolListen.day), asc(track.title));
-  return { ...row, heard };
+    .orderBy(asc(poolListen.day), asc(poolEntry.title));
+  const reports = await db()
+    .select({
+      sentAt: poolReport.createdAt,
+      track: poolEntry.title,
+      reason: poolReport.reason,
+      words: poolReport.words,
+      decision: poolReport.decision,
+    })
+    .from(poolReport)
+    .innerJoin(
+      poolEntry,
+      and(eq(poolEntry.workspaceId, poolReport.workspaceId), eq(poolEntry.id, poolReport.entryId)),
+    )
+    .where(eq(poolReport.reporterUserId, userId))
+    .orderBy(asc(poolReport.createdAt));
+  return { ...row, heard, reports };
 }
 
 export type LeavePoolResult =
@@ -127,6 +148,11 @@ export async function leavePool(input: {
       .limit(1);
     if (membership) {
       await tx.delete(listenerProfile).where(eq(listenerProfile.userId, input.userId));
+      // A report stays for whoever decides about it, without a name on it.
+      await tx
+        .update(poolReport)
+        .set({ reporterUserId: null })
+        .where(eq(poolReport.reporterUserId, input.userId));
     } else {
       await tx.delete(user).where(eq(user.id, input.userId));
     }

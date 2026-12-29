@@ -1669,7 +1669,7 @@
       "order": "Order",
       "new": "New",
       "ending": "Ending soon",
-      "none": "No track in this genre right now.",
+      "none": "No track here right now.",
       "pages": "Pages",
       "previous": "Previous",
       "next": "More tracks"
@@ -1750,6 +1750,7 @@
     },
     "report": {
       "button": "Report",
+      "buttonLabel": "Report {track}",
       "title": "What is wrong with this track?",
       "reasons": {
         "not_theirs": "This is not their music",
@@ -2187,7 +2188,8 @@
       "title": "Track pool",
       "note": {
         "in": "In the pool now",
-        "out": "Let everybody hear it for a few days"
+        "out": "Let everybody hear it for a few days",
+        "silent": "In the pool, but nobody can hear it now"
       },
       "intro": "In the pool, everybody with a listener account can hear this track for a few days, by genre. Nobody can download it, and it leaves by itself when the time is over.",
       "mainGenre": "Main genre",
@@ -2203,7 +2205,7 @@
       "restNote": "Afterwards the track rests for 30 days before it can go in again.",
       "inUntil": "Everybody in the pool can hear this track until <date></date>.",
       "takeOut": "Take it out now",
-      "takeOutNote": "It stops for everybody at once. The track can go in again after 30 days.",
+      "takeOutNote": "Nobody can start it anymore from that moment. Somebody who is listening right now may still hear the part that is already on their phone or computer. The track can go in again after 30 days.",
       "openPool": "See the pool",
       "restsUntil": "You can put it in again from <date></date>.",
       "problem": {
@@ -2218,7 +2220,16 @@
         "blocked": "Your account cannot use the pool."
       },
       "why": "Why: {reason}",
-      "disagree": "Do you think this is wrong? Tell us"
+      "disagree": "Do you think this is wrong? Tell us",
+      "placeUntil": "This track has its place in the pool until <date></date>.",
+      "silent": {
+        "no_file": "Nobody can hear it now, because its audio file is gone. As soon as you upload one, everybody in the pool can hear that file.",
+        "preparing": "Nobody can hear it for a moment: the new file is still being prepared.",
+        "failed": "Nobody can hear it now, because its file could not be prepared. Upload it again, or upload an MP3.",
+        "archived": "Nobody can hear it now, because the track is archived."
+      },
+      "takeOutHint": "Hold the button until the bar is full.",
+      "takeOutQuestion": "Take this track out of the pool? It can go in again after 30 days."
     }
   },
   "uploads": {
@@ -4947,7 +4958,8 @@
       "plans": "Plans",
       "legal": "Legal pages",
       "audit": "Log",
-      "tickets": "Problem reports"
+      "tickets": "Problem reports",
+      "pool": "Pool"
     },
     "overview": {
       "heading": "How the site is doing",
@@ -5088,7 +5100,14 @@
       },
       "usedOf": "{used} of {limit}",
       "stillPaying": "This artist’s paid plan is still running. Cancel it in Polar, so they are not charged again.",
-      "stopsPaying": "Their paid plan is cancelled and will not renew."
+      "stopsPaying": "Their paid plan is cancelled and will not renew.",
+      "poolHeading": "Track pool",
+      "poolExplain": "Blocks this account from the track pool only: its tracks leave at once, and it cannot put any in or listen. Everything else keeps working. They get an email with your reason.",
+      "poolReason": "Reason for this person",
+      "poolReasonHint": "They read this in an email and in the app.",
+      "poolBlock": "Block from the pool",
+      "poolUnblock": "Lift the block",
+      "poolBlockedSince": "Blocked from the track pool since {when}."
     },
     "plan": {
       "heading": "Plan",
@@ -5345,6 +5364,40 @@
         "not_found": "Polar did not know this request. Check for a LinkTrack update.",
         "unreachable": "Polar did not answer. Nothing is lost. Try again in a minute."
       }
+    },
+    "pool": {
+      "heading": "Reports from the track pool",
+      "explain": "What listeners reported. Whoever reported gets an email with your decision. The artist never sees who it was.",
+      "filterLabel": "Show",
+      "waiting": "Waiting",
+      "decided": "Decided",
+      "noneWaiting": "No report is waiting.",
+      "noneDecided": "No report was decided yet.",
+      "by": "by {artist}",
+      "account": "Account: {email}",
+      "state": {
+        "in": "In the pool now",
+        "removed": "Taken out by us",
+        "gone": "Not in the pool"
+      },
+      "removedWhy": "What the artist reads: {reason}",
+      "listen": "Listen",
+      "reports": "Reports",
+      "reportLine": "{who} · {when}",
+      "someone": "An account that is gone",
+      "decision": {
+        "taken_out": "Taken out",
+        "kept": "Track stayed"
+      },
+      "takeOut": "Take out of the pool",
+      "reason": "Reason for the artist",
+      "reasonHint": "The artist reads this in an email and on the track. Do not name who reported.",
+      "keep": "Keep it, close the reports",
+      "putBack": "Put back",
+      "putBackNote": "It goes on until the day the artist chose. After that day they can put it in again once it has rested.",
+      "tooLate": "That did not work: the track is gone, or another admin decided first.",
+      "previous": "Previous",
+      "next": "Next"
     }
   },
   "heatMap": {

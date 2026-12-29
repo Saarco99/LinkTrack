@@ -1,0 +1,220 @@
+import { rm } from "node:fs/promises";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import { db } from "@/server/db/client";
+import { adminAuditEvent, poolEntry, poolReport, user } from "@/server/db/schema";
+import { REPORTS_A_DAY } from "@/server/domain/pool-reports";
+import { leavePool, listenerData, saveListenerProfile } from "./listeners";
+import { getPoolStanding, listPool, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
+import {
+  blockFromPool,
+  keepInPool,
+  listReportedTracks,
+  openReportsOf,
+  putBackInPool,
+  removeFromPool,
+  reportTrack,
+  streamForAdmin,
+  unblockFromPool,
+} from "./pool-reports";
+
+beforeEach(() => db().delete(poolEntry));
+afterAll(() => rm(process.env.UPLOADS_DIR ?? "", { recursive: true, force: true }));
+
+async function inThePool() {
+  const artist = await createArtist();
+  const trackId = await createUploaded(artist.workspaceId);
+  expect(await putInPool({ ...artist, trackId, genres: ["techno"], days: 14 })).toEqual({
+    ok: true,
+  });
+  const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.trackId, trackId));
+  return { ...artist, trackId, entryId: entry!.id };
+}
+
+const emailOf = async (userId: string) => {
+  const [row] = await db().select({ email: user.email }).from(user).where(eq(user.id, userId));
+  return row!.email;
+};
+const report = (userId: string, entryId: string) =>
+  reportTrack({ userId, entryId, reason: "not_theirs", words: "This is by Lena Hart." });
+const waiting = async () => (await listReportedTracks({ waiting: true, page: 1 })).tracks;
+const logged = async (targetId: string) =>
+  (await db().select().from(adminAuditEvent).where(eq(adminAuditEvent.targetId, targetId))).map(
+    (event) => event.action,
+  );
+const canHear = async (entryId: string, userId: string) => {
+  const response = await streamPoolAudio({ entryId, userId, range: null });
+  await response.body?.cancel();
+  return response.ok;
+};
+
+describe("a report", () => {
+  it("reaches the admin once per listener, with who the artist is", async () => {
+    const { trackId, entryId, userId: artistId } = await inThePool();
+    const [mara, jo] = [await createListener(), await createListener()];
+    expect(await report(mara, entryId)).toMatchObject({
+      ok: true,
+      track: "Night Drive",
+      reporter: { address: await emailOf(mara) },
+    });
+    expect(await report(mara, entryId)).toEqual({ ok: false, code: "already" });
+    expect(await report(jo, entryId)).toMatchObject({ ok: true });
+    expect(await openReportsOf(mara, [entryId])).toEqual(new Set([entryId]));
+
+    const [found, ...others] = await waiting();
+    expect(others).toEqual([]);
+    expect(found).toMatchObject({
+      trackId,
+      title: "Night Drive",
+      artist: "Nova Lights",
+      owner: { userId: artistId },
+      state: "in",
+      hasAudio: true,
+      openReports: 2,
+    });
+    expect(found!.reports).toHaveLength(2);
+    expect(await listenerData(mara)).toMatchObject({
+      reports: [{ track: "Night Drive", reason: "not_theirs", decision: null }],
+    });
+  });
+
+  it("needs a track the listener can hear, and stops after many in a day", async () => {
+    const { workspaceId, trackId, entryId } = await inThePool();
+    const mara = await createListener();
+    await db()
+      .insert(poolReport)
+      .values(
+        Array.from({ length: REPORTS_A_DAY }, () => ({
+          workspaceId,
+          entryId,
+          reporterUserId: mara,
+          reason: "misleading" as const,
+          decision: "kept" as const,
+          decidedAt: new Date(),
+        })),
+      );
+    expect(await report(mara, entryId)).toEqual({ ok: false, code: "too_many" });
+    await takeOutOfPool(workspaceId, trackId);
+    expect(await report(await createListener(), entryId)).toEqual({ ok: false, code: "gone" });
+  });
+
+  it("stays without a name when the reporter leaves", async () => {
+    const { entryId } = await inThePool();
+    const mara = await createListener();
+    await report(mara, entryId);
+    await leavePool({ userId: mara, signedInAt: new Date() });
+    // An artist's account stays, and still loses its name here.
+    const artist = await createArtist();
+    await saveListenerProfile(artist.userId, { publicName: "Jo", role: "dj", genres: [] });
+    await report(artist.userId, entryId);
+    await leavePool({ userId: artist.userId, signedInAt: new Date() });
+    expect((await waiting())[0]!.reports.map((one) => one.reporterEmail)).toEqual([null, null]);
+  });
+});
+
+describe("an admin's decision", () => {
+  it("takes a track out for everybody, and only an admin brings it back", async () => {
+    const { workspaceId, userId, trackId, entryId } = await inThePool();
+    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    await report(mara, entryId);
+    const remove = () =>
+      removeFromPool({ trackId, adminUserId: admin, reason: "This is Lena Hart's music." });
+    const [first, second] = await Promise.all([remove(), remove()]);
+    // Two admins at once: the artist and the reporter are told one time.
+    expect([first!.changed, second!.changed].toSorted()).toEqual([false, true]);
+    expect([...first!.owners, ...second!.owners].map((one) => one.address)).toEqual([
+      await emailOf(userId),
+    ]);
+    expect([...first!.reporters, ...second!.reporters].map((one) => one.address)).toEqual([
+      await emailOf(mara),
+    ]);
+
+    expect(await canHear(entryId, mara)).toBe(false);
+    expect((await listPool({ genre: null, order: "new", page: 1 })).tracks).toEqual([]);
+    expect(await waiting()).toEqual([]);
+    expect((await listReportedTracks({ waiting: false, page: 1 })).tracks).toMatchObject([
+      { state: "removed", reports: [{ decision: "taken_out" }] },
+    ]);
+    expect(await getPoolStanding(workspaceId, trackId)).toMatchObject({
+      problem: "removed",
+      reason: "This is Lena Hart's music.",
+    });
+    await takeOutOfPool(workspaceId, trackId);
+    expect(await putInPool({ workspaceId, userId, trackId, genres: ["techno"], days: 7 })).toEqual({
+      ok: false,
+      code: "removed",
+    });
+
+    expect(await putBackInPool({ trackId, adminUserId: admin })).toMatchObject({ changed: true });
+    expect(await putBackInPool({ trackId, adminUserId: admin })).toMatchObject({
+      changed: false,
+      owners: [],
+    });
+    expect(await canHear(entryId, mara)).toBe(true);
+    expect(await logged(trackId)).toEqual(["pool_track_taken_out", "pool_track_put_back"]);
+  });
+
+  it("can leave the track where it is", async () => {
+    const { trackId, entryId } = await inThePool();
+    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    await report(mara, entryId);
+    expect(await keepInPool({ trackId, adminUserId: admin })).toMatchObject({
+      changed: true,
+      owners: [],
+      reporters: [{ address: await emailOf(mara) }],
+    });
+    expect(await keepInPool({ trackId, adminUserId: admin })).toMatchObject({ reporters: [] });
+    expect(await canHear(entryId, mara)).toBe(true);
+    expect(await logged(trackId)).toEqual(["pool_reports_closed"]);
+    // Something new may come up later.
+    expect(await report(mara, entryId)).toMatchObject({ ok: true });
+  });
+
+  it("counts for the stay that runs now, also when the report was about an older one", async () => {
+    const { workspaceId, userId, trackId, entryId } = await inThePool();
+    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    await report(mara, entryId);
+    const longAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+    await db()
+      .update(poolEntry)
+      .set({ startsAt: longAgo(60), endsAt: longAgo(46) })
+      .where(eq(poolEntry.id, entryId));
+    await putInPool({ workspaceId, userId, trackId, genres: ["techno"], days: 14 });
+    expect(await waiting()).toMatchObject([{ state: "in", openReports: 1 }]);
+    const done = await removeFromPool({ trackId, adminUserId: admin, reason: "Not theirs." });
+    expect(done!.reporters).toHaveLength(1);
+    expect((await listPool({ genre: null, order: "new", page: 1 })).tracks).toEqual([]);
+  });
+
+  it("lets the admin hear reported tracks only", async () => {
+    const { trackId, entryId } = await inThePool();
+    expect((await streamForAdmin(trackId, null)).status).toBe(404);
+    await report(await createListener(), entryId);
+    const response = await streamForAdmin(trackId, null);
+    expect(response.status).toBe(200);
+    await response.body?.cancel();
+  });
+});
+
+it("blocks an account from the pool, and from nothing else", async () => {
+  const { workspaceId, userId, trackId, entryId } = await inThePool();
+  const [mara, admin] = [await createListener(), (await createArtist()).userId];
+  const block = () => blockFromPool({ userId, adminUserId: admin, reason: "Again and again." });
+  expect(await block()).toEqual({ address: await emailOf(userId), name: "Nova Lights" });
+  expect(await block()).toBeNull();
+  expect(await canHear(entryId, mara)).toBe(false);
+  expect(await getPoolStanding(workspaceId, trackId)).toMatchObject({
+    problem: "blocked",
+    reason: "Again and again.",
+  });
+  const other = await createUploaded(workspaceId, "Other");
+  expect(
+    await putInPool({ workspaceId, userId, trackId: other, genres: ["house"], days: 7 }),
+  ).toEqual({ ok: false, code: "blocked" });
+
+  await unblockFromPool({ userId, adminUserId: admin });
+  await unblockFromPool({ userId, adminUserId: admin });
+  expect(await canHear(entryId, mara)).toBe(true);
+  expect(await logged(userId)).toEqual(["pool_blocked", "pool_unblocked"]);
+});

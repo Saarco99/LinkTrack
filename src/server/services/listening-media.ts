@@ -101,37 +101,55 @@ async function relayDropbox(
   return new Response(upstream.response.body, { status: upstream.response.status, headers });
 }
 
+/** How long a running answer goes on before it is checked again. */
+const ASK_AGAIN_MS = 2_000;
+
 /**
  * Counts what an answer really sends, for the admin's traffic figure (the
  * biggest running cost). The declared length would over-count: a seek asks
  * for the rest of the file and drops it after a few pieces, and a HEAD
  * request sends no body. So the bytes are counted as the listener reads
  * them, and recorded once when the answer ends or is dropped. Never breaks
- * playback: a failed count is logged. `alsoCount` gets the same number, for
- * the pool's own limits.
+ * playback: a failed count is logged.
+ *
+ * `onEnd` gets the same number once, also when it is zero. `mayGoOn` is asked
+ * every few seconds while the answer runs: one request can be for the whole
+ * file, and "no" breaks it off.
  */
 export function counted(
   workspaceId: string,
   response: Response,
-  alsoCount?: (bytes: number) => Promise<void>,
+  {
+    onEnd,
+    mayGoOn,
+  }: { onEnd?: (bytes: number) => Promise<void>; mayGoOn?: () => Promise<boolean> } = {},
 ): Response {
   if (!response.body || (response.status !== 200 && response.status !== 206)) return response;
   const source = response.body.getReader();
   let bytes = 0;
   let recorded = false;
+  let askedAt = performance.now();
   const record = async () => {
-    if (recorded || bytes === 0) return;
+    if (recorded) return;
     recorded = true;
-    await Promise.all([addServedBytes(workspaceId, bytes, new Date()), alsoCount?.(bytes)]).catch(
-      (error: unknown) => {
-        log.warn("could not count served audio", { error });
-      },
-    );
+    await Promise.all([
+      bytes > 0 && addServedBytes(workspaceId, bytes, new Date()),
+      onEnd?.(bytes),
+    ]).catch((error: unknown) => {
+      log.warn("could not count served audio", { error });
+    });
   };
   const body = new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
         try {
+          if (mayGoOn && performance.now() - askedAt >= ASK_AGAIN_MS) {
+            askedAt = performance.now();
+            if (!(await mayGoOn())) {
+              await source.cancel();
+              throw new Error("no longer allowed");
+            }
+          }
           const chunk = await source.read();
           if (chunk.done) {
             await record();

@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { E2E_MAIL_DATABASE_URL } from "./config";
 import { seedListenLinkForRelease, seedListenLinkForTrack } from "./support/listening";
+import { waitForSave } from "./support/saving";
 import { hidePreview, showPreview } from "./support/phone-preview";
 import { signInAsNewMember } from "./support/member";
 import { unreadableText } from "./support/readable";
@@ -389,7 +390,7 @@ test("on Basic everything can be tried, and a note says that saving is available
   await givePro(pro.workspaceId);
   await proPage.goto("/settings/look");
   await proPage.getByRole("button", { name: "Lagoon" }).click();
-  const request = proPage.waitForRequest((sent) => sent.headers()["next-action"] !== undefined);
+  const request = waitForSave(proPage);
   await save(proPage);
   const sent = await request;
   expect(await savedLooks(pro.workspaceId)).toHaveLength(1);

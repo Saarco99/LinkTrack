@@ -11,5 +11,5 @@ export async function GET(
   const listener = await findPoolListener();
   const entryId = z.uuid().safeParse((await context.params).entryId);
   if (!listener || !entryId.success) return unavailableResponse();
-  return streamPoolArtwork(entryId.data);
+  return streamPoolArtwork(entryId.data, listener.user.id);
 }
