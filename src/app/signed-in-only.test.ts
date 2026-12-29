@@ -67,6 +67,18 @@ it("every route of the artist app asks for a member", () => {
   expect(open).toEqual([]);
 });
 
+it("every page, action and route of the pool asks for a listener", () => {
+  const files = filesUnder("pool", /^(?:page\.tsx|route\.ts|actions\.ts)$/);
+  expect(files.length).toBeGreaterThan(5);
+  const asks = /\b(?:requireListener|findListener)\(/;
+  expect(files.filter((file) => !asks.test(read(file)))).toEqual([]);
+  const actions = files.filter((file) => file.endsWith("actions.ts"));
+  const open = actions.flatMap((file) =>
+    functionsOf(read(file)).filter((one) => one.exported && !asks.test(one.body)),
+  );
+  expect(open).toEqual([]);
+});
+
 it("every page of the artist app asks for a member", () => {
   const files = filesUnder("(app)", /^page\.tsx$/);
   expect(files.length).toBeGreaterThan(40);
