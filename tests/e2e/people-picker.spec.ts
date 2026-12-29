@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { query, seedCampaign } from "./support/campaign-message";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { isReady } from "./support/ready";
 
 test.skip(
   !canReachDatabase,
@@ -74,7 +75,7 @@ async function openStep(page: Page, people: readonly Contact[] = PEOPLE) {
   const campaignId = await seedCampaign(workspaceId, []);
   await addContacts(workspaceId, people);
   await page.goto(`/campaigns/${campaignId}/recipients`);
-  await expect(page.getByLabel(people[0]?.name ?? "", { exact: true }).first()).toBeVisible();
+  await isReady(page.getByLabel(people[0]?.name ?? "", { exact: true }).first());
   return { workspaceId, campaignId };
 }
 
@@ -608,11 +609,7 @@ test("what is pressed before the page is ready is not shown as picked", async ({
   holding = false;
   await Promise.all(held.map((route) => route.continue()));
   // React has taken over, and nothing else was pressed: what shows is what counts.
-  await expect
-    .poll(() =>
-      ana.evaluate((box) => Object.keys(box).some((key) => key.startsWith("__reactProps"))),
-    )
-    .toBe(true);
+  await isReady(ana);
   await page.waitForTimeout(500);
   await expect(bar(page).getByRole("button", { name: /picked$/ })).toHaveCount(0);
   await expect(ana).not.toBeChecked();
