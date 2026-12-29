@@ -20,7 +20,7 @@ export async function approveAll(
   { byHand = false }: { byHand?: boolean } = {},
 ): Promise<void> {
   const verb = byHand ? "Approve" : "Approve and send";
-  const messages = `${count} message${count === 1 ? "" : "s"}`;
+  const messages = `${count.toLocaleString("en")} message${count === 1 ? "" : "s"}`;
   await page.getByRole("button", { name: `${verb} ${messages}` }).click();
   await page
     .getByRole("alertdialog")
@@ -30,5 +30,7 @@ export async function approveAll(
     .click({ delay: 2300 });
   await expect(page.getByRole("status").filter({ hasText: "approved." })).toHaveText(
     `${messages} approved.`,
+    // A long list takes a slow computer more than the usual five seconds.
+    { timeout: 20_000 },
   );
 }

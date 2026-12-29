@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { MAX_PICKS } from "./campaign-recipients";
 import {
+  approvalListSchema,
   approvalSummary,
   canApprove,
   cancelReason,
@@ -24,6 +27,19 @@ const message = (changes: Partial<ReviewMessage> = {}): ReviewMessage => ({
   tooLong: false,
   outdated: false,
   ...changes,
+});
+
+describe("approvalListSchema", () => {
+  it("takes a campaign that people were added to three times, as many as fit each time", () => {
+    const ids = Array.from({ length: MAX_PICKS * 3 }, () => randomUUID());
+    expect(approvalListSchema.safeParse(ids).success).toBe(true);
+  });
+
+  it("refuses an empty list and anything that is not an id", () => {
+    expect(approvalListSchema.safeParse([]).success).toBe(false);
+    expect(approvalListSchema.safeParse(["all"]).success).toBe(false);
+    expect(approvalListSchema.safeParse(null).success).toBe(false);
+  });
 });
 
 describe("canApprove", () => {
