@@ -37,7 +37,7 @@ test.describe("a draft campaign on a phone", () => {
     const campaignId = await draft(page);
     for (const [step, thing] of [
       ["recipients", page.getByLabel("Mara", { exact: true })],
-      ["message", page.getByRole("textbox", { name: "Message", exact: true })],
+      ["message", page.getByRole("group", { name: "Start from" })],
       ["review", page.getByRole("article").first()],
     ] as const) {
       await page.goto(`/campaigns/${campaignId}/${step}`);
