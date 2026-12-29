@@ -115,6 +115,9 @@ test("a DJ and a label in one campaign get their own words and questions, and it
   await expect(preview.getByText("I would love to know if this fits your label.")).toBeVisible();
   await expect(preview.getByRole("group", { name: "Would you like to sign it?" })).toBeVisible();
   await expect(preview.getByLabel("When could you release it?")).toBeVisible();
+  // What they would change goes in the comment box, which every page has.
+  await expect(preview.getByLabel("Comment", { exact: true })).toBeVisible();
+  await expect(preview.getByText("What would you change?")).toHaveCount(0);
   await expect(preview.getByText("Will you play it?")).toHaveCount(0);
   await expect(preview.getByText("Gonna spin it?")).toHaveCount(0);
   await expect(preview.getByText("Stars", { exact: true })).toBeVisible();
@@ -170,7 +173,7 @@ test("a DJ and a label in one campaign get their own words and questions, and it
       name: "label",
       opening: "Thanks for listening. I would love to know if this fits your label.",
       question: "Would you like to sign it?",
-      written: "What would you change?",
+      written: "When could you release it?",
       notAsked: "Will you play it?",
     },
   ];
@@ -211,7 +214,7 @@ test("a DJ and a label in one campaign get their own words and questions, and it
   await recipient.page.keyboard.press("Enter");
   await expect(sign.getByRole("button", { name: "Yes" })).toHaveAttribute("aria-pressed", "true");
   await expect(sign.getByText("Thanks, the artist will see your answer.")).toBeVisible();
-  await recipient.page.getByLabel("What would you change?").fill("A shorter break");
+  await recipient.page.getByLabel("When could you release it?").fill("Next spring");
   await recipient.page.getByLabel("Which version would you release?").fill("Dub Mix");
   // The press before did not empty the form.
   await expect(recipient.page.getByLabel("Anything else?")).toHaveValue("Let's talk");
@@ -251,7 +254,7 @@ test("a DJ and a label in one campaign get their own words and questions, and it
   await openDisclosure(contactPage, "Activity");
   const answered = contactPage.getByRole("listitem").filter({ hasText: "Let's talk" });
   await expect(answered).toContainText("Would you like to sign it?Yes");
-  await expect(answered).toContainText("What would you change?“A shorter break”");
+  await expect(answered).toContainText("When could you release it?“Next spring”");
   await expect(answered).toContainText("Anything else?");
   await expect(answered).toContainText("Preferred version: Dub Mix");
   await shot(contactPage, "contact-history-phone");
@@ -274,7 +277,7 @@ test("a DJ and a label in one campaign get their own words and questions, and it
   );
   const said = results.getByRole("region", { name: "What people said" });
   await expect(said.getByRole("listitem")).toHaveCount(1);
-  await expect(said.getByRole("listitem")).toContainText("“A shorter break”");
+  await expect(said.getByRole("listitem")).toContainText("“Next spring”");
   await shot(contactPage, "campaign-results-phone");
   await contactPage.setViewportSize(SMALL_PHONE);
   await expectNoSidewaysScroll(contactPage);
@@ -288,7 +291,7 @@ test("a DJ and a label in one campaign get their own words and questions, and it
   expect(csv[0]?.endsWith('"Answers to your own questions"')).toBe(true);
   expect(
     csv.find((line) =>
-      line.endsWith('"Would you like to sign it? Yes | What would you change? A shorter break"'),
+      line.endsWith('"Would you like to sign it? Yes | When could you release it? Next spring"'),
     ),
   ).toContain('"Dub Mix","Anything else?","Let\'s talk"');
   await contactPage.close();

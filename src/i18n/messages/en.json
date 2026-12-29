@@ -2561,7 +2561,6 @@
           "preferredVersion": "Which version would you release?",
           "questions": {
             "sign": "Would you like to sign it?",
-            "change": "What would you change?",
             "when": "When could you release it?"
           }
         },

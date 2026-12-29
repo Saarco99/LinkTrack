@@ -242,7 +242,6 @@ export const VERSION_STARTS = [
     asksWillPlay: false,
     questions: [
       { text: "labels.questions.sign", kind: "yes_maybe_no" },
-      { text: "labels.questions.change", kind: "short_text" },
       { text: "labels.questions.when", kind: "short_text" },
     ],
   },
