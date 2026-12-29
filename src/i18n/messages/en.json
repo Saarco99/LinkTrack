@@ -3517,6 +3517,8 @@
         "cancel": "Cancel",
         "saved": "Saved.",
         "partly": "Saved. Some emails were already on their way, so they kept their time.",
+        "tooLate": "Nothing was changed: these emails were already on their way.",
+        "withoutDelay": "If you press No delay, an email you already approved goes out as soon as your sending pace allows.",
         "error": "This could not be saved. Try again."
       },
       "failure": {

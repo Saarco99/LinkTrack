@@ -69,7 +69,7 @@ export function SendLater({
   const [some, setSome] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState("");
-  const [result, setResult] = useState<"idle" | "saved" | "partly" | "error">("idle");
+  const [result, setResult] = useState<"idle" | "saved" | "partly" | "none" | "error">("idle");
   const [pending, startTransition] = useTransition();
 
   const [first] = people;
@@ -100,7 +100,7 @@ export function SendLater({
         minutes,
       );
       if (!saved.ok) return setResult("error");
-      setResult(saved.changed < chosen.length ? "partly" : "saved");
+      setResult(saved.changed === 0 ? "none" : saved.changed < chosen.length ? "partly" : "saved");
       setOpenedAt(null);
     });
   }
@@ -126,6 +126,8 @@ export function SendLater({
           <span className="text-success">{t("saved")}</span>
         ) : result === "partly" ? (
           <span className="text-signal">{t("partly")}</span>
+        ) : result === "none" ? (
+          <span className="text-signal">{t("tooLate")}</span>
         ) : null}
       </p>
 
@@ -212,7 +214,7 @@ export function SendLater({
                   unit: t("dayUnit"),
                   values: DAYS,
                   value: parts.days,
-                  onChange: (days) => setDelay(delayMinutes({ ...parts, days })),
+                  onChange: (days) => setDelay((now) => delayMinutes({ ...delayParts(now), days })),
                   spoken: (count) => t("daysSpoken", { count }),
                 },
                 {
@@ -221,7 +223,8 @@ export function SendLater({
                   unit: t("hourUnit"),
                   values: HOURS,
                   value: parts.hours,
-                  onChange: (hours) => setDelay(delayMinutes({ ...parts, hours })),
+                  onChange: (hours) =>
+                    setDelay((now) => delayMinutes({ ...delayParts(now), hours })),
                   spoken: (count) => t("hoursSpoken", { count }),
                 },
                 {
@@ -230,7 +233,8 @@ export function SendLater({
                   unit: t("minuteUnit"),
                   values: MINUTES,
                   value: parts.minutes,
-                  onChange: (minutes) => setDelay(delayMinutes({ ...parts, minutes })),
+                  onChange: (minutes) =>
+                    setDelay((now) => delayMinutes({ ...delayParts(now), minutes })),
                   format: (value) => String(value).padStart(2, "0"),
                   spoken: (count) => t("minutesSpoken", { count }),
                 },
@@ -271,6 +275,9 @@ export function SendLater({
               ) : (
                 <p>{t("pickTime")}</p>
               )}
+              {chosen.some((person) => person.approved && person.delayMinutes !== null) ? (
+                <p className="text-muted-foreground">{t("withoutDelay")}</p>
+              ) : null}
               {morningOn ? <p className="text-muted-foreground">{t("beforeMorning")}</p> : null}
               {hasByHand ? <p className="text-muted-foreground">{t("byHand")}</p> : null}
             </div>
