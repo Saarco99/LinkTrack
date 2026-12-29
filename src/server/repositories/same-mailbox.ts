@@ -23,7 +23,7 @@ const PLUS_TAG_DOMAINS = [
  * ignores dots. Other companies may treat each spelling as another person, so
  * their addresses are only compared in lower case.
  */
-function mailboxOf(email: SQLWrapper): SQL<string> {
+export function mailboxOf(email: SQLWrapper): SQL<string> {
   const address = sql`lower(${email})`;
   const name = sql`split_part(split_part(${address}, '@', 1), '+', 1)`;
   const domain = sql`split_part(${address}, '@', 2)`;

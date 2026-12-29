@@ -7,7 +7,9 @@ import { ReportForm } from "@/components/pool/report-form";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
 import { closestGenre } from "@/server/domain/pool";
+import type { ChartPlace } from "@/server/domain/pool-chart";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
+import { poolPlaces } from "@/server/services/pool-chart";
 import {
   notesForArtist,
   poolResults,
@@ -38,12 +40,13 @@ export async function PoolSection({
 }) {
   // Off for most artists for now: then a track page asks one small question.
   if (!open && !(await isInPool(workspaceId, trackId))) return null;
-  const [t, tGenres, standing, results, notes] = await Promise.all([
+  const [t, tGenres, standing, results, notes, places] = await Promise.all([
     getTranslations("tracks.pool"),
     getTranslations("genres"),
     getPoolStanding(workspaceId, trackId),
     poolResults(workspaceId, trackId),
     notesForArtist(workspaceId, trackId),
+    poolPlaces(workspaceId, trackId),
   ]);
   if (!standing) return null;
   // Somebody else's decision: the artist sees it without opening anything.
@@ -140,7 +143,11 @@ export async function PoolSection({
               )}
             </>
           )}
-          {results ? <PoolNumbers results={results} running={standing.state === "in"} /> : null}
+          {results ? <PoolNumbers
+              results={results}
+              places={places}
+              running={standing.state === "in"}
+            /> : null}
           {notes.length > 0 ? <PoolNotes notes={notes} /> : null}
         </div>
       </Disclosure>
@@ -151,11 +158,33 @@ export async function PoolSection({
 const NUMBERS = ["listeners", "plays", "heardMost", "likes", "wouldPlay"] as const;
 
 /** Numbers of the stay that runs, or of the last one. Never who, and never mixed with private links. */
-async function PoolNumbers({ results, running }: { results: PoolResults; running: boolean }) {
-  const t = await getTranslations("tracks.pool.results");
+async function PoolNumbers({
+  results,
+  places,
+  running,
+}: {
+  results: PoolResults;
+  places: ChartPlace[];
+  running: boolean;
+}) {
+  const [t, tGenres] = await Promise.all([
+    getTranslations("tracks.pool.results"),
+    getTranslations("genres"),
+  ]);
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
       <h3 className="font-pixel text-base">{t(running ? "now" : "lastTime")}</h3>
+      {places.length > 0 ? (
+        <ul className="flex flex-col gap-1 text-signal">
+          {places.map(({ genre, place }) => (
+            <li key={genre ?? "all"}>
+              {genre === null
+                ? t("places.all", { place })
+                : t("places.genre", { place, genre: tGenres(genre) })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {NUMBERS.map((number) => (
           <div key={number} className="flex min-w-0 flex-col-reverse justify-end gap-1">

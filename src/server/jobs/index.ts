@@ -23,6 +23,7 @@ import {
   removeLeftoverLeakFiles,
 } from "@/server/services/leak-checks";
 import { leakFiles } from "@/server/storage/leak-files";
+import { workOutPoolChart } from "@/server/services/pool-chart";
 import { switchDueReleases } from "@/server/services/release-day";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
@@ -82,6 +83,7 @@ import {
   runLeakSweep,
 } from "./leak-checks";
 import { RELEASE_DAY_QUEUE, RELEASE_DAY_SCHEDULE, runReleaseDaySweep } from "./release-day";
+import { POOL_CHART_QUEUE, POOL_CHART_SCHEDULE, runPoolChart } from "./pool-chart";
 import { WEBSITE_CHECK_QUEUE, WEBSITE_CHECK_SCHEDULE } from "./website-check";
 
 export interface JobDeps {
@@ -138,6 +140,16 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     await runContactPictureSweep({
       fill: () => fillContactPictures(),
       logger: deps.logger.child({ job: CONTACT_PICTURE_QUEUE, jobId: job.id }),
+    });
+  });
+  // Off with the pool: then a run ends at once and reads nothing.
+  await boss.createQueue(POOL_CHART_QUEUE, { policy: "stately" });
+  await boss.schedule(POOL_CHART_QUEUE, POOL_CHART_SCHEDULE, {});
+  await boss.work(POOL_CHART_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runPoolChart({
+      workOut: workOutPoolChart,
+      logger: deps.logger.child({ job: POOL_CHART_QUEUE, jobId: job.id }),
     });
   });
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);

@@ -243,3 +243,25 @@ export const poolBlock = pgTable("pool_block", {
   reason: text().notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * The points of a stay for the Top 10, worked out every hour. The places come
+ * from them when somebody looks, so a track that left the pool is in no list.
+ * Nothing is lost when these rows are.
+ */
+export const poolChart = pgTable(
+  "pool_chart",
+  {
+    entryId: uuid().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    points: integer().notNull(),
+    workedOutAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_chart_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+  ],
+);
