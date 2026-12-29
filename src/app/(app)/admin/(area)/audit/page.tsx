@@ -41,7 +41,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
     return search ? `/admin/audit?${search}` : "/admin/audit";
   };
 
-  /** What the action was about: a legal page, or a plan and the account it went to. */
+  /** What the action was about: a legal page, a plan and the account it went to, or a track. */
   const subjectOf = (row: AdminAuditRow): string => {
     const slug = legalSlugSchema.safeParse(row.targetType === "legal_page" ? row.targetId : null);
     const plan = planSchema.safeParse(row.plan);
@@ -49,6 +49,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
       slug.success ? legalTitles(slug.data) : null,
       plan.success ? names[plan.data] : null,
       row.targetEmail,
+      row.trackTitle,
     ]
       .filter((part) => part !== null)
       .map((part) => ` · ${part}`)

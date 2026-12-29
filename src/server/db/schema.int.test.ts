@@ -41,6 +41,8 @@ const GLOBAL_TABLES = new Set([
   "server_alert",
   // Belongs to the listener, who may have no workspace (ADR-0007); goes with the user.
   "listener_profile",
+  // Belongs to the account, which may be a listener's; goes with it.
+  "pool_block",
 ]);
 
 async function domainTables(): Promise<string[]> {

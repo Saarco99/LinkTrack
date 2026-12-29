@@ -6,6 +6,7 @@ import { cache } from "react";
 import { getAuth } from "@/server/auth/auth";
 import {
   getListenerProfile,
+  poolBlockReason,
   poolIsOff,
   poolIsThereFor,
   type ListenerProfile,
@@ -39,6 +40,8 @@ export interface CurrentListener extends SignedIn {
    * still reaches their settings, their data and the button that deletes it.
    */
   open: boolean;
+  /** Why an admin shut the account out of the pool; `open` is false then. */
+  blocked: string | null;
 }
 
 /*
@@ -74,6 +77,7 @@ const loadSession = cache(async (): Promise<SignedIn | null> => {
 const loadMembership = cache(getActiveMembership);
 
 const loadListenerProfile = cache(getListenerProfile);
+const loadPoolBlock = cache(poolBlockReason);
 
 /**
  * The security boundary for authenticated pages and actions: checks the session
@@ -98,9 +102,13 @@ export async function findMember(): Promise<CurrentMember | null> {
 
 /** The account's listener side, or null when it has none and the pool is not open to it. */
 async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null> {
-  const open = poolIsThereFor(signedIn.user);
-  const profile = await loadListenerProfile(signedIn.user.id);
-  return open || profile ? { ...signedIn, profile, open } : null;
+  const isThere = poolIsThereFor(signedIn.user);
+  const [profile, blocked] = await Promise.all([
+    loadListenerProfile(signedIn.user.id),
+    loadPoolBlock(signedIn.user.id),
+  ]);
+  if (!isThere && !profile) return null;
+  return { ...signedIn, profile, open: isThere && blocked === null, blocked };
 }
 
 /**

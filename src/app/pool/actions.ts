@@ -2,10 +2,15 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { fieldErrorsOf, type FieldErrors } from "@/lib/form";
-import { requireListener } from "@/server/auth/session";
+import { after } from "next/server";
+import { z } from "zod";
+import { fieldErrorsOf, readForm, type FieldErrors, type FormValues } from "@/lib/form";
+import { findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
+import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
+import { sendPoolEmails } from "@/server/services/pool-emails";
+import { reportTrack } from "@/server/services/pool-reports";
 import { startArtistSide } from "@/server/services/workspaces";
 
 export type ListenerFormState =
@@ -56,4 +61,44 @@ export async function startArtistAction(): Promise<StartArtistState> {
 export async function leavePoolAction(): Promise<LeavePoolResult> {
   const { user, signedInAt } = await requireListener();
   return leavePool({ userId: user.id, signedInAt });
+}
+
+export type ReportState =
+  | { status: "idle" }
+  | { status: "sent" }
+  | {
+      status: "error";
+      values: FormValues;
+      fieldErrors: FieldErrors;
+      problem: "gone" | "already" | "too_many" | null;
+    };
+
+/** "Report" on a track in the pool. The emails go out after the answer. */
+export async function reportTrackAction(
+  entryId: string,
+  _previous: ReportState,
+  formData: FormData,
+): Promise<ReportState> {
+  const listener = await findPoolListener();
+  const { values, input } = readForm(formData, REPORT_FIELDS);
+  const id = z.uuid().safeParse(entryId);
+  if (!listener || !id.success) {
+    return { status: "error", values, fieldErrors: {}, problem: "gone" };
+  }
+  const parsed = reportSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error), problem: null };
+  }
+  const result = await reportTrack({
+    userId: listener.user.id,
+    entryId: id.data,
+    ...parsed.data,
+  });
+  if (!result.ok) return { status: "error", values, fieldErrors: {}, problem: result.code };
+  const { track, reporter, admins } = result;
+  after(async () => {
+    await sendPoolEmails([reporter], { kind: "reported", track });
+    await sendPoolEmails(admins, { kind: "newReport", track });
+  });
+  return { status: "sent" };
 }

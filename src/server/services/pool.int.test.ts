@@ -2,24 +2,11 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import {
-  createSubscription,
-  createTrack,
-  createWorkspace,
-} from "../../../tests/integration/fixtures";
-import { quietWav } from "@tests/support/fake-marking";
+import { createSubscription, createTrack } from "@tests/integration/fixtures";
+import { POOL_FILE, createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
-import {
-  artistProfile,
-  poolEntry,
-  poolListen,
-  track,
-  trackAudio,
-  user,
-  workspaceMember,
-} from "@/server/db/schema";
+import { poolEntry, poolListen, track, trackAudio, user } from "@/server/db/schema";
 import { ENTRY_BYTES_A_DAY, LISTENER_BYTES_A_DAY, type PutInPoolInput } from "@/server/domain/pool";
-import { newStorageKey, writeUpload } from "@/server/storage/uploads";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import {
   getPoolStanding,
@@ -35,58 +22,7 @@ import {
 // The plan decides how many tracks go in. `env()` reads this on its first use.
 process.env.PLANS_ENABLED = "true";
 
-const FILE = Buffer.from("ID3 made-up bytes of a lighter copy");
 const input: PutInPoolInput = { genres: ["techno", "minimal"], days: 14 };
-
-/** An artist's account with its own workspace. */
-async function createArtist(email = `artist-${randomUUID()}@example.com`) {
-  const workspaceId = await createWorkspace("Account name");
-  const [owner] = await db()
-    .insert(user)
-    .values({ name: "Nova Lights", email, emailVerified: true })
-    .returning({ id: user.id });
-  await db().insert(workspaceMember).values({ workspaceId, userId: owner!.id, role: "owner" });
-  await db().insert(artistProfile).values({ workspaceId, displayName: "Nova Lights" });
-  return { workspaceId, userId: owner!.id };
-}
-
-async function createListener() {
-  const [row] = await db()
-    .insert(user)
-    .values({ name: "Mara Voss", email: `mara-${randomUUID()}@example.com`, emailVerified: true })
-    .returning({ id: user.id });
-  await saveListenerProfile(row!.id, { publicName: "Mara", role: "dj", genres: ["techno"] });
-  return row!.id;
-}
-
-/** A track with a WAV upload, and the lighter copy that listeners get. */
-async function createUploaded(
-  workspaceId: string,
-  title = "Night Drive",
-  copy: Buffer | null = FILE,
-) {
-  const trackId = await createTrack(workspaceId, title);
-  const write = async (extension: "wav" | "mp3", bytes: Buffer) => {
-    const written = await writeUpload(new Blob([new Uint8Array(bytes)]).stream(), {
-      maxBytes: 10_000_000,
-      keyFor: () => newStorageKey(workspaceId, extension),
-    });
-    if (!written.ok) throw new Error("the file was not written");
-    return written.key;
-  };
-  await db()
-    .insert(trackAudio)
-    .values({
-      workspaceId,
-      trackId,
-      storageKey: await write("wav", Buffer.from(quietWav())),
-      originalName: "master.wav",
-      contentType: "audio/wav",
-      sizeBytes: 100,
-      ...(copy ? { streamKey: await write("mp3", copy), streamSizeBytes: copy.length } : {}),
-    });
-  return trackId;
-}
 
 const put = (artist: { workspaceId: string; userId: string }, trackId: string, change = {}) =>
   putInPool({ ...artist, trackId, ...input, ...change });
@@ -131,6 +67,8 @@ describe("putting a track in the pool", () => {
     expect(await getPoolStanding(artist.workspaceId, trackId)).toEqual({
       state: "out",
       problem: null,
+      reason: null,
+      returnsUntil: null,
       restsUntil: null,
       allowed: 1,
     });
@@ -304,18 +242,18 @@ describe("listening", () => {
     expect(whole.status).toBe(200);
     expect(whole.headers.get("content-type")).toBe("audio/mpeg");
     expect(whole.headers.get("cache-control")).toContain("no-store");
-    expect(Buffer.from(await whole.arrayBuffer())).toEqual(FILE);
+    expect(Buffer.from(await whole.arrayBuffer())).toEqual(POOL_FILE);
     const part = await stream(entryId, userId, "bytes=0-9");
     expect(part.status).toBe(206);
     await part.arrayBuffer();
 
     await expect
       .poll(async () => (await db().select().from(poolListen))[0]?.bytesServed)
-      .toBe(FILE.length + 10);
+      .toBe(POOL_FILE.length + 10);
     // The name it had in the pool: a later, private one is nobody's business.
     await db().update(track).set({ title: "Secret" }).where(eq(track.id, trackId));
     expect(await listenerData(userId)).toMatchObject({
-      heard: [{ track: "Night Drive", bytesReceived: FILE.length + 10 }],
+      heard: [{ track: "Night Drive", bytesReceived: POOL_FILE.length + 10 }],
     });
   });
 

@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { setPlatformAccess } from "./support/admin";
 import { pulseWav } from "./support/audio";
 import { openDisclosure } from "./support/disclosure";
 import { becomeListener } from "./support/listener";
@@ -159,6 +160,77 @@ test("only a listener gets the sound", async ({ browser }) => {
   const stranger = await browser.newPage();
   expect((await stranger.request.get(audio)).status()).toBe(404);
   await stranger.close();
+});
+
+test("a listener reports it, an admin takes it out and puts it back", async ({ browser }) => {
+  await listener.setViewportSize(PHONE);
+  await listener.goto("/pool");
+  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  await card.getByRole("button", { name: "Report Night Drive" }).click();
+  await expect(card.getByLabel("What is wrong?")).toBeFocused();
+  await card.getByLabel("What is wrong?").selectOption({ label: "Something else" });
+  await card.getByRole("button", { name: "Send report" }).click();
+  // Error state: "Something else" needs words, and the choice stays.
+  await expect(card.getByLabel("Tell us more")).toBeFocused();
+  await expect(card.getByLabel("What is wrong?")).toHaveValue("other");
+  await fitsPhone(listener);
+  await listener.setViewportSize(PHONE);
+  await shot(listener, "report-form");
+  await card.getByLabel("Tell us more").fill("This is by Lena Hart.");
+  await card.getByRole("button", { name: "Send report" }).click();
+  const answer = card.getByText("Thank you, your report arrived.");
+  await expect(answer).toBeVisible();
+  await expect(answer).toBeFocused();
+  await listener.reload();
+  await expect(card.getByText("You reported this track already.")).toBeVisible();
+
+  const admin = await browser.newPage();
+  const account = await signInAsNewMember(admin, { ownWorkspace: true, secondInstance: true });
+  await setPlatformAccess(account.userId, { admin: true, twoFactor: true, secondInstance: true });
+  await admin.goto("/admin/pool");
+  const reported = admin.getByRole("article").filter({ hasText: "Night Drive" });
+  await expect(reported.getByText("This is by Lena Hart.")).toBeVisible();
+  await expect(reported.getByText("In the pool now")).toBeVisible();
+  await fitsPhone(admin);
+  await admin.setViewportSize({ width: 1280, height: 900 });
+  await shot(admin, "admin-pool");
+  await reported.getByRole("button", { name: "Take out of the pool" }).click();
+  await expect(reported.getByLabel("Reason for the artist")).toBeFocused();
+  await reported.getByLabel("Reason for the artist").fill("Lena Hart made this track.");
+  await reported.getByRole("button", { name: "Take out of the pool" }).click();
+  await expect(admin.getByText("No report is waiting.")).toBeVisible();
+
+  await listener.reload();
+  await expect(listener.getByText("There are no tracks yet.")).toBeVisible();
+  await artist.reload();
+  const row = await openDisclosure(artist, "Track pool");
+  await expect(row.getByText("Why: Lena Hart made this track.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Keep it out" })).toBeVisible();
+  await fitsPhone(artist);
+  await artist.setViewportSize(PHONE);
+  await shot(artist, "artist-removed");
+  await expect(row.getByText("This is by Lena Hart.")).toHaveCount(0);
+
+  await admin.getByRole("link", { name: "Decided" }).click();
+  await reported.getByRole("button", { name: "Put back" }).click();
+  await expect(reported.getByText("In the pool now")).toBeVisible();
+  await listener.reload();
+  await expect(card).toBeVisible();
+
+  // The whole account, from its page in the admin area.
+  await reported.getByRole("link", { name: /^Account:/ }).click();
+  await admin.getByLabel("Reason for this person").fill("Other people's music, twice.");
+  await admin.getByRole("button", { name: "Block from the pool" }).click();
+  await expect(admin.getByText(/^Blocked from the track pool since/)).toBeVisible();
+  await listener.reload();
+  await expect(card).toHaveCount(0);
+  await artist.goto("/pool");
+  await expect(artist.getByText("Your account cannot use the pool.")).toBeVisible();
+  await expect(artist.getByText("Why: Other people's music, twice.")).toBeVisible();
+  await admin.getByRole("button", { name: "Lift the block" }).click();
+  await expect(admin.getByRole("button", { name: "Block from the pool" })).toBeVisible();
+  await artist.goto(`/tracks/${trackId}`);
+  await admin.close();
 });
 
 test("the player goes when the time ends, and after Take it out now", async () => {

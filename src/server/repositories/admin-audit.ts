@@ -6,7 +6,14 @@ import { adminAuditEvent, type AdminAuditAction, type AdminAuditDetails } from "
 type Executor = Pick<ReturnType<typeof db>, "insert">;
 
 export type AdminAuditTarget =
-  "user" | "workspace" | "legal_page" | "subscription" | "plan_catalog" | "ticket" | "billing";
+  | "user"
+  | "workspace"
+  | "legal_page"
+  | "subscription"
+  | "plan_catalog"
+  | "ticket"
+  | "billing"
+  | "track";
 
 export interface AdminAuditInput {
   /** Null when the action came from the server command line. */

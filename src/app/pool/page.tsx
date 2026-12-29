@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
+import { env } from "@/lib/env";
 import { requireListener } from "@/server/auth/session";
 import { GENRES } from "@/server/domain/genres";
 import { POOL_ORDERS } from "@/server/domain/pool";
@@ -25,13 +26,13 @@ export default async function PoolPage({ searchParams }: PageProps<"/pool">) {
 }
 
 async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) {
-  const [{ user, profile, open }, t, query] = await Promise.all([
+  const [{ user, profile, open, blocked }, t, query] = await Promise.all([
     requireListener(),
     getTranslations("pool"),
     searchParams,
   ]);
   // The first visit, by whichever way the account was made.
-  if (!profile) {
+  if (!profile && blocked === null) {
     return (
       <>
         <PageTitle tagline="poolWelcome">{t("welcome.title")}</PageTitle>
@@ -47,7 +48,18 @@ async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) 
     <>
       <PageTitle tagline="pool">{t("title")}</PageTitle>
       {open ? (
-        <PoolTracks view={viewSchema.parse(query)} />
+        <PoolTracks view={viewSchema.parse(query)} userId={user.id} />
+      ) : blocked !== null ? (
+        <div className="flex max-w-xl flex-col gap-3">
+          <p>{t("blocked.text")}</p>
+          {profile ? <p>{t("blocked.settings")}</p> : null}
+          <p className="wrap-anywhere">{t("blocked.why", { reason: blocked })}</p>
+          {env().SUPPORT_EMAIL ? (
+            <p className="text-sm text-muted-foreground">
+              {t("blocked.contact", { email: env().SUPPORT_EMAIL ?? "" })}
+            </p>
+          ) : null}
+        </div>
       ) : (
         <p className="max-w-xl text-muted-foreground">{t("closed")}</p>
       )}

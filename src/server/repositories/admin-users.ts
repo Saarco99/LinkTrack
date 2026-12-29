@@ -6,10 +6,11 @@ import {
   artistPicture,
   listeningLook,
   session,
+  track,
   trackAudio,
+  type AdminAuditAction,
   user,
   workspaceMember,
-  type AdminAuditAction,
 } from "@/server/db/schema";
 import { containsPattern } from "./contains";
 
@@ -132,6 +133,8 @@ export interface AdminAuditRow {
   targetType: string;
   targetId: string | null;
   targetEmail: string | null;
+  /** The track an action in the pool was about, as it is called now. */
+  trackTitle: string | null;
   /** The plan that was given or taken back; null for other actions. */
   plan: string | null;
   /** The old and new plan settings, as stored; null for other actions. */
@@ -155,6 +158,7 @@ export async function listAuditEvents(input: {
       targetType: adminAuditEvent.targetType,
       targetId: adminAuditEvent.targetId,
       targetEmail: target.email,
+      trackTitle: track.title,
       plan: sql<string | null>`${adminAuditEvent.details}->>'plan'`,
       changes: sql<unknown>`${adminAuditEvent.details}->'changes'`,
       note: adminAuditEvent.note,
@@ -166,6 +170,13 @@ export async function listAuditEvents(input: {
       and(
         eq(adminAuditEvent.targetType, "user"),
         eq(sql`${target.id}::text`, adminAuditEvent.targetId),
+      ),
+    )
+    .leftJoin(
+      track,
+      and(
+        eq(adminAuditEvent.targetType, "track"),
+        eq(sql`${track.id}::text`, adminAuditEvent.targetId),
       ),
     )
     .where(

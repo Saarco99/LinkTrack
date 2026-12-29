@@ -3,14 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Next.js renders a signed-in page a second time to fill the browser's
 // prefetch cache, and never waits for a database there. `io()` is how it says
 // so: it only comes back in a render that somebody will see.
-const { io, getSession, getActiveMembership, getListenerProfile, pool } = vi.hoisted(() => ({
-  io: vi.fn(),
-  getSession: vi.fn(),
-  getActiveMembership: vi.fn(),
-  getListenerProfile: vi.fn(),
-  /** Who the pool is open to is asked for real, with these settings. */
-  pool: { POOL_MODE: "off", POOL_TESTERS: [] as string[] },
-}));
+const { io, getSession, getActiveMembership, getListenerProfile, poolBlockReason, pool } =
+  vi.hoisted(() => ({
+    io: vi.fn(),
+    getSession: vi.fn(),
+    getActiveMembership: vi.fn(),
+    getListenerProfile: vi.fn(),
+    poolBlockReason: vi.fn(),
+    /** Who the pool is open to is asked for real, with these settings. */
+    pool: { POOL_MODE: "off", POOL_TESTERS: [] as string[] },
+  }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
   env: () => pool,
@@ -22,6 +24,7 @@ vi.mock("@/server/services/workspaces", () => ({ getActiveMembership }));
 vi.mock("@/server/services/listeners", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/services/listeners")>()),
   getListenerProfile,
+  poolBlockReason,
 }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -43,6 +46,7 @@ const open = (mode: string, testers: string[] = []) =>
 beforeEach(() => {
   vi.resetAllMocks();
   open("off");
+  poolBlockReason.mockResolvedValue(null);
   getSession.mockResolvedValue({
     user: {
       id: "user",
@@ -126,6 +130,17 @@ describe("an account without a workspace", () => {
     open("open");
     expect(await findPoolListener()).toMatchObject({ profile: { publicName: "Mara" } });
     getListenerProfile.mockResolvedValue(null);
+    expect(await findPoolListener()).toBeNull();
+  });
+
+  it("reads why it was blocked, and hears nothing", async () => {
+    open("open");
+    poolBlockReason.mockResolvedValue("Other people's music, twice.");
+    expect(await requireListener()).toMatchObject({
+      open: false,
+      blocked: "Other people's music, twice.",
+      profile: { publicName: "Mara" },
+    });
     expect(await findPoolListener()).toBeNull();
   });
 

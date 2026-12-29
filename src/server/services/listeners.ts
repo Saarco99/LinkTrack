@@ -2,7 +2,15 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
-import { listenerProfile, poolEntry, poolListen, user, workspaceMember } from "@/server/db/schema";
+import {
+  listenerProfile,
+  poolBlock,
+  poolEntry,
+  poolListen,
+  poolReport,
+  user,
+  workspaceMember,
+} from "@/server/db/schema";
 import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerProfileInput, ListenerRole } from "@/server/domain/listener-profile";
 import { poolOpenTo } from "@/server/domain/pool-access";
@@ -29,6 +37,15 @@ export function poolIsOpenTo(email: string): boolean {
 /** Whether the pool is there for this account. Google may sign in an address that it has not confirmed. */
 export const poolIsThereFor = (account: { email: string; emailVerified: boolean }): boolean =>
   account.emailVerified && poolIsOpenTo(account.email);
+
+/** Why an admin shut this account out of the pool, or null. */
+export async function poolBlockReason(userId: string): Promise<string | null> {
+  const [row] = await db()
+    .select({ reason: poolBlock.reason })
+    .from(poolBlock)
+    .where(eq(poolBlock.userId, userId));
+  return row?.reason ?? null;
+}
 
 export async function getListenerProfile(userId: string): Promise<ListenerProfile | null> {
   const [row] = await db()
@@ -87,7 +104,22 @@ export async function listenerData(userId: string) {
     )
     .where(eq(poolListen.userId, userId))
     .orderBy(asc(poolListen.day), asc(poolEntry.title));
-  return { ...row, heard };
+  const reports = await db()
+    .select({
+      sentAt: poolReport.createdAt,
+      track: poolEntry.title,
+      reason: poolReport.reason,
+      words: poolReport.words,
+      decision: poolReport.decision,
+    })
+    .from(poolReport)
+    .innerJoin(
+      poolEntry,
+      and(eq(poolEntry.workspaceId, poolReport.workspaceId), eq(poolEntry.id, poolReport.entryId)),
+    )
+    .where(eq(poolReport.reporterUserId, userId))
+    .orderBy(asc(poolReport.createdAt));
+  return { ...row, heard, reports };
 }
 
 export type LeavePoolResult =
@@ -116,6 +148,11 @@ export async function leavePool(input: {
       .limit(1);
     if (membership) {
       await tx.delete(listenerProfile).where(eq(listenerProfile.userId, input.userId));
+      // A report stays for whoever decides about it, without a name on it.
+      await tx
+        .update(poolReport)
+        .set({ reporterUserId: null })
+        .where(eq(poolReport.reporterUserId, input.userId));
     } else {
       await tx.delete(user).where(eq(user.id, input.userId));
     }

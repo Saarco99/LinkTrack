@@ -16,6 +16,7 @@ import { PlanBadges } from "../../plan-badges";
 import { signOutEverywhereAction, suspendUserAction, unsuspendUserAction } from "../actions";
 import { isPersonalCopy } from "@/server/services/licence";
 import { PlanSection } from "./plan-section";
+import { PoolBlockSection } from "./pool-block-section";
 import { SuspendForm } from "./suspend-form";
 
 const DAY = 86_400_000;
@@ -135,6 +136,8 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
           <SuspendForm action={suspendUserAction.bind(null, target.id)} />
         </div>
       )}
+
+      <PoolBlockSection userId={target.id} />
 
       {target.activeSessions > 0 && !isSelf ? (
         <form action={signOutEverywhereAction.bind(null, target.id)}>

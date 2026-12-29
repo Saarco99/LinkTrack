@@ -49,6 +49,7 @@ import {
   releaseTrack,
   poolEntry,
   poolListen,
+  poolReport,
   reply,
   session,
   soundcloudCheck,
@@ -245,6 +246,9 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(poolListen)
     .values({ entryId, workspaceId, userId: ownerId, day: "2026-12-29", bytesServed: 1 });
+  await database
+    .insert(poolReport)
+    .values({ entryId, workspaceId, reporterUserId: ownerId, reason: "other", words: "Wrong" });
   await database.insert(trackAsset).values({
     workspaceId,
     trackId,
