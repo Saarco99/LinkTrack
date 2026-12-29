@@ -570,6 +570,15 @@ html:has(dialog:modal) {
     min-inline-size: 0;
   }
   /*
+   * Safari on the iPhone draws a date field as a button with a width of its
+   * own, which runs over what stands beside it. Without that look the field
+   * keeps to its place; the calendar opens as before.
+   */
+  :where(input[type="date"], input[type="datetime-local"]) {
+    appearance: none;
+    min-inline-size: 0;
+  }
+  /*
    * An embedded player that names no scheme would get a white background from
    * the browser if this one passed its dark scheme on.
    */

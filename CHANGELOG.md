@@ -69,6 +69,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The dates on Home no longer overlap on an iPhone.** With “Your own dates”, From ran into To. Each now has its own place, one under the other on a small phone, and date fields everywhere keep to their place.
 - **Pause stays paused.** Moving the position in the app's player just after Pause could start the music again, mostly on a slow phone. And going back to the start of a paused track showed 0:00, but Play went on from the old place. Both are fixed.
 - **Approve all works with more than 1,000 messages.** The campaign said “Nothing was approved. The messages changed in the meantime.” and stayed as it was. Nothing was sent by mistake.
 - **A listening page tells the phone what plays.** When a track started, the phone's lock screen had no title yet, and in a catalog or a release it could get the title of the track before. Pause and a 10-second jump on the lock screen also used the place where the track was when the phone was locked. The right title, artist and picture are now there before the sound starts, and the place stays right while the phone is locked.
