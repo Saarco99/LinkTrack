@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Pick the listening page for one person (Pro and Max).** On Review, “See or change” shows exactly the page someone gets, with their name and your track. You can give them another page version or your normal page for that campaign, also after sending. A page version can now also leave out the best moment, your picture and text, or your profile links.
 - **Send later.** On Review, turn a wheel to how long LinkTrack waits after you approve: from five minutes to almost a week, for all emails or only some people. You see when that is, and you can change it or take it off until the email goes out.
 - **Send by hand with one press between two people.** After you send a message on WhatsApp, Instagram, SoundCloud or Trackstack, press “Sent, open the next one”: LinkTrack marks it as sent, copies the next person's message with their own private link and opens their chat. You still send every message yourself. With messages on more than one channel you can now show one of them, and the list says how many you sent and how many are left.
 - **“Did you send it?” when you come back from a chat.** On a phone, Send by hand now asks once when you come back from WhatsApp, Instagram, SoundCloud or Trackstack: “Did you send it to Ana?”. “Yes, sent” marks it and shows the next person. “Not yet” keeps the message, with the chat one tap away. LinkTrack never marks a message by itself, and if you already answered in another window, it says so instead of asking.

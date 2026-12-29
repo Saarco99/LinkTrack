@@ -67,6 +67,8 @@ import {
 } from "@/server/domain/merge-fields";
 import { isOneOf } from "@/server/domain/message-compose";
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
+import type { ContactRole } from "@/server/domain/contacts/contact-options";
+import type { PageChoice } from "@/server/domain/page-versions";
 import { sendAfter } from "@/server/domain/send-time";
 import {
   canRemoveRecipient,
@@ -87,6 +89,7 @@ import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { insertDrafts, type NewDraft } from "./campaign-drafts";
 import { applyMessageTransition, applyMessageTransitions, type Executor } from "./messages";
+import { pageChoiceOf } from "./page-versions";
 import { numberSearch } from "./number-search";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
@@ -172,6 +175,8 @@ export interface CampaignRecipientView {
   recipientId: string;
   contactId: string | null;
   name: string;
+  /** The contact's nickname, which decides how their page greets them. */
+  alias: string | null;
   channel: RecipientChannel;
   toAddress: string | null;
   messageId: string;
@@ -186,6 +191,9 @@ export interface CampaignRecipientView {
   /** "Send later": how long after its approval the email may go; null without a delay. */
   sendDelayMinutes: number | null;
   approvedAt: Date | null;
+  /** The contact's role; null when erased. It picks their page, unless `pageChoice` does. */
+  role: ContactRole | null;
+  pageChoice: PageChoice;
   followUpAt: Date | null;
   firstViewedAt: Date | null;
   followUpExists: boolean;
@@ -1121,6 +1129,10 @@ export async function listCampaignRecipients(
       sendAfter: message.sendAfter,
       sendDelayMinutes: message.sendDelayMinutes,
       approvedAt: message.approvedAt,
+      role: contact.role,
+      alias: contact.alias,
+      pageVersionId: campaignRecipient.pageVersionId,
+      normalPage: campaignRecipient.normalPage,
       followUpAt: campaignRecipient.followUpAt,
       firstViewedAt: listenLink.firstViewedAt,
       linkAllowDownload: listenLink.allowDownload,
@@ -1176,12 +1188,22 @@ export async function listCampaignRecipients(
     rows.map((row) => row.messageId),
   );
   return rows.map(
-    ({ linkAllowDownload, linkPlayLimit, linkPlays, bouncedAt, bounceReason, ...row }) => {
+    ({
+      linkAllowDownload,
+      linkPlayLimit,
+      linkPlays,
+      bouncedAt,
+      bounceReason,
+      pageVersionId,
+      normalPage,
+      ...row
+    }) => {
       const notContactable = row.contactId
         ? (notContactableContacts.get(row.contactId) ?? null)
         : null;
       return {
         ...row,
+        pageChoice: pageChoiceOf({ pageVersionId, normalPage }),
         bounce: bouncedAt && bounceReason ? { at: bouncedAt, reason: bounceReason } : null,
         followUpExists: followUpRecipients.has(row.recipientId),
         removable: canRemoveRecipient(messagesOf.get(row.recipientId) ?? []),

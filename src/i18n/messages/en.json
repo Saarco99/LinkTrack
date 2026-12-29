@@ -380,6 +380,7 @@
           "To show DJs, labels, producers or press their own words and questions, press Page versions. There is a ready-made start for DJs, labels and producers, or start empty. The role on a contact decides which page they get, and everyone else gets your normal page. Releases and your catalog always show the normal page.",
           "Each page version can ask up to three questions of your own, such as “Would you like to sign it?”. People answer with a button or in their own words. You read the answers in the campaign results and on their contact page.",
           "Choose if the page asks “Will you play it?”. Only a “yes” to that question counts as “will play”. The stars are the same on every page version.",
+          "On the review step of a campaign, open a message and press See or change to look at the page that person gets, or to pick another one for them.",
           "Try any look and any page version here. Your listeners see them on Pro and Max."
         ]
       },
@@ -2303,7 +2304,7 @@
     "versions": {
       "title": "Page versions",
       "back": "Back to Listening page",
-      "description": "Show DJs, labels, producers and press their own words and questions. The role on a contact decides which page they get. Everyone else gets your normal page.",
+      "description": "Show DJs, labels, producers and press their own words and questions. The role on a contact decides which page they get, and you can pick another one for one person when you review a campaign. Everyone else gets your normal page.",
       "entry": {
         "heading": "Other words and questions for DJs, labels and producers",
         "body": "A label listens for other things than a DJ. With page versions, each of them reads words written for them and answers your own questions."
@@ -2366,7 +2367,7 @@
         "heading": "Who gets this page",
         "hint": "The role is on each contact’s page. A role can be on one page version only.",
         "taken": "Already on “{name}”",
-        "nobody": "Nobody gets this page until you choose a role."
+        "nobody": "Nobody gets this page until you choose a role, or pick it for someone when you review a campaign."
       },
       "words": {
         "heading": "Words on this page",
@@ -2411,6 +2412,13 @@
           "choiceOrRemove": "Write this answer, or remove it."
         }
       },
+      "parts": {
+        "heading": "What this page shows",
+        "hint": "Everything is on until you turn it off. The privacy notice and the opt-out link are on every page.",
+        "highlight": "The button to the best moment of the track",
+        "about": "Your picture and the text about you",
+        "links": "Your profile links"
+      },
       "normal": {
         "body": "Everyone without a page version gets this page. Releases and your catalog use it too.",
         "link": "Change the normal page"
@@ -2419,13 +2427,13 @@
       "save": "Save this page",
       "saving": "Saving…",
       "saved": "Saved. Links you already sent show it too.",
-      "savedForNobody": "Saved. Nobody gets this page until you choose a role.",
+      "savedForNobody": "Saved. No role gets this page yet. Choose a role, or pick it for someone when you review a campaign.",
       "discard": "Don’t add it",
-      "deleted": "The page version is deleted. These people get your normal page again.",
+      "deleted": "The page version is deleted. People who had it now get the page for their role, or your normal page.",
       "delete": {
         "button": "Delete this page version",
-        "hint": "Hold the button to delete it.{seen, select, true { These people then get your normal page again.} other {}}",
-        "confirm": "Delete this page version?{seen, select, true { These people then get your normal page again.} other {}}"
+        "hint": "Hold the button to delete it. People who have it then get the page for their role, or your normal page.",
+        "confirm": "Delete this page version? People who have it then get the page for their role, or your normal page."
       },
       "onlyPreview": "What you change here is only a preview.",
       "errors": {
@@ -2442,7 +2450,6 @@
         "changed_elsewhere": "This page version was changed somewhere else, so yours is not saved yet. Press Save this page to replace it with yours, or use the saved one.",
         "notDeleted": "It was not deleted. Please try again."
       },
-      "deletedForNobody": "The page version is deleted.",
       "useSaved": "Use the saved one"
     }
   },
@@ -3488,6 +3495,21 @@
         "tooLate": "Nothing was changed: these emails were already on their way.",
         "withoutDelay": "If you press No delay, an email you already approved goes out as soon as your sending pace allows.",
         "error": "This could not be saved. Try again."
+      },
+      "page": {
+        "now": "Listening page: {page}",
+        "nowPicked": "Listening page: {page}, picked by you",
+        "open": "See or change",
+        "openNamed": "See or change the listening page of {name}",
+        "title": "Listening page for {name}",
+        "text": "This is the page they see when they open your link. You can pick another one for this campaign, also after sending.",
+        "choose": "Which page",
+        "byRole": "By their role: {page}",
+        "normal": "Normal page",
+        "preview": "The listening page {name} sees",
+        "save": "Use this page",
+        "cancel": "Cancel",
+        "error": "This could not be saved. Reload the page and try again."
       },
       "failure": {
         "delivery_unknown": "The connection broke while this email was going out, so it may have arrived. Check your Sent folder: if it is there, mark it as sent. If not, move it back to draft and approve it again.",

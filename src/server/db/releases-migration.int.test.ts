@@ -193,7 +193,10 @@ const CORRECTED: Record<string, Record<string, unknown>> = {
 };
 
 /** Added columns that start with a value other than null. */
-const ADDED_DEFAULTS: Record<string, unknown> = { release_thanks: false };
+const ADDED_DEFAULTS: Record<string, unknown> = {
+  release_thanks: false,
+  normal_page: false,
+};
 
 let before: Snapshot;
 let after: Snapshot;
@@ -235,7 +238,8 @@ describe("campaigns from before releases, after the migration", () => {
       track: ["release_day_set_at", "released_at"],
       campaign: ["release_id", "release_thanks"],
       // From 0055: whose entry it still is after a merge. None here.
-      campaign_recipient: ["merged_contact_id"],
+      // From 0070: nobody had a page picked for them.
+      campaign_recipient: ["merged_contact_id", "page_version_id", "normal_page"],
       // From 0056: only messages sent by hand go to an opened profile.
       // From 0069: nobody had asked for a delay.
       message: ["opened_addresses", "send_delay_minutes"],

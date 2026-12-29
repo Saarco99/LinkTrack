@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import type { ArtistLinks } from "@/server/db/schema";
+import type { PagePart } from "@/server/domain/page-versions";
 
 const LINK_ORDER = [
   "soundcloud",
@@ -11,6 +12,21 @@ const LINK_ORDER = [
   "website",
 ] as const satisfies readonly (keyof ArtistLinks)[];
 
+export interface AboutArtist {
+  artistName: string | null;
+  artistBio: string | null;
+  artistLinks: ArtistLinks;
+  profileName: string | null;
+  artistPictureId: string | null;
+}
+
+/** What is left of it on a page that hides parts (domain/page-versions.ts). */
+export const aboutWithout = (about: AboutArtist, hides: readonly PagePart[]): AboutArtist => ({
+  ...about,
+  ...(hides.includes("about") ? { artistBio: null, artistPictureId: null } : {}),
+  ...(hides.includes("links") ? { artistLinks: {} } : {}),
+});
+
 /** The artist's picture, bio and profile links under a listening or catalog page. */
 export function ArtistAbout({
   artistName,
@@ -18,13 +34,7 @@ export function ArtistAbout({
   artistLinks,
   profileName,
   artistPictureId,
-}: {
-  artistName: string | null;
-  artistBio: string | null;
-  artistLinks: ArtistLinks;
-  profileName: string | null;
-  artistPictureId: string | null;
-}) {
+}: AboutArtist) {
   const t = useTranslations("listen.artistLinks");
   const links = LINK_ORDER.flatMap((name) => {
     const url = artistLinks[name];
