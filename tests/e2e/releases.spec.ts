@@ -150,7 +150,7 @@ test("send a release: pick it, write the message, and see it exactly as it goes 
   await shot(page, "05-new-campaign");
   await page.getByRole("button", { name: "Next: pick people" }).click();
 
-  await expect(page.getByText("Release:")).toBeVisible();
+  await expect(page.getByRole("term").filter({ hasText: "Release:" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Mara Example" }).check();
   await page.getByRole("button", { name: "Next: write the message" }).click();
 

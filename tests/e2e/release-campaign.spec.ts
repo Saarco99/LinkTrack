@@ -126,7 +126,7 @@ test("a release campaign, from making the release to its results", async ({
     await openSettings(page);
     await page.getByLabel("Allow downloads").check();
     await page.getByRole("button", { name: "Next: pick people" }).click();
-    await expect(page.getByText("Release:")).toBeVisible();
+    await expect(page.getByRole("term").filter({ hasText: "Release:" })).toBeVisible();
     await page.getByLabel("Mara Example", { exact: true }).check();
     await page.getByLabel("Theo Example · DJ Theo", { exact: true }).check();
     await page.getByRole("button", { name: "Next: write the message" }).click();
