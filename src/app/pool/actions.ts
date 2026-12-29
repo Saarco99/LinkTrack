@@ -6,8 +6,10 @@ import { after } from "next/server";
 import { z } from "zod";
 import type { ReportState } from "@/components/pool/report-form";
 import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
-import { findPoolListener, requireListener } from "@/server/auth/session";
+import { logger } from "@/lib/logger";
+import { findListener, findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
+import { commentSchema } from "@/server/domain/pool-comment";
 import { COMMENT_MAX, POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
@@ -129,10 +131,11 @@ export async function contactAction(
   entryId: string,
   previous: ContactState,
 ): Promise<ContactState> {
-  const listener = await findPoolListener();
+  const on = !previous.on;
+  // Taking it back works at any time: the pool may be closed, or this account blocked.
+  const listener = await (on ? findPoolListener() : findListener());
   const id = z.uuid().safeParse(entryId);
   if (!listener || !id.success) return { ...previous, gone: true };
-  const on = !previous.on;
   const input = { userId: listener.user.id, entryId: id.data, reaction: "contact" as const, on };
   return (await reactInPool(input)) ? { on, gone: false } : { ...previous, gone: true };
 }
@@ -142,7 +145,7 @@ export interface CommentState {
   comment: string | null;
   /** What was typed, while it could not be saved. */
   typed: string | null;
-  answer: "saved" | "deleted" | "too_long" | "gone" | "removed" | null;
+  answer: "saved" | "deleted" | "too_long" | "gone" | "removed" | "failed" | null;
 }
 
 /** Words for the artist. An empty field deletes them. */
@@ -151,14 +154,30 @@ export async function writeToArtistAction(
   previous: CommentState,
   formData: FormData,
 ): Promise<CommentState> {
-  const listener = await findPoolListener();
+  const typed = commentSchema.parse(formData.get("comment"));
+  const listener = await (typed === "" ? findListener() : findPoolListener());
   const id = z.uuid().safeParse(entryId);
-  const sent = formData.get("comment");
-  const typed = typeof sent === "string" ? sent.replace(/\r\n/g, "\n").trim() : "";
   if (!listener || !id.success) return { ...previous, typed, answer: "gone" };
   if (typed.length > COMMENT_MAX) return { ...previous, typed, answer: "too_long" };
   const comment = typed === "" ? null : typed;
-  const result = await writeToArtist({ userId: listener.user.id, entryId: id.data, comment });
+  const input = { userId: listener.user.id, entryId: id.data, comment };
+  const result = await writeToArtist(input).catch((error: unknown) => {
+    // The error of a query holds its values, and nobody but the artist reads these.
+    logger.error("a comment was not saved", { kind: error instanceof Error ? error.name : "" });
+    return "failed" as const;
+  });
   if (result !== "saved") return { ...previous, typed, answer: result };
   return { comment, typed: null, answer: comment === null ? "deleted" : "saved" };
+}
+
+/** The same from the listener's settings, where every track is that gave an artist something. */
+export async function takeBackAction(entryId: string, what: "contact" | "comment"): Promise<void> {
+  const { user } = await requireListener();
+  const input = z.object({ entryId: z.uuid(), what: z.enum(["contact", "comment"]) });
+  const parsed = input.safeParse({ entryId, what });
+  if (!parsed.success) return;
+  const key = { userId: user.id, entryId: parsed.data.entryId };
+  if (parsed.data.what === "comment") await writeToArtist({ ...key, comment: null });
+  else await reactInPool({ ...key, reaction: "contact", on: false });
+  refresh();
 }

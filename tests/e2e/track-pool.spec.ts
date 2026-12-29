@@ -226,7 +226,7 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await expect(comment).toBeFocused();
   await comment.fill("The break at two minutes is great.");
   await card.getByRole("button", { name: "Save comment" }).click();
-  await expect(card.getByText("Saved. The artist can read it now.")).toBeVisible();
+  await expect(card.getByText("Saved. The artist can read it now.")).toBeFocused();
   await expect(comment).toHaveValue("The break at two minutes is great.");
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
@@ -249,11 +249,18 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shot(artist, "artist-notes");
-  await contact.click();
-  await expect(contact).toHaveAttribute("aria-pressed", "false");
+  // Taken back in the settings, where it also works when the track is gone.
+  await listener.getByRole("link", { name: "Settings" }).click();
+  const shown = listener.getByRole("region", { name: "What artists got from you" });
+  await expect(shown.getByText("The break at two minutes is great.")).toBeVisible();
+  await fitsPhone(listener);
+  await listener.setViewportSize(PHONE);
+  await shot(listener, "shown");
+  await shown.getByRole("button", { name: /^Stop showing your name and email address/ }).click();
+  await expect(shown.getByText("This artist sees your name")).toHaveCount(0);
 
-  // Closed, and still there after a reload.
-  await listener.reload();
+  // Closed, and the comment is still there.
+  await listener.goto("/pool");
   await expect(card.getByText("You wrote to the artist.")).toBeVisible();
 
   await artist.reload();

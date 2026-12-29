@@ -1818,8 +1818,19 @@
         "deleted": "Your comment is deleted.",
         "too_long": "Use at most {max} characters.",
         "gone": "This track has left the pool, so that was not saved.",
-        "removed": "LinkTrack deleted your comment on this track, so you cannot write another one here. We sent you the reason by email."
+        "removed": "LinkTrack deleted your comment on this track, so you cannot write another one here. We sent you the reason by email.",
+        "failed": "That did not work. Your words are still here. Try again."
       }
+    },
+    "shown": {
+      "title": "What artists got from you",
+      "text": "You can take this back at any time, also after a track has left the pool. An artist may have written it down already.",
+      "none": "Nothing. No artist has your name or your email address from the pool.",
+      "contact": "This artist sees your name and your email address.",
+      "stop": "Stop showing them",
+      "stopLabel": "Stop showing your name and email address to the artist of {track}",
+      "delete": "Delete the comment",
+      "deleteLabel": "Delete your comment on {track}"
     }
   },
   "genres": {
@@ -2290,7 +2301,8 @@
       },
       "notes": {
         "title": "From listeners",
-        "contact": "You can write to them: <address></address>"
+        "contact": "You can write to them: <address></address>",
+        "newest": "The newest {count}."
       }
     }
   },
@@ -5436,7 +5448,7 @@
       "filterLabel": "Show",
       "waiting": "Waiting",
       "decided": "Decided",
-      "onThisPage": "{count, plural, one {One on this page.} other {# on this page.}}",
+      "onThisPage": "{count, plural, one {1 item to read on this page.} other {# items to read on this page.}}",
       "noneWaiting": "No report is waiting.",
       "noneDecided": "No report was decided yet.",
       "by": "by {artist}",
@@ -5475,7 +5487,10 @@
       "commentDecision": {
         "taken_out": "Deleted",
         "kept": "Comment stayed"
-      }
+      },
+      "changedSince": "The listener changed it since. The artist reads this now, and this is what you would delete:",
+      "deletedSince": "The listener deleted it since. If you delete it too, they cannot write another one on this track.",
+      "closeReport": "Close the report"
     }
   },
   "heatMap": {

@@ -45,6 +45,16 @@ export function WriteToArtist({
     else toggle.current?.focus();
   }, [open]);
 
+  // Saving switches the button off for a moment, and the focus with it.
+  const sent = useRef(false);
+  const answer = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!sent.current || writing) return;
+    sent.current = false;
+    if (words.answer === "too_long") panel.current?.querySelector("textarea")?.focus();
+    else answer.current?.focus();
+  }, [words, writing]);
+
   const wrong = words.answer === "too_long" ? t("answers.too_long", { max: COMMENT_MAX }) : null;
   return (
     <div className="flex flex-col gap-3">
@@ -77,12 +87,22 @@ export function WriteToArtist({
         className={open ? "flex max-w-xl flex-col gap-6 border-t pt-4" : undefined}
       >
         {words.answer === "removed" ? (
-          <p className="text-sm">{t("answers.removed")}</p>
+          <p ref={answer} tabIndex={-1} className="text-sm outline-none">
+            {t("answers.removed")}
+          </p>
         ) : (
-          <form action={write} className="flex flex-col gap-3" noValidate>
+          <form
+            action={write}
+            onSubmit={() => {
+              sent.current = true;
+            }}
+            className="flex flex-col gap-3"
+            noValidate
+          >
             <TextareaField
               id={`${id}-comment`}
               name="comment"
+              dir="auto"
               label={t("comment")}
               hint={t("commentHint")}
               defaultValue={words.typed ?? words.comment ?? ""}
@@ -93,7 +113,12 @@ export function WriteToArtist({
             <Button type="submit" pending={writing} className="self-start">
               {t("save")}
             </Button>
-            <p role="status" className="text-sm empty:-mt-2">
+            <p
+              ref={answer}
+              role="status"
+              tabIndex={-1}
+              className="text-sm outline-none empty:-mt-2"
+            >
               {words.answer === null || wrong ? null : t(`answers.${words.answer}`)}
             </p>
           </form>

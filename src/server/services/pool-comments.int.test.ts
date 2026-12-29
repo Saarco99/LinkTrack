@@ -8,8 +8,21 @@ import { REPORTS_A_DAY } from "@/server/domain/pool-reports";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import { putInPool, takeOutOfPool } from "./pool";
 import { decideAboutComment, listReportedComments, reportComment } from "./pool-comment-reports";
-import { listReportedTracks, openReportsOf, reportTrack, streamForAdmin } from "./pool-reports";
-import { marksOf, notesForArtist, poolResults, reactInPool, writeToArtist } from "./pool-results";
+import {
+  blockFromPool,
+  listReportedTracks,
+  openReportsOf,
+  reportTrack,
+  streamForAdmin,
+} from "./pool-reports";
+import {
+  marksOf,
+  notesForArtist,
+  poolResults,
+  reactInPool,
+  shownToArtists,
+  writeToArtist,
+} from "./pool-results";
 
 beforeEach(() => db().delete(poolEntry));
 afterAll(() => rm(process.env.UPLOADS_DIR ?? "", { recursive: true, force: true }));
@@ -107,6 +120,29 @@ describe("what the artist reads", () => {
     expect(await notesForArtist(workspaceId, trackId)).toMatchObject([{ comment: "Great drop." }]);
   });
 
+  it("can be taken back after the stay, and by a blocked listener", async () => {
+    const { workspaceId, trackId, entryId } = await inThePool();
+    const [mara, jo] = [await createListener(), await createListener()];
+    for (const userId of [mara, jo]) {
+      await contact(userId, entryId, true);
+      await writeToArtist({ userId, entryId, comment: "Great drop." });
+    }
+    await takeOutOfPool(workspaceId, trackId);
+    const admin = await createArtist();
+    await blockFromPool({ userId: jo, adminUserId: admin.userId, reason: "Adverts." });
+    // Nobody reads a blocked listener, and lifting the block brings the words back.
+    expect(await notesForArtist(workspaceId, trackId)).toHaveLength(1);
+    expect(await shownToArtists(jo)).toEqual([
+      { entryId, track: "Night Drive", contact: true, comment: "Great drop." },
+    ]);
+    for (const userId of [mara, jo]) {
+      expect(await contact(userId, entryId, false)).toBe(true);
+      expect(await writeToArtist({ userId, entryId, comment: null })).toBe("saved");
+      expect(await shownToArtists(userId)).toEqual([]);
+    }
+    expect(await db().select().from(poolReaction)).toEqual([]);
+  });
+
   it("does not come from the artist", async () => {
     const { userId, entryId } = await inThePool();
     await saveListenerProfile(userId, { publicName: "Nova", role: "dj", genres: ["techno"] });
@@ -144,6 +180,8 @@ describe("a reported comment", () => {
 
     expect((await listReportedTracks({ waiting: true, page: 1 })).tracks).toEqual([]);
     expect(await openReportsOf(userId, [entryId])).toEqual(new Set());
+    await saveListenerProfile(userId, { publicName: "Nova", role: "dj", genres: ["techno"] });
+    expect((await listenerData(userId))?.reports).toMatchObject([{ about: "comment" }]);
     // A comment is no reason to hear the music.
     expect((await streamForAdmin(trackId, null)).status).toBe(404);
     // The same listener may report the track itself.
@@ -206,11 +244,63 @@ describe("a reported comment", () => {
       { id, decision: "taken_out" },
     ]);
 
+    // They read about the track, and see nothing of it in their settings.
+    expect(await shownToArtists(mara)).toEqual([]);
+
     // Another track is not touched.
     const next = await inThePool();
     expect(await writeToArtist({ userId: mara, entryId: next.entryId, comment: "Hi." })).toBe(
       "saved",
     );
+  });
+
+  it("keeps the listener from writing again, also when they emptied the field first", async () => {
+    const { workspaceId, trackId, entryId, mara, report } = await commented();
+    await report();
+    const now = async () =>
+      (await listReportedComments({ waiting: true, page: 1 })).comments[0]!.now;
+    await writeToArtist({ userId: mara, entryId, comment: "Great drop." });
+    expect(await now()).toBe("Great drop.");
+    await writeToArtist({ userId: mara, entryId, comment: null });
+    expect(await now()).toBeNull();
+    const { comments } = await listReportedComments({ waiting: true, page: 1 });
+    expect(
+      await decideAboutComment({
+        reportId: comments[0]!.id,
+        adminUserId: (await createArtist()).userId,
+        deleteBecause: "It is an advert.",
+      }),
+    ).toMatchObject({ writer: await personOf(mara) });
+    expect(await writeToArtist({ userId: mara, entryId, comment: "Again." })).toBe("removed");
+    expect(await notesForArtist(workspaceId, trackId)).toEqual([]);
+  });
+
+  it("does not stand in the way of a listener who leaves, or of a decision", async () => {
+    const admin = await createArtist();
+    for (let round = 0; round < 8; round += 1) {
+      const { entryId, mara, report } = await commented();
+      await Promise.all([report(), leavePool({ userId: mara, signedInAt: new Date() })]);
+      const [left] = await db().select().from(poolReport).where(eq(poolReport.entryId, entryId));
+      // Reported before they left, or not at all; their words are gone in both.
+      expect(left?.comment ?? null).toBeNull();
+
+      const next = await commented();
+      await next.report();
+      const [open] = await db()
+        .select()
+        .from(poolReport)
+        .where(eq(poolReport.entryId, next.entryId));
+      const [again, decided] = await Promise.all([
+        next.report(),
+        decideAboutComment({
+          reportId: open!.id,
+          adminUserId: admin.userId,
+          deleteBecause: "It is an advert.",
+        }),
+      ]);
+      expect(again).toMatchObject({ ok: false });
+      expect(decided).not.toBeNull();
+    }
   });
 
   it("can stay, and nobody but the reporter is told", async () => {

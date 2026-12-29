@@ -4,6 +4,7 @@ import { verifyListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import {
   listenerProfile,
+  poolBlock,
   poolEntry,
   poolListen,
   poolReaction,
@@ -26,8 +27,8 @@ import { canBeHeard } from "./pool";
 
 /*
  * What listeners do with tracks in the pool, and the numbers an artist gets
- * from it (ADR-0007). An artist never sees who, and their own account counts
- * for nothing.
+ * from it (ADR-0007). An artist sees who only when the listener wrote to them or
+ * lets them make contact, and their own account counts for nothing.
  */
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -166,6 +167,25 @@ async function clearReaction(
     .where(and(theirs, hasMore));
 }
 
+/**
+ * What a listener gave, they can always take back: also when the track has left
+ * the pool, the pool is closed, or they are blocked.
+ */
+async function takeBack(
+  key: { userId: string; entryId: string },
+  field: keyof typeof KEPT,
+): Promise<void> {
+  await db().transaction(async (tx) => {
+    // Leaving the pool adds the presses to the totals; it waits for this one.
+    await tx
+      .select({ userId: listenerProfile.userId })
+      .from(listenerProfile)
+      .where(eq(listenerProfile.userId, key.userId))
+      .for("key share");
+    await clearReaction(tx, key, field);
+  });
+}
+
 /** Presses a button, or takes the press back. False when the track cannot be heard, or is their own. */
 export async function reactInPool(input: {
   userId: string;
@@ -175,13 +195,13 @@ export async function reactInPool(input: {
 }): Promise<boolean> {
   const { userId, entryId, on } = input;
   const field = FIELD_OF[input.reaction];
+  if (!on) {
+    await takeBack({ userId, entryId }, field);
+    return true;
+  }
   return db().transaction(async (tx) => {
     const entry = await lockForListener(tx, userId, entryId);
     if (!entry) return false;
-    if (!on) {
-      await clearReaction(tx, { userId, entryId }, field);
-      return true;
-    }
     await tx
       .insert(poolReaction)
       .values({ entryId, workspaceId: entry.workspaceId, userId, [field]: sql`now()` })
@@ -201,13 +221,13 @@ export async function writeToArtist(input: {
   comment: string | null;
 }): Promise<"saved" | "gone" | "removed"> {
   const { userId, entryId, comment } = input;
+  if (comment === null) {
+    await takeBack({ userId, entryId }, "comment");
+    return "saved";
+  }
   return db().transaction(async (tx) => {
     const entry = await lockForListener(tx, userId, entryId);
     if (!entry) return "gone";
-    if (comment === null) {
-      await clearReaction(tx, { userId, entryId }, "comment");
-      return "saved";
-    }
     const words = { comment, commentedAt: sql`now()` };
     const saved = await tx
       .insert(poolReaction)
@@ -302,6 +322,25 @@ export async function poolResults(
   return row ?? null;
 }
 
+const showsThemselves = sql`num_nonnulls(${poolReaction.comment}, ${poolReaction.contactAt}) > 0`;
+
+/** What artists got from this listener, for the listener's settings. Newest stay first. */
+export async function shownToArtists(
+  userId: string,
+): Promise<{ entryId: string; track: string; contact: boolean; comment: string | null }[]> {
+  return db()
+    .select({
+      entryId: poolEntry.id,
+      track: poolEntry.title,
+      contact: sql<boolean>`${poolReaction.contactAt} is not null`,
+      comment: poolReaction.comment,
+    })
+    .from(poolReaction)
+    .innerJoin(poolEntry, eq(poolEntry.id, poolReaction.entryId))
+    .where(and(eq(poolReaction.userId, userId), showsThemselves))
+    .orderBy(desc(poolEntry.startsAt), poolEntry.id);
+}
+
 export interface ListenerNote {
   /** Names the note on the artist's page; nothing leads from it to the account. */
   id: string;
@@ -316,11 +355,12 @@ export interface ListenerNote {
 }
 
 /** Newest first; more than anybody reads on one page. */
-const NOTES_SHOWN = 100;
+export const NOTES_SHOWN = 100;
 
 /**
  * Listeners who chose to show themselves to the artist on the newest stay: with
- * a comment, or with "Let this artist contact me". Nobody else is ever named.
+ * a comment, or with "Let this artist contact me". Nobody else is ever named,
+ * and nobody who is blocked or suspended.
  */
 export async function notesForArtist(
   workspaceId: string,
@@ -358,7 +398,9 @@ export async function notesForArtist(
       and(
         eq(poolReaction.workspaceId, workspaceId),
         inArray(poolReaction.entryId, newest),
-        sql`num_nonnulls(${poolReaction.comment}, ${poolReaction.contactAt}) > 0`,
+        showsThemselves,
+        isNull(user.suspendedAt),
+        sql`not exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id})`,
       ),
     )
     .orderBy(desc(at), poolReaction.id)

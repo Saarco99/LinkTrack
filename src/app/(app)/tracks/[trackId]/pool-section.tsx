@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { closestGenre } from "@/server/domain/pool";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
 import {
+  NOTES_SHOWN,
   notesForArtist,
   poolResults,
   type ListenerNote,
@@ -178,16 +179,21 @@ async function PoolNotes({ notes }: { notes: ListenerNote[] }) {
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
       <h3 className="font-pixel text-base">{t("title")}</h3>
+      {notes.length < NOTES_SHOWN ? null : (
+        <p className="text-sm text-muted-foreground">{t("newest", { count: NOTES_SHOWN })}</p>
+      )}
       <ul className="flex flex-col gap-4">
         {notes.map((note) => (
           <li key={note.id} className="flex min-w-0 flex-col gap-2 border-s-2 ps-3">
             <p className="text-sm wrap-anywhere">
-              <span className="font-medium">{note.name}</span>
+              <bdi className="font-medium">{note.name}</bdi>
               <span className="text-muted-foreground"> · {tRoles(note.role)} · </span>
               <DeviceTime at={note.at} className="text-muted-foreground" />
             </p>
             {note.comment ? (
-              <p className="max-w-xl wrap-anywhere whitespace-pre-line">{note.comment}</p>
+              <p dir="auto" className="max-w-xl wrap-anywhere whitespace-pre-line">
+                {note.comment}
+              </p>
             ) : null}
             {note.email ? (
               <p className="text-sm wrap-anywhere">
