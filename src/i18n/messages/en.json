@@ -2297,7 +2297,7 @@
         "heardMost": "Heard three quarters or more",
         "likes": "Likes",
         "wouldPlay": "\"I'd play it\"",
-        "note": "A play is more than 5 seconds, once per person and day. You see numbers, never who. Your own listening does not count, and your private links are counted apart."
+        "note": "A play is more than 5 seconds, once per person and day. You see a name only when a listener writes to you or lets you contact them. Your own listening does not count, and your private links are counted apart."
       },
       "notes": {
         "title": "From listeners",
@@ -5444,7 +5444,7 @@
     },
     "pool": {
       "heading": "Reports from the track pool",
-      "explain": "What listeners reported. Whoever reported gets an email with your decision. The artist never sees who it was.",
+      "explain": "What listeners reported about tracks, and artists about comments. Whoever reported gets an email with your decision. Nobody is told who reported a track.",
       "filterLabel": "Show",
       "waiting": "Waiting",
       "decided": "Decided",
