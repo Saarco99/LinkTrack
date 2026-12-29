@@ -7,7 +7,6 @@ import {
   contact,
   listenLink,
   message,
-  messageTransition,
   release,
   track,
   type DeliveryChannel,
@@ -21,9 +20,10 @@ import {
   type RerunSkipCounts,
   type RerunSourceRecipient,
 } from "@/server/domain/campaign-rerun";
-import { creationRecord, deliveryModeOf } from "@/server/domain/message-state";
+import { deliveryModeOf } from "@/server/domain/message-state";
 import { releaseOfCampaign, trackOfCampaign } from "@/server/repositories/campaign-subject";
-import { resetMessageText, subjectIsUsable } from "@/server/repositories/campaigns";
+import { insertDrafts, type NewDraft } from "@/server/repositories/campaign-drafts";
+import { sharedMessage, subjectIsUsable } from "@/server/repositories/campaigns";
 import type { Executor } from "@/server/repositories/messages";
 import { findNotContactable } from "./suppression";
 
@@ -61,6 +61,7 @@ export type RunAgainResult =
 
 interface SourceRecipient extends RerunSourceRecipient {
   name: string | null;
+  alias: string | null;
   subject: string | null;
   body: string | null;
   allowDownload: boolean | null;
@@ -105,6 +106,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       subject: message.subject,
       body: message.body,
       name: contact.name,
+      alias: contact.alias,
       contactArchivedAt: contact.archivedAt,
       doNotContact: contact.doNotContact,
       email: contact.email,
@@ -167,6 +169,7 @@ async function loadSource(executor: Executor, workspaceId: string, campaignId: s
       channel: row.channel,
       state: row.state,
       name: row.name,
+      alias: row.alias,
       subject: row.subject,
       body: row.body,
       allowDownload: row.linkAllowDownload,
@@ -219,8 +222,7 @@ export async function runCampaignAgain(
   campaignId: string,
   options: CopyOptions,
 ): Promise<RunAgainResult> {
-  const reRender: string[] = [];
-  const result = await db().transaction(async (tx): Promise<RunAgainResult> => {
+  return db().transaction(async (tx): Promise<RunAgainResult> => {
     const loaded = await loadSource(tx, workspaceId, campaignId);
     if (!loaded) return { ok: false, error: "not_found" };
     const { source, recipients } = loaded;
@@ -256,59 +258,42 @@ export async function runCampaignAgain(
     if (!created) throw new Error("campaign insert returned no row");
 
     const byId = new Map(recipients.map((recipient) => [recipient.recipientId, recipient]));
-    for (const carried of plan.carried) {
+    // A draft without the original's text gets the shared message, as a new
+    // recipient would.
+    const textFor = await sharedMessage(tx, workspaceId, options, source);
+    const drafts = plan.carried.flatMap((carried): NewDraft[] => {
       const original = byId.get(carried.recipientId);
-      if (!original) continue;
-      const [recipient] = await tx
-        .insert(campaignRecipient)
-        .values({
-          workspaceId,
-          campaignId: created.id,
-          contactId: carried.contactId,
-          channel: carried.channel,
-          displayNameSnapshot: original.name,
-        })
-        .returning({ id: campaignRecipient.id });
-      if (!recipient) throw new Error("recipient insert returned no row");
-      // A new link with the original's access settings; its token is issued
-      // only on delivery, and its counters start at zero.
-      await tx.insert(listenLink).values({
-        workspaceId,
-        campaignRecipientId: recipient.id,
-        allowDownload: original.allowDownload ?? source.allowDownload,
-        playLimit: original.allowDownload === null ? source.playLimit : original.playLimit,
-      });
+      if (!original || original.name === null) return [];
       // Stored bodies hold the {{listen_link}} placeholder, never a token.
       const keepText = keepsSubject && original.body !== null;
-      const [draft] = await tx
-        .insert(message)
-        .values({
-          workspaceId,
-          campaignRecipientId: recipient.id,
+      return [
+        {
+          contactId: carried.contactId,
+          channel: carried.channel,
+          name: original.name,
+          toAddress: carried.address,
           channelAccountId:
             deliveryModeOf(carried.channel) === "automatic" ? source.channelAccountId : null,
-          toAddress: carried.address,
-          subject: keepText ? original.subject : null,
-          body: keepText ? original.body : null,
-        })
-        .returning({ id: message.id });
-      if (!draft) throw new Error("message insert returned no row");
-      const record = creationRecord("user");
-      await tx.insert(messageTransition).values({
+          ...(keepText
+            ? { subject: original.subject, body: original.body }
+            : textFor(carried.channel, { name: original.name, alias: original.alias })),
+          // A new link with the original's access settings; its token is issued
+          // only on delivery, and its counters start at zero.
+          allowDownload: original.allowDownload ?? source.allowDownload,
+          playLimit: original.allowDownload === null ? source.playLimit : original.playLimit,
+        },
+      ];
+    });
+    await insertDrafts(
+      tx,
+      {
         workspaceId,
-        messageId: draft.id,
-        fromState: record.fromState,
-        toState: record.toState,
-        actorKind: record.actorKind,
+        campaignId: created.id,
+        actorKind: "user",
         actorUserId: options.actorUserId,
-        reason: record.reason,
-      });
-      if (!keepText) reRender.push(draft.id);
-    }
+      },
+      drafts,
+    );
     return { ok: true, id: created.id, copied: plan.carried.length, skipped: plan.skipped };
   });
-  // A draft without the original's text gets the shared message, as a new
-  // recipient would.
-  if (result.ok) for (const messageId of reRender) await resetMessageText(workspaceId, messageId);
-  return result;
 }

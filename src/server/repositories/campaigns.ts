@@ -19,6 +19,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { pageWindow, type PageWindow } from "@/lib/pages";
 import { db } from "@/server/db/client";
+import { inGroups } from "@/server/db/groups";
 import {
   artistProfile,
   campaign,
@@ -69,7 +70,6 @@ import { keptReason, templateForChannel, type KeptReason } from "@/server/domain
 import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
 import {
   canRemoveRecipient,
-  creationRecord,
   deliveryModeOf,
   type MessageState,
 } from "@/server/domain/message-state";
@@ -85,7 +85,8 @@ import { firstAccountId } from "./channel-accounts";
 import { copiedBefore } from "./assisted-queue";
 import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
-import { applyMessageTransition, type Executor } from "./messages";
+import { insertDrafts, type NewDraft } from "./campaign-drafts";
+import { applyMessageTransition, applyMessageTransitions, type Executor } from "./messages";
 import { numberSearch } from "./number-search";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
@@ -658,6 +659,26 @@ function templateFor(
   return template === null ? null : templateForChannel(channel, template);
 }
 
+/**
+ * What a campaign's shared message says to each person: no text while there
+ * is no message, or when a field in it has no value for them.
+ */
+export async function sharedMessage(
+  executor: Executor,
+  workspaceId: string,
+  subject: CampaignSubject,
+  saved: { subjectTemplate: string | null; bodyTemplate: string },
+) {
+  const context = await renderContext(executor, workspaceId, subject);
+  const template = templateOf(saved);
+  return (channel: RecipientChannel, person: { name: string; alias: string | null }) => {
+    const rendered = render(templateFor(channel, template), person, context);
+    return rendered?.ok
+      ? { subject: rendered.subject, body: rendered.body }
+      : { subject: null, body: null };
+  };
+}
+
 /** Whether a draft holds other words than the shared message gave it. */
 function hasOwnText(
   draft: {
@@ -974,7 +995,6 @@ export async function addRecipientChannels(
     ...new Map(picks.map((pick) => [`${pick.contactId}:${pick.channel}`, pick])).values(),
   ];
   if (unique.length === 0) return { added: 0, skipped: 0 };
-  const actorKind = options.actorKind ?? "user";
   const run = async (tx: Executor) => {
     const [campaignRow] = await tx
       .select({
@@ -1025,10 +1045,9 @@ export async function addRecipientChannels(
         )
       ).map((candidate) => [candidate.contactId, candidate]),
     );
-    const context = await renderContext(tx, workspaceId, subjectOf(campaignRow));
-    const template = templateOf(campaignRow);
+    const textFor = await sharedMessage(tx, workspaceId, subjectOf(campaignRow), campaignRow);
 
-    let added = 0;
+    const drafts: NewDraft[] = [];
     for (const pick of unique) {
       const candidate = candidates.get(pick.contactId);
       if (!candidate || candidate.block !== null) continue;
@@ -1036,55 +1055,26 @@ export async function addRecipientChannels(
       if (channel === null || candidate.channels[channel] !== "available") continue;
       const address = addressFor(candidate, channel);
       if (address === null) continue;
-      const [recipient] = await tx
-        .insert(campaignRecipient)
-        .values({
-          workspaceId,
-          campaignId,
-          contactId: candidate.contactId,
-          channel,
-          displayNameSnapshot: candidate.name,
-        })
-        .onConflictDoNothing()
-        .returning({ id: campaignRecipient.id });
-      if (!recipient) continue;
       // Each channel marks itself taken, so a repeated pick is skipped.
       candidate.channels = { ...candidate.channels, [channel]: "already_added" };
-      // The link exists from the start, so downloads and the play limit can
-      // be set per recipient; its token is issued only on delivery.
-      await tx.insert(listenLink).values({
-        workspaceId,
-        campaignRecipientId: recipient.id,
+      drafts.push({
+        contactId: candidate.contactId,
+        channel,
+        name: candidate.name,
+        toAddress: address,
+        // Assisted messages never use the mail account, so they never count
+        // against its pace or daily cap.
+        channelAccountId: deliveryModeOf(channel) === "automatic" ? accountId : null,
+        ...textFor(channel, candidate),
         allowDownload: campaignRow.allowDownload,
         playLimit: campaignRow.playLimit,
       });
-      const rendered = render(templateFor(channel, template), candidate, context);
-      const [created] = await tx
-        .insert(message)
-        .values({
-          workspaceId,
-          campaignRecipientId: recipient.id,
-          // Assisted messages never use the mail account, so they never count
-          // against its pace or daily cap.
-          channelAccountId: deliveryModeOf(channel) === "automatic" ? accountId : null,
-          toAddress: address,
-          subject: rendered?.ok ? rendered.subject : null,
-          body: rendered?.ok ? rendered.body : null,
-        })
-        .returning({ id: message.id });
-      if (!created) throw new Error("message insert returned no row");
-      const record = creationRecord(actorKind);
-      await tx.insert(messageTransition).values({
-        workspaceId,
-        messageId: created.id,
-        fromState: record.fromState,
-        toState: record.toState,
-        actorKind: record.actorKind,
-        actorUserId,
-        reason: record.reason,
-      });
-      added += 1;
     }
+    const added = await insertDrafts(
+      tx,
+      { workspaceId, campaignId, actorKind: options.actorKind ?? "user", actorUserId },
+      drafts,
+    );
     return { added, skipped: unique.length - added };
   };
   return options.tx ? run(options.tx) : db().transaction(run);
@@ -1369,6 +1359,36 @@ function stillHasContact(executor: Executor): SQL {
   );
 }
 
+/** Writes each draft's own text, in groups; returns the ids of those that still have their contact. */
+async function writeTexts(
+  tx: Executor,
+  workspaceId: string,
+  texts: readonly { messageId: string; subject: string | null; body: string | null }[],
+): Promise<Set<string>> {
+  const saved = new Set<string>();
+  for (const group of inGroups(texts)) {
+    const ids = sql.param(group.map((text) => text.messageId));
+    const subjects = sql.param(group.map((text) => text.subject));
+    const bodies = sql.param(group.map((text) => text.body));
+    const rows = await tx
+      .update(message)
+      .set({ subject: sql`own.subject`, body: sql`own.body`, updatedAt: new Date() })
+      .from(
+        sql`unnest(${ids}::uuid[], ${subjects}::text[], ${bodies}::text[]) as own(message_id, subject, body)`,
+      )
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.id, sql`own.message_id`),
+          stillHasContact(tx),
+        ),
+      )
+      .returning({ id: message.id });
+    for (const row of rows) saved.add(row.id);
+  }
+  return saved;
+}
+
 export type TemplateSaveResult =
   | { ok: true; rendered: number; personal: number; unrendered: number; missing: ValueField[] }
   | { ok: false; error: "not_found" }
@@ -1463,37 +1483,25 @@ export async function saveCampaignTemplate(
       .orderBy(asc(message.id))
       .for("update", { of: message });
 
-    let rendered = 0;
     let personal = 0;
-    let unrendered = 0;
-    for (const draft of drafts) {
+    const texts: { messageId: string; subject: string | null; body: string | null }[] = [];
+    for (const { messageId, ...draft } of drafts) {
       if (hasOwnText(draft, previous, context)) {
         personal += 1;
         continue;
       }
-      const after = renderForStorage(templateForChannel(draft.channel, template), {
-        recipient: { name: draft.name, alias: draft.alias },
-        ...context,
-      });
-      const saved = await tx
-        .update(message)
-        .set({
-          subject: after.ok ? after.subject : null,
-          body: after.ok ? after.body : null,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(message.workspaceId, workspaceId),
-            eq(message.id, draft.messageId),
-            stillHasContact(tx),
-          ),
-        )
-        .returning({ id: message.id });
-      if (saved.length === 0) continue;
-      if (!after.ok) unrendered += 1;
-      rendered += 1;
+      const after = render(templateFor(draft.channel, template), draft, context);
+      texts.push(
+        after?.ok
+          ? { messageId, subject: after.subject, body: after.body }
+          : { messageId, subject: null, body: null },
+      );
     }
+    const saved = await writeTexts(tx, workspaceId, texts);
+    const rendered = saved.size;
+    const unrendered = texts.filter(
+      (text) => text.body === null && saved.has(text.messageId),
+    ).length;
     // Values missing for everyone (the track, the artist profile) are named so
     // the artist knows where to fill them in; per-contact ones show on review.
     const missing = !sample.ok && sample.error === "missing_values" ? sample.fields : [];
@@ -1814,7 +1822,8 @@ export async function approveMessages(
       )
       .where(and(...conditions))
       // Approved, so locked, in the same order as an erasure locks them.
-      .orderBy(asc(message.id));
+      .orderBy(asc(message.id))
+      .for("update", { of: message });
     // An opt-out recorded since the draft was written keeps it from approval.
     const blocked = await findNotContactable(
       workspaceId,
@@ -1832,55 +1841,67 @@ export async function approveMessages(
           (draft.subject !== null && draft.toAddress !== null && !draft.addressBounced)),
     );
 
-    const now = options.now ?? new Date();
-    let approved = 0;
-    for (const {
-      messageId: id,
-      kind,
-      campaignRecipientId,
-      channel,
-      timeZone,
-      deliverInMorning,
-    } of ready) {
-      if (
-        kind === "follow_up" &&
-        !(await followUpStillWanted(tx, workspaceId, campaignRecipientId))
-      ) {
-        continue;
-      }
-      const result = await applyMessageTransition(tx, {
-        workspaceId,
-        messageId: id,
-        event: "approve",
-        actor: "user",
-        actorUserId,
-        // Why it did not go out before is answered now.
-        set: { errorCode: null },
-        now,
-      });
-      if (!result.ok) continue;
-      // Approval is the artist's go: email joins the paced send queue, and
-      // SoundCloud, Trackstack, Instagram and WhatsApp go to the assisted queue (ADR-0003 §4).
-      // The approval only decides when an email may go, never whether.
-      const plan = planDelivery({
-        now,
-        channel,
-        deliverInMorning,
-        timeZone,
-        spread: deliverySpread(id),
-      });
-      await applyMessageTransition(tx, {
-        workspaceId,
-        messageId: id,
-        event: "queue",
-        actor: "system",
-        set: { sendAfter: sendAfterOf(plan) },
-        now,
-      });
-      approved += 1;
+    const wanted: typeof ready = [];
+    for (const draft of ready) {
+      const goes =
+        draft.kind !== "follow_up" ||
+        (await followUpStillWanted(tx, workspaceId, draft.campaignRecipientId));
+      if (goes) wanted.push(draft);
     }
-    return { approved };
+
+    const now = options.now ?? new Date();
+    const approved = await applyMessageTransitions(tx, {
+      workspaceId,
+      messageIds: wanted.map((draft) => draft.messageId),
+      event: "approve",
+      actor: "user",
+      actorUserId,
+      // Why it did not go out before is answered now.
+      set: { errorCode: null, sendAfter: null },
+      now,
+    });
+    // Approval is the artist's go: email joins the paced send queue, and
+    // SoundCloud, Trackstack, Instagram and WhatsApp go to the assisted queue (ADR-0003 §4).
+    // The approval only decides when an email may go, never whether.
+    const mornings = wanted.flatMap(({ messageId, channel, deliverInMorning, timeZone }) => {
+      const spread = deliverySpread(messageId);
+      const at = sendAfterOf(planDelivery({ now, channel, deliverInMorning, timeZone, spread }));
+      return at !== null && approved.has(messageId) ? [{ messageId, at }] : [];
+    });
+    await writeSendAfter(tx, workspaceId, "approved", mornings);
+    await applyMessageTransitions(tx, {
+      workspaceId,
+      messageIds: [...approved],
+      event: "queue",
+      actor: "system",
+      now,
+    });
+    return { approved: approved.size };
   });
+}
+
+/** Sets when each of these emails may go, in groups; null: as soon as the pace allows. */
+async function writeSendAfter(
+  tx: Executor,
+  workspaceId: string,
+  state: MessageState,
+  times: readonly { messageId: string; at: Date | null }[],
+): Promise<void> {
+  for (const group of inGroups(times)) {
+    const ids = sql.param(group.map((time) => time.messageId));
+    const moments = sql.param(group.map((time) => time.at?.toISOString() ?? null));
+    await tx
+      .update(message)
+      .set({ sendAfter: sql`due.at` })
+      .from(sql`unnest(${ids}::uuid[], ${moments}::timestamptz[]) as due(message_id, at)`)
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.id, sql`due.message_id`),
+          eq(message.state, state),
+        ),
+      );
+  }
 }
 
 /**
@@ -1935,25 +1956,12 @@ export async function setDeliverInMorning(
       )
       // A send job may hold one of them right now; it keeps its own time.
       .for("update", { of: message, skipLocked: true });
-    for (const row of waiting) {
-      const plan = planDelivery({
-        now,
-        channel: row.channel,
-        deliverInMorning,
-        timeZone: row.timeZone,
-        spread: deliverySpread(row.id),
-      });
-      await tx
-        .update(message)
-        .set({ sendAfter: sendAfterOf(plan) })
-        .where(
-          and(
-            eq(message.workspaceId, workspaceId),
-            eq(message.id, row.id),
-            eq(message.state, "queued"),
-          ),
-        );
-    }
+    const times = waiting.map(({ id, channel, timeZone }) => {
+      const spread = deliverySpread(id);
+      const plan = planDelivery({ now, channel, deliverInMorning, timeZone, spread });
+      return { messageId: id, at: sendAfterOf(plan) };
+    });
+    await writeSendAfter(tx, workspaceId, "queued", times);
     return true;
   });
 }

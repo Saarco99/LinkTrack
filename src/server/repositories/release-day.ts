@@ -37,7 +37,7 @@ import { isOutBy, type ReleaseLinkInput, type StoreClickCount } from "@/server/d
 import type { TrackStatus } from "@/server/domain/tracks";
 import { firstAccountId } from "./channel-accounts";
 import type { CampaignStatus } from "./campaigns";
-import { applyMessageTransition, type Executor } from "./messages";
+import { applyMessageTransitions, type Executor } from "./messages";
 
 export interface ReleaseLinkView {
   position: number;
@@ -331,18 +331,14 @@ export async function holdThanksForRelease(
     // The same order as an erasure, which can wait for these too.
     .orderBy(asc(message.kind), asc(message.id))
     .for("update", { of: message });
-  let held = 0;
-  for (const { id } of waiting) {
-    const result = await applyMessageTransition(tx, {
-      workspaceId,
-      messageId: id,
-      event: "hold_for_release",
-      actor: "user",
-      actorUserId,
-    });
-    if (result.ok) held += 1;
-  }
-  return held;
+  const held = await applyMessageTransitions(tx, {
+    workspaceId,
+    messageIds: waiting.map((row) => row.id),
+    event: "hold_for_release",
+    actor: "user",
+    actorUserId,
+  });
+  return held.size;
 }
 
 export interface ReleaseCandidate {

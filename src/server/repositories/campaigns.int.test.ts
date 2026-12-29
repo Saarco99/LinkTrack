@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { countQueries } from "@tests/integration/count-queries";
 import {
   createChannelAccount,
   createPlayableTrack,
@@ -24,6 +25,7 @@ import {
 } from "@/server/db/schema";
 import { previewMessage, previewStoredBody } from "@/server/domain/message-preview";
 import { matchesFilters, MAX_PICKS, NO_FILTERS } from "@/server/domain/campaign-recipients";
+import type { MessageEvent, TransitionActor } from "@/server/domain/message-state";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { saveArtistProfile } from "./artist-profile";
 import {
@@ -47,12 +49,13 @@ import {
   resetMessageText,
   saveCampaignTemplate,
   saveMessageText,
+  setDeliverInMorning,
 } from "./campaigns";
 import { createContact } from "./contacts";
 import { loadPreviewData } from "@/server/services/campaign-preview";
 import { saveCatalogSettings } from "@/server/services/catalog";
 import { recordOptOut } from "@/server/services/suppression";
-import { applyMessageTransition } from "./messages";
+import { applyMessageTransition, applyMessageTransitions } from "./messages";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
 
@@ -67,6 +70,34 @@ async function contactIn(workspaceId: string, fields: Record<string, unknown>): 
   const saved = await createContact(workspaceId, parsed.contact);
   if (!saved.ok) throw new Error(saved.error);
   return saved.id;
+}
+
+/** Fictional people with an email address: "Person0" and on. */
+async function peopleIn(workspaceId: string, count: number): Promise<string[]> {
+  const rows = await db()
+    .insert(contact)
+    .values(
+      Array.from({ length: count }, (_, index) => ({
+        workspaceId,
+        name: `Person${index}`,
+        email: `p${index}@example.com`,
+        emailNormalized: `p${index}@example.com`,
+      })),
+    )
+    .returning({ id: contact.id });
+  return rows.map(({ id }) => id);
+}
+
+/** Waits until a statement in this database waits for a lock. */
+async function somethingWaits() {
+  await expect
+    .poll(async () => {
+      const { rows } = await db().execute(
+        sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      return rows.length;
+    })
+    .toBeGreaterThan(0);
 }
 
 async function setup(options: { profile?: boolean } = {}) {
@@ -282,17 +313,7 @@ describe("campaigns", () => {
 
   it("adds everyone who was picked, also more people than the page lists at once", async () => {
     const { workspaceId, userId, campaignId } = await setup();
-    const people = await db()
-      .insert(contact)
-      .values(
-        Array.from({ length: CANDIDATE_LIMIT + 5 }, (_, index) => ({
-          workspaceId,
-          name: `Person ${index}`,
-          email: `p${index}@example.com`,
-          emailNormalized: `p${index}@example.com`,
-        })),
-      )
-      .returning({ id: contact.id });
+    const people = await peopleIn(workspaceId, CANDIDATE_LIMIT + 5);
     expect(await listRecipientCandidates(workspaceId, campaignId, {})).toHaveLength(
       CANDIDATE_LIMIT,
     );
@@ -304,12 +325,115 @@ describe("campaigns", () => {
       await addRecipientChannels(
         workspaceId,
         campaignId,
-        people.map(({ id }) => ({ contactId: id, channel: "email" as const })),
+        people.map((contactId) => ({ contactId, channel: "email" as const })),
         userId,
       ),
     ).toEqual({ added: CANDIDATE_LIMIT + 5, skipped: 0 });
-    // Four writes for each of 505 people, one after another.
+  });
+
+  it("takes as many trips to the database for many people as for a few", async () => {
+    const trips = async (count: number) => {
+      const { workspaceId, userId, campaignId } = await setup();
+      const picks = (await peopleIn(workspaceId, count)).map((contactId) => ({
+        contactId,
+        channel: "email" as const,
+      }));
+      return {
+        add: await countQueries(() => addRecipientChannels(workspaceId, campaignId, picks, userId)),
+        save: await countQueries(() => saveCampaignTemplate(workspaceId, campaignId, TEMPLATE)),
+        approve: await countQueries(() => approveMessages(workspaceId, campaignId, null, userId)),
+        morning: await countQueries(() => setDeliverInMorning(workspaceId, campaignId, true)),
+      };
+    };
+    expect(await trips(40)).toEqual(await trips(2));
+  });
+
+  it("adds, writes and approves the 1,500 people that can be picked at once", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const ids = await peopleIn(workspaceId, MAX_PICKS);
+    const optedOut = ids.slice(0, 2);
+    const late = ids.slice(2, 5);
+    for (const id of optedOut) {
+      await recordOptOut(workspaceId, id, { source: "manual", actor: { kind: "user", userId } });
+    }
+    expect(await addRecipients(workspaceId, campaignId, ids, userId)).toEqual({
+      added: MAX_PICKS - 2,
+      skipped: 2,
+    });
+    expect(await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE)).toEqual({
+      ok: true,
+      rendered: MAX_PICKS - 2,
+      personal: 0,
+      unrendered: 0,
+      missing: [],
+    });
+    for (const id of late) {
+      await recordOptOut(workspaceId, id, { source: "manual", actor: { kind: "user", userId } });
+    }
+    expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({
+      approved: MAX_PICKS - 5,
+    });
+
+    const rows = await db()
+      .select({
+        contactId: campaignRecipient.contactId,
+        name: contact.name,
+        email: contact.email,
+        toAddress: message.toAddress,
+        subject: message.subject,
+        state: message.state,
+        approvedBy: message.approvedBy,
+        links: sql<number>`(select count(*)::int from listen_link where campaign_recipient_id = ${campaignRecipient.id})`,
+        log: sql<
+          string[]
+        >`(select array_agg(actor_kind || ':' || to_state order by created_at, ctid) from message_transition where message_id = ${message.id})`,
+      })
+      .from(message)
+      .innerJoin(campaignRecipient, eq(campaignRecipient.id, message.campaignRecipientId))
+      .innerJoin(contact, eq(contact.id, campaignRecipient.contactId))
+      .where(eq(message.workspaceId, workspaceId));
+    expect(rows).toHaveLength(MAX_PICKS - 2);
+    // Everybody has their own words and address, and every step is in their log.
+    for (const row of rows) {
+      const kept = row.contactId !== null && late.includes(row.contactId);
+      expect(row).toMatchObject({
+        toAddress: row.email,
+        subject: `New track for ${row.name}: Night Drive (Extended Mix)`,
+        links: 1,
+        ...(kept
+          ? { state: "draft", approvedBy: null, log: ["user:draft"] }
+          : {
+              state: "queued",
+              approvedBy: userId,
+              log: ["user:draft", "user:approved", "system:queued"],
+            }),
+      });
+    }
+    // A slow computer needs more than the usual five seconds for so many rows.
   }, 30_000);
+
+  it("adds someone once per channel, however often they are picked", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, {
+      name: "Mara Example",
+      email: "mara@example.com",
+      instagramHandle: "mara_example",
+    });
+    const picks = [
+      { contactId: mara, channel: null },
+      { contactId: mara, channel: "email" as const },
+      { contactId: mara, channel: "instagram" as const },
+    ];
+    expect(await addRecipientChannels(workspaceId, campaignId, picks, userId)).toEqual({
+      added: 2,
+      skipped: 1,
+    });
+    expect(await addRecipientChannels(workspaceId, campaignId, picks, userId)).toEqual({
+      added: 0,
+      skipped: 3,
+    });
+    expect(await listCampaignRecipients(workspaceId, campaignId)).toHaveLength(2);
+  });
 
   it("remembers the settings of the artist's own last campaign, per workspace", async () => {
     const { workspaceId, userId, trackId, accountId, campaignId } = await setup();
@@ -770,6 +894,68 @@ describe("campaigns", () => {
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
   });
 
+  it("does not approve a message that is emptied while the approval waits", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
+    const ines = await contactIn(workspaceId, { name: "Ines Example", email: "ines@example.com" });
+    await addRecipients(workspaceId, campaignId, [mara, ines], userId);
+    await saveCampaignTemplate(workspaceId, campaignId, TEMPLATE);
+    const recipients = await listCampaignRecipients(workspaceId, campaignId);
+    const hers = recipients.find((recipient) => recipient.contactId === mara)?.messageId ?? "";
+    let approval: ReturnType<typeof approveMessages> | undefined;
+    await db().transaction(async (tx) => {
+      // What deleting the contact does to the message.
+      await tx
+        .update(message)
+        .set({ toAddress: null, subject: null, body: null })
+        .where(eq(message.id, hers));
+      approval = approveMessages(workspaceId, campaignId, null, userId);
+      await somethingWaits();
+    });
+    expect(await approval).toEqual({ approved: 1 });
+    const after = await listCampaignRecipients(workspaceId, campaignId);
+    expect(after.map((row) => [row.contactId === mara, row.state]).sort()).toEqual([
+      [false, "queued"],
+      [true, "draft"],
+    ]);
+  });
+
+  it("moves many messages by the same rules, and only in their own workspace", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const ids = await peopleIn(workspaceId, 3);
+    await addRecipients(workspaceId, campaignId, ids, userId);
+    const [first = "", second = "", third = ""] = (
+      await listCampaignRecipients(workspaceId, campaignId)
+    ).map((recipient) => recipient.messageId);
+    await cancelMessage(workspaceId, first, userId);
+    const all = [third, first, second, second, randomUUID()];
+    const move = (input: { event: MessageEvent; actor: TransitionActor; workspaceId?: string }) =>
+      applyMessageTransitions(db(), {
+        workspaceId,
+        messageIds: all,
+        actorUserId: userId,
+        ...input,
+      });
+
+    expect(await move({ event: "approve", actor: "worker" })).toEqual(new Set());
+    expect(
+      await move({ event: "approve", actor: "user", workspaceId: await createWorkspace() }),
+    ).toEqual(new Set());
+    // The cancelled one stays as it is, and a message named twice moves once.
+    expect(await move({ event: "approve", actor: "user" })).toEqual(new Set([second, third]));
+    const log = await db()
+      .select({ messageId: messageTransition.messageId, from: messageTransition.fromState })
+      .from(messageTransition)
+      .where(
+        and(
+          eq(messageTransition.workspaceId, workspaceId),
+          eq(messageTransition.toState, "approved"),
+        ),
+      );
+    expect(log).toHaveLength(2);
+    expect(log.every((row) => row.from === "draft" && row.messageId !== first)).toBe(true);
+  });
+
   it("applies transitions only through the state machine", async () => {
     const { workspaceId, userId, campaignId } = await setup();
     const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });
@@ -946,14 +1132,7 @@ describe("removing a recipient", () => {
         ).toMatchObject({ ok: true });
       }
       removal = removeRecipient(workspaceId, recipientId);
-      await expect
-        .poll(async () => {
-          const { rows } = await db().execute(
-            sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
-          );
-          return rows.length;
-        })
-        .toBeGreaterThan(0);
+      await somethingWaits();
     });
     expect(await removal).toBe(false);
     expect(

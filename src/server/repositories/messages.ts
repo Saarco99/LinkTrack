@@ -1,12 +1,14 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "@/server/db/client";
+import { inGroups } from "@/server/db/groups";
 import { campaignRecipient, message, messageTransition } from "@/server/db/schema";
 import {
   transition,
   type MessageEvent,
   type MessageState,
   type TransitionActor,
+  type TransitionRecord,
   type TransitionRejection,
 } from "@/server/domain/message-state";
 
@@ -116,4 +118,91 @@ export async function applyMessageTransition(
     createdAt: now,
   });
   return { ok: true, from: current.state, to: decision.to };
+}
+
+/**
+ * `applyMessageTransition` for many messages at once: the same rule decides
+ * for each, and each one that moves is logged. They are locked in the order an
+ * erasure locks them, whatever order they come in. Returns the ids that
+ * moved; the others were not in a state the event applies to.
+ */
+export async function applyMessageTransitions(
+  tx: Executor,
+  input: {
+    workspaceId: string;
+    messageIds: readonly string[];
+    event: MessageEvent;
+    actor: TransitionActor;
+    actorUserId?: string | null;
+    set?: Partial<typeof message.$inferInsert>;
+    now?: Date;
+  },
+): Promise<Set<string>> {
+  const { workspaceId, event, actor } = input;
+  const now = input.now ?? new Date();
+  const actorUserId = input.actorUserId ?? null;
+  const moved = new Set<string>();
+  // Sorted before they are split, so that the groups follow that order too.
+  for (const group of inGroups([...new Set(input.messageIds)].sort())) {
+    const current = await tx
+      .select({ id: message.id, state: message.state, channel: campaignRecipient.channel })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .where(and(eq(message.workspaceId, workspaceId), inArray(message.id, group)))
+      .orderBy(asc(message.id))
+      .for("update", { of: message });
+
+    const steps = new Map<
+      string,
+      { from: MessageState; record: TransitionRecord; ids: string[] }
+    >();
+    for (const { id, state, channel } of current) {
+      const decision = transition({ from: state, event, channel, actor });
+      if (!decision.ok) continue;
+      const key = `${state}:${decision.to}`;
+      const step = steps.get(key) ?? { from: state, record: decision.record, ids: [] };
+      step.ids.push(id);
+      steps.set(key, step);
+    }
+
+    for (const { from, record, ids } of steps.values()) {
+      const updated = await tx
+        .update(message)
+        .set({
+          ...input.set,
+          ...stampsFor(record.toState, actorUserId, now),
+          state: record.toState,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(message.workspaceId, workspaceId),
+            inArray(message.id, ids),
+            eq(message.state, from),
+          ),
+        )
+        .returning({ id: message.id });
+      if (updated.length === 0) continue;
+      await tx.insert(messageTransition).values(
+        updated.map(({ id }) => ({
+          workspaceId,
+          messageId: id,
+          fromState: record.fromState,
+          toState: record.toState,
+          actorKind: record.actorKind,
+          actorUserId,
+          reason: record.reason,
+          createdAt: now,
+        })),
+      );
+      for (const { id } of updated) moved.add(id);
+    }
+  }
+  return moved;
 }
