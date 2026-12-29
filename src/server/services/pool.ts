@@ -350,17 +350,19 @@ export async function listPool(options: {
   const size = top ? CHART_SIZE : POOL_PAGE_SIZE;
   const rows = await db()
     .select({
-      entryId: poolEntry.id,
-      title: track.title,
-      version: track.version,
-      artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
-      genres: poolEntry.genres,
-      released: sql<boolean>`${track.status} = 'released' or ${track.releasedAt} is not null`,
-      durationMs: trackAudio.durationMs,
-      peaks: trackAudio.peaks,
-      highlightSeconds: track.highlightSeconds,
-      hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
-      msLeft,
+      track: {
+        entryId: poolEntry.id,
+        title: track.title,
+        version: track.version,
+        artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
+        genres: poolEntry.genres,
+        released: sql<boolean>`${track.status} = 'released' or ${track.releasedAt} is not null`,
+        durationMs: trackAudio.durationMs,
+        peaks: trackAudio.peaks,
+        highlightSeconds: track.highlightSeconds,
+        hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
+        msLeft,
+      },
       workedOutAt: poolChart.workedOutAt,
     })
     .from(poolEntry)
@@ -387,7 +389,7 @@ export async function listPool(options: {
   return {
     tracks: rows
       .slice(0, size)
-      .map(({ workedOutAt: _, ...row }) => ({ ...row, genres: knownGenres(row.genres) })),
+      .map((row) => ({ ...row.track, genres: knownGenres(row.track.genres) })),
     hasMore: !top && rows.length > size,
     workedOutAt: top ? (rows[0]?.workedOutAt ?? null) : null,
   };

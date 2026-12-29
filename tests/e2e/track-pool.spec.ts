@@ -226,7 +226,7 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await expect(comment).toBeFocused();
   await comment.fill("The break at two minutes is great.");
   await card.getByRole("button", { name: "Save comment" }).click();
-  await expect(card.getByText("Saved. The artist can read it now.")).toBeVisible();
+  await expect(card.getByText("Saved. The artist can read it now.")).toBeFocused();
   await expect(comment).toHaveValue("The break at two minutes is great.");
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
@@ -249,11 +249,18 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shot(artist, "artist-notes");
-  await contact.click();
-  await expect(contact).toHaveAttribute("aria-pressed", "false");
+  // Taken back in the settings, where it also works when the track is gone.
+  await listener.getByRole("link", { name: "Settings" }).click();
+  const shown = listener.getByRole("region", { name: "What artists got from you" });
+  await expect(shown.getByText("The break at two minutes is great.")).toBeVisible();
+  await fitsPhone(listener);
+  await listener.setViewportSize(PHONE);
+  await shot(listener, "shown");
+  await shown.getByRole("button", { name: /^Stop showing your name and email address/ }).click();
+  await expect(shown.getByText("This artist sees your name")).toHaveCount(0);
 
-  // Closed, and still there after a reload.
-  await listener.reload();
+  // Closed, and the comment is still there.
+  await listener.goto("/pool");
   await expect(card.getByText("You wrote to the artist.")).toBeVisible();
 
   await artist.reload();
@@ -281,6 +288,42 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await card.getByRole("button", { name: "Write to the artist of Night Drive" }).click();
   await expect(card.getByText(/LinkTrack deleted your comment on this track/)).toBeVisible();
   await expect(card.getByLabel("Your comment")).toHaveCount(0);
+});
+
+test("the Top 10 shows places, and says how they are worked out", async () => {
+  await listener.setViewportSize(PHONE);
+  await listener.goto("/pool");
+  const order = listener.getByRole("navigation", { name: "Order" });
+  await order.getByRole("link", { name: "Top 10" }).click();
+  await expect(listener).toHaveURL(/order=top/);
+  await expect(listener.getByText("No Top 10 here yet.")).toBeVisible();
+  await listener.getByText("How the Top 10 works").click();
+  await expect(listener.getByText("Nobody can pay for a place.")).toBeVisible();
+
+  // The suite runs no worker, which works the points out every hour.
+  await queryMail(
+    `insert into pool_chart (entry_id, workspace_id, points, worked_out_at)
+     select id, workspace_id, 12, now() from pool_entry where workspace_id = $1`,
+    [workspaceId],
+  );
+  await listener.reload();
+  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+  await expect(listener.getByText(/^Worked out every hour, the last time/)).toBeVisible();
+  await fitsPhone(listener);
+  await listener.setViewportSize(PHONE);
+  await shot(listener, "top");
+  const genres = listener.getByRole("navigation", { name: "Genre" });
+  await genres.getByRole("link", { name: /^Techno/ }).click();
+  await expect(listener).toHaveURL(/genre=techno/);
+  await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+
+  await artist.reload();
+  await expect(artist.getByText("Place 1 in the Top 10", { exact: true })).toBeVisible();
+  await expect(artist.getByText("Place 1 in the Top 10 of Melodic techno")).toBeVisible();
+  await fitsPhone(artist);
+  await artist.setViewportSize(PHONE);
+  await shot(artist, "artist-places");
 });
 
 test("only a listener gets the sound", async ({ browser }) => {

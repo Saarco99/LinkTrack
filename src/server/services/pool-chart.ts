@@ -1,5 +1,5 @@
 import "server-only";
-import { aliasedTable, and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { aliasedTable, and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   poolBlock,
@@ -23,7 +23,7 @@ import {
 import { HEARD_MOST_PERCENT } from "@/server/domain/pool-reactions";
 import { mailboxOf } from "@/server/repositories/same-mailbox";
 import { poolIsOff } from "./listeners";
-import { canBeHeard, stayGoesOn } from "./pool";
+import { canBeHeard, inChartOrder, stayGoesOn } from "./pool";
 
 /** The first moment that counts: the start of the day, in UTC, CHART_DAYS - 1 days ago. */
 const since = sql`(date_trunc('day', now() at time zone 'UTC') - make_interval(days => ${CHART_DAYS - 1}))`;
@@ -103,13 +103,23 @@ export async function workOutPoolChart(): Promise<number> {
             .where(inArray(poolEntry.id, ids))
             .orderBy(poolEntry.id)
             .for("key share");
-    const workspaceOf = new Map(entries.map((entry) => [entry.id, entry.workspaceId]));
-    const rows = points.flatMap((row) => {
-      const workspaceId = workspaceOf.get(row.entryId);
-      return workspaceId ? [{ ...row, workspaceId, workedOutAt: sql`now()` }] : [];
-    });
+    const pointsOf = new Map(points.map((row) => [row.entryId, row.points]));
+    const rows = entries.map(({ id, workspaceId }) => ({
+      entryId: id,
+      workspaceId,
+      points: pointsOf.get(id) ?? 0,
+      workedOutAt: sql`now()`,
+    }));
     await tx.delete(poolChart);
-    if (rows.length > 0) await tx.insert(poolChart).values(rows);
+    if (rows.length === 0) return;
+    await tx
+      .insert(poolChart)
+      .values(rows)
+      // A second worker did the same a moment ago.
+      .onConflictDoUpdate({
+        target: poolChart.entryId,
+        set: { points: sql`excluded.points`, workedOutAt: sql`excluded.worked_out_at` },
+      });
   });
   return points.length;
 }

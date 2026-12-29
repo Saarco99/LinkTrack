@@ -1,5 +1,5 @@
 import "server-only";
-import { aliasedTable, and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { poolEntry, poolReaction, poolReport, user } from "@/server/db/schema";
 import type { ReportInput, ReportReason } from "@/server/domain/pool-reports";
@@ -17,17 +17,41 @@ import {
  * the artist reads a comment, so only the artist reports one.
  */
 
+type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+
+/** Holds these accounts, always in the same order, and tells who they are. */
+async function lockPeople(
+  tx: Transaction,
+  userIds: readonly string[],
+): Promise<Map<string, Person>> {
+  const rows = await tx
+    .select({ id: user.id, address: user.email, name: user.name })
+    .from(user)
+    .where(inArray(user.id, [...userIds]))
+    .orderBy(user.id)
+    .for("no key update");
+  return new Map(rows.map(({ id, ...person }) => [id, person]));
+}
+
 /** An artist reports a comment on their own track. The words are kept as they are now. */
 export async function reportComment(
   input: { workspaceId: string; userId: string; noteId: string } & ReportInput,
 ): Promise<ReportResult> {
   const { workspaceId, userId, noteId } = input;
   const result = await db().transaction(async (tx) => {
-    const [reporter] = await tx
-      .select({ address: user.email, name: user.name })
-      .from(user)
-      .where(eq(user.id, userId))
-      .for("no key update");
+    const wanted = and(
+      eq(poolReaction.workspaceId, workspaceId),
+      eq(poolReaction.id, noteId),
+      isNotNull(poolReaction.comment),
+    );
+    const [found] = await tx
+      .select({ writer: poolReaction.userId })
+      .from(poolReaction)
+      .where(wanted);
+    if (!found) return { ok: false, code: "gone" } as const;
+    // Both accounts before the comment, as when somebody leaves the pool.
+    const people = await lockPeople(tx, [userId, found.writer]);
+    const reporter = people.get(userId);
     const [note] = await tx
       .select({
         entryId: poolReaction.entryId,
@@ -37,14 +61,7 @@ export async function reportComment(
       })
       .from(poolReaction)
       .innerJoin(poolEntry, eq(poolEntry.id, poolReaction.entryId))
-      .where(
-        and(
-          eq(poolReaction.workspaceId, workspaceId),
-          eq(poolReaction.id, noteId),
-          isNotNull(poolReaction.comment),
-        ),
-      )
-      // Waits for a listener who leaves, or an admin who deletes it, right now.
+      .where(wanted)
       .for("share", { of: poolReaction });
     if (!reporter || !note) return { ok: false, code: "gone" } as const;
     if (await reportedTooMuch(tx, userId)) return { ok: false, code: "too_many" } as const;
@@ -75,6 +92,8 @@ export interface ReportedComment {
   words: string | null;
   /** As it was reported; null when the listener has left. */
   comment: string | null;
+  /** What the artist reads now; null when the listener deleted it, or an admin did. */
+  now: string | null;
   writer: { userId: string; email: string } | null;
   reporterEmail: string | null;
   decision: "taken_out" | "kept" | null;
@@ -95,6 +114,7 @@ export async function listReportedComments(input: {
       reason: poolReport.reason,
       words: poolReport.words,
       comment: poolReport.comment,
+      now: poolReaction.comment,
       writer: { userId: writer.id, email: writer.email },
       reporterEmail: reporter.email,
       decision: poolReport.decision,
@@ -103,6 +123,13 @@ export async function listReportedComments(input: {
     .from(poolReport)
     .innerJoin(poolEntry, eq(poolEntry.id, poolReport.entryId))
     .leftJoin(writer, eq(writer.id, poolReport.commentUserId))
+    .leftJoin(
+      poolReaction,
+      and(
+        eq(poolReaction.entryId, poolReport.entryId),
+        eq(poolReaction.userId, poolReport.commentUserId),
+      ),
+    )
     .leftJoin(reporter, eq(reporter.id, poolReport.reporterUserId))
     .where(
       and(
@@ -118,14 +145,15 @@ export async function listReportedComments(input: {
 
 export interface CommentDecision {
   track: string;
-  /** Null when the listener has left, or nothing was deleted. */
+  /** Null when the listener has left, or the comment stays. */
   writer: Person | null;
   reporter: Person | null;
 }
 
 /**
  * Deletes a reported comment, or leaves it. The listener cannot write another
- * one on that stay after a deletion. Null when somebody decided before.
+ * one on that stay after a deletion, also when they emptied the field first.
+ * Null when somebody decided before.
  */
 export async function decideAboutComment(input: {
   reportId: string;
@@ -135,6 +163,15 @@ export async function decideAboutComment(input: {
 }): Promise<CommentDecision | null> {
   const { reportId, adminUserId, deleteBecause } = input;
   return db().transaction(async (tx) => {
+    const [about] = await tx
+      .select({ writer: poolReport.commentUserId, reporter: poolReport.reporterUserId })
+      .from(poolReport)
+      .where(eq(poolReport.id, reportId));
+    // Waits for either of them leaving the pool right now, before any other row.
+    const people = await lockPeople(
+      tx,
+      [about?.writer, about?.reporter].filter((id) => id != null),
+    );
     const [report] = await tx
       .update(poolReport)
       .set({ decision: deleteBecause === null ? "kept" : "taken_out", decidedAt: sql`now()` })
@@ -143,32 +180,26 @@ export async function decideAboutComment(input: {
       )
       .returning({
         entryId: poolReport.entryId,
+        workspaceId: poolReport.workspaceId,
         writer: poolReport.commentUserId,
         reporter: poolReport.reporterUserId,
       });
     if (!report) return null;
-    const person = async (userId: string | null): Promise<Person | null> => {
-      if (userId === null) return null;
-      const [found] = await tx
-        .select({ address: user.email, name: user.name })
-        .from(user)
-        .where(eq(user.id, userId));
-      return found ?? null;
-    };
-    let deleted = false;
+    const writer = report.writer === null ? null : (people.get(report.writer) ?? null);
     if (deleteBecause !== null && report.writer !== null) {
-      const rows = await tx
-        .update(poolReaction)
-        .set({ comment: null, commentedAt: null, commentRemovedAt: sql`now()` })
-        .where(
-          and(
-            eq(poolReaction.entryId, report.entryId),
-            eq(poolReaction.userId, report.writer),
-            isNotNull(poolReaction.comment),
-          ),
-        )
-        .returning({ id: poolReaction.id });
-      deleted = rows.length > 0;
+      const deleted = { comment: null, commentedAt: null, commentRemovedAt: sql`now()` };
+      await tx
+        .insert(poolReaction)
+        .values({
+          entryId: report.entryId,
+          workspaceId: report.workspaceId,
+          userId: report.writer,
+          ...deleted,
+        })
+        .onConflictDoUpdate({
+          target: [poolReaction.entryId, poolReaction.userId],
+          set: deleted,
+        });
     }
     await recordAdminAudit(
       {
@@ -186,8 +217,8 @@ export async function decideAboutComment(input: {
       .where(eq(poolEntry.id, report.entryId));
     return {
       track: entry?.title ?? "",
-      writer: deleted ? await person(report.writer) : null,
-      reporter: await person(report.reporter),
+      writer: deleteBecause === null ? null : writer,
+      reporter: report.reporter === null ? null : (people.get(report.reporter) ?? null),
     };
   });
 }

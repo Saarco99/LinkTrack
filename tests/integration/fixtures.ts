@@ -49,6 +49,7 @@ import {
   releaseTrack,
   poolEntry,
   poolListen,
+  poolChart,
   poolReaction,
   poolReport,
   reply,
@@ -253,6 +254,9 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(poolReport)
     .values({ entryId, workspaceId, reporterUserId: ownerId, reason: "other", words: "Wrong" });
+  await database
+    .insert(poolChart)
+    .values({ entryId, workspaceId, points: 5, workedOutAt: new Date() });
   await database.insert(trackAsset).values({
     workspaceId,
     trackId,

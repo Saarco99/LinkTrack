@@ -215,6 +215,9 @@ async function Reported({ track }: { track: ReportedTrack }) {
 }
 
 async function ReportedCommentCard({ report }: { report: ReportedComment }) {
+  // The words that were reported may not be what a decision is about any more.
+  const changed =
+    report.decision === null && report.writer !== null && report.now !== report.comment;
   const [t, tReasons, format] = await Promise.all([
     getTranslations("admin.pool"),
     getTranslations("pool.report.reasons"),
@@ -235,7 +238,19 @@ async function ReportedCommentCard({ report }: { report: ReportedComment }) {
           </Link>
         ) : null}
       </header>
-      <p className="wrap-anywhere whitespace-pre-line">{report.comment ?? t("writerLeft")}</p>
+      <p dir="auto" className="wrap-anywhere whitespace-pre-line">
+        {report.comment ?? t("writerLeft")}
+      </p>
+      {changed ? (
+        <div className="text-sm">
+          <p className="font-medium">{t(report.now === null ? "deletedSince" : "changedSince")}</p>
+          {report.now === null ? null : (
+            <p dir="auto" className="wrap-anywhere whitespace-pre-line">
+              {report.now}
+            </p>
+          )}
+        </div>
+      ) : null}
       <div className="border-s-2 ps-3 text-sm">
         <p className="font-medium">
           {tReasons(report.reason)}
@@ -256,14 +271,18 @@ async function ReportedCommentCard({ report }: { report: ReportedComment }) {
       </div>
       {report.decision === null ? (
         <>
-          <ReasonForm
-            action={deleteCommentAction.bind(null, report.id)}
-            label={t("commentReason")}
-            hint={t("commentReasonHint")}
-            button={t("deleteComment")}
-          />
+          {report.writer ? (
+            <ReasonForm
+              action={deleteCommentAction.bind(null, report.id)}
+              label={t("commentReason")}
+              hint={t("commentReasonHint")}
+              button={t("deleteComment")}
+            />
+          ) : null}
           <form action={keepCommentAction.bind(null, report.id)}>
-            <PendingButton variant="outline">{t("keepComment")}</PendingButton>
+            <PendingButton variant="outline">
+              {t(report.writer ? "keepComment" : "closeReport")}
+            </PendingButton>
           </form>
         </>
       ) : null}

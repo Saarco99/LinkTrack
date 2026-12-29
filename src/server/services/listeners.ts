@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
@@ -136,6 +136,9 @@ export async function listenerData(userId: string) {
   const reports = await db()
     .select({
       sentAt: poolReport.createdAt,
+      about: sql<
+        "track" | "comment"
+      >`case when ${poolReport.aboutComment} then 'comment' else 'track' end`,
       track: poolEntry.title,
       reason: poolReport.reason,
       words: poolReport.words,
